@@ -137,11 +137,11 @@
  },
  {
   "name": "backend: a stale revision overwrites the layout",
-  "file": "custom_components/functions_board/websocket.py",
-  "find": "    current = board.revs.get(label, 0)\n    if msg.get(\"rev\") is not None and msg[\"rev\"] != current:",
-  "replace": "    current = board.revs.get(label, 0)\n    if False:",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        if not fits and not self.force:\n",
+  "replace": "        if False:\n",
   "suite": "backend",
-  "expect": "conflict|rev"
+  "expect": "test_a_layout_by_its_revision_and_by_what_it_holds"
  },
  {
   "name": "backend: the text of a note is no longer anonymised",
@@ -189,19 +189,19 @@
  {
   "name": "fake: a stale revision overwrites the layout",
   "file": "tests/board/fake-ha.js",
-  "find": "if (m.rev != null && m.rev !== cur) return { conflict: true, rev: cur, layout:",
-  "replace": "if (false) return { conflict: true, rev: cur, layout:",
+  "find": "        return r.done ? { rev: this.store.revs[m.label] || 0 } : { conflict: true",
+  "replace": "        return r.done ? { rev: this.store.revs[m.label] || 0 } : { conflict: false",
   "suite": "e2e-contract",
   "expect": "then one saved at a stale revision: the same answers"
  },
  {
   "name": "board: on a conflict, the other board's layout isn't taken",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "      this.takeLayout(d, label, r.layout);\n      conflicts.push({ label, layout: r.layout });",
-  "replace": "      conflicts.push({ label, layout: r.layout });",
+  "find": "      this.takeLayout(d, label, r.changed[0].now);\n      // (with nothing",
+  "replace": "      // (with nothing",
   "suite": "board-shell",
-  "expect": "stale revision is refused",
-  "only": "0.9.1 a layout another"
+  "only": "0.9.1 a layout another",
+  "expect": "stale revision is refused"
  },
  {
   "name": "board: asks an outside address for something when it starts",
@@ -680,7 +680,7 @@
  },
  {
   "name": "board: a save asked off the page waits for the board's return",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "      if (!this._clock.running) { this._flushSave(); return; }\n",
   "replace": "",
   "suite": "board-shell",
@@ -1617,20 +1617,20 @@
  {
   "name": "checks: an edit saves without what was typed",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "    _checkEditGo() {\n      const d = this._chkEdit, m = this._$.modal;\n      if (!d) return;\n      this._checkEditRead();\n",
-  "replace": "    _checkEditGo() {\n      const d = this._chkEdit, m = this._$.modal;\n      if (!d) return;\n",
+  "find": "    async _checkEditGo() {\n      const d = this._chkEdit, m = this._$.modal;\n      if (!d) return;\n      this._checkEditRead();\n",
+  "replace": "    async _checkEditGo() {\n      const d = this._chkEdit, m = this._$.modal;\n      if (!d) return;\n",
   "suite": "board-sandbox",
-  "expect": "editing keeps the check",
-  "only": "0.11.2 saved checks: edit one"
+  "only": "0.11.2 saved checks: edit one",
+  "expect": "editing keeps the check"
  },
  {
   "name": "checks: an edit is saved as another check",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "this._setChecks(label, list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? c : x)) : list.concat([c]));",
-  "replace": "this._setChecks(label, list.concat([c]));",
+  "find": "{ op: 'check', label: d.label, id: d.id, on: d.on, to: c }",
+  "replace": "{ op: 'check', label: d.label, id: d.nid, on: null, to: Object.assign({}, c, { id: d.nid }) }",
   "suite": "board-sandbox",
-  "expect": "editing keeps the check",
-  "only": "0.11.2 saved checks: edit one"
+  "only": "0.11.2 saved checks: edit one",
+  "expect": "editing keeps the check"
  },
  {
   "name": "checks: Share keeps the id",
@@ -2376,15 +2376,6 @@
   "replace": "r\")(?![\\w])\")",
   "suite": "backend",
   "expect": "test_anonymiser_case_insensitive_and_structural_label_safe"
- },
- {
-  "name": "checks: frontend puts saved checks back inside layout payloads",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "    this.sepChecks = got || this.perLayout;",
-  "replace": "    this.sepChecks = false;",
-  "suite": "board-shell",
-  "only": "0.13.2",
-  "expect": "saved checks are stored via functions_board/set_checks"
  },
  {
   "name": "card-loader: drops admin check before importing full board",
@@ -3688,18 +3679,10 @@
   "expect": "Undo"
  },
  {
-  "name": "boardsync: an empty list of checks stored as one (0.22.0)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": ".filter(([, list]) => list && list.length).map(([k, list]) => [k, JSON.stringify(list)]));",
-  "replace": ".map(([k, list]) => [k, JSON.stringify(list)]));",
-  "suite": "boardsync",
-  "expect": "as stored, another board's are taken in"
- },
- {
   "name": "boardsync: a layout changed here and not yet written replaced by another board's (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "      if ((mine !== synced || this.flying.has('l:' + label)) && this.perLayout) return;\n      this.takeLayout(d, label, remote[label]);",
-  "replace": "      this.takeLayout(d, label, remote[label]);",
+  "find": "      if (mine !== synced || this.flying.has('l:' + label)) return;\n",
+  "replace": "",
   "suite": "boardsync",
   "expect": "one this board changed and hasn't written keeps its change"
  },
@@ -3713,9 +3696,9 @@
  },
  {
   "name": "boardsync: the board writes its own data past BoardSync (0.22.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _markSaved(part) { this._sync.markSaved(this._data, part); }",
-  "replace": "    _markSaved(part) { this._sync.markSaved(this._data, part); }\n    _saveUi() { return this._ws({ type: 'frontend/set_user_data', key: STORE + '_ui', value: this._data.ui }); }",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
+  "find": "    _flushSave() {\n",
+  "replace": "    _saveUi() { return this._ws({ type: 'frontend/set_user_data', key: STORE + '_ui', value: this._data.ui }); },\n    _flushSave() {\n",
   "suite": "static",
   "expect": "read and written only through BoardSync"
  },
@@ -4715,17 +4698,17 @@
  {
   "name": "Home health: Cancel ignored (0.25.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "        if (run.stop || this._hh !== r) break;",
-  "replace": "        if (this._hh !== r) break;",
+  "find": "      while (run.i < labels.length && !run.stop && this._hh === r) {",
+  "replace": "      while (run.i < labels.length && this._hh === r) {",
   "suite": "board-health",
   "only": "0.25.0 Home health",
   "expect": "Cancel stops"
  },
  {
-  "name": "Home health: a cancelled run kept as the last full check (0.25.0)",
+  "name": "Home health: a cancelled run is said to be a whole one (0.39.0b9)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "      if (!run.cancelled) {",
-  "replace": "      if (true) {",
+  "find": "      run.cancelled = run.i < run.n;",
+  "replace": "      run.cancelled = false;",
   "suite": "board-health",
   "only": "0.25.0 Home health",
   "expect": "Cancel stops"
@@ -4733,8 +4716,8 @@
  {
   "name": "Home health: Tools never says Home Assistant was updated (0.25.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "      return !!(last && last.ha && ver && last.ha !== ver &&",
-  "replace": "      return false && !!(last && last.ha && ver && last.ha !== ver &&",
+  "find": "if (x.ha && x.ha !== ver) return x.ha;",
+  "replace": "if (x.ha && x.ha !== ver) return '';",
   "suite": "board-health",
   "only": "0.25.0 Home health",
   "expect": "marked, saying why"
@@ -5435,8 +5418,8 @@
  {
   "name": "home health: the templates not read (0.34.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "        this._hhTemplates(runs0, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),",
-  "replace": "        Promise.resolve({ list: [], n: 0, of: 0 }).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),",
+  "find": "        this._hhTemplates(runs0, live).then(",
+  "replace": "        Promise.resolve({ list: [], n: 0, of: 0 }).then(",
   "suite": "board-health",
   "only": "0.34.0",
   "expect": "every template read by Home Assistant's Jinja"
@@ -5739,27 +5722,9 @@
   "expect": "D17. text inside raw"
  },
  {
-  "name": "Home health: an old run's no failures taken as a pass (0.36.4, B07)",
-  "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "        : last.v !== 2 ? T('hh_run_old') :",
-  "replace": "        : last.v !== 2 ? T('hh_run_all_ok') :",
-  "suite": "board-health",
-  "only": "0.36.4",
-  "expect": "0.36.4 ... a run kept by an older version"
- },
- {
-  "name": "Home health: a run's unsure checks not kept (0.36.4, B07)",
-  "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "failed: count('failed'), unsure: count('unsure'), notrun: count('notrun'), fns };",
-  "replace": "failed: count('failed'), unsure: 0, notrun: 0, fns };",
-  "suite": "board-health",
-  "only": "0.36.4",
-  "expect": "0.36.4 ... and it.s kept as such"
- },
- {
   "name": "uses: a read that missed something taken as complete (0.36.4, B08)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed && !srcUnread.length;",
+  "find": "      looked.complete = read === ids.length && !looked.helpersMissed && !dashMissed && !nrMissed && !srcUnread.length;",
   "replace": "      looked.complete = true;",
   "suite": "board-health",
   "only": "0.36.4",
@@ -5858,42 +5823,26 @@
  {
   "name": "board sync: the functions list written without its revision (0.36.5, B06)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "client: this.client() }, rev != null ? { rev } : {}));\n        if (!(r && r.conflict)) break;\n        rev = r.rev;\n        mine = mergeFunctions",
-  "replace": "client: this.client() }, {}));\n        if (!(r && r.conflict)) break;\n        rev = r.rev;\n        mine = mergeFunctions",
+  "find": "parts = [{ op: 'functions', to: mine, on: this.fnRev }];",
+  "replace": "parts = [{ op: 'functions', to: mine }];",
   "suite": "boardsync",
-  "expect": "B06 the functions list is written"
- },
- {
-  "name": "board sync: another board's checks not merged in (0.36.5, B06)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "        ({ list: mine, ids, back } = mergeChecks(base, j == null ? [] : JSON.parse(j), this._checksIn(label, r.checks)));",
-  "replace": "        ({ list: mine, ids, back } = { list: this._checksIn(label, r.checks), ids: [], back: [] });",
-  "suite": "boardsync",
-  "expect": "B06 a function.s checks"
- },
- {
-  "name": "board sync: a check both edited taken as this board's (0.36.5, B06)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "    if (n.has(id) && !same(n.get(id), b.get(id))) ids.add(id); else { if (!n.has(id)) back.push(id); out.set(id, c); }",
-  "replace": "    out.set(id, c);",
-  "suite": "boardsync",
-  "expect": "B06 ... one both edited"
+  "expect": "the same functions in another order"
  },
  {
   "name": "set_functions: a stale revision lands (0.36.5, B06)",
-  "file": "custom_components/functions_board/websocket.py",
-  "find": "    if msg.get(\"rev\") is not None and msg[\"rev\"] != board.fn_rev:",
-  "replace": "    if False:",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        if on is not None and not self.force and on != self.board.fn_rev:",
+  "replace": "        if False:",
   "suite": "backend",
-  "expect": "older_read|conflict"
+  "expect": "test_a_board_writing_from_an_older_read_is_told"
  },
  {
   "name": "set_checks: a stale revision lands (0.36.5, B06)",
-  "file": "custom_components/functions_board/websocket.py",
-  "find": "    current = ch.rev(label)\n    if msg.get(\"rev\") is not None and msg[\"rev\"] != current:",
-  "replace": "    current = ch.rev(label)\n    if False:",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        if rev is not None and not self.force and ch is not None and rev != ch.rev(label):",
+  "replace": "        if False:",
   "suite": "backend",
-  "expect": "older_read|conflict"
+  "expect": "test_a_board_writing_from_an_older_read_is_told"
  },
  {
   "name": "diagnostics: a secret key's dict walked key by key (0.36.6, D29)",
@@ -5962,26 +5911,10 @@
   "expect": "person's own view"
  },
  {
-  "name": "boardsync: the list's conflict revision kept before the merged write lands (0.36.7, C03)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "        rev = r.rev;\n        mine = mergeFunctions",
-  "replace": "        rev = r.rev; this.fnRev = r.rev;\n        mine = mergeFunctions",
-  "suite": "boardsync",
-  "expect": "0\\.36\\.7 \\(C03\\) a conflict whose merged write fails"
- },
- {
-  "name": "boardsync: a function's checks' conflict revision kept before the merged write lands (0.36.7, C03)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "        rev = r.rev;\n        ({ list: mine",
-  "replace": "        rev = r.rev; this.checkRevs[label] = r.rev;\n        ({ list: mine",
-  "suite": "boardsync",
-  "expect": "0\\.36\\.7 \\(C03\\) the same for saved checks"
- },
- {
   "name": "board: a save that failed isn't kept to try again (0.36.7, C02)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        this._savePending = true;\n        this._saveFails = (this._saveFails || 0) + 1;",
-  "replace": "        this._saveFails = (this._saveFails || 0) + 1;",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
+  "find": "        this._savePending = true;\n        this._saveFails",
+  "replace": "        this._saveFails",
   "suite": "board-shell",
   "only": "0\\.36\\.7",
   "expect": "written by itself afterwards"
@@ -5989,8 +5922,8 @@
  {
   "name": "board: a save that failed waits for its pause when the connection comes back (0.36.7, C02)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (this._savePending) this._flushSave();\n      // (0.36.10, S2)",
-  "replace": "      // (0.36.10, S2)",
+  "find": "      // (0.36.7, C02) a save that failed while the connection was gone is tried again now\n      this._flushSave();\n",
+  "replace": "      // (0.36.7, C02) a save that failed while the connection was gone is tried again now\n",
   "suite": "board-shell",
   "only": "0\\.36\\.7",
   "expect": "as soon as the connection is back"
@@ -6092,8 +6025,8 @@
  {
   "name": "labels: a gone label's layout and checks go at once (0.36.10, S4)",
   "file": "custom_components/functions_board/frontend/lib/labels.js",
-  "find": "    if (now - L.gone > keep) {",
-  "replace": "    if (true) {",
+  "find": "    if (now - L.gone > keep) out.dropped.push(k);",
+  "replace": "    out.dropped.push(k);",
   "suite": "labels",
   "expect": "0\\.36\\.10 \\(S4\\) a function's label gone"
  },
@@ -6116,10 +6049,10 @@
  {
   "name": "labels: a gone label's versions kept for ever (0.36.10, S4)",
   "file": "custom_components/functions_board/frontend/lib/labels.js",
-  "find": "delete layouts[k]; delete checks[k]; out.dropped.push(k); out.changed = true;",
-  "replace": "delete layouts[k]; delete checks[k]; out.changed = true;",
+  "find": "    if (now - L.gone > keep) out.dropped.push(k);\n",
+  "replace": "",
   "suite": "labels",
-  "expect": "named for its versions"
+  "expect": "gone longer than 30 days: named for its layout"
  },
  {
   "name": "kit: a button's text goes in as markup (0.36.11, J01)",
@@ -6410,19 +6343,10 @@
   "expect": "0.37.0 leaving the page for the function ended its look"
  },
  {
-  "name": "Home health: how each function did not kept with the run (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "notrun: count('notrun'), fns };",
-  "replace": "notrun: count('notrun') };",
-  "suite": "board-health",
-  "only": "0.25.0 Home health",
-  "expect": "0.37.0 the run keeps how each function did"
- },
- {
   "name": "Home health: the last run's time read as seconds (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "when: esc(this._snapWhen(last.at / 1000))",
-  "replace": "when: esc(this._snapWhen(last.at))",
+  "find": "this._snapWhen(Math.min(...ran.map((x) => x.at)) / 1000)",
+  "replace": "this._snapWhen(Math.min(...ran.map((x) => x.at)))",
   "suite": "board-health",
   "only": "0.25.0 Home health",
   "expect": "0.37.0 the last run's time is said as a time of this year"
@@ -6430,8 +6354,8 @@
  {
   "name": "Home: its light look reads the template traps and the attributes too (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); return; }",
-  "replace": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); }",
+  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); done(); return; }",
+  "replace": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); done(); }",
   "suite": "board-home",
   "only": "0.37.0 the board opens",
   "expect": "0.37.0 ... and that look made no page"
@@ -6838,7 +6762,7 @@
  },
  {
   "name": "not true in a while: another board's dismissal not followed (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "this._ha.quiet(this._sync.asideRead().then(() => this._asideHeard()), 'what was set aside stays as it was read', null); return; }",
   "replace": "return; }",
   "suite": "board-health",
@@ -6888,11 +6812,11 @@
  {
   "name": "health: Home's light look leaves out the templates not true in a while (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); return; }",
-  "replace": "if (o.light) return;",
+  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); done(); return; }",
+  "replace": "if (o.light) { done(); return; }",
   "suite": "board-health",
   "only": "0.37.0 Templates not true",
-  "expect": "0.37.0 Home's light look counts the templates not true in a while by themselves: the traps aren't read yet, and no number stands for them"
+  "expect": "0.37.0 Home's light look counts the templates not true in a while by themselves"
  },
  {
   "name": "home: the light look's own count stands in for every template to look at (0.37.0)",
@@ -10712,14 +10636,14 @@
  {
   "name": "Python: a function's checks' revision goes with its last check (0.37.1)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "            self.by_label.pop(label, None)\n            self.revs = {**self.revs, label: self.rev(label) + 1}",
-  "replace": "            self.by_label.pop(label, None)\n            self.revs = {k: v for k, v in self.revs.items() if k != label}",
+  "find": "            self.revs = {**self.revs, **{lab: self.rev(lab) + 1 for lab in moved}}",
+  "replace": "            self.revs = {**{k: v for k, v in self.revs.items() if k not in moved}, **{lab: self.rev(lab) + 1 for lab in moved if rows[lab]}}",
   "suite": "backend",
   "expect": "test_revisions_are_kept_with_what_they_count"
  },
  {
   "name": "Python: the whole store written lets a layout it took away begin again at 0 (0.37.1)",
-  "file": "custom_components/functions_board/websocket.py",
+  "file": "custom_components/functions_board/boarddata.py",
   "find": "for label in {*board.revs, *layouts}}",
   "replace": "for label in layouts}",
   "suite": "backend",
@@ -10727,7 +10651,7 @@
  },
  {
   "name": "Python: the whole store written leaves the functions list's revision (0.37.1)",
-  "file": "custom_components/functions_board/websocket.py",
+  "file": "custom_components/functions_board/boarddata.py",
   "find": "for label in {*board.revs, *layouts}}\n    board.fn_rev += 1",
   "replace": "for label in {*board.revs, *layouts}}",
   "suite": "backend",
@@ -10735,9 +10659,9 @@
  },
  {
   "name": "Python: two checks with one id are stored (0.37.1)",
-  "file": "custom_components/functions_board/checks.py",
-  "find": "        if item[\"id\"] in seen:\n            return None\n        seen.add(item[\"id\"])",
-  "replace": "        seen.add(item[\"id\"])",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "(\"two checks with one id\" if row[\"id\"] in seen else None)",
+  "replace": "None",
   "suite": "backend",
   "expect": "test_one_check_an_id"
  },
@@ -10991,30 +10915,6 @@
   "expect": "test_what_could_not_be_looked_into_is_named"
  },
  {
-  "name": "boardsync: a check changed here and deleted there comes back without a word (0.37.1, N05)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "else { if (!n.has(id)) back.push(id); out.set(id, c); }",
-  "replace": "else out.set(id, c);",
-  "suite": "boardsync",
-  "expect": "N05 changed here, deleted on another board"
- },
- {
-  "name": "boardsync: a check changed here and deleted there stays deleted (0.37.1, N05)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "else { if (!n.has(id)) back.push(id); out.set(id, c); }",
-  "replace": "else if (n.has(id)) out.set(id, c);",
-  "suite": "boardsync",
-  "expect": "N05 changed here, deleted on another board"
- },
- {
-  "name": "boardsync: the board isn't told when what is stored is its own list (0.37.1, N05)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "    } else if (merged && back.length) conflicts.push({ kind: 'checks', label, ids, back });",
-  "replace": "    }",
-  "suite": "boardsync",
-  "expect": "N05 ... also when what is stored in the end is this board's own list"
- },
- {
   "name": "replace: a stored config that couldn't be read is called YAML (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
   "find": "          if (got.failed) { unread(dom, id); continue; }\n",
@@ -11261,8 +11161,8 @@
  {
   "name": "tpltrue: a dismissal is compared in the integration's seconds (0.37.2)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "at: d && d.at ? d.at * 1000 + skew : null",
-  "replace": "at: d && d.at",
+  "find": "Object.assign({}, d, { at: ms(d && d.at) })",
+  "replace": "Object.assign({}, d)",
   "suite": "board-health",
   "only": "0.37.0 Templates not true in a while",
   "expect": "leaves the list for the dismissed ones"
@@ -11342,8 +11242,8 @@
  {
   "name": "Python: a check with no steps or expectations is stored (0.37.2, N27)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "    return not strict or (\n        bool(steps)",
-  "replace": "    return True or (\n        bool(steps)",
+  "find": "    if strict and not (\n        steps",
+  "replace": "    if False and not (\n        steps",
   "suite": "backend",
   "expect": "test_a_check_is_a_scenario_and_what_should_come_of_it"
  },
@@ -11402,8 +11302,8 @@
  {
   "name": "0.37.2 N23: a saved check captures only the board's boxes",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "start: Object.assign(this._checkStart(g.eng.real, [...g.eng.reads].filter((k) => !g.rec.items.includes(k))), g.rec.start)",
-  "replace": "start: g.rec.start",
+  "find": "start: this._checkCapture(d.label, { states: d.real, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect }).start",
+  "replace": "start: d.rec.start",
   "suite": "board-sandbox",
   "only": "0.37.2 a saved check",
   "expect": "captures what it read off the board"
@@ -11819,29 +11719,11 @@
  {
   "name": "replace: the board's layouts are written as the scan had them (0.37.1, a second review: B4)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "          if (lr && lr.changed) { this._data.layouts[lid] = lr.layout;",
-  "replace": "          if (lr && lr.changed) { this._data.layouts[lid] = (p.layouts.find((x) => x.label === lid) || {}).after || lr.layout;",
+  "find": "const lay = this._liveLayout(lid), lr =",
+  "replace": "const lay = ((this._rep && this._rep.plan && this._rep.plan.layouts.find((x) => x.label === lid)) || {}).before || this._liveLayout(lid), lr =",
   "suite": "board-replace",
-  "expect": "Replace written while another board moved the box",
-  "only": "another board.s change to the layout and checks"
- },
- {
-  "name": "replace: Undo puts the layouts back as they were before it, whatever came since (0.37.1, a second review: B4)",
-  "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "            doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.after, x.before).value; });",
-  "replace": "            doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.before; });",
-  "suite": "board-replace",
-  "expect": "its Undo takes back only what it did",
-  "only": "another board.s change to the layout and checks"
- },
- {
-  "name": "replace: Undo puts the checks back as they were before it, whatever came since (0.37.1, a second review: B4)",
-  "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksAll(x.label) || [], x.after, x.before).value || []); });",
-  "replace": "            doneChecks.forEach((x) => { this._setChecks(x.label, x.before); });",
-  "suite": "board-replace",
-  "expect": "its Undo takes back only what it did",
-  "only": "another board.s change to the layout and checks"
+  "only": "another board.s change to the layout and checks",
+  "expect": "Replace written while another board moved the box"
  },
  {
   "name": "tune: a change kept when Edit was left during a save is dropped by the save (0.37.1, a second review: H3)",
@@ -11860,14 +11742,6 @@
   "suite": "board-health",
   "expect": "watched a day, the logbook empty",
   "only": "0.37.0 Templates not true"
- },
- {
-  "name": "replace: mergeOnto writes over what changed since (0.37.1, a second review: B4)",
-  "file": "custom_components/functions_board/frontend/lib/replace.js",
-  "find": "    if (same(f, t) || same(n, t)) return n;\n    if (same(n, f)) return t;",
-  "replace": "    if (same(f, t) || same(n, t)) return n;\n    return t;",
-  "suite": "replace",
-  "expect": "B4 mergeOnto: a box moved by another board"
  },
  {
   "name": "versions: a template's subscript form of a moved helper isn't seen (0.37.1, a second review: B3)",
@@ -12001,8 +11875,8 @@
  {
   "name": "replace: only the board's own layout changed is no step (0.37.1, a third review: 02)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "        if (!rec.steps.length) rec.note({ undo: async () => {}, redo: async () => {}, check: async () => true });\n",
-  "replace": "",
+  "find": "      if (total || rec.steps.length) {\n        const curLabel",
+  "replace": "      if (doneItems.length || doneLabels.length) {\n        const curLabel",
   "suite": "board-replace",
   "only": "a third review: Replace of only",
   "expect": "\\(02\\): Replace of only a layout"
@@ -12019,18 +11893,10 @@
  {
   "name": "boardsync: a list changed again during a merged write is kept as it was (0.37.1, a third review: 09)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "      else d.functions = mergeFunctions(JSON.parse(fj), d.functions, mine);\n",
-  "replace": "",
+  "find": "now.slice() : mergeFunctions(mine, d.functions, now);",
+  "replace": "now.slice() : d.functions;",
   "suite": "boardsync",
-  "expect": "\\(09\\): a merged write"
- },
- {
-  "name": "boardsync: checks changed again during a merged write are kept as they were (0.37.1, a third review: 09)",
-  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "      else { const re = mergeChecks(j == null ? [] : JSON.parse(j), d.checks[label] || [], mine).list; if (re.length) d.checks[label] = re; else delete d.checks[label]; }\n",
-  "replace": "",
-  "suite": "boardsync",
-  "expect": "\\(09\\): ... and a function's checks"
+  "expect": "a third review \\(09\\): the list changed again"
  },
  {
   "name": "snapshots: the opening snapshot stands for the first write without being looked for (0.37.1, a third review: 20)",
@@ -12116,7 +11982,7 @@
  {
   "name": "checks: a row with an id of the wrong kind is used as a key (0.37.1, a third review: 21)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "        if not _check_ok(item, False):\n            bad.append(item)\n            continue\n        cid, n = item[\"id\"], 2",
+  "find": "        if check_problem(item, False):\n            bad.append(item)\n            continue\n        cid, n = item[\"id\"], 2",
   "replace": "        cid, n = item.get(\"id\") if isinstance(item, dict) else None, 2",
   "suite": "backend",
   "expect": "test_a_bad_check_row_never_stops_the_start"
@@ -12329,7 +12195,7 @@
  {
   "name": "checks: too many together still moved (0.37.1, a fourth review: 10)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "                if len(merged) > MAX_CHECKS_PER_FN or size",
+  "find": "                if sum(r[\"id\"] != RULES_ID for r in merged) > MAX_CHECKS_PER_FN or size",
   "replace": "                if size",
   "suite": "backend",
   "expect": "test_checks_moved_into_a_function_that_has_some\\[over\\]"
@@ -12997,9 +12863,9 @@
  },
  {
   "name": "board: Redo of a function's delete doesn't look at its own data (0.37.2, R4)",
-  "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "      rec.note({ check: async (dir) => dir !== 'redo' || restored == null || ownNow() === restored, undo: async () => {}, redo: async () => {} });",
-  "replace": "      rec.note({ check: async () => true, undo: async () => {}, redo: async () => {} });",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      return a.done;\n    } });",
+  "replace": "      return true;\n    } });",
   "suite": "board-functions",
   "only": "0\\.37\\.2 a function deleted and undone",
   "expect": "0.37.2 \\(R4\\)"
@@ -13033,8 +12899,8 @@
  {
   "name": "board: what Undo put back itself taken for new holders (0.37.2, R7)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "      const ours = async () => items.filter((p) => p.isBack).map((p) => p.id);",
-  "replace": "      const ours = async () => [];",
+  "find": "      const ours = async () => items.filter((p) => p.isBack).map((p) => p.id), own",
+  "replace": "      const ours = async () => [], own",
   "suite": "core-delete",
   "only": "Deleting a function with its items never dele",
   "expect": "Redo with nothing changed doesn't ask, and deletes the same again"
@@ -13073,15 +12939,6 @@
   "expect": "0.37.2 Template Studio: a save that ends after"
  },
  {
-  "name": "board: Undo again takes a newer edit for what it put back (0.37.2, F1)",
-  "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "          if (!boardBack) { put(); restored = ownNow(); boardBack = true; }",
-  "replace": "          { put(); restored = ownNow(); boardBack = true; }",
-  "suite": "core-delete",
-  "only": "Undo of a deleted function that Home Assistan",
-  "expect": "Redo sees that change: it asks"
- },
- {
   "name": "recorder: a holder written from the list read before, not read again (0.37.2, F2)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
   "find": "            const e = seen ? await this._fresh(r, x, regKey(r, seen)) : null;",
@@ -13092,9 +12949,9 @@
  },
  {
   "name": "board: Redo clears the board's own data changed while it ran (0.37.2, F3)",
-  "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "          if (restored != null && ownNow() !== restored) {",
-  "replace": "          if (false) {",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "const a = await ask(on(), { raw: true, force: !!(o && o.anyway) });",
+  "replace": "const a = await ask(on(), { raw: true, force: true });",
   "suite": "board-functions",
   "only": "0\\.37\\.2 a check saved on another board while Redo",
   "expect": "0.37.2 \\(F3\\) Redo done"
@@ -13951,7 +13808,7 @@
  },
  {
   "name": "parked: what is parked isn't read again when the integration says it changed (0.38.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "if (d.what === 'parking' || d.what === 'kept') { this._parkedHeard(d); return; }",
   "replace": "if (d.what === 'parking' || d.what === 'kept') return;",
   "suite": "core-versions",
@@ -13960,7 +13817,7 @@
  },
  {
   "name": "parked: what is parked isn't read again after a switch (0.38.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "if (d.what === 'switch') { this._parkedHeard(d); this._switchHeard(d); return; }",
   "replace": "if (d.what === 'switch') { this._switchHeard(d); return; }",
   "suite": "core-versions",
@@ -14455,17 +14312,17 @@
  },
  {
   "name": "putback: the board's layouts written without their revisions moved on (0.38.0)",
-  "file": "custom_components/functions_board/__init__.py",
-  "find": "        for lab in changed:\n            revs[lab] = revs.get(lab, 0) + 1",
-  "replace": "        for lab in []:\n            revs[lab] = revs.get(lab, 0) + 1",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        board.revs = {**board.revs, **{lab: board.revs.get(lab, 0) + 1 for lab in lays}}",
+  "replace": "        board.revs = {**dict.fromkeys(lays, 0), **board.revs}",
   "suite": "backend",
   "expect": "test_the_boards_own_data_is_put_back_by_the_integration"
  },
  {
   "name": "putback: saved checks put back without telling open boards (0.38.0)",
-  "file": "custom_components/functions_board/putback.py",
-  "find": "            board.notify(self.hass, {\"what\": \"checks\", \"label\": label, \"client\": \"\"})",
-  "replace": "            pass",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        told += [{\"what\": \"checks\", \"label\": lab} for lab in moved]\n",
+  "replace": "",
   "suite": "backend",
   "expect": "test_the_boards_own_data_is_put_back_by_the_integration"
  },
@@ -15928,9 +15785,9 @@
  },
  {
   "name": "rc11 a layout brings a pause from an older board (0.38.0rc11)",
-  "file": "custom_components/functions_board/websocket.py",
-  "find": "layouts = {**layouts, label: _no_pause(layout)}",
-  "replace": "layouts = {**layouts, label: layout}",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "            self.lays[label] = no_pause(to)",
+  "replace": "            self.lays[label] = to",
   "suite": "backend",
   "expect": "test_the_boards_own_pause_is_said_too"
  },
@@ -15953,12 +15810,12 @@
  },
  {
   "name": "rc11 a pause heard from the integration isn't read (0.38.0rc11)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "if (d.what === 'pause') { this._pausesHeard(); return; }",
   "replace": "if (d.what === 'pause') return;",
   "suite": "core-pause",
-  "expect": "Resume is offered, saying nothing waits and who holds it",
-  "only": "A hold with nothing waiting is still a pause:"
+  "only": "A hold with nothing waiting is still a pause:",
+  "expect": "Resume is offered, saying nothing waits and who holds it"
  },
  {
   "name": "rc13 a version keeps a blueprint filled in (0.38.0rc13)",
@@ -16986,18 +16843,18 @@
  {
   "name": "rc21 board sync: a failed checks read is an older integration",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "    this.checksUnread = this.sepChecks && !got;",
-  "replace": "    this.checksUnread = false;",
+  "find": "{ this.unread = true; return false; }",
+  "replace": "{ this.unread = false; return true; }",
   "suite": "boardsync",
-  "expect": "rc21 a check made after the saved checks"
+  "expect": "rc21 saved checks that couldn"
  },
  {
   "name": "rc21 board sync: a check this board can't read is left out of the save",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "    if (!keep.length) return mine;\n    const by",
-  "replace": "    if (keep.length) return mine;\n    const by",
+  "find": "p.to ? { to: this._rowOut(p.label, p.to) } : {})",
+  "replace": "{})",
   "suite": "boardsync",
-  "expect": "rc21 a stored check this board can"
+  "expect": "one saved as it shows is as it was stored|keeps what a newer board expects of it"
  },
  {
   "name": "rc21 version diff: steps in another order aren't said",
@@ -17268,7 +17125,7 @@
  },
  {
   "name": "rc25 board: told the integration is off, it goes on changing things",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "if (d.what === 'set_up') { this._setUp = !!d.on; return; }",
   "replace": "if (d.what === 'set_up') return;",
   "suite": "board-undo",
@@ -17613,7 +17470,7 @@
  },
  {
   "name": "home order: a change heard isn't taken (0.38.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "if (d.what === 'changed') { if (d.label) {",
   "replace": "if (d.what === 'changed') { if (!d.label) {",
   "suite": "board-home",
@@ -17759,9 +17616,9 @@
  },
  {
   "name": "versions: the open list doesn't follow a layout saved since (0.38.1)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      this._verOnFollow();\n    }\n    async _onShared",
-  "replace": "    }\n    async _onShared",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
+  "find": "      this._verOnFollow();\n    },\n\n    // ---- another open board",
+  "replace": "    },\n\n    // ---- another open board",
   "suite": "board-versions",
   "only": "A layout saved with the list open",
   "expect": "the open list read again after it"
@@ -18140,8 +17997,8 @@
  {
   "name": "sizes: a file of code grows past the limit",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList, trigFlat } from './constants.js';",
-  "replace": "import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList, trigFlat } from './constants.js';\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
+  "find": "import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, toList, trigFlat } from './constants.js';",
+  "replace": "import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, toList, trigFlat } from './constants.js';\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
   "suite": "static",
   "expect": "no file of code is longer than 1,450 lines"
  },
@@ -18348,11 +18205,11 @@
  {
   "name": "compare: an old answer stays while the new one is worked out",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "c.seq++; c.sig = ''; c.ones = []; c.i = 0; c.n = 0; c.phase = 'run'; }\n      this._cmpDraw();",
-  "replace": "c.seq++; c.sig = ''; }\n      this._clock.after('cmp-late', 900, () => this._cmpDraw());",
+  "find": "      c.sig = sig; c.ones = []; c.i = 0;",
+  "replace": "      c.sig = sig; if (0) c.ones = []; c.i = 0;",
   "suite": "board-compare",
-  "expect": "the old one goes at once",
-  "only": "0.39.0 Compare: what breaks"
+  "only": "0.39.0 Compare: what breaks",
+  "expect": "the old one goes at once"
  },
  {
   "name": "compare: the board stays where the sandbox left it",
@@ -18375,11 +18232,11 @@
  {
   "name": "compare: a config changed elsewhere leaves the answer up",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      this._cmpChanged();\n      this._clock.after('tune-ref', 400,",
-  "replace": "      this._clock.after('tune-ref', 400,",
+  "find": "      this._cmpChanged();\n",
+  "replace": "",
   "suite": "board-compare",
-  "expect": "a config changed elsewhere: the answer goes",
-  "only": "0.39.0 Compare: the first difference"
+  "only": "0.39.0 Compare: the first difference",
+  "expect": "a config changed elsewhere: the answer goes"
  },
  {
   "name": "compare: Edit's foot runs out of the panel",
@@ -18925,31 +18782,22 @@
   "expect": "test_what_is_not_as_usual_is_judged_here"
  },
  {
-  "name": "rules: a function's rules are lost when a check is saved",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (!all && !(list || []).some((c) => c.id === FN_RULES_ID)) list = (list || []).concat(this._checksAll(label).filter((c) => c.id === FN_RULES_ID));\n",
-  "replace": "",
-  "suite": "board-rules",
-  "expect": "fn rules: a saving of checks leaves them be",
-  "only": "Rules are the function"
- },
- {
   "name": "rules: a check isn't held to the function's rules",
   "file": "custom_components/functions_board/frontend/ui/rules.js",
-  "find": "      return more.length ? Object.assign({}, c, { expect: c.expect.concat(more) }) : c;",
-  "replace": "      return c;",
+  "find": "      return more.length || lost.length ? Object.assign({}, c, { expect: c.expect.concat(more) }",
+  "replace": "      return lost.length ? Object.assign({}, c, { expect: c.expect.concat(more) }",
   "suite": "board-rules",
-  "expect": "fn rules: a saving of checks leaves them be",
-  "only": "Rules are the function"
+  "only": "Rules are the function",
+  "expect": "fn rules: a saving of checks leaves them be"
  },
  {
   "name": "rules: the function's rules are listed as one of its checks",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "    _checksOf(label) { return this._checksAll(label).filter((c) => c.id !== FN_RULES_ID); }",
   "replace": "    _checksOf(label) { return this._checksAll(label); }",
   "suite": "board-rules",
-  "expect": "fn rules: kept as the function",
-  "only": "Rules are the function"
+  "only": "Rules are the function",
+  "expect": "fn rules: kept as the function"
  },
  {
   "name": "early: what is not as usual isn't counted with the function's problems",
@@ -19357,11 +19205,11 @@
  {
   "name": "explore: every piece is said to have a way",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "P('sbx_ex_head', r.pieces.length, { a: started })",
-  "replace": "P('sbx_ex_head', r.pieces.length, { a: r.pieces.length })",
+  "find": "{ a: r.pieces.filter((p) => p.level === 2).length }",
+  "replace": "{ a: r.pieces.length }",
   "suite": "board-explore",
-  "expect": "every piece that can run has a way found",
-  "only": "finds a way to run each piece"
+  "only": "finds a way to run each piece",
+  "expect": "every piece that can run has a way found"
  },
  {
   "name": "explore: a scenario's steps are said backwards",
@@ -19393,11 +19241,11 @@
  {
   "name": "explore: a scenario kept is a check of its first step",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "items: x.items, steps: s.steps, answers: [], expect });",
-  "replace": "items: x.items, steps: s.steps.slice(0, 1), answers: [], expect });",
+  "find": "items: x.items, steps: s.steps, answers: [], expect },",
+  "replace": "items: x.items, steps: s.steps.slice(0, 1), answers: [], expect },",
   "suite": "board-explore",
-  "expect": "a scenario kept is a saved check of it",
-  "only": "finds a way to run each piece"
+  "only": "finds a way to run each piece",
+  "expect": "a scenario kept is a saved check of it"
  },
  {
   "name": "explore: what was kept can be kept again",
@@ -19438,11 +19286,11 @@
  {
   "name": "explore: a rule added doesn't say so",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "added = (s) => fnr.some((h) => ruleSame(h, s.x));",
-  "replace": "added = () => false;",
+  "find": "added = (s) => fnr.some((h) => ruleSame(h, s.x)),",
+  "replace": "added = () => false,",
   "suite": "board-explore",
-  "expect": "one added is a rule of the function, and says Added",
-  "only": "finds a way to run each piece"
+  "only": "finds a way to run each piece",
+  "expect": "one added is a rule of the function, and says Added"
  },
  {
   "name": "explore: Add all adds one",
@@ -19528,11 +19376,11 @@
  {
   "name": "explore: what was found outlives a change of config",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": " && f.gen === (this._cfgGen || 0) ? f : null;",
-  "replace": " ? f : null;",
+  "find": "      return f && !f.running && f.of === this._sbxExOf(g) ? f : null;",
+  "replace": "      return f && !f.running ? f : null;",
   "suite": "board-explore",
-  "expect": "but not once a config has changed",
-  "only": "a scenario shown"
+  "only": "a scenario shown",
+  "expect": "but not once a config has changed"
  },
  {
   "name": "shake: nothing changed is said as history that couldn't be read",
@@ -20097,11 +19945,11 @@
  {
   "name": "map setting: a choice is given a number's control",
   "file": "custom_components/functions_board/frontend/ui/map.js",
-  "find": "live = /^(input_number|input_datetime)\\./.test(ent);",
-  "replace": "live = true;",
+  "find": "can = this._tuneLiveCan(ent),",
+  "replace": "can = 'yes',",
   "suite": "board-map",
-  "expect": "a shared setting that isn't a number or a time",
-  "only": "a setting several"
+  "only": "a setting several",
+  "expect": "a shared setting that isn't a number or a time"
  },
  {
   "name": "stops: a stop isn't kept one by one",
@@ -20567,74 +20415,65 @@
  {
   "name": "dialog: a check saved elsewhere since it was opened is saved over",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "return d.label !== this._data.ui.current || now == null ? 'gone' : canon(now) !== d.was ? 'changed' : null;",
-  "replace": "return d.label !== this._data.ui.current || now == null ? 'gone' : null;",
+  "find": "_checkEditOn(d, c) { return Object.assign(d, { on: this._checkMark(d.label, d.id), c:",
+  "replace": "_checkEditOn(d, c) { return Object.assign(d, { get on() { return this._m(); }, _m: () => this._checkMark(d.label, d.id), c:",
   "suite": "board-rules",
-  "expect": "0.39.0 saved elsewhere since it was opened: Save doesn't save over it, says so, and what was written is still there",
-  "only": "0.39.0 A check or the rules changed elsewhere"
+  "only": "0.39.0 A check or the rules changed elsewhere",
+  "expect": "0.39.0 saved elsewhere since it was opened: Save doesn't save over it, says so, and what was written is still there"
  },
  {
   "name": "dialog: Show what is there now keeps the dialog as it was",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      d.c = d.fn ? this._fnRulesDraft(d.label) : JSON.parse(JSON.stringify(now));\n",
-  "replace": "",
+  "find": "      this._checkEditOn(d, now);\n      this._checkEditDraw();",
+  "replace": "      this._checkEditOn(d, d.c);\n      this._checkEditDraw();",
   "suite": "board-rules",
-  "expect": "0.39.0 ... Show what is there now: the dialog is of their save, and saves on that",
-  "only": "0.39.0 A check or the rules changed elsewhere"
+  "only": "0.39.0 A check or the rules changed elsewhere",
+  "expect": "0.39.0 ... Show what is there now: the dialog is of their save, and saves on that"
  },
  {
   "name": "dialog: what is shown as theirs is still held to what it was first opened on",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      d.c = d.fn ? this._fnRulesDraft(d.label) : JSON.parse(JSON.stringify(now));\n      this._checkEditOn(d);",
-  "replace": "      d.c = d.fn ? this._fnRulesDraft(d.label) : JSON.parse(JSON.stringify(now));\n      d.newer = null;",
+  "find": "      this._checkEditOn(d, now);\n      this._checkEditDraw();",
+  "replace": "      const on = d.on; this._checkEditOn(d, now); d.on = on;\n      this._checkEditDraw();",
   "suite": "board-rules",
-  "expect": "0.39.0 ... saved then, it keeps what they added and what was written after",
-  "only": "0.39.0 A check or the rules changed elsewhere"
+  "only": "0.39.0 A check or the rules changed elsewhere",
+  "expect": "0.39.0 ... saved then, it keeps what they added and what was written after"
  },
  {
   "name": "dialog: Save mine over it asks again",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "if (!d) return; d.over = true; d.newer = null; this._checkEditGo(); },",
-  "replace": "if (!d) return; d.newer = null; this._checkEditGo(); },",
+  "find": "{ d.id = d.nid; d.on = null; } else d.on = this._checkMark(d.label, d.id);",
+  "replace": "{ d.id = d.nid; d.on = null; }",
   "suite": "board-rules",
-  "expect": "0.39.0 Save mine over it does that, knowingly; the other check stays",
-  "only": "0.39.0 A check or the rules changed elsewhere"
- },
- {
-  "name": "dialog: another check changed elsewhere counts as this one changed",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ".find((x) => x.id === d.id) || null; },",
-  "replace": ".map((x) => (x.id === d.id ? Object.assign({}, x, { n: this._checksOf(label).map((y) => y.name).join() }) : null)).find(Boolean) || null; },",
-  "suite": "board-rules",
-  "expect": "0.39.0 another check changed elsewhere is no reason to ask: both saves are kept",
-  "only": "0.39.0 A check or the rules changed elsewhere"
+  "only": "0.39.0 A check or the rules changed elsewhere",
+  "expect": "0.39.0 Save mine over it does that, knowingly; the other check stays"
  },
  {
   "name": "dialog: a check deleted elsewhere is called changed",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "now == null ? 'gone' : canon(now) !== d.was",
-  "replace": "now == null ? 'changed' : canon(now) !== d.was",
+  "find": "d.newer = !d.fn && !r.res.changed[0].now ? 'gone' : 'changed'; this._checkEditDraw();",
+  "replace": "d.newer = 'changed'; this._checkEditDraw();",
   "suite": "board-rules",
-  "expect": "0.39.0 deleted elsewhere while it was open: said, with the way to keep what was written as a new check",
-  "only": "0.39.0 A check or the rules changed elsewhere"
+  "only": "0.39.0 A check or the rules changed elsewhere",
+  "expect": "0.39.0 deleted elsewhere while it was open: said, with the way to keep what was written as a new check"
  },
  {
   "name": "dialog: a check deleted elsewhere is saved under its old id",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      if (!list.some((x) => x.id === d.id)) Object.assign(c, { id: uid() });\n",
-  "replace": "",
+  "find": "if (d.newer === 'gone' && !d.fn) { d.id = d.nid; d.on = null; }",
+  "replace": "if (d.newer === 'gone' && !d.fn) d.on = null;",
   "suite": "board-rules",
-  "expect": "0.39.0 ... saved as a new check beside what is there, under an id of its own",
-  "only": "0.39.0 A check or the rules changed elsewhere"
+  "only": "0.39.0 A check or the rules changed elsewhere",
+  "expect": "0.39.0 ... saved as a new check beside what is there, under an id of its own"
  },
  {
   "name": "dialog: the function's rules changed elsewhere are saved over",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "return d.fn ? this._fnRules(label) : this._checksOf(label)",
-  "replace": "return d.fn ? [] : this._checksOf(label)",
+  "find": "r = await this._dlgSaves(() => this._rulesSave(d.label, d.c.expect.map(cleanRule).filter(Boolean), d.on));",
+  "replace": "r = await this._dlgSaves(() => this._rulesSave(d.label, d.c.expect.map(cleanRule).filter(Boolean)));",
   "suite": "board-rules",
-  "expect": "0.39.0 the function's rules changed elsewhere while their dialog is open: not saved over either",
-  "only": "0.39.0 A check or the rules changed elsewhere"
+  "only": "0.39.0 A check or the rules changed elsewhere",
+  "expect": "0.39.0 the function's rules changed elsewhere while their dialog is open: not saved over either"
  },
  {
   "name": "typed number: less than a second is rounded to none",
@@ -20936,11 +20775,11 @@
  {
   "name": "explore, board: a suggestion changed and saved is still offered",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "added = (s) => fnr.some((h) => ruleSame(h, s.x));",
-  "replace": "added = (s) => fnr.some((h) => canon(h) === canon(s.x));",
+  "find": "added = (s) => fnr.some((h) => ruleSame(h, s.x)),",
+  "replace": "added = (s) => fnr.some((h) => canon(h) === canon(s.x)),",
   "suite": "board-explore",
-  "expect": "changed there and saved, it is the function.s rule as changed, and the suggestion says Added",
-  "only": "0.39.0 Explore finds a way to run each piece"
+  "only": "0.39.0 Explore finds a way to run each piece",
+  "expect": "changed there and saved, it is the function.s rule as changed, and the suggestion says Added"
  },
  {
   "name": "explore, board: a fan mode set is left out of what a scenario does",
@@ -21484,11 +21323,11 @@
  {
   "name": "going, board: the result is kept without the runs not over",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "going: [...new Set((r.going || []).map((x) => x.key))] });",
-  "replace": "going: [] });",
+  "find": "going: [...new Set((r.going || []).map((y) => y.key))] };",
+  "replace": "going: [] };",
   "suite": "board-rules",
-  "expect": "0.39.0b4 what something is as the check ends still passes",
-  "only": "run not over"
+  "only": "run not over",
+  "expect": "0.39.0b4 what something is as the check ends still passes"
  },
  {
   "name": "going, board: doesn't run is proposed of a run still going",
@@ -21502,11 +21341,11 @@
  {
   "name": "going, board: saving says nothing of the run still going",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "(going.length ? `<p class=\"muted ckgoing\">",
+  "find": "(d.going.length ? `<p class=\"muted ckgoing\">",
   "replace": "(false ? `<p class=\"muted ckgoing\">",
   "suite": "board-rules",
-  "expect": "0.39.0b4 saved with a run still going",
-  "only": "run not over"
+  "only": "run not over",
+  "expect": "0.39.0b4 saved with a run still going"
  },
  {
   "name": "deadline, board: the times it was met aren't said",
@@ -21520,20 +21359,20 @@
  {
   "name": "import, board: a part not known is dropped",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "const c = cleanCheck(Object.assign({}, o, { id: uid() }), { stored: true });",
-  "replace": "const c = cleanCheck(Object.assign({}, o, { id: uid() }));",
+  "find": "(this._chkImport = this._chkImport || uid()) }), { stored: true });",
+  "replace": "(this._chkImport = this._chkImport || uid()) }));",
   "suite": "board-rules",
-  "expect": "0.39.0b4 a shared check with a part this board",
-  "only": "run not over"
+  "only": "run not over",
+  "expect": "0.39.0b4 a shared check with a part this board"
  },
  {
   "name": "import, board: a newer check is said to be too big",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      if (c.cut && c.cut.includes('unknown')) { say(T('chk_import_newer')); return; }\n",
-  "replace": "",
+  "find": "say(c.cut.includes('unknown') ? T('chk_import_newer') : T('chk_too_long')); return; }",
+  "replace": "say(T('chk_too_long')); return; }",
   "suite": "board-rules",
-  "expect": "0.39.0b4 a shared check with a part this board",
-  "only": "run not over"
+  "only": "run not over",
+  "expect": "0.39.0b4 a shared check with a part this board"
  },
  {
   "name": "conflict, board: the mark is written by what its start is called",
@@ -21612,20 +21451,20 @@
  {
   "name": "far, board: nothing is read of other functions",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "        c.farArgs = [of, attrs, edit, items0];\n        await this._cmpFar(c, mine, of, attrs, edit, items0);\n",
+  "find": "        await this._cmpFar(c, true);\n        if (!mine()) return;\n",
   "replace": "",
   "suite": "board-compare",
-  "expect": "0.39.0b4 Compare says which other functions a change reaches",
-  "only": "other functions a change reaches"
+  "only": "other functions a change reaches",
+  "expect": "0.39.0b4 Compare says which other functions a change reaches"
  },
  {
   "name": "far, board: their checks are tried without being asked",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "if (!far.on || !far.list.some((x) => x.n)) { far.phase = 'ask'; return; }",
-  "replace": "if (!far.list.some((x) => x.n)) { far.phase = 'ask'; return; }",
+  "find": "far.phase = !far.list.length ? 'none' : !far.on || !far.list.some((f) => f.n) ? 'ask' : 'run';",
+  "replace": "far.phase = !far.list.length ? 'none' : !far.list.some((f) => f.n) ? 'ask' : 'run';",
   "suite": "board-compare",
-  "expect": "0.39.0b4 ... with what each has to try it on, and nothing tried until asked",
-  "only": "other functions a change reaches"
+  "only": "other functions a change reaches",
+  "expect": "0.39.0b4 ... with what each has to try it on, and nothing tried until asked"
  },
  {
   "name": "far, board: a check that doesn't run the change counts as a pass",
@@ -21809,11 +21648,11 @@
  {
   "name": "vary, board: keeping one takes the place of the others",
   "file": "custom_components/functions_board/frontend/ui/vary.js",
-  "find": "this._checksOf(v.label).concat([c])",
-  "replace": "[c]",
+  "find": "[{ op: 'check', label: v.label, id, on: null, to: c }]",
+  "replace": "[{ op: 'check', label: v.label, id: v.id, to: Object.assign({}, c, { id: v.id }) }]",
   "suite": "board-rules",
-  "expect": "0.39.0b4 Keep as a check saves the variation",
-  "only": "Variations of a saved check"
+  "only": "Variations of a saved check",
+  "expect": "0.39.0b4 Keep as a check saves the variation"
  },
  {
   "name": "vary, board: the two sides aren't named",
@@ -21977,11 +21816,11 @@
  {
   "name": "busier, board: every day is today",
   "file": "custom_components/functions_board/frontend/ui/early.js",
-  "find": "return same(d, now) ? T('early_today')",
-  "replace": "return true ? T('early_today')",
+  "find": "      return day === dayKey(Date.now(), { tz: this._hass.config && this._hass.config.time_zone }) ? T('early_today')",
+  "replace": "      return true ? T('early_today')",
   "suite": "board-early",
-  "expect": "0.39.0b4 ... yesterday's by its date, none before said as none",
-  "only": "far busier"
+  "only": "far busier",
+  "expect": "0.39.0b4 ... yesterday's by its date, none before said as none"
  },
  {
   "name": "shared, board: nothing is gathered",
@@ -22097,75 +21936,59 @@
  },
  {
   "name": "merge: a check's id two had is one",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": "id: uniq(String(c.id), ids), name:",
-  "replace": "id: String(c.id), name:",
-  "suite": "merge",
-  "expect": "board: every saved check comes over"
+  "file": "custom_components/functions_board/merging.py",
+  "find": "\"as\": free_id(r[\"id\"], ids)",
+  "replace": "\"as\": r[\"id\"]",
+  "suite": "backend",
+  "expect": "test_one_stays_and_all_of_the_other_comes_with_it"
  },
  {
   "name": "merge: a check named alike isn't told apart",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": "name: named(String(c.name || ''), names, o.name) })",
-  "replace": "name: String(c.name || '') })",
-  "suite": "merge",
-  "expect": "board: ... and a check named like one that is there"
+  "file": "custom_components/functions_board/merging.py",
+  "find": "\"name\": free_name(str(r.get(\"name\") or \"\")[:NAME_MAX] or \"Check\", names, name)",
+  "replace": "\"name\": str(r.get(\"name\") or \"\")",
+  "suite": "backend",
+  "expect": "test_one_stays_and_all_of_the_other_comes_with_it"
  },
  {
   "name": "merge: a rule both had is kept twice",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": "if (ruleKeys.has(k)) return; ruleKeys.add(k); rules.push(x); said.rules++;",
-  "replace": "ruleKeys.add(k); rules.push(x); said.rules++;",
-  "suite": "merge",
-  "expect": "board: the functions' own rules are one record"
+  "file": "custom_components/functions_board/merging.py",
+  "find": "                new = [x for x in _list(r, \"expect\") if canon(x) not in said]",
+  "replace": "                new = _list(r, \"expect\")",
+  "suite": "backend",
+  "expect": "test_one_stays_and_all_of_the_other_comes_with_it"
  },
  {
   "name": "merge: pins come with the group they had",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": "const q = { k: p.k, sig: p.sig, g: gid };",
-  "replace": "const q = { k: p.k, sig: p.sig, g: p.g, link: p.link };",
-  "suite": "merge",
-  "expect": "board: pinned values come over under a group named for where they came from"
+  "file": "custom_components/functions_board/merging.py",
+  "find": "if k not in (\"g\", \"link\")}, \"g\": group,",
+  "replace": "if k != \"link\"},",
+  "suite": "backend",
+  "expect": "test_one_stays_and_all_of_the_other_comes_with_it|test_pins_moved_together_stay_together"
  },
  {
   "name": "merge: what was dismissed is said twice",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": "if (d && typeof d.k === 'string' && !dk.has(d.k)) {",
-  "replace": "if (d && typeof d.k === 'string') {",
-  "suite": "merge",
-  "expect": "board: what was dismissed in Problems stays dismissed"
- },
- {
-  "name": "merge: the others' places come too",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": "  if (pins.length) L.pins = pins;",
-  "replace": "  (others || []).forEach((o) => Object.assign(L.nodes = L.nodes || {}, (o.layout || {}).nodes || {}));\n  if (pins.length) L.pins = pins;",
-  "suite": "merge",
-  "expect": "board: the layout that stays is as it was"
+  "file": "custom_components/functions_board/merging.py",
+  "find": "if isinstance(d, dict) and d.get(\"k\") not in gone:",
+  "replace": "if isinstance(d, dict):",
+  "suite": "backend",
+  "expect": "test_one_stays_and_all_of_the_other_comes_with_it"
  },
  {
   "name": "merge: an empty note counts as one lost",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": ".filter((n) => n && String(n.text || '').trim()).length",
-  "replace": ".length",
-  "suite": "merge",
-  "expect": "board: ... and what can't come is said"
+  "file": "custom_components/functions_board/merging.py",
+  "find": "if isinstance(n, dict) and str(n.get(\"text\") or \"\").strip())",
+  "replace": "if isinstance(n, dict))",
+  "suite": "backend",
+  "expect": "test_one_stays_and_all_of_the_other_comes_with_it"
  },
  {
   "name": "merge: what was handed in is changed",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": "const pins = Array.isArray(L.pins) ? L.pins.slice() : [],",
-  "replace": "const pins = Array.isArray(into.layout.pins) ? into.layout.pins : [],",
-  "suite": "merge",
-  "expect": "board: what was handed in isn't changed"
- },
- {
-  "name": "merge: an empty rules record is made",
-  "file": "custom_components/functions_board/frontend/lib/merge.js",
-  "find": "  if (rules.length) out.push(fnRulesRecord(rules, rulesAt || 0));",
-  "replace": "  out.push(fnRulesRecord(rules, rulesAt || 0));",
-  "suite": "merge",
-  "expect": "board: two with nothing kept make nothing"
+  "file": "custom_components/functions_board/merging.py",
+  "find": "    out = [dict(p) for p in mine]\n    here",
+  "replace": "    out = mine\n    here",
+  "suite": "backend",
+  "expect": "test_pins_moved_together_stay_together"
  },
  {
   "name": "sort: Merge is on with one ticked",
@@ -22215,56 +22038,20 @@
  {
   "name": "sort: two functions are merged without asking",
   "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "      if (kind === 'functions') { this._mgrMergeAsk(rows); return; }\n",
+  "find": "      if (kind === 'functions') return this._mgrMergeAsk(rows);\n",
   "replace": "",
   "suite": "board-import",
-  "expect": "0.39.0b4 two functions ticked: nothing is merged yet",
-  "only": "tick any rows"
+  "only": "tick any rows",
+  "expect": "0.39.0b4 two functions ticked: nothing is merged yet"
  },
  {
   "name": "sort: a paused function is merged away",
-  "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "      if (paused.length) return T('mgm_no_paused', { names: paused.map((f) => f.name).join(', ') });\n",
-  "replace": "",
+  "file": "custom_components/functions_board/frontend/ui/merge.js",
+  "find": "      return [of('paused').length ? T('mgm_no_paused', { names: names(of('paused')) }) : '',",
+  "replace": "      return ['',",
   "suite": "board-import",
-  "expect": "0.39.0b4 a function that is paused can't be merged away",
-  "only": "tick any rows"
- },
- {
-  "name": "sort: the checks of the function merged away are lost",
-  "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "        this._setChecks(into, copy(merged.checks), true);\n        before.others.forEach((o) => { const id = rec.idOf(o.label); this._data.functions",
-  "replace": "        before.others.forEach((o) => { const id = rec.idOf(o.label); this._data.functions",
-  "suite": "board-import",
-  "expect": "0.39.0b4 ... its saved checks and its rule are the merged function's",
-  "only": "tick any rows"
- },
- {
-  "name": "sort: Undo of a merge leaves the board's data merged",
-  "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "onUndo: async () => { if (done) back(); await refresh(); }, onRedo:",
-  "replace": "onUndo: async () => { await refresh(); }, onRedo:",
-  "suite": "board-import",
-  "expect": "0.39.0b4 Undo: both functions again",
-  "only": "tick any rows"
- },
- {
-  "name": "sort: Redo of a merge finds its own Undo changed",
-  "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "ours: async () => had.get(f.label).map((h) => h.id) });",
-  "replace": "ours: async () => [] });",
-  "suite": "board-import",
-  "expect": "0.39.0b4 Redo: merged again",
-  "only": "tick any rows"
- },
- {
-  "name": "sort: the function merged away keeps its label",
-  "file": "custom_components/functions_board/frontend/ui/manager.js",
-  "find": "        for (const f of others) await rec.registry('label', 'delete', { label_id: f.label }, { strip: true, ours: async () => had.get(f.label).map((h) => h.id) });\n",
-  "replace": "",
-  "suite": "board-import",
-  "expect": "0.39.0b4 merged: the other's pieces have the label of the one that stays",
-  "only": "tick any rows"
+  "only": "tick any rows",
+  "expect": "0.39.0b4 a function that is paused can't be merged away"
  },
  {
   "name": "pick: the device class filter lets everything through",
@@ -22516,7 +22303,7 @@
  {
   "name": "home counts: worth a look leaves out a check that fails",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "{ k: 'check', n: c && c.checkBad }, ",
+  "find": "{ k: 'check', n: c && (c.checkFailed || 0) + (c.checkUnsure || 0) }, ",
   "replace": "",
   "suite": "home",
   "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
@@ -22717,8 +22504,8 @@
  {
   "name": "card figures: a check that failed counts as passed",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "Math.max(0, c.checks - c.checkBad)",
-  "replace": "c.checks",
+  "find": "v: old === c.checks ? c.checks : c.checkOk || 0,",
+  "replace": "v: c.checks,",
   "suite": "home",
   "expect": "0.39.0b7 a card's figures"
  },
@@ -22750,11 +22537,11 @@
  {
   "name": "card figures: the foot says the checks again",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": ": !c.checks || (view !== 'rows' && this._actCard(c.label)) ? '' : c.checkRan",
-  "replace": ": !c.checks ? '' : c.checkRan",
+  "find": ": view !== 'rows' && this._actCard(c.label) ? '' : checkWords(c));",
+  "replace": ": checkWords(c));",
   "suite": "board-home",
-  "expect": "0.39.0b8 ... one that has a saved check has it as a figure",
-  "only": "what it did in two weeks"
+  "only": "what it did in two weeks",
+  "expect": "0.39.0b8 ... one that has a saved check has it as a figure"
  },
  {
   "name": "card figures: a failed run isn't marked",
@@ -22850,8 +22637,8 @@
  {
   "name": "card figures: a check that failed isn't marked",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "warn: !!c.checkBad }] : []),",
-  "replace": "warn: false }] : []),",
+  "find": "warn: (c.checkFailed || 0) + (c.checkUnsure || 0) > 0 }]",
+  "replace": "warn: false }]",
   "suite": "home",
   "expect": "0.39.0b7 a card's figures"
  },
@@ -23033,8 +22820,8 @@
  {
   "name": "home health: the tabs keep one order",
   "file": "custom_components/functions_board/frontend/lib/health.js",
-  "find": "[...HEALTH_TABS.filter((k) => n && n[k] > 0), ...HEALTH_TABS.filter((k) => !(n && n[k] > 0))]",
-  "replace": "[...HEALTH_TABS]",
+  "find": "HEALTH_TABS.slice().sort((a, b) => at(a) - at(b)); };",
+  "replace": "HEALTH_TABS.slice(); };",
   "suite": "health",
   "expect": "0.39.0b7 the tabs with something in them come first"
  },
@@ -23098,8 +22885,8 @@
  {
   "name": "home: an answer asked for before a choice puts the old order back (0.39.0b8)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "return (this.home = this._homeNow.reduce((a, change) => change(a) || a, v)); }); }",
-  "replace": "return (this.home = v); }); }",
+  "find": "get home() { return this._homeNow.reduce((v, change) => change(v) || v, this._homeKept); }",
+  "replace": "get home() { return this._homeKept; }",
   "suite": "boardsync",
   "expect": "a choice shows at once, and an answer to an earlier question"
  },
@@ -23155,11 +22942,11 @@
  },
  {
   "name": "why stopped: what stopped it isn't found in a nested condition",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "else if (part === 'conditions' && cond && typeof cond === 'object') cond = toList(cond.conditions)[+at];",
-  "replace": "else if (part === 'conditions') break;",
-  "suite": "wiring",
-  "expect": "0.39.0b8 ... in a nested condition"
+  "file": "custom_components/functions_board/frontend/lib/stopped.js",
+  "find": "    if (kind === 'or' ? val : !val) { const i = pick(ran, at, want);",
+  "replace": "    if (kind === 'or' ? val : !val) { const i = ran[0];",
+  "suite": "stopped",
+  "expect": "every case Home Assistant was asked has its words here"
  },
  {
   "name": "timeline: a run its conditions stopped is dimmed again",
@@ -23228,7 +23015,7 @@
  {
   "name": "health: a dismissed row stands whatever it becomes",
   "file": "custom_components/functions_board/frontend/lib/health.js",
-  "find": "return !!r && r.level === 'meant' && r.sig === sig; };",
+  "find": "return !!r && r.level === 'meant' && covers(r.sig || '', sig); };",
   "replace": "return !!r && r.level === 'meant'; };",
   "suite": "health",
   "expect": "0.39.0b8 ... and is listed again once it is another thing"
@@ -23286,7 +23073,7 @@
  {
   "name": "health, board: a phone names the sections still being read as empty",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "const none = this._hh.order.filter((k) => n[k] === 0);",
+  "find": "const none = this._hh.order.filter((k) => n[k] === 0 && !miss[k]);",
   "replace": "const none = this._hh.order.slice(1);",
   "suite": "board-health",
   "only": "0\\.39\\.0 Home health: a row dismissed",
@@ -23313,8 +23100,8 @@
  {
   "name": "home, board: an old look is never made again",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "_hhSumOld() { return !this._hhSum || Date.now() - this._hhSum.at >= 600000; }",
-  "replace": "_hhSumOld() { return !this._hhSum; }",
+  "find": "return a ? Math.max(0, a.read + (this._store.movedOn('home') ? LOOK_AGAIN_MS : LOOK_KEEP_MS) - Date.now()) : 0;",
+  "replace": "return a ? 1e9 : 0;",
   "suite": "board-home",
   "only": "a function whose last run failed needs a look",
   "expect": "0.39.0b8 ... a good run since"
@@ -23331,8 +23118,8 @@
  {
   "name": "rules: one not tried yet is said not to have come up",
   "file": "custom_components/functions_board/frontend/ui/rules.js",
-  "find": "looked({ of: rows.length, found: came })",
-  "replace": "looked({ of: list.length, found: came })",
+  "find": "says: looked({ of: rows.length, found: came,",
+  "replace": "says: looked({ of: list.length, found: came,",
   "suite": "board-rules",
   "only": "a rule that didn",
   "expect": "0.39.0b8 a rule no check has been run with"
@@ -23340,8 +23127,8 @@
  {
   "name": "rules: changed, the answers of before stay and nothing is run again",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      this._checkRes.delete(label);\n      this._save();\n      this._renderChecks();\n      this._checksDraw();\n      this._cmpDraw();\n      if (this._sbx) this._renderSbx();\n      this._runChecks(label, null, true);\n",
-  "replace": "      this._save();\n      this._renderChecks();\n      this._checksDraw();\n      this._cmpDraw();\n      if (this._sbx) this._renderSbx();\n",
+  "find": "canon([this._fnRules(label), this._fnRulesCut(label), this._ents",
+  "replace": "canon([this._ents",
   "suite": "board-rules",
   "only": "a rule that didn",
   "expect": "0.39.0b8 ... and changing the rules runs the checks"
@@ -23367,8 +23154,8 @@
  {
   "name": "why: a stopped run is asked about itself",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "return e.stop && here(e.stop.ent) ? { key: e.stop.ent, state: e.stop.state, so: true } : null;",
-  "replace": "return { key: e.key };",
+  "find": "return e.stop && here(e.stop.ent) && inLogbook(",
+  "replace": "return false && here(e.stop.ent) && inLogbook(",
   "suite": "board-history",
   "only": "from a run its conditions stopped",
   "expect": "0.39.0b8 ... its Why\\? asks about what stopped it"
@@ -23376,8 +23163,8 @@
  {
   "name": "why: a moment picked is read up to now",
   "file": "custom_components/functions_board/frontend/ui/cause.js",
-  "find": "const to = when ? when + 2500 : now,",
-  "replace": "const to = now,",
+  "find": "const to = when ? when + (o.so ? 1000 : 2500) : now;",
+  "replace": "const to = now;",
   "suite": "board-history",
   "only": "from a run its conditions stopped",
   "expect": "0.39.0b8 ... reading up to the moment of the row"
@@ -23438,10 +23225,677 @@
  },
  {
   "name": "static: a name another module of the library exports is left out of an import",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "file": "custom_components/functions_board/frontend/lib/stopped.js",
   "find": "import { clockText } from './times.js';\n",
   "replace": "",
   "suite": "static",
   "expect": "every name the board and its parts call is defined"
+ },
+ {
+  "name": "board data: a check changed since is written over (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        if not self.force and p.get(\"on\", None) != (mark(now) if now is not None else None):\n            self.changed.append({\"op\": i, \"label\": label, \"id\": cid, \"now\": now, \"mark\": mark(now) if now is not None else None})\n            return\n        if to is None:",
+  "replace": "        if to is None:",
+  "suite": "backend",
+  "expect": "test_nothing_is_written_over_what_changed_since"
+ },
+ {
+  "name": "board data: half of a change is made (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "    if d.changed:\n        return {\"done\": False, \"changed\": d.changed}\n    if over:",
+  "replace": "    if d.changed:\n        _commit(hass, board, d, client)\n        return {\"done\": False, \"changed\": d.changed}\n    if over:",
+  "suite": "backend",
+  "expect": "test_nothing_is_written_over_what_changed_since"
+ },
+ {
+  "name": "board data: more checks than there can be are kept (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "            if n > MAX_CHECKS_PER_FN and n > n0:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_as_many_as_there_can_be_and_no_more"
+ },
+ {
+  "name": "board data: a function's rules take one of its checks' places (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "            n, n0 = (sum(r[\"id\"] != RULES_ID for r in x) for x in (rows, was))",
+  "replace": "            n, n0 = (len(x) for x in (rows, was))",
+  "suite": "backend",
+  "expect": "test_as_many_as_there_can_be_and_no_more"
+ },
+ {
+  "name": "board data: more rules than are kept are stored, and cut at the next read (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "                if n > most:\n                    out.append({\"what\": \"rules\"",
+  "replace": "                if False:\n                    out.append({\"what\": \"rules\"",
+  "suite": "backend",
+  "expect": "test_as_many_as_there_can_be_and_no_more"
+ },
+ {
+  "name": "board data: too much already stands in the way of less (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "            if total > MAX_CHECKS_BYTES and total > total0:",
+  "replace": "            if total > MAX_CHECKS_BYTES:",
+  "suite": "backend",
+  "expect": "test_two_big_lists_trade_places_and_all_of_them_too_much"
+ },
+ {
+  "name": "board data: more pins than are kept are stored (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "                if n > most and n > _count(was_l, path):",
+  "replace": "                if False:",
+  "suite": "backend",
+  "expect": "test_more_pins_than_a_layout_holds"
+ },
+ {
+  "name": "board data: a full list's rules are behind its checks (0.39.0b9)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "sorted(rows, key=lambda r: r[\"id\"] != RULES_ID)",
+  "replace": "rows",
+  "suite": "backend",
+  "expect": "test_as_many_as_there_can_be_and_no_more"
+ },
+ {
+  "name": "board data: a check moved onto one that is there takes its place (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        if j >= 0:\n            self.changed.append({\"op\": i, \"label\": into, \"id\": new, \"now\": there[j], \"mark\": mark(there[j])})\n            return\n",
+  "replace": "        if j >= 0:\n            there.pop(j)\n",
+  "suite": "backend",
+  "expect": "test_a_check_moves_as_it_is_stored"
+ },
+ {
+  "name": "board data: a layout's Undo puts all of it back, whatever was moved since (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        if isinstance(lay, dict) and (isinstance(now, dict) or p.get(\"into\")):",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_a_layout_taken_back_place_by_place"
+ },
+ {
+  "name": "board data: looked at is changed (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "    for k in dict.fromkeys([*was, *now]):\n        if not at and k in _ASIDE:\n            continue\n",
+  "replace": "    for k in dict.fromkeys([*was, *now]):\n",
+  "suite": "backend",
+  "expect": "test_a_layout_by_its_revision_and_by_what_it_holds"
+ },
+ {
+  "name": "board data: asked how it would go, it is done (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "    if dry:\n        return {**out, \"dry\": True}",
+  "replace": "    if False:\n        return {**out, \"dry\": True}",
+  "suite": "backend",
+  "expect": "test_asked_only_how_it_would_go"
+ },
+ {
+  "name": "board data: what couldn't be written stays as if it was (0.39.0b9)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        change(hass, board, res[\"undo\"], client=\"\", strict=False)\n        raise",
+  "replace": "        raise",
+  "suite": "backend",
+  "expect": "test_on_the_disk_before_it_is_called_done"
+ },
+ {
+  "name": "board data: an answer stays the answer of a check that is another now (0.39.0b9)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "{\"current\": r[\"of\"] == marks.get(cid) and ",
+  "replace": "{\"current\": ",
+  "suite": "backend",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "board data: ... whatever became of the rules (0.39.0b9)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": " and r.get(\"rules\") == marks.get(RULES_ID) and (runs is None",
+  "replace": " and (runs is None",
+  "suite": "backend",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "board data: how a check came out is taken of another (0.39.0b9)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "r[\"how\"] in HOW and marks.get(r[\"id\"]) == r[\"of\"]]",
+  "replace": "r[\"how\"] in HOW]",
+  "suite": "backend",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "board data: a deleted check's answer stays (0.39.0b9)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "if k in ids}:\n                    self.results[lab] = left",
+  "replace": "}:\n                    self.results[lab] = left",
+  "suite": "backend",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "merge: values moved together come apart (0.39.0b9)",
+  "file": "custom_components/functions_board/merging.py",
+  "find": ", **({\"link\": links[p[\"link\"]]} if p.get(\"link\") else {})}",
+  "replace": "}",
+  "suite": "backend",
+  "expect": "test_pins_moved_together_stay_together"
+ },
+ {
+  "name": "merge: more than fits together is no reason to stop (0.39.0b9)",
+  "file": "custom_components/functions_board/merging.py",
+  "find": "        out[\"can\"] = not out[\"over\"] and not out[\"bad\"] and not any(",
+  "replace": "        out[\"can\"] = not any(",
+  "suite": "backend",
+  "expect": "test_what_does_not_fit_is_said_and_nothing_is_done"
+ },
+ {
+  "name": "merge: a function that is paused, parked or named can be merged away (0.39.0b9)",
+  "file": "custom_components/functions_board/merging.py",
+  "find": "not any(x[\"paused\"] or x[\"parked\"] or x[\"named\"] for x in out[\"from\"])",
+  "replace": "True",
+  "suite": "backend",
+  "expect": "test_what_stands_in_the_way"
+ },
+ {
+  "name": "merge: what was changed since it was reviewed is merged all the same (0.39.0b9)",
+  "file": "custom_components/functions_board/merging.py",
+  "find": "                if plan[\"sig\"] != sig:\n                    return {\"replanned\": plan}\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_was_changed_since_the_review_is_reviewed_again"
+ },
+ {
+  "name": "merge: Undo goes over a check edited since (0.39.0b9)",
+  "file": "custom_components/functions_board/merging.py",
+  "find": "                if not force and (was := self.merge_check(op, direction)[\"changed\"]):",
+  "replace": "                if False and (was := self.merge_check(op, direction)[\"changed\"]):",
+  "suite": "backend",
+  "expect": "test_undo_never_takes_what_came_after"
+ },
+ {
+  "name": "merge: stopped half way, it is left so (0.39.0b9)",
+  "file": "custom_components/functions_board/merging.py",
+  "find": "            left = await self._merge_undo(m)\n            if left:\n                self._merge_said(m, by, code=\"stopped\"",
+  "replace": "            left = \"\"\n            if left:\n                self._merge_said(m, by, code=\"stopped\"",
+  "suite": "backend",
+  "expect": "test_stopped_anywhere_it_is_as_it_was"
+ },
+ {
+  "name": "merge: a label made again gets another id (0.39.0b9)",
+  "file": "custom_components/functions_board/merging.py",
+  "find": "self.gw.label_create(f[\"fields\"], as_id=f[\"label\"])",
+  "replace": "self.gw.label_create(f[\"fields\"])",
+  "suite": "backend",
+  "expect": "test_a_label_renamed_since_comes_back_under_its_own_id"
+ },
+ {
+  "name": "merge: a name with whose it was is longer than there can be (0.39.0b9)",
+  "file": "custom_components/functions_board/merging.py",
+  "find": "    return want[: most - len(tail)].rstrip() + tail",
+  "replace": "    return want + tail",
+  "suite": "backend",
+  "expect": "test_names_and_ids_as_long_as_there_can_be"
+ },
+ {
+  "name": "board sync: a function made here is written as the whole list (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    if (!parts.length) parts = [",
+  "replace": "    if (parts.length) parts = [",
+  "suite": "boardsync",
+  "expect": "B06 a function added here and one added on another board"
+ },
+ {
+  "name": "one change: what is asked shows before the answer (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    if (!dry) this.wrote();\n    const r = await",
+  "replace": "    if (!dry) { this.wrote(); out.filter((p) => p.op === 'check' && p.to).forEach((p) => { const rows = d.checks[p.label] || (d.checks[p.label] = []), k = rows.findIndex((c) => c.id === p.id); if (k >= 0) rows[k] = p.to; else rows.push(p.to); }); }\n    const r = await",
+  "suite": "boardsync",
+  "expect": "change: nothing shows as kept before the answer"
+ },
+ {
+  "name": "one change: a check is asked for with no mark (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      if (p.op === 'check') return Object.assign({ on: known(p.label, p.id) }, p,",
+  "replace": "      if (p.op === 'check') return Object.assign({}, p,",
+  "suite": "boardsync",
+  "expect": "change: each check is named by the mark it was read with"
+ },
+ {
+  "name": "one change: another's newer check isn't taken in when it is refused (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      for (const l of new Set(r.changed.filter((c) => c.id).map((c) => c.label))) await this.takeRemoteChecks(d, l);\n",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "change: one changed elsewhere since it was read"
+ },
+ {
+  "name": "one change: a function taken off is written again as gone (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "{ d.functions = r.functions.slice(); this.last.fns = JSON.stringify(r.functions); this.fnRev = r.fn_rev; }",
+  "replace": "{ d.functions = r.functions.slice(); this.fnRev = r.fn_rev; }",
+  "suite": "boardsync",
+  "expect": "and nothing of it is left to write"
+ },
+ {
+  "name": "one change: an older answer takes the place of a newer one (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    if (rev != null && rev < (this.checkRevs[label] || 0)) return false;\n",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "an answer asked for before a change, and heard after it"
+ },
+ {
+  "name": "one change: a refused layout is sent again and again (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    this.refused.set(key, j);\n",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "a layout the integration refuses is told once"
+ },
+ {
+  "name": "one change: how a check came out stays when the rules change (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": " && (r.rules || null) === (m[FN_RULES_ID] || null) ? r : null;",
+  "replace": " ? r : null;",
+  "suite": "boardsync",
+  "expect": "results: nor when the function.s rules changed"
+ },
+ {
+  "name": "one change: ... or when the check does (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "return r && r.current && r.of === m[id] && ",
+  "replace": "return r && r.current && ",
+  "suite": "boardsync",
+  "expect": "results: a check saved since is another check"
+ },
+ {
+  "name": "home: a choice that couldn't be kept takes a later one with it (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      this._homeNow = this._homeNow.slice(this._homeNow.indexOf(change) + 1);",
+  "replace": "      this._homeNow = [];",
+  "suite": "boardsync",
+  "expect": "two quick choices, the second refused|and the next choice, kept"
+ },
+ {
+  "name": "rules: what of them can't be read is no part of what an answer is of (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "this._fnRulesCut(label), this._ents",
+  "replace": "this._ents",
+  "suite": "board-rules",
+  "only": "Rules made by a later version",
+  "expect": "with one of a later version among them it is run again"
+ },
+ {
+  "name": "rules: a rule that can't be read is left out without a word (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "lost.length ? { cut: [...new Set((c.cut || []).concat(lost))] } : {}",
+  "replace": "{}",
+  "suite": "board-rules",
+  "only": "Rules made by a later version",
+  "expect": "with one of a later version among them it is run again"
+ },
+ {
+  "name": "rules: one that can't be told is said not to have come up (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "found: came, failed: cant > 0 })",
+  "replace": "found: came })",
+  "suite": "board-rules",
+  "only": "came up, didn't",
+  "expect": "it can't be told whether it came up"
+ },
+ {
+  "name": "rules: one that is broken is said not to have come up (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "const up = (r) => r.asked > 0 || r.at != null,",
+  "replace": "const up = (r) => r.asked > 0,",
+  "suite": "board-rules",
+  "only": "came up, didn't",
+  "expect": "in the one check it is broken: it came up there"
+ },
+ {
+  "name": "health: one that couldn't look is among those with nothing in them (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "filter((k) => n[k] === 0 && !miss[k]);",
+  "replace": "filter((k) => n[k] === 0);",
+  "suite": "board-health",
+  "only": "what couldn't be read is said where it matters",
+  "expect": "on a phone its warning is in sight"
+ },
+ {
+  "name": "health: its tab says 0 (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "n[k] === 0 && miss[k] ? '?' : n[k]",
+  "replace": "n[k]",
+  "suite": "board-health",
+  "only": "what couldn't be read is said where it matters",
+  "expect": "on its tab too: no 0"
+ },
+ {
+  "name": "health: a blueprint list that couldn't be read is a list with none (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "if (!got) bpMissed++; bps[dom] = got || {};",
+  "replace": "bps[dom] = got || {};",
+  "suite": "board-health",
+  "only": "what couldn't be read is said where it matters",
+  "expect": "... and the blueprints"
+ },
+ {
+  "name": "home: what was read is said to be of now each time it is shown (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "return { at: a.read, n: healthCounts(res)",
+  "replace": "return { at: Date.now(), n: healthCounts(res)",
+  "suite": "board-home",
+  "only": "a check added or changed on another board",
+  "expect": "showing an answer doesn't make it newer"
+ },
+ {
+  "name": "home: a row dismissed on another board stays in Home's number (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "      if (this._page) this._pageRefresh();\n      this._cflDraw();",
+  "replace": "      this._cflDraw();",
+  "suite": "board-home",
+  "only": "a check added or changed on another board",
+  "expect": "a row dismissed on another board"
+ },
+ {
+  "name": "health, lib: what couldn't be read is nobody's (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "  return Object.fromEntries(Object.entries(out).filter(([, v]) => v));",
+  "replace": "  return {};",
+  "suite": "health",
+  "expect": "each thing that couldn't be read is its own section's"
+ },
+ {
+  "name": "health, lib: traces that couldn't be read count as none (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    runs: !!r.runsMissed || !!r.earlyMissed,",
+  "replace": "    runs: false,",
+  "suite": "health",
+  "expect": "each thing that couldn't be read is its own section's"
+ },
+ {
+  "name": "health: runs skipped and dismissed stay so however bad it gets (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "return b ? !a || +b[1] < 2 * +a[1] || +b[1] < +a[1] + WORSE : kept === now; };",
+  "replace": "return b ? true : kept === now; };",
+  "suite": "health",
+  "expect": "runs skipped and dismissed: listed again at twice as many"
+ },
+ {
+  "name": "health: ... or are back with the next one (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "return b ? !a || +b[1] < 2 * +a[1] || +b[1] < +a[1] + WORSE : kept === now; };",
+  "replace": "return kept === now; };",
+  "suite": "health",
+  "expect": "runs skipped and dismissed: listed again at twice as many|one dismissed before it was said of how many"
+ },
+ {
+  "name": "home: a check that hasn't been run is called passed (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "const checksOld = (c) => (c.checks || 0) - (c.checkOk || 0) - (c.checkFailed || 0) - (c.checkUnsure || 0);",
+  "replace": "const checksOld = () => 0;",
+  "suite": "home",
+  "expect": "one added since the other was run isn't passed|all passed, some failed, some couldn't tell, none run yet"
+ },
+ {
+  "name": "compare: another function's old pass stays beside its new check (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "      old.forEach((l) => { far.ones.delete(l); far.marks.delete(l); });\n",
+  "replace": "",
+  "suite": "board-compare",
+  "only": "another function it reaches is changed on another board",
+  "expect": "its check changed on another board: the pass goes|at no moment was the old pass there"
+ },
+ {
+  "name": "compare: a rule given to that function changes nothing it is held to (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "_checksMark(label) { return canon(this._checksOf(label)) + this._checkWith(label); }",
+  "replace": "_checksMark(label) { return canon(this._checksOf(label)); }",
+  "suite": "board-compare",
+  "only": "another function it reaches is changed on another board",
+  "expect": "a rule given to that function, and nothing else"
+ },
+ {
+  "name": "compare: a version's answer stays when a check is another (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": " || k.of === this._checksMark(c.label)) return;",
+  "replace": ") return;",
+  "suite": "board-compare",
+  "only": "today's saved checks tried on a version",
+  "expect": "changed on another board while a version's answer shows"
+ },
+ {
+  "name": "compare: broken all along with nothing changed in it is nothing to try it on (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';",
+  "replace": "if (r.unknown.length || r.unsure || !h.n) r.outcome = 'cant';",
+  "suite": "board-compare",
+  "only": "Compare on history with no change in it",
+  "expect": "on all day, with at most a minute allowed: already broken"
+ },
+ {
+  "name": "explore: its end is only said where it is in sight (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "      if (g.tab !== 'ex' || (this._compact && g.view !== 'see')) this._toast(",
+  "replace": "      if (g.tab !== 'ex') this._toast(",
+  "suite": "board-explore",
+  "only": "Explore on a phone, opened from Checks",
+  "expect": "gone back to Do while it looked"
+ },
+ {
+  "name": "explore: its tab is shown with the other side of the phone up (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
+  "find": "g.tab = tab; g.view = 'see'; this._renderSbx(); },",
+  "replace": "g.tab = tab; this._renderSbx(); },",
+  "suite": "board-explore",
+  "only": "Explore on a phone, opened from Checks",
+  "expect": "it opens on See and on Explore together|with one press to it"
+ },
+ {
+  "name": "map: with something unread, no connection found is said of all of it (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "looked({ of: 1, failed: !!f.missed }) === 'cant'",
+  "replace": "false",
+  "suite": "board-map",
+  "only": "what couldn't be read is said in the list",
+  "expect": "with no connection found, that is only of what could be read"
+ },
+ {
+  "name": "map: what couldn't be read is said only over the picture (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "_fmSide(f) { return this._fmMissed(f) + this._fmSideOf(f); }",
+  "replace": "_fmSide(f) { return this._fmSideOf(f); }",
+  "suite": "board-map",
+  "only": "what couldn't be read is said in the list",
+  "expect": "the list says what couldn't be read, in sight"
+ },
+ {
+  "name": "vary: what came of a check that is another now stays (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "if (v && !c) this._closeModal(); else if (c && this._varySig(v.label, c) !== v.sig)",
+  "replace": "if (v && !c) this._closeModal(); else if (false)",
+  "suite": "board-rules",
+  "only": "Variations of a saved check",
+  "expect": "the check changed on another board: its variations are tried again"
+ },
+ {
+  "name": "vary: the dialog of a deleted check stays open (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "if (v && !c) this._closeModal(); else if",
+  "replace": "if (v && !c) return; else if",
+  "suite": "board-rules",
+  "only": "Variations of a saved check",
+  "expect": "deleted there, the dialog closes"
+ },
+ {
+  "name": "merge, board: a plan that couldn't be read is one with nothing in it (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/merge.js",
+  "find": "plan ? { phase: 'ok', plan } : { phase: 'err', why: T('mgm_unread', { why: err }) }",
+  "replace": "{ phase: 'ok', plan: plan || { into: { name: '' }, from: [], over: [], bad: [], unread: [], can: true, sig: '' } }",
+  "suite": "board-import",
+  "only": "tick any rows",
+  "expect": "a plan that couldn"
+ },
+ {
+  "name": "merge, board: another chosen to stay, the plan is of the first (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/merge.js",
+  "find": "{ M.into = t.dataset.mstay; this._ha.quiet(this._mergeRead(),",
+  "replace": "{ M.into = t.dataset.mstay; this._ha.quiet(Promise.resolve(),",
+  "suite": "board-import",
+  "only": "tick any rows",
+  "expect": "another one chosen to stay: the plan is read again"
+ },
+ {
+  "name": "merge, board: changed since it was looked at, it is merged all the same (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/merge.js",
+  "find": "      if (r.replanned) { Object.assign(M, { phase: 'ok', plan: r.replanned, why: T('mgm_replanned') }); this._mergeDraw(); return; }\n",
+  "replace": "",
+  "suite": "board-import",
+  "only": "tick any rows",
+  "expect": "changed since it was looked at"
+ },
+ {
+  "name": "merge, board: Undo asks nobody whether anything changed since (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/merge.js",
+  "find": "rec.note({ check: (dir) => this._mergeCheck(op, dir),",
+  "replace": "rec.note({ check: async () => true,",
+  "suite": "board-import",
+  "only": "tick any rows",
+  "expect": "its Undo asks the integration whether everything is as the merge left it"
+ },
+ {
+  "name": "why stopped: of an \"or\" that failed only one part is said (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/stopped.js",
+  "find": "    return all.length ? all.flatMap(",
+  "replace": "    return all.length ? all.slice(0, 1).flatMap(",
+  "suite": "stopped",
+  "expect": "every case Home Assistant was asked has its words here"
+ },
+ {
+  "name": "why stopped: a \"not\" is read as what is in it (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/stopped.js",
+  "find": "want = kind === 'not' ? !val : val,",
+  "replace": "want = val,",
+  "suite": "stopped",
+  "expect": "every case Home Assistant was asked has its words here|from the place it stopped at alone"
+ },
+ {
+  "name": "why stopped: a part switched off is a reason (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/stopped.js",
+  "find": "!(kids[i] && kids[i].enabled === false) && see.came(at + '/' + i) !== null && ",
+  "replace": "",
+  "suite": "stopped",
+  "expect": "every case Home Assistant was asked has its words here"
+ },
+ {
+  "name": "why stopped: one that can't be checked is the reason though another is false (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/stopped.js",
+  "find": "  if (no !== undefined) return { n: no,",
+  "replace": "  if (no !== undefined && bad === undefined) return { n: no,",
+  "suite": "stopped",
+  "expect": "every case Home Assistant was asked has its words here"
+ },
+ {
+  "name": "why stopped: not for long enough is said as not so (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/stopped.js",
+  "find": "how: cut != null ? 'for' : 'state', wanted",
+  "replace": "how: 'state', wanted",
+  "suite": "stopped",
+  "expect": "every case Home Assistant was asked has its words here"
+ },
+ {
+  "name": "why stopped: the order a trace has its keys in decides (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/stopped.js",
+  "find": "ran: (p) => (at.get(p) || []).sort((a, b) => a - b),",
+  "replace": "ran: (p) => (at.get(p) || []),",
+  "suite": "stopped",
+  "expect": "the same trace with its keys in another order is read the same"
+ },
+ {
+  "name": "why: a change from after the moment answers for it (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "{ logic, at: o.so ? when : null })",
+  "replace": "{ logic })",
+  "suite": "board-history",
+  "only": "of a moment: nothing from after it",
+  "expect": "the door closed eight hours before and opened a second after"
+ },
+ {
+  "name": "why, lib: ... in the list itself (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": " && (at == null || Math.floor(r.when * 1000) <= at)",
+  "replace": "",
+  "suite": "stopped",
+  "expect": "asked of a moment: a change at that very moment counts"
+ },
+ {
+  "name": "why: nothing in the day before is nothing at all (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "        if (list.length || z.failed) break;",
+  "replace": "        break;",
+  "suite": "board-history",
+  "only": "of a moment: nothing from after it",
+  "expect": "nothing in the day before but something after: it looks further back"
+ },
+ {
+  "name": "why: a logbook that can't be read is no change (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "      if (z && !Array.isArray(r)) z.failed = true;\n",
+  "replace": "",
+  "suite": "board-history",
+  "only": "of a moment: nothing from after it",
+  "expect": "a logbook that can't be read is said"
+ },
+ {
+  "name": "why: what the run saw and the logbook doesn't say isn't told (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "const differs = z.saw != null && z.at === 0 && row0 && !sameValue(z.saw, row0.state)",
+  "replace": "const differs = false",
+  "suite": "board-history",
+  "only": "of a moment: nothing from after it",
+  "expect": "the logbook's last change isn't what the run saw"
+ },
+ {
+  "name": "why, lib: a counter is asked of the logbook, which has none of it (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "return !(d === 'counter' || d === 'proximity' || ",
+  "replace": "return !(",
+  "suite": "stopped",
+  "expect": "what the logbook keeps nothing of"
+ },
+ {
+  "name": "store: an answer is as new as its last part (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/store.js",
+  "find": "read: h && h.since === job.since ? h.read : this._now() };",
+  "replace": "read: this._now() };",
+  "suite": "store",
+  "expect": "an answer that comes in parts is as old as its first part"
+ },
+ {
+  "name": "store: one whose reading began earlier takes its place (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/store.js",
+  "find": "    if (h && h.since > job.since) return h;\n",
+  "replace": "",
+  "suite": "store",
+  "expect": "one whose reading began earlier never replaces it"
+ },
+ {
+  "name": "store: what changed while it was read counts as in it (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/store.js",
+  "find": "a = { value, of: job.of, since: job.since, read:",
+  "replace": "a = { value, of: job.of, since: this._tick(), read:",
+  "suite": "store",
+  "expect": "changed while it was being read"
+ },
+ {
+  "name": "times: which day it is goes by the browser's zone (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/times.js",
+  "find": "export function dayKey(ms, o = {}) {\n  const z = zoneOf(o);",
+  "replace": "export function dayKey(ms, o = {}) {\n  const z = undefined;",
+  "suite": "looked",
+  "expect": "0.39.0b9 today and yesterday are the zone|the same moments in another zone"
+ },
+ {
+  "name": "times: yesterday is 24 hours ago (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/lib/times.js",
+  "find": "k === new Date(Date.parse(now + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) ? 'yesterday'",
+  "replace": "k === dayKey(Date.now() - 864e5, o) ? 'yesterday'",
+  "suite": "looked",
+  "expect": "a day of 23 or 25 hours is one day"
  }
 ]

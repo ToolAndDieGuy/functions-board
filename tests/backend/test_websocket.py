@@ -165,6 +165,11 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/fn_onoff", "label": "a", "what": "pause"},
         {"type": "functions_board/fn_onoff_check", "op": "x", "dir": "undo"},
         {"type": "functions_board/fn_onoff_back", "op": "x", "dir": "undo"},
+        # (0.39.0b9) functions merged, by the engine
+        {"type": "functions_board/fn_merge_plan", "into": "a", "from": ["b"]},
+        {"type": "functions_board/fn_merge", "into": "a", "from": ["b"], "sig": "s"},
+        {"type": "functions_board/fn_merge_check", "op": "x", "dir": "undo"},
+        {"type": "functions_board/fn_merge_back", "op": "x", "dir": "undo"},
     ):
         tried.add(msg["type"])
         await ws.send_json_auto_id(msg)

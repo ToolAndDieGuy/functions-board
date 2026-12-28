@@ -83,8 +83,9 @@ them.
   configuration (`findConfigIssues`, plus `findProblems`' errors for automations outside any function,
   `_probCtx(null)`), runs (`findRunIssues` on `trace/list`). Check every function (`_hhRun`) runs each function's
   saved checks through `_runChecks` one after another (never a second engine), with progress, Cancel after the
-  function in hand (`run.stop`), and keeps `_data.ui.healthRun` (`at`, `ha` version, `failed`) only when it finished;
-  `_hhStale()` marks the Tools button when Home Assistant's version has changed since. The words never say something
+  function in hand (`run.stop`). What came of it isn't kept as a run (0.39.0b9): the page says how every function's checks stand
+  (`_hhStands`, from `_checkStand`), whoever ran them; `_hhStale()` is the version of Home Assistant one of those answers is
+  from, when it is another now. The words never say something
   is safe to remove. A row's ⋮ (`_hhMoreBtn`) is a menu above the dialog (`overmodal`). 0.34.0: `findLogicIssues` (a
   state an entity is never in, from `FIXED_STATES` in `lib/states.js`, generated from Home Assistant's own enums by
   `scripts/gen_entity_states.py`, `--check` weekly, and an entity's `options`; an action of an entity domain,
@@ -274,12 +275,10 @@ them.
   variable, say) is remembered in `_condBad` like `invalid_format`, so it is asked once.
 - **Merging in Sort into functions** (0.39.0b4; `lib/merge.js`, `ui/manager.js`). A tick is for Import and for Merge:
   `mergeKind(rows)` says what the ticked rows can become. `groups` is a join of their parts (`_mgrJoin`, as an offer
-  taken); `into` is that join and then `_mgrImport` of its row; `functions` asks (`_mgrMergeAsk`, `_mgrM`, `.mgmdlg`)
-  and `_mgrMergeGo` does it in one change set: every holder of the others' labels relabelled to the one that stays, the
-  groups' pieces labelled, the others' labels deleted (`ours`: the holders its own Undo gives the label back to), then
-  the board's data (`mergeBoard`: checks, the rules record, pins under a group per function, dismissals; `put`/`back`
-  on Undo and Redo, under `rec.idOf` of each label). Versions are the integration's, by label id, and aren't touched:
-  a label made again by Undo has its id again, so they are there again. A function that is paused or has parked pieces
+  taken); `into` is that join and then `_mgrImport` of its row; `functions` asks (`_mergeAsk`, `ui/merge.js`, `.mgmdlg`) and
+  the integration does it (0.39.0b9, `merging.py`: changing-home-assistant.md, "Merging functions"). Versions are the
+  integration's, by label id, and aren't touched: a label made again by Undo has its id again, so they are there again. A
+  function that is paused, has parked pieces, or whose label something acts on
   can only stay. The row model still never joins two functions: that merge is done at once, then the list is clustered
   again. A function has a row however small. **Pick items' filters** (`g.pf`: area, dc, int) are fields of the index
   rows (`area`, `dcs`, `ints`; a device has its entities' classes and platforms). **Whose a piece is**: `_homeOf(key,

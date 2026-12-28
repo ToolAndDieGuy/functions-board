@@ -44,6 +44,10 @@ The check keeps the steps you took, the states and time they started from, and w
 **How it runs.** The board replays every check of the function on its current configs whenever one of its automations,
 scripts or helpers changes, and when you open the function. It runs in the sandbox, so it never touches your devices.
 
+**What it came to is kept with the check**, for every board and everyone who opens one: whether it passed, when, and on what.
+That answer is of the check, the function's rules and its automations as they were then. Change any of them, here or
+somewhere else, and it is no answer any more: the check counts as not run, never as passed, until it is run again.
+
 **When one fails**, it becomes a red [problem](problems.md) on the function ("Door left open closes it after 15 min:
 the door ended open"), and the list's count goes up. **Replay** plays it in the sandbox, step by step, so you can see
 where it went differently.
@@ -78,8 +82,9 @@ The problem says which. A check replays the states it captured, attributes inclu
 entity has today doesn't creep into an old check.
 
 **Limits.** A check holds at most 100 steps, 100 expectations, 50 answers, 300 starting states and 300 pieces, and
-values of 4,000 characters. One that's bigger isn't saved cut short: the board says what's over, so you can make it
-shorter. A check with no steps or no expectations isn't stored at all.
+values of 4,000 characters. A function holds at most 50 checks and 100 rules; the rules take no check's place. What
+goes over isn't saved cut short: the board says what is over, in numbers, and what you wrote stays in front of you. A check
+with no steps or no expectations isn't stored at all.
 
 **Managing checks.** The function's own panel has a **Checks** tab, beside Edit and Problems
 ([the function's panel](board.md#the-functions-own-panel)): open it with **Edit** in the toolbar or the problems chip,
@@ -88,8 +93,9 @@ with what it expected and found, or couldn't be told with why), and:
 
 - **Run**: run it now.
 - **Replay**: play it in the sandbox, step by step.
-- **Record it again**, in place of Replay, on a check that can't say because your automations now read something it didn't
-  capture: the same steps are played from your home as it is now and saved over the check, with that in it.
+- **Record it again**, in place of Replay, on a check that can't say because your automations, or a rule, now go by
+  something it didn't capture: the same steps are played and saved over the check, with that in it, as it is in your home
+  now. What the check started from already stays as it was.
 - in its **⋮** menu: **Edit** (its name, the order and values of its steps, and what it expects), **Share** (the check
   as text, to copy) and **Delete**.
 
@@ -102,9 +108,12 @@ names the entities it uses and the states it starts from: share it only where th
 Checks are kept by the integration (`.storage/functions_board.checks`), shared between administrators, and are part
 of [versions](versions.md) and [snapshots](snapshots.md).
 
-**Two people at once.** If you and another administrator change the same check at once, theirs is kept and you're told.
-If you change a check that someone else deleted meanwhile, your change is kept, so the check comes back, and you're
-told: delete it again if it should go.
+**Undo.** Saving a check, changing it, bringing one in, deleting one, and changing the function's rules are each a step of
+**Undo**. It takes back that check and nothing else: one that somebody saved meanwhile, on another device, is left alone. If
+the very check it would take back was changed since, it asks first.
+
+**Nothing says "saved" before it is.** The board waits for the integration's answer. If the answer never comes, it says the
+check may not have been saved, and what you wrote stays there to save again.
 
 **Checks kept by an older board.** Checks first kept inside a function's layout (before 0.14) are moved to their own
 file only once they are written there; two that shared an ID are both kept (the second with a number after its ID).
@@ -120,7 +129,8 @@ from a scenario you already know, not from the home as it happens to be now.
 **Open in two places.** If a check (or the function's rules) is changed somewhere else while you have its editor open, in
 another tab or by someone else, **Save** doesn't save over that. It says so and keeps what you wrote: **Show what is there
 now** puts their version in the editor, **Save mine over it** saves yours all the same. A check deleted meanwhile can be
-saved as a new one. A change to another check of the function is no reason to ask: both are kept.
+saved as a new one. A change to another check of the function is no reason to ask: both are kept. Recording a check again
+asks the same way.
 
 ### Variations
 
@@ -169,9 +179,9 @@ tab: **Add a rule** there, and every check is held to it. Only *how many times s
 ## Check every function
 
 [Home health](home-health.md) has **Check every function**: it replays every function's saved checks, one function
-after another, and lists the functions with a check that failed, couldn't tell, or couldn't be replayed. Do it after Home Assistant updates. When the board sees
-that Home Assistant's version has changed since every function was last checked, **Home health** in the left column is
-marked, and its page says from what version to what.
+after another, and lists the functions with a check that failed or couldn't tell. Do it after Home Assistant updates. When
+one of the answers was given on another version of Home Assistant, **Home health** in the left column is marked, and its page
+says from what version to what.
 
 ## Tests
 

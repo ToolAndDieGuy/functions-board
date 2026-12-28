@@ -30,10 +30,12 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   `healthCounts(res)` in `lib/health.js`; `hh-tab` replaces the address); on a phone (0.39.0b8) `_hhStack` puts the sections with
   something in them under one another, those with nothing (a count of 0; null is still being read, and is shown) under one
   fold, and `_hhToSec` goes to the one the address names. `_hhOpen` while it
-  shows looks again. Home's card reads `_hhSummary()` (`_hhSum`: the page's own look, or `_hhPrime`'s light one,
-  `_hhLoad(r, { light })`: no template traps, no attributes; what the page read of those is kept in `_hhSum.slow` until a
-  config is saved), older than ten minutes looked at again (`_hhSumOld`), and `_hhRunLine()`; `healthRun.fns` keeps how each
-  function's checks did (`_hhRunOf`), for its card's `check` tag. **Labels, Snapshots and Replace as pages** (step 4):
+  shows looks again. Home's card reads `_hhSummary()`: the newest look at the whole home is the store's answer `"home"`
+  (0.39.0b9: the page's own look, or `_hhPrime`'s light one, `_hhLoad(r, { light })`: no template traps, no attributes; what
+  the page read of those holds until a config is saved), counted anew at each draw (`_hhNow`) and never stamped by one. It is
+  made again when `_hhSumDue()` says so: ten minutes after it was read, or one once anything it is of changed. What it
+  couldn't read is `healthMissed(res)`, by section. `_hhRunLine()` and a card's figures say how the checks **stand**
+  (`_checkStand(label)`: ok, failed, unsure, old). **Labels, Snapshots and Replace as pages** (step 4):
   `page()` takes `title` and `back` for a view under a page's first; a page's foot is `dialogFoot` (`cancel: false`
   where the way back is at the top), and `modal-cancel` inside `.page` is `_pageBack()` (up one view, else Home).
   Labels: `_lmPage` reads the view from the address (`[]`, `[lid]`, `[lid, 'merge' | 'delete']`; a label that's gone
@@ -245,8 +247,15 @@ store, with what caused each. `_dbgFill` reads the logbook backwards from there,
   Such a row has `gone: true`: no trace is asked for or offered.
 - **Why?, from a row** (0.39.0b8, `_dbgAsk(e)`): a run its conditions stopped has no logbook entry (Home Assistant fires
   `automation_triggered` only once they pass), so nothing can be followed back from it. It asks about the entity the failed
-  condition read (`e.stop`, from `stoppedAt` in `lib/wiring.js`, which finds the condition at a trace's path, nested ones too).
-  Asked about a moment, `_openCause` reads up to that moment, and says so when the logbook has nothing there.
+  condition read (`e.stop`; `lib/stopped.js`: `stopOf` for a trace, `stopAt` for a place alone, `stopAsk` for what the logbook can
+  be asked of it).
+  Asked about a moment, `_openCause` reads up to that moment (`causeRows`' `at`: never a change after it; a day, a week, thirty
+  days back), and says so when the logbook has nothing there, or something else than the run saw (`z.saw`).
+- **Why a run stopped has one reader, `lib/stopped.js`** (0.39.0b9; there were three, each picking its own part of a trace). It goes
+  by how Home Assistant decides: the last condition looked at is the one that decided, but for an "or" that failed and an "and"
+  under a "not", where every part had a say. `tests/shared/stops.json` is what a real Home Assistant answered
+  (`tests/backend/test_stops.py`, `FB_RECORD=1`), and `tests/stopped.test.js` holds the words to it. A new kind of condition is a
+  case there first.
 
 ## The room a panel leaves (0.39.0b7)
 

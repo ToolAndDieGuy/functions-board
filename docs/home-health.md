@@ -24,7 +24,13 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 count and an address of its own (`/-/health/conflicts`, `/-/health/templates`), so a link or a bookmark can point at
 one. On a phone the sections are under one another, those with something in them first; the ones with nothing are named in
 one line at the end, which opens them. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
-dashboard…") and changes nothing. Pressing **Home health** again while it shows looks again. Each line has:
+dashboard…") and changes nothing. Pressing **Home health** again while it shows looks again.
+
+**A section that couldn't read everything says so** at its top: what it missed (the runs Home Assistant keeps, three
+templates, a dashboard), and that what is listed is only of the rest. With nothing found in the rest its tab has a **?**, not a
+0, and on a phone it is not among the sections with nothing in them.
+
+Each line has:
 
 - **Show** or **Problems**: the item on its function's board, or that function's problems;
 - **Open**, **Edit**, **Settings** or **Runs**: Home Assistant's own page for that item;
@@ -36,7 +42,9 @@ dashboard…") and changes nothing. Pressing **Home health** again while it show
 the section's count and Home's, on every board. It is under **dismissed** at the end of its section, with **Bring back**.
 
 It is listed again when what was found is another thing: a run that failed is dismissed until a later run fails, a dashboard
-until something else on it is gone, a template until it is edited. Deleting the automation or helper forgets it. Conflicts,
+until something else on it is gone, a template until it is edited. **Skipped by its mode** and **Runs too fast** come back once
+it is clearly worse: at least twice as many as when you dismissed it, and at least three more. Deleting the automation or
+helper forgets it. Conflicts,
 templates not true in a while and automations that aren't as usual have their own words for it (**That's intended**, for
 one), and do the same.
 
@@ -49,14 +57,14 @@ sent to your devices. It is at the top of the page once a function has a saved c
   which stops after the function in hand; what was checked is kept on each function's Problems.
 - When it's done, it lists the functions with a check that failed (or couldn't tell), each with **Problems**, or says
   every check passed.
-- It remembers when it last finished and on which Home Assistant version ("Last checked yesterday, on Home Assistant
-  2026.12.1"), with how many functions had a check that failed, couldn't tell, or couldn't be replayed. "Every check
-  passed" means exactly that. A run remembered by an older version of the board counted only failures, so it says what
-  else it found isn't known.
+- Between runs it says how every function's checks **stand**: what each came to when it was last run, wherever that was (the
+  function opened on your phone counts), with when the oldest of those answers is from. A check that was made or changed since
+  it was last run, or whose function's rules or automations were, has no answer: it is counted apart, as not run since, and
+  "every check passed" is never said over it.
 
-**Do it after Home Assistant updates.** When the board sees that Home Assistant's version has changed since every
-function was last checked, **Home health** in the left column gets a dot, and the page says "Home Assistant was
-updated from 2026.12.1 to 2026.12.2 since every function was last checked."
+**Do it after Home Assistant updates.** When one of those answers was given on another version of Home Assistant than
+yours is now, **Home health** in the left column gets a dot, and the page says "Home Assistant was updated from 2026.12.1
+to 2026.12.2 since some checks were last run."
 
 A function with no saved checks has nothing to check. [Testing](testing.md) explains how to make good ones.
 
@@ -343,5 +351,5 @@ the traces) or was past a limit (1,500 templates, 1,000 entities' history) is sa
 clear. A blueprint automation is read as Home Assistant fills it in. An automation or script disabled in Home
 Assistant's settings is read only so that what it uses counts as used (a helper only it names is not "nothing uses");
 it is not looked over for problems, since it can't run. It reads them once when it opens;
-close and open it again to read them anew. It changes nothing. The board keeps, for you only, when every function was
-last checked and on which Home Assistant version.
+close and open it again to read them anew. It changes nothing. What each saved check came to is kept by the integration with
+the checks (`.storage/functions_board.checks`), for everyone who uses the board.

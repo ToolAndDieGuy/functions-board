@@ -66,10 +66,13 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   The board asks for every MQTT entity on it, member or not, draws an arrow from each of its exact topics' boxes into
   it, and a publish to a literal topic is an arrow to that topic's box.
 - **Saved checks** (0.9.0; own store in 0.14.0): `cleanCheck()` and `runCheck()` in `lib/sandbox/checks.js`; checks are kept
-  per function in `.storage/functions_board.checks` (`checks.py`, `functions_board/checks`,
-  `functions_board/set_checks`, moved from the old `layout.checks` on start). The open sandbox records into
-  `_sbx.rec`; `_runChecks()` replays them on the current configs (results per config generation, `_cfgGen`), and
-  failing ones join the problems (`c_failed`, `c_unsure`). The engine passes itself to `tpl(template, vars, engine)`,
+  per function in `.storage/functions_board.checks` (`checks.py`, `functions_board/checks`; changed through
+  `functions_board/change`: changing-home-assistant.md, "The board's own data"). The open sandbox records into
+  `_sbx.rec`; `_runChecks()` replays them on the current configs, and
+  failing ones join the problems (`c_failed`, `c_unsure`). **How each stands** (0.39.0b9) is one thing, `_checkResOf(label)`:
+  this page's own result while it is of the check, the rules, the pieces and the configs there are now (`_checkWith`), else what
+  another board found on just that, which the integration keeps with the marks it was of (`check_results`, `Checks.ran`,
+  `said`). A check with neither has no answer, and nothing may call it passed. The engine passes itself to `tpl(template, vars, engine)`,
   so templates read the states of the engine that asked. **Never simulate in a second engine** (0.16.1 removed one): a
   check is only as good as the sandbox that runs it, and the sandbox is held to Home Assistant's core by `tests/diff`.
   Where they show (0.37.0): the function's **Checks** tab (`_openChecks`) and the sandbox's own **Checks** tab
@@ -79,8 +82,8 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   `trigger`) from the engine's log (`gap` on a log entry; `eng.unfollowed`, automations with a trigger it doesn't
   follow) and is unsure on any, worded by `chk_gap_*`; a check replays its captured attributes (none: none) at its own
   time; `cleanCheck` keeps `cut` (over `CHECK_MAX`, `checkOver`) and the board refuses to save one (`chk_too_big`);
-  `sbxRewrite` leaves `{% raw %}` blocks. `_runChecks` returns `{ n, done, failed, unsure }`; `_hhRun` keeps
-  `healthRun` `{ v: 2, failed, unsure, notrun }` (no `v`: `hh_run_old`). `_usesRead` reads live configs
+  `sbxRewrite` leaves `{% raw %}` blocks. `_runChecks` returns `{ n, done, failed, unsure }`. (0.39.0b9: a rules record this
+  board can't take in whole makes every check held to it unsure, `_fnRulesCut`.) `_usesRead` reads live configs
   (`_liveConfig`, never a version tab's) and sets `looked.complete` (every config, the helpers' sources unless capped,
   every dashboard: `_readDashboards`' `missed`); orphans only when complete, `_impactFor`'s `incomplete` keeps a piece
   (`stays_unread`). Health's history and template reads count what failed or was capped. `inputsOnly(cfg)`: a
@@ -154,11 +157,12 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
 **A dialog that edits a kept record saves over what it opened on** (0.39.0b3, from an outside audit: with a check open in
 two tabs, the second Save dropped the rule the first had added and said "saved"). The board's own data merges by row
 (`BoardSync`), so two editors on *different* checks never lose anything; the loss was inside one row, where the dialog
-held a copy from when it opened and wrote the whole of it back. The rule: `_checkEditOn(d)` notes `d.was`, the canon of
-the record as opened (the check by id, or `_fnRules(label)`); `_checkEditGo` asks `_checkEditNewer(d)` before it writes,
-and on `'changed'` or `'gone'` writes nothing, keeps the draft and draws the notice (`.cknewer`) with the two ways out,
+held a copy from when it opened and wrote the whole of it back. The rule: `_checkEditOn(d, c)` notes `d.on`, the mark
+the record had as it opened; `_checkEditGo` names it in the change, and the integration says when that isn't what is there
+any more (0.39.0b9; the page compared what it had itself, which another board's save hadn't reached yet). Then
+nothing is written, the draft stays and the notice is drawn (`.cknewer`) with the two ways out,
 `chk-edit-theirs` (`_checkEditTheirs`: the dialog on what is kept now, noted again as opened) and `chk-edit-mine`
-(`_checkEditMine`: `d.over`, once; a check that is gone is saved under a new id). A new dialog that holds a copy of
+(`_checkEditMine`, once; a check that is gone is saved under a new id). A new dialog that holds a copy of
 something `BoardSync` keeps does the same; the ones that write to Home Assistant (arrows, recipes, the wizard) already
 refuse on `stale`.
 

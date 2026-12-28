@@ -85,14 +85,28 @@ any rows can be made one: tick two or more, of either kind, and press **Merge**.
   chosen first, and lists what happens. Every piece of the others gets the label of the one that stays in place of
   its own, and the others are deleted as functions. The pieces themselves aren't changed.
   - **What comes with them**: saved checks (one named like a check that is there says whose it was), the function's
-    own rules, pinned values (under a group named for the function they came from) and what you dismissed in Problems.
+    own rules, pinned values (under a group named for the function they came from), what you dismissed in Problems, and
+    what a recipe's automation was made from.
   - **What can't**: saved versions (a version knows only the pieces of the function it was saved in), and the frames,
     notes, presets and box positions of the other board. The pieces that come over are laid out as any newly added
     piece is.
   - **Said before you confirm**: an automation or dashboard that uses the entities Home Assistant has for a function
     that goes away (its Status, its Version).
-  - A function that is **paused**, or has **parked pieces**, can only be the one that stays.
-  - One **Undo** puts all of it back: both functions, their pieces, checks and layouts, and the versions with them.
+  - **What stands in the way** is said by name, and then nothing can be merged that way round: a function that is
+    **paused**, one with **parked pieces**, and one whose label an automation or script acts on (*turn off everything
+    labeled Porch* would act on nothing). Each of those can still be the one that stays.
+  - **More than one function can hold** (50 saved checks, 100 rules, 200 pinned values) is said in numbers, and nothing
+    is merged.
+
+The integration works this list out from what it keeps, and does the merge itself, all of it or nothing: stopped in the
+middle (Home Assistant refuses one step, say), it puts back what it had done and says why. If anything it was worked out from
+changed between the list and your **Merge**, nothing is merged, and the dialog shows how it is now. If the list couldn't be
+read, it says so, never that there is nothing to bring.
+
+One **Undo** puts all of it back: both functions, their pieces, checks and layouts, and the versions with them. What you
+made since stays where it is: a check you added to the merged function is still there after Undo. If something that came with
+the merge was changed since, Undo asks first. Home Assistant restarted in between forgets how to undo a merge, and Undo says
+that.
 
 ## Importing
 

@@ -21,9 +21,13 @@ A function with no saved checks starts on history. Pick the other one at any tim
 | **Still passes** | It holds either way |
 | **Didn't come up** | A rule that had nothing to say in what was tried, with either version: nothing is broken, and nothing was put to the test |
 | **Can't tell** | Something it depends on isn't known, and it says what |
-| **Nothing to try it on** | The function has no saved checks, or nothing it reads was recorded in those days. It says nothing about your change, either way. With a shorter time picked, it offers the last 7 days. You can still save |
+| **Nothing to try it on** | The function has no saved checks, or nothing it reads was recorded in those days and no rule had anything to say of them. It says nothing about your change, either way. With a shorter time picked, it offers the last 7 days. You can still save |
 
 The answer at the top is never better than the worst one under it.
+
+**With nothing recorded, a rule is still judged.** A light that has been on all week, with a rule that it may be on for an hour,
+is **Already broken**, though nothing changed in those days; one that has been off all week, with a rule about when it is on,
+didn't come up. A line under the answer says that nothing changed in the time looked at, with a longer one to pick.
 
 An attribute set on something whose state stays as it was counts as something it does: a thermostat's fan set to another
 mode, a light to another brightness, is a difference.
@@ -57,6 +61,9 @@ tried with every further change, like the function's own. Each function then say
   pieces and what it was recorded with. A function that only *goes by* a light your automation turns on has that light set
   by hand in its checks.) What reaches it is when and how that thing changes, which is what the way shown tells you.
 - **No saved checks**: nothing says whether it still does what it should.
+
+What is said of another function is of its checks, its rules and its pieces as they are now. If any of them is changed while the
+comparison shows, here or on another device, its answer goes at once, and it is tried again.
 
 The line above them counts the three: *This change reaches 3 other functions: 1 checked, 1 whose checks don't cover it, 1
 with no saved checks.* If part of the home couldn't be read, that is said too: a function that wasn't found isn't a function

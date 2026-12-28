@@ -30,10 +30,11 @@ Earlier ones are with the thing they are about.
   engine write of the board's data compares first. Keys moved to a label's new id are worked out for all of them at
   once (`engine.label_moves(keys, labels)`: a key whose place another mover is leaving is no clash; used by both the
   make and the relabel path). *The board's sync* (`lib/boardsync.js`): the page is served by the integration it talks
-  to, so the checks have their own store whenever layouts have revisions; a checks read that fails is `checksUnread`
-  (no check written until `_checksRecover` has read them and put the ones made meanwhile on what is stored). A stored
-  check this board can't read whole is kept as stored (`opaque`, `_checksIn`/`_checksOut`; `hidden(label)` for the
-  Checks tab's line): **never send a cleaned list back as the whole list**. A first board is moved in with
+  to, so the checks have their own store whenever layouts have revisions; a checks read that fails is `unread`, and is
+  asked again. A stored
+  check this board can't read whole is kept as stored (`opaque`, `_checksIn`/`_rowOut`; `hidden(label)` for the
+  Checks tab's line): **never send a cleaned list back as the whole list** (0.39.0b9: no list is sent at all, each check by
+  itself). A first board is moved in with
   `if_empty` (the integration answers `taken` when a functions list is there) and called moved only when it was
   (`notStored()` has the board save it again when it wasn't). *Triggers*: `trigList(list)` in `lib/constants.js` is a
   trigger list as Home Assistant runs it (an item that is only `{ triggers: [...] }` is its triggers, one level:
@@ -136,3 +137,19 @@ Earlier ones are with the thing they are about.
   made once: what a box, a tile or a tag says comes from the function that made the list, never from a second look.
 - **One way for a thing to change** (0.39.0b8). The rules were changed from two places, and only one of them ran the checks
   again. A change with consequences has one method that has them all; whoever changes it calls that.
+- **Twenty-five findings, five causes** (0.39.0b9, an outside review of 0.39.0b8: a full one, with a walk through every
+  screen). Fixed by what lay behind them, each cause with a rule that a static test or a set of recorded cases holds:
+  1. *The page changed whole lists of saved work and said "done" before it was* → one change command, all or none, by what was
+     read (changing-home-assistant.md, "The board's own data").
+  2. *An answer was kept without what it is an answer to* → it carries what it is of, when that was read and what couldn't be
+     (structure.md, "Answers"). It is the second time (0.39.0b8's "not looked at said as found none"): when a screen shows
+     something worked out, ask first what would make it untrue, and who hears that.
+  3. *Three readers of one trace* → `lib/stopped.js`, held to what a real Home Assistant answered. **A second reader of the same
+     thing is a fault that hasn't shown yet**: look for the first, and widen it.
+  4. *One question answered in two places* (can this setting be changed now; which day it is; in what order a problem's users
+     stand) → one method each, asked by both.
+  5. *What came of something was drawn where it isn't in sight* → what is asked for by a press is shown where the person is, or
+     said there with a way to it.
+  Two smaller things it left. A name that two modules of the library export is passed on from neither by `lib/index.js`, without
+  a word: a static rule. And a limit is refused as something is written, with the numbers, never cut as it is read: what is
+  cut later was called saved.

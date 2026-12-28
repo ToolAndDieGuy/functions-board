@@ -114,7 +114,9 @@ With History open, **select an automation**. The top of History answers "*{autom
 run?" from its last runs, as Home Assistant recorded them:
 
 - **Conditions not met**, with the condition that failed, what it needs and what it saw: "condition 1 needs Garage Door to
-  be open; it was closed".
+  be open; it was closed". Which part of a condition that is, is read the way Home Assistant decides it: in "(Away or Night)
+  and Door closed" with Away on, it is the door that is named, never the half that was so. Where several parts failed
+  together and any one of them would have been enough, all are named.
 - **Ran**, and how far it got.
 - **It is turned off**: nothing sets it off until it's turned on again.
 - **No attempts stored**: Home Assistant stores one each time a trigger fires, so nothing stored means none of its
@@ -132,7 +134,9 @@ it?** on an automation or script, opens **Why?** in the drawer.
 
 1. It lists the box's changes (or runs) of the last 24 hours, from Home Assistant's logbook, newest first. With none in a
    day it looks back 7 days, then 30, and says how far it looked. Opened from a row in History, it reads up to that moment
-   and starts from it; if the logbook has nothing at that moment, it says that, and lists what it does have.
+   and starts from it; if the logbook has nothing at that moment, it says that, and lists what it does have. Asked why
+   something **was** as it was (from a run its conditions stopped), it never answers with a change that came after.
+   If the logbook's last change isn't what the run saw, it says both: something between them isn't in the logbook.
 2. **Pick one**, and it follows that change back through what caused it, newest first: the hall lamp turned on, by the
    run of "Lamp follows motion", started by the hall motion sensor changing to detected, which its own device did.
 3. The chain ends at what started it all:
@@ -158,7 +162,9 @@ What a step can open is under it while it's picked:
 
 **Light it up on the board** plays the whole chain on the function you have open, as far as its steps are boxes there.
 
-Why? only reads Home Assistant's logbook and traces. An entity the recorder leaves out has no logbook, and Why? says so.
+Why? only reads Home Assistant's logbook and traces. An entity the recorder leaves out has no logbook, and Why? says so. The
+logbook keeps nothing of an attribute, of a counter, or of a sensor that is a measurement, so History doesn't offer Why? for
+those: the row itself says what the run needed and what it saw.
 
 ## Traces
 

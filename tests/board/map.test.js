@@ -62,7 +62,7 @@ test('0.39.0 Map: an arrow where one function goes by what another does, and exa
   await fbq(page, '.drawer .fment').selectOption(AWAY);
   const ent = { felt: await text(page, '.fmside [data-key="felt"] .fbrow'), direct: await text(page, '.fmside [data-key="direct"] li') };
   check('0.39.0 an entity picked: every function that feels a change to it, with the way, and what names it', ent.felt.length === 1 && /^Morning ?Heat down$/.test(ent.felt[0]) && ent.direct.length === 2 && ent.direct.some((x) => /Leaving changes it/.test(x)) && ent.direct.some((x) => /Heat down is triggered by it/.test(x)), ent);
-  const wrote = fake.calls.slice(mark).map((c) => c.type || '').filter((t) => /set_layout|set_functions|set_checks|call_service|_registry\/(update|create|delete)/.test(t));
+  const wrote = fake.calls.slice(mark).map((c) => c.type || '').filter((t) => /functions_board\/(change|set|fn_)|call_service|_registry\/(update|create|delete)/.test(t));
   check('0.39.0 ... and it changes nothing', wrote.length === 0, wrote);
   await fbq(page, '.fmside [data-act="fm-go"]').filter({ hasText: 'Heat down' }).first().click();
   const at = await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k) && !b._page ? b._data.ui.current : null), HT), 8000).catch(() => null);

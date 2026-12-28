@@ -18,12 +18,8 @@ at once. Read it before touching anything that changes a home or the board's own
   Assistant only through Repairs from `missing.py`, storage under its own name and (0.38.0) its own write gateway
   (the next entry). A new kind of write is a method on `Writer`, a test in `writer.test.js` and a
   mutant. The board's own data (functions, layouts, saved checks, the per-person view) is read and written only
-  through `class BoardSync` (`lib/boardsync.js`, `this._sync`):
-  `load()` (the store mode, revisions, separate checks, moving older data on), `markSaved`, `write(d)` (only what
-  changed, each layout with its revision; another board's newer layout wins and is handed back for the board to
-  redraw), `takeRemote(d)` and `takeRemoteChecks(d, label)` (another board's saves, keeping a change of this one not
-  yet written). The board keeps `_save()`'s timing and `_onShared`'s redraws; a static rule holds the data messages to
-  BoardSync. The integration's own files are all made through `storage.py`'s `Kept` (`read`, `load(clean)`,
+  through `class BoardSync` (`lib/boardsync.js`, `this._sync`; a static rule): see **The board's own data**, below.
+  The integration's own files are all made through `storage.py`'s `Kept` (`read`, `load(clean)`,
   `save(data)`, `save_now`, `remove`, `lock`; a migration for the board's first store): a static rule allows Home
   Assistant's `Store` nowhere else.
 - **The Python write gateway** (0.38.0, `gateway.py`, `class Gateway`, `BoardData.gateway`): the one place the
@@ -233,20 +229,36 @@ at once. Read it before touching anything that changes a home or the board's own
   and `fields` only at a script's top. `_usesRead` reads Node-RED's flows now when the board shows them (`await
   this._nodered()`); `looked.nrMissed` also when the switch is on and the app's flows weren't freshly read, with
   `looked.nrWhy` ('off' | 'read') for Home health's words.
-- **Saving the board's own data** (0.36.7, a bug hunt of 0.36.6): `BoardSync.write()` waits for every job and no
-  longer forgets everything on a failure; a failed job puts back only its own `last` entry (`_job(p, undo)` for the
-  person's view, the old one-store write and the per-person store; layouts, the list and checks do it themselves), so
-  `takeRemote` keeps working and the next merge has its base. `_writeFns`/`_writeChecks` hold a conflict's revision in
-  a local until a write lands. `_doSave` keeps a failed save pending and tries again (`save-retry`, `SAVE_RETRY_MS`
-  doubling to `SAVE_RETRY_MAX`; the toast once per streak, `_saveFails`, `save_retry`); `_catchUp()` flushes a pending
-  save.
+- **The board's own data** (0.39.0b9; it was whole lists, sent from eight places and called saved before the answer: a
+  refused write lost checks). **A change is one request that names each thing changed and what it was read as; all of it
+  happens or none; nothing says "saved" before the answer.**
+  - **The integration** changes it in `boarddata.py` and nowhere else (a static rule): `change(hass, board, parts, dry, force)`
+    carries the parts out on a copy, judges that, and only then makes it the board's. The parts are in the file's head:
+    `check` (one, or the rules' record, by its mark), `move` (a check to another function, as it is stored), `layout` (by its
+    revision or its mark, or some places in it), `function`, `functions`, `checks` (the engine's). A **mark** (`prints.mark`)
+    is of what a thing holds, whatever order its keys are in. The answers: `done` with `undo` (the parts that take it back,
+    with the marks it left), `changed` (which, and what is there now), `over` (`{ what, n, most }`), `bad`. `change_now`: on
+    the disk before it is called done. The limits are in `const.py` and `lib/limits.js` (a static rule holds them equal);
+    **what is over is refused, never cut**, and what was too much before never stands in the way of less.
+  - **The page** has two ways in, by what is changed. `_boardChange(parts, { label, text, rec })` (`ui/saved.js`) for checks,
+    rules and what goes with them: `Recorder.board` asks `BoardSync.change` and makes the undo step from the answer's `undo`
+    (its check is the same change asked `dry`); a dialog that saves goes through `_dlgSaves` (its button busy, what was
+    refused said in it, still open). `_save()` for what a person does all the time (a box moved): it shows at once and
+    `BoardSync.write` sends each layout by its revision and each function put on the list or taken off, a moment later. A
+    write that failed for want of an answer is tried again (`save-retry`); one that was **refused** isn't, until it is
+    something else (`refused`).
+  - **What was changed, here or elsewhere, is heard in one place**: `_boardMoved(labels)` draws what shows it, and
+    `_answersMoved()` has every answer that may be of it look (`docs/dev/structure.md`, "Answers").
+  - A stored check this board can't read whole stays as it was stored (`opaque`, `_rowOut`), and goes back with a change to it.
+  - `functions_board/set_checks`, `set_layout`, `set_functions` are callers of `change` for a page still open from before.
+- **Merging functions** (0.39.0b9, `merging.py`, part of `Switch`): `merge_plan` (what comes with each, what can't, what
+  doesn't fit, what stands in the way; asked `dry`), `merge` with the plan's `sig` (planned again first: changed since, it
+  answers `replanned`), `merge_check` and `merge_back` for Undo and Redo. The order makes it safe to stop: the label on every
+  piece, then the board's data as one change on the disk, and only then the labels deleted. The page (`ui/merge.js`) shows the
+  plan and asks; it works out none of it.
 - **Two people, edits elsewhere** (0.36.5, an audit): the functions list and each function's checks have revisions as
-  layouts do (`fn_rev` on `BoardData`, each function's checks' own in `checks.py`, kept with what they count;
-  `functions_board/get` and `/checks` hand them out); a write at an older one is answered `{ conflict, rev, functions
-  | checks }`, and `BoardSync._writeFns`/`_writeChecks` put their own changes since what they last had on it
-  (`mergeFunctions`, `mergeChecks` by check id, with the board's cleaner; both edited: the stored one stays, in `ids`)
-  and write again (`{ kind: 'functions' | 'checks' }` in `write()`'s result, `chk_both_changed`). The fake does the
-  same. `Store.asOfNow` reads again while stale (4 times, then `still_changing`; `_liveConfig` gives the newest read
+  layouts do (`fn_rev` on `BoardData`, each function's checks' own in `checks.py`, kept with what they count).
+  `Store.asOfNow` reads again while stale (4 times, then `still_changing`; `_liveConfig` gives the newest read
   then). `EditorWatch._queue` recovers from a failed look; a failed first read isn't watched. Template Studio keeps
   `tw.placeOf` and finds it again by text (`tplPut`'s `where.was`). `tplparse.py` answers places in UTF-16 (`_u16`).
   `latest()` in `cause.js` prefers at or before. `durLike` keeps milliseconds. `mergeInto` gives ids of their own.

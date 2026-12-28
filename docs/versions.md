@@ -102,6 +102,10 @@ From 0.39 to 0.38: everything is still read, and coming back to 0.39 later finds
 **rules**: they are kept as long as you don't add, change or delete a saved check of that function there, which saves its
 checks without them.
 
+Between the pre-releases of 0.39, going back costs little: what the saved checks came to is worked out again, and a function that
+has all 50 checks and rules besides shows 49 of them, the last put aside until you return. Some of what you dismissed in Home
+health shows again, and 0.39.0b7 and earlier forget the rows dismissed since.
+
 ## Opening a version
 
 **Show on the board** on a version opens it in a tab beside **Now** (what's there now, always marked):

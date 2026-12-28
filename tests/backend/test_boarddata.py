@@ -322,6 +322,28 @@ async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistan
     assert list(again.results[label]) == ["b"] and again.said(label, None)["b"]["current"] is True
 
 
+async def test_a_check_an_older_board_put_aside_is_back_while_there_is_room(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """A board from before 0.39.0b9 takes fifty rows, the rules among them, and puts the last check aside: it is listed again here."""
+    from custom_components.functions_board.checks import Checks  # noqa: PLC0415
+
+    key = "functions_board.checks"
+    fifty = [ck(f"c{i}") for i in range(50)]
+
+    async def read(functions: list[Any], invalid: list[Any]) -> Any:
+        hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {"functions": {"garage": functions}, "invalid": {"garage": invalid}}}
+        ch = Checks(hass)
+        await ch.async_load()
+        return ch
+
+    ch = await read([rules(1), *fifty[:49]], [fifty[49], {"id": 7}])
+    assert [r["id"] for r in ch.get("garage")] == ["fn-rules", *[f"c{i}" for i in range(50)]] and ch.invalid == {"garage": [{"id": 7}]}, "what is no check stays aside"
+    # no room, or the same check there already: as it was, and none twice
+    ch = await read([rules(1), *fifty], [ck("late")])
+    assert len(ch.get("garage")) == 51 and ch.invalid == {"garage": [ck("late")]}
+    ch = await read([ck("a")], [ck("a")])
+    assert [r["id"] for r in ch.get("garage")] == ["a"] and ch.invalid == {}
+
+
 # ---------- the pretend integration of the board's own tests answers alike (tests/lib/boarddata.js)
 
 SHARED = Path(__file__).parents[1] / "shared" / "boarddata.json"

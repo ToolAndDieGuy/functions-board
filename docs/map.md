@@ -63,8 +63,8 @@ reads it. A function that nothing else joins to the others is on the picture for
 
 Pick it. A number or a date and time has a control there (**Change … here**), with the helper's own limits and unit: it is set
 right away, for every function that reads it, as one step you can undo. A switch, a choice or a text says what it is now and
-where it is changed: in Home Assistant, or from a dashboard. Under it are the functions a change would reach, and each
-automation that names it.
+where it is changed: in Home Assistant, or from a dashboard. One that is unavailable, or isn't there any more, says so, and has
+no control until it is back. Under it are the functions a change would reach, and each automation that names it.
 
 To turn a fixed value into such a setting, use [Make this a setting](edit.md#make-this-a-setting) in Edit on each value
 that should follow it.
@@ -77,5 +77,6 @@ that read it, those that read what those change, and so on, each with the way th
 ## What it reads
 
 Your automations and scripts as they are now, and what your helpers read. A value worked out by a template while an automation runs
-can't be known, so a connection made only that way isn't shown. If something couldn't be read, the page says what. It changes
+can't be known, so a connection made only that way isn't shown. If something couldn't be read, the page says what, over the
+picture and over the **List**, and never that there is no connection: there is none in what could be read. It changes
 nothing, with one exception you ask for: the value of a shared setting, set where you change it.

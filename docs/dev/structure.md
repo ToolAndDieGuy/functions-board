@@ -107,6 +107,14 @@ The parts of the board's class and their registry, the actions, drawing, and the
   drops functions and layouts whose label is gone, but only on registries asked after the board data (`newer('reg',
   'data')`): that rule replaced 0.9.2's check. A restore plan reads the registries asked when it's made (`_regNow()`).
   The board's own data (`this._data`) and its sync with the shared store are as they were.
+- **Answers** (0.39.0b9): what the board works out and shows as an answer (Home health's look, a check's result, Compare, a
+  version's checks, a check's variations, what Explore found) **carries what it is of; when that is another now, it is no answer
+  any more.** Three things to have for a new one: what it is of, worked out by one method (`_checkWith(label)`: a function's
+  rules, pieces and configs; `_checksMark(label)`: its checks with those; `Store.begin(key, of)`/`end` for what is read from Home
+  Assistant); when that was *read* (never `Date.now()` in something that draws: a static rule); and what couldn't be read, said
+  (`lib/looked.js`: `looked({ of, found, failed })` → found, nothing, cant, none). It is dropped where changes are heard,
+  `_answersMoved()` in `ui/saved.js`, which every reload, config change and other board's save goes through: add it there, and
+  nowhere else.
 - **The drawer** (0.24.0, `lib/drawer.js`, `this._dw`): one thing open in the side drawer at a time. Every opener
   calls `this._dw.open(mode, data)` (the state is `this._dw.state`, `{ mode, ...data }`; `_dw.current(st)` tells an
   async renderer its drawer was replaced) and `_closeDrawer()` calls `close()`; a mode's leaving is its hook in

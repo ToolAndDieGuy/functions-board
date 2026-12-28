@@ -31,7 +31,7 @@ const phase = (page) => el(page, (b) => { const c = b._$.drawer.querySelector('.
 const over = (page) => until(async () => { const p = await phase(page); return p && p !== 'run' ? p : null; }, 10000);
 const say = (page, sel) => el(page, (b, s) => [...b._$.drawer.querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), sel);
 // what was asked that changes something, from a mark on
-const WRITES = /config\/automation\/config|set_user_data|set_checks|set_layout|snapshot_take|call_service|_registry\/update|functions_board\/(set|save|put|switch|version_)/;
+const WRITES = /config\/automation\/config|set_user_data|snapshot_take|call_service|_registry\/update|functions_board\/(set|save|put|switch|version_|change|fn_)/;
 const wrote = (fake, from) => fake.calls.slice(from).filter((c) => !(c.method && c.method === 'GET')).map((c) => c.type || c.path || (c.msg && c.msg.type) || '').filter((t) => WRITES.test(t));
 
 test('0.39.0 Compare: what breaks, changed again where it is, a rule added on the way, and Save from there', async ({ browser, fake }) => {
@@ -78,7 +78,7 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   const back = { p: await phase(page), v: (await say(page, '.cmpv'))[0], save: await fbq(page, '.drawer [data-act="tune-save"]').isDisabled(), knob: await fbq(page, '.drawer input[type="time"]').count() };
   check('0.39.0 ... put back as it was: nothing to compare or save, and its control is still there to change', back.p === 'clean' && /Nothing is changed/.test(back.v) && back.save && back.knob === 1, back);
   await time(page, '05:21'); await over(page);
-  check('0.39.0 comparing wrote nothing but the rule that was saved', wrote(fake, mark).every((t) => /set_checks/.test(t)), wrote(fake, mark));
+  check('0.39.0 comparing wrote nothing but the rule that was saved', wrote(fake, mark).join() === 'functions_board/change', wrote(fake, mark));
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   await until(() => (fake.autos.fbfb_dawn.triggers[0].at === '05:21:00') || null, 8000).catch(() => null);
   await until(() => el(page, (b) => !b._$.drawer.querySelector('.cmp') || null), 5000).catch(() => null);

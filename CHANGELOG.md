@@ -1,5 +1,64 @@
 # Changelog
 
+## Unreleased
+
+0.39.0b9 is about what you can rely on: that what you saved is kept, and that what the board says is of how things are now. It
+comes from an outside review of b8. Nothing looks very different yet; that is the next pre-release.
+
+### Added
+
+- **Undo for saved checks.** Saving a check, changing it, bringing one in, deleting one and changing a function's rules are each
+  a step of Undo. It takes back that one thing, leaves alone what was saved on another device since, and asks first when the
+  very thing it would take back was changed.
+- **What a saved check came to is known on every device.** The result is kept with the check: a check run on your phone shows
+  as passed on the desktop too, without opening the function there.
+- **Look for scenarios on a phone** shows what it found when it is done, and says it is done if you have gone to another tab.
+- **Why?, asked of a moment**, says how far back it looked and up to when, and says so when the logbook's last change isn't what
+  the run saw.
+
+### Changed
+
+- **Nothing says "saved" before it is.** A check, a rule or a merge is there once the integration has answered. If it is
+  refused, it says why, in numbers where there is too much ("51 saved checks, and a function can have 50"), and what you wrote
+  stays in front of you. One edited somewhere else since you opened it is never written over without asking.
+- **Merging functions is done by the integration**, all of it or none: refused half way, everything is as it was. What comes
+  along, what can't, what doesn't fit and what stands in the way is said before you confirm, by name. An automation that acts on
+  everything with the other function's label is now one of those: it would have been left acting on nothing.
+- **Rules no longer take one of a function's 50 places for checks.**
+- **An answer is of what it was asked about.** When a check, a rule, an automation or what is in the function changes, on this
+  device or another, what was said of it before goes at once: in Compare (also of the other functions a change reaches), on a
+  version, for a check's variations, on Home and in Home health. A check added since isn't counted as passed.
+- **Home and Home health say what couldn't be read.** A section that missed something says what, its tab has a **?** and not a 0,
+  and on a phone it is no longer among the sections with nothing in them.
+- **Which condition stopped a run** is read the way Home Assistant decides it, everywhere it is said: in "(A or B) and C" with
+  B so, it is C that is named. Where any of several parts would have been enough, all are named.
+- **A row dismissed for skipped runs, or for runs that came too fast, comes back once it is clearly worse**: twice as many, and
+  at least three more. It stayed away however bad it got.
+- **Record it again keeps what the check started from**, and captures only what was missing, a rule's things too. It used to
+  start the whole check over from how your home is now.
+
+### Fixed
+
+- Merging two functions with more than 50 saved checks between them lost the checks of one. A check made by a newer version
+  came over without the part this one can't read, and Undo of a merge took away a check added since.
+- **Record it again** saved over what another device had saved meanwhile, without asking.
+- A function's 101st rule was said to be saved, and was gone after a reload. A first rule beside 50 checks was refused, though
+  it showed.
+- Compare said "Nothing to try it on" of a light that had been on all day with a rule that it may be on for a minute.
+- Compare kept calling another function's check a pass after that check, or the function's rules, had changed.
+- Home gave the time it was drawn as the time it had looked, and called every check passed when one had never been run.
+- Home health called a template it couldn't read looked at, and unused blueprints none when their list couldn't be read. A
+  template Home Assistant refuses is now listed, with the line and why.
+- Why? answered "why was it closed?" with a change from after the run, offered to explain attributes and measurements the
+  logbook keeps nothing of, and called a logbook it couldn't read "no change".
+- A door open for four minutes, asked to be open for ten, was said to need to be open: "it was open". It now says for how long.
+- A setting that is unavailable or gone had a control on the Map, which set nothing.
+- With part of the home not read, the Map's list said a function had no connections. It now says what couldn't be read.
+- A problem with a missing entity that several automations name came back after it was dismissed, when Home Assistant listed
+  them in another order.
+- "Today" and "yesterday" went by the browser's clock where times are shown in the home's.
+- Home's order went back to the choice before the last when the last couldn't be saved.
+
 ## 0.39.0b8 (2026-12-27)
 
 0.39.0b8 is about what the screens say. It comes from a walk through ten everyday tasks, on a phone and on a desk, done the way
@@ -155,7 +214,8 @@ someone new to the board would.
   and the rules it suggests start with those about states.
 - **The Map uses the board's words** (triggers, checks, changes), and on a phone it opens on its List.
 - **On a phone, Edit's first value is near the top**: one line of words, then Find, Arrange and ⋮ in one row.
-- **Beside a panel the board is larger**, never under half size, and the panel starts a little narrower.
+- **Beside a panel the board is larger**, at half size or more unless you zoomed out further yourself, and the panel starts a
+  little narrower.
 - **Clearer names**: **Only if** for a box's conditions (as in Edit), **Remove from this function** and **Delete from Home
   Assistant…** in a box's menu, **In and out** for what a function both changes and reads, and **Sort into functions** on
   the welcome screen too.

@@ -118,6 +118,16 @@ def _new_checks(have: list[dict[str, Any]], incoming: list[dict[str, Any]]) -> l
     return out
 
 
+def _fits_again(have: list[dict[str, Any]], rows: list[Any]) -> tuple[list[Any], list[dict[str, Any]]]:
+    """(0.39.0b9) Of rows put aside: (those that stay so, the checks there is room for again). A check was put aside for want of
+    room only by a board from before 0.39.0b9, for which the function's rules take the place of one."""
+    room = MAX_CHECKS_PER_FN - sum(r["id"] != RULES_ID for r in have)
+    good = [x for x in rows if check_problem(x, False) is None and x["id"] != RULES_ID]
+    back = _new_checks(have, good)[: max(0, room)]
+    here = {_body(c) for c in [*have, *back]}
+    return [x for x in rows if x not in good or _body(x) not in here], back
+
+
 def _clean_results(raw: Any, by_label: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, dict[str, Any]]]:
     out: dict[str, dict[str, dict[str, Any]]] = {}
     for label, rows in (raw if isinstance(raw, dict) else {}).items():
@@ -165,7 +175,11 @@ class Checks:
         kept = raw.get("invalid") if isinstance(raw, dict) else None
         for label, rows in (kept if isinstance(kept, dict) else {}).items():
             if isinstance(label, str) and isinstance(rows, list):
-                bad[label] = [*rows, *bad.get(label, [])]
+                aside, back = _fits_again(out.get(label, []), rows)
+                if back:
+                    out[label] = [*out.get(label, []), *back]
+                if aside or label in bad:
+                    bad[label] = [*aside, *bad.get(label, [])]
         self.by_label = out
         self.invalid = bad
         revs = raw.get("revs") if isinstance(raw, dict) else None

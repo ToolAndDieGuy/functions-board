@@ -261,7 +261,7 @@ test('A layout saved with the list open: the list is read again, with nothing in
   const from = fake.calls.length, asked = (re) => fake.calls.slice(from).filter((c) => re.test(c.type || '')).length;
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   await fbq(page, '.menu button:has-text("Top to bottom")').first().click();
-  check('the layout is saved', await until(() => asked(/set_layout$/) > 0), fake.calls.slice(from).map((c) => c.type));
+  check('the layout is saved', await until(() => asked(/functions_board\/change$/) > 0), fake.calls.slice(from).map((c) => c.type));
   check('... and the open list read again after it', await until(() => asked(/version_now$/) > 0), fake.calls.slice(from).map((c) => c.type));
 });
 
