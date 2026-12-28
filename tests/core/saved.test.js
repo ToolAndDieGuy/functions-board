@@ -100,7 +100,8 @@ test('0.39.0b11 How a check came out is of just what its run was given, as Home 
   await board.open('Morning');
   const one = (await board.checks())[0], a = await answer(home);
   check('it passes, and the integration, comparing for itself what the run was given (a blueprint\'s automation, a script of another function, a scene, a helper\'s rule, what an area holds), says it is of how things are', one.how === 'passes' && a && a.how === 'ok' && a.current === true, { one, a });
-  await board.now();
+  // (with no board open: one that is runs its checks again by itself)
+  await home.noBoards();
   const was = async () => (await answer(home)).current;
   // each of them changed on its own, away from the board, and put back
   const both = async (change, back) => { await change(); const other = await was(); await back(); return [other, await was()]; };
@@ -122,6 +123,24 @@ test('0.39.0b11 How a check came out is of just what its run was given, as Home 
   check('a state or a name is no part of it', (await was()) === true);
   await home.restart();
   check('Home Assistant started again: still an answer', (await was()) === true, await answer(home));
+});
+
+// found on a real Home Assistant: the integration looks at a change a moment after this page has run the checks again, and until then what
+// it had seemed to count still, so nothing was told; every other device said "to run again" from then on
+test('0.39.0b11 A configuration changed with a board open: how the check comes out then is kept for every board, each time', async ({ start }) => {
+  const { home, board, another } = await start(MORNING());
+  await kitchen(home);
+  await home.saveCheck('Morning', LIT('c1', 'Den is lit'));
+  await board.open('Morning');
+  const auto = await home.stored('automation.dawn_light'), bright = (n) => home.store('automation.dawn_light', { ...auto, use_blueprint: { ...auto.use_blueprint, input: { bright: n } } }), got = [];
+  check('it passes', (await board.checks())[0].how === 'passes', await board.checksShown());
+  for (const n of [41, 42, 43]) { await bright(n); await home.later(15); const a = await answer(home); got.push(a && [a.how, a.current].join()); }
+  check('changed three times in a row: the answer kept is of how things are, each time', same(got, ['ok,true', 'ok,true', 'ok,true']), got);
+  // what an area holds is known to the integration alone: this page hears of it, and runs the check again
+  await home.edit('light.sink', { area_id: 'kitchen' }); await home.later(15);
+  check('... and when only what an area holds changed', same([(await answer(home)).how, (await answer(home)).current], ['ok', true]), await answer(home));
+  const two = await another();
+  check('... which a second board says, without the function having been opened there', /1 of 1 checks pass|1\/1/.test(await two.board.words()) || !/to run again/.test(await two.board.words()), await two.board.words());
 });
 
 test('0.39.0b11 An answer that comes after the configuration changed is none, and one there is by then stays', async ({ start }) => {

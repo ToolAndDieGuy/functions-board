@@ -327,7 +327,7 @@ test('0.39.0 Versions: today\'s saved checks tried on a version and on now, besi
   check('0.39.0b4 a version\'s Compare offers to try today\'s saved checks on it and on now, tries nothing until asked, and says what is of each side and what is today\'s', !!ask && ask.phase === 'ask' && /The checks, the rules, the helpers and everything outside this function are today.s/.test(ask.all) && /^Today.s 2 saved checks, tried on .Half past five. and on the function as it is now/.test(ask.say) && ask.btn === 'Try the 2 saved checks on both', ask);
   const r1 = await run();
   check('0.39.0b4 ... what held in the version and doesn\'t now is newly broken, said by both names', !!r1 && r1.phase === 'done' && r1.out === 'broken' && /Newly broken Something that held in .Half past five. doesn.t hold in the function as it is now/.test(r1.say) && /^Dark until a quarter past five\s*Newly broken Bed Light ends off\s*Half past five: holds Now: ends on$/.test(r1.cards[0]), r1);
-  check('0.39.0b11 ... and one that passes on both says what is done differently all the same', !!r1 && r1.cards.length === 2 && /^Quiet morning\s*Still passes\s*Bed Light is on 30 min longer\.$/.test(r1.cards[1]), r1.cards);
+  check('0.39.0b11 ... and one that passes on both says what is done differently all the same', !!r1 && r1.cards.length === 2 && /^Quiet morning\s*Still passes\s*Bed Light is on for 30 min longer\.$/.test(r1.cards[1]), r1.cards);
   check('0.39.0b4 ... each expectation is counted by what came of it, and nothing was written', /Newly broken: 1/.test(r1.counts) && /Still passes: 1/.test(r1.counts) && wrote(fake, mark).filter((t) => !/version_(get|now)$/.test(t)).length === 0, { c: r1.counts, w: wrote(fake, mark) });
   // (0.39.0b9) one of the checks changed on another board while the answer shows: tried again, of what it is now
   const lab = await el(page, (b) => b._data.ui.current), light = Object.assign({}, dark, { expect: [{ k: 'state', id: LIGHT, state: 'on' }] });
@@ -422,7 +422,7 @@ test('0.39.0b11 Compare: a check that was broken already doesn\'t hide what the 
   await fbq(page, '.drawer .cmpone[data-check="old"] [data-act="cmp-sel"]').click();
   const card = (await say(page, '.cmpone[data-check="quiet"] .cmpdif'))[0] || '', none = await say(page, '.cmpone[data-check="old"] .cmpdif');
   check('0.39.0b11 ... a scenario that isn\'t the one shown says what the change does in it, one in which it does nothing doesn\'t', card === 'Bed Light has brightness 220 instead of 40.' && none.length === 0, { card, none });
-  await fbq(page, '.drawer .cmpv [data-act="cmp-sel"]').click();
+  await el(page, (b) => { const x = b._$.drawer.querySelector('.cmpv button.cmplk'); if (x) x.click(); });
   const back = (await say(page, '.cmpone.on h5')).join();
   check('0.39.0b11 ... and the head leads to it', back === 'Quiet morning', back);
   check('0.39.0b11 Compare, broken already: no errors', page.logs.length === 0, page.logs);

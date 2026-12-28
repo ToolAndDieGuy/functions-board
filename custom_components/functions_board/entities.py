@@ -225,8 +225,6 @@ class Hub:
         self._slow_again = False
         # each function's fingerprint at the last slow look, and when each function was switched since (not an edit)
         self._prints: dict[str, str] = {}
-        # (0.39.0b9) whether each function's kept answers are of how things are now, as last looked at ({check: true | false | None})
-        self.runs: dict[str, dict[str, bool | None]] = {}
         self._switched: dict[str, float] = {}
         # (0.38.0) when each function last changed (an edit, or a version made active), for Home's order by it: kept
         # with the fingerprint it had then, so what changed while Home Assistant was off counts too. {label: {print, at}}
@@ -383,7 +381,7 @@ class Hub:
         for label in gone:
             del self.views[label]
             self._prints.pop(label, None)
-            self.runs.pop(label, None)
+            self._board().stands.pop(label, None)
         self._devices(labels)
         if new:
             for add in self._adders:
@@ -527,14 +525,9 @@ class Hub:
     async def look_runs(self, label: str) -> None:
         """(0.39.0b9) Whether how the function's checks came out still is of what there is now, looked at: another answer than before,
         and open boards are told. (0.39.0b11) Each is held against everything its run was given: a script called on the way too."""
-        said = (await self._board().check_results([label])).get(label)
-        if not said:
-            self.runs.pop(label, None)
-            return
-        was, now = self.runs.get(label), {cid: r["current"] for cid, r in said.items()}
-        self.runs[label] = now
-        if was is not None and any(now[cid] != was[cid] for cid in now if cid in was):
-            self._board().notify(self.hass, {"what": "results", "label": label, "client": ""})
+        board = self._board()
+        if board.note_stands(label, (await board.check_results([label])).get(label)):
+            board.notify(self.hass, {"what": "results", "label": label, "client": ""})
 
     def _note_changed(self, label: str, print_: str) -> None:
         """When this function last changed: now, if its fingerprint isn't the one kept. One never looked at before is

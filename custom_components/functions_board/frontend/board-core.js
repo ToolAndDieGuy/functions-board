@@ -5,6 +5,8 @@ let REG = null;
 const SCRIPT_ACTS = new Set(['turn_on', 'turn_off', 'toggle', 'reload']);
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
 const START_WAIT_MS = 1500;
+// what of a registry entry says which targets reach it (Home Assistant leaves out the hidden and those of a category)
+const REACHES = new Set(['labels', 'area_id', 'device_id', 'disabled_by', 'hidden_by', 'entity_category']);
 
 export class FunctionsBoard extends HTMLElement {
     /* ======================================================================================================
@@ -791,7 +793,8 @@ export class FunctionsBoard extends HTMLElement {
       this._store.changed('reg');
       // (0.36.11, J05) an entity id renamed: the event names the new id, and the one on the board in old_entity_id
       const onBoard = (k) => !!(k && this._model && this._model.nodes.has(k));
-      const relevant = d.action !== 'update' || onBoard(id) || onBoard(d.old_entity_id) || (d.changes && 'labels' in d.changes);
+      // (0.39.0b11) one that isn't on the board and is put in an area, or shown again: what a target reaches is another then
+      const relevant = d.action !== 'update' || onBoard(id) || onBoard(d.old_entity_id) || Object.keys(d.changes || {}).some((k) => REACHES.has(k));
       if (relevant) this._clock.after('reg', 1200, () => this._reload().then(() => this._verRefresh()));
     }
 

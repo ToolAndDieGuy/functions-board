@@ -25790,7 +25790,7 @@
  {
   "name": "results, page: a called script isn't told with the answer (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "fetch: (id) => note(id, o.fetch(id)), scene:",
+  "find": "fetch: (id) => note(id, () => o.fetch(id)), scene:",
   "replace": "scene:",
   "suite": "core-saved",
   "only": "0.39.0b11 How a check came out",
@@ -25799,7 +25799,7 @@
  {
   "name": "results, page: nor a scene (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": " scene: (id) => note(id, o.scene(id)),\n",
+  "find": " scene: (id) => note(id, () => o.scene(id)),\n",
   "replace": "\n",
   "suite": "core-saved",
   "only": "0.39.0b11 How a check came out",
@@ -25808,7 +25808,7 @@
  {
   "name": "results, page: nor what an area holds (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "if (!given.has(k)) given.set(k, textMark(canon([...l].sort())));",
+  "find": " given.set(k, textMark(canon([...l].sort())));",
   "replace": "",
   "suite": "core-saved",
   "only": "0.39.0b11 How a check came out",
@@ -25849,9 +25849,9 @@
  },
  {
   "name": "results: the boards aren't told that an answer is old now (0.39.0b11, U01)",
-  "file": "custom_components/functions_board/entities.py",
-  "find": "        if was is not None and any(now[cid] != was[cid] for cid in now if cid in was):",
-  "replace": "        if was is not None and any(now[cid] and not was[cid] for cid in now if cid in was):",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "any(now[cid] != was.get(cid, now[cid]) for cid in now)",
+  "replace": "any(now[cid] and not was.get(cid, now[cid]) for cid in now)",
   "suite": "backend",
   "expect": "test_an_answer_is_of_everything_its_run_was_given"
  },
@@ -26171,7 +26171,7 @@
   "replace": "how === 'none' ? T('rr_cant',",
   "suite": "board-rules",
   "only": "A pump that restarts",
-  "expect": "0.39.0b11 the check fails on what is known"
+  "expect": "0.39.0b11 ... and beside it says what can't be told"
  },
  {
   "name": "compare: a value that came out otherwise is said bare (0.39.0b11)",
@@ -26319,5 +26319,59 @@
   "suite": "board-compare",
   "only": "0.39.0 Versions",
   "expect": "0.39.0b4 a version's Compare offers to try today's saved checks"
+ },
+ {
+  "name": "results: what a board ran isn't noted as told (0.39.0b11)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "        board.note_stands(label, said)\n",
+  "replace": "",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_each_time_an_answer_stops_counting_boards_are_told"
+ },
+ {
+  "name": "results: a first look tells nobody (0.39.0b11)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "return was is None or any(now[cid]",
+  "replace": "return was is not None and any(now[cid]",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_each_time_an_answer_stops_counting_boards_are_told"
+ },
+ {
+  "name": "results, page: what an area holds is read once for good (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "|| Object.keys(d.changes || {}).some((k) => REACHES.has(k));",
+  "replace": "|| (d.changes && 'labels' in d.changes);",
+  "suite": "core-saved",
+  "only": "0.39.0b11 A configuration changed",
+  "expect": "and when only what an area holds changed"
+ },
+ {
+  "name": "results, page: one that isn't taken stands (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (n && n <= LEFT_MAX) this",
+  "replace": "      if (n > 99) this",
+  "suite": "board-panel",
+  "only": "0.39.0b11 How a check came out here isn't taken",
+  "expect": "0.39.0b11 not taken, and tried again by itself"
+ },
+ {
+  "name": "results, page: a run goes by two answers of one thing (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (!held.has(k)) { const l = o.resolve(ref); held.set(k, l);",
+  "replace": "{ const l = o.resolve(ref); held.set(k, l);",
+  "suite": "board-panel",
+  "only": "0.39.0b11 How a check came out here isn't taken",
+  "expect": "0.39.0b11 a run goes by one answer of what an area holds"
+ },
+ {
+  "name": "results, page: what it has no answer for isn't told again (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (!todo.length) { this._checksTell(label); return sum(); }",
+  "replace": "      if (!todo.length) return sum();",
+  "suite": "core-saved",
+  "only": "0.39.0b11 A configuration changed",
+  "expect": "changed three times in a row"
  }
 ]

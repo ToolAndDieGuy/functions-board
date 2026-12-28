@@ -101,12 +101,14 @@ class Core extends FakeHA {
     this.config = await this.conn.ask({ type: 'get_config' }); this.services = await this.conn.ask({ type: 'get_services' });
     this.panel = (await this.conn.ask({ type: 'get_panels' })).functions;
   }
+  // no board is open any more: what one of them would do by itself, nobody does
+  async noBoards() { for (const p of [...this.pages]) await p.context().close(); await this.settled(); }
   // Home Assistant stopped and started again on what it has on the disk. cut: the power went, so its own record of what was
   // on and off is the one it last wrote by itself (it does every 15 minutes). The board's pages are closed first: a page
   // left open over it is another matter
   async restart({ cut = false } = {}) {
     await this.settled();
-    for (const p of [...this.pages]) await p.context().close();
+    await this.noBoards();
     this.conn.close();
     Object.assign(this, await this.host.ask('restart', { cut }));
     await this.connect();

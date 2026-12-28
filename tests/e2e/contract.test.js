@@ -213,7 +213,7 @@ test('the fake answers like the real Home Assistant', async () => {
   await ha.ws({ type: 'call_service', domain: 'mqtt', service: 'publish', service_data: { topic: 'contract/desk/press', payload: 'double' } });
   await fetch(`${process.env.FB_HA_URL || 'http://127.0.0.1:8123'}/api/webhook/contract-hook`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"n":1}' });
   for (let i = 0; i < 20 && hd.heard.items.length < 2; i++) { await new Promise((r) => setTimeout(r, 500)); hd = await ha.ws(hask); }
-  check('contract: a message on a real broker that starts nothing, and a webhook its conditions stopped, are heard, with what they said', JSON.stringify(hd.heard.items.map(({ t, ...x }) => x)) === JSON.stringify([{ k: 'mqtt', topic: 'contract/desk/press', payload: 'double' }, { k: 'webhook', id: 'contract-hook', data: { n: 1 }, query: {} }]) && hd.heard.since[hid].trace > 0, hd.heard);
+  check('contract: a message on a real broker that starts nothing, and a webhook its conditions stopped, are heard, with what they said', JSON.stringify(hd.heard.items.map(({ t, ...x }) => x)) === JSON.stringify([{ k: 'mqtt', topic: 'contract/desk/press', payload: 'double' }, { k: 'webhook', id: 'contract-hook', data: { n: 1 }, query: {}, who: [hid] }]) && hd.heard.since[hid].trace > 0, hd.heard);
   await ha.rest('DELETE', 'config/automation/config/fbhears1');
   // (0.39.0) what was changed about a function: its list, a change's pieces, what its checks said, how long it is kept
   const logs = [{ type: 'functions_board/log', label: 'contract_fn' }, { type: 'functions_board/log_change', label: 'contract_fn', row: 'none' }, { type: 'functions_board/log_keep', days: 90 }];

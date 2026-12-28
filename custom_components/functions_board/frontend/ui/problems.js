@@ -2,6 +2,8 @@ import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, clean
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
+// ... and one it doesn't take, being of how things no longer are: run again after so long, three times as long each time, so often at most
+const LEFT_MS = 1500, LEFT_MAX = 4;
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -15,7 +17,7 @@ export const problemsPart = {
         change: (t) => { if (t.name === 'ckxk' || t.name === 'ckxid') { this._checkAddSync(); return true; } if (!t.dataset || (t.dataset.ckr == null && !(t.dataset.ckst != null && t.type === 'number'))) return false; if (t.dataset.ckr == null) this._checkNumMarks(true); else this._checkRulePick(t); return true; },
         // (0.39.0b10) as a rule's time is typed: what it comes to exactly at its edge, under it (what is wrong with it is said once it's left)
         input: (t) => { if (!t.dataset || t.dataset.ckr == null || t.dataset.f !== 'secs') return false; this._checkEdge(t); return true; },
-        state: () => { this._probs = new Map(); this._checkRes = new Map(); this._chkEdit = null; this._chkDraft = null; this._chkImport = null; },
+        state: () => { this._probs = new Map(); this._checkRes = new Map(); this._chkLeft = new Map(); this._chkEdit = null; this._chkDraft = null; this._chkImport = null; },
         // problems and saved checks
         actions: {
           'chk-save': () => { this._checkSaveDlg(); },
@@ -603,7 +605,7 @@ export const problemsPart = {
       const sum = () => { const res = this._checkResOf(label), xs = list.map((c) => res.get(c.id)).filter(Boolean); return { n: list.length, done: xs.length, failed: xs.filter((x) => !x.ok && !x.unsure).length, unsure: xs.filter((x) => !x.ok && x.unsure).length }; };
       if (!list.length || this._ver) return { n: list.length, done: 0, failed: 0, unsure: 0 };
       const have = this._checkResOf(label), todo = force ? list : list.filter((c) => !have.has(c.id) || have.get(c.id).kept);
-      if (!todo.length) return sum();
+      if (!todo.length) { this._checksTell(label); return sum(); }
       const on = this._checkWith(label), run = await this._checksWith(label, todo, given), got = this._checkRes.get(label) || new Map(), mine = new Map();
       for (let idx = 0; idx < todo.length; idx++) {
         const c = todo[idx];
@@ -616,15 +618,32 @@ export const problemsPart = {
         got.set(c.id, x); mine.set(c.id, x);
       }
       this._checkRes.set(label, got);
-      // (0.39.0b9) told to the integration, which keeps it for every board and for the function's history: what is still of how things
-      // are now, unless it has the same already from a moment ago
-      const now = this._checkResOf(label), told = this._checksOf(label).filter((c) => now.get(c.id) && now.get(c.id) === mine.get(c.id)).map((c) => { const x = mine.get(c.id); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x), given: x.given }; }).filter((x) => x.given);
-      const same = (x) => { const k = this._sync.resultOf(label, x.id); return !!k && k.how === x.how && (k.why || '') === x.why.slice(0, 300) && k.ha === (this._hass.config && this._hass.config.version) && Date.now() - k.at < TOLD_MS; };
-      if (force ? told.length : !told.every(same)) this._ha.quiet(this._sync.checksRan(label, told).then(() => this._pageRefresh()), 'the answer shows here all the same', null);
+      this._checksTell(label, mine, force);
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();
       else this._checksDraw();
       return sum();
+    },
+    // (0.39.0b9) how a function's checks came out here, told to the integration, which keeps it for every board and for the function's
+    // history: what is of how things are now. ran (check id → result): those just run, unless it has the same already from a moment
+    // ago (force: all the same). (0.39.0b11) Without it: those it has no answer for. Its own look at a change comes a moment after this page
+    // has run the checks again, and until then what it had seemed to count still; or it was starting. What it doesn't take was run on
+    // something that is another now, which this page hasn't heard of yet (what an area holds, say): that is no answer here either, and it
+    // is run again a little later, a few times at most
+    _checksTell(label, ran, force) {
+      const now = this._checkResOf(label), own = (c) => { const x = now.get(c.id); return x && !x.kept && x.given ? x : null; };
+      const list = this._checksOf(label).filter((c) => { const x = own(c); return x && (ran ? ran.get(c.id) === x : !this._sync.resultOf(label, c.id)); });
+      const told = list.map((c) => { const x = own(c); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x), given: x.given }; });
+      const same = (x) => { const k = this._sync.resultOf(label, x.id); return !!k && k.how === x.how && (k.why || '') === x.why.slice(0, 300) && k.ha === (this._hass.config && this._hass.config.version) && Date.now() - k.at < TOLD_MS; };
+      if (!told.length || (ran && !force && told.every(same))) return;
+      this._ha.quiet(this._checksTold(label, list, told, now), 'the answer shows here all the same', null);
+    },
+    async _checksTold(label, list, told, now) {
+      const r = await this._sync.checksRan(label, told);
+      this._pageRefresh();
+      const got = this._checkRes.get(label) || new Map(), left = r && r.known ? list.filter((c) => !r.took.includes(c.id) && got.get(c.id) === now.get(c.id)) : [], n = left.length ? (this._chkLeft.get(label) || 0) + 1 : 0;
+      this._chkLeft.set(label, n);
+      if (n && n <= LEFT_MAX) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (n - 1), () => { left.forEach((c) => got.delete(c.id)); return this._runChecks(label); });
     },
     // why a check didn't pass, in plain words ('' when it did)
     _checkWhy(c, x) {
@@ -673,9 +692,11 @@ export const problemsPart = {
         entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };
       const of = async (items) => {
         const cfgs = items.map((x) => x.cfg), given = new Map(items.map((x) => [x.id, this._markOf(x.cfg)]).concat(Object.entries(o.derived).map(([k, d]) => ['rule:' + k, this._markOf(d.rule)])));
-        const note = async (id, read) => { const v = await read; if (!given.has(id)) given.set(id, this._markOf(v)); return v; };
-        return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o, { given, fetch: (id) => note(id, o.fetch(id)), scene: (id) => note(id, o.scene(id)),
-          resolve: (ref) => { const l = o.resolve(ref), k = 'target:' + ref; if (!given.has(k)) given.set(k, textMark(canon([...l].sort()))); return l; } });
+        // (what a run is given is one thing from its start to its end, and for the second run of the same check too (runCheck): an area
+        // that got a light in between made the check "can't tell", and its answer was of neither)
+        const held = new Map(), note = async (id, read) => { if (!held.has(id)) held.set(id, read()); const v = await held.get(id); if (!given.has(id)) given.set(id, this._markOf(v)); return v; };
+        return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o, { given, fetch: (id) => note(id, () => o.fetch(id)), scene: (id) => note(id, () => o.scene(id)),
+          resolve: (ref) => { const k = 'target:' + ref; if (!held.has(k)) { const l = o.resolve(ref); held.set(k, l); given.set(k, textMark(canon([...l].sort()))); } return held.get(k); } });
       };
       return { items: itemsList, of };
     },

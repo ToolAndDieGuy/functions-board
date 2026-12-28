@@ -115,6 +115,9 @@ class BoardData:
     checks: Checks | None = None
     # (0.37.0) when templates were last true: template binary sensors turning on, automations started by a template trigger
     tplwatch: TemplateWatch | None = None
+    # (0.39.0b11) how each function's kept answers stood (each check: still of how things are) when open boards were last told: by its
+    # hub's look, or by a board that ran them (note_stands). What isn't as it was told then is told
+    stands: dict[str, dict[str, bool | None]] = field(default_factory=dict)
     # (0.39.0) what people set aside across the home (setaside.py): the one list of it
     aside: SetAside | None = None
     # (0.39.0) what was changed about each function, and what its checks said (fnlog.py)
@@ -159,6 +162,16 @@ class BoardData:
         members = {lab: reader.pieces(lab) for lab in labels if ch.results.get(lab)}
         now = await reader.given_now({k for lab, own in members.items() for k in own | ch.names(lab)}) if members else {}
         return {lab: ch.said(lab, now, own) for lab, own in members.items()}
+
+    def note_stands(self, label: str, said: dict[str, dict[str, Any]] | None) -> bool:
+        """How a function's kept answers stand now, noted. True when boards have it another way; the first time, always: one that opened
+        while Home Assistant was starting had no answer to any of it, and what it ran itself wasn't taken."""
+        if self.checks is None or not self.checks.get(label):
+            self.stands.pop(label, None)
+            return False
+        was, now = self.stands.get(label), {cid: r["current"] for cid, r in (said or {}).items()}
+        self.stands[label] = now
+        return was is None or any(now[cid] != was.get(cid, now[cid]) for cid in now)
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""

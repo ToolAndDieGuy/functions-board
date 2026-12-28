@@ -244,7 +244,7 @@ test('sandbox', async ({ browser }) => {
   await fbq(page, '.menu [data-act="sbx-shake"]').click();
   await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.shake) || null), 180000);
   const shk = await el(page, (b) => ({ sh: b._sbx.ex.shake, hist: b._sbx.exHist && Object.keys(b._sbx.exHist).length, text: (b._$.drawer.querySelector('.sbex [data-key="shake"]') || {}).innerText || '' }));
-  check('0.39.0 ... a shake reads the past week from Home Assistant\'s own history and says what it came to', shk.hist > 0 && (shk.sh.none ? /Nothing this function reads changed in the past week/.test(shk.text) : shk.sh.played > 0 && /combination/.test(shk.text)), shk);
+  check('0.39.0 ... a shake reads the past week from Home Assistant\'s own history and says what it came to', shk.hist > 0 && (shk.sh.none ? /Nothing this function reads changed in the past week/.test(shk.text) : shk.sh.cover && shk.sh.cover.seqs > 0 && /sequences? tried across/.test(shk.text)), shk);
   check('nothing was sent to Home Assistant that changes anything', changing().length === 0, changing());
   const real1 = await page.evaluate((ids) => Object.fromEntries(ids.map((i) => [i, document.querySelector('home-assistant').hass.states[i].state])), [DOOR, TIMER, AUTO]);
   check('your home\'s states are as they were', JSON.stringify(real0) === JSON.stringify(real1), [real0, real1]);

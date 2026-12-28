@@ -635,7 +635,7 @@ class FakeHA {
           if (!last || key(last) !== key(row) || rows.slice(rows.indexOf(last) + 1).some((r) => r.kind === 'edited' || r.kind === 'version_made_active')) { rows.push(Object.assign({ id: 'k' + rows.length, at: Date.now() / 1000, kind: 'checks' }, row)); await this.notifyStore({ what: 'log', label, client: '' }); }
         }
         if (took.length) await this.notifyStore({ what: 'results', label, client: m.client || '' });
-        return clone({ now: Date.now() / 1000, took: took.map((r) => r.id), results: this._checkSaid(label) });
+        return clone({ now: Date.now() / 1000, known: true, took: took.map((r) => r.id), results: this._checkSaid(label) });
       }
       // functions merged (merging.py): a test gives the plan (fake.mergePlan: it, or (m) => it) and the answer; what a merge really
       // does is tried on Home Assistant's own core (tests/core/merge.test.js)

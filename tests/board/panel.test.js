@@ -823,3 +823,29 @@ test('0.39.0 Nothing of one function is left on the next', async ({ browser, fak
   }
   done();
 });
+
+// 0.39.0b11 a page ran a check on what is another now and hadn't heard of it yet: the integration doesn't take that, and the page let it
+// stand as its own answer, which no other device had
+test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little later, until it is', async ({ browser, fake }) => {
+  test.setTimeout(60000);
+  const { ctx, page } = await imported(browser), lid = await openFn(page, /garage/i), A = 'automation.garage_start_open_timer';
+  await el(page, (b, l) => fbSeed(b, l, [{ id: 'k1', name: 'Opens', at: 1, items: [], start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} }, 'input_boolean.garage_auto_close': { state: 'off', attributes: {} } }, steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], answers: [], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), lid);
+  const sent = () => (fake.resultsSent || []).filter((r) => r.label === lid && r.ids.includes('k1'));
+  await until(() => (sent().some((r) => r.took.includes('k1')) ? true : null), 8000);
+  // something it was given is another in Home Assistant, which this page hasn't heard of
+  fake.givenNow = { [A]: 'f'.repeat(18) };
+  const from = sent().length;
+  await el(page, (b, l) => b._runChecks(l, null, true), lid);
+  await until(() => (sent().length >= from + 2 ? true : null), 8000);
+  const twice = sent().slice(from).map((r) => r.took.length);
+  check('0.39.0b11 not taken, and tried again by itself', twice.length >= 2 && twice.every((n) => n === 0), twice);
+  fake.givenNow = null;
+  const taken = await until(() => { const l = sent(); return l[l.length - 1].took.includes('k1') ? l.length : null; }, 12000);
+  await page.waitForTimeout(2500);
+  check('0.39.0b11 ... until it is of how things are; then it rests', taken != null && sent().length === taken, { taken, now: sent().length, took: sent().map((r) => r.took.length) });
+  // (what a run is given stays one thing to its end, whatever the page hears meanwhile)
+  const one = await el(page, async (b, l) => { b._tgt.set('area:garage', { entities: ['light.bed_light'] }); const run = await b._checksWith(l, b._checksOf(l), null), o = await run.of(run.items[0]), x = o.resolve('area:garage'); b._tgt.set('area:garage', { entities: [] }); return [x.join(), o.resolve('area:garage').join(), o.given.get('target:area:garage') != null]; }, lid);
+  check('0.39.0b11 a run goes by one answer of what an area holds, from its start to its end', JSON.stringify(one) === '["light.bed_light","light.bed_light",true]', one);
+  check('0.39.0b11 an answer that isn\'t taken: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

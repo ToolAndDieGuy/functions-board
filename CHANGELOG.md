@@ -54,6 +54,9 @@ the tools are in everyday use and one of the whole repository.
 
 - A check's result could be kept as the answer for a configuration it had never run with, when something was saved while it ran, or
   when a script it calls was changed later.
+- With a board open, how a check came out after a change wasn't always told to your other devices: they went on saying what it had come
+  to before.
+- A light put in an area that an automation acts on wasn't seen on the board, nor by the checks, until the board was opened again.
 - Compare followed a change into the first script it calls, and no further. It now goes the way the Map does.
 - "Exactly once" passed after two runs when a second start had cut the first one short (*restart* mode).
 - In History, and in what Home health and the function's entities count, two runs within two seconds of each other both got the end of

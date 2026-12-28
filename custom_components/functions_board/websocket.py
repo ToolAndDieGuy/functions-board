@@ -973,8 +973,10 @@ async def ws_check_results(hass: HomeAssistant, connection: websocket_api.Active
         # (the list says how all of them stand, once each has been run as it is now)
         if board.log is not None and all(cid in said and said[cid]["current"] for cid in names if cid != RULES_ID):
             board.log.checks(label, {how: [{"id": cid, "name": names[cid], **({"why": r["why"]} if r.get("why") else {})} for cid, r in said.items() if r["how"] == how] for how in HOW})
+        board.note_stands(label, said)
         board.notify(hass, {"what": "results", "label": label, "client": msg.get("client", "")})
-    connection.send_result(msg["id"], {"now": time.time(), "took": [r["id"] for r in took], "results": said})
+    # (known: whether anything could be compared; not while Home Assistant starts, and then what wasn't taken may be right all the same)
+    connection.send_result(msg["id"], {"now": time.time(), "known": now is not None, "took": [r["id"] for r in took], "results": said})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log_keep", vol.Required("days"): vol.In(LOG_DAYS)})

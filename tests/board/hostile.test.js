@@ -281,8 +281,15 @@ T_('hostile names: the buttons that showed a name as markup', async ({ browser, 
   await until(() => el(page, (b) => (b._hh && b._hh.res) || null), 20000);
   await page.waitForTimeout(600);
   const res = await el(page, (b) => ({ conflicts: b._hh.res.conflicts.length, broken: b._hh.res.broken.length }));
-  const hw = await words(page, '.page [data-act="hh-edit"]');
-  check('H2 Home health: a conflict\'s and a broken config\'s "Edit {name}" show the name as text', res.conflicts >= 1 && res.broken >= 1 && (await els(page)).length === 0 && hw.filter((t) => t.includes('<xss-1')).length >= 2, { res, hw, made: await els(page) });
+  // (each row's ways to Edit are in its menu, by name)
+  const hw = [];
+  for (const sec of ['conf', 'cfg']) {
+    await el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"] [data-act="hh-more"]`); if (x) x.click(); }, sec);
+    hw.push(...await el(page, (b) => [...b.shadowRoot.querySelectorAll('.menu button')].map((x) => x.textContent.trim()).filter((t) => t.includes('<xss-1')).slice(0, 1)));
+    if ((await els(page)).length) hw.push('made: ' + sec);
+    await page.keyboard.press('Escape');
+  }
+  check('H2 Home health: a conflict\'s and a broken config\'s "Edit {name}" show the name as text', res.conflicts >= 1 && res.broken >= 1 && (await els(page)).length === 0 && hw.length === 2 && hw.every((t) => /^Edit .*<xss-1/.test(t)), { res, hw, made: await els(page) });
   await el(page, (b) => b._pageToBoard());
   // Why?: the chip for an item in another function, whose label has markup in its name
   const other = f.labels.find((l) => l.label_id !== lid);

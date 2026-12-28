@@ -289,7 +289,16 @@ set for all the checks that had the same. The integration (`checks.py`: `ran`, `
 Assistant still starting, a file that couldn't be read), and only true is an answer (`BoardSync.resultOf`). Something the run would
 be given now and wasn't then counts too (`needs`). `ANSWERS` (`lib/sandbox/checks.js`) and `CHECK_ANSWERS` (`const.py`) are one number:
 **raise both when the sandbox gives another answer to the same check**, and every kept one is run again. *Something new that a run
-reads* goes into `given`, on both sides, or an answer outlives it.
+reads* goes into `given`, on both sides, or an answer outlives it. What a run is given is one thing from its start to its end
+(`held` in `of()`), the second run of `runCheck` too.
+
+**Who tells whom** (found on a real Home Assistant, where the fake and the core had said it was fine). The integration remembers how
+each answer stood when boards were last told (`BoardData.stands`, `note_stands`): its hub's look at a change (`look_runs`, seconds after
+it) and a board that ran them both write it, and what stands otherwise is told as `results`; the first look after a start always. A page
+tells in one place, `_checksTell(label, ran, force)`: what it just ran, unless the integration has the same already, and, with nothing to
+run, what it has no answer for: a page runs its checks again half a second after a change, when the old answer still seems to
+count, so the telling waits for the look. What the integration doesn't take (`took`, `known`) was run on something this page hasn't heard
+of yet: it is no answer here either, and is run again a little later (`LEFT_MS`, `LEFT_MAX`).
 
 **What a run did has one teller**, `lib/sandbox/outcome.js`. `effectOf(entry)`: the state and the values that changed with it, without
 those that say nothing of it (`IDLE`, `again`: a closed cover's position of 0, how much of a timer is left). `effectSig` is that as

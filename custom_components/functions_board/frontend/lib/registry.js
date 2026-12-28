@@ -118,7 +118,7 @@ export const PARTS = {
     offers: ['_mergeAsk'],
   },
   problems: {
-    owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit', '_chkDraft', '_chkImport', '_probMore'],
+    owns: ['_probs', '_checkRes', '_chkLeft', '_probScanning', '_chkEdit', '_chkDraft', '_chkImport', '_probMore'],
     offers: ['_applyCheckProblems', '_causeText', '_causesText', '_checkCapture', '_checkCompact', '_checkFirstBad', '_checkFromSays',
       '_checkMade', '_checkName', '_checkPlay', '_checkResOf', '_checkStand', '_checkStart', '_checkWhy',
       '_checkWith', '_checksMark', '_checksRun', '_checksSoon', '_checksWith', '_chkStepText', '_conflictHead', '_conflictText',

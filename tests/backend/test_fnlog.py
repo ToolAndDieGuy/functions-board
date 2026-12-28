@@ -131,10 +131,12 @@ async def test_checks_are_kept_when_they_say_something_new(hass: HomeAssistant, 
     await _look(home)
     put_checks(home.board, label, [{"id": "c1", "name": "Comes on", "steps": [{"op": "next"}], "expect": [{"k": "state"}]}])
     of = home.board.checks.marks(label)["c1"]
-    ok, bad = [{"id": "c1", "of": of, "how": "ok"}], [{"id": "c1", "of": of, "how": "failed", "why": "it stays off"}]
+    ok, bad = [{"id": "c1", "of": of, "how": "ok", "with": 0}], [{"id": "c1", "of": of, "how": "failed", "why": "it stays off", "with": 0}]
+    reader = home.board.reader
 
     async def kept(rows: list[dict[str, Any]]) -> int:
-        await _ask(ws, "check_results", label=label, rows=rows)
+        # (run on what there is now)
+        await _ask(ws, "check_results", label=label, rows=rows, sets=[await reader.given_now(reader.pieces(label))], answers=1)
         return len([r for r in (await _ask(ws, "log", label=label))["rows"] if r["kind"] == "checks"])
 
     assert [await kept(ok), await kept(ok), await kept(bad)] == [1, 1, 2]

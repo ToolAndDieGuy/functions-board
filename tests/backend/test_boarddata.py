@@ -457,3 +457,32 @@ async def test_shared_cases(hass: HomeAssistant, board: Any, n: int) -> None:
             assert got == step["answer"], (case["name"], step)
     if os.environ.get("FB_RECORD"):
         SHARED.write_text(json.dumps(cases, indent=1, ensure_ascii=False) + "\n")
+
+
+async def test_each_time_an_answer_stops_counting_boards_are_told(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any) -> None:
+    """0.39.0b11: found on a real Home Assistant. What a look saw was held to the look before it alone, not to the answer given in
+    between: a second change in a row wasn't told, and open boards went on saying that the check passes."""
+    home = await _home(hass, tmp_path)
+    ws, board, label = await hass_ws_client(hass), home.board, home.label
+    add(hass, board, label, ck("a", "Comes on"))
+    m, own = board.checks.marks(label), sorted(board.reader.pieces(label))
+    told: list[Any] = []
+    board.notify = lambda h, c: told.append(c)
+
+    async def run_it() -> list[str]:
+        return (await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[_set(hass, *own)], answers=1))["took"]
+
+    async def looked() -> int:
+        told.clear()
+        await board.hub.async_look()
+        return len([t for t in told if t["what"] == "results"])
+
+    assert await run_it() == ["a"] and await looked() == 0
+    for n in ("one", "two", "three"):
+        await edit_auto(home, "a1", description=n)
+        assert await looked() == 1, n
+        assert await looked() == 0, "and once"
+        assert await run_it() == ["a"] and await looked() == 0, "the board that ran it has told the others"
+    # a board that was there before anybody had looked (Home Assistant was starting: nothing was known then) is told how it stands
+    board.stands.clear()
+    assert await looked() == 1 and await looked() == 0

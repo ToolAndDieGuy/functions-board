@@ -244,6 +244,8 @@ test('0.39.0b11 Explore beside saved checks: what none of them runs comes first,
   check('0.39.0b11 ... kept together, all are offered and those that add something are ticked', s1.keep === (s1.lines.length === 1 ? 'Keep the new one as a check' : `Keep the ${s1.lines.length} new ones as checks`) && dlg.on.length === s1.n && dlg.on.filter(Boolean).length === s1.lines.length && dlg.on.slice(0, s1.lines.length).every(Boolean) && dlg.go === `Keep ${s1.lines.length} checks`, { dlg, s1 });
   await fbq(page, '.modal [data-act="sbx-ex-keep-go"]').click();
   await until(() => el(page, (b, [l, m]) => (b._checksOf(l).length === m ? true : null), [lid, 1 + s1.lines.length]), 15000).catch(() => null);
+  // (once the new checks have run too, and the list is drawn again: they run all of it now)
+  await until(() => el(page, (b, l) => { const r = b._checksRun(l); if (!r || r.size < 2) return null; b._sbxExPane(); return true; }, lid), 15000).catch(() => null);
   const s2 = await seen1().catch(() => null), kept = await txt(page, '.sbex [data-key="scs"] > .fbrow');
   check('0.39.0b11 ... kept, each stays where it is and says Kept', kept.length === s1.lines.length && kept.every((t) => /Kept/.test(t)), { kept, s2 });
   check('0.39.0b11 Explore beside checks: no errors', page.logs.length === 0, page.logs);
