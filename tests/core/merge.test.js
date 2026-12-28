@@ -82,6 +82,10 @@ test('Another board with the function open that goes: merged, it is where the pi
   await board.hide('Porch');
   await two.look(3);
   check('off the list: on Home. One piece that another function has too isn\'t where the rest went', (await two.title()) === 'Home' && /^Porch isn't a function any more\.$/.test(((await two.said()) || '').trim()), [await two.title(), await two.said()]);
+  await two.open('Garage');
+  await board.hide('Garage');
+  await two.look(3);
+  check('the last one: the first screen, and why', (await two.firstScreen()) && /^Garage isn't a function any more\.$/.test(((await two.said()) || '').trim()), [await two.firstScreen(), await two.title(), await two.said()]);
 });
 
 test('A check that came with the merge and was changed since: Undo asks before it takes that back', async ({ start }) => {

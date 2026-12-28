@@ -25192,5 +25192,14 @@
   "suite": "board-shell",
   "only": "0.37.0 On a phone",
   "expect": "0.39.0b10 ... and with something to undo its icon"
+ },
+ {
+  "name": "functions: the last one taken off elsewhere leads to a Home of nothing (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "else if (!fns.length) none();",
+  "replace": "else if (!fns.length && !m) none();",
+  "suite": "core-merge",
+  "only": "Another board with the function open",
+  "expect": "the last one: the first screen"
  }
 ]

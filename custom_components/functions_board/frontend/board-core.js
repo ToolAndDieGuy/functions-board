@@ -776,8 +776,7 @@ export class FunctionsBoard extends HTMLElement {
       // (0.37.1b5) a page showing (Home, Labels …) stays: a registry change with no function open took the person
       // from it to the first function
       else if (this._page && this._data.functions.length) this._pageSync();
-      else if (this._data.functions.length) await this._fnLeft();
-      else { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
+      else await this._fnLeft();
     }
 
     async _onRegistry(ev) {
