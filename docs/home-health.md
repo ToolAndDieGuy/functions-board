@@ -100,7 +100,7 @@ Starting from the same thing doesn't mean both ever act: a condition may keep th
   can't be seen).
 - **It can happen**: the [sandbox](sandbox.md) made it happen, from your home as it is now, with what they share setting off
   both. It says what that takes, who does it first, how much later the other does, and how it is left. **Show it** plays it on
-  the board.
+  the board, where **←** leads back to the row you came from.
 - **Possible**: neither. That isn't proof it can't happen.
 
 **Close together** is said apart, and is never "it has happened" or "it can happen": one of the two told it and the other told

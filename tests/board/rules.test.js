@@ -248,8 +248,11 @@ test('0.39.0 Variations of a saved check: what makes it come out differently, sh
   await el(page, (b, k) => b._varyShow(k), key);
   const shown = await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng && b._$.modal.hidden && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === k) ? b._sbx.eng.get('input_boolean.fb_away').state : null), LAMP), 10000).catch(() => null);
   check('0.39.0b4 Show plays the variation in the sandbox, from what it starts from', shown === 'on', shown);
-  const again = await el(page, (b) => { const had = b._vary.list; b._closeDrawer(); b._openChecks(); b._varyOpen('base'); const x = b._$.modal.querySelector('.varysay'); return x && (b._vary.list === had ? x.dataset.phase : 'tried again'); });
+  const way = await el(page, (b) => { b._varyHad = b._vary.list; const x = b._$.drawer.querySelector('.dhead [data-act="go-back"]'); return x ? x.getAttribute('aria-label') : ''; });
+  if (way) await fbq(page, '.drawer .dhead [data-act="go-back"]').click(); else await el(page, (b) => { b._closeDrawer(); b._openChecks(); return b._varyOpen('base'); });
+  const again = await until(() => el(page, (b) => { const x = !b._$.modal.hidden && b._$.modal.querySelector('.varysay'); return x ? (b._vary.list === b._varyHad ? x.dataset.phase : 'tried again') : null; }), 8000).catch(() => null);
   check('0.39.0b4 ... and back from there, what was found is still there', again === 'done', again);
+  check('0.39.0b10 ... by its ←, which says so, with the function\'s checks under it', way === 'Back to its variations' && (await el(page, (b) => b._dw.state && b._dw.state.mode)) === 'checks', way);
   // (0.39.0b9) the check changed on another board while its variations show: tried again, of what it is now; deleted there: closed
   const own = Object.assign({}, base, { expect: [{ k: 'state', id: LAMP, state: 'off' }] }), says0 = await el(page, (b) => b._vary.sig);
   await fake.boardChange([{ op: 'check', label: lid, id: 'base', on: fake.marksOf(lid).base, to: own }]);
@@ -546,7 +549,10 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === k && e.to === 'off') ? true : null), LAMP), 10000).catch(() => null);
   const told = await el(page, (b, k) => (b._sbx && b._sbx.eng ? b._sbx.eng.log.filter((e) => e.kind === 'state' && e.key === k).map((e) => e.to) : null), LAMP);
   check('0.39.0 ... Show it plays it on the board: the lamp on, then off', !!told && told.join() === 'on,off', told);
-  await el(page, (b) => { b._closeDrawer(); b._openProblems(); });
+  const way = await el(page, (b) => { const x = b._$.drawer.querySelector('.dhead [data-act="go-back"]'); return x ? x.getAttribute('aria-label') : ''; });
+  if (way) await fbq(page, '.drawer .dhead [data-act="go-back"]').click(); else await el(page, (b) => { b._closeDrawer(); b._openProblems(); });
+  const there = await until(() => el(page, (b) => { const a = b.shadowRoot.activeElement, r = a && a.closest('.prow'); return r && b._dw.is('problems') ? r.dataset.key : null; }), 8000).catch(() => null);
+  check('0.39.0b10 ... and back to its row in Problems, by its ←', way === 'Back to Problems' && /^p-x_conflict/.test(there || ''), { way, there });
 
   // (0.39.0b3) one right after the other in the logbook, set off by something they don't share: said as that, never as "it has happened"
   fake.logbook = [[0, 'on', EV], [2, 'off', NI]].map(([t, state, who]) => Object.assign({ when: now - 86400 + t, entity_id: LAMP, state, name: 'Bed Light' }, by(who, who === EV ? 'state of ' + MOTION : 'state of binary_sensor.other')));

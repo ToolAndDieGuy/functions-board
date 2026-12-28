@@ -468,6 +468,17 @@ test('a11y', async ({ browser }) => {
   await page.keyboard.press('Escape');
   const after = await until(async () => { const f = await focused(page); return f && f.act ? f : null; }, 2000);
   check('K5 Escape closes it and focus goes back to the button that opened it', (await el(page, (b) => b._$.modal.hidden)) && !!after && after.act === 'about', after);
+  // (0.39.0b10) ... from a field of it too, where the focus is as most dialogs open: at once, or, with something typed there, once it is left
+  const asked = async () => { await fbq(page, '[data-act="newfn"]').first().focus(); await page.keyboard.press('Enter'); await fbq(page, '.modal .dlg input').first().waitFor({ timeout: 5000 }); await until(() => el(page, (b) => (b.shadowRoot.activeElement && b.shadowRoot.activeElement.tagName === 'INPUT') || null), 3000).catch(() => null); };
+  const esc = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(120); return el(page, (b) => ({ open: !b._$.modal.hidden, on: b.shadowRoot.activeElement ? b.shadowRoot.activeElement.tagName + (b.shadowRoot.activeElement.matches('.dlg') ? '.dlg' : '') : '' })); };
+  await asked();
+  const e1 = await esc();
+  if (e1.open) await el(page, (b) => b._closeModal());
+  await asked();
+  await page.keyboard.type('Porch');
+  const e2 = await esc(), e3 = await esc();
+  if (e3.open) await el(page, (b) => b._closeModal());
+  check('0.39.0b10 K5 Escape in a field of a dialog closes it; with something typed there it leaves the field first', !e1.open && e2.open && e2.on === 'DIV.dlg' && !e3.open, { e1, e2, e3 });
   // a drawer opened from the toolbar: focus back to that button
   await fbq(page, '[data-act="lens"][data-v="history"]').first().focus();
   await page.keyboard.press('Enter');

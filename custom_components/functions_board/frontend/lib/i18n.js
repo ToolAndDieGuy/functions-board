@@ -1372,6 +1372,8 @@ export const STR = {
     go_back_hist: 'Back to History',
     go_back_why: 'Back to Why?',
     go_back_checks: 'Back to the check',
+    go_back_checks_n: 'Back to the checks',
+    go_back_vary: 'Back to its variations',
     go_back_probs: 'Back to Problems',
     go_back_page: 'Back to {page}',
     go_back_explore: 'Back to Explore',
@@ -3246,6 +3248,9 @@ export const STR = {
     snap_take_btn: 'Take',
     snap_today: 'Today, {time}',
     snap_yesterday: 'Yesterday, {time}',
+    // (within a sentence)
+    snap_today_in: 'today, {time}',
+    snap_yesterday_in: 'yesterday, {time}',
     snap_cause_restore: 'Before putting a snapshot back',
     snap_cause_version: 'Before making a version active',
     snap_cause_kept: 'Before making a kept copy again',

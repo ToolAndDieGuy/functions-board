@@ -7417,8 +7417,8 @@
  {
   "name": "list: no room is left under the last row for the bar of what is lit (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/outline.js",
-  "find": "? b.offsetHeight + 24 + 'px' : '';",
-  "replace": "? '' : '';",
+  "find": "const bar = this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 : 0,",
+  "replace": "const bar = 0,",
   "suite": "board-history",
   "only": "0.26.0 Why",
   "expect": "0.37.0 ... the drawer closed, it is there over the list"
@@ -8261,8 +8261,8 @@
  {
   "name": "sheet: the list runs on under the sheet (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/outline.js",
-  "find": "const pad = sheet ? sheet + 'px' : ",
-  "replace": "const pad = false ? sheet + 'px' : ",
+  "find": "const sheet = this._olOn() && d.classList.contains('sheet')",
+  "replace": "const sheet = false && d.classList.contains('sheet')",
   "suite": "board-panel",
   "only": "0.37.0 The phone's sheet",
   "expect": "0.37.0 ... and the list ends above the sheet"
@@ -24167,8 +24167,8 @@
  {
   "name": "problems: a replay from Problems has no way back (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "this._dw.is('problems') ? { word:",
-  "replace": "false ? { word:",
+  "find": "this._checkReplay(el.dataset.id, this._goFromHere(el));",
+  "replace": "this._checkReplay(el.dataset.id, null);",
   "suite": "board-go",
   "only": "A replay goes back to the row",
   "expect": "0.39.0b10 a check replayed from Problems"
@@ -24512,5 +24512,145 @@
   "suite": "board-history",
   "only": "0.26.0 Why. on a box",
   "expect": "0.39.0b10 a box picked while a trace is open"
+ },
+ {
+  "name": "outline: a phone's list ends under the bar of steps that stands on its sheet (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "pad = sheet + bar ? sheet + bar + 'px' : '';",
+  "replace": "pad = sheet + bar ? (sheet || bar) + 'px' : '';",
+  "suite": "board-sandbox",
+  "only": "the sandbox on a phone",
+  "expect": "0.39.0b10 ... and as a list, the last row comes above that bar"
+ },
+ {
+  "name": "cause: a method that isn't there is called (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "this._causeAt(o.pick.step);",
+  "replace": "this._causeStep(o.pick.step);",
+  "suite": "static",
+  "expect": "0.39.0b10 every method the board calls is one it has"
+ },
+ {
+  "name": "saved: a method of a service that isn't there is called (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "this._dw.open('cause', { key });",
+  "replace": "this._dw.opens('cause', { key });",
+  "suite": "static",
+  "expect": "0.39.0b10 every method the board calls is one it has"
+ },
+ {
+  "name": "cause: back from a trace at the newest step, not at its own (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "z.chain[o.pick.step]) this._causeAt(",
+  "replace": "z.chain.none) this._causeAt(",
+  "suite": "board-history",
+  "only": "0.26.0 Why",
+  "expect": "0.39.0b10 ... and back from the trace the step it was of is the one picked"
+ },
+ {
+  "name": "explore: opened from Checks with no way back (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "this._sbxExOpen(this._goFromHere(el))",
+  "replace": "this._sbxExOpen(null)",
+  "suite": "board-explore",
+  "only": "0.39.0 Explore finds a way",
+  "expect": "0.39.0b10 ... with the way back to those checks"
+ },
+ {
+  "name": "vary: a variation shown with no way back (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "{ name: s.name }), 0, { word:",
+  "replace": "{ name: s.name }), 0, false && { word:",
+  "suite": "board-rules",
+  "only": "Variations of a saved check",
+  "expect": "0.39.0b10 ... by its"
+ },
+ {
+  "name": "conflict: played with no way back (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "this._openSandbox({ from, extra:",
+  "replace": "this._openSandbox({ extra:",
+  "suite": "board-rules",
+  "only": "A conflict looked into",
+  "expect": "0.39.0b10 ... and back to its row in Problems"
+ },
+ {
+  "name": "problems: one that can't tell begins with why, in the middle of a sentence (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "(p.kind === 'c_unsure' ? T('chk_unsure_w') + ': ' : '') + esc(p.detail)",
+  "replace": "esc(p.detail)",
+  "suite": "board-health",
+  "only": "0.36.4",
+  "expect": "0.39.0b10 ... and in its Problems it is said"
+ },
+ {
+  "name": "compare: a state within a sentence as Home Assistant writes it alone (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "esc(this._fmtState(x.id, v.got).toLowerCase())",
+  "replace": "esc(this._fmtState(x.id, v.got))",
+  "suite": "board-compare",
+  "only": "own Edit",
+  "expect": "0.39.0b10 ... a state within a sentence is written small"
+ },
+ {
+  "name": "sandbox: a numbered row's time breaks in two with a 12-hour clock (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".dbrow.fin .rt{display:flex;flex-wrap:wrap-reverse;align-items:center;justify-content:flex-start;row-gap:2px;white-space:nowrap}\n",
+  "replace": "",
+  "suite": "board-sandbox",
+  "only": "The timeline: the sandbox",
+  "expect": "0.39.0b10 ... and with a 12-hour clock the time of a numbered row"
+ },
+ {
+  "name": "sandbox: its clock beside its name again (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".dtw{flex:1;min-width:0;display:flex;flex-direction:column}",
+  "replace": ".dtw{flex:1;min-width:0;display:flex}",
+  "suite": "board-sandbox",
+  "only": "The timeline: the sandbox",
+  "expect": "0.39.0b10 the sandbox says whose it is and what time it is there"
+ },
+ {
+  "name": "health: when it was checked, with a capital in the middle of a sentence (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "Math.min(...ran.map((x) => x.at)) / 1000)",
+  "replace": "Math.min(...ran.map((x) => x.at)) / 1000, true)",
+  "suite": "board-health",
+  "only": "0.36.4",
+  "expect": "0.39.0b10 ... when they were checked"
+ },
+ {
+  "name": "home: a function that never ran says so twice (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "return got.days && c.ran != null ? `",
+  "replace": "return got.days ? `",
+  "suite": "board-home",
+  "only": "two weeks",
+  "expect": "0.39.0b10 ... and one that never ran says that, once"
+ },
+ {
+  "name": "edit: a step opens under the fold (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/tune/steps.js",
+  "find": "      if (!was) this._tuneStepSee(t.key, pk);\n",
+  "replace": "",
+  "suite": "board-edit",
+  "only": "0.39.0 Edit on a phone",
+  "expect": "0.39.0b10 a step opened in Edit is in sight"
+ },
+ {
+  "name": "a11y: Escape does nothing in a field of a dialog (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "        if (e.key === 'Escape') this._escField(e, t);\n",
+  "replace": "",
+  "suite": "board-a11y",
+  "expect": "0.39.0b10 K5 Escape in a field of a dialog closes it"
+ },
+ {
+  "name": "a11y: Escape throws away what is typed in a field of a dialog (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/view.js",
+  "find": "if (!typed || !d) { this._closeModal(); return; }",
+  "replace": "if (d) { this._closeModal(); return; }",
+  "suite": "board-a11y",
+  "expect": "0.39.0b10 K5 Escape in a field of a dialog closes it"
  }
 ]

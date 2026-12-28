@@ -234,6 +234,10 @@ test('0.39.0 Compare from the function\'s own Edit, and a step taken out: what c
   const one = { v: (await say(page, '.cmpv'))[0], vals: await say(page, '.cmpvt'), more: await say(page, '.cmpmore li'), row: (await say(page, '.cmpr'))[0] };
   check('0.39.0 a step changed in Home Assistant\'s editor is in the list in words, beside the time', one.vals.join() === 'At: 05:30 → 05:00' && one.more.length > 0, one);
   check('0.39.0 ... and the light not coming on is newly broken: how it ends, as saved and with the change', /Newly broken/.test(one.v) && /ends off, not on/.test(one.v) && /With your change: ends off/.test(one.row), one);
+  // (Home Assistant writes a state with a capital)
+  await el(page, (b) => { b.hass = Object.assign({}, b._hass, { formatEntityState: (st, v) => { const s = String(v == null ? st.state : v); return s.charAt(0).toUpperCase() + s.slice(1); } }); b._cmpDraw(); });
+  const cased = (await say(page, '.cmpr'))[0];
+  check('0.39.0b10 ... a state within a sentence is written small, though Home Assistant writes "Off"', (await el(page, (b) => b._fmtState('light.bed_light', 'off'))) === 'Off' && /With your change: ends off/.test(cased), cased);
   await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
   await el(page, (b) => b._openFnTune());
   await until(() => el(page, (b) => (b._tune.cur && b._tune.cur.mode === 'fn') || null), 8000);

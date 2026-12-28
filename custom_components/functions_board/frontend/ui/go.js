@@ -1,18 +1,7 @@
-import { btn, lessMotion, T } from '../lib/index.js';
+import { btn, inSight, lessMotion, T } from '../lib/index.js';
 
 // how long something asked for is waited for (what it is in may still be read), and how often it is looked for meanwhile
 const SEEN_TRIES = 60, SEEN_MS = 100;
-// scrolled to in the list it is in, a third of the way down, when it isn't all in sight there. (Nothing around that list moves:
-// the browser's own way scrolls the board under a panel too)
-function inSight(el) {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    if (!/auto|scroll/.test(getComputedStyle(p).overflowY) || p.scrollHeight <= p.clientHeight + 1) continue;
-    const a = el.getBoundingClientRect(), b = p.getBoundingClientRect(), third = Math.max(0, (b.height - a.height) / 3);
-    if (a.top < b.top + Math.min(third, 56) || a.bottom > b.bottom - Math.min(third, 24)) p.scrollTop += a.top - b.top - third;
-    return;
-  }
-}
-
 const sameData = (el, d) => { const k = Object.keys(d); return k.length === Object.keys(el.dataset).length && k.every((x) => el.dataset[x] === d[x]); };
 
 export const goPart = {
@@ -94,6 +83,14 @@ export const goPart = {
       if (!on && !(pg && src && this._$.drawer.contains(src))) return null;
       const r = on && src.parentElement.closest('[data-key]');
       return { word: T('go_back_page', { page: this._pageTitle(pg.page).text }), at: { page: pg.page, parts: (pg.parts || []).slice(), item: r ? r.dataset.key : '', press: Object.assign({}, src.dataset) } };
+    },
+    // ... and wherever it is pressed: in the panel that is open, what its place says of it (note(el): { word, at: what in it }; el: the
+    // button, or for a menu's line the button the menu is of)
+    _goFromHere(el) {
+      const src = this._menuEl && this._menuEl.contains(el) ? this._menuAnchor : el, hit = !this._page && src && this._$.drawer.contains(src) ? this._placeNow() : null;
+      if (!hit) return this._goFromPage(el);
+      const n = hit[1].note(src);
+      return { word: n.word, at: Object.assign({ fn: this._data.ui.current, panel: hit[0] }, n.at) };
     },
     // the note, for a panel about to be opened (also by who opens it in a way of its own: the sandbox on a comparison)
     _goFrom(from, mode) { const f = this._goKeep(from); this._came = f ? { word: f.word, at: f.at, prev: f.prev, fn: this._data.ui.current, mode, state: null } : null; },

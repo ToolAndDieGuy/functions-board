@@ -1013,6 +1013,22 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
 
 // 0.37.0 (Edit's code read before the release): a save is on its way (the snapshot before a session's first change can
 // take seconds) and a value is changed meanwhile. It was taken for saved though it was never written.
+// 0.39.0b10: seen on a real Home Assistant, whose editor for a step is taller than a phone's sheet: it opened under the fold
+test('0.39.0 Edit on a phone: a step that is opened comes into view, its top first', async ({ browser }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  await openFn(page, /garage/i);
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  await el(page, (b) => { const s = document.createElement('style'); s.textContent = '.tstepbox ha-selector{display:block;height:520px}'; b.shadowRoot.append(s); });
+  await editBox(page, 'automation.garage_left_open');
+  const lines = fbq(page, '.drawer .tune .tline [data-act="tune-st-open"]');
+  await lines.first().waitFor({ timeout: 8000 });
+  await lines.last().click();
+  const at = () => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'), x = t && t.querySelector('.tstep'); if (!x) return null; const r = x.getBoundingClientRect(), q = t.getBoundingClientRect(); return { top: Math.round(r.top - q.top), h: Math.round(r.height), room: Math.round(q.height) }; });
+  const z = await until(async () => { const v = await at(); return v && v.h > 500 && v.top >= -2 && v.top < v.room / 3 ? v : null; }, 4000).catch(() => null) || await at();
+  check('0.39.0b10 a step opened in Edit is in sight from its top, however tall Home Assistant\'s editor for it is', !!z && z.h > 500 && z.top >= -2 && z.top < z.room / 3, z);
+  await ctx.close();
+});
+
 test('0.37.0 Edit: a value changed while a save is on its way stays unsaved; what was written is what the save had', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);

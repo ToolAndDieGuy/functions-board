@@ -754,6 +754,17 @@ test('0.37.0 The timeline: the sandbox\'s log is its rows, colored as before, an
   check('0.37.0 ... each with its kind from the one model, and the sandbox\'s own kind where it says more (a trigger is a run starting)', of('state').every((r) => has(r, 'k-state')) && of('trigger').every((r) => has(r, 'k-run', 'k-trigger')) && of('call').every((r) => has(r, 'k-call') && !has(r, 'k-did')), rows.map((r) => r.cls));
   check('0.37.0 ... colored as before: a start blue, a check not met red and one met not, a plain change none', of('trigger').every((r) => has(r, 'blue')) && of('cond').every((r) => (r.ok ? !has(r, 'red') : has(r, 'red'))) && of('state').every((r) => !/\b(blue|red|amber|muted)\b/.test(r.cls)), rows.map((r) => r.cls));
   check('0.37.0 ... the steps of what you did numbered in their rows', rows.filter((r) => r.n).length === await el(page, (b) => b._flow.steps.length) && rows.every((r) => r.tag === 'BUTTON'), rows.filter((r) => r.n).length);
+  // (0.39.0b10) the panel's name and its clock are under each other, both whole; and with a 12-hour clock a row's time stays on one line, with
+  // the step's number: "AM" stood under it alone
+  const twelve = await el(page, (b) => {
+    b.hass = Object.assign({}, b._hass, { locale: Object.assign({}, b._hass.locale, { time_format: '12' }) }); b._renderSbx();
+    const d = b._$.drawer, t = d.querySelector('.dhead .dtitle'), c = d.querySelector('.dhead .sbclock'), lines = (x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; };
+    const times = [...d.querySelectorAll('.sbtl .dbrow .rt')].map((r) => ({ t: r.lastChild.textContent.trim(), n: !!r.querySelector('.fsn'), lines: lines(r.lastChild) }));
+    return { name: t.textContent, whole: t.scrollWidth <= t.clientWidth + 1 && c.scrollWidth <= c.clientWidth + 1, under: c.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 2, clock: c.textContent, times };
+  });
+  check('0.39.0b10 the sandbox says whose it is and what time it is there, both whole, one under the other', twelve.whole && twelve.under && /^Sandbox · /.test(twelve.name) && /\w{3}, \w{3} \d+, \d+:\d\d:\d\d [AP]M/.test(twelve.clock), twelve);
+  check('0.39.0b10 ... and with a 12-hour clock the time of a numbered row is on one line', twelve.times.some((x) => x.n) && twelve.times.every((x) => /[AP]M$/.test(x.t) && x.lines === 1), twelve.times);
+  await el(page, (b) => { b.hass = Object.assign({}, b._hass, { locale: Object.assign({}, b._hass.locale, { time_format: '24' }) }); b._renderSbx(); });
   // the step bar is the timeline's
   const bar = () => el(page, (b) => { const f = b._flow, t = b._$.litbar.querySelector('.tlbar'); return { at: f.at, n: f.steps.length, pos: t ? t.querySelector('.tlpos').textContent.replace(/\s+/g, ' ').trim() : null, off: t ? [...t.querySelectorAll('button:disabled')].map((x) => x.dataset.act).join() : null,
     acts: t ? [...t.querySelectorAll('button')].map((x) => x.dataset.act + ':' + x.dataset.tl).join() : null, on: (b._$.drawer.querySelector('.sbtl .dbrow.on') || { dataset: {} }).dataset.id, cur: String(f.steps[f.at].e.id), focus: (b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act) || '' }; });
@@ -939,6 +950,17 @@ test('0.37.0 the sandbox on a phone: a sheet with the board and its step bar abo
   const see = await until(() => D((b) => { const d = b._$.drawer, lb = b._$.litbar, r = lb.getBoundingClientRect(), dr = d.getBoundingClientRect(); return !lb.hidden && d.querySelector('.sbviews [data-v="see"]').getAttribute('aria-selected') === 'true' ? { tl: !!d.querySelector('.sbtl').offsetParent, ctl: !!d.querySelector('.sbctl').offsetParent, covered: lb.classList.contains('covered'), above: r.bottom <= dr.top + 1, replay: !!lb.querySelector('[data-act="flow-play"]') } : null; }), 10000).catch(() => null);
   check('0.37.0 something done shows See: what came of it, in place of the controls', !!see && see.tl && !see.ctl, see);
   check('0.37.0 ... and the bar of its steps sits on the sheet, in reach (Replay, Back to before this)', !!see && !see.covered && see.above && see.replay, see);
+  // (0.39.0b10) the function as a list: its rows end above that bar, so the one that is lit can always be brought over it
+  const ends = await D(async (b) => {
+    b._olSet('list'); b._fitLitbar();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const x = b._$.outline.querySelector('.olbody'), rows = [...x.querySelectorAll('.olrow')].filter((r) => r.offsetParent);
+    x.scrollTop = x.scrollHeight;
+    const at = { last: Math.round(rows[rows.length - 1].getBoundingClientRect().bottom), bar: Math.round(b._$.litbar.getBoundingClientRect().top), n: rows.length };
+    b._olSet('board'); b._fitLitbar();
+    return at;
+  });
+  check('0.39.0b10 ... and as a list, the last row comes above that bar', ends.n > 3 && ends.last <= ends.bar, ends);
   check('0.39.0b7 ... with what comes next there to go to, without going back to Do', (await vis('.sbdue .sbd')) && await D((b) => /timer/i.test(b._$.drawer.querySelector('.sbdue .sbd').textContent)));
   await fbq(page, '.drawer [data-act="sbx-view"][data-v="do"]').click();
   check('0.37.0 Do goes back to the controls', (await vis('.sbctl')) && !(await vis('.sbtl')));

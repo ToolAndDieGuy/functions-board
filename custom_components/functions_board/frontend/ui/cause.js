@@ -74,7 +74,7 @@ export const causePart = {
         if (d[best] <= 2000) i = best; else if (when) { z.none = true; i = -1; }
       }
       await this._causePick(o.pick && z.list[o.pick.at] ? o.pick.at : i);
-      if (o.pick && o.pick.step && this._cz === z && z.chain && z.chain[o.pick.step]) this._causeStep(o.pick.step);
+      if (o.pick && o.pick.step && this._cz === z && z.chain && z.chain[o.pick.step]) this._causeAt(o.pick.step);
     },
     // a box's logbook rows in a window (ms), read once per window
     async _causeRows(ent, from, to) {

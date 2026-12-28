@@ -48,8 +48,9 @@ export const sandboxPartPanes = {
         const off = eng.now - g.rec.at, sun = eng.get('sun.sun');
         // (0.37.0rc3: and how far it has moved, in sight: it was only in the tip)
         const mins = Math.round(off / 6e4), far = mins < 1 ? `${Math.round(off / 1000)} s` : mins < 120 ? `${mins} min` : mins < 2880 ? `${Math.round(mins / 60)} h` : `${Math.round(mins / 1440)} d`;
-        // (a phone's header has room for the time, not the day)
-        const txt = this._sbxWhen(eng.now, !this._compact) + (off > 999 ? ' · ' + T('sbx_ahead', { d: far }) : '');
+        // (0.39.0b10: under the panel's name, where there is room for the day too, on a phone as well. It was beside it, and cut the name to
+        // four letters)
+        const txt = this._sbxWhen(eng.now, true) + (off > 999 ? ' · ' + T('sbx_ahead', { d: far }) : '');
         if (ck.textContent !== txt) ck.textContent = txt;
         ck.title = T('sbx_clock_t', { d: off > 999 ? fmtDurLong(off) : '0 s', tz: eng.tz || '' }) + (sun ? ' · ' + (sun.state === 'above_horizon' ? T('sbx_sun_up') : T('sbx_sun_down')) : '');
       }

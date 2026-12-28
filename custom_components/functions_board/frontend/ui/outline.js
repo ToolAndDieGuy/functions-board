@@ -166,7 +166,7 @@ export const outlinePart = {
       const b = this._$.litbar, d = this._$.drawer;
       // (a phone's sheet covers the foot of the list: the rows end above it, so the last can be scrolled into sight)
       const sheet = this._olOn() && d.classList.contains('sheet') && !d.classList.contains('full') && !d.hidden ? d.offsetHeight : 0;
-      const pad = sheet ? sheet + 'px' : this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 + 'px' : '';
+      const bar = this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 : 0, pad = sheet + bar ? sheet + bar + 'px' : '';
       if (this._$.outline.style.paddingBottom !== pad) this._$.outline.style.paddingBottom = pad;
     },
     // typed into the find field, or another order picked

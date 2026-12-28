@@ -521,7 +521,7 @@ button.hlk{cursor:pointer;text-decoration:underline;text-underline-offset:3px;te
 .fbdlg .dtt h3{margin:0;font-size:var(--fb-t-xl);font-weight:var(--fb-w-strong);line-height:1.3;overflow-wrap:anywhere}
 .fbdlg .dlead{margin:var(--fb-s1) 0 0;font-size:var(--fb-t-sm);line-height:var(--fb-lh);color:var(--secondary-text-color)}
 .fbdlg .dx{flex:none}
-.fbdlg .dbd{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--fb-s3);padding:0 var(--fb-s5) var(--fb-s4);font-size:var(--fb-t-md);line-height:var(--fb-lh)}
+.fbdlg .dbd{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--fb-s3);padding:var(--fb-s3) var(--fb-s5) var(--fb-s4);font-size:var(--fb-t-md);line-height:var(--fb-lh)}
 .fbdlg .dbd p{margin:0}
 .fbdlg .dbd>h4{margin:var(--fb-s2) 0 0;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .fbdlg .dft{display:flex;align-items:center;gap:var(--fb-s2);padding:var(--fb-s3) var(--fb-s5) var(--fb-s4);border-top:1px solid var(--divider-color)}
@@ -1089,8 +1089,11 @@ circle.fdot{fill:var(--fb-blue);stroke:var(--card-background-color);stroke-width
 .litbar .lbtns button:disabled{opacity:.4;cursor:default}
 i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:0 var(--fb-s1);box-sizing:border-box;border-radius:var(--fb-r1);background:color-mix(in srgb,var(--fb-blue) 70%,var(--fb-shade));color:var(--fb-on-fill);font-size:var(--fb-t-xs);font-weight:var(--fb-w-strong);line-height:16px;text-align:center}
 .dbrow .rt i.fsn{margin-right:var(--fb-s1)}
+/* (0.39.0b10) the step's number under its time where both don't fit beside each other: with a 12-hour clock "AM" stood on a line alone */
+.dbrow.fin .rt{display:flex;flex-wrap:wrap-reverse;align-items:center;justify-content:flex-start;row-gap:2px;white-space:nowrap}
 .dbrow.fin{box-shadow:inset var(--fb-s1) 0 0 color-mix(in srgb,var(--fb-blue) 55%,transparent)}
-.sbclock{font-variant-numeric:tabular-nums;font-size:var(--fb-t-md);margin-right:var(--fb-s1);padding:2px var(--fb-s2);border-radius:var(--fb-r1);background:var(--secondary-background-color);white-space:nowrap}
+.dtw{flex:1;min-width:0;display:flex;flex-direction:column}.dtw .dtitle{flex:none}
+.sbclock{font-variant-numeric:tabular-nums;font-size:var(--fb-t-sm);color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* (0.37.0rc3) the sandbox's controls, one thing at a time: what to do is picked, its row is shown with the clock's,
    and the rest waits in the picker; "All controls" is the form as it was */
 .sbverbs{display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding-bottom:var(--fb-s1)}

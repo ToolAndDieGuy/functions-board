@@ -372,7 +372,7 @@ export const comparePart = {
     _cmpRowHtml(one, r) {
       const [word, tone] = OUT[r.outcome], x = r.x, rule = isRule(x);
       const at = (v) => (v && v.at != null ? esc(this._ruleBroke(x, v, one)) : T('cmp_holds'));
-      const got = (v) => (v && v.got != null ? (x.k === 'state' ? T('cmp_ends', { state: esc(this._fmtState(x.id, v.got)) }) : this._ranGot(v.got)) : '');
+      const got = (v) => (v && v.got != null ? (x.k === 'state' ? T('cmp_ends', { state: esc(this._fmtState(x.id, v.got).toLowerCase()) }) : this._ranGot(v.got)) : '');
       const unk = one.unknown.slice(0, 3).map((u) => this._boxName(u.id)).join(', ');
       // (can't be told, though what one version did is known: that is said)
       const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v]))), one.sides) : '';

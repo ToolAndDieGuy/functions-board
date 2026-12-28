@@ -67,3 +67,14 @@ export function morph(target, html) {
   // an element moved to its new place loses focus on the way: give it back
   if (focused && focused !== doc.body && target.contains(focused) && root.activeElement !== focused) focused.focus({ preventScroll: true });
 }
+
+// scrolled to in the list it is in, a third of the way down, when it isn't all in sight there. (Nothing around that list moves:
+// the browser's own way scrolls the board under a panel too)
+export function inSight(el) {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(p).overflowY) || p.scrollHeight <= p.clientHeight + 1) continue;
+    const a = el.getBoundingClientRect(), b = p.getBoundingClientRect(), third = Math.max(0, (b.height - a.height) / 3);
+    if (a.top < b.top + Math.min(third, 56) || a.bottom > b.bottom - Math.min(third, 24)) p.scrollTop += a.top - b.top - third;
+    return;
+  }
+}

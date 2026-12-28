@@ -153,6 +153,7 @@ choices as in **Settings → Automations**, and the same menu on the step (its o
 an if or a repeat opens with the steps inside it.
 
 - **Opening a step changes nothing.** Only what you do in it counts.
+- The step comes up as it opens, so you see it from its first field, on a phone too.
 - What you change is put in that step's place as your unsaved change. The count beside **Save** goes up, and
   [Review](#review) says it.
 - A step you changed there is written as Home Assistant's editor writes it today (an entity as a list, say). Steps you

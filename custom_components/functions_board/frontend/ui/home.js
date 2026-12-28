@@ -321,7 +321,7 @@ export const homePart = {
       const figs = (c) => {
         const got = view === 'rows' ? null : this._actCard(c.label), a = got && got.a;
         if (!got || !(c.autos + (c.na || 0)) || (got.wait && c.ran == null)) return '';
-        if (!got.wait && !(got.days && a.ran + a.failed + a.stopped)) return got.days ? `<span class="hstat"><span class="hstn">${P('hc_quiet', got.days)}</span></span>` : '';
+        if (!got.wait && !(got.days && a.ran + a.failed + a.stopped)) return got.days && c.ran != null ? `<span class="hstat"><span class="hstn">${P('hc_quiet', got.days)}</span></span>` : '';
         return `<span class="hstat">${got.wait ? '<span class="actsp wide"></span>' : this._actSpark(c.label, 14, 280, 36, got.days)}<span class="hstw" aria-hidden="true"><span>${T('hc_a_day')}</span><span>${got.wait ? '' : P('hc_days', got.days)}</span></span>`
           + `<span class="hfigs" aria-hidden="true">${cardFigures(c, got).map((f) => `<span class="hfig${f.bad ? ' bad' : f.warn ? ' warn' : ''}" data-k="${f.k}" title="${esc(FIG[f.k][1] + (f.trend ? '. ' + (f.trend === 'up' ? T('hc_up') : T('hc_down')) : ''))}"><b>${f.v == null ? '–' : many(f.v) + (f.more ? '+' : '') + (f.of ? '/' + many(f.of) : '')}${f.trend ? `<ha-icon class="at-${f.trend}" icon="${f.trend === 'up' ? 'mdi:trending-up' : 'mdi:trending-down'}"></ha-icon>` : ''}</b><span>${FIG[f.k][0]}</span></span>`).join('')}</span>`
           + `<span class="srt">${checkWords(c)}</span></span>`;

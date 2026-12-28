@@ -60,8 +60,8 @@ export const sandboxPartExplore = {
 
     // ---- looking
     // opened on Explore and begun, from somewhere else (the function's Checks, with none yet)
-    async _sbxExOpen() {
-      if (!this._sbxOn()) await this._openSandbox();
+    async _sbxExOpen(from) {
+      if (!this._sbxOn()) await this._openSandbox({ from });
       const g = this._sbx;
       if (!g || !this._sbxOn()) return;
       this._sbxShowTab('ex');

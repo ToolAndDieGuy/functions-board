@@ -63,8 +63,9 @@ a [recipe](building.md#recipes) or [Template Studio](template-studio.md); **Try 
 
 ## The drawer
 
-Its heading has the sandbox clock (the day and time to the second, and how far it has moved: "15 min ahead"), **ⓘ**
-(what it is), **Start over** (from your home's current states) and **✕**.
+Its heading has the function's name, and under it the sandbox clock (the day and time to the second, and how far it has moved:
+"15 min ahead"), **ⓘ** (what it is), **Start over** (from your home's current states) and **✕**. When something led here (a check's
+**Replay**, **Find scenarios with Explore** on the Checks tab, a variation, a conflict, Edit, Compare), a **←** leads back to it.
 
 Below that is **What to do**: pick one thing, and its row is shown, with the clock's row under it. The rest waits in
 the picker:

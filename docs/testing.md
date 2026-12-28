@@ -132,7 +132,7 @@ stay; it never stops the integration starting.
 
 **From a check into Explore.** A check's **⋮** menu has **Explore from here**: the check's steps are played in the sandbox and
 [Explore](sandbox.md#timeline-states-explore-and-coverage) starts from where they leave the home, so what it finds is found
-from a scenario you already know, not from the home as it happens to be now.
+from a scenario you already know, not from the home as it happens to be now. The sandbox's **←** leads back to the check.
 
 **Open in two places.** If a check (or the function's rules) is changed somewhere else while you have its editor open, in
 another tab or by someone else, **Save** doesn't save over that. It says so and keeps what you wrote: **Show what is there

@@ -441,6 +441,10 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
     'automation.garage_left_open': { [day(1)]: [1, 0, 3, 4, 1] },
     'automation.furnace_filter_due_alert': { [day(3)]: [1, 0, 1, 0, 0], [day(30)]: [1, 0, 1, 0, 0] },
   } };
+  // (the morning's ran, before those days)
+  const am = await el(page, (b) => { const l = b._data.functions.find((x) => /morning/i.test(b._fnName(x))); return b._ents.filter((e) => (e.labels || []).includes(l) && /^automation\./.test(e.entity_id)).map((e) => e.entity_id); });
+  const ranAt = (t) => Promise.all(am.map((k) => fake.setState(k, 'on', Object.assign({}, fake.states.get(k).attributes, { last_triggered: t }))));
+  await ranAt(new Date(Date.now() - 30 * 864e5).toISOString());
   await page.goto('http://fake.ha/functions');
   await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
   const sp = await until(() => el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"] .actsp`); return c && c.getAttribute('aria-label') ? { words: c.getAttribute('aria-label'), bars: c.querySelectorAll('rect.ab').length, failed: c.querySelectorAll('rect.af').length, none: c.querySelectorAll('rect.a0').length, up: !!c.closest('.hcard').querySelector('.hfig[data-k=runs] .at-up') } : null; }, garage), 15000).catch(() => null);
@@ -453,7 +457,10 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
   const f1 = await figs();
   // (0.39.0b8: one of its runs failed, and it has run since: a number like the others; and no figure for checks it hasn't)
   check('0.39.0b7 a card has its two weeks across it and its figures: runs, failed, stopped by a condition', !!f1.Garage && f1.Garage.figs === 'runs 18,failed 1,stopped 4+' && f1.Garage.when === 'Runs a day | Past 14 days' && f1.Garage.wide, f1);
-  check('0.39.0b7 ... one that didn\'t run says so in a line: no empty chart, and no figures of none', !!f1.Morning && f1.Morning.figs === '' && f1.Morning.quiet === 'No runs recorded in the past 14 days', f1.Morning);
+  check('0.39.0b7 ... one that didn\'t run says so in a line: no empty chart, and no figures of none', !!f1.Morning && f1.Morning.figs === '' && f1.Morning.quiet === 'No runs recorded in the past 14 days' && /^Ran /.test(f1.Morning.foot), f1.Morning);
+  await ranAt(null);
+  const f0 = await until(async () => { await el(page, (b) => b._pageRefresh()); const v = await figs(); return /No runs yet/.test(v.Morning.foot) ? v : null; }, 5000).catch(() => null) || await figs();
+  check('0.39.0b10 ... and one that never ran says that, once', /No runs yet/.test(f0.Morning.foot) && f0.Morning.quiet === '', f0.Morning);
   check('0.39.0b7 ... a screen reader hears the chart\'s sentence, not loose numbers; (0.39.0b8) nobody is told a function has no saved checks', !!f1.Garage && f1.Garage.hid && f1.Garage.said === '' && Object.values(f1).every((x) => !/check/i.test(x.foot + x.said)), f1);
   await el(page, async (b, l) => { await fbSeed(b, l, [{ id: 'c1', name: 'c', at: 1, items: [], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'notran', id: 'automation.garage_left_open' }] }]); b._pageRefresh(); }, garage);
   const f2 = await until(async () => { const v = await figs(); return /checks/.test(v.Garage.figs) ? v : null; }, 5000).catch(() => null) || await figs();

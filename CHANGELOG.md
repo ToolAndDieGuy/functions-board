@@ -9,7 +9,8 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 
 - **One way back, everywhere.** Go somewhere from Home, Home health, Problems, Checks, History or a comparison, and the panel you arrive at
   has a way back that says where to ("Back to Home health"). It goes to the very line you pressed. From a page, the browser's Back
-  does the same.
+  does the same. So does the sandbox: opened to replay a check, to look for scenarios, to show a variation or a conflict, it leads
+  back there.
 - **Both moments of a comparison.** Compare shows the first difference and the moment a rule is broken from, each with **Show**, which
   opens the sandbox right there. Over the sandbox you can go between the two moments and between your change and what is saved.
 - **Fit the selection**, beside Fit: the box you picked and what it is joined to, in the room there is. Opening a box's panel does it by
@@ -167,7 +168,9 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 - **The rules' dialog says whose rules they are** ("Rules for every check of Garage") and what a time comes to exactly ("Exactly 5 s
   is still allowed", "0 s: not even for a moment"). Saved from a comparison, it says there that your change is still a draft, with an
   Undo for the rules.
-- **A replay opens on what came of it**, on a wide screen too, with the controls one tab away.
+- **A replay opens on what came of it**, on a wide screen too, with the controls one tab away. The sandbox's clock is under its name,
+  where both are whole at any width.
+- **A step opened in Edit comes into view.** Home Assistant's editor for it is tall, and opened below the fold, on a phone all of it.
 - **Home health has a tab for each section with something in it**, and one for the rest: "Nothing found in 6 more". A conflict says what
   gets opposite commands and when, then each automation with what it does.
 - **Why? puts the answer first**, under the run you asked about, with how long before it was and what it rests on. The other changes are
@@ -295,11 +298,15 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 
 ### Fixed
 
+- Escape did nothing in a dialog while the keyboard was in a field of it, which is where it is as most of them open. It closes the
+  dialog. When you have typed in the field, the first press leaves the field and the next one closes.
 - Closing a dialog put the keyboard on a box of the board when what it was opened from had been drawn again. It goes to that button as it is
   now, or to where the dialog's own action put it.
 - A page stayed laid out for a phone, or for a wide screen, when the window was resized across the two, until something else changed.
 - On a phone, a check's editor laid a step's value over its words, and a list with a long name in it was wider than its dialog.
-- With a 12-hour clock, what Edit and Compare say of a time you changed was still in 24 hours.
+- With a 12-hour clock, what Edit and Compare say of a time you changed was still in 24 hours, and "AM" stood on a line of its own
+  beside the sandbox's numbered steps.
+- On a phone's list, the piece a step of the sandbox lit could be hidden under the bar of its steps.
 - On a phone, a panel's name was cut to a few letters by the buttons beside it in History.
 - A box picked while a run's trace was open from History did nothing. Its panel takes the trace's place.
 - Merging two functions with more than 50 saved checks between them lost the checks of one. A check made by a newer version

@@ -256,8 +256,13 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
   const run = await text('run');
   check('0.36.4 (B07) a function whose check couldn\'t tell needs a look', /none failed, but 1 function has checks that couldn.t tell/.test(run) && /1 check couldn.t tell/.test(run), run);
+  check('0.39.0b10 ... when they were checked is said as part of the sentence', /Last checked (today|yesterday), \d/.test(run), run);
   const kept = await el(page, (b, l) => b._checkStand(l), garage);
   check('0.36.4 ... and it\'s counted as such: none failed, one unsure', kept && kept.n === 1 && kept.failed === 0 && kept.unsure === 1 && kept.ok === 0, kept);
+  // (0.39.0b10) in the function's Problems it says so first: its reason alone began in the middle of a sentence
+  await el(page, (b, l) => b._go({ fn: l, panel: 'problems' }), garage);
+  const unsure = await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.prow.rs-unsure .ptxt'); return r ? r.textContent.trim() : null; }), 10000).catch(() => null);
+  check('0.39.0b10 ... and in its Problems it is said that it couldn\'t tell, then why', /^Couldn.t tell: \S/.test(unsure || ''), unsure);
   await open();
   check('0.36.4 ... opened again, it isn\'t "every check passed"', /couldn.t tell/.test(await text('run')) && !/every check passed/.test(await text('run')), await text('run'));
   check('0.36.4 ... (everything read: the helper nothing uses is listed)', /HH forgotten/.test(await text('orph')), await text('orph'));

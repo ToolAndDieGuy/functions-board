@@ -24,9 +24,9 @@ export const problemsPart = {
           'chk-save-over': () => this._checkSaveGo('over'),
           'chk-save-new': () => this._checkSaveGo('new'),
           'chk-run': (el) => { this._runChecks(this._data.ui.current, el.dataset.id ? [el.dataset.id] : null, true); },
-          'chk-replay': (el) => { this._checkReplay(el.dataset.id); },
-          'chk-again': (el) => this._checkAgain(el.dataset.id),
-          'chk-explore-from': (el) => { this._ha.quiet(this._checkExplore(el.dataset.id), 'the sandbox says what it couldn\'t do', null); },
+          'chk-replay': (el) => { this._checkReplay(el.dataset.id, this._goFromHere(el)); },
+          'chk-again': (el) => this._checkAgain(el.dataset.id, this._goFromHere(el)),
+          'chk-explore-from': (el) => { this._ha.quiet(this._checkExplore(el.dataset.id, this._goFromHere(el)), 'the sandbox says what it couldn\'t do', null); },
           'chk-del': (el) => this._checkDel(el.dataset.id),
           'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
           'chk-edit-go': () => this._checkEditGo(),
@@ -54,11 +54,12 @@ export const problemsPart = {
           'pdis-ever': (el) => { this._probDismiss(el.dataset.k, 'ever'); },
           'pdis-unever': () => { this._probDismiss(null, 'unever'); },
           'prob-go': (el) => { const k = el.dataset.key; if (this._model && this._model.nodes.has(k)) { this._select(k); this._centerOn(k); } },
-          'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n); },
+          'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n, false, this._goFromHere(el)); },
           'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
           'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
         },
-        places: { problems: { mode: 'problems', open: () => this._openProblems(), find: (k) => [...this._$.drawer.querySelectorAll('.probs .prow')].find((x) => x.dataset.key === 'p-' + k) || null } },
+        places: { problems: { mode: 'problems', open: () => this._openProblems(), find: (k) => [...this._$.drawer.querySelectorAll('.probs .prow')].find((x) => x.dataset.key === 'p-' + k) || null,
+          note: (el) => { const r = el.closest('.prow'); return { word: T('go_back_probs'), at: { item: r ? r.dataset.key.slice(2) : '' } }; } } },
       };
     },
     _checkCompact() {
@@ -681,19 +682,18 @@ export const problemsPart = {
     // over it, what it expects kept (what this run came to besides is offered)
     // (0.39.0b9) a recording is of the check it was begun for, as that was then: changed meanwhile (on another board, say), it isn't
     // saved over without being asked
-    async _checkAgain(id) {
-      const label = this._data.ui.current, on = this._checkMark(label, id), c = await this._checkPlay(id, 0);
+    async _checkAgain(id, from) {
+      const label = this._data.ui.current, on = this._checkMark(label, id), c = await this._checkPlay(id, 0, from);
       if (c && this._sbxOn()) this._checkSaveDlg({ label, id, on, c });
     },
-    async _checkReplay(id) {
-      const fn = this._data.ui.current, from = this._dw.is('checks') ? { word: T('go_back_checks'), at: { fn, panel: 'checks', item: id } } : this._dw.is('problems') ? { word: T('go_back_probs'), at: { fn, panel: 'problems', item: 'c_failed|check:' + id } } : null;
+    async _checkReplay(id, from) {
       const c = await this._checkPlay(id, 300, from);
       if (c) this._toast(T('chk_replayed', { name: c.name }));
     },
     // (0.39.0b3) from a check into Explore: its steps are played, and the look starts from where they leave the home
     // ("Start from: the things done here"), so what is found is found from a scenario already known
-    async _checkExplore(id) {
-      if (!(await this._checkPlay(id, 0))) return;
+    async _checkExplore(id, from) {
+      if (!(await this._checkPlay(id, 0, from))) return;
       Object.assign(this._sbx, { exFrom: 'here', ex: null });
       await this._sbxExOpen();
     },
@@ -926,7 +926,7 @@ export const problemsPart = {
         const acts1 = cfl ? cfl.slice(0, 1) : [first && btn({ kind: 'secondary', act: first.act, icon: first.icon, text: first.text, data: first.data, title: first.title, label: first.label })];
         return result({
           key: 'p-' + k, how: p.kind === 'c_failed' ? 'bad' : p.kind === 'c_unsure' ? 'unsure' : p.sev === 'error' ? 'broken' : 'look', cls: `prow p-${p.sev}`,
-          title: `<span class="ptxt">${p.conf ? this._cflTag(p.conf) + ' ' + this._conflictHead(p.conf) : chk ? esc(p.detail) : this._probText(p)}</span>`,
+          title: `<span class="ptxt">${p.conf ? this._cflTag(p.conf) + ' ' + this._conflictHead(p.conf) : chk ? (p.kind === 'c_unsure' ? T('chk_unsure_w') + ': ' : '') + esc(p.detail) : this._probText(p)}</span>`,
           say: (chk ? T('prob_c_in', { name: esc(p.name) }) : '') + (p.conf && this._cflMeant(p.conf) ? `<span class="cflm">${esc(this._cflMeantText(this._cflMeant(p.conf)))}</span> ` : '') + (p.conf ? this._conflictWho(p.conf) : '') + (p.by.length ? `<span class="pby">${T('prob_in')} ${p.by.map((b) => `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>`).join(', ')}</span>` : ''),
           // (one dismissed here before there was a word for the home is still brought back here)
           actions: acts1, apart: cfl ? cfl.slice(1) : [dis && b2(dis)], more: moreBtn(k, what, all),

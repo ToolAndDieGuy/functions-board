@@ -1,4 +1,4 @@
-style {197173 chars, #ffc5bf6}
+style {197485 chars, #6a53f07a}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -393,8 +393,9 @@ Related, not in this function. Select it to add it."
         div.ttip hidden
       div.drawer.sbxd aria-label="Sandbox · Garage" role="complementary"
         div.dhead
-          span.dtitle | Sandbox · Garage
-          span.sbclock title="The sandbox clock: <dur> ahead of when it started (America/New_York) · the sun is down" | <day>, <date>, <time>
+          span.dtw
+            span.dtitle | Sandbox · Garage
+            span.sbclock title="The sandbox clock: <dur> ahead of when it started (America/New_York) · the sun is down" | <day>, <date>, <time>
           button.fbb.fbb-icon aria-label="What the sandbox is for, and what it can't show you" data-act="sbx-about" title="What the sandbox is for, and what it can't show you" type="button"
             ha-icon icon="mdi:information-outline"
           button.fbb.fbb-icon aria-label="Start over from your home's current states" data-act="sbx-reset" title="Start over from your home's current states" type="button"

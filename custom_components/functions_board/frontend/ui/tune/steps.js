@@ -1,5 +1,5 @@
 // part: tune (ui/tune.js, which joins its files): a step opened in Home Assistant's own editor, a blueprint's inputs, a setup-flow helper's form; a step dragged, added, moved.
-import { btn, canon, dragPlace, errText, esc, humanize, pathKey, settingPlan, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tuneGet, tuneSteps, sigMoved } from '../../lib/index.js';
+import { inSight, btn, canon, dragPlace, errText, esc, humanize, pathKey, settingPlan, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tuneGet, tuneSteps, sigMoved } from '../../lib/index.js';
 import { copy, BROKEN, SECS } from './words.js';
 
 // the translations Home Assistant's own step editor reads its words from (its pages load them when they open)
@@ -8,6 +8,9 @@ const STEP_WORDS = ['services', 'triggers', 'conditions', 'device_automation', '
 const ADD_WORDS = {
   to: () => T('tune_addw_to'), from: () => T('tune_addw_from'), state: () => T('tune_addw_state'), offset: () => T('tune_addw_offset'),
 };
+
+// how long Home Assistant's editor for a step may take to reach its height
+const GROWS_MS = 3000;
 
 export const tunePartSteps = {
     // ---- a blueprint automation (0.37.0b10): what it does with its inputs as they are now, as Home Assistant fills the
@@ -142,7 +145,22 @@ export const tunePartSteps = {
       this._tuneDraw();
       // the focus goes with the step: to its way back when it opened, to its line's way in when it closed
       const at = [...this._$.drawer.querySelectorAll('.tune [data-act="tune-st-open"]')].find((b) => b.dataset.k === t.key && b.dataset.p === pk);
-      if (at) at.focus();
+      if (at) at.focus({ preventScroll: !was });
+      if (!was) this._tuneStepSee(t.key, pk);
+    },
+    // (0.39.0b10) a step just opened is brought into view, its top first: Home Assistant's editor for it is tall, and opened under the
+    // fold (all of it, on a phone). It draws itself bit by bit, so as it grows it is kept so, for a moment, unless the person scrolls
+    _tuneStepSee(key, pk) {
+      const body = this._$.drawer.querySelector('.tune'), box = body && [...body.querySelectorAll('.tstepbox')].find((b) => b.dataset.step.startsWith(key + '|' + pk + '|')), step = box && box.parentElement, end = Date.now() + GROWS_MS;
+      if (!step) return;
+      inSight(step);
+      let top = body.scrollTop;
+      const grows = new ResizeObserver(() => {
+        if (!step.isConnected || Date.now() > end || Math.abs(body.scrollTop - top) > 2) { grows.disconnect(); return; }
+        inSight(step);
+        top = body.scrollTop;
+      });
+      grows.observe(step);
     },
     // moved, duplicated or deleted from the step's menu: the places of the steps after it change, so open editors and
     // values added for this visit (both kept by place) are let go

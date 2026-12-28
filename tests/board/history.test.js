@@ -78,6 +78,13 @@ test('0.26.0 Why? on a box: its changes, and what caused one, back to a person, 
   await fbq(page, '.drawer [data-act="cause-trace"]').click();
   const url = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' && b._dw.state.url) || null), 5000);
   check('0.26.0 a run\'s trace opens at that very run', /\/config\/automation\/trace\/2001\?run_id=gr1$/.test(String(url)), url);
+  // (0.39.0b10) and back from it: the same change, with the step whose trace it was picked
+  await fbq(page, '.drawer .dhead [data-act="go-back"]').click();
+  const s6 = await until(async () => { const v = await el(page, (b) => (b._cz && b._cz.chain && !b._cz.busy && b._dw.is('cause') ? b._cz.step : null)); return v === 1 ? stepAt() : null; }, 6000).catch(() => null);
+  check('0.39.0b10 ... and back from the trace the step it was of is the one picked', !!s6 && s6.step === 1 && s6.on === '1', s6 || await el(page, (b) => ({ step: b._cz && b._cz.step, mode: b._dw.state && b._dw.state.mode })));
+  await fbq(page, '.drawer .czchain [data-act="cause-step"][data-i="1"]').click();
+  await fbq(page, '.drawer [data-act="cause-trace"]').click();
+  await until(() => el(page, (b) => (b._dw.is('frame') || null)), 5000);
   // an automation's box: what started its run
   await el(page, (b) => b._select('automation.garage_start_open_timer'));
   await el(page, (b) => b._inspShow());

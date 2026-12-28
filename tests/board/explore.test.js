@@ -51,6 +51,8 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   await fbq(page, '.drawer [data-act="chk-explore"]').click();
   const began = await until(() => el(page, (b) => (b._sbxOn() && b._sbx && b._sbx.tab === 'ex' && b._sbx.ex ? true : null)), 20000).catch(() => null);
   check('0.39.0 with no saved checks yet, the Checks tab offers Explore, which opens the sandbox on it and begins', began === true);
+  const way = await D(page, (b) => { const x = b._$.drawer.querySelector('.dhead [data-act="go-back"]'); return x ? x.getAttribute('aria-label') : ''; });
+  check('0.39.0b10 ... with the way back to those checks', way === 'Back to the checks', way);
   await found(page);
   const head = (await txt(page, '.sbex .sbxhead'))[0], levels = await D(page, (b) => Object.fromEntries(b._sbx.ex.res.pieces.map((p) => [p.id.replace(/^[a-z]+\.(fb_)?/, ''), p.level])));
   check('0.39.0 every piece that can run has a way found: one already as its trigger names it, one that waits, one that needs two things', /^8 of 9 pieces have a way to run\. \d+ scenarios tried in /.test(head) && ['garage_closed_stop_timer', 'close_garage', 'off', 'guest', 'on'].every((k) => levels[k] === 2), { head, levels });

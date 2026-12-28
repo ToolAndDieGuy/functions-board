@@ -889,6 +889,27 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('0.39.0b10 every class in the board\'s styles is one something draws', names.size > 500 && left.length === 0, left);
 }
 
+// 0.39.0b10 what the board calls, it has: every this._name( is a method of core or of one of its parts, and every this._service.name( one of that
+// service's. One renamed where it is and not where it is called is found by nothing until somebody presses that: coming back to Why? at the
+// step that was picked. (The registry holds which part may call which, for the methods it finds.)
+{
+  const bare = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1'), code = boardFiles.map((f) => ({ rel: f.rel, text: bare(f.text) }));
+  const has = new Set(), made = new Map(), of = new Map(), gone = [];
+  code.forEach((f) => {
+    for (const m of f.text.matchAll(/^\s*(?:static )?(?:async )?(?:get |set )?(_\w+)\s*\(/gm)) has.add(m[1]);
+    for (const m of f.text.matchAll(/this\.(_\w+)\s*=(?!=)/g)) has.add(m[1]);
+    for (const m of f.text.matchAll(/this\.(_\w+)\s*=\s*new (\w+)\(/g)) made.set(m[1], m[2]);
+  });
+  allFiles.filter((f) => f.rel.startsWith('lib/')).forEach((f) => {
+    for (const m of bare(f.text).matchAll(/^export class (\w+)[^{]*\{\n([\s\S]*?)^\}/gm)) of.set(m[1], new Set([...m[2].matchAll(/^\s*(?:static )?(?:async )?(?:get |set )?(\w+)\s*\(/gm), ...m[2].matchAll(/this\.(\w+)\s*=(?!=)/g)].map((x) => x[1])));
+  });
+  code.forEach((f) => {
+    for (const m of f.text.matchAll(/this\.(_\w+)\(/g)) if (!has.has(m[1])) gone.push(`${m[1]} (${f.rel})`);
+    for (const m of f.text.matchAll(/this\.(_\w+)\.(\w+)\(/g)) { const c = of.get(made.get(m[1])); if (c && !c.has(m[2])) gone.push(`${m[1]}.${m[2]} (${f.rel})`); }
+  });
+  check('0.39.0b10 every method the board calls is one it has, and every one of a service', has.size > 1500 && of.size > 8 && ['_sync', '_store', '_clock', '_dw'].every((x) => of.get(made.get(x))) && gone.length === 0, { n: has.size, classes: [...of.keys()], gone });
+}
+
 // 0.21.0 a name the components module gives (lib/kit.js) is never also a local name in a file that imports it: the edit
 // check dialog's own `field` helper hid the shared one, and the dialog didn't open
 {

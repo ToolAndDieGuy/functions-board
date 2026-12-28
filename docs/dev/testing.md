@@ -15,6 +15,13 @@ sh tests/run.sh --ha --keep --only e2e-ui   # the one running as it is; only the
 FB_ONLY='Labels' sh tests/run.sh --only 'board-(labels|home)'   # by feature; only the cases whose names match
 ```
 
+**Look at a screen on the real one too** (0.39.0b10). The fake has no icons, no pickers of Home Assistant's, no editor for a step, and
+its states are written as they are kept. A walk through every screen on the test Home Assistant, at a phone's width and a wide one
+(where its own menu and the board's column leave half as much room), found ten things that 3,000 checks on the fake had not: a way back
+that called a method that wasn't there, a name cut to four letters by a 12-hour clock, an editor that opened under the fold. `sh
+tests/setup.sh test`, `sh tests/start-ha.sh`, `node tests/e2e/hasetup.js`, then a page signed in with `tests/e2e/lib.js`'s `session()`.
+Give it something to look at first: a run, a check that fails and one that can't tell, two functions that read one setting.
+
 `--ha` rebuilds `ha/config` from `tests/e2e/config` and starts Home Assistant new (`tests/start-ha.sh`, its log
 `ha/hass.log`), as CI does; `tests/e2e/hasetup.js` then onboards it and logs in the test users (setup, not a test).
 

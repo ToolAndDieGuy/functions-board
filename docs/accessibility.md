@@ -28,7 +28,7 @@ The board works with the keyboard alone and with screen readers, in dark and lig
 | **/** | [find or do anything](board.md#finding-anything): type, **↑** and **↓** choose, **Enter** opens, **Escape** closes |
 | **←**, **→** on the panel's edge | size the panel; **Enter** gives it the whole width, and takes it back |
 | **1** to **6**, **0** | with a box selected: how many arrows away the highlight reaches (0 is all) |
-| **Escape** | go back a step: close a menu, then a dialog, cancel drawing an arrow, clear a selected arrow, clear a lit run, clear the selected box when the panel is its own (the panel closes with it), close the drawer, clear the selected frame, then clear the selected box |
+| **Escape** | go back a step: close a menu, then a dialog (also from a field of it; one you have typed in is left first), cancel drawing an arrow, clear a selected arrow, clear a lit run, clear the selected box when the panel is its own (the panel closes with it), close the drawer, clear the selected frame, then clear the selected box |
 
 **Undo and Redo**
 

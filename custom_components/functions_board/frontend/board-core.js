@@ -112,14 +112,16 @@ export class FunctionsBoard extends HTMLElement {
     //   leave    { mode: (state, next) => … } what ends when the drawer leaves a mode
     //   pages    { name: { draw, title, left, drawer, find } } its pages (left: what stops when it's left; drawer: it uses the drawer;
     //            find(item): the row of it that is meant, for whoever goes there; left out, the row with that data-key)
-    //   places   { name: { mode, open, find } } its panels, for whoever goes to one (ui/go.js): the drawer's mode, open(place), and
-    //            find(item): what in it is meant, an element, or null
+    //   places   { name: { mode, open, find, note } } its panels, for whoever goes to one (ui/go.js): the drawer's mode, open(place),
+    //            find(item): what in it is meant, an element, or null; and note(el): the way back to it, for what is pressed in it
     // Core asks these and never names a part for them, so a new part is its own file, its line where the parts are
     // mixed in (functions-board.js) and its entry in the map (lib/registry.js).
     _plugs() { return this._plugList || (this._plugList = (this.constructor.plugs || []).map(([part, make]) => Object.assign({ part }, make.call(this)))); }
     _pageOf(name) { const g = this._plugs().find((x) => x.pages && x.pages[name]); return g ? g.pages[name] : null; }
     // a panel somebody can go to, by its name (ui/go.js)
     _placeOf(name) { const g = this._plugs().find((x) => x.places && x.places[name]); return g ? g.places[name] : null; }
+    // the panel that is open, as one somebody can go to and come back to: [its name, its place]; null when it is none
+    _placeNow() { const st = this._dw.state, all = st ? this._plugs().flatMap((g) => Object.entries(g.places || {})) : []; return all.find(([, p]) => p.note && p.mode === st.mode) || null; }
     // what draws a page into the page host, by its name; none: the board has no such page (yet)
     _pageDraw(name) { const pg = this._pageOf(name); return pg ? pg.draw : null; }
     _pageTitle(name) { const pg = this._pageOf(name); return pg ? pg.title() : null; }

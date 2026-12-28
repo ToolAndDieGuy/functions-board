@@ -364,6 +364,7 @@ export const viewPart = {
         if (t.classList && t.classList.contains('tprename')) { if (e.key === 'Enter') { e.preventDefault(); this._tunePresetOk(); } else if (e.key === 'Escape') this._tunePresetCancel(); }
         if (e.key === 'Enter' && t.classList && t.classList.contains('sbval') && this._sbxOn()) { e.preventDefault(); this._sbxAction('sbx-set', t); }
         if (t.classList && t.classList.contains('palin')) this._palKey(e);
+        if (e.key === 'Escape') this._escField(e, t);
         return;
       }
       // a segmented control or tabs (lib/kit.js): the arrow keys move to the next choice and pick it
@@ -388,6 +389,17 @@ export const viewPart = {
       e._fbDone = true;
       if (this._model && (this._olKeyOn(e, t) || this._boxKey(e, t))) return;
       this._hotkey(e);
+    },
+    // (0.39.0b10) Escape in a field of a dialog, which is where the focus is as most of them open: it closes the dialog, as from anywhere else
+    // in it (it did nothing). With something typed in that field, out of the field first: one key doesn't throw it away
+    _escField(e, t) {
+      const m = this._$.modal, typed = /^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(checkbox|radio|range|button)$/.test(t.type) && t.value !== t.defaultValue;
+      if (m.hidden || !m.contains(t)) return;
+      e.preventDefault();
+      const d = m.querySelector('.dlg');
+      if (!typed || !d) { this._closeModal(); return; }
+      d.tabIndex = -1;
+      d.focus({ preventScroll: true });
     },
     // keys pressed while focus is outside the board (after a click on the canvas, focus is on the page)
     _winKey(e) {

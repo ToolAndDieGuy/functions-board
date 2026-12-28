@@ -25,7 +25,8 @@ export const inspectorPart = {
           'chk-first': (el) => { const id = el.dataset.id; this._chkFold(id, true); const r = [...this._$.drawer.querySelectorAll('.ckr')].find((x) => x.dataset.key === 'ck-' + id); if (r) this._goMark(r); },
           'sheet-size': () => { this._sheetToggle(); },
         },
-        places: { checks: { mode: 'checks', open: (at) => { if (at.item) { const S = this._inspState(); (S.chk || (S.chk = new Map())).set(at.item, true); } return this._openChecks(); }, find: (id) => [...this._$.drawer.querySelectorAll('.fchk .ckr')].find((x) => x.dataset.key === 'ck-' + id) || null } },
+        places: { checks: { mode: 'checks', open: (at) => { if (at.item) { const S = this._inspState(); (S.chk || (S.chk = new Map())).set(at.item, true); } return this._openChecks(); }, find: (id) => [...this._$.drawer.querySelectorAll('.fchk .ckr')].find((x) => x.dataset.key === 'ck-' + id) || null,
+          note: (el) => { const r = el.closest('.ckr'); return { word: r ? T('go_back_checks') : T('go_back_checks_n'), at: { item: r ? r.dataset.key.slice(3) : '' } }; } } },
       };
     },
     _inspState() { return this._insp || (this._insp = { key: null, last: {}, seq: 0, ov: null, asked: false }); },

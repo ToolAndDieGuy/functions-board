@@ -10,7 +10,7 @@ export const conflictPart = {
        a person can say it is meant, which every board then goes by
        (lib/boardsync.js: aside). It reads and simulates only. Owns _cfl, _cflAll,
        _cflGot, _cflAsked (PARTS):
-         _cfl     the dialog open: { c }
+         _cfl     the dialog open: { c, from: the row it was opened from, for the sandbox's ← }
          _cflAll  every conflict drawn somewhere, by its key, for its buttons
          _cflGot  what a look came to, by key and what it is about: { busy, hit, tried, off, cant, seen, unread, days }
          _cflAsked what is meant has been asked for
@@ -20,7 +20,7 @@ export const conflictPart = {
       return {
         state: () => { this._cfl = null; this._cflAll = new Map(); this._cflGot = new Map(); this._cflAsked = false; },
         actions: {
-          'cfl-open': (el) => { const c = of(el); if (c) this._cflOpen(c); },
+          'cfl-open': (el) => { const c = of(el); if (c) this._cflOpen(c, this._goFromHere(el)); },
           'cfl-meant': (el) => { const c = of(el); if (c) { const n = this._cflOn() && this._$.modal.querySelector('input[name="cflnote"]'); this._ha.quiet(this._cflSay(c, true, n ? n.value : ''), 'it says so if it can\'t', null); } },
           'cfl-back': (el) => { const c = of(el); if (c) this._ha.quiet(this._cflSay(c, false), 'it says so if it can\'t', null); },
           'cfl-show': () => { this._ha.quiet(this._cflShow(), 'the sandbox says what it couldn\'t do', null); },
@@ -115,9 +115,9 @@ export const conflictPart = {
     },
 
     /* ---------- the dialog */
-    _cflOpen(c) {
+    _cflOpen(c, from = null) {
       this._cflNote(c);
-      this._cfl = { c };
+      this._cfl = { c, from };
       this._cflDraw(true);
       const x = this._$.modal.querySelector('[data-act="modal-cancel"]'); if (x) x.focus();
       this._ha.quiet(this._cflLook(c, () => this._cflDraw()), 'the dialog says what couldn\'t be looked at', null);
@@ -168,14 +168,14 @@ export const conflictPart = {
     },
     // the scenario found, played on the board
     async _cflShow() {
-      const c = this._cfl && this._cfl.c, r = c && this._cflRes(c), label = this._cflWhere();
+      const c = this._cfl && this._cfl.c, from = this._cfl && this._cfl.from, r = c && this._cflRes(c), label = this._cflWhere();
       if (!r || !r.steps || !label) return;
       this._closeModal();
       if (this._page || !this._model || this._model.label !== label) await this._open(label);
       if (!this._model || this._model.label !== label) return;
       if (this._sbxOn()) this._closeDrawer();
       const on = r.off.map((k) => ({ id: k, state: Object.assign({}, this._hass.states[k], { state: 'on' }) }));
-      await this._openSandbox({ extra: r.extra.map((x) => Object.assign({}, x, on.find((y) => y.id === x.id) || {})) });
+      await this._openSandbox({ from, extra: r.extra.map((x) => Object.assign({}, x, on.find((y) => y.id === x.id) || {})) });
       const g = this._sbx;
       if (!g || !this._sbxOn()) return;
       await this._sbxDo(async (e) => { for (const s of r.steps) { this._sbxRec(s); await sbxDoStep(e, s); } });

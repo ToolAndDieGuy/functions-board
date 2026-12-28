@@ -23,6 +23,8 @@ export const varyPart = {
           'vary-show': (el) => { this._ha.quiet(this._varyShow(el.dataset.k), 'the sandbox says what it couldn\'t do', null); },
           'vary-keep': (el) => this._varyKeep(el.dataset.k),
         },
+        // (what they came to is kept, so it is there again at once)
+        places: { variations: { mode: 'checks', open: async (at) => { await this._placeOf('checks').open({}); await this._varyOpen(at.item); } } },
       };
     },
     _varySig(label, c) { return canon([label, this._checkHeld(label, c), this._checkWith(label)]); },
@@ -126,7 +128,7 @@ export const varyPart = {
       const s = this._varyCheck(key);
       if (!s) return;
       this._closeModal();
-      await this._checkPlay(Object.assign({}, s.check, { name: s.name }), 0);
+      await this._checkPlay(Object.assign({}, s.check, { name: s.name }), 0, { word: T('go_back_vary'), at: { fn: this._vary.label, panel: 'variations', item: this._vary.id } });
     },
     // kept as a check of its own, with what the check it came from expects (the function's rules are held to every check anyway)
     async _varyKeep(key) {
