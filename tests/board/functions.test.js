@@ -425,7 +425,7 @@ for (const how of ['swap', 'add']) test(`0.37.2 Undo of a function's delete, the
   await ctx.close();
 });
 
-test('0.37.2 a check saved on another board while Redo runs is kept, and the function only leaves the list (F3)', async ({ browser, fake }) => {
+test('0.37.2 a check saved on another board while Redo runs is kept, and is there again with Undo (F3)', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, null, false);
@@ -447,7 +447,7 @@ test('0.37.2 a check saved on another board while Redo runs is kept, and the fun
   await new Promise((ok) => setTimeout(ok, 2400));
   fake.ws = old;
   const st = await tops(page), told = await toastOf(page);
-  check('0.37.2 (F3) Redo done in Home Assistant, the check saved meanwhile kept (stored and on the board), the function off the list, and said', !active && !st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor') && /kept/.test(told), { st, told, stored: fake.checks[back] });
+  check('0.37.2 (F3) Redo done in Home Assistant, the check saved meanwhile kept (stored and on the board), the function off the list', !active && !st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor'), { st, told, stored: fake.checks[back] });
   await el(page, (b) => b._undo());
   await until(() => el(page, (b, l) => b._data.functions.includes(l) || null, back), 8000).catch(() => null);
   check('0.37.2 (F3) ... Undo brings the function back with the check kept', (await el(page, (b, l) => b._checksOf(l).map((c) => c.name).join(), back)) === 'Second editor', null);

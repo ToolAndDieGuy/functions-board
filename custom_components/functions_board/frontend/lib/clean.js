@@ -1,5 +1,6 @@
 import { EXACT_RE, SAFE_ID, cleanTest } from './constants.js';
 import { T } from './i18n.js';
+import { LAYOUT_MAX } from './limits.js';
 import { cleanCheck } from './sandbox/checks.js';
 import { AUTO_RECIPE_KINDS, cleanAutoRecipe, cleanNotify } from './builders.js';
 import { tplCleanSpec } from './tpl/blocks.js';
@@ -53,7 +54,7 @@ export function cleanLayout(L) {
   if (src.area_id != null) { out.area_id = [...new Set((Array.isArray(src.area_id) ? src.area_id : [src.area_id]).filter((a) => typeof a === 'string' && a && a.length < 200))].slice(0, 20); if (!out.area_id.length) delete out.area_id; }
   // dismissed problems (0.9.0): what, when, and since when it's been gone
   if (src.dismissed != null) {
-    out.dismissed = (Array.isArray(src.dismissed) ? src.dismissed : []).filter((d) => d && typeof d.k === 'string' && d.k.length < 400).slice(0, 500)
+    out.dismissed = (Array.isArray(src.dismissed) ? src.dismissed : []).filter((d) => d && typeof d.k === 'string' && d.k.length < 400).slice(0, LAYOUT_MAX.dismissed)
       .map((d) => Object.assign({ k: d.k, at: num(d.at, 0) }, d.gone ? { gone: num(d.gone, 0) } : {}, d.ever ? { ever: true } : {}));
   }
   // saved sandbox checks (0.9.0)
@@ -61,7 +62,7 @@ export function cleanLayout(L) {
   // test buttons and monitor boxes (Phase 9): only what they can be
   if (src.tools != null) {
     out.tools = [];
-    (Array.isArray(src.tools) ? src.tools : []).slice(0, 100).forEach((t) => {
+    (Array.isArray(src.tools) ? src.tools : []).slice(0, LAYOUT_MAX.tools).forEach((t) => {
       if (!t || !SAFE_ID.test(String(t.id)) || (t.type !== 'inject' && t.type !== 'monitor')) return;
       const o = { id: String(t.id), type: t.type, title: String(t.title == null ? '' : t.title).slice(0, 160) };
       if (t.type === 'inject') { o.test = cleanTest(t.test); if (!o.test) return; }

@@ -438,7 +438,7 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const K = 'automation.garage_left_open';
-  await el(page, (b, label) => b._setChecks(label, [
+  await el(page, (b, label) => fbSeed(b, label, [
     { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
     { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
@@ -490,7 +490,7 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   check('0.37.0 a box clicked while the function\'s panel shows: the panel is the box\'s, narrow', !!b1 && b1.narrow, b1);
   // with no saved checks, the tab says how to make one
   await el(page, (b) => { b._select(null); });
-  await el(page, (b, label) => { b._setChecks(label, []); b._openChecks(); }, garage);
+  await el(page, async (b, label) => { await fbSeed(b, label, []); b._openChecks(); }, garage);
   const none = await el(page, (b) => ({ text: b._$.drawer.querySelector('.fchk').textContent, btns: [...b._$.drawer.querySelectorAll('.fchead button')].map((x) => x.dataset.act).join(), tabs: [...b._$.drawer.querySelectorAll('.ibar.ifn [role="tab"]')].map((x) => x.textContent).join() }));
   check('0.37.0 with no saved checks the tab says how to make one, and has no Run all or count', /No saved checks yet/.test(none.text) && none.btns === 'lens,chk-import' && none.tabs === 'Edit,Problems,Checks', none);
   await fbq(page, '.drawer .fchead [data-act="lens"]').click();

@@ -108,13 +108,13 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   const ed = await until(() => el(page, (b, l) => (b._fnRules(l).length ? b._fnRules(l) : null), lid), 8000).catch(() => null);
   const edRow = await el(page, (b, t) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="sug"] .fbrow')].find((x) => x.textContent.startsWith(t)); return r ? { text: r.textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act) } : null; }, other);
   check('0.39.0 ... changed there and saved, it is the function\'s rule as changed, and the suggestion says Added', !!ed && ed.length === 1 && ed[0].secs === 2700 && !!edRow && /Added/.test(edRow.text) && edRow.acts.length === 0, { ed, edRow });
-  await el(page, (b, l) => { b._rulesChanged(l, []); }, lid);
+  await el(page, async (b, l) => { await fbRules(b, l, []); }, lid);
   await until(() => el(page, (b, l) => (b._fnRules(l).length === 0 ? true : null), lid), 8000);
   await press(page, /When Hall motion becomes on, Hall light must be on/, 'sbx-ex-rule');
   const r1 = await until(() => el(page, (b, l) => (b._fnRules(l).length ? b._fnRules(l) : null), lid), 8000).catch(() => null);
   check('0.39.0 one added is a rule of the function, and says Added', JSON.stringify(r1) === JSON.stringify([{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }]) && /Added/.test((await rowOf(page, /When Hall motion becomes on, Hall light must be on/)).text), r1);
   // (0.39.0b8) deleted from the function's rules, it can be added again
-  await el(page, (b, l) => { b._rulesChanged(l, []); }, lid);
+  await el(page, async (b, l) => { await fbRules(b, l, []); }, lid);
   const gone = await until(async () => { const r = await rowOf(page, /When Hall motion becomes on, Hall light must be on/); return r && !/Added/.test(r.text) ? r : null; }, 5000).catch(() => null);
   check('0.39.0b8 an added rule deleted since can be added again', !!gone && gone.acts.some((x) => x.startsWith('sbx-ex-rule:')), gone);
   await fbq(page, '.drawer .sbex [data-key="sug"] .sbxsh [data-act="sbx-ex-rule"]').click();

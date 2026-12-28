@@ -29,7 +29,7 @@ const pick = (page, f, v) => fbq(page, `.modal .ckrl >> nth=-1 >> [data-f="${f}"
 
 test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake);
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
   await fbq(page, '.drawer .ckr [data-act="chk-more"]').click();
   await fbq(page, '.menu [data-act="chk-rule"]').click();
   await fbq(page, '.modal .ckrl').waitFor();
@@ -78,7 +78,7 @@ test('0.39.0 Rules are the function\'s own: made with no saved check, and held o
   const kept = await until(() => el(page, (b, l) => (b._fnRules(l).length ? { rules: b._fnRules(l), checks: b._checksOf(l).length, all: b._checksAll(l).map((c) => c.id), lines: [...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => x.textContent.trim()) } : null), lid), 8000);
   check('0.39.0 fn rules: kept as the function\'s, never one of its checks, and said on the tab', kept && JSON.stringify(kept.rules) === JSON.stringify([{ k: 'atmost', id: LAMP, is: 'on', secs: 1800 }]) && kept.checks === 0 && kept.all.join() === 'fn-rules' && kept.lines.join() === 'Bed Light must not stay on for longer than 30 min', kept);
   // a check saved after it holds no rule of its own, and is held to the function's
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._runChecks(b._data.ui.current, null, true); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._save(); b._runChecks(b._data.ui.current, null, true); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
   await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.ckr'); return r && r.classList.contains('ck-bad') ? true : null; }), 10000);
   const row = (await saw(page, 'drawer', '.ckr'))[0], after = await el(page, (b, l) => ({ rules: b._fnRules(l).length, own: b._checksOf(l)[0].expect.length, of: b._rulesOf(l).length }), lid);
   check('0.39.0 fn rules: a saving of checks leaves them be, and a check that breaks one fails by it', after.rules === 1 && after.own === 1 && after.of === 1 && /Bed Light must not stay on for longer than 30 min \(broken from \d\d:\d\d, for 2 h\)/.test(row), { after, row });
@@ -93,7 +93,7 @@ test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothi
   const still = Object.assign({ id: 'still', name: 'Nobody in the hall', steps: [{ op: 'advance', ms: 11000 }], expect: [soon] }, base);
   const moved = Object.assign({ id: 'moved', name: 'Someone in the hall', steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 11000 }], expect: [soon] }, base);
   const ends = Object.assign({ id: 'ends', name: 'Nobody, and it stays dark', steps: [{ op: 'advance', ms: 11000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }, soon] }, base);
-  await el(page, (b, [l, cs, fr]) => { b._setChecks(l, cs); b._setFnRules(l, [fr]); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [still, moved, ends], { k: 'apart', id: LAMP, is: 'on', other: AWAY, otherIs: 'on', secs: 5 }]);
+  await el(page, async (b, [l, cs, fr]) => { await fbSeed(b, l, cs); await fbRules(b, l, [fr]); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [still, moved, ends], { k: 'apart', id: LAMP, is: 'on', other: AWAY, otherIs: 'on', secs: 5 }]);
   await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.ckr.ck-ok, .ckr.ck-unsure, .ckr.ck-bad').length === 3 ? true : null)), 15000);
   const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)), says: r.querySelector('.ckhow').textContent.replace(/\s+/g, ' ').trim(), rest: [...r.querySelectorAll('.ckrest')].map((x) => [x.textContent.trim(), x.classList.contains('idle')]) }])));
   const a = rows['Nobody in the hall'], b2 = rows['Someone in the hall'], c = rows['Nobody, and it stays dark'];
@@ -104,19 +104,19 @@ test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothi
   check('0.39.0 the function\'s own rule says in how many of the saved checks it came up: in none, nothing here tests it yet', cover.length === 1 && /must not be on while Away is on.*Didn.t come up in any of the 3 saved checks: nothing here tests it yet\.$/.test(cover[0][0]) && cover[0][1] === true, cover);
   // (0.39.0b8) a rule made since the checks last ran hasn't been tried on them: that isn't that it didn't come up
   const LATER = { k: 'atmost', id: LAMP, is: 'on', secs: 7200 }, of2 = () => el(page, (b) => ([...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).find((x) => /longer than 2 h/.test(x)) || ''));
-  await el(page, (b, [l, x]) => { b._setFnRules(l, b._fnRules(l).concat([x])); b._checksDraw(); }, [lid, LATER]);
+  await el(page, async (b, [l, x]) => { await fbRules(b, l, b._fnRules(l).concat([x])); b._checksDraw(); }, [lid, LATER]);
   const before = await of2();
   check('0.39.0b8 a rule no check has been run with says it hasn\'t been tried, not that nothing tests it', /Not tried on the saved checks yet\.$/.test(before), before);
   // (with the list of checks closed, as it is from Explore: opening it runs what hasn't been)
-  await el(page, (b, l) => { b._closeDrawer(); b._rulesChanged(l, b._fnRules(l)); }, lid);
+  await el(page, async (b, l) => { b._closeDrawer(); await fbRules(b, l, b._fnRules(l)); }, lid);
   const ran = await until(() => el(page, (b, l) => (b._checkResOf(l).size === 3 ? 3 : null), lid), 15000).catch(() => null);
   await el(page, (b) => b._openChecks());
   const tried = await until(async () => { const v = await of2(); return /Came up/.test(v) ? v : null; }, 15000).catch(() => null) || await of2();
   check('0.39.0b8 ... and changing the rules runs the checks with them, whoever changed them', ran === 3 && /Came up in 1 of the 3 saved checks\.$/.test(tried), { ran, tried });
-  await el(page, (b, l) => b._rulesChanged(l, b._fnRules(l).slice(0, 1)), lid);
+  await el(page, (b, l) => fbRules(b, l, b._fnRules(l).slice(0, 1)), lid);
   // one more check in which Away is on: it comes up in that one
   const away = Object.assign({ id: 'away', name: 'Away for a while', steps: [{ op: 'set', id: AWAY, state: 'on' }, { op: 'advance', ms: 30000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }] }, base);
-  await el(page, (b, [l, cs]) => { b._setChecks(l, cs); b._save(); return b._runChecks(l, null, true); }, [lid, [still, moved, ends, away]]);
+  await el(page, async (b, [l, cs]) => { await fbSeed(b, l, cs); b._save(); return b._runChecks(l, null, true); }, [lid, [still, moved, ends, away]]);
   const cover2 = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.fnrl .ckrule .ckrest'); return x && /of the 4/.test(x.textContent) ? [x.textContent.trim(), x.classList.contains('idle')] : null; }), 15000).catch(() => null);
   check('0.39.0 ... with a check in which it does, it says in how many', !!cover2 && cover2[0] === 'Came up in 1 of the 4 saved checks.' && cover2[1] === false, cover2);
   const sum = await el(page, (b, l) => { const r = b._checkResOf(l); return [...r].map(([id, x]) => [id, x.ok, !!x.unsure]); }, lid);
@@ -138,7 +138,7 @@ test('0.39.0 A check that ends with a run not over: not told what the run comes 
   const set = (id, state) => ({ op: 'set', id, state }), wait = (ms) => ({ op: 'advance', ms });
   const late = Object.assign({ id: 'late', name: 'Off soon after', steps: [set(AWAY, 'on'), set(MOTION, 'on'), wait(5000), set(MOTION, 'off'), set(LAMP, 'on'), wait(1000), set(MOTION, 'on'), wait(1000), set(MOTION, 'off'), wait(1000), set(MOTION, 'on'), wait(3000)],
     expect: [{ k: 'within', id: LAMP, is: 'off', other: MOTION, otherIs: 'on', secs: 2 }] }, base);
-  await el(page, (b, [l, cs]) => { b._setChecks(l, cs); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [mid, ranq, notq, whole, late]]);
+  await el(page, async (b, [l, cs]) => { await fbSeed(b, l, cs); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [mid, ranq, notq, whole, late]]);
   await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.ckr.ck-ok, .ckr.ck-unsure, .ckr.ck-bad').length === 5 ? true : null)), 15000).catch(() => null);
   const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)) || '', says: r.querySelector('.ckhow').textContent.replace(/\s+/g, ' ').trim(), go: [...r.querySelectorAll('.ckgo')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join('|') }])));
   const r = (n) => rows[n] || { how: '', says: '', go: '' };
@@ -174,7 +174,7 @@ test('0.39.0 Variations of a saved check: what makes it come out differently, sh
   const { page, lid } = await ready(browser, fake);
   const base = { id: 'base', name: 'Motion, light on', at: T0, items: [EV, NI], answers: [], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') },
     steps: [{ op: 'advance', ms: 1000 }, { op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 5000 }], expect: [{ k: 'state', id: LAMP, state: 'on' }] };
-  await el(page, (b, [l, cs]) => { b._setChecks(l, cs); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [base]]);
+  await el(page, async (b, [l, cs]) => { await fbSeed(b, l, cs); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [base]]);
   await fbq(page, '.drawer .ckr').first().waitFor();
   const menu = await el(page, (b) => (b._chkMore.get('base') || []).map((x) => x.act || ''));
   check('0.39.0b4 a saved check\'s menu has Try variations', menu.includes('chk-vary'), menu);
@@ -207,7 +207,7 @@ test('0.39.0 Variations of a saved check: what makes it come out differently, sh
 // opened on, never over what was saved since. What was written stays, and both ways out are offered
 test('0.39.0 A check or the rules changed elsewhere while their dialog is open: not saved over, the draft kept', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake);
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
   await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 && !b._sync.flying.size ? true : null), lid), 8000);
   await page.waitForTimeout(800);
   const mine = await el(page, (b, l) => b._checksOf(l)[0], lid);
@@ -295,7 +295,7 @@ test('0.39.0 A check or the rules changed elsewhere while their dialog is open: 
 test('0.39.0 A number in a check\'s editor that can\'t be taken is said where it is typed, and nothing is saved', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake);
   await fake.setState('light.fb_twin', 'off', { friendly_name: 'Bed Light' });
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, 'light.fb_twin': { state: 'off', attributes: { friendly_name: 'Bed Light' } }, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 500 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }, { k: 'atmost', id: LAMP, is: 'on', secs: 600 }, { k: 'times', id: EV, how: 'eq', n: 1 }] });
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, 'light.fb_twin': { state: 'off', attributes: { friendly_name: 'Bed Light' } }, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 500 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }, { k: 'atmost', id: LAMP, is: 'on', secs: 600 }, { k: 'times', id: EV, how: 'eq', n: 1 }] });
   await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 && !b._sync.flying.size ? true : null), lid), 8000);
   await page.waitForTimeout(800);
   const stored = async () => { const c = ((await fake.ws({ type: 'functions_board/checks', label: lid })).checks || [])[0]; return c ? { name: c.name, wait: c.steps[1].ms, secs: c.expect[1].secs, n: c.expect[2].n } : null; };
@@ -353,7 +353,7 @@ test('0.39.0 A number in a check\'s editor that can\'t be taken is said where it
 // 0.39.0b3 from a saved check into Explore: the look starts from where the check's steps leave the home
 test('0.39.0 Explore from a saved check: its steps are played, and the look starts from there', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake);
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'hall', name: 'Someone in the hall', at: T0, items: [EV, NI], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 7200000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
   await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 ? true : null), lid), 8000);
   await fbq(page, '.drawer .ckr [data-act="chk-more"]').first().click();
   const there = await fbq(page, '.menu [data-act="chk-explore-from"]').count(), item = there ? ((await fbq(page, '.menu [data-act="chk-explore-from"]').textContent()) || '').trim() : null;
@@ -393,7 +393,7 @@ test('0.39.0 A rule and a check about an attribute: picked beside the thing, sai
   check('0.39.0 saved, the rule is about that attribute, and says so', !!kept && JSON.stringify(kept.rules) === JSON.stringify([{ k: 'within', id: ZONE, attr: 'fan_mode', is: 'on', other: HOB, otherIs: 'on', secs: 10 }]) && /^When Hob becomes on, Zone fan mode must be on within 10 s/.test(kept.lines[0] || ''), { said, kept });
   // a check of the stove coming on: held to the rule, and its end expected of the attribute
   const mk = (id, name, want) => ({ id, name, at: T0, items: ['automation.fb_hob'], start: { 'sun.sun': SUN, [HOB]: st('off'), [ZONE]: { state: 'heat', attributes: { friendly_name: 'Zone', fan_mode: 'auto', fan_modes: ['auto', 'on', 'low'], temperature: 20.5 } } }, steps: [{ op: 'set', id: HOB, state: 'on' }, { op: 'advance', ms: 60000 }], answers: [], expect: [{ k: 'attr', id: ZONE, attr: 'fan_mode', state: want }] });
-  await el(page, (b, [l, cs]) => { b._setChecks(l, cs.concat(b._checksAll(l).filter((c) => c.id === 'fn-rules'))); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [mk('fan', 'Hob on', 'on'), mk('low', 'Hob on, low', 'low')]]);
+  await el(page, async (b, [l, cs]) => { await fbSeed(b, l, cs.concat(b._checksAll(l).filter((c) => c.id === 'fn-rules'))); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, [mk('fan', 'Hob on', 'on'), mk('low', 'Hob on, low', 'low')]]);
   await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.ckr.ck-ok, .ckr.ck-unsure, .ckr.ck-bad').length === 2 ? true : null)), 15000).catch(() => null);
   const rows = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, { how: [...r.classList].find((c) => /^ck-/.test(c)), text: r.textContent.replace(/\s+/g, ' ').trim() }])));
   const res = await el(page, (b, l) => Object.fromEntries([...b._checkResOf(l)].map(([id, r]) => [id, r.res.map((x) => [x.ok, x.got, x.asked == null ? null : x.asked])])), lid);
@@ -443,7 +443,7 @@ test('0.39.0 A rule and a check about an attribute: picked beside the thing, sai
 test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, and it can be kept as a check', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake, {}, { one: true });
   const rule = (x) => ({ id: 'r' + x.k, name: x.k, at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [x] });
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, c); b._save(); return b._openSandbox(); }, [rule({ k: 'apart', id: LAMP, is: 'on', other: AWAY, otherIs: 'on', secs: 5 }), rule({ k: 'atmost', id: LAMP, is: 'on', secs: 172800 })]);
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, c); b._save(); return b._openSandbox(); }, [rule({ k: 'apart', id: LAMP, is: 'on', other: AWAY, otherIs: 'on', secs: 5 }), rule({ k: 'atmost', id: LAMP, is: 'on', secs: 172800 })]);
   await fbq(page, '.drawer [data-act="sbx-tab"][data-tab="ex"]').click();
   await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
   await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.sbex .sbxheld'); return x ? true : null; }), 40000);
@@ -559,7 +559,7 @@ test('0.39.0 A conflict and a rule on a phone: everything fits', async ({ browse
   const one = await fits('.cfldlg');
   check('0.39.0 a conflict looked into fits a phone', !!one && one.length === 0, one);
   await el(page, (b) => b._closeModal());
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, [c]); b._checkEditDlg('hall'); }, { id: 'hall', name: 'Hall', at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, { k: 'times', id: EV, how: 'eq', n: 1 }] });
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._checkEditDlg('hall'); }, { id: 'hall', name: 'Hall', at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, { k: 'times', id: EV, how: 'eq', n: 1 }] });
   const two = await fits('.ckdlg');
   check('0.39.0 ... and so does a check\'s editor with its rules', !!two && two.length === 0, two);
   done();

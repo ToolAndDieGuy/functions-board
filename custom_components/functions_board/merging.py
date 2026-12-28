@@ -163,7 +163,7 @@ class Merging:
             each.append({"label": lab, "name": name, "came": came, "left": left})
             if lab in lays:
                 parts.append({"op": "layout", "label": lab, "on": layout_mark(lays[lab]), "to": None})
-            parts.append({"op": "function", "label": lab, "to": "out"})
+            parts.append({"op": "function", "label": lab, "to": "out", "bare": True})
         if rules is not None and rules != mine:
             parts.append({"op": "check", "label": into, "id": RULES_ID, "on": mark(mine) if mine else None, "to": rules})
         for k, v in (("pins", pins), ("dismissed", dismissed), ("builders", builders)):
@@ -369,9 +369,11 @@ class Merging:
                 m = self._merge_of(op, direction)
                 if not force and (was := self.merge_check(op, direction)["changed"]):
                     raise Refused("changed", f"Changed since: {', '.join(was)}")
-                if force:
+                if force and direction == "undo":
                     # (what is there now is what it is made from: the parts again, on it)
-                    m["back" if direction == "undo" else "parts"] = _on_now(self._board(), m["back"] if direction == "undo" else m["parts"])
+                    m["back"] = _on_now(self._board(), m["back"])
+                elif force:
+                    m["parts"] = self._merge_data(m["into"], [f["label"] for f in m["from"]])["parts"]
                 if direction == "undo":
                     if left := await self._merge_undo(m):
                         raise Refused("merge_part", left)

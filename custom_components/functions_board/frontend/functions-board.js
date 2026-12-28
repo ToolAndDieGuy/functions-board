@@ -23,11 +23,13 @@ import { onoffPart } from './ui/onoff.js';
 import { viewPart } from './ui/view.js';
 import { itemsPart } from './ui/items.js';
 import { undoPart } from './ui/undo.js';
+import { savedPart } from './ui/saved.js';
 import { removalPart } from './ui/removal.js';
 import { groupsPart } from './ui/groups.js';
 import { listPart } from './ui/list.js';
 import { functionsPart } from './ui/functions.js';
 import { managerPart } from './ui/manager.js';
+import { mergePart } from './ui/merge.js';
 import { problemsPart } from './ui/problems.js';
 import { toolsPart } from './ui/tools.js';
 import { debugPart } from './ui/debug.js';
@@ -78,11 +80,13 @@ if (loaded && !loaded.__fbLoader) {
     ['view', viewPart],
     ['items', itemsPart],
     ['undo', undoPart],
+    ['saved', savedPart],
     ['removal', removalPart],
     ['groups', groupsPart],
     ['list', listPart],
     ['functions', functionsPart],
     ['manager', managerPart],
+    ['merge', mergePart],
     ['problems', problemsPart],
     ['tools', toolsPart],
     ['debug', debugPart],

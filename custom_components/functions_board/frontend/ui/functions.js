@@ -465,11 +465,14 @@ export const functionsPart = {
     // take a function off the list (the label stays); opens another one if it was on screen
     _takeOff(label) {
       this._data.functions = this._data.functions.filter((f) => f !== label);
-      if (this._data.ui.current === label) {
-        this._data.ui.current = this._data.functions[0] || null;
-        this._model = null; this._clearWorld();
-      }
+      this._fnGone(label);
       this._save();
+    },
+    // it isn't on the board any more: the first of those left is the one to open
+    _fnGone(label) {
+      if (this._data.ui.current !== label) return;
+      this._data.ui.current = this._data.functions[0] || null;
+      this._model = null; this._clearWorld();
     },
     // label several items, carrying on past ones that can't take a label; one undo step for all of them
     // (0.39.0b5) moved: [{ id, from }] the ones that left another function for this one

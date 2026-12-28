@@ -175,41 +175,66 @@ test('0.39.0 Sort into functions: tick any rows and merge them, and two headings
   await fake.idle(400);
   const furn = await el(page, (b, r) => b._data.functions.find((l) => l !== r), routines), furnName = await el(page, (b, l) => b._fnName(l), furn);
   await sort();
-  const CK = (id, name) => ({ id, name, at: 1, items: [fid], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'ran', id: fid, n: 0 }] });
-  const RULE = { k: 'apart', id: 'light.bed_light', is: 'on', other: 'cover.garage_door', otherIs: 'open', secs: 5 };
-  await el(page, (b, [r, f, mine, theirs, rule]) => { b._setChecks(r, mine); b._setChecks(f, theirs); b._setFnRules(f, [rule]); b._save(); }, [routines, furn, [CK('c1', 'Weekday')], [CK('c1', 'Weekday'), CK('c2', 'Filter due')], RULE]);
-  const before = await el(page, (b, [r, f]) => ({ mine: JSON.stringify(b._checksAll(r)), theirs: JSON.stringify(b._checksAll(f)), fns: b._data.functions.slice() }), [routines, furn]);
+  // (what a merge comes to and what it does is the integration's: tests/backend/test_merging.py, and on Home Assistant's own core
+  // tests/core/merge.test.js. Here: what the dialog shows of the plan it is given, and what the person's yes asks for)
+  const from = (more = {}, came = {}, left = {}) => ({ label: furn, name: furnName, pieces: 7, came: Object.assign({ checks: 2, rules: 1, pins: 0, dismissed: 0, recipes: 0 }, came), left: Object.assign({ frames: 0, notes: 0, presets: 0, buttons: 0, versions: 0 }, left), paused: false, parked: [], named: [], used: [], ...more });
+  const plan = (o = {}, more = {}, came = {}, left = {}) => { const f = from(more, came, left), out = { into: { label: routines, name: 'Routines', pieces: 9 }, from: [f], over: [], bad: [], unread: [], sig: 'sig-1', ...o }; out.can = !out.over.length && !f.paused && !f.parked.length && !f.named.length; return out; };
+  const asked = [];
+  fake.mergePlan = (m) => { asked.push(m.into); if (m.into !== routines) return Object.assign(plan(), { into: { label: furn, name: furnName, pieces: 7 }, from: [Object.assign(from(), { label: routines, name: 'Routines', pieces: 9 })] }); return plan(); };
   const ra = await rowWith(page, 'automation.garage_left_open'), rb = await rowWith(page, fid);
   await tick(ra); await tick(rb);
-  const mark = fake.calls.length;
   await fbq(page, '.page [data-act="mgr-merge-sel"]').click();
-  const dlg = () => until(() => el(page, (b) => { const d = b._$.modal.querySelector('.mgmdlg'), go = d && d.querySelector('[data-act="mgr-merge-go"]'); return d && go && !/…/.test(go.textContent) && (!go.disabled || d.querySelector('.mgmwhy')) ? { title: d.querySelector('h3, h2').textContent.trim(), stay: [...d.querySelectorAll('[data-mstay]')].map((x) => [x.closest('label').querySelector('.fbrt').textContent, x.checked]), list: [...d.querySelectorAll('.mgmlist li')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), go: go.textContent.trim(), off: go.disabled, why: (d.querySelector('.mgmwhy') || { textContent: '' }).textContent.trim() } : null; }), 10000).catch(() => null);
+  const dlg = () => until(() => el(page, (b) => {
+    const d = b._$.modal.querySelector('.mgmdlg'), go = d && d.querySelector('[data-act="merge-go"]');
+    if (!d || !go || b._mrg && b._mrg.phase === 'read') return null;
+    const flat = (x) => x.textContent.replace(/\s+/g, ' ').trim();
+    return { title: flat(d.querySelector('h3')), stay: [...d.querySelectorAll('[data-mstay]')].map((x) => [flat(x.closest('label').querySelector('.fbrt')), x.checked]), list: [...d.querySelectorAll('.mgmlist li')].map(flat), go: flat(go), off: go.disabled, why: [...d.querySelectorAll('.mgmwhy .dwarn')].map(flat), again: !!d.querySelector('[data-act="merge-read"]') };
+  }), 8000);
+  // the same again, with another plan
+  const look = async (p) => { fake.mergePlan = p; await el(page, (b) => b._mergeRead()); return dlg(); };
   const d1 = await dlg();
-  check('0.39.0b4 two functions ticked: nothing is merged yet, a dialog asks which one stays, the larger chosen', !!d1 && d1.title === 'Merge 2 functions into one' && JSON.stringify(d1.stay.slice().sort()) === JSON.stringify([[furnName, false], ['Routines', true]]) && d1.go === 'Merge into Routines' && !d1.off && (await el(page, (b) => b._data.functions.length)) === 2, d1);
-  check('0.39.0b4 ... and says what moves and what comes with it', !!d1 && d1.list.length === 1 && new RegExp('^' + furnName + ': \\d+ pieces move into Routines\\. With them: 2 saved checks, 1 rule\\.').test(d1.list[0]), d1 && d1.list);
-  // one that is paused can only be the one that stays
-  await el(page, (b, f) => { b._pauses = Object.assign({}, b._pauses, { [f]: { paused: true, holds: ['user'], held_by: [], waiting: [], pending: [], members: [] } }); b._mgrMergeDraw(); }, furn);
-  const d2 = await dlg();
-  check('0.39.0b4 a function that is paused can\'t be merged away: said, and it can still be the one that stays', !!d2 && d2.off && new RegExp(furnName + ' is paused\\. Resume it first').test(d2.why), d2);
-  await el(page, (b, f) => { const p = Object.assign({}, b._pauses); delete p[f]; b._pauses = p; b._mgrMergeDraw(); }, furn);
-  await fbq(page, '.modal [data-act="mgr-merge-go"]').click();
+  check('0.39.0b4 two functions ticked: nothing is merged yet, a dialog asks which one stays, the larger chosen', !!d1 && d1.title === 'Merge 2 functions into one' && JSON.stringify(d1.stay.slice().sort()) === JSON.stringify([[furnName, false], ['Routines', true]]) && d1.go === 'Merge into Routines' && !d1.off && (await el(page, (b) => b._data.functions.length)) === 2 && !fake.merges, d1);
+  check('0.39.0b4 ... and says what moves and what comes with it', !!d1 && d1.list.length === 1 && d1.list[0] === `${furnName}: 7 pieces move into Routines. With them: 2 saved checks, 1 rule.` && !d1.why.length, d1 && d1.list);
+  // the other one chosen to stay: what it comes to is asked again
+  await fbq(page, `.modal [data-mstay="${furn}"]`).click();
+  const d2 = await until(async () => { const d = await dlg(); return d.go === `Merge into ${furnName}` && d.list[0].startsWith('Routines') ? d : null; }, 8000).catch(() => null);
+  check('0.39.0b9 another one chosen to stay: the plan is read again, for that', !!d2 && asked.join() === [routines, furn].join() && !d2.off, { d2, asked });
+  await fbq(page, `.modal [data-mstay="${routines}"]`).click();
+  // what stands in the way, and what doesn't come, each said
+  const p1 = await look(plan({}, { paused: true }));
+  check('0.39.0b4 a function that is paused can\'t be merged away: said, and it can still be the one that stays', p1.off && p1.why.length === 1 && p1.why[0].startsWith(`${furnName} is paused. Resume it first`), p1);
+  const p2 = await look(plan({}, { parked: ['Old lamp', 'Old fan'], named: ['Goodnight'] }));
+  check('0.39.0b9 one with parked pieces, or whose label something acts on: each said, by name', p2.off && p2.why.length === 2 && /has 2 pieces parked for it \(Old lamp, Old fan\)/.test(p2.why[0]) && new RegExp(`Goodnight act on everything with the label ${furnName}`).test(p2.why[1]), p2);
+  const p3 = await look(plan({ over: [{ what: 'checks', label: routines, n: 51, most: 50 }] }));
+  check('0.39.0b9 more than there can be together: refused before anything is done, in numbers', p3.off && p3.why.join() === 'Merged, there would be 51 saved checks, and a function can have 50. Delete some first.', p3);
+  const p4 = await look(plan({ unread: ['Kitchen dashboard'] }, { used: ['Morning report'] }, { pins: 3, dismissed: 1, recipes: 2 }, { frames: 2, notes: 1, presets: 1, buttons: 4, versions: 3 }));
+  check('0.39.0b9 everything that comes and everything that doesn\'t is in the plan\'s line', !p4.off && p4.list[0].startsWith(`${furnName}: 7 pieces move into Routines. With them: 2 saved checks, 1 rule, 3 pinned values, 1 dismissed problem, 2 recipes. Its 3 saved versions don't come`) && /2 frames, 1 note, 1 preset, 4 test buttons and monitors\./.test(p4.list[0]) && /Morning report use the entities/.test(p4.list[0]) && (await fbq(page, '.modal .mgmunread').innerText()).includes('Kitchen dashboard'), p4);
+  // not read: said, with a way to try again, and nothing can be merged
+  page.allowFail = [/functions_board\/fn_merge_plan/, /functions_board\/fn_merge/];
+  const p5 = await look(() => { throw Object.assign(new Error('The parked pieces couldn\'t be read'), { code: 'unreadable' }); });
+  check('0.39.0b9 a plan that couldn\'t be read is never "nothing there": said, Merge off, and Try again', p5.off && p5.why.length === 1 && /couldn.t be read, so nothing can be merged yet: The parked pieces couldn't be read/.test(p5.why[0]) && p5.again && !p5.list.length, p5);
+  fake.mergePlan = plan();
+  await fbq(page, '.modal [data-act="merge-read"]').click();
+  await until(async () => (!(await dlg()).off ? true : null), 8000);
+  // changed between the look and the yes: nothing merged, and the plan as it is now is shown
+  fake.mergeAnswer = { replanned: plan({ sig: 'sig-2' }, {}, { checks: 3 }) };
+  await fbq(page, '.modal [data-act="merge-go"]').click();
+  const p6 = await until(async () => { const d = await dlg(); return d.why.length ? d : null; }, 8000);
+  check('0.39.0b9 changed since it was looked at: nothing is merged, it says so, and shows what it comes to now', /Something in them changed since this was read\. Nothing was merged/.test(p6.why[0]) && /3 saved checks/.test(p6.list[0]) && !p6.off && (await el(page, (b) => b._data.functions.length)) === 2, p6);
+  // the yes: what was reviewed is handed back, and the step it makes is the integration's to undo
+  fake.mergeAnswer = async (m) => { await fake.boardChange([{ op: 'function', label: furn, to: 'out' }]); return { op: 'op-1', pieces: 7, plan: plan(), of: m.sig }; };
+  await fbq(page, '.modal [data-act="merge-go"]').click();
   await until(() => el(page, (b) => (b._$.modal.hidden && b._data.functions.length === 1) || null), 15000).catch(() => null);
   await fake.idle(400);
-  const after = await el(page, (b, r) => ({ fns: b._data.functions.slice(), checks: b._checksOf(r).map((c) => [c.id, c.name]), rules: b._fnRules(r).length }), routines);
-  const gone = await el(page, (b, f) => !b._labelMap.has(f), furn);
-  check('0.39.0b4 merged: the other\'s pieces have the label of the one that stays and not their own, and the other is no function and no label any more', JSON.stringify(after.fns) === JSON.stringify([routines]) && await hasLabel(page, fid, routines) && !(await hasLabel(page, fid, furn)) && gone, { after, gone });
-  check('0.39.0b4 ... its saved checks and its rule are the merged function\'s, a check named alike told apart', JSON.stringify(after.checks) === JSON.stringify([['c1', 'Weekday'], ['c1-2', `Weekday (${furnName})`], ['c2', 'Filter due']]) && after.rules === 1, after);
-  check('0.39.0b4 ... and it says so, with one Undo', new RegExp('Merged into Routines: \\d+ pieces moved').test(await said()) && /Undo/.test(await said()), await said());
+  const last = fake.merges[fake.merges.length - 1];
+  check('0.39.0b9 merged: asked for as it was reviewed (the plan\'s own mark), and said with one Undo', last.into === routines && last.from.join() === furn && last.sig === 'sig-2' && /Merged into Routines: 7 pieces moved\./.test(await said()) && /Undo/.test(await said()), { last, said: await said() });
+  fake.mergeChanged = ['Filter due'];
   await el(page, (b) => b._undo());
-  await until(() => el(page, (b) => (b._data.functions.length === 2 ? true : null)), 15000).catch(() => null);
-  await fake.idle(400);
-  const back = await el(page, (b, r) => { const f = b._data.functions.find((l) => l !== r); return { f, name: f && b._fnName(f), mine: JSON.stringify(b._checksAll(r)), theirs: f ? JSON.stringify(b._checksAll(f)) : null, order: b._data.functions.map((l) => b._fnName(l)) }; }, routines);
-  check('0.39.0b4 Undo: both functions again, each with its own pieces, checks and rule, in the order they were', back.name === furnName && !!back.f && await hasLabel(page, fid, back.f) && !(await hasLabel(page, fid, routines)) && back.mine === before.mine && back.theirs === before.theirs && back.order.join() === before.fns.map((l) => (l === routines ? 'Routines' : furnName)).join(), { back, before });
-  await el(page, (b) => b._redo());
-  await until(() => el(page, (b) => (b._data.functions.length === 1 ? true : null)), 15000).catch(() => null);
-  await fake.idle(400);
-  const redone = await el(page, (b, r) => ({ fns: b._data.functions.map((l) => b._fnName(l)), checks: b._checksOf(r).length, said: (b.shadowRoot.querySelector('.toast') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), redo: b._redoStack.length, undo: b._undoStack.length }), routines);
-  check('0.39.0b4 Redo: merged again', redone.fns.length === 1 && await hasLabel(page, fid, routines) && redone.checks === 3, redone);
+  await fake.idle(300);
+  check('0.39.0b9 its Undo asks the integration whether everything is as the merge left it, and asks the person when it isn\'t', !fake.mergesBack && /changed since, somewhere else/.test(await said()) && /Undo anyway/.test(await said()), await said());
+  await fbq(page, '.toast button', { hasText: 'Undo anyway' }).click();
+  await until(() => (fake.mergesBack ? true : null), 8000).catch(() => null);
+  check('0.39.0b9 ... Undo anyway goes over what changed', !!fake.mergesBack && fake.mergesBack[0].op === 'op-1' && fake.mergesBack[0].dir === 'undo' && fake.mergesBack[0].force === true, fake.mergesBack);
   done();
 });
 

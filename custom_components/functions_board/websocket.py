@@ -441,9 +441,9 @@ def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
     board = _board(hass)
     if "label" in msg:
         label = msg["label"]
-        connection.send_result(msg["id"], {"checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": ch.said(label, board.runs(label))})
+        connection.send_result(msg["id"], {"now": time.time(), "checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": ch.said(label, board.runs(label))})
     else:
-        connection.send_result(msg["id"], {"checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": {lab: ch.said(lab, board.runs(lab)) for lab in ch.results}})
+        connection.send_result(msg["id"], {"now": time.time(), "checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": {lab: ch.said(lab, board.runs(lab)) for lab in ch.results}})
 
 
 @websocket_api.websocket_command(
@@ -960,7 +960,7 @@ async def ws_check_results(hass: HomeAssistant, connection: websocket_api.Active
         if board.log is not None and all(cid in said and said[cid]["current"] for cid in names if cid != RULES_ID):
             board.log.checks(label, {how: [{"id": cid, "name": names[cid], **({"why": r["why"]} if r.get("why") else {})} for cid, r in said.items() if r["how"] == how] for how in HOW})
         board.notify(hass, {"what": "results", "label": label, "client": msg.get("client", "")})
-    connection.send_result(msg["id"], {"took": [r["id"] for r in took], "results": ch.said(label, runs)})
+    connection.send_result(msg["id"], {"now": time.time(), "took": [r["id"] for r in took], "results": ch.said(label, runs)})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log_keep", vol.Required("days"): vol.In(LOG_DAYS)})

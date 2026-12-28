@@ -134,11 +134,11 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, apply a
 
   // Give Garage a saved check and a layout node position for cover.garage_door
   const chkSpec = [{
-    id: 'chk_rep_1', name: 'Door opens',
-    start: { 'cover.garage_door': 'closed' },
+    id: 'chk_rep_1', name: 'Door opens', at: 1, answers: [],
+    start: { 'cover.garage_door': { state: 'closed', attributes: {} } },
     items: ['automation.garage_left_open'],
     steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }],
-    expect: [{ id: 'cover.garage_door', state: 'open' }],
+    expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }],
   }];
   fake.checks[garage] = JSON.parse(JSON.stringify(chkSpec));
   await el(page, async (b, [l, c]) => {
@@ -147,7 +147,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, apply a
     await b._loadRegistries();
     await b._open(l, true);
     b._layout(l).nodes['cover.garage_door'] = { x: 123, y: 456 };
-    b._setChecks(l, c);
+    await fbSeed(b, l, c);
   }, [garage, chkSpec]);
 
   // 1. Open from sidebar Tools: ha-selector mounts
@@ -330,6 +330,8 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
 
   // 4. Phone viewport (412x860): Replace dialog stacks cleanly with no horizontal overflow
   await page.setViewportSize({ width: 412, height: 860 });
+  // (narrow once the board has measured itself)
+  await until(() => el(page, (b) => b._compact || null), 5000);
   await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_plug_new' }));
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const mob = await el(page, (b) => {
@@ -606,7 +608,7 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
   const lid = await openFn(page, /garage/i);
   await repNew(fake);
   const chk = (id, name) => ({ id, name, at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] });
-  await el(page, (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 1, y: 1 }; b._save(); b._setChecks(l, [c]); }, [lid, chk('k1', 'First')]);
+  await el(page, async (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 1, y: 1 }; b._save(); await fbSeed(b, l, [c]); }, [lid, chk('k1', 'First')]);
   await el(page, (b) => b._repOpen({}));
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
@@ -616,7 +618,7 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
   fake.saveGate = new Promise((r) => { open = r; });
   await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
   await until(() => (fake.calls.some((c) => c.kind === 'api' && c.method === 'POST' && /config\/(automation|script)\/config\//.test(c.path)) ? true : null), 15000).catch(() => {});
-  await el(page, (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 99, y: 99 }; b._setChecks(l, b._checksOf(l).concat([c])); }, [lid, chk('k2', 'Second')]);
+  await el(page, async (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 99, y: 99 }; await fbSeed(b, l, b._checksOf(l).concat([c])); }, [lid, chk('k2', 'Second')]);
   open(); fake.saveGate = null;
   await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 20000).catch(() => {});
   await fake.idle(400);
@@ -624,7 +626,7 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
   const s1 = await state();
   check('0.37.1 Replace written while another board moved the box and added a check: both kept, with the new one in them (the scan\'s copies were written over them)', JSON.stringify(s1.nodes) === JSON.stringify({ 'cover.garage_door_new': { x: 99, y: 99 } }) && s1.checks.join() === 'k1:cover.garage_door_new,k2:cover.garage_door_new', s1);
   // another board adds a third check; then Undo: what Replace did is taken back, the third check stays
-  await el(page, (b, [l, c]) => { b._layout(l).nodes['automation.garage_left_open'] = { x: 7, y: 7 }; b._setChecks(l, b._checksOf(l).concat([Object.assign(c, { start: { 'light.bed_light': { state: 'on', attributes: {} } }, expect: [{ k: 'state', id: 'light.bed_light', state: 'on' }] })])); }, [lid, chk('k3', 'Third')]);
+  await el(page, async (b, [l, c]) => { b._layout(l).nodes['automation.garage_left_open'] = { x: 7, y: 7 }; await fbSeed(b, l, b._checksOf(l).concat([Object.assign(c, { start: { 'light.bed_light': { state: 'on', attributes: {} } }, expect: [{ k: 'state', id: 'light.bed_light', state: 'on' }] })])); }, [lid, chk('k3', 'Third')]);
   await el(page, (b) => b._undo());
   await until(async () => ((await state()).nodes['cover.garage_door'] ? true : null), 10000).catch(() => {});
   const s2 = await state();

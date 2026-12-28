@@ -236,11 +236,11 @@ class Checks:
         return took
 
     def said(self, label: str, runs: str | None) -> dict[str, dict[str, Any]]:
-        """How each check came out when it was last run: {id: {how, why?, at, ha, current}}. current: it is still of the check,
-        the rules and the configs there are now (runs: those, None when they haven't been looked at yet)."""
+        """How each check came out when it was last run: {id: {of, rules, how, why?, at, ha, current}}. current: it is still of the
+        check, the rules and the configs there are now (runs: those, None when they haven't been looked at yet)."""
         marks = self.marks(label)
         return {
-            cid: {k: r[k] for k in ("how", "why", "at", "ha") if k in r} | {"current": r["of"] == marks.get(cid) and r.get("rules") == marks.get(RULES_ID) and (runs is None or r.get("runs") is None or r["runs"] == runs)}
+            cid: {k: r[k] for k in ("of", "rules", "how", "why", "at", "ha") if k in r} | {"current": r["of"] == marks.get(cid) and r.get("rules") == marks.get(RULES_ID) and (runs is None or r.get("runs") is None or r["runs"] == runs)}
             for cid, r in self.results.get(label, {}).items()
             if cid in marks
         }

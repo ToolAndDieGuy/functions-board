@@ -1,0 +1,26 @@
+// How much of the board's own data there can be (0.39.0b9), and saying so in numbers. The integration refuses more than this when it
+// is written (const.py: a static rule holds the two equal); the page keeps no more than this of what it reads.
+import { T } from './i18n.js';
+
+// one check: its starting states, steps, answers, expectations, and the automations and scripts it runs
+export const CHECK_MAX = { start: 300, steps: 100, answers: 50, expect: 100, items: 300 };
+// one function's layout: the lists in it, by where they are
+export const LAYOUT_MAX = { pins: 200, 'panel.groups': 50, 'panel.presets': 30, dismissed: 500, tools: 100 };
+
+// what a check holds too much of: [{ what, n, most }]
+export function checkOver(c) {
+  if (!c || typeof c !== 'object') return [];
+  const n = (k) => (k === 'start' ? Object.keys(c.start && typeof c.start === 'object' ? c.start : {}).length : Array.isArray(c[k]) ? c[k].length : 0);
+  return Object.keys(CHECK_MAX).filter((k) => n(k) > CHECK_MAX[k]).map((k) => ({ what: k, n: n(k), most: CHECK_MAX[k] }));
+}
+const size = (n) => (n >= 1e6 ? `${Math.round(n / 1e5) / 10} MB` : `${Math.ceil(n / 1000)} KB`);
+// what there would be too much of, said: over: the integration's answer (or checkOver's), [{ what, n, most }]
+export function overSaid(over) {
+  const SAY = {
+    checks: (n, most) => T('lim_checks', { n, most }), rules: (n, most) => T('lim_rules', { n, most }), start: (n, most) => T('lim_start', { n, most }), steps: (n, most) => T('lim_steps', { n, most }),
+    answers: (n, most) => T('lim_answers', { n, most }), expect: (n, most) => T('lim_expect', { n, most }), items: (n, most) => T('lim_items', { n, most }),
+    pins: (n, most) => T('lim_pins', { n, most }), 'panel.groups': (n, most) => T('lim_groups', { n, most }), 'panel.presets': (n, most) => T('lim_presets', { n, most }), dismissed: (n, most) => T('lim_dismissed', { n, most }), tools: (n, most) => T('lim_tools', { n, most }),
+    checks_bytes: (n, most) => T('lim_checks_bytes', { n, most }), all_checks_bytes: (n, most) => T('lim_all_checks_bytes', { n, most }), layout_bytes: (n, most) => T('lim_layout_bytes', { n, most }), data_bytes: (n, most) => T('lim_data_bytes', { n, most }),
+  };
+  return (over || []).map((o) => { const by = /bytes$/.test(o.what) ? size : (x) => x; return SAY[o.what] ? SAY[o.what](by(o.n), by(o.most)) : `${o.what}: ${o.n} / ${o.most}`; }).join('; ');
+}

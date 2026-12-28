@@ -793,6 +793,34 @@ export class Recorder {
   // it now, what it was before and after, and how to take it back and make it again
   //   check(dir): instead of now/before/after, a check of its own (true when it's safe to undo or redo)
   note({ now, before, after, undo, redo, check }) { this.steps.push({ now: now || (async () => after), before, after, undo, redo, check }); this.at = Date.now(); }
+  // (0.39.0b9) the board's own data: one change in parts (BoardSync.change: all of it or none), with the parts that take it back as
+  // its answer gives them, and the parts that make it again as the answer to that gives them. ask(parts, opt) → the answer.
+  // Not made (changed elsewhere since, or more than there can be): no step, and the answer says why. Checked by asking how it
+  // would go; Undo anyway goes over whatever is there now. A label or a category made again under another id is followed.
+  // force: over whatever is there now the first time too. at: where in the change set its step goes (before the steps from there
+  // on: what is taken back after them, a function's own data once its label is there again)
+  async board(ask, parts, { force = false, at = null } = {}) {
+    const r = await ask(parts, force ? { force } : {});
+    if (!r.done || !r.undo.length) return r;
+    let next = r.undo;
+    const lay = (L) => (L && L.categories && typeof L.categories === 'object' ? Object.assign({}, L, { categories: Object.fromEntries(Object.entries(L.categories).map(([sc, c]) => [sc, this.idOf(c)])) }) : L);
+    const on = () => next.map((p) => Object.assign({}, p, p.label ? { label: this.idOf(p.label) } : {}, typeof p.into === 'string' ? { into: this.idOf(p.into) } : {}, p.op === 'layout' && 'to' in p ? { to: lay(p.to) } : {}));
+    const why = (a) => Object.assign(new Error(a.changed ? 'it was changed somewhere else since, so nothing was changed' : a.over ? `there would be more than there can be (${a.over.map((x) => `${x.n} of at most ${x.most}`).join(', ')}), so nothing was changed` : 'it can\'t be taken back as it is now'), { code: a.changed ? 'changed_elsewhere' : 'cant', res: a });
+    const go = async (o) => {
+      if (!next.length) return;
+      const a = await ask(on(), { raw: true, force: !!(o && o.anyway) });
+      if (!a.done) throw why(a);
+      next = a.undo;
+    };
+    this._push({ undo: go, redo: go, check: async () => {
+      if (!next.length) return true;
+      const a = await ask(on(), { raw: true, dry: true });
+      if (!a.done && !a.changed) throw why(a);
+      return a.done;
+    } });
+    if (at != null) this.steps.splice(at, 0, this.steps.pop());
+    return r;
+  }
   // an undo step written as one (several kinds of change woven together: making or deleting a function, the import),
   // noted whole, with its own check; its label may be a getter (a function made again has a new label id)
   // (0.38.0) step.say(text), once made: what the step's own work has to say, added to "Undone" or "Redone" (a deleted
@@ -808,17 +836,18 @@ export class Recorder {
   // (0.36.2, B05) each step knows where it is (s.back: taken back), so an undo or redo that stops partway leaves the
   // steps done where they are and the rest where they were; doing it again carries on with the rest. The error says
   // how far it got (partial: { done, n })
-  async undo() { await this._go('undo'); }
-  async redo() { await this._go('redo'); }
+  // o.anyway: the person said so (Undo anyway), over what was changed since
+  async undo(o) { await this._go('undo', o); }
+  async redo(o) { await this._go('redo', o); }
   // (0.37.2, a review: R5) a step whose own work stopped part way but lets the rest go on (its error has carryOn: deleted
   // items not all put back) stays where it is, the rest is done, and the error says so after (carryOn too: what the
   // board does after the Recorder's steps still happens, the step stays in Undo, and Undo again does only what's left).
   // Before, its error was caught and the whole step taken as undone
-  async _go(dir) {
+  async _go(dir, o) {
     const todo = (dir === 'undo' ? this.steps.slice().reverse() : this.steps).filter((s) => !!s.back === (dir === 'redo'));
     let done = 0, held = null;
     for (const s of todo) {
-      try { await s[dir](); } catch (e) {
+      try { await s[dir](o); } catch (e) {
         if (e && e.carryOn) { held = held || e; continue; }
         throw Object.assign(new Error(errText(e)), { code: e && e.code, cause: e, partial: { done, n: todo.length } });
       }
@@ -848,8 +877,8 @@ export class Recorder {
       resumable: true,
       check: (dir) => this.unchanged(dir),
       // (0.37.2, R5) a change set that stopped with carryOn: the board's own part is done all the same, then the error
-      undo: async () => { let held = null; try { await this.undo(); } catch (e) { if (!e.carryOn) throw e; held = e; } if (onUndo) await onUndo(); if (held) throw held; },
-      redo: async () => { let held = null; try { await this.redo(); } catch (e) { if (!e.carryOn) throw e; held = e; } if (onRedo) await onRedo(); if (held) throw held; },
+      undo: async (o) => { let held = null; try { await this.undo(o); } catch (e) { if (!e.carryOn) throw e; held = e; } if (onUndo) await onUndo(); if (held) throw held; },
+      redo: async (o) => { let held = null; try { await this.redo(o); } catch (e) { if (!e.carryOn) throw e; held = e; } if (onRedo) await onRedo(); if (held) throw held; },
     });
     if (label && typeof label === 'object' && ('get' in label || 'value' in label)) { if (label.get) st.labelOf = label.get; else st.label = label.value; } else st.label = label;
     return st;

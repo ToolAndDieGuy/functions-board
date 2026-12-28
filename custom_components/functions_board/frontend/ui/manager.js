@@ -1,8 +1,8 @@
-import { analyze, btn, cleanLayout, cssColor, dialog, dialogFoot, errText, esc, findHas, findWords, fold, mergeBoard, mergeKind, P, page, T, tabs, TGT_RE, uid, leadKept } from '../lib/index.js';
+import { analyze, btn, cssColor, dialogFoot, errText, esc, findHas, findWords, fold, mergeKind, P, page, T, tabs, TGT_RE, leadKept } from '../lib/index.js';
 
 export const managerPart = {
     /* ======================================================================================================
-       part: manager: the import manager: detected functions, labels, picking items Owns _mgr, _mgrM, _pick (PARTS): only its
+       part: manager: the import manager: detected functions, labels, picking items Owns _mgr, _pick (PARTS): only its
        own methods use them; the other parts ask its methods.
        ====================================================================================================== */
 
@@ -22,7 +22,6 @@ export const managerPart = {
           'mgr-to-open': (el) => this._mgrToOpen(+el.dataset.ci),
           // (0.39.0b4) whatever is ticked, merged: groups into one, groups into a function, functions into one that stays
           'mgr-merge-sel': () => this._mgrMergeSel(),
-          'mgr-merge-go': () => this._mgrMergeGo(),
           'mgr-split': (el) => { const c = this._mgr.cands[+el.dataset.ci]; if (c) this._mgrJoin(c.key, true); },
           'mgr-expand': (el) => { const x = this._mgr.expanded, i = +el.dataset.ci; if (x.has(i)) x.delete(i); else x.add(i); this._renderManager(); },
           'mgr-import-one': (el) => this._mgrImport([+el.dataset.ci]),
@@ -59,7 +58,6 @@ export const managerPart = {
         if (cc) cc.textContent = this._countText(c.members.filter((id) => c.keep.has(id)));
         return true;
       }
-      if (t.dataset.mstay != null) { if (this._mgrM && !this._mgrM.busy) { this._mgrM.into = t.dataset.mstay; this._mgrMergeDraw(); } return true; }
       if (t.dataset.lsel != null) { if (t.checked) g.lsel.add(t.dataset.lsel); else g.lsel.delete(t.dataset.lsel); this._mgrFootRefresh(); return true; }
       if (t.hasAttribute('data-mcats')) { g.cats = t.checked; return true; }
       // (0.39.0b5) the deliberate choice: what is in another function is added here and kept there
@@ -387,7 +385,7 @@ export const managerPart = {
       if (!g || g.busy || !g.cands) return;
       const rows = [...g.sel].sort((a, b) => a - b).map((i) => g.cands[i]).filter(Boolean), kind = mergeKind(rows);
       if (kind === 'none') return;
-      if (kind === 'functions') { this._mgrMergeAsk(rows); return; }
+      if (kind === 'functions') return this._mgrMergeAsk(rows);
       const first = rows[0].parts[0], n = rows.length;
       g.sel = new Set();
       this._mgrJoin(rows.flatMap((r) => r.parts).join(','));
@@ -397,111 +395,17 @@ export const managerPart = {
     },
     // which pieces carry a function's label, as the registries have them now
     _mgrHolders(label) {
-      return this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => ({ reg: 'entity', id: e.entity_id }))
-        .concat([...this._devMap.values()].filter((d) => (d.labels || []).includes(label)).map((d) => ({ reg: 'device', id: d.id })));
+      return this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat([...this._devMap.values()].filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id));
     },
-    async _mgrMergeAsk(rows) {
-      const g = this._mgr, fns = rows.filter((r) => r.fn), groups = rows.filter((r) => !r.fn);
-      const M = this._mgrM = { fns: fns.map((r) => ({ label: r.fn, name: this._fnName(r.fn) })), groups: groups.map((r) => ({ name: r.name, ids: r.members.filter((id) => r.keep.has(id) && this._canLabel(id)) })), into: null, busy: false, err: '', vers: {}, used: {}, parked: {} };
-      // the one with most in it stays, unless another is chosen
-      M.fns.forEach((f) => { f.holders = this._mgrHolders(f.label); });
-      M.into = M.fns.slice().sort((a, b) => b.holders.length - a.holders.length)[0].label;
-      this._mgrMergeDraw();
-      // what each has besides its pieces: saved versions (the integration's), pieces parked for it, and whatever uses
-      // the entities Home Assistant has for the function itself (its Status, its Version): they go with a function
-      await this._ha.quiet(this._parkedRead(), 'without it the dialog says nothing of parked pieces: a function with some can only be the one that stays', null);
-      const read = await this._ha.quiet(this._impactRead(false), 'without it the dialog can\'t say what uses a function\'s own entities', null);
-      for (const f of M.fns) {
-        const r = await this._ws({ type: 'functions_board/versions', label: f.label }, { optional: 'a function with no versions answers an empty list; unread, the dialog says nothing of them', fallback: null });
-        M.vers[f.label] = r && Array.isArray(r.versions) ? r.versions.filter((v) => !v.auto).length : null;
-        M.parked[f.label] = (((this._parkedKnown() || {}).parked) || []).filter((x) => x.label === f.label).length;
-        const own = this._ents.filter((e) => e.platform === 'functions_board' && String(e.unique_id || '').startsWith('fn_' + f.label + '_')).map((e) => e.entity_id);
-        M.used[f.label] = read && own.length ? [...new Set(this._impactFor(read, own, new Set(own)).users.map((u) => this._impactWho(u)))] : [];
-      }
-      if (this._mgrM !== M || this._mgr !== g) return;
-      M.read = true;
-      this._mgrMergeDraw();
-    },
-    // why these can't be merged as chosen, or ''
-    _mgrMergeBlock(M) {
-      const others = M.fns.filter((f) => f.label !== M.into);
-      const paused = others.filter((f) => this._pauseOf(f.label).paused), parked = others.filter((f) => M.parked[f.label]);
-      if (paused.length) return T('mgm_no_paused', { names: paused.map((f) => f.name).join(', ') });
-      if (parked.length) return T('mgm_no_parked', { names: parked.map((f) => f.name).join(', ') });
-      return '';
-    },
-    _mgrMergeDraw() {
-      const M = this._mgrM, m = this._$.modal;
-      if (!M) return;
-      const intoName = this._fnName(M.into), others = M.fns.filter((f) => f.label !== M.into), block = M.read ? this._mgrMergeBlock(M) : '';
-      const pick = M.fns.map((f) => `<label class="fbrow mgmstay"><input type="radio" name="mgmstay" data-mstay="${esc(f.label)}" ${f.label === M.into ? 'checked' : ''} ${M.busy ? 'disabled' : ''}><span class="fbrm"><span class="fbrt">${esc(f.name)}</span><span class="fbrs">${esc(this._countText(f.holders.map((h) => (h.reg === 'device' ? 'device:' + h.id : h.id))))}${M.vers[f.label] ? ' · ' + esc(P('mgm_vers', M.vers[f.label])) : ''}</span></span></label>`).join('');
-      const plan = mergeBoard({ layout: this._data.layouts[M.into] || {}, checks: this._checksAll(M.into) }, others.map((f) => ({ name: f.name, layout: this._data.layouts[f.label] || {}, checks: this._checksAll(f.label) })));
-      const each = others.map((f, i) => {
-        const c = plan.came[i], l = plan.left.find((x) => x.name === f.name);
-        const with_ = [c.checks ? P('mgm_checks', c.checks) : '', c.rules ? P('mgm_rules', c.rules) : '', c.pins ? P('mgm_pins', c.pins) : ''].filter(Boolean);
-        const not = l ? [l.frames ? P('mgm_frames', l.frames) : '', l.notes ? P('mgm_notes', l.notes) : '', l.presets ? P('mgm_presets', l.presets) : ''].filter(Boolean) : [];
-        return `<li data-fn="${esc(f.label)}"><b>${esc(f.name)}</b>: ${esc(T('mgm_moves', { count: P('n_pieces', f.holders.length), into: intoName }))}${with_.length ? ' ' + esc(T('mgm_with', { list: with_.join(', ') })) : ''}`
-          + (M.vers[f.label] ? ` <span class="mgmlost">${esc(P('mgm_vers_left', M.vers[f.label]))}</span>` : '')
-          + (not.length ? ` <span class="mgmlost">${esc(T('mgm_left', { list: not.join(', ') }))}</span>` : '')
-          + ((M.used[f.label] || []).length ? ` <span class="mgmlost mgmused">${esc(T('mgm_used', { list: M.used[f.label].slice(0, 4).join(', '), name: f.name, into: intoName }))}</span>` : '') + '</li>';
-      }).join('');
-      const more = M.groups.length ? `<li data-groups="1">${esc(T('mgm_groups', { count: P('n_pieces', M.groups.reduce((n, x) => n + x.ids.length, 0)), names: M.groups.map((x) => x.name).join(', ') }))}</li>` : '';
-      const why = M.err || block;
-      m.innerHTML = dialog({ help: 'import#merging', cls: 'mgmdlg', icon: 'mdi:call-merge', title: esc(P('mgm_title', M.fns.length)), lead: T('mgm_lead'),
-        body: `<h4 class="mgmh">${T('mgm_stay')}</h4><div class="mgmpick" role="radiogroup" aria-label="${esc(T('mgm_stay'))}">${pick}</div><h4 class="mgmh">${T('mgm_what')}</h4><ul class="mgmlist">${each}${more}</ul><p class="hint mgmundo">${T('mgm_undo')}</p>${this._snapFreshNote()}${why ? `<p class="dwarn mgmwhy" role="alert">${esc(why)}</p>` : ''}`,
-        foot: dialogFoot({ cancel: M.busy ? false : 'cancel', primary: { act: 'mgr-merge-go', text: M.busy ? T('mgm_going') : T('mgm_go', { name: intoName }), disabled: M.busy || !M.read || !!block } }) });
-      m.hidden = false;
-    },
-    async _mgrMergeGo() {
-      const M = this._mgrM, g = this._mgr;
-      if (!M || M.busy || !M.read || this._mgrMergeBlock(M)) return;
-      M.busy = true; M.err = '';
-      this._mgrMergeDraw();
-      const into = M.into, intoName = this._fnName(into), others = M.fns.filter((f) => f.label !== into), copy = (x) => (x == null ? null : JSON.parse(JSON.stringify(x)));
-      const rec = this._rec(), was = this._data.ui.current;
-      const before = { layout: copy(this._data.layouts[into]), checks: copy(this._checksAll(into)), others: others.map((f) => ({ label: f.label, name: f.name, layout: copy(this._data.layouts[f.label]), checks: copy(this._checksAll(f.label)), pos: this._data.functions.indexOf(f.label) })) };
-      const merged = mergeBoard({ layout: before.layout || {}, checks: before.checks }, before.others.map((o) => ({ name: o.name, layout: o.layout || {}, checks: o.checks })), () => uid());
-      // the board's own data: as merged, and as it was (the functions merged away under their labels' ids as Undo made them)
-      const put = () => {
-        this._data.layouts[into] = cleanLayout(merged.layout);
-        this._setChecks(into, copy(merged.checks), true);
-        before.others.forEach((o) => { const id = rec.idOf(o.label); this._data.functions = this._data.functions.filter((f) => f !== id); delete this._data.layouts[id]; this._setChecks(id, [], true); if (this._data.ui.current === id) this._data.ui.current = into; });
-        this._save();
-      };
-      const back = () => {
-        if (before.layout) this._data.layouts[into] = cleanLayout(copy(before.layout)); else delete this._data.layouts[into];
-        this._setChecks(into, copy(before.checks), true);
-        before.others.forEach((o) => { const id = rec.idOf(o.label); if (o.layout) this._data.layouts[id] = cleanLayout(copy(o.layout)); this._setChecks(id, copy(o.checks), true); if (!this._data.functions.includes(id)) this._data.functions.splice(Math.max(0, o.pos), 0, id); });
-        this._save();
-      };
-      let moved = 0, err = '', snapSaid = '', done = false;
-      try {
-        await this._w.ready('labels');
-        snapSaid = await this._snapFresh('functions.merge');
-        // 1. every piece of the others gets the label of the one that stays, and loses its own
-        const had = new Map();
-        for (const f of others) { had.set(f.label, this._mgrHolders(f.label)); for (const h of had.get(f.label)) { await rec.relabel(h.reg, h.id, [into], [f.label]); moved++; } }
-        // 2. the pieces of the groups ticked with them
-        for (const x of M.groups) for (const id of x.ids) { await this._label(id, into, true, g ? g.cats : true, rec, { keep: !!(g && g.both) }); moved++; }
-        // 3. the others' labels, which nothing has any more (their versions are the integration's, by the label: they
-        // are there again if Undo makes it again)
-        // (what this step's own Undo gives the label back to is no news to its Redo: `ours`)
-        for (const f of others) await rec.registry('label', 'delete', { label_id: f.label }, { strip: true, ours: async () => had.get(f.label).map((h) => h.id) });
-        put();
-        done = true;
-      } catch (e) { err = errText(e); }
-      const refresh = async () => { this._store.changed('reg'); await this._ha.quiet(this._loadRegistries(), 'reading the registries again after a merge is undone or redone'); this._renderList(); if (this._mgr && this._mgr.ids) { this._mgrRecluster(); this._renderManager(); } };
-      const kept = this._keep(rec, { label: into, text: T('mgm_step', { from: others.map((f) => f.name).join(', '), into: intoName }),
-        onUndo: async () => { if (done) back(); await refresh(); }, onRedo: async () => { if (done) put(); await refresh(); } });
-      this._store.changed('reg');
-      await this._ha.quiet(this._loadRegistries(), 'reading the registries again after a merge');
-      if (this._mgrM === M) { this._mgrM = null; this._closeModal(); }
-      this._renderList();
-      if (this._mgr && this._mgr.ids) { this._mgr.sel = new Set(); this._mgrRecluster(); this._renderManager(); }
-      if (done) {
-        if (!this._page && (was === into || others.some((f) => f.label === was))) this._open(into, true);
-        this._toast([T('mgm_done', { into: intoName, count: P('n_pieces', moved) }), snapSaid].filter(Boolean).join(' '), kept ? [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(into); } }] : []);
-      } else this._toast(T('mgm_part', { e: err }), kept ? [{ text: T('undo'), fn: this._undoLast() }] : []);
+    // two functions or more: a dialog of its own (ui/merge.js)
+    _mgrMergeAsk(rows) {
+      const g = this._mgr;
+      return this._mergeAsk({
+        fns: rows.filter((r) => r.fn).map((r) => { const ids = this._mgrHolders(r.fn); return { label: r.fn, name: this._fnName(r.fn), n: ids.length, count: this._countText(ids) }; }),
+        groups: rows.filter((r) => !r.fn).map((r) => ({ name: r.name, ids: r.members.filter((id) => r.keep.has(id) && this._canLabel(id)) })),
+        cats: g.cats, keep: !!g.both,
+        done: () => { if (this._mgr && this._mgr.ids) { this._mgr.sel = new Set(); this._mgrRecluster(); this._renderManager(); } },
+      });
     },
     // the function open on the board, if any: Detected functions can add a row's pieces to it
     _mgrOpenFn() { const l = this._data && this._data.ui.current; return l && this._data.functions.includes(l) ? l : null; },

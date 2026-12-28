@@ -161,6 +161,8 @@ export const inspectorPart = {
       const rulesSec = o.sandbox ? '' : `<section class="fnrules" data-key="fnrules"><div class="frhead">${lead(`<b>${T('chk_rules_h')}</b> ${T('rules_tab_lead')}`, { phone: this._compact, full: !fr.length, cls: 'fclead' })}<div class="fcbtns">${fr.length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:pencil-outline', text: T('rules_edit') }) : ''}${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add') })}</div></div>`
         + (fr.length ? `<ul class="fnrl">${fr.map((x) => { const cv = x.k === 'times' ? null : this._ruleCover(label, x); return `<li class="ckrule"><ha-icon icon="mdi:ruler" aria-hidden="true"></ha-icon><span>${this._expText(x)}${cv ? ` <span class="ckrest${cv.came ? '' : ' idle'}">${esc(this._ruleCoverSays(cv))}</span>` : ''}</span></li>`; }).join('')}</ul>` : `<p class="muted pad">${T('rules_tab_none')}</p>`) + (inChecks ? `<p class="muted pad">${P('rules_in_checks', inChecks)}</p>` : '') + '</section>';
       const kept = this._sync.hidden(label), more = kept ? `<p class="muted pad ckkept">${P('chk_kept_unread', kept)}</p>` : '';
+      // (0.39.0b9) not read: said, with a way to try again, never as none
+      if (this._sync.unread) return `<p class="pad ckunread" role="alert">${T('chk_unread')} ${btn({ kind: 'text', act: 'chk-read', icon: 'mdi:refresh', text: T('try_again') })}</p>`;
       return rulesSec + head + (list.length ? list.map(one).join('') : `<p class="muted pad">${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>${this._ver ? '' : `<p class="pad fcfind">${btn({ act: 'chk-explore', icon: 'mdi:compass-outline', text: T('chk_explore'), title: T('chk_explore_t') })}</p>`}`) + more;
     },
     _chkMoreMenu(el) {

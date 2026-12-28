@@ -29,7 +29,7 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   fake.traces = [t('2026-12-12T10:00:00Z', 'finished'), t('2026-12-12T11:00:00Z', 'error', 'Light not reachable')];
   // the garage has two saved checks: one passes, one doesn't (each with the sun it reads captured, as a check saved
   // from a run has since 0.37.2: what it didn't capture makes it unsure)
-  await el(page, (b, label) => b._setChecks(label, [
+  await el(page, (b, label) => fbSeed(b, label, [
     { id: 'hhok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
     { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
@@ -100,7 +100,7 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
   check('0.25.0 ... and the dialog says from what to what', /updated from 2020.1.0 to/.test(await text('run')), await text('run'));
   // Cancel stops after the function in hand (the other functions get a check each, so there's more to do)
-  await el(page, (b, g) => b._data.functions.filter((l) => l !== g).forEach((l) => b._setChecks(l, [{ id: 'hhmore', name: 'Time passes', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 1000 }], expect: [] }])), garage);
+  await el(page, async (b, g) => { for (const l of b._data.functions.filter((x) => x !== g)) await fbSeed(b, l, [{ id: 'hhmore', name: 'Time passes', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 1000 }], expect: [{ k: 'notran', id: 'automation.garage_left_open' }] }]); }, garage);
   await el(page, (b) => { b._hhRun(); b._hhRunStop(); });
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
   check('0.25.0 Cancel stops after the function in hand, and says so', /Canceled after/.test(await text('run')) && await el(page, (b) => b._data.ui.healthRun.ha === '2020.1.0'), await text('run'));
@@ -241,7 +241,7 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
     await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
   };
   // (B07, D08) a check about an automation that isn't there: it can't tell, so it's never a pass
-  await el(page, (b, label) => b._setChecks(label, [
+  await el(page, (b, label) => fbSeed(b, label, [
     { id: 'gone1', name: 'The gone one never runs', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'run', id: 'automation.not_there_any_more' }], expect: [{ k: 'notran', id: 'automation.not_there_any_more' }] },
   ]), garage);
   await fake.setState('input_boolean.hh_forgotten', 'off', { friendly_name: 'HH forgotten' });

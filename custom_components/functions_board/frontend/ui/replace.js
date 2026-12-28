@@ -1,4 +1,4 @@
-import { isNotFound, mergeOnto, EXACT_RE, P, REGID_RE, T, actSummary, analyze, applyChanges, btn, canon, condSummary, dialog, page, dialogFoot, errText, esc, field, html, trigSummary, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag, leadKept } from '../lib/index.js';
+import { isNotFound, EXACT_RE, P, REGID_RE, T, actSummary, analyze, applyChanges, btn, canon, condSummary, dialog, page, dialogFoot, errText, esc, field, html, trigSummary, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag, leadKept } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -534,7 +534,7 @@ export const replacePart = {
       const placesBtn = items ? `<div class="repplacesb">${btn({ kind: 'text', act: 'rep-places', icon: 'mdi:format-list-checks', text: T('rep_places_b') })}<span class="hint">${part ? esc(T('rep_inpart_note')) : esc(T('rep_places_all'))}</span></div>` : '';
       const manual = p.manual.map((it) => row({
         key: 'rm-' + it.id, cls: 'repman', title: esc(it.name),
-        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), unread: T('rep_man_unread'), check_clash: T('rep_man_check', { key: (it.conflicts || []).join(', ') }), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
+        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), unread: T('rep_man_unread'), check_partly: T('rep_man_check_partly'), check_clash: T('rep_man_check', { key: (it.conflicts || []).join(', ') }), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
         meta: tag(esc(kindLbl(it.kind))),
       })).join('');
       const out = p.outside || [];
@@ -788,8 +788,11 @@ export const replacePart = {
           const layRes = replaceInLayout(layBefore, entityMap, deviceMap);
           if (layRes.changed) layouts.push({ label: lid, before: JSON.parse(JSON.stringify(layBefore)), after: layRes.layout });
 
-          const chkBefore = this._checksAll(lid);
+          const chkBefore = this._repChecks(lid);
           const chkRes = replaceInChecks(chkBefore, entityMap, deviceMap);
+          // (0.39.0b9) one with a part this version of the board can't read isn't rewritten without it: listed, to do by hand
+          const names = pairKeys.map(([o]) => o.replace(/^device:/, ''));
+          this._sync.partly(lid).filter((x) => names.some((k) => x.text.includes(k))).forEach((x) => manual.push({ kind: 'check', id: 'chk:' + lid + ':' + x.id, name: x.name, hits: 0, places: [], reason: 'check_partly' }));
           if (chkRes.changed) checks.push({ label: lid, before: JSON.parse(JSON.stringify(chkBefore)), after: chkRes.checks });
           // (0.37.2, N17) a check that holds both: left as it is, to record again (listed by hand)
           (chkRes.conflicts || []).forEach((x) => manual.push({ kind: 'check', id: 'chk:' + lid + ':' + x.id, name: x.name || x.id, hits: 0, places: [], reason: 'check_clash', conflicts: x.keys }));
@@ -825,6 +828,31 @@ export const replacePart = {
         if (live()) r.err = T('rep_scan_err', { e: errText(e) });
       } finally {
         if (live()) { r.scanning = false; this._repDraw(); }
+      }
+    },
+
+    // a function's saved checks that can be rewritten: those this board can read whole
+    _repChecks(lid) { const half = new Set(this._sync.partly(lid).map((x) => x.id)); return this._checksAll(lid).filter((c) => !half.has(c.id)); },
+    // (0.39.0b9) the board's own data after a replacement: layouts and saved checks name the new one, all as one change in the same
+    // undo step (rec), worked out on what is kept now, not on what the scan read (a box moved or a check added by another board since
+    // is kept, with the new one in it). Another board was quicker still: worked out again on what it left
+    // → { n: how many layouts and functions' checks, said: what wasn't done, in words }
+    async _repBoard(rec, b) {
+      for (let left = 3; ; left--) {
+        await this._savedNow();
+        const parts = [];
+        let clash = '';
+        b.fns.forEach((lid) => {
+          const lay = this._liveLayout(lid), lr = lay ? replaceInLayout(lay, b.em, b.dm) : null, rows = this._repChecks(lid), cr = replaceInChecks(rows, b.em, b.dm);
+          if (lr && lr.changed) parts.push({ op: 'layout', label: lid, to: lr.layout });
+          // a function whose checks now hold both the old one and the new one is left as it is, and said
+          if ((cr.conflicts || []).length) { clash = T('rep_checks_clash_now'); return; }
+          if (cr.changed) cr.checks.forEach((c, i) => { if (canon(c) !== canon(rows[i])) parts.push({ op: 'check', label: lid, id: c.id, to: c }); });
+        });
+        if (!parts.length) return { n: 0, said: clash };
+        const r = await this._boardChange(parts, { rec });
+        if (r.ok) return { n: new Set(parts.map((x) => x.op + x.label)).size, said: clash };
+        if (r.why !== 'changed' || !left) return { n: 0, said: [clash, r.said].filter(Boolean).join(' ') };
       }
     },
 
@@ -906,23 +934,10 @@ export const replacePart = {
       // (0.37.3) and not when it was replaced in part: the old one is still used where it was left
       const skipBoard = part || (errs.length > 0 && chosen.length > 0);
       if (skipBoard && !part && (p.layouts.length || p.checks.length)) errs.push(T('rep_board_kept'));
-      // (0.37.1, a second review: B4) worked out again on the board's data as it is now, not the scan's: a box moved
-      // or a check added by another board since the scan is kept, with the new one in it. A function whose checks
-      // now hold both the old and the new one is left as it is, and said
-      const doneLayouts = [], doneChecks = [];
-      if (!skipBoard && p.board) {
-        p.board.fns.forEach((lid) => {
-          const lb = this._liveLayout(lid) ? JSON.parse(JSON.stringify(this._liveLayout(lid))) : null, lr = lb ? replaceInLayout(lb, p.board.em, p.board.dm) : null;
-          // (what was written, kept apart from the layout itself: the board goes on changing that)
-          if (lr && lr.changed) { this._data.layouts[lid] = lr.layout; doneLayouts.push({ label: lid, before: lb, after: JSON.parse(JSON.stringify(lr.layout)) }); }
-          const cb = JSON.parse(JSON.stringify(this._checksAll(lid) || [])), cr = replaceInChecks(cb, p.board.em, p.board.dm);
-          if ((cr.conflicts || []).length) { errs.push(T('rep_checks_clash_now')); return; }
-          if (cr.changed) { this._setChecks(lid, cr.checks); doneChecks.push({ label: lid, before: cb, after: JSON.parse(JSON.stringify(cr.checks)) }); }
-        });
-      }
-      if (doneLayouts.length || doneChecks.length) this._save();
+      const own = !skipBoard && p.board ? await this._repBoard(rec, p.board) : { n: 0, said: '' };
+      if (own.said) errs.push(own.said);
 
-      const total = doneItems.length + doneLabels.length + doneLayouts.length + doneChecks.length;
+      const total = doneItems.length + doneLabels.length + own.n;
       let step = null;
       // (0.37.1, N29) or whenever the recorder holds a write that isn't known to be done (its answer never came)
       if (total || rec.steps.length) {
@@ -933,32 +948,11 @@ export const replacePart = {
           this._store.changed('reg');
           this._grefs = null;
           this._cfgGen = (this._cfgGen || 0) + 1;
-          doneChecks.forEach((x) => { if (this._clearCheckRes) this._clearCheckRes(x.label); });
           await this._ha.quiet(this._loadRegistries(), 'reloading registries after a replace is undone or redone');
           if (this._data.ui.current) await this._open(this._data.ui.current, true);
           this._clock.once('probscan', 200, () => this._scanProblems());
         };
-        // (0.37.1, a third review: 02) only the board's own layouts or checks changed: still a step of its own (none was
-        // kept, and the message's Undo undid the change before it)
-        if (!rec.steps.length) rec.note({ undo: async () => {}, redo: async () => {}, check: async () => true });
-        step = this._keep(rec, {
-          label: curLabel,
-          text: desc,
-          // (0.37.1, a second review: B4) taken back (and made again) only where it is still as this left it: what another
-          // board changed since is kept
-          onUndo: async () => {
-            doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.after, x.before).value; });
-            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksAll(x.label) || [], x.after, x.before).value || []); });
-            if (doneLayouts.length || doneChecks.length) this._save();
-            await refresh();
-          },
-          onRedo: async () => {
-            doneLayouts.forEach((x) => { this._data.layouts[x.label] = mergeOnto(this._data.layouts[x.label] || null, x.before, x.after).value; });
-            doneChecks.forEach((x) => { this._setChecks(x.label, mergeOnto(this._checksAll(x.label) || [], x.before, x.after).value || []); });
-            if (doneLayouts.length || doneChecks.length) this._save();
-            await refresh();
-          },
-        });
+        step = this._keep(rec, { label: curLabel, text: desc, onUndo: refresh, onRedo: refresh });
       }
 
       // (0.37.0) done: to the function's board it was opened over (where the replaced pieces show), else Home
@@ -967,7 +961,6 @@ export const replacePart = {
       this._store.changed('reg');
       this._grefs = null;
       this._cfgGen = (this._cfgGen || 0) + 1;
-      doneChecks.forEach((x) => { if (this._clearCheckRes) this._clearCheckRes(x.label); });
       await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace');
       if (this._data.ui.current) await this._open(this._data.ui.current, true);
       this._clock.once('probscan', 200, () => this._scanProblems());

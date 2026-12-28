@@ -450,7 +450,7 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
   check('0.39.0b7 a card has its two weeks across it and its figures: runs, failed, stopped by a condition', !!f1.Garage && f1.Garage.figs === 'runs 18,failed 1,stopped 4+' && f1.Garage.when === 'Runs a day | Past 14 days' && f1.Garage.wide, f1);
   check('0.39.0b7 ... one that didn\'t run says 0, not failed', !!f1.Morning && f1.Morning.figs === 'runs 0,failed 0,stopped 0', f1.Morning);
   check('0.39.0b7 ... a screen reader hears the chart\'s sentence, not loose numbers; (0.39.0b8) nobody is told a function has no saved checks', !!f1.Garage && f1.Garage.hid && f1.Garage.said === '' && Object.values(f1).every((x) => !/check/i.test(x.foot + x.said)), f1);
-  await el(page, (b, l) => { b._setChecks(l, [{ id: 'c1', name: 'c', at: 1, items: [], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [] }]); b._pageRefresh(); }, garage);
+  await el(page, async (b, l) => { await fbSeed(b, l, [{ id: 'c1', name: 'c', at: 1, items: [], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'notran', id: 'automation.garage_left_open' }] }]); b._pageRefresh(); }, garage);
   const f2 = await until(async () => { const v = await figs(); return /checks/.test(v.Garage.figs) ? v : null; }, 5000).catch(() => null) || await figs();
   check('0.39.0b8 ... one that has a saved check has it as a figure, said beside the chart\'s sentence, and only that one', /,checks 1$/.test(f2.Garage.figs) && f2.Garage.said === '1 saved check' && !/check/i.test(f2.Garage.foot) && !/checks/.test(f2.Morning.figs), f2);
   await fbq(page, '.hvsw [data-v="rows"]').click();
@@ -478,8 +478,8 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
 // go from it
 test('0.39.0 Home: counts that filter the cards, and a card\'s links to its Edit, Checks and History', async ({ browser, fake }) => {
   const { page } = await imported(browser), garage = await openFn(page, /garage/i);
-  const CK = { id: 'c1', name: 'Opening starts the timer', at: 1, items: [], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [] };
-  await el(page, (b, [l, c]) => { b._setChecks(l, [c]); b._pauses = Object.assign({}, b._pauses, { [l]: { paused: true, holds: ['user'], held_by: [], waiting: [], pending: [], members: [] } }); b._save(); return b._showPage({ page: 'home', parts: [] }); }, [garage, CK]);
+  const CK = { id: 'c1', name: 'Opening starts the timer', at: 1, items: [], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'notran', id: 'automation.garage_left_open' }] };
+  await el(page, async (b, [l, c]) => { await fbSeed(b, l, [c]); b._pauses = Object.assign({}, b._pauses, { [l]: { paused: true, holds: ['user'], held_by: [], waiting: [], pending: [], members: [] } }); b._save(); return b._showPage({ page: 'home', parts: [] }); }, [garage, CK]);
   await fbq(page, '.page .home .hmets').waitFor({ timeout: 8000 });
   const mets = () => el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.hmet')].map((x) => [x.dataset.v, { says: x.querySelector('span').textContent, n: +x.querySelector('strong').textContent, on: x.getAttribute('aria-pressed') === 'true' }])));
   const cards = () => el(page, (b) => [...b._$.page.querySelectorAll('.hcards .hcard')].map((x) => x.querySelector('.hcn').textContent));

@@ -37,13 +37,6 @@ export const fnlogPart = {
     },
     // the button in History that says how long it is kept ('' when nobody keeps it)
     _flKeepHtml() { const f = this._fl; return f ? `<p class="flkeep muted">${esc(f.days ? T('fl_note', { d: this._flDays(f.days) }) : T('fl_note_none'))} ${btn({ kind: 'text', act: 'fl-keep', icon: 'mdi:timer-sand', text: T('fl_keep') })}</p>` : ''; },
-    // how a function's checks came out, for the list: { ok, failed, unsure } of the whole function's
-    _flChecks(label, checks, res, textOf) {
-      if (this._storeMode !== 'shared' || this._ver || !checks.length || !checks.every((c) => res.has(c.id))) return;
-      const out = { ok: [], failed: [], unsure: [] };
-      checks.forEach((c) => { const r = res.get(c.id), one = { id: c.id, name: c.name.slice(0, 160) }; if (r.ok) out.ok.push(one); else if (r.unsure) out.unsure.push(Object.assign(one, { why: String(r.unsure).slice(0, 400) })); else out.failed.push(Object.assign(one, { why: textOf(c, r).slice(0, 400) })); });
-      this._ha.quiet(this._ws(Object.assign({ type: 'functions_board/log_checks', label }, out), { optional: 'the answer shows all the same; only the list doesn\'t have it', fallback: null }), 'the answer shows all the same', null);
-    },
     /* ---------- in words */
     _flWords(e) {
       const r = e.row, by = r.by ? T('by', { text: r.by }) : '', names = e.ents.map((k) => this._boxName(k)), list = names.slice(0, 3).join(', ') + (names.length > 3 ? T('and_more', { n: names.length - 3 }) : '');
@@ -61,13 +54,15 @@ export const fnlogPart = {
         case 'version_deleted': return { main: T('fl_deleted', { v }), sub: by };
         case 'paused': return { main: T('fl_paused'), sub: [by, r.why].filter(Boolean).join(' · ') };
         case 'resumed': return { main: T('fl_resumed'), sub: by };
+        // (0.39.0b9) another function merged into it: what came, or where it stopped (merging.py)
+        case 'merged': return { main: T('fl_merged', { v }), sub: [by, r.code === 'undone' ? T('fl_merged_undone') : r.code === 'stopped' ? T('fl_merged_stopped', { why: r.why || '' }) : r.why || ''].filter(Boolean).join(' · ') };
         case 'switch_failed': return { main: T('fl_failed', { v }), sub: [by, r.why].filter(Boolean).join(' · ') };
         default: return { main: T('fl_right'), sub: r.why || '' };
       }
     },
     _flIcon(e) {
       if (e.kind === 'check') return e.row.failed.length ? 'mdi:clipboard-alert-outline' : e.row.unsure.length ? 'mdi:clipboard-text-clock-outline' : 'mdi:clipboard-check-outline';
-      return { edited: 'mdi:pencil-outline', paused: 'mdi:pause-circle-outline', resumed: 'mdi:play-circle-outline', switch_failed: 'mdi:alert-circle-outline', version_deleted: 'mdi:delete-outline' }[e.row.kind] || 'mdi:source-branch';
+      return { edited: 'mdi:pencil-outline', paused: 'mdi:pause-circle-outline', resumed: 'mdi:play-circle-outline', switch_failed: 'mdi:alert-circle-outline', merged: 'mdi:call-merge', version_deleted: 'mdi:delete-outline' }[e.row.kind] || 'mdi:source-branch';
     },
     // the one picked, opened under its row. entries: History's, for what followed
     _flDetail(e, entries) {

@@ -337,24 +337,20 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   check('0.13.2 builder skips disabled script IDs and validates blank button titles',
     bldCheck.nextId === 'garage_alert_2' && /label|blank/i.test(bldCheck.whyBlank || ''), bldCheck);
 
-  // Phase 2: saved checks are persisted via functions_board/set_checks, never inside functions_board/set_layout
+  // Phase 2: saved checks have a store of their own, and are never inside a layout
   const chkSep = await el(page, async (b) => {
     const label = b._data.ui.current;
-    b._setChecks(label, [{ id: 'sep1', name: 'Separate check', at: Date.now(), start: {}, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'ran', id: 'automation.garage_left_open' }] }]);
-    b._save();
-    await b._flushSave();
-    await b._saveChain;
-    // Move a box and save layout: layout write must NOT contain checks
+    await fbSeed(b, label, [{ id: 'sep1', name: 'Separate check', at: Date.now(), start: {}, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'ran', id: 'automation.garage_left_open' }] }]);
+    // (a box moved and the layout saved: it must not hold the checks)
     b._layout(label).nodes['cover.garage_door'] = { x: 123, y: 456 };
     b._save();
-    await b._flushSave();
-    await b._saveChain;
-    return { sepChecks: b._sync.sepChecks, hasInChecks: b._checksOf(label).length === 1, hasInLayout: 'checks' in b._layout(label) };
+    await b._savedNow();
+    return { hasInChecks: b._checksOf(label).length === 1, hasInLayout: 'checks' in b._layout(label) };
   });
   const fakeChk = fake.checks[garage] || [];
   const fakeLay = (fake.store.data.layouts || {})[garage] || {};
-  check('0.13.3 saved checks are stored via functions_board/set_checks and excluded from set_layout payloads',
-    chkSep.sepChecks && chkSep.hasInChecks && !chkSep.hasInLayout && fakeChk.length === 1 && fakeChk[0].id === 'sep1' && !('checks' in fakeLay),
+  check('0.13.3 saved checks are kept in a store of their own, never in the layout',
+    chkSep.hasInChecks && !chkSep.hasInLayout && fakeChk.length === 1 && fakeChk[0].id === 'sep1' && fakeLay.nodes['cover.garage_door'].x === 123 && !('checks' in fakeLay),
     { chkSep, fakeChk, hasLayChecks: 'checks' in fakeLay });
 
   // Phase 2/3: deleting a function cleans up its decoupled checks, Undo restores them, and About dialog opens at top
@@ -372,12 +368,10 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     const label = b._data.ui.current;
     await b._deleteFnDialog(label, false);
     await b._deleteGo();
-    await b._flushSave();
-    await b._saveChain;
+    await b._savedNow();
     const afterDel = (b._data.checks || {})[label] || [];
     await b._undo();
-    await b._flushSave();
-    await b._saveChain;
+    await b._savedNow();
     const restoredLabel = b._data.ui.current;
     const afterUndo = b._checksOf(restoredLabel);
     return { afterDelLen: afterDel.length, afterUndoLen: afterUndo.length, id: afterUndo[0] && afterUndo[0].id };
@@ -827,9 +821,9 @@ test('0.36.9 a page older than the integration says to reload, and says it again
 test('0.36.7 a save that fails is tried again by itself, and at once when the connection comes back', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
-  page.allowFail = [/functions_board\/set_layout/];
+  page.allowFail = [/functions_board\/change/];
   let refused = 0;
-  const refuse = () => { fake.answers = { 'functions_board/set_layout': () => { refused++; throw { code: 'timeout', message: 'no answer' }; } }; };
+  const refuse = () => { fake.answers = { 'functions_board/change': () => { refused++; throw { code: 'timeout', message: 'no answer' }; } }; };
   const move = (dx) => el(page, (b, dx) => { const L = b._layout(b._model.label), k = [...b._model.nodes.keys()].sort()[0], n = b._model.nodes.get(k), was = L.nodes[k] || { x: n.x, y: n.y }; L.nodes[k] = { x: was.x + dx, y: was.y }; b._save(); return [k, L.nodes[k].x]; }, dx);
   const stored = (k) => { const L = (fake.store.data.layouts || {})[label]; return L && L.nodes && L.nodes[k] ? L.nodes[k].x : null; };
   refuse();
@@ -890,7 +884,7 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   const nav = await el(page, (b) => [...b._$.list.querySelectorAll('.lnav [data-act]')].map((x) => x.dataset.act));
   check('0.37.0 Sort into functions (the import) is in the left column, in sight, after Home and the Map (0.39.0)', nav.slice(0, 3).join() === 'go-home,fm-open,import' && nav.includes('hh-open'), nav);
   // the sandbox: saved checks are a tab; Save as a check is beside Undo once something was done
-  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
+  await el(page, (b, label) => fbSeed(b, label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
   await el(page, (b) => b._lensGo('sandbox'));
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });

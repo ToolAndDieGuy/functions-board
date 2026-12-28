@@ -1,6 +1,7 @@
 // The sandbox: saved checks: what one may hold, and one replayed.
 import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
 import { P, T } from '../i18n.js';
+import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, ruleParts, runRule, RULE_KINDS, sbxGoing } from './rules.js';
 import { attrStr } from './values.js';
@@ -46,19 +47,12 @@ const EXP_PARTS = { state: ['id', 'state'], attr: ['id', 'attr', 'state'], ran: 
 const only = (x, tag, parts) => Object.keys(x).every((k) => k === tag || parts.includes(k));
 export const stepKnown = (x) => !!x && typeof x === 'object' && CHECK_OPS.has(x.op) && only(x, 'op', STEP_PARTS[x.op]);
 export const expKnown = (x) => !!x && typeof x === 'object' && CHECK_EXP.has(x.k) && only(x, 'k', isRule(x) ? ruleParts(x) : EXP_PARTS[x.k]);
-// what a check may hold, and no more (it's kept in the layout, shared and synced)
-// (0.36.4, D23) the limits a check is held to; one over them is cut, and the cut is kept (cut: what), so it's never
-// replayed as though it were whole
-export const CHECK_MAX = { start: 300, steps: 100, answers: 50, expect: 100, items: 300 };
-export function checkOver(c) {
-  if (!c || typeof c !== 'object') return [];
-  const n = (v) => (Array.isArray(v) ? v.length : 0);
-  return Object.keys(CHECK_MAX).filter((k) => (k === 'start' ? Object.keys(c.start && typeof c.start === 'object' ? c.start : {}).length : n(c[k])) > CHECK_MAX[k]);
-}
+// what a check may hold, and no more (lib/limits.js). (0.36.4, D23) One over that is cut, and the cut is kept (cut: what), so it's
+// never replayed as though it were whole
 // o.stored: one that was stored, or comes from elsewhere (an import): held to the parts this board knows, as above
 export function cleanCheck(c, o = {}) {
   if (!c || typeof c !== 'object' || !SAFE_ID.test(String(c.id))) return null;
-  const cut = new Set([...checkOver(c), ...(Array.isArray(c.cut) ? c.cut.filter((k) => k in CHECK_MAX || k === 'value' || k === 'unknown') : [])]);
+  const cut = new Set([...checkOver(c).map((x) => x.what), ...(Array.isArray(c.cut) ? c.cut.filter((k) => k in CHECK_MAX || k === 'value' || k === 'unknown') : [])]);
   // (0.37.2, N13) a value the check acts on or expects (a state, a payload, a topic, an answer) that is too long is
   // cut and the cut kept ('value'): the scenario is no longer the one recorded, so it can't pass. A name is only a name
   const str = (v, n) => String(v == null ? '' : v).slice(0, n), id = (v) => (typeof v === 'string' && v.length < 300 ? v : null);
@@ -68,10 +62,10 @@ export function cleanCheck(c, o = {}) {
   const unknown = () => { cut.add('unknown'); return null; };
   const plain = (v) => { try { const j = JSON.stringify(v == null ? {} : v); if (j.length <= 4000) return JSON.parse(j); } catch (e) { /* cut below */ } cut.add('value'); return {}; };
   const start = {};
-  Object.entries(c.start && typeof c.start === 'object' ? c.start : {}).slice(0, 300).forEach(([k, v]) => {
+  Object.entries(c.start && typeof c.start === 'object' ? c.start : {}).slice(0, CHECK_MAX.start).forEach(([k, v]) => {
     if (EXACT_RE.test(k) && v && typeof v === 'object') start[k] = { state: sem(v.state, 255), attributes: plain(v.attributes) };
   });
-  const steps = (Array.isArray(c.steps) ? c.steps : []).slice(0, 100).map((x) => {
+  const steps = (Array.isArray(c.steps) ? c.steps : []).slice(0, CHECK_MAX.steps).map((x) => {
     if (!x || !CHECK_OPS.has(x.op) || (o.stored && !stepKnown(x))) return unknown();
     if (x.op === 'set') return (id(x.id) || unknown()) && Object.assign({ op: 'set', id: x.id, state: x.state == null ? null : sem(x.state, 255) }, x.attrs && typeof x.attrs === 'object' && (Object.keys(x.attrs).length || x.whole === true) ? { attrs: plain(x.attrs) } : {}, x.whole === true ? { whole: true } : {});
     if (x.op === 'press') return { op: 'press', key: sem(x.key, 1000) };
@@ -90,11 +84,35 @@ export function cleanCheck(c, o = {}) {
     if (x.op === 'advance') return { op: 'advance', ms: Math.max(0, Math.min(CHECK_WAIT_MAX, Math.round(+x.ms || 0))) };
     return { op: 'next' };
   }).filter(Boolean);
-  const answers = (Array.isArray(c.answers) ? c.answers : []).slice(0, 50).filter((a) => a && typeof a === 'object').map((a) => ({ key: sem(a.key, 300), text: sem(a.text, 500), value: typeof a.value === 'boolean' || typeof a.value === 'number' ? a.value : sem(a.value, 500) }));
-  const expect = (Array.isArray(c.expect) ? c.expect : []).slice(0, 100).filter((x) => (x && CHECK_EXP.has(x.k) && (!o.stored || expKnown(x)) && id(x.id) && (!isRule(x) || cleanRule(x)) && (x.k !== 'attr' || (typeof x.attr === 'string' && x.attr && x.attr.length <= 100))) || unknown() !== null).map((x) => (x.k === 'state' ? { k: 'state', id: x.id, state: sem(x.state, 255) } : x.k === 'attr' ? { k: 'attr', id: x.id, attr: x.attr, state: attrStr(sem(x.state, 255)) } : isRule(x) ? cleanRule(x) : { k: x.k, id: x.id }));
-  const items = (Array.isArray(c.items) ? c.items : []).filter((k) => typeof k === 'string' && /^(automation|script)\.[a-z0-9_]+$/.test(k)).slice(0, 300);
+  const answers = (Array.isArray(c.answers) ? c.answers : []).slice(0, CHECK_MAX.answers).filter((a) => a && typeof a === 'object').map((a) => ({ key: sem(a.key, 300), text: sem(a.text, 500), value: typeof a.value === 'boolean' || typeof a.value === 'number' ? a.value : sem(a.value, 500) }));
+  const expect = (Array.isArray(c.expect) ? c.expect : []).slice(0, CHECK_MAX.expect).filter((x) => (x && CHECK_EXP.has(x.k) && (!o.stored || expKnown(x)) && id(x.id) && (!isRule(x) || cleanRule(x)) && (x.k !== 'attr' || (typeof x.attr === 'string' && x.attr && x.attr.length <= 100))) || unknown() !== null).map((x) => (x.k === 'state' ? { k: 'state', id: x.id, state: sem(x.state, 255) } : x.k === 'attr' ? { k: 'attr', id: x.id, attr: x.attr, state: attrStr(sem(x.state, 255)) } : isRule(x) ? cleanRule(x) : { k: x.k, id: x.id }));
+  const items = (Array.isArray(c.items) ? c.items : []).filter((k) => typeof k === 'string' && /^(automation|script)\.[a-z0-9_]+$/.test(k)).slice(0, CHECK_MAX.items);
   if (!steps.length || !expect.length) return null;
   return Object.assign({ id: String(c.id), name: str(c.name, 160) || 'Check', at: Number.isFinite(+c.at) ? Math.round(+c.at) : Date.now(), start, items, steps, answers, expect }, cut.size ? { cut: [...cut].sort() } : {});
+}
+// the entities whose states an expectation goes by (a run or a message has none)
+export const expEnts = (x) => (isRule(x) ? ruleEnts(x) : x && (x.k === 'state' || x.k === 'attr') ? [x.id] : []);
+// (0.39.0b9) What a check starts from, by one rule for every way one is made (a new one, one recorded again, what Explore or Try
+// variations found): what its first recording had, never swapped for what the home is now; what this run started from; what is
+// needed to say anything of it (what the run read, what its expectations and the function's rules name); and, while there is room,
+// the rest of the function's pieces. (A rule's entity was left out, so every such check asked to be recorded again, for ever; and
+// one recorded again lost a state it had, of a piece no longer on the board.)
+// states: the home's as the run started; had, rec: { id: { state, attributes } }; need, more: ids
+// → { start, unknown: the ones needed that nothing knows }
+export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } = {}) {
+  const start = {}, unknown = [];
+  const keep = (k, v) => {
+    if (!EXACT_RE.test(k) || start[k] || !v) return;
+    const attributes = {};
+    // (big attributes left out)
+    Object.entries(v.attributes || {}).forEach(([n, x]) => { try { if (JSON.stringify(x).length <= 400) attributes[n] = x; } catch (e) { /* not kept */ } });
+    start[k] = { state: String(v.state), attributes };
+  };
+  Object.entries(had).forEach(([k, v]) => keep(k, v));
+  Object.entries(rec).forEach(([k, v]) => { if (need.includes(k)) keep(k, v); });
+  [...new Set(need)].forEach((k) => { if (states[k]) keep(k, states[k]); else if (EXACT_RE.test(k) && !start[k]) unknown.push(k); });
+  Object.entries(rec).concat(more.map((k) => [k, states[k]])).forEach(([k, v]) => { if (Object.keys(start).length < CHECK_MAX.start) keep(k, v); });
+  return { start, unknown };
 }
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }

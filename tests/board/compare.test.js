@@ -20,7 +20,7 @@ async function ready(browser, fake, checks, opts, own) {
   await addPiece(page, fake, K, own || cfg('05:30:00'), [lid]);
   await el(page, (b) => { b._hass.config.time_zone = 'America/New_York'; b._store.changed('cfg:'); return b._reload(); });
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, c); b._save(); }, checks);
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, c); b._save(); }, checks);
   await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
   await fbq(page, '.drawer input[type="time"]').first().waitFor();
   return { page, lid };
@@ -153,7 +153,7 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   // recorded all along, but unavailable for an hour with the light on: the rule breaks for sure with the change, and whether
   // it did before isn't known. Both are said
   fake.history = (from, to, ids) => ({ ...all(from, to, ids), [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }, { s: 'on', a: {}, lu: day(5.2) }, { s: 'off', a: {}, lu: day(5.3) }, { s: 'unavailable', a: {}, lu: day(6) }, { s: 'off', a: {}, lu: day(7) }] });
-  await el(page, (b, c) => { b._setChecks(b._data.ui.current, c); b._cmpChanged(); }, [checkOf('trip', 'Short trip', true, [RULE])]);
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, c); b._cmpChanged(); }, [checkOf('trip', 'Short trip', true, [RULE])]);
   await fbq(page, '.cmpsrc [data-act="cmp-days"][data-v="1"]').click(); await until(async () => /Can.t tell/.test((await say(page, '.cmpv')).join()) || null, 8000).catch(() => null); await over(page);
   const part = { v: (await say(page, '.cmpv'))[0], u: (await say(page, '.cmpunk'))[0], row: (await say(page, '.cmpr'))[0] };
   check('0.39.0 unavailable for an hour: from when until when, and what is known all the same is said', /with your change, Bed Light is on while Away is on, from .*05:12/.test(part.v) && /from .*06:00 to .*07:00/.test(part.u) && /As saved: not known With your change: broken from .*05:12/.test(part.row), part);
@@ -235,7 +235,7 @@ test('0.39.0 Compare: the other functions a change reaches, what their checks sa
   // (the morning's own automations read its helpers: its check has them as they are, as one saved from its sandbox does)
   const theirs = await el(page, (b, m) => Object.fromEntries(b._ents.filter((e) => (e.labels || []).includes(m) && !/^(automation|script)\./.test(e.entity_id) && b._hass.states[e.entity_id]).map((e) => [e.entity_id, { state: b._hass.states[e.entity_id].state, attributes: b._hass.states[e.entity_id].attributes }])), morning);
   const dark = Object.assign({ id: 'dark', name: 'Dark until a quarter past five', items: [K], steps: [{ op: 'advance', ms: 25 * 6e4 }], expect: [{ k: 'state', id: LIGHT, state: 'off' }] }, base, { start: Object.assign({}, theirs, base.start) });
-  await el(page, (b, [l, m, own, theirs]) => { b._setChecks(l, own); b._setChecks(m, theirs); b._save(); }, [lid, morning, [checkOf('quiet', 'Quiet morning', false)], [dark]]);
+  await el(page, async (b, [l, m, own, theirs]) => { await fbSeed(b, l, own); await fbSeed(b, m, theirs); b._save(); }, [lid, morning, [checkOf('quiet', 'Quiet morning', false)], [dark]]);
   await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
   await fbq(page, '.drawer input[type="time"]').first().waitFor();
   await time(page, '05:00');
@@ -255,7 +255,7 @@ test('0.39.0 Compare: the other functions a change reaches, what their checks sa
   check('0.39.0b4 ... the function\'s own answer is its own still, and none of it wrote anything', /Still passes/.test(own[0] || '') && wrote(fake, mark).length === 0, { own, w: wrote(fake, mark) });
   // a check of the third function that doesn't run the dawn light: it comes out the same whatever is changed, and that is said
   const wake = Object.assign({ id: 'wake', name: 'Light on, coffee on', items: [W], steps: [{ op: 'set', id: LIGHT, state: 'on' }, { op: 'advance', ms: 1000 }], expect: [{ k: 'state', id: COFFEE, state: 'on' }] }, base);
-  await el(page, (b, [f, cs]) => { b._setChecks(f, cs); b._save(); }, [furnace, [wake]]);
+  await el(page, async (b, [f, cs]) => { await fbSeed(b, f, cs); b._save(); }, [furnace, [wake]]);
   await time(page, '05:10');
   await until(async () => ((await phase(page)) === 'run' ? true : null), 3000).catch(() => null);
   await over(page);

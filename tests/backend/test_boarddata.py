@@ -3,6 +3,8 @@ read as, how much there can be, and the way back. And how checks came out, kept 
 
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -318,3 +320,46 @@ async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistan
     hass_storage["functions_board.checks"]["data"]["results"][label]["ghost"] = {"of": "x", "how": "ok", "at": 1}
     await again.async_load()
     assert list(again.results[label]) == ["b"] and again.said(label, None)["b"]["current"] is True
+
+
+# ---------- the pretend integration of the board's own tests answers alike (tests/lib/boarddata.js)
+
+SHARED = Path(__file__).parents[1] / "shared" / "boarddata.json"
+
+
+def _filled(v: Any, board: Any) -> Any:
+    """A case's part with its marks worked out on what is there now."""
+    if isinstance(v, dict):
+        if "$mark" in v:
+            return board.checks.marks(v["$mark"][0]).get(v["$mark"][1])
+        if "$layout" in v:
+            return layout_mark(board.data["layouts"][v["$layout"]])
+        return mark(v["$of"]) if "$of" in v else {k: _filled(x, board) for k, x in v.items()}
+    return [_filled(x, board) for x in v] if isinstance(v, list) else v
+
+
+def _told(answer: dict[str, Any]) -> dict[str, Any]:
+    """An answer without the words of what is wrong with a part: which part is enough."""
+    return {**answer, **({"bad": [{"op": b["op"]} for b in answer["bad"]]} if "bad" in answer else {})}
+
+
+@pytest.mark.parametrize("n", range(len(json.loads(SHARED.read_text()))))
+async def test_shared_cases(hass: HomeAssistant, board: Any, n: int) -> None:
+    """Recorded with FB_RECORD=1; the page's tests play the same on their pretend integration."""
+    cases = json.loads(SHARED.read_text())
+    case = cases[n]
+    start = case["start"]
+    board.data = {"functions": start.get("functions", []), "layouts": start.get("layouts", {})}
+    board.fn_rev = start.get("fn_rev", 0)
+    board.checks.by_label = start.get("checks", {})
+    answers: list[dict[str, Any]] = []
+    for step in case["steps"]:
+        parts = answers[step["undo"]]["undo"] if "undo" in step else _filled(step["parts"], board)
+        answers.append(change(hass, board, parts, dry=step.get("dry", False), force=step.get("force", False)))
+        got = json.loads(json.dumps(_told(answers[-1])))
+        if os.environ.get("FB_RECORD"):
+            step["answer"] = got
+        else:
+            assert got == step["answer"], (case["name"], step)
+    if os.environ.get("FB_RECORD"):
+        SHARED.write_text(json.dumps(cases, indent=1, ensure_ascii=False) + "\n")

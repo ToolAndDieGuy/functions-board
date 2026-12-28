@@ -1,0 +1,9950 @@
+[
+ {
+  "name": "a check made, changed, taken out, and each taken back",
+  "start": {},
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": null,
+      "to": {
+       "id": "a",
+       "name": "a",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     },
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": null,
+      "to": {
+       "id": "b",
+       "name": "b",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     },
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "c",
+      "on": null,
+      "to": {
+       "id": "c",
+       "name": "c",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "c",
+       "on": "0475fd7715277d9d",
+       "to": null
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "b",
+       "on": "ed2048b5505f7685",
+       "to": null
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": "31af9d7aa0075785",
+       "to": null
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "ed2048b5505f7685",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 1
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": {
+       "$mark": [
+        "garage",
+        "b"
+       ]
+      },
+      "to": {
+       "id": "b",
+       "name": "Other",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "b",
+       "on": "f7bffe5a5ce90157",
+       "to": {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "Other",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "f7bffe5a5ce90157",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 2
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": {
+       "$mark": [
+        "garage",
+        "a"
+       ]
+      },
+      "to": null
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": null,
+       "to": {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "at": 0
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "b",
+        "name": "Other",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "b": "f7bffe5a5ce90157",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 3
+     }
+    }
+   },
+   {
+    "undo": 2,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": "31af9d7aa0075785",
+       "to": null
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "Other",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "f7bffe5a5ce90157",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 4
+     }
+    }
+   },
+   {
+    "undo": 3,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": null,
+       "to": {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "at": 0
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "b",
+        "name": "Other",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "b": "f7bffe5a5ce90157",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 5
+     }
+    }
+   },
+   {
+    "undo": 4,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": "31af9d7aa0075785",
+       "to": null
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "Other",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "f7bffe5a5ce90157",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 6
+     }
+    }
+   },
+   {
+    "undo": 1,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "b",
+       "on": "ed2048b5505f7685",
+       "to": {
+        "id": "b",
+        "name": "Other",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "ed2048b5505f7685",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 7
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": "0000000000000000",
+      "to": {
+       "id": "b",
+       "name": "Mine",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     },
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "d",
+      "on": null,
+      "to": {
+       "id": "d",
+       "name": "d",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "garage",
+       "id": "b",
+       "now": {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "mark": "ed2048b5505f7685"
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": "0000000000000000",
+      "to": {
+       "id": "b",
+       "name": "Mine",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "force": true,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "b",
+       "on": "b53a196807bac400",
+       "to": {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "Mine",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "b53a196807bac400",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 8
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": null,
+      "to": {
+       "id": "b",
+       "name": "b",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "garage",
+       "id": "b",
+       "now": {
+        "id": "b",
+        "name": "Mine",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "mark": "b53a196807bac400"
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "zz",
+      "on": "00",
+      "to": {
+       "id": "zz",
+       "name": "zz",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "garage",
+       "id": "zz",
+       "now": null,
+       "mark": null
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "d",
+      "on": null,
+      "to": {
+       "id": "d",
+       "name": "d",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      },
+      "at": 1
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "d",
+       "on": "3103f6709723e7fd",
+       "to": null
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "d",
+        "name": "d",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "Mine",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "d": "3103f6709723e7fd",
+       "b": "b53a196807bac400",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 9
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "e",
+      "on": null,
+      "to": {
+       "id": "e",
+       "name": "e",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "dry": true,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "e",
+       "on": "3c2c49846ababd7b",
+       "to": null
+      }
+     ],
+     "dry": true
+    }
+   }
+  ]
+ },
+ {
+  "name": "a check moved as it is stored",
+  "start": {
+   "checks": {
+    "filter": [
+     {
+      "id": "k",
+      "name": "k",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "future",
+        "id": "x.y",
+        "extra": 42
+       }
+      ],
+      "mood": "new"
+     },
+     {
+      "id": "z",
+      "name": "z",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     }
+    ],
+    "garage": [
+     {
+      "id": "k",
+      "name": "Here",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "move",
+      "label": "filter",
+      "id": "k",
+      "on": {
+       "$mark": [
+        "filter",
+        "k"
+       ]
+      },
+      "into": "garage"
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "garage",
+       "id": "k",
+       "now": {
+        "id": "k",
+        "name": "Here",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "mark": "ecffe8b8a1adf29b"
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "move",
+      "label": "filter",
+      "id": "k",
+      "on": {
+       "$mark": [
+        "filter",
+        "k"
+       ]
+      },
+      "into": "garage",
+      "as": "k-2",
+      "name": "k (Filter)"
+     },
+     {
+      "op": "move",
+      "label": "filter",
+      "id": "z",
+      "on": {
+       "$mark": [
+        "filter",
+        "z"
+       ]
+      },
+      "into": "garage"
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "move",
+       "label": "garage",
+       "id": "z",
+       "on": "afa7a49fd9b3ffd0",
+       "into": "filter",
+       "as": "z",
+       "at": 0
+      },
+      {
+       "op": "move",
+       "label": "garage",
+       "id": "k-2",
+       "on": "1a8cb573815fcdf7",
+       "into": "filter",
+       "as": "k",
+       "at": 0,
+       "name": "k"
+      }
+     ],
+     "checks": {
+      "filter": [],
+      "garage": [
+       {
+        "id": "k",
+        "name": "Here",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "k-2",
+        "name": "k (Filter)",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "future",
+          "id": "x.y",
+          "extra": 42
+         }
+        ],
+        "mood": "new"
+       },
+       {
+        "id": "z",
+        "name": "z",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "filter": {},
+      "garage": {
+       "k": "ecffe8b8a1adf29b",
+       "k-2": "1a8cb573815fcdf7",
+       "z": "afa7a49fd9b3ffd0"
+      }
+     },
+     "check_revs": {
+      "filter": 1,
+      "garage": 1
+     }
+    }
+   },
+   {
+    "undo": 1,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "move",
+       "label": "filter",
+       "id": "k",
+       "on": "d1d64e9aa1ba84ff",
+       "into": "garage",
+       "as": "k-2",
+       "at": 1,
+       "name": "k (Filter)"
+      },
+      {
+       "op": "move",
+       "label": "filter",
+       "id": "z",
+       "on": "afa7a49fd9b3ffd0",
+       "into": "garage",
+       "as": "z",
+       "at": 2
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "k",
+        "name": "Here",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ],
+      "filter": [
+       {
+        "id": "k",
+        "name": "k",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "future",
+          "id": "x.y",
+          "extra": 42
+         }
+        ],
+        "mood": "new"
+       },
+       {
+        "id": "z",
+        "name": "z",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "k": "ecffe8b8a1adf29b"
+      },
+      "filter": {
+       "k": "d1d64e9aa1ba84ff",
+       "z": "afa7a49fd9b3ffd0"
+      }
+     },
+     "check_revs": {
+      "garage": 2,
+      "filter": 2
+     }
+    }
+   },
+   {
+    "undo": 2,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "move",
+       "label": "garage",
+       "id": "z",
+       "on": "afa7a49fd9b3ffd0",
+       "into": "filter",
+       "as": "z",
+       "at": 0
+      },
+      {
+       "op": "move",
+       "label": "garage",
+       "id": "k-2",
+       "on": "1a8cb573815fcdf7",
+       "into": "filter",
+       "as": "k",
+       "at": 0,
+       "name": "k"
+      }
+     ],
+     "checks": {
+      "filter": [],
+      "garage": [
+       {
+        "id": "k",
+        "name": "Here",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "k-2",
+        "name": "k (Filter)",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "future",
+          "id": "x.y",
+          "extra": 42
+         }
+        ],
+        "mood": "new"
+       },
+       {
+        "id": "z",
+        "name": "z",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "filter": {},
+      "garage": {
+       "k": "ecffe8b8a1adf29b",
+       "k-2": "1a8cb573815fcdf7",
+       "z": "afa7a49fd9b3ffd0"
+      }
+     },
+     "check_revs": {
+      "filter": 3,
+      "garage": 3
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "move",
+      "label": "filter",
+      "id": "gone",
+      "on": "x",
+      "into": "garage"
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "filter",
+       "id": "gone",
+       "now": null,
+       "mark": null
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "as many as there can be",
+  "start": {
+   "checks": {
+    "garage": [
+     {
+      "id": "c0",
+      "name": "c0",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c1",
+      "name": "c1",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "name": "c2",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c3",
+      "name": "c3",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "name": "c4",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c5",
+      "name": "c5",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c6",
+      "name": "c6",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c7",
+      "name": "c7",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c8",
+      "name": "c8",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c9",
+      "name": "c9",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c10",
+      "name": "c10",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c11",
+      "name": "c11",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c12",
+      "name": "c12",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c13",
+      "name": "c13",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c14",
+      "name": "c14",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c15",
+      "name": "c15",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c16",
+      "name": "c16",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c17",
+      "name": "c17",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c18",
+      "name": "c18",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c19",
+      "name": "c19",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c20",
+      "name": "c20",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c21",
+      "name": "c21",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c22",
+      "name": "c22",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c23",
+      "name": "c23",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c24",
+      "name": "c24",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c25",
+      "name": "c25",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c26",
+      "name": "c26",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c27",
+      "name": "c27",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c28",
+      "name": "c28",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c29",
+      "name": "c29",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c30",
+      "name": "c30",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c31",
+      "name": "c31",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c32",
+      "name": "c32",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c33",
+      "name": "c33",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c34",
+      "name": "c34",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c35",
+      "name": "c35",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c36",
+      "name": "c36",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c37",
+      "name": "c37",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c38",
+      "name": "c38",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c39",
+      "name": "c39",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c40",
+      "name": "c40",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c41",
+      "name": "c41",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c42",
+      "name": "c42",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c43",
+      "name": "c43",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c44",
+      "name": "c44",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c45",
+      "name": "c45",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c46",
+      "name": "c46",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c47",
+      "name": "c47",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "c48",
+      "name": "c48",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "c49",
+      "on": null,
+      "to": {
+       "id": "c49",
+       "name": "c49",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "c49",
+       "on": "d375541042babf3c",
+       "to": null
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "c0",
+        "name": "c0",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c1",
+        "name": "c1",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c2",
+        "name": "c2",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c3",
+        "name": "c3",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c4",
+        "name": "c4",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c5",
+        "name": "c5",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c6",
+        "name": "c6",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c7",
+        "name": "c7",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c8",
+        "name": "c8",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c9",
+        "name": "c9",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c10",
+        "name": "c10",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c11",
+        "name": "c11",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c12",
+        "name": "c12",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c13",
+        "name": "c13",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c14",
+        "name": "c14",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c15",
+        "name": "c15",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c16",
+        "name": "c16",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c17",
+        "name": "c17",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c18",
+        "name": "c18",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c19",
+        "name": "c19",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c20",
+        "name": "c20",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c21",
+        "name": "c21",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c22",
+        "name": "c22",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c23",
+        "name": "c23",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c24",
+        "name": "c24",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c25",
+        "name": "c25",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c26",
+        "name": "c26",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c27",
+        "name": "c27",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c28",
+        "name": "c28",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c29",
+        "name": "c29",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c30",
+        "name": "c30",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c31",
+        "name": "c31",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c32",
+        "name": "c32",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c33",
+        "name": "c33",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c34",
+        "name": "c34",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c35",
+        "name": "c35",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c36",
+        "name": "c36",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c37",
+        "name": "c37",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c38",
+        "name": "c38",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c39",
+        "name": "c39",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c40",
+        "name": "c40",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c41",
+        "name": "c41",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c42",
+        "name": "c42",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c43",
+        "name": "c43",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c44",
+        "name": "c44",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c45",
+        "name": "c45",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c46",
+        "name": "c46",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c47",
+        "name": "c47",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c48",
+        "name": "c48",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c49",
+        "name": "c49",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "c0": "7c7c54f546dff1bc",
+       "c1": "6a7c7309919ee8a4",
+       "c2": "7519c0d06c5d4203",
+       "c3": "f9cb396c9204eac5",
+       "c4": "681d5f1e5ad6d9ab",
+       "c5": "dafc0c378158766e",
+       "c6": "870b113ae97def07",
+       "c7": "d0cc09fe8f9eb4af",
+       "c8": "bb5f774d4a49a39f",
+       "c9": "f6d79b738de564c5",
+       "c10": "04ec5dc6d725f25c",
+       "c11": "f5eac68fab94fbbe",
+       "c12": "f133918aa14cb2cd",
+       "c13": "210d7070b70b5f75",
+       "c14": "ed81e878d583c883",
+       "c15": "10cd086e54c4641f",
+       "c16": "53423151189e8543",
+       "c17": "9c70806aa27c7e7a",
+       "c18": "2de864d788cbd077",
+       "c19": "87d52819c40a0d0e",
+       "c20": "0b8fcd7d2f81e359",
+       "c21": "f96ea0c62baf30ca",
+       "c22": "f2a74baff5040e1f",
+       "c23": "2c40bf57deb3c691",
+       "c24": "f73a1ad234e56fa7",
+       "c25": "c5ba449ddd1fcca4",
+       "c26": "31d9c2ca8160438c",
+       "c27": "1f6f15f0d2930119",
+       "c28": "b655bcf43faf6a40",
+       "c29": "37556b7e7c7bd8ca",
+       "c30": "182f3d4dc67b46ce",
+       "c31": "8602fa17645434db",
+       "c32": "506bd0612f27ab4a",
+       "c33": "a7d6bbd1aca78aac",
+       "c34": "fb47bd4eb110080b",
+       "c35": "9cf715cb13a398b3",
+       "c36": "5f5c6184e9dca1aa",
+       "c37": "7afa188feef51700",
+       "c38": "d6522ca0fab70b04",
+       "c39": "8f8fe83b15a5d4f6",
+       "c40": "e069ee84960475f8",
+       "c41": "849f027138a024c7",
+       "c42": "ccad18db641a4730",
+       "c43": "4ff565eac6c44eb8",
+       "c44": "cf20c1cfd7204aec",
+       "c45": "b6b4f242ba68fb74",
+       "c46": "005cadf80ec16a65",
+       "c47": "04a1c7a396415700",
+       "c48": "eb02be75708ed4d4",
+       "c49": "d375541042babf3c"
+      }
+     },
+     "check_revs": {
+      "garage": 1
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "c50",
+      "on": null,
+      "to": {
+       "id": "c50",
+       "name": "c50",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "over": [
+      {
+       "what": "checks",
+       "label": "garage",
+       "n": 51,
+       "most": 50
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "fn-rules",
+      "on": null,
+      "to": {
+       "id": "fn-rules",
+       "name": "Rules",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 1
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 2
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 3
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "fn-rules",
+       "on": "fa94b328fb6aa4a6",
+       "to": null
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "fn-rules",
+        "name": "Rules",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "atmost",
+          "id": "light.a",
+          "is": "on",
+          "secs": 1
+         },
+         {
+          "k": "atmost",
+          "id": "light.a",
+          "is": "on",
+          "secs": 2
+         },
+         {
+          "k": "atmost",
+          "id": "light.a",
+          "is": "on",
+          "secs": 3
+         }
+        ]
+       },
+       {
+        "id": "c0",
+        "name": "c0",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c1",
+        "name": "c1",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c2",
+        "name": "c2",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c3",
+        "name": "c3",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c4",
+        "name": "c4",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c5",
+        "name": "c5",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c6",
+        "name": "c6",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c7",
+        "name": "c7",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c8",
+        "name": "c8",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c9",
+        "name": "c9",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c10",
+        "name": "c10",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c11",
+        "name": "c11",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c12",
+        "name": "c12",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c13",
+        "name": "c13",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c14",
+        "name": "c14",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c15",
+        "name": "c15",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c16",
+        "name": "c16",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c17",
+        "name": "c17",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c18",
+        "name": "c18",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c19",
+        "name": "c19",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c20",
+        "name": "c20",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c21",
+        "name": "c21",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c22",
+        "name": "c22",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c23",
+        "name": "c23",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c24",
+        "name": "c24",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c25",
+        "name": "c25",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c26",
+        "name": "c26",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c27",
+        "name": "c27",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c28",
+        "name": "c28",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c29",
+        "name": "c29",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c30",
+        "name": "c30",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c31",
+        "name": "c31",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c32",
+        "name": "c32",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c33",
+        "name": "c33",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c34",
+        "name": "c34",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c35",
+        "name": "c35",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c36",
+        "name": "c36",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c37",
+        "name": "c37",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c38",
+        "name": "c38",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c39",
+        "name": "c39",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c40",
+        "name": "c40",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c41",
+        "name": "c41",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c42",
+        "name": "c42",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c43",
+        "name": "c43",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c44",
+        "name": "c44",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c45",
+        "name": "c45",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c46",
+        "name": "c46",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c47",
+        "name": "c47",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c48",
+        "name": "c48",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c49",
+        "name": "c49",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "fn-rules": "fa94b328fb6aa4a6",
+       "c0": "7c7c54f546dff1bc",
+       "c1": "6a7c7309919ee8a4",
+       "c2": "7519c0d06c5d4203",
+       "c3": "f9cb396c9204eac5",
+       "c4": "681d5f1e5ad6d9ab",
+       "c5": "dafc0c378158766e",
+       "c6": "870b113ae97def07",
+       "c7": "d0cc09fe8f9eb4af",
+       "c8": "bb5f774d4a49a39f",
+       "c9": "f6d79b738de564c5",
+       "c10": "04ec5dc6d725f25c",
+       "c11": "f5eac68fab94fbbe",
+       "c12": "f133918aa14cb2cd",
+       "c13": "210d7070b70b5f75",
+       "c14": "ed81e878d583c883",
+       "c15": "10cd086e54c4641f",
+       "c16": "53423151189e8543",
+       "c17": "9c70806aa27c7e7a",
+       "c18": "2de864d788cbd077",
+       "c19": "87d52819c40a0d0e",
+       "c20": "0b8fcd7d2f81e359",
+       "c21": "f96ea0c62baf30ca",
+       "c22": "f2a74baff5040e1f",
+       "c23": "2c40bf57deb3c691",
+       "c24": "f73a1ad234e56fa7",
+       "c25": "c5ba449ddd1fcca4",
+       "c26": "31d9c2ca8160438c",
+       "c27": "1f6f15f0d2930119",
+       "c28": "b655bcf43faf6a40",
+       "c29": "37556b7e7c7bd8ca",
+       "c30": "182f3d4dc67b46ce",
+       "c31": "8602fa17645434db",
+       "c32": "506bd0612f27ab4a",
+       "c33": "a7d6bbd1aca78aac",
+       "c34": "fb47bd4eb110080b",
+       "c35": "9cf715cb13a398b3",
+       "c36": "5f5c6184e9dca1aa",
+       "c37": "7afa188feef51700",
+       "c38": "d6522ca0fab70b04",
+       "c39": "8f8fe83b15a5d4f6",
+       "c40": "e069ee84960475f8",
+       "c41": "849f027138a024c7",
+       "c42": "ccad18db641a4730",
+       "c43": "4ff565eac6c44eb8",
+       "c44": "cf20c1cfd7204aec",
+       "c45": "b6b4f242ba68fb74",
+       "c46": "005cadf80ec16a65",
+       "c47": "04a1c7a396415700",
+       "c48": "eb02be75708ed4d4",
+       "c49": "d375541042babf3c"
+      }
+     },
+     "check_revs": {
+      "garage": 2
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "fn-rules",
+      "on": {
+       "$mark": [
+        "garage",
+        "fn-rules"
+       ]
+      },
+      "to": {
+       "id": "fn-rules",
+       "name": "Rules",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 1
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 2
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 3
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 4
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 5
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 6
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 7
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 8
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 9
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 10
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 11
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 12
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 13
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 14
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 15
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 16
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 17
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 18
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 19
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 20
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 21
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 22
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 23
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 24
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 25
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 26
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 27
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 28
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 29
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 30
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 31
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 32
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 33
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 34
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 35
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 36
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 37
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 38
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 39
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 40
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 41
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 42
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 43
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 44
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 45
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 46
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 47
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 48
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 49
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 50
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 51
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 52
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 53
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 54
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 55
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 56
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 57
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 58
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 59
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 60
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 61
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 62
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 63
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 64
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 65
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 66
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 67
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 68
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 69
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 70
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 71
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 72
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 73
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 74
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 75
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 76
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 77
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 78
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 79
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 80
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 81
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 82
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 83
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 84
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 85
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 86
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 87
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 88
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 89
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 90
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 91
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 92
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 93
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 94
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 95
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 96
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 97
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 98
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 99
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 100
+        },
+        {
+         "k": "atmost",
+         "id": "light.a",
+         "is": "on",
+         "secs": 101
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "over": [
+      {
+       "what": "rules",
+       "label": "garage",
+       "id": "fn-rules",
+       "n": 101,
+       "most": 100
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "c3",
+      "on": {
+       "$mark": [
+        "garage",
+        "c3"
+       ]
+      },
+      "to": null
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "c3",
+       "on": null,
+       "to": {
+        "id": "c3",
+        "name": "c3",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "at": 4
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "fn-rules",
+        "name": "Rules",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "atmost",
+          "id": "light.a",
+          "is": "on",
+          "secs": 1
+         },
+         {
+          "k": "atmost",
+          "id": "light.a",
+          "is": "on",
+          "secs": 2
+         },
+         {
+          "k": "atmost",
+          "id": "light.a",
+          "is": "on",
+          "secs": 3
+         }
+        ]
+       },
+       {
+        "id": "c0",
+        "name": "c0",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c1",
+        "name": "c1",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c2",
+        "name": "c2",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c4",
+        "name": "c4",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c5",
+        "name": "c5",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c6",
+        "name": "c6",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c7",
+        "name": "c7",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c8",
+        "name": "c8",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c9",
+        "name": "c9",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c10",
+        "name": "c10",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c11",
+        "name": "c11",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c12",
+        "name": "c12",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c13",
+        "name": "c13",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c14",
+        "name": "c14",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c15",
+        "name": "c15",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c16",
+        "name": "c16",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c17",
+        "name": "c17",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c18",
+        "name": "c18",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c19",
+        "name": "c19",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c20",
+        "name": "c20",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c21",
+        "name": "c21",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c22",
+        "name": "c22",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c23",
+        "name": "c23",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c24",
+        "name": "c24",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c25",
+        "name": "c25",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c26",
+        "name": "c26",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c27",
+        "name": "c27",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c28",
+        "name": "c28",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c29",
+        "name": "c29",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c30",
+        "name": "c30",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c31",
+        "name": "c31",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c32",
+        "name": "c32",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c33",
+        "name": "c33",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c34",
+        "name": "c34",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c35",
+        "name": "c35",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c36",
+        "name": "c36",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c37",
+        "name": "c37",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c38",
+        "name": "c38",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c39",
+        "name": "c39",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c40",
+        "name": "c40",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c41",
+        "name": "c41",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c42",
+        "name": "c42",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c43",
+        "name": "c43",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c44",
+        "name": "c44",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c45",
+        "name": "c45",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c46",
+        "name": "c46",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c47",
+        "name": "c47",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c48",
+        "name": "c48",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c49",
+        "name": "c49",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "fn-rules": "fa94b328fb6aa4a6",
+       "c0": "7c7c54f546dff1bc",
+       "c1": "6a7c7309919ee8a4",
+       "c2": "7519c0d06c5d4203",
+       "c4": "681d5f1e5ad6d9ab",
+       "c5": "dafc0c378158766e",
+       "c6": "870b113ae97def07",
+       "c7": "d0cc09fe8f9eb4af",
+       "c8": "bb5f774d4a49a39f",
+       "c9": "f6d79b738de564c5",
+       "c10": "04ec5dc6d725f25c",
+       "c11": "f5eac68fab94fbbe",
+       "c12": "f133918aa14cb2cd",
+       "c13": "210d7070b70b5f75",
+       "c14": "ed81e878d583c883",
+       "c15": "10cd086e54c4641f",
+       "c16": "53423151189e8543",
+       "c17": "9c70806aa27c7e7a",
+       "c18": "2de864d788cbd077",
+       "c19": "87d52819c40a0d0e",
+       "c20": "0b8fcd7d2f81e359",
+       "c21": "f96ea0c62baf30ca",
+       "c22": "f2a74baff5040e1f",
+       "c23": "2c40bf57deb3c691",
+       "c24": "f73a1ad234e56fa7",
+       "c25": "c5ba449ddd1fcca4",
+       "c26": "31d9c2ca8160438c",
+       "c27": "1f6f15f0d2930119",
+       "c28": "b655bcf43faf6a40",
+       "c29": "37556b7e7c7bd8ca",
+       "c30": "182f3d4dc67b46ce",
+       "c31": "8602fa17645434db",
+       "c32": "506bd0612f27ab4a",
+       "c33": "a7d6bbd1aca78aac",
+       "c34": "fb47bd4eb110080b",
+       "c35": "9cf715cb13a398b3",
+       "c36": "5f5c6184e9dca1aa",
+       "c37": "7afa188feef51700",
+       "c38": "d6522ca0fab70b04",
+       "c39": "8f8fe83b15a5d4f6",
+       "c40": "e069ee84960475f8",
+       "c41": "849f027138a024c7",
+       "c42": "ccad18db641a4730",
+       "c43": "4ff565eac6c44eb8",
+       "c44": "cf20c1cfd7204aec",
+       "c45": "b6b4f242ba68fb74",
+       "c46": "005cadf80ec16a65",
+       "c47": "04a1c7a396415700",
+       "c48": "eb02be75708ed4d4",
+       "c49": "d375541042babf3c"
+      }
+     },
+     "check_revs": {
+      "garage": 3
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": 0,
+      "to": {
+       "nodes": {},
+       "pins": [
+        {
+         "k": "a.b",
+         "sig": "0"
+        },
+        {
+         "k": "a.b",
+         "sig": "1"
+        },
+        {
+         "k": "a.b",
+         "sig": "2"
+        },
+        {
+         "k": "a.b",
+         "sig": "3"
+        },
+        {
+         "k": "a.b",
+         "sig": "4"
+        },
+        {
+         "k": "a.b",
+         "sig": "5"
+        },
+        {
+         "k": "a.b",
+         "sig": "6"
+        },
+        {
+         "k": "a.b",
+         "sig": "7"
+        },
+        {
+         "k": "a.b",
+         "sig": "8"
+        },
+        {
+         "k": "a.b",
+         "sig": "9"
+        },
+        {
+         "k": "a.b",
+         "sig": "10"
+        },
+        {
+         "k": "a.b",
+         "sig": "11"
+        },
+        {
+         "k": "a.b",
+         "sig": "12"
+        },
+        {
+         "k": "a.b",
+         "sig": "13"
+        },
+        {
+         "k": "a.b",
+         "sig": "14"
+        },
+        {
+         "k": "a.b",
+         "sig": "15"
+        },
+        {
+         "k": "a.b",
+         "sig": "16"
+        },
+        {
+         "k": "a.b",
+         "sig": "17"
+        },
+        {
+         "k": "a.b",
+         "sig": "18"
+        },
+        {
+         "k": "a.b",
+         "sig": "19"
+        },
+        {
+         "k": "a.b",
+         "sig": "20"
+        },
+        {
+         "k": "a.b",
+         "sig": "21"
+        },
+        {
+         "k": "a.b",
+         "sig": "22"
+        },
+        {
+         "k": "a.b",
+         "sig": "23"
+        },
+        {
+         "k": "a.b",
+         "sig": "24"
+        },
+        {
+         "k": "a.b",
+         "sig": "25"
+        },
+        {
+         "k": "a.b",
+         "sig": "26"
+        },
+        {
+         "k": "a.b",
+         "sig": "27"
+        },
+        {
+         "k": "a.b",
+         "sig": "28"
+        },
+        {
+         "k": "a.b",
+         "sig": "29"
+        },
+        {
+         "k": "a.b",
+         "sig": "30"
+        },
+        {
+         "k": "a.b",
+         "sig": "31"
+        },
+        {
+         "k": "a.b",
+         "sig": "32"
+        },
+        {
+         "k": "a.b",
+         "sig": "33"
+        },
+        {
+         "k": "a.b",
+         "sig": "34"
+        },
+        {
+         "k": "a.b",
+         "sig": "35"
+        },
+        {
+         "k": "a.b",
+         "sig": "36"
+        },
+        {
+         "k": "a.b",
+         "sig": "37"
+        },
+        {
+         "k": "a.b",
+         "sig": "38"
+        },
+        {
+         "k": "a.b",
+         "sig": "39"
+        },
+        {
+         "k": "a.b",
+         "sig": "40"
+        },
+        {
+         "k": "a.b",
+         "sig": "41"
+        },
+        {
+         "k": "a.b",
+         "sig": "42"
+        },
+        {
+         "k": "a.b",
+         "sig": "43"
+        },
+        {
+         "k": "a.b",
+         "sig": "44"
+        },
+        {
+         "k": "a.b",
+         "sig": "45"
+        },
+        {
+         "k": "a.b",
+         "sig": "46"
+        },
+        {
+         "k": "a.b",
+         "sig": "47"
+        },
+        {
+         "k": "a.b",
+         "sig": "48"
+        },
+        {
+         "k": "a.b",
+         "sig": "49"
+        },
+        {
+         "k": "a.b",
+         "sig": "50"
+        },
+        {
+         "k": "a.b",
+         "sig": "51"
+        },
+        {
+         "k": "a.b",
+         "sig": "52"
+        },
+        {
+         "k": "a.b",
+         "sig": "53"
+        },
+        {
+         "k": "a.b",
+         "sig": "54"
+        },
+        {
+         "k": "a.b",
+         "sig": "55"
+        },
+        {
+         "k": "a.b",
+         "sig": "56"
+        },
+        {
+         "k": "a.b",
+         "sig": "57"
+        },
+        {
+         "k": "a.b",
+         "sig": "58"
+        },
+        {
+         "k": "a.b",
+         "sig": "59"
+        },
+        {
+         "k": "a.b",
+         "sig": "60"
+        },
+        {
+         "k": "a.b",
+         "sig": "61"
+        },
+        {
+         "k": "a.b",
+         "sig": "62"
+        },
+        {
+         "k": "a.b",
+         "sig": "63"
+        },
+        {
+         "k": "a.b",
+         "sig": "64"
+        },
+        {
+         "k": "a.b",
+         "sig": "65"
+        },
+        {
+         "k": "a.b",
+         "sig": "66"
+        },
+        {
+         "k": "a.b",
+         "sig": "67"
+        },
+        {
+         "k": "a.b",
+         "sig": "68"
+        },
+        {
+         "k": "a.b",
+         "sig": "69"
+        },
+        {
+         "k": "a.b",
+         "sig": "70"
+        },
+        {
+         "k": "a.b",
+         "sig": "71"
+        },
+        {
+         "k": "a.b",
+         "sig": "72"
+        },
+        {
+         "k": "a.b",
+         "sig": "73"
+        },
+        {
+         "k": "a.b",
+         "sig": "74"
+        },
+        {
+         "k": "a.b",
+         "sig": "75"
+        },
+        {
+         "k": "a.b",
+         "sig": "76"
+        },
+        {
+         "k": "a.b",
+         "sig": "77"
+        },
+        {
+         "k": "a.b",
+         "sig": "78"
+        },
+        {
+         "k": "a.b",
+         "sig": "79"
+        },
+        {
+         "k": "a.b",
+         "sig": "80"
+        },
+        {
+         "k": "a.b",
+         "sig": "81"
+        },
+        {
+         "k": "a.b",
+         "sig": "82"
+        },
+        {
+         "k": "a.b",
+         "sig": "83"
+        },
+        {
+         "k": "a.b",
+         "sig": "84"
+        },
+        {
+         "k": "a.b",
+         "sig": "85"
+        },
+        {
+         "k": "a.b",
+         "sig": "86"
+        },
+        {
+         "k": "a.b",
+         "sig": "87"
+        },
+        {
+         "k": "a.b",
+         "sig": "88"
+        },
+        {
+         "k": "a.b",
+         "sig": "89"
+        },
+        {
+         "k": "a.b",
+         "sig": "90"
+        },
+        {
+         "k": "a.b",
+         "sig": "91"
+        },
+        {
+         "k": "a.b",
+         "sig": "92"
+        },
+        {
+         "k": "a.b",
+         "sig": "93"
+        },
+        {
+         "k": "a.b",
+         "sig": "94"
+        },
+        {
+         "k": "a.b",
+         "sig": "95"
+        },
+        {
+         "k": "a.b",
+         "sig": "96"
+        },
+        {
+         "k": "a.b",
+         "sig": "97"
+        },
+        {
+         "k": "a.b",
+         "sig": "98"
+        },
+        {
+         "k": "a.b",
+         "sig": "99"
+        },
+        {
+         "k": "a.b",
+         "sig": "100"
+        },
+        {
+         "k": "a.b",
+         "sig": "101"
+        },
+        {
+         "k": "a.b",
+         "sig": "102"
+        },
+        {
+         "k": "a.b",
+         "sig": "103"
+        },
+        {
+         "k": "a.b",
+         "sig": "104"
+        },
+        {
+         "k": "a.b",
+         "sig": "105"
+        },
+        {
+         "k": "a.b",
+         "sig": "106"
+        },
+        {
+         "k": "a.b",
+         "sig": "107"
+        },
+        {
+         "k": "a.b",
+         "sig": "108"
+        },
+        {
+         "k": "a.b",
+         "sig": "109"
+        },
+        {
+         "k": "a.b",
+         "sig": "110"
+        },
+        {
+         "k": "a.b",
+         "sig": "111"
+        },
+        {
+         "k": "a.b",
+         "sig": "112"
+        },
+        {
+         "k": "a.b",
+         "sig": "113"
+        },
+        {
+         "k": "a.b",
+         "sig": "114"
+        },
+        {
+         "k": "a.b",
+         "sig": "115"
+        },
+        {
+         "k": "a.b",
+         "sig": "116"
+        },
+        {
+         "k": "a.b",
+         "sig": "117"
+        },
+        {
+         "k": "a.b",
+         "sig": "118"
+        },
+        {
+         "k": "a.b",
+         "sig": "119"
+        },
+        {
+         "k": "a.b",
+         "sig": "120"
+        },
+        {
+         "k": "a.b",
+         "sig": "121"
+        },
+        {
+         "k": "a.b",
+         "sig": "122"
+        },
+        {
+         "k": "a.b",
+         "sig": "123"
+        },
+        {
+         "k": "a.b",
+         "sig": "124"
+        },
+        {
+         "k": "a.b",
+         "sig": "125"
+        },
+        {
+         "k": "a.b",
+         "sig": "126"
+        },
+        {
+         "k": "a.b",
+         "sig": "127"
+        },
+        {
+         "k": "a.b",
+         "sig": "128"
+        },
+        {
+         "k": "a.b",
+         "sig": "129"
+        },
+        {
+         "k": "a.b",
+         "sig": "130"
+        },
+        {
+         "k": "a.b",
+         "sig": "131"
+        },
+        {
+         "k": "a.b",
+         "sig": "132"
+        },
+        {
+         "k": "a.b",
+         "sig": "133"
+        },
+        {
+         "k": "a.b",
+         "sig": "134"
+        },
+        {
+         "k": "a.b",
+         "sig": "135"
+        },
+        {
+         "k": "a.b",
+         "sig": "136"
+        },
+        {
+         "k": "a.b",
+         "sig": "137"
+        },
+        {
+         "k": "a.b",
+         "sig": "138"
+        },
+        {
+         "k": "a.b",
+         "sig": "139"
+        },
+        {
+         "k": "a.b",
+         "sig": "140"
+        },
+        {
+         "k": "a.b",
+         "sig": "141"
+        },
+        {
+         "k": "a.b",
+         "sig": "142"
+        },
+        {
+         "k": "a.b",
+         "sig": "143"
+        },
+        {
+         "k": "a.b",
+         "sig": "144"
+        },
+        {
+         "k": "a.b",
+         "sig": "145"
+        },
+        {
+         "k": "a.b",
+         "sig": "146"
+        },
+        {
+         "k": "a.b",
+         "sig": "147"
+        },
+        {
+         "k": "a.b",
+         "sig": "148"
+        },
+        {
+         "k": "a.b",
+         "sig": "149"
+        },
+        {
+         "k": "a.b",
+         "sig": "150"
+        },
+        {
+         "k": "a.b",
+         "sig": "151"
+        },
+        {
+         "k": "a.b",
+         "sig": "152"
+        },
+        {
+         "k": "a.b",
+         "sig": "153"
+        },
+        {
+         "k": "a.b",
+         "sig": "154"
+        },
+        {
+         "k": "a.b",
+         "sig": "155"
+        },
+        {
+         "k": "a.b",
+         "sig": "156"
+        },
+        {
+         "k": "a.b",
+         "sig": "157"
+        },
+        {
+         "k": "a.b",
+         "sig": "158"
+        },
+        {
+         "k": "a.b",
+         "sig": "159"
+        },
+        {
+         "k": "a.b",
+         "sig": "160"
+        },
+        {
+         "k": "a.b",
+         "sig": "161"
+        },
+        {
+         "k": "a.b",
+         "sig": "162"
+        },
+        {
+         "k": "a.b",
+         "sig": "163"
+        },
+        {
+         "k": "a.b",
+         "sig": "164"
+        },
+        {
+         "k": "a.b",
+         "sig": "165"
+        },
+        {
+         "k": "a.b",
+         "sig": "166"
+        },
+        {
+         "k": "a.b",
+         "sig": "167"
+        },
+        {
+         "k": "a.b",
+         "sig": "168"
+        },
+        {
+         "k": "a.b",
+         "sig": "169"
+        },
+        {
+         "k": "a.b",
+         "sig": "170"
+        },
+        {
+         "k": "a.b",
+         "sig": "171"
+        },
+        {
+         "k": "a.b",
+         "sig": "172"
+        },
+        {
+         "k": "a.b",
+         "sig": "173"
+        },
+        {
+         "k": "a.b",
+         "sig": "174"
+        },
+        {
+         "k": "a.b",
+         "sig": "175"
+        },
+        {
+         "k": "a.b",
+         "sig": "176"
+        },
+        {
+         "k": "a.b",
+         "sig": "177"
+        },
+        {
+         "k": "a.b",
+         "sig": "178"
+        },
+        {
+         "k": "a.b",
+         "sig": "179"
+        },
+        {
+         "k": "a.b",
+         "sig": "180"
+        },
+        {
+         "k": "a.b",
+         "sig": "181"
+        },
+        {
+         "k": "a.b",
+         "sig": "182"
+        },
+        {
+         "k": "a.b",
+         "sig": "183"
+        },
+        {
+         "k": "a.b",
+         "sig": "184"
+        },
+        {
+         "k": "a.b",
+         "sig": "185"
+        },
+        {
+         "k": "a.b",
+         "sig": "186"
+        },
+        {
+         "k": "a.b",
+         "sig": "187"
+        },
+        {
+         "k": "a.b",
+         "sig": "188"
+        },
+        {
+         "k": "a.b",
+         "sig": "189"
+        },
+        {
+         "k": "a.b",
+         "sig": "190"
+        },
+        {
+         "k": "a.b",
+         "sig": "191"
+        },
+        {
+         "k": "a.b",
+         "sig": "192"
+        },
+        {
+         "k": "a.b",
+         "sig": "193"
+        },
+        {
+         "k": "a.b",
+         "sig": "194"
+        },
+        {
+         "k": "a.b",
+         "sig": "195"
+        },
+        {
+         "k": "a.b",
+         "sig": "196"
+        },
+        {
+         "k": "a.b",
+         "sig": "197"
+        },
+        {
+         "k": "a.b",
+         "sig": "198"
+        },
+        {
+         "k": "a.b",
+         "sig": "199"
+        },
+        {
+         "k": "a.b",
+         "sig": "200"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "over": [
+      {
+       "what": "pins",
+       "label": "garage",
+       "n": 201,
+       "most": 200
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "a layout, whole and place by place",
+  "start": {},
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": 0,
+      "to": {
+       "nodes": {
+        "a.old": {
+         "x": 1,
+         "y": 1
+        },
+        "b.b": {
+         "x": 2,
+         "y": 2
+        }
+       },
+       "pins": [
+        {
+         "k": "a.old",
+         "sig": "1"
+        }
+       ],
+       "view": {
+        "x": 0
+       },
+       "paused": true
+      }
+     },
+     {
+      "op": "function",
+      "label": "garage",
+      "to": "in"
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "function",
+       "label": "garage",
+       "to": "out"
+      },
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": "59a4bb4e4ee4b8c9",
+       "to": null
+      }
+     ],
+     "functions": [
+      "garage"
+     ],
+     "fn_rev": 1,
+     "revs": {
+      "garage": 1
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": 0,
+      "to": {
+       "nodes": {}
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "garage",
+       "layout": true,
+       "now": {
+        "nodes": {
+         "a.old": {
+          "x": 1,
+          "y": 1
+         },
+         "b.b": {
+          "x": 2,
+          "y": 2
+         }
+        },
+        "pins": [
+         {
+          "k": "a.old",
+          "sig": "1"
+         }
+        ],
+        "view": {
+         "x": 0
+        }
+       },
+       "rev": 1
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": 1,
+      "to": {
+       "nodes": {
+        "a.new": {
+         "x": 1,
+         "y": 1
+        },
+        "b.b": {
+         "x": 2,
+         "y": 2
+        }
+       },
+       "pins": [
+        {
+         "k": "a.new",
+         "sig": "1"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "set": [
+        {
+         "at": [
+          "nodes",
+          "a.old"
+         ],
+         "on": null,
+         "to": {
+          "x": 1,
+          "y": 1
+         }
+        },
+        {
+         "at": [
+          "nodes",
+          "a.new"
+         ],
+         "on": "bede63aec750e1c0"
+        },
+        {
+         "at": [
+          "pins"
+         ],
+         "on": "d84a814e4233dd66",
+         "to": [
+          {
+           "k": "a.old",
+           "sig": "1"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "garage": 2
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "set": [
+       {
+        "at": [
+         "nodes",
+         "b.b",
+         "x"
+        ],
+        "on": {
+         "$of": 2
+        },
+        "to": 50
+       },
+       {
+        "at": [
+         "dir"
+        ],
+        "on": null,
+        "to": "down"
+       },
+       {
+        "at": [
+         "panel",
+         "groups"
+        ],
+        "on": null,
+        "to": [
+         {
+          "id": "g"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "set": [
+        {
+         "at": [
+          "nodes",
+          "b.b",
+          "x"
+         ],
+         "on": "e1822db470e60d09",
+         "to": 2
+        },
+        {
+         "at": [
+          "dir"
+         ],
+         "on": "db3b9a53d41c5013"
+        },
+        {
+         "at": [
+          "panel"
+         ],
+         "on": "60de99c1c81edf11"
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "garage": 3
+     },
+     "layouts": {
+      "garage": {
+       "nodes": {
+        "a.new": {
+         "x": 1,
+         "y": 1
+        },
+        "b.b": {
+         "x": 50,
+         "y": 2
+        }
+       },
+       "pins": [
+        {
+         "k": "a.new",
+         "sig": "1"
+        }
+       ],
+       "dir": "down",
+       "panel": {
+        "groups": [
+         {
+          "id": "g"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "undo": 2,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "set": [
+        {
+         "at": [
+          "nodes",
+          "a.new"
+         ],
+         "on": null,
+         "to": {
+          "x": 1,
+          "y": 1
+         }
+        },
+        {
+         "at": [
+          "nodes",
+          "a.old"
+         ],
+         "on": "bede63aec750e1c0"
+        },
+        {
+         "at": [
+          "pins"
+         ],
+         "on": "2050a66852dd2083",
+         "to": [
+          {
+           "k": "a.new",
+           "sig": "1"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "garage": 4
+     },
+     "layouts": {
+      "garage": {
+       "nodes": {
+        "b.b": {
+         "x": 50,
+         "y": 2
+        },
+        "a.old": {
+         "x": 1,
+         "y": 1
+        }
+       },
+       "pins": [
+        {
+         "k": "a.old",
+         "sig": "1"
+        }
+       ],
+       "dir": "down",
+       "panel": {
+        "groups": [
+         {
+          "id": "g"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "undo": 4,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "set": [
+        {
+         "at": [
+          "nodes",
+          "a.old"
+         ],
+         "on": null,
+         "to": {
+          "x": 1,
+          "y": 1
+         }
+        },
+        {
+         "at": [
+          "nodes",
+          "a.new"
+         ],
+         "on": "bede63aec750e1c0"
+        },
+        {
+         "at": [
+          "pins"
+         ],
+         "on": "d84a814e4233dd66",
+         "to": [
+          {
+           "k": "a.old",
+           "sig": "1"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "garage": 5
+     },
+     "layouts": {
+      "garage": {
+       "nodes": {
+        "b.b": {
+         "x": 50,
+         "y": 2
+        },
+        "a.new": {
+         "x": 1,
+         "y": 1
+        }
+       },
+       "pins": [
+        {
+         "k": "a.new",
+         "sig": "1"
+        }
+       ],
+       "dir": "down",
+       "panel": {
+        "groups": [
+         {
+          "id": "g"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "undo": 3,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "set": [
+        {
+         "at": [
+          "nodes",
+          "b.b",
+          "x"
+         ],
+         "on": "da4b9237bacccdf1",
+         "to": 50
+        },
+        {
+         "at": [
+          "dir"
+         ],
+         "on": null,
+         "to": "down"
+        },
+        {
+         "at": [
+          "panel"
+         ],
+         "on": null,
+         "to": {
+          "groups": [
+           {
+            "id": "g"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "garage": 6
+     },
+     "layouts": {
+      "garage": {
+       "nodes": {
+        "b.b": {
+         "x": 2,
+         "y": 2
+        },
+        "a.new": {
+         "x": 1,
+         "y": 1
+        }
+       },
+       "pins": [
+        {
+         "k": "a.new",
+         "sig": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "set": [
+       {
+        "at": [
+         "pins"
+        ],
+        "on": "no",
+        "to": []
+       }
+      ]
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "garage",
+       "layout": true,
+       "at": [
+        "pins"
+       ],
+       "now": {
+        "nodes": {
+         "b.b": {
+          "x": 2,
+          "y": 2
+         },
+         "a.new": {
+          "x": 1,
+          "y": 1
+         }
+        },
+        "pins": [
+         {
+          "k": "a.new",
+          "sig": "1"
+         }
+        ]
+       },
+       "rev": 6
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": {
+       "$layout": "garage"
+      },
+      "to": null
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": null,
+       "to": {
+        "nodes": {
+         "b.b": {
+          "x": 2,
+          "y": 2
+         },
+         "a.new": {
+          "x": 1,
+          "y": 1
+         }
+        },
+        "pins": [
+         {
+          "k": "a.new",
+          "sig": "1"
+         }
+        ]
+       }
+      }
+     ],
+     "revs": {
+      "garage": 7
+     }
+    }
+   },
+   {
+    "undo": 8,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": "d507eb67048a4b77",
+       "to": null
+      }
+     ],
+     "revs": {
+      "garage": 8
+     }
+    }
+   },
+   {
+    "undo": 9,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": null,
+       "to": {
+        "nodes": {
+         "b.b": {
+          "x": 2,
+          "y": 2
+         },
+         "a.new": {
+          "x": 1,
+          "y": 1
+         }
+        },
+        "pins": [
+         {
+          "k": "a.new",
+          "sig": "1"
+         }
+        ]
+       }
+      }
+     ],
+     "revs": {
+      "garage": 9
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "new",
+      "on": null,
+      "to": {
+       "nodes": {
+        "a.b": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      },
+      "into": true
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "new",
+       "set": [
+        {
+         "at": [
+          "nodes"
+         ],
+         "on": "734ec198ba8e470b"
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "new": 1
+     }
+    }
+   },
+   {
+    "undo": 11,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "new",
+       "set": [
+        {
+         "at": [
+          "nodes"
+         ],
+         "on": null,
+         "to": {
+          "a.b": {
+           "x": 1,
+           "y": 1
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "revs": {
+      "new": 2
+     },
+     "layouts": {
+      "new": {}
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "set": [
+       {
+        "at": []
+       }
+      ]
+     }
+    ],
+    "answer": {
+     "done": false,
+     "bad": [
+      {
+       "op": 0
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": null,
+      "to": "x"
+     }
+    ],
+    "answer": {
+     "done": false,
+     "bad": [
+      {
+       "op": 0
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "the list of functions",
+  "start": {
+   "functions": [
+    "a",
+    "b",
+    "c"
+   ],
+   "fn_rev": 4
+  },
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "function",
+      "label": "b",
+      "to": "out"
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "function",
+       "label": "b",
+       "to": "in",
+       "at": 1
+      }
+     ],
+     "functions": [
+      "a",
+      "c"
+     ],
+     "fn_rev": 5
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "function",
+      "label": "b",
+      "to": "out"
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": []
+    }
+   },
+   {
+    "undo": 0,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "function",
+       "label": "b",
+       "to": "out"
+      }
+     ],
+     "functions": [
+      "a",
+      "b",
+      "c"
+     ],
+     "fn_rev": 6
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "functions",
+      "to": [
+       "c",
+       "b",
+       "a",
+       "c"
+      ],
+      "on": 6
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "functions",
+       "to": [
+        "a",
+        "b",
+        "c"
+       ]
+      }
+     ],
+     "functions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "fn_rev": 7
+    }
+   },
+   {
+    "undo": 3,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "functions",
+       "to": [
+        "c",
+        "b",
+        "a"
+       ]
+      }
+     ],
+     "functions": [
+      "a",
+      "b",
+      "c"
+     ],
+     "fn_rev": 8
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "functions",
+      "to": [
+       "a"
+      ],
+      "on": 1
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "functions": [
+        "a",
+        "b",
+        "c"
+       ],
+       "rev": 8
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "function",
+      "label": "d",
+      "to": "in",
+      "at": 1
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "function",
+       "label": "d",
+       "to": "out"
+      }
+     ],
+     "functions": [
+      "a",
+      "d",
+      "b",
+      "c"
+     ],
+     "fn_rev": 9
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "function",
+      "label": "d",
+      "to": "maybe"
+     }
+    ],
+    "answer": {
+     "done": false,
+     "bad": [
+      {
+       "op": 0
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "what is no change, and none of a change that is part wrong",
+  "start": {
+   "checks": {
+    "garage": [
+     {
+      "id": "a",
+      "name": "a",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": null,
+      "to": {
+       "id": "b",
+       "name": "b",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     },
+     {
+      "op": "sweep",
+      "label": "a"
+     }
+    ],
+    "answer": {
+     "done": false,
+     "bad": [
+      {
+       "op": 1
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "id": "a",
+      "to": null
+     }
+    ],
+    "answer": {
+     "done": false,
+     "bad": [
+      {
+       "op": 0
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "no good!",
+      "on": null,
+      "to": null
+     }
+    ],
+    "answer": {
+     "done": false,
+     "bad": [
+      {
+       "op": 0
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": null,
+      "to": {
+       "id": "c",
+       "name": "c",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "bad": [
+      {
+       "op": 0
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": null,
+      "to": {
+       "id": "b",
+       "name": "b",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": false,
+     "bad": [
+      {
+       "op": 0
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": null,
+      "to": {
+       "id": "b",
+       "name": "b",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     },
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": "0",
+      "to": null
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 1,
+       "label": "garage",
+       "id": "a",
+       "now": {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "mark": "31af9d7aa0075785"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "what is there already is no change, however it was read",
+  "start": {
+   "checks": {
+    "garage": [
+     {
+      "id": "a",
+      "name": "a",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     }
+    ]
+   },
+   "layouts": {
+    "garage": {
+     "nodes": {
+      "x.y": {
+       "x": 1,
+       "y": 1
+      }
+     }
+    }
+   },
+   "functions": [
+    "garage"
+   ]
+  },
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": null,
+      "to": {
+       "id": "a",
+       "name": "a",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785"
+      }
+     },
+     "check_revs": {
+      "garage": 0
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "gone",
+      "on": "0123",
+      "to": null
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785"
+      }
+     },
+     "check_revs": {
+      "garage": 0
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": 7,
+      "to": {
+       "nodes": {
+        "x.y": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [],
+     "revs": {
+      "garage": 0
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": "0123",
+      "to": null
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 0,
+       "label": "garage",
+       "id": "a",
+       "now": {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "mark": "31af9d7aa0075785"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "a function that goes with all that is kept with it",
+  "start": {
+   "functions": [
+    "a",
+    "garage"
+   ],
+   "checks": {
+    "garage": [
+     {
+      "id": "a",
+      "name": "a",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     },
+     {
+      "id": "b",
+      "name": "b",
+      "at": 1,
+      "start": {},
+      "items": [],
+      "answers": [],
+      "steps": [
+       {
+        "op": "next"
+       }
+      ],
+      "expect": [
+       {
+        "k": "state",
+        "id": "light.a",
+        "state": "on"
+       }
+      ]
+     }
+    ]
+   },
+   "layouts": {
+    "garage": {
+     "nodes": {}
+    }
+   }
+  },
+  "steps": [
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": {
+       "$mark": [
+        "garage",
+        "a"
+       ]
+      },
+      "to": null
+     },
+     {
+      "op": "layout",
+      "label": "garage",
+      "on": 0,
+      "to": null
+     },
+     {
+      "op": "function",
+      "label": "garage",
+      "to": "out",
+      "bare": true
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 2,
+       "label": "garage",
+       "id": "b",
+       "now": {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "mark": "ed2048b5505f7685"
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": {
+       "$mark": [
+        "garage",
+        "a"
+       ]
+      },
+      "to": null
+     },
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "b",
+      "on": {
+       "$mark": [
+        "garage",
+        "b"
+       ]
+      },
+      "to": null
+     },
+     {
+      "op": "function",
+      "label": "garage",
+      "to": "out",
+      "bare": true
+     }
+    ],
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 2,
+       "label": "garage",
+       "layout": true,
+       "now": {
+        "nodes": {}
+       },
+       "rev": 0
+      }
+     ]
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "a",
+      "on": {
+       "$mark": [
+        "garage",
+        "a"
+       ]
+      },
+      "to": null
+     },
+     {
+      "op": "function",
+      "label": "garage",
+      "to": "out",
+      "bare": true
+     }
+    ],
+    "force": true,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": null,
+       "to": {
+        "nodes": {}
+       }
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "b",
+       "on": null,
+       "to": {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "at": 0
+      },
+      {
+       "op": "function",
+       "label": "garage",
+       "to": "in",
+       "at": 1,
+       "bare": true
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": null,
+       "to": {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "at": 0
+      }
+     ],
+     "functions": [
+      "a"
+     ],
+     "fn_rev": 1,
+     "revs": {
+      "garage": 1
+     },
+     "layouts": {
+      "garage": null
+     },
+     "checks": {
+      "garage": []
+     },
+     "marks": {
+      "garage": {}
+     },
+     "check_revs": {
+      "garage": 1
+     }
+    }
+   },
+   {
+    "undo": 2,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": "31af9d7aa0075785",
+       "to": null
+      },
+      {
+       "op": "function",
+       "label": "garage",
+       "to": "out",
+       "bare": true
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "b",
+       "on": "ed2048b5505f7685",
+       "to": null
+      },
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": "bee146e18822b8b9",
+       "to": null
+      }
+     ],
+     "functions": [
+      "a",
+      "garage"
+     ],
+     "fn_rev": 2,
+     "revs": {
+      "garage": 2
+     },
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "ed2048b5505f7685"
+      }
+     },
+     "check_revs": {
+      "garage": 2
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "check",
+      "label": "garage",
+      "id": "c",
+      "on": null,
+      "to": {
+       "id": "c",
+       "name": "c",
+       "at": 1,
+       "start": {},
+       "items": [],
+       "answers": [],
+       "steps": [
+        {
+         "op": "next"
+        }
+       ],
+       "expect": [
+        {
+         "k": "state",
+         "id": "light.a",
+         "state": "on"
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "c",
+       "on": "0475fd7715277d9d",
+       "to": null
+      }
+     ],
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "ed2048b5505f7685",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 3
+     }
+    }
+   },
+   {
+    "undo": 3,
+    "answer": {
+     "done": false,
+     "changed": [
+      {
+       "op": 1,
+       "label": "garage",
+       "id": "c",
+       "now": {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "mark": "0475fd7715277d9d"
+      }
+     ]
+    }
+   },
+   {
+    "undo": 3,
+    "force": true,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "c",
+       "on": null,
+       "to": {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "at": 0
+      },
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": null,
+       "to": {
+        "nodes": {}
+       }
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "b",
+       "on": null,
+       "to": {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "at": 0
+      },
+      {
+       "op": "function",
+       "label": "garage",
+       "to": "in",
+       "at": 1,
+       "bare": true
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": null,
+       "to": {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       "at": 0
+      }
+     ],
+     "functions": [
+      "a"
+     ],
+     "fn_rev": 3,
+     "revs": {
+      "garage": 3
+     },
+     "checks": {
+      "garage": []
+     },
+     "marks": {
+      "garage": {}
+     },
+     "check_revs": {
+      "garage": 4
+     }
+    }
+   },
+   {
+    "undo": 6,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "a",
+       "on": "31af9d7aa0075785",
+       "to": null
+      },
+      {
+       "op": "function",
+       "label": "garage",
+       "to": "out",
+       "bare": true
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "b",
+       "on": "ed2048b5505f7685",
+       "to": null
+      },
+      {
+       "op": "layout",
+       "label": "garage",
+       "on": "bee146e18822b8b9",
+       "to": null
+      },
+      {
+       "op": "check",
+       "label": "garage",
+       "id": "c",
+       "on": "0475fd7715277d9d",
+       "to": null
+      }
+     ],
+     "functions": [
+      "a",
+      "garage"
+     ],
+     "fn_rev": 4,
+     "revs": {
+      "garage": 4
+     },
+     "checks": {
+      "garage": [
+       {
+        "id": "a",
+        "name": "a",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "b",
+        "name": "b",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       },
+       {
+        "id": "c",
+        "name": "c",
+        "at": 1,
+        "start": {},
+        "items": [],
+        "answers": [],
+        "steps": [
+         {
+          "op": "next"
+         }
+        ],
+        "expect": [
+         {
+          "k": "state",
+          "id": "light.a",
+          "state": "on"
+         }
+        ]
+       }
+      ]
+     },
+     "marks": {
+      "garage": {
+       "a": "31af9d7aa0075785",
+       "b": "ed2048b5505f7685",
+       "c": "0475fd7715277d9d"
+      }
+     },
+     "check_revs": {
+      "garage": 5
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "layout",
+      "label": "a",
+      "on": null,
+      "to": {
+       "nodes": {}
+      }
+     }
+    ],
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "a",
+       "on": "bee146e18822b8b9",
+       "to": null
+      }
+     ],
+     "revs": {
+      "a": 1
+     }
+    }
+   },
+   {
+    "parts": [
+     {
+      "op": "function",
+      "label": "a",
+      "to": "out",
+      "bare": true
+     }
+    ],
+    "force": true,
+    "answer": {
+     "done": true,
+     "undo": [
+      {
+       "op": "layout",
+       "label": "a",
+       "on": null,
+       "to": {
+        "nodes": {}
+       }
+      },
+      {
+       "op": "function",
+       "label": "a",
+       "to": "in",
+       "at": 0,
+       "bare": true
+      }
+     ],
+     "functions": [
+      "garage"
+     ],
+     "fn_rev": 5,
+     "revs": {
+      "a": 2
+     },
+     "layouts": {
+      "a": null
+     },
+     "checks": {
+      "a": []
+     },
+     "marks": {
+      "a": {}
+     },
+     "check_revs": {
+      "a": 0
+     }
+    }
+   }
+  ]
+ }
+]

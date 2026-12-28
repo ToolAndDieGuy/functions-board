@@ -9,17 +9,19 @@ back, two functions merged). A change is a list of parts, each naming one thing 
   that asks can't read of it. Only its id and its name may change
 - `layout`: {label, on, to} a function's layout: on: the revision it was read at, or the mark of what it held; or {label, set}:
   only some places in it, each {at: [key, key ...], on: the mark of what is there, to: what comes there (left out: it goes)}
-- `function`: {label, to: "in" | "out", at?} one function on the list, or off it
+- `function`: {label, to: "in" | "out", at?, bare?} one function on the list, or off it. bare: with all that is kept with it; checks
+  or a layout this change doesn't name are something it wasn't read with
 - `functions`: {to, on?} the list in another order (on: the list's revision)
 - `checks`: {label, to, on?} all of one function's (the engine's: a version, a snapshot; and a board from before 0.39.0b9)
 
 All of it happens or none of it: the parts are carried out on a copy, that is judged, and only then is it the board's. The
 answers:
 
-- {done: True, ...}: with what each function's checks are now, their marks, the new revisions, and `undo`: the parts that
-  take it back, each with the mark this change left (so an Undo is a change like any other, and is told when something else
+- {done: True, ...}: with what each function's checks are now (and a layout changed in places), their marks, the new
+  revisions, and `undo`: the parts that take it back, each with the mark this change left (so an Undo is a change like any other, and is told when something else
   changed since)
-- {done: False, changed: [{op, label, id, now, mark}]}: something isn't as it was read; what is there now
+- {done: False, changed: [{op, label, id, now, mark}]}: something isn't as it was read; what is there now. (What is asked for is
+  there already: nothing to do, whatever it was read as. So a change whose answer was lost can be asked for again)
 - {done: False, over: [{what, label, n, most}]}: more than there can be, in numbers
 - {done: False, bad: [{op, why}]}: a part that can't be read
 
@@ -145,6 +147,11 @@ class _Draft:
         self.changed: list[dict[str, Any]] = []
         self.bad: list[dict[str, Any]] = []
         self.undo: list[dict[str, Any]] = []
+        # the layouts this change is about, and those changed in some places: whoever asked doesn't know the rest of them
+        self.laid: set[str] = set()
+        self.placed: set[str] = set()
+        # the functions that go with all that is kept with them: (the part's number, the label)
+        self.bare: list[tuple[int, str]] = []
 
     def rows(self, label: str) -> list[dict[str, Any]]:
         """A function's checks as the change has them so far."""
@@ -169,10 +176,10 @@ class _Draft:
             return
         rows, k = self.rows(label), self.at(label, cid)
         now = rows[k] if k >= 0 else None
+        if now == to:
+            return
         if not self.force and p.get("on", None) != (mark(now) if now is not None else None):
             self.changed.append({"op": i, "label": label, "id": cid, "now": now, "mark": mark(now) if now is not None else None})
-            return
-        if now is None and to is None:
             return
         if to is None:
             rows.pop(k)
@@ -256,6 +263,8 @@ class _Draft:
             self.bad.append({"op": i, "why": why})
             return
         self.lays[label] = lay
+        self.placed.add(label)
+        self.laid.add(label)
         self.undo.append({"op": "layout", "label": label, "set": differ(now if isinstance(now, dict) else {}, lay)})
 
     def layout(self, i: int, p: dict[str, Any]) -> None:
@@ -271,6 +280,9 @@ class _Draft:
             self.bad.append({"op": i, "why": why})
             return
         now, rev = self.lays.get(label), self.board.revs.get(label, 0)
+        self.laid.add(label)
+        if now == to:
+            return
         fits = on is NOTHING or (on is None and now is None) or (isinstance(on, int) and not isinstance(on, bool) and on == rev) or (isinstance(on, str) and now is not None and on == layout_mark(now))
         if not fits and not self.force:
             self.changed.append({"op": i, "label": label, "layout": True, "now": now, "rev": rev})
@@ -292,15 +304,26 @@ class _Draft:
         if to not in ("in", "out"):
             self.bad.append({"op": i, "why": "a function is put in the list or taken out of it"})
             return
-        k = self.fns.index(label) if label in self.fns else -1
+        k, bare = self.fns.index(label) if label in self.fns else -1, {"bare": True} if p.get("bare") else {}
+        if bare and to == "out":
+            self.bare.append((i, label))
         if (to == "in") == (k >= 0):
             return
         if to == "out":
             self.fns.pop(k)
-            self.undo.append({"op": "function", "label": label, "to": "in", "at": k})
+            self.undo.append({"op": "function", "label": label, "to": "in", "at": k, **bare})
         else:
             self.fns.insert(at if isinstance(at, int) and not isinstance(at, bool) and 0 <= at <= len(self.fns) else len(self.fns), label)
-            self.undo.append({"op": "function", "label": label, "to": "out"})
+            self.undo.append({"op": "function", "label": label, "to": "out", **bare})
+
+    def left(self) -> None:
+        """What is still kept with a function that goes with all of it: something saved since it was read. (force: it goes too)"""
+        for i, label in self.bare:
+            for r in list(self.rows(label)):
+                self.check(i, {"label": label, "id": r["id"], "to": None})
+            if label in self.lays:
+                self.layout(i, {"label": label, "on": None, "to": None})
+                self.placed.add(label)
 
     def functions(self, i: int, p: dict[str, Any]) -> None:
         """The whole list."""
@@ -379,6 +402,8 @@ def change(hass: HomeAssistant, board: BoardData, parts: list[dict[str, Any]], *
             d.bad.append({"op": i, "why": "no check named"})
         else:
             getattr(d, op)(i, p)
+    if not d.bad:
+        d.left()
     over = [] if d.bad or d.changed else d.over()
     if d.bad:
         return {"done": False, "bad": d.bad}
@@ -408,9 +433,10 @@ def _commit(hass: HomeAssistant, board: BoardData, d: _Draft, client: str) -> di
         board.save()
     if fns or any(u["op"] in ("function", "functions") for u in d.undo):
         out |= {"functions": list(d.fns), "fn_rev": board.fn_rev}
-    touched = {u["label"] for u in d.undo if u["op"] == "layout"}
-    if lays or touched:
-        out["revs"] = {lab: board.revs.get(lab, 0) for lab in {*lays, *touched}}
+    if d.laid:
+        out["revs"] = {lab: board.revs.get(lab, 0) for lab in sorted(d.laid)}
+    if d.placed:
+        out["layouts"] = {lab: d.lays.get(lab) for lab in sorted(d.placed)}
     ch = board.checks
     if d.chk and ch is not None:
         moved = ch.put(d.chk)

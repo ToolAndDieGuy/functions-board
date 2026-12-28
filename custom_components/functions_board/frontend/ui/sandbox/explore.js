@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { btn, canon, cleanCheck, condText, conflictGoal, conflictKey, errText, esc, fold, outcomeExpect, P, reachNew, reachResult, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, shakeCombos, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
+import { btn, canon, condText, conflictGoal, conflictKey, errText, esc, fold, outcomeExpect, P, reachNew, reachResult, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, shakeCombos, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000;
 const asideKey = (id) => 'nostart|' + id;
@@ -132,34 +132,32 @@ export const sandboxPartExplore = {
       if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const st of mine.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); } })(), 'the sandbox says what it couldn\'t do', null); } }]);
     },
     // a scenario as a check: its steps from the start it was found from, expecting what came of it (one that breaks a rule: the rule)
-    _sbxExCheck(s) {
+    _sbxExCheck(s, say) {
       const x = this._sbx.ex, acts = s.steps.filter((st) => st.op !== 'advance'), name = unhtml((acts.length ? acts : s.steps).slice(0, 3).map((st) => this._chkStepText(st)).join(', ')).slice(0, 160) || T('chk_default');
       const expect = s.goal ? (s.goal.kind === 'rule' ? [s.goal.x] : [{ k: 'state', id: s.goal.x.entity, state: String(s.goal.found.hit.left) }]) : outcomeExpect(s.out);
-      const c = cleanCheck({ id: uid(), name, at: x.at, start: Object.assign(this._checkStart(x.real, (s.reads || []).filter((k) => !x.items.includes(k))), x.start), items: x.items, steps: s.steps, answers: [], expect });
-      return c && !c.cut && c.expect.length ? c : null;
+      return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, rec: x.start, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
     },
     // is it one of the function's checks (asked of the function: one undone, or deleted since, can be kept again)
     _sbxExKept(key) { const x = this._sbx.ex, id = x.kept.get(key); return !!id && this._checksOf(x.label).some((c) => c.id === id); },
-    _sbxExKeep(key) {
+    async _sbxExKeep(key) {
       const g = this._sbx, x = g && g.ex;
       if (!x || !x.res || this._ver) return;
-      const list = (key === 'all' ? x.res.scenarios.filter((s) => !this._sbxExKept(s.key)) : [this._sbxExSc(key)].filter(Boolean)).map((s) => ({ s, c: this._sbxExCheck(s) })).filter((y) => y.c);
-      if (!list.length) { this._toast(T('chk_cant')); return; }
-      this._setChecks(g.label, this._checksOf(g.label).concat(list.map((y) => y.c)));
-      this._save();
+      let why = '';
+      const list = (key === 'all' ? x.res.scenarios.filter((s) => !this._sbxExKept(s.key)) : [this._sbxExSc(key)].filter(Boolean)).map((s) => ({ s, c: this._sbxExCheck(s, (w) => { why = w; }) })).filter((y) => y.c);
+      if (!list.length) { this._toast(why || T('chk_cant')); return; }
+      const r = await this._boardChange(list.map((y) => ({ op: 'check', label: g.label, id: y.c.id, on: null, to: y.c })), { label: g.label, text: list.length > 1 ? P('chk_u_save_n', list.length) : T('chk_u_save', { name: list[0].c.name }) });
+      if (!r.ok) { this._toast(r.said); return; }
       list.forEach((y) => x.kept.set(y.s.key, y.c.id));
-      this._toast(P('sbx_ex_kept_n', list.length));
-      this._renderChecks();
-      this._runChecks(g.label, list.map((y) => y.c.id), true);
-      this._sbxExPane();
+      this._toast(P('sbx_ex_kept_n', list.length), [{ text: T('undo'), fn: this._undoLast() }]);
+      if (this._sbx === g) this._sbxExPane();
     },
-    _sbxExRule(i) {
+    async _sbxExRule(i) {
       const g = this._sbx, x = g && g.ex;
       if (!x || this._ver) return;
       const have = this._fnRules(g.label), list = (i === 'all' ? x.sug : [x.sug[+i]].filter(Boolean)).filter((s) => !have.some((h) => ruleSame(h, s.x)));
       if (!list.length) return;
-      this._toast(P('sbx_ex_rule_n_added', list.length));
-      this._rulesChanged(g.label, this._fnRules(g.label).concat(list.map((s) => s.x)));
+      const r = await this._rulesSave(g.label, have.concat(list.map((s) => s.x)));
+      this._toast(r.ok ? P('sbx_ex_rule_n_added', list.length) : r.said, r.ok ? [{ text: T('undo'), fn: this._undoLast() }] : []);
     },
     // that nothing starts it (or gets past its conditions) is as it should be: said once, for every board, until it is changed
     _sbxExSig(id) { const c = (this._sbx.opts.items.find((i) => i.id === id) || {}).cfg || {}; return tplSig([canon([c.triggers || c.trigger || null, c.conditions || c.condition || null, c.sequence ? 1 : 0])]); },

@@ -1,28 +1,34 @@
-import { analyze, bothWays, btn, canon, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, fmtDurLong, fold, FN_RULES_ID, helpBtn, isRule, markProblems, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrOnly, attrStr, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrOnly, attrStr, lead } from '../lib/index.js';
+
+// how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
+const TOLD_MS = 6 * 3600e3;
 
 export const problemsPart = {
     /* ======================================================================================================
        part: problems: problems and saved checks: counting, the drawer, dismissing, replaying checks Owns _probs,
-       _checkRes, _probScanning, _chkEdit (PARTS): only its own methods use them; the other parts ask its methods.
+       _checkRes, _probScanning, _chkEdit, _chkDraft, _chkImport (PARTS): only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
     // what this part plugs into the board (core's _plugs() says what each piece is for)
     plug() {
       return {
         // a rule's entity picked: its own states to choose from
         change: (t) => { if (t.name === 'ckxk' || t.name === 'ckxid') { this._checkAddSync(); return true; } if (!t.dataset || (t.dataset.ckr == null && !(t.dataset.ckst != null && t.type === 'number'))) return false; if (t.dataset.ckr == null) this._checkNumMarks(true); else this._checkRulePick(t); return true; },
-        state: () => { this._probs = new Map(); this._checkRes = new Map(); },
+        state: () => { this._probs = new Map(); this._checkRes = new Map(); this._chkEdit = null; this._chkDraft = null; this._chkImport = null; },
         // problems and saved checks
         actions: {
           'chk-save': () => { this._checkSaveDlg(); },
-          'chk-save-go': () => { this._checkSaveGo(); },
+          'chk-read': () => this._checksRead(),
+          'chk-save-go': () => this._checkSaveGo(),
+          'chk-save-over': () => this._checkSaveGo('over'),
+          'chk-save-new': () => this._checkSaveGo('new'),
           'chk-run': (el) => { this._runChecks(this._data.ui.current, el.dataset.id ? [el.dataset.id] : null, true); },
           'chk-replay': (el) => { this._checkReplay(el.dataset.id); },
           'chk-again': (el) => this._checkAgain(el.dataset.id),
           'chk-explore-from': (el) => { this._ha.quiet(this._checkExplore(el.dataset.id), 'the sandbox says what it couldn\'t do', null); },
-          'chk-del': (el) => { this._checkDel(el.dataset.id); },
+          'chk-del': (el) => this._checkDel(el.dataset.id),
           'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
-          'chk-edit-go': () => { this._checkEditGo(); },
-          'chk-edit-mine': () => { this._checkEditMine(); },
+          'chk-edit-go': () => this._checkEditGo(),
+          'chk-edit-mine': () => this._checkEditMine(),
           'chk-edit-theirs': () => { this._checkEditTheirs(); },
           'chk-rule': (el) => { this._checkEditDlg(el.dataset.id, true); },
           'chk-r-add': () => { this._checkRuleAdd(); },
@@ -37,7 +43,7 @@ export const problemsPart = {
           'chk-export': (el) => { this._checkExport(el.dataset.id); },
           'chk-copy': () => { this._checkCopy(); },
           'chk-import': () => { this._checkImportDlg(); },
-          'chk-import-go': () => { this._checkImportGo(); },
+          'chk-import-go': () => this._checkImportGo(),
           'problems': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && !this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(); },
           'pdis-list': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(true); },
           'prob-more': (el) => { this._probMoreMenu(el); },
@@ -85,17 +91,13 @@ export const problemsPart = {
     },
     /* ---------- saved checks (0.9.0): keep a sandbox run with what should come of it; replayed on the current
        configs after every change, a failing one is a problem ---------- */
-    // the states a check starts from: the function's own entities and what they point at (big attributes left out)
-    // (0.37.2, N23) ids: these too (what the run read that isn't on the board: the sun a sun condition reads)
-    _checkStart(states, ids) {
-      const out = {}, m = this._model;
-      if (!m) return out;
-      [...m.nodes.keys(), ...(ids || [])].filter((k) => EXACT_RE.test(k) && states[k] && !out[k]).forEach((k) => {
-        const a = {};
-        Object.entries(states[k].attributes || {}).forEach(([n, v]) => { try { if (JSON.stringify(v).length <= 400) a[n] = v; } catch (e) { /* not kept */ } });
-        out[k] = { state: String(states[k].state), attributes: a };
-      });
-      return out;
+    // what a check starts from (lib checkStart), as a recording begins: the function's own pieces and what they point at
+    _checkStart(states) { return checkStart(states, { more: this._model ? [...this._model.nodes.keys()] : [] }).start; },
+    // ... and as it is kept: everything that is needed to say what comes of it. of: { states (the home as the run began), had (the
+    // check it is a new recording of), rec (what the recording began with), reads, items, expect } → { start, unknown }
+    _checkCapture(label, of) {
+      const need = (of.reads || []).concat(of.expect.concat(this._fnRules(label).filter((x) => x.k !== 'times')).flatMap(expEnts)).filter((k) => !(of.items || []).includes(k));
+      return checkStart(of.states, { had: of.had, rec: of.rec, need, more: this._model ? [...this._model.nodes.keys()] : [] });
     },
     _checkName(k) { return this._model && this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k); },
     _chkStepText(s) {
@@ -152,79 +154,110 @@ export const problemsPart = {
       // check is also beside Undo, under what was just done)
       const d = this._$.drawer, box = d.querySelector('.sbchk'), g = this._sbx;
       if (!box || !g) return;
-      const label = g.label, list = this._ver ? [] : this._checksOf(label), have = this._checkRes.get(label) || {};
-      const can = !this._ver && !!g.rec && g.rec.steps.length > 0, sig = [list.map((c) => c.id + c.name).join(), can, have.at || 0].join('|');
+      const label = g.label, list = this._ver ? [] : this._checksOf(label), res = this._checkResOf(label);
+      const can = !this._ver && !!g.rec && g.rec.steps.length > 0, sig = [list.map((c) => c.id + c.name + (res.has(c.id) ? res.get(c.id).at : '')).join(), can].join('|');
       const tab = d.querySelector('.sbtabs [data-tab="chk"]');
       if (tab) { tab.hidden = !!this._ver; const n = tab.querySelector('.fbn'); if (n) { n.textContent = list.length || ''; n.hidden = !list.length; } }
       if (soft && box.dataset.sig === sig) return;
       box.dataset.sig = sig;
       this._put(box, this._ver ? '' : this._checksHtml(label, { sandbox: true, can }));
     },
-    // again: the saved check this run is a new recording of (it is saved over)
-    _checkSaveDlg(again) {
+    // of: what this run is a new recording of: { label, id, on: the mark it had as the recording began, c: the check } (it is saved
+    // over, while it is still that)
+    _checkSaveDlg(of) {
       const g = this._sbx;
       if (!g || !g.rec || !g.rec.steps.length || this._ver) return;
-      const had = again ? again.expect.map((x) => canon(x)) : [];
-      const sug = (again ? again.expect.map((x) => ({ x, on: true })) : []).concat(this._checkSuggest().filter((s) => !had.includes(canon(s.x))).map((s) => (again ? { x: s.x, on: false } : s))), m = this._$.modal, going = [...new Set(sbxGoing(g.eng).map((x) => x.key))];
-      this._chkDraft = { sug, again: again || null };
+      const c = of && of.c, had = c ? c.expect.map((x) => canon(x)) : [];
+      const sug = (c ? c.expect.map((x) => ({ x, on: true })) : []).concat(this._checkSuggest().filter((s) => !had.includes(canon(s.x))).map((s) => (c ? { x: s.x, on: false } : s)));
+      this._chkDraft = { label: g.label, nid: uid(), sug, of: of || null, newer: '', name: c ? c.name : unhtml(this._chkStepText(g.rec.steps[0])), rec: g.rec, real: g.eng.real, reads: [...g.eng.reads], going: [...new Set(sbxGoing(g.eng).map((x) => x.key))] };
+      this._checkSaveDraw();
+      const n = this._$.modal.querySelector('input[name="ckname"]'); if (n) { n.focus(); n.select(); }
+    },
+    _checkSaveDraw() {
+      const d = this._chkDraft, m = this._$.modal, again = !!d.of;
+      // (0.39.0b9) the check was changed or deleted while this was recorded: said, with what can be done; the recording is kept
+      const newer = !d.newer ? '' : `<div class="cknewer" role="alert"><ha-icon icon="mdi:account-alert-outline" aria-hidden="true"></ha-icon><div><p>${d.newer === 'gone' ? T('chk_newer_gone') : T('chk_again_newer')}</p><div class="cknewb">`
+        + `${d.newer === 'gone' ? '' : btn({ act: 'chk-save-over', icon: 'mdi:content-save-alert-outline', text: T('chk_newer_mine') })}${btn({ kind: d.newer === 'gone' ? 'secondary' : 'text', act: 'chk-save-new', icon: 'mdi:clipboard-plus-outline', text: T('chk_newer_new') })}</div></div></div>`;
+      const unknown = this._checkCapture(d.label, { states: d.real, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect: d.sug.filter((s) => s.on).map((s) => s.x) }).unknown;
       m.hidden = false;
       m.innerHTML = dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:clipboard-check-outline', title: again ? T('chk_again_h') : T('chk_save_h'), lead: again ? T('chk_again_lead') : T('chk_save_lead'),
         body: ''
-          + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(again ? again.name : unhtml(this._chkStepText(g.rec.steps[0])))}">` })
-          + section({ title: T('chk_steps_h'), body: `<ol class="cksteps">${g.rec.steps.map((x) => `<li>${this._chkStepText(x)}</li>`).join('')}</ol>` })
-          + section({ title: T('chk_expect_h'), body: sug.length ? sug.map((s, i) => `<label class="chk"><input type="checkbox" name="ckx" value="${i}"${s.on ? ' checked' : ''}><span>${this._expText(s.x)}</span></label>`).join('') : `<p class="muted">${T('chk_expect_none')}</p>` })
-          + (going.length ? `<p class="muted ckgoing">${esc(T('chk_save_going', { what: going.map((k) => this._checkName(k)).join(', ') }))}</p>` : '')
-          + '<div class="dval" role="status"></div>',
+          + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(d.name)}">` })
+          + section({ title: T('chk_steps_h'), body: `<ol class="cksteps">${d.rec.steps.map((x) => `<li>${this._chkStepText(x)}</li>`).join('')}</ol>` })
+          + section({ title: T('chk_expect_h'), body: d.sug.length ? d.sug.map((s, i) => `<label class="chk"><input type="checkbox" name="ckx" value="${i}"${s.on ? ' checked' : ''}><span>${this._expText(s.x)}</span></label>`).join('') : `<p class="muted">${T('chk_expect_none')}</p>` })
+          + (d.going.length ? `<p class="muted ckgoing">${esc(T('chk_save_going', { what: d.going.map((k) => this._checkName(k)).join(', ') }))}</p>` : '')
+          // (0.39.0b9) what it needs and nothing here knows: said before it is saved, not at its first run
+          + (unknown.length ? `<p class="muted ckunknown">${esc(T('chk_save_unknown', { what: unknown.map((k) => this._checkName(k)).join(', ') }))}</p>` : '')
+          + newer + '<div class="dval" role="status"></div>',
         foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-save-go', text: again ? T('chk_again_b') : T('chk_save_b') } }),
       });
-      const n = m.querySelector('input[name="ckname"]'); if (n) { n.focus(); n.select(); }
     },
-    _checkSaveGo() {
-      const g = this._sbx, m = this._$.modal, d = this._chkDraft;
-      if (!g || !d) return;
-      const expect = [...m.querySelectorAll('input[name="ckx"]:checked')].map((x) => d.sug[+x.value].x);
-      if (!expect.length) { m.querySelector('.dval').textContent = T('chk_pick_one'); return; }
-      const label = g.label, was = d.again && this._checksOf(label).find((x) => x.id === d.again.id);
-      const c = cleanCheck({ id: was ? was.id : uid(), name: m.querySelector('input[name="ckname"]').value.trim() || T('chk_default'), at: g.rec.at, start: Object.assign(this._checkStart(g.eng.real, [...g.eng.reads].filter((k) => !g.rec.items.includes(k))), g.rec.start), items: g.rec.items, steps: g.rec.steps, answers: g.rec.answers, expect });
-      if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
-      // (0.36.4, D23) over what a check may hold: not saved cut short, said
-      if (c.cut) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
-      this._setChecks(label, was ? this._checksOf(label).map((x) => (x.id === c.id ? c : x)) : this._checksOf(label).concat([c]));
-      this._save();
-      this._closeModal();
-      this._toast(T('chk_saved', { name: c.name }));
-      this._renderChecks();
-      this._runChecks(label, [c.id], true);
-    },
-    _checkDel(id) {
-      const label = this._data.ui.current, cur = this._checksOf(label), c = cur.find((x) => x.id === id);
+    // how: 'over' what is there now, though it was changed while this was recorded; 'new': as a check of its own
+    async _checkSaveGo(how) {
+      const m = this._$.modal, d = this._chkDraft, say = (x) => { m.querySelector('.dval').textContent = x; };
+      if (!d) return;
+      d.name = m.querySelector('input[name="ckname"]').value.trim();
+      const on = [...m.querySelectorAll('input[name="ckx"]:checked')].map((x) => +x.value);
+      d.sug.forEach((s, i) => { s.on = on.includes(i); });
+      const expect = d.sug.filter((s) => s.on).map((s) => s.x);
+      if (!expect.length) { say(T('chk_pick_one')); return; }
+      const of = how === 'new' ? null : d.of;
+      const c = this._checkMade({ id: of ? of.id : d.nid, name: d.name || T('chk_default'), at: d.rec.at, start: this._checkCapture(d.label, { states: d.real, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect }).start, items: d.rec.items, steps: d.rec.steps, answers: d.rec.answers, expect }, say);
       if (!c) return;
-      this._setChecks(label, cur.filter((x) => x.id !== id));
-      const r = this._checkRes.get(label); if (r) r.res.delete(id);
-      this._save();
-      this._renderChecks();
-      this._applyCheckProblems(label);
-      this._toast(T('chk_deleted', { name: c.name }));
+      const r = await this._dlgSaves(() => this._boardChange([{ op: 'check', label: d.label, id: c.id, on: !of ? null : how === 'over' ? this._checkMark(d.label, of.id) : of.on, to: c }], { label: d.label, text: T('chk_u_save', { name: c.name }) }));
+      if (this._chkDraft !== d) return;
+      if (r.why === 'changed' && of) { d.newer = r.res.changed[0].now ? 'changed' : 'gone'; this._checkSaveDraw(); const b = m.querySelector('.cknewb button'); if (b) { b.focus(); b.scrollIntoView({ block: 'nearest' }); } return; }
+      if (!r.ok) return;
+      this._chkDraft = null;
+      this._closeModal();
+      this._toast(T('chk_saved', { name: c.name }), [{ text: T('undo'), fn: this._undoLast() }]);
+    },
+    // a check as it can be kept, from what was put together for one; else null, and say(why): more than one may hold, in numbers; a
+    // value too long; nothing a check can be made of. (0.36.4, D23: never kept cut short)
+    _checkMade(raw, say) {
+      const over = checkOver(raw), c = cleanCheck(raw);
+      if (over.length) say(T('bd_over', { what: overSaid(over) }));
+      else if (!c) say(T('chk_cant'));
+      else if (c.cut) say(T('chk_too_long'));
+      return over.length || !c || c.cut ? null : c;
+    },
+    async _checkDel(id) {
+      const label = this._data.ui.current, c = this._checksOf(label).find((x) => x.id === id);
+      if (!c) return;
+      const r = await this._boardChange([{ op: 'check', label, id, to: null }], { label, text: T('chk_u_del', { name: c.name }) });
+      this._toast(r.ok ? T('chk_deleted', { name: c.name }) : r.said, r.ok ? [{ text: T('undo'), fn: this._undoLast() }] : []);
     },
     _checksSoon(label) { this._clock.after('checks', 400, () => this._runChecks(label)); },
-    _clearCheckRes(label) { this._checkRes.delete(label); },
-    // how each of a function's checks did on the configs as they are (check id → result), for the Checks tab
-    _checkResOf(label) { const h = this._checkRes.get(label); return (h && h.res) || new Map(); },
+    // how each of a function's checks stands (check id → result). (0.39.0b9) An answer is of the check as it was run, the function's
+    // rules and the configs: with any of them another now it is no answer. What came of it here; else what another board (or this
+    // one, before) found on just those, as the integration keeps it (kept: how it came out and when, not each expectation)
+    _checkResOf(label) {
+      const got = this._checkRes.get(label) || new Map(), gen = this._cfgGen || 0, rules = this._rulesKey(label), out = new Map();
+      this._checksOf(label).forEach((c) => {
+        const r = got.get(c.id), k = this._sync.resultOf(label, c.id);
+        if (r && r.gen === gen && r.rules === rules && (r.of === c || canon(r.of) === canon(c))) { r.of = c; out.set(c.id, r); }
+        else if (k) out.set(c.id, { kept: true, ok: k.how === 'ok', unsure: k.how === 'unsure' ? k.why || T('chk_unsure_w') : null, why: k.why || '', res: [], at: k.at });
+      });
+      return out;
+    },
+    // the function's rules, as what a result is of
+    _rulesKey(label) { return canon(this._fnRules(label)); },
     _checkCovered(label, k) {
       if (!k.startsWith('c_')) return true;
       const ci = k.indexOf('|check:'), cid = ci > 0 ? k.slice(ci + 7) : '';
       if (!cid || !this._checksOf(label).some((c) => c.id === cid)) return true;
-      const rec = this._checkRes.get(label);
-      return !!(rec && rec.res.has(cid));
+      return this._checkResOf(label).has(cid);
     },
     // ---- editing a saved check (0.11.2): its name, its steps (order, values, taking one out) and what it expects
     // (each one's state, taking one out, adding one); saved through cleanCheck as a new one is
     // rule: opened to add one
+    // _chkEdit: { label, id, fn (the function's rules), on: the mark what it opened on had, c: the draft, newer: '' | 'changed' |
+    //   'gone' (it was, somewhere else, meanwhile), nid: its id if it is saved as a new one, bad: what is typed wrong }
     _checkEditDlg(id, rule) {
-      const c = this._checksOf(this._data.ui.current).find((x) => x.id === id);
+      const label = this._data.ui.current, c = this._checksOf(label).find((x) => x.id === id);
       if (!c || this._ver) return;
-      this._chkEdit = this._checkEditOn({ id, c: JSON.parse(JSON.stringify(c)) });
+      this._chkEdit = this._checkEditOn({ label, id }, c);
       if (rule) { this._checkRuleAdd(); return; }
       this._checkEditDraw();
       const n = this._$.modal.querySelector('input[name="ckname"]'); if (n) n.focus();
@@ -233,7 +266,7 @@ export const problemsPart = {
     _rulesDlg(add, x) {
       const label = this._data.ui.current;
       if (!label || this._ver) return;
-      this._chkEdit = this._checkEditOn({ id: FN_RULES_ID, fn: true, c: this._fnRulesDraft(label) });
+      this._chkEdit = this._checkEditOn({ label, id: FN_RULES_ID, fn: true }, this._fnRulesDraft(label));
       if (x && cleanRule(x)) {
         this._chkEdit.c.expect.push(cleanRule(x)); this._checkEditDraw();
         // (it is the last one: brought into view, with the focus on its first control)
@@ -243,41 +276,31 @@ export const problemsPart = {
       if (add || !this._chkEdit.c.expect.length) { this._checkRuleAdd(); return; }
       this._checkEditDraw();
     },
-    // ---- (0.39.0b3) a dialog that edits a kept record saves over what it opened on, never over what someone saved since.
-    // What is kept of it now: the check (null: deleted meanwhile), or the function's rules
-    _checkEditNow(d) { const label = this._data.ui.current; return d.fn ? this._fnRules(label) : this._checksOf(label).find((x) => x.id === d.id) || null; },
-    // ... noted as the dialog opens: the function it is of, and what it was opened on
-    _checkEditOn(d) { return Object.assign(d, { label: this._data.ui.current, was: canon(this._checkEditNow(d)), newer: null, over: false, bad: new Map() }); },
-    // ... and asked as it saves: 'changed' or 'gone' when it isn't what it was opened on, null when it is (or when the
-    // person said to save over it)
-    _checkEditNewer(d) {
-      if (d.over) return null;
-      const now = this._checkEditNow(d);
-      return d.label !== this._data.ui.current || now == null ? 'gone' : canon(now) !== d.was ? 'changed' : null;
-    },
+    // ---- (0.39.0b3) a dialog that edits a kept record saves over what it opened on, never over what someone saved since:
+    // (0.39.0b9) what it opened on is the mark it had, and the integration says when that isn't what is there any more
+    _checkEditOn(d, c) { return Object.assign(d, { on: this._checkMark(d.label, d.id), c: JSON.parse(JSON.stringify(c)), newer: '', nid: uid(), bad: new Map() }); },
     // mine: saved over what is there now (a check deleted meanwhile: as a new one). Asked for by name, once
-    _checkEditMine() { const d = this._chkEdit; if (!d) return; d.over = true; d.newer = null; this._checkEditGo(); },
+    _checkEditMine() {
+      const d = this._chkEdit;
+      if (!d) return undefined;
+      if (d.newer === 'gone' && !d.fn) { d.id = d.nid; d.on = null; } else d.on = this._checkMark(d.label, d.id);
+      d.newer = '';
+      return this._checkEditGo();
+    },
     // theirs: the dialog shows what is kept now, and what was written here is let go (deleted meanwhile: there is nothing to show)
     _checkEditTheirs() {
-      const d = this._chkEdit, now = d && this._checkEditNow(d);
+      const d = this._chkEdit, now = d && (d.fn ? this._fnRulesDraft(d.label) : this._checksOf(d.label).find((x) => x.id === d.id));
       if (!d) return;
-      if (now == null || d.label !== this._data.ui.current) { this._chkEdit = null; this._closeModal(); return; }
-      d.c = d.fn ? this._fnRulesDraft(d.label) : JSON.parse(JSON.stringify(now));
-      this._checkEditOn(d);
+      if (!now) { this._chkEdit = null; this._closeModal(); return; }
+      this._checkEditOn(d, now);
       this._checkEditDraw();
     },
-    // (0.39.0b8) the one way a function's rules change, wherever they are changed (the dialog, a guess of Explore's): every
-    // check is run again, held to them, and whatever shows what they come to is drawn again (an open comparison runs again by
-    // itself). Explore's didn't run the checks, and a rule added there was said to be tested by none
-    _rulesChanged(label, rules) {
-      this._setFnRules(label, rules);
-      this._checkRes.delete(label);
-      this._save();
-      this._renderChecks();
-      this._checksDraw();
-      this._cmpDraw();
-      if (this._sbx) this._renderSbx();
-      this._runChecks(label, null, true);
+    // (0.39.0b8) the one way a function's rules change, wherever they are changed (the dialog, a guess of Explore's). on: the mark
+    // of the rules they were made from, when that isn't what is here now. What shows the rules, or was held to them, follows by
+    // itself (_boardMoved)
+    _rulesSave(label, rules, on) {
+      const seen = new Set(), list = rules.filter((x) => { const k = canon(x); if (seen.has(k)) return false; seen.add(k); return true; });
+      return this._boardChange([Object.assign({ op: 'check', label, id: FN_RULES_ID, to: list.length ? fnRulesRecord(list, Date.now()) : null }, on !== undefined ? { on } : {})], { label, text: T('rules_u_save', { fnName: this._fnName(label) }) });
     },
     // a rule added to it (ui/rules.js writes the line)
     _checkRuleAdd() {
@@ -359,12 +382,12 @@ export const problemsPart = {
         + `<button class="ib" data-act="chk-st-up" data-i="${i}" title="${esc(T('chk_e_up'))}"${off(i === 0)}><ha-icon icon="mdi:arrow-up"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-down" data-i="${i}" title="${esc(T('chk_e_down'))}"${off(i === c.steps.length - 1)}><ha-icon icon="mdi:arrow-down"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-del" data-i="${i}" title="${esc(T('chk_e_drop_step'))}"${off(c.steps.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`).join('');
-      const rules = c.expect.map((x, i) => (isRule(x) ? this._ruleHtml(c, x, i, !d.fn && c.expect.length < 2, d.fn, d.bad.get(x)) : '')).join(''), later = this._sync.later(this._data.ui.current, d.id);
+      const rules = c.expect.map((x, i) => (isRule(x) ? this._ruleHtml(c, x, i, !d.fn && c.expect.length < 2, d.fn, d.bad.get(x)) : '')).join(''), later = this._sync.later(d.label, d.id);
       if (d.fn) {
-        const held = this._checkRules(this._data.ui.current).filter((x) => x.k !== 'times').length;
+        const held = this._checkRules(d.label).filter((x) => x.k !== 'times').length;
         m.hidden = false;
         m.innerHTML = dialog({ help: 'testing#rules',
-          cls: 'ckdlg ckfn', icon: 'mdi:ruler', title: T('rules_h', { fnName: esc(this._fnName(this._data.ui.current)) }), lead: T('rules_lead'), wide: true,
+          cls: 'ckdlg ckfn', icon: 'mdi:ruler', title: T('rules_h', { fnName: esc(this._fnName(d.label)) }), lead: T('rules_lead'), wide: true,
           body: `${rules ? `<ul class="cksteps cked">${rules}</ul>` : `<p class="muted">${T('rules_none')}</p>`}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}${held ? `<p class="muted">${P('rules_in_checks', held)}</p>` : ''}${newer}<div class="dval" role="status"></div>`,
           foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save'), disabled: unsaid }, reason: unsaid ? T('chk_rule_unsaid') : '' }),
         });
@@ -428,7 +451,7 @@ export const problemsPart = {
       d.c.expect.push(k === 'state' ? { k, id, state: st } : k === 'attr' ? { k, id, attr, state: attrStr(st) } : { k, id });
       this._checkEditDraw();
     },
-    _checkEditGo() {
+    async _checkEditGo() {
       const d = this._chkEdit, m = this._$.modal;
       if (!d) return;
       this._checkEditRead();
@@ -443,32 +466,24 @@ export const problemsPart = {
         const first = m.querySelector('input[aria-invalid="true"]'); if (first) { first.focus(); first.scrollIntoView({ block: 'nearest' }); }
         return;
       }
-      // (0.39.0b3) saved elsewhere since it was opened: not saved over, and what is written here is kept
-      const newer = this._checkEditNewer(d);
-      if (newer) { d.newer = newer; this._checkEditDraw(); const b = m.querySelector('[data-act="chk-edit-theirs"]'), n = m.querySelector('.cknewer'); if (b) b.focus(); if (n) n.scrollIntoView({ block: 'nearest' }); return; }
-      if (d.fn) {
-        const label = this._data.ui.current, rules = d.c.expect.map(cleanRule).filter(Boolean), seen = new Set();
-        this._chkEdit = null;
-        this._closeModal();
-        this._toast(P('rules_saved', rules.length));
-        this._rulesChanged(label, rules.filter((x) => { const k = canon(x); if (seen.has(k)) return false; seen.add(k); return true; }));
-        return;
+      const say = (x) => { m.querySelector('.dval').textContent = x; };
+      let r, c = null;
+      if (d.fn) r = await this._dlgSaves(() => this._rulesSave(d.label, d.c.expect.map(cleanRule).filter(Boolean), d.on));
+      else {
+        const raw = Object.assign({}, d.c, { id: d.id, name: (d.c.name || '').trim() || T('chk_default') }), kept = this._sync.later(d.label, d.id);
+        // (what a newer board expects of it isn't cut: it goes back as it is with the check. It couldn't be saved at all)
+        c = kept && cleanCheck(raw) && (cleanCheck(raw).cut || []).join() === 'unknown' ? cleanCheck(raw) : this._checkMade(raw, say);
+        if (!c) return;
+        r = await this._dlgSaves(() => this._boardChange([{ op: 'check', label: d.label, id: d.id, on: d.on, to: c }], { label: d.label, text: T('chk_u_save', { name: c.name }) }));
       }
-      const c = cleanCheck(Object.assign({}, d.c, { name: (d.c.name || '').trim() || T('chk_default') }));
-      if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
-      // (what a newer board expects of it isn't cut: it goes back as it is with the check. It couldn't be saved at all)
-      if (c.cut && !(c.cut.join() === 'unknown' && this._sync.later(this._data.ui.current, d.id))) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
-      const label = this._data.ui.current, list = this._checksOf(label);
-      // (one deleted meanwhile, saved all the same: a new check, with what was written here)
-      if (!list.some((x) => x.id === d.id)) Object.assign(c, { id: uid() });
-      this._setChecks(label, list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? c : x)) : list.concat([c]));
-      const r = this._checkRes.get(label); if (r) r.res.delete(d.id);
+      if (this._chkEdit !== d) return;
+      // (0.39.0b3) saved elsewhere since it was opened: not saved over, and what is written here is kept
+      if (r.why === 'changed') { d.newer = !d.fn && !r.res.changed[0].now ? 'gone' : 'changed'; this._checkEditDraw(); const b = m.querySelector('[data-act="chk-edit-theirs"]'), n = m.querySelector('.cknewer'); if (b) b.focus(); if (n) n.scrollIntoView({ block: 'nearest' }); return; }
+      if (!r.ok) return;
       this._chkEdit = null;
-      this._save();
       this._closeModal();
-      this._toast(T('chk_edited', { name: c.name }));
-      this._renderChecks();
-      this._runChecks(label, [c.id], true);
+      const undo = [{ text: T('undo'), fn: this._undoLast() }];
+      this._toast(d.fn ? P('rules_saved', this._fnRules(d.label).length) : T('chk_edited', { name: c.name }), undo);
     },
     // ---- sharing one (0.11.2): as text to copy, and back in from text (cleanCheck takes what's safe of it)
     _checkExport(id) {
@@ -496,6 +511,7 @@ export const problemsPart = {
     _checkImportDlg() {
       if (this._ver) return;
       const m = this._$.modal;
+      this._chkImport = null;
       m.hidden = false;
       m.innerHTML = dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:import', title: T('chk_import_h'), lead: T('chk_import_lead'),
@@ -506,53 +522,61 @@ export const problemsPart = {
       });
       const t = m.querySelector('textarea'); if (t) t.focus();
     },
-    _checkImportGo() {
+    async _checkImportGo() {
       const m = this._$.modal, t = m.querySelector('textarea.ckjson'), say = (x) => { m.querySelector('.dval').textContent = x; };
       if (!t) return;
       let o;
       try { o = JSON.parse(t.value); } catch (e) { say(T('chk_import_bad')); return; }
       if (!o || typeof o !== 'object' || o.functions_board_check !== 1) { say(T('chk_import_bad')); return; }
       // (held to what this board knows: a part of it from a newer board is said, not dropped)
-      const c = cleanCheck(Object.assign({}, o, { id: uid() }), { stored: true });
+      const label = this._data.ui.current, over = checkOver(o), c = cleanCheck(Object.assign({}, o, { id: (this._chkImport = this._chkImport || uid()) }), { stored: true });
+      if (over.length) { say(T('bd_over', { what: overSaid(over) })); return; }
       if (!c) { say(T('chk_cant')); return; }
-      if (c.cut && c.cut.includes('unknown')) { say(T('chk_import_newer')); return; }
-      if (c.cut) { say(T('chk_too_big', { what: c.cut.join(', ') })); return; }
-      const label = this._data.ui.current;
-      this._setChecks(label, this._checksOf(label).concat([c]));
-      this._save();
+      if (c.cut) { say(c.cut.includes('unknown') ? T('chk_import_newer') : T('chk_too_long')); return; }
+      const r = await this._dlgSaves(() => this._boardChange([{ op: 'check', label, id: c.id, on: null, to: c }], { label, text: T('chk_u_save', { name: c.name }) }));
+      if (!r.ok) return;
+      this._chkImport = null;
       this._closeModal();
-      this._toast(T('chk_imported', { name: c.name }));
-      this._renderChecks();
-      this._runChecks(label, [c.id], true);
+      this._toast(T('chk_imported', { name: c.name }), [{ text: T('undo'), fn: this._undoLast() }]);
     },
-    // replay checks on the function's current configs; results kept until the configs change. given: the configs
-    // the scan already read (another function's)
+    // a function's checks replayed on its configs as they are; without force, only those with no answer yet for how things are
+    // now. given: the configs the scan already read (another function's)
     async _runChecks(label, ids, force, given) {
-      // (0.36.4, D28) → { n, done, failed, unsure }: how many it was asked to replay and how many it did, from this
-      // replay's own results (a caller counting a whole run needs to know what didn't run)
+      // (0.36.4, D28) → { n, done, failed, unsure }: how many it was asked to replay and how many have an answer that is of how
+      // things are now (a caller counting a whole run needs to know what didn't run)
       const list = this._checksOf(label).filter((c) => !ids || ids.includes(c.id));
-      const sum = (rec) => { const xs = list.map((c) => rec && rec.res.get(c.id)).filter(Boolean); return { n: list.length, done: xs.length, failed: xs.filter((x) => !x.ok && !x.unsure).length, unsure: xs.filter((x) => !x.ok && x.unsure).length }; };
+      const sum = () => { const res = this._checkResOf(label), xs = list.map((c) => res.get(c.id)).filter(Boolean); return { n: list.length, done: xs.length, failed: xs.filter((x) => !x.ok && !x.unsure).length, unsure: xs.filter((x) => !x.ok && x.unsure).length }; };
       if (!list.length || this._ver) return { n: list.length, done: 0, failed: 0, unsure: 0 };
-      const gen = this._cfgGen || 0, have = this._checkRes.get(label);
-      if (!force && have && have.gen === gen && list.every((c) => have.res.has(c.id))) return sum(have);
-      const run = await this._checksWith(label, list, given);
-      const rec = have && have.gen === gen ? have : { gen, res: new Map() };
-      for (let idx = 0; idx < list.length; idx++) {
-        const c = list[idx];
+      const gen = this._cfgGen || 0, have = this._checkResOf(label), todo = force ? list : list.filter((c) => !have.has(c.id) || have.get(c.id).kept);
+      if (!todo.length) return sum();
+      const rules = this._rulesKey(label), run = await this._checksWith(label, todo, given), got = this._checkRes.get(label) || new Map(), mine = new Map();
+      for (let idx = 0; idx < todo.length; idx++) {
+        const c = todo[idx];
+        let x;
         try {
           const held = this._checkHeld(label, c), r = await runCheck(held, await run.of(run.items[idx]));
-          rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, uncap: (r.gaps || []).some((x) => x.why === 'uncaptured'), going: [...new Set((r.going || []).map((x) => x.key))] });
-        }
-        catch (e) { rec.res.set(c.id, { ok: false, unsure: errText(e), res: [] }); }
+          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
+        } catch (e) { x = { ok: false, unsure: errText(e), res: [] }; }
+        Object.assign(x, { of: c, rules, gen, at: Date.now() });
+        got.set(c.id, x); mine.set(c.id, x);
       }
-      rec.at = Date.now();
-      this._checkRes.set(label, rec);
-      // (0.39.0) in History too, when it says something new
-      this._flChecks(label, this._checksOf(label), rec.res, (c, r) => { const i = r.res.findIndex((x) => !x.ok); return i < 0 ? '' : unhtml(this._expText((r.exp || c.expect)[i], r.res[i].got, r.res[i])); });
+      this._checkRes.set(label, got);
+      // (0.39.0b9) told to the integration, which keeps it for every board and for the function's history: what is still of how things
+      // are now, unless it has the same already from a moment ago
+      const now = this._checkResOf(label), told = this._checksOf(label).filter((c) => now.get(c.id) && now.get(c.id) === mine.get(c.id)).map((c) => { const x = mine.get(c.id); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x) }; });
+      const same = (x) => { const k = this._sync.resultOf(label, x.id); return !!k && k.how === x.how && (k.why || '') === x.why.slice(0, 300) && Date.now() - k.at < TOLD_MS; };
+      if (force ? told.length : !told.every(same)) this._ha.quiet(this._sync.checksRan(label, told).then(() => this._pageRefresh()), 'the answer shows here all the same', null);
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();
       else this._checksDraw();
-      return sum(rec);
+      return sum();
+    },
+    // why a check didn't pass, in plain words ('' when it did)
+    _checkWhy(c, x) {
+      if (x.ok) return '';
+      if (x.unsure) return String(x.unsure);
+      const i = (x.res || []).findIndex((y) => !y.ok);
+      return i < 0 ? x.why || '' : unhtml(this._expText((x.exp || c.expect)[i], x.res[i].got, x.res[i]));
     },
     // what a function's checks run with (runCheck's o), read once for all of them: { items: each check's automations and
     // scripts [{ id, cfg }], of(items) → o for those }. (Apart since the comparison of an edit runs them too, on two versions)
@@ -585,16 +609,11 @@ export const problemsPart = {
       return { items: itemsList, of };
     },
     _checkProblems(label) {
-      const r = this._checkRes.get(label), out = [];
-      if (!r) return out;
-      this._checksOf(label).forEach((c) => {
-        const x = r.res.get(c.id);
-        if (!x || x.ok) return;
-        if (x.unsure) { out.push({ sev: 'warn', kind: 'c_unsure', ref: 'check:' + c.id, by: [], name: c.name, detail: x.unsure, uncap: !!x.uncap }); return; }
-        const i = x.res.findIndex((y) => !y.ok);
-        out.push({ sev: 'error', kind: 'c_failed', ref: 'check:' + c.id, by: [], name: c.name, detail: i >= 0 ? unhtml(this._expText((x.exp || c.expect)[i], x.res[i].got, x.res[i])) : '' });
+      const res = this._checkResOf(label);
+      return this._checksOf(label).filter((c) => res.has(c.id) && !res.get(c.id).ok).map((c) => {
+        const x = res.get(c.id), it = { ref: 'check:' + c.id, by: [], name: c.name, detail: this._checkWhy(c, x) };
+        return x.unsure ? Object.assign({ sev: 'warn', kind: 'c_unsure', uncap: !!x.uncap }, it) : Object.assign({ sev: 'error', kind: 'c_failed' }, it);
       });
-      return out;
     },
     _applyCheckProblems(label) {
       const m = this._model;
@@ -630,9 +649,11 @@ export const problemsPart = {
     },
     // (0.39.0b8) recorded again, as "can't say" asks for: its steps played on a sandbox that captures all they read, then saved
     // over it, what it expects kept (what this run came to besides is offered)
+    // (0.39.0b9) a recording is of the check it was begun for, as that was then: changed meanwhile (on another board, say), it isn't
+    // saved over without being asked
     async _checkAgain(id) {
-      const c = await this._checkPlay(id, 0);
-      if (c && this._sbxOn()) this._checkSaveDlg(c);
+      const label = this._data.ui.current, on = this._checkMark(label, id), c = await this._checkPlay(id, 0);
+      if (c && this._sbxOn()) this._checkSaveDlg({ label, id, on, c });
     },
     async _checkReplay(id) {
       const c = await this._checkPlay(id, 300);

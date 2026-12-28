@@ -55,12 +55,12 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.pchip').click(); await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
     await audit(page, 'problems', found);
     // (0.37.0) the function's Checks tab: one check that passes and one that fails, then none
-    await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'a11ok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    await el(page, (b) => fbSeed(b, b._data.ui.current, [{ id: 'a11ok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
       { id: 'a11bad', name: 'Expects the wrong thing', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
     await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="checks"]').click();
     await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.fchk .ckr')]; return (r.length === 2 && r.every((x) => !x.classList.contains('ck-none'))) || null; }), 15000);
     await audit(page, 'the function\'s panel, Checks', found);
-    await el(page, (b) => { b._setChecks(b._data.ui.current, []); b._checksDraw(); b._applyCheckProblems(b._data.ui.current); });
+    await el(page, async (b) => { await fbSeed(b, b._data.ui.current, []); b._checksDraw(); b._applyCheckProblems(b._data.ui.current); });
     await page.waitForTimeout(300);
     await audit(page, 'the function\'s panel, no checks', found);
     await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="problems"]').click();
@@ -211,10 +211,10 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'tune, a step\'s menu', found);
     // an edit compared with what is saved: one check that breaks, one that can't tell; then a rule in its check's editor, and
     // the first difference in the sandbox
-    await el(page, (b) => {
+    await el(page, async (b) => {
       b._closeMenu(); const L = b._data.ui.current, st = b._hass.states, base = { at: Date.now(), items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }, { op: 'advance', ms: 36e5 }], start: Object.fromEntries(Object.keys(st).slice(0, 280).concat(['cover.garage_door', 'timer.garage_open', 'input_boolean.garage_auto_close', 'sun.sun']).filter((k) => st[k]).map((k) => [k, { state: k === 'cover.garage_door' ? 'closed' : k === 'timer.garage_open' ? 'idle' : k === 'input_boolean.garage_auto_close' ? 'on' : st[k].state, attributes: k === 'cover.garage_door' ? { supported_features: 15 } : k === 'sun.sun' || k === 'timer.garage_open' ? st[k].attributes : {} }])) };
       const start2 = Object.assign({}, base.start); delete start2['input_boolean.garage_auto_close'];
-      b._setChecks(L, [Object.assign({ id: 'ca', name: 'Closes by itself', expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }, { k: 'apart', id: 'cover.garage_door', is: 'open', other: 'input_boolean.garage_auto_close', otherIs: 'on', secs: 1800 }] }, base), Object.assign({ id: 'cb', name: 'An old one', expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }] }, base, { start: start2 })]);
+      await fbSeed(b, L, [Object.assign({ id: 'ca', name: 'Closes by itself', expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }, { k: 'apart', id: 'cover.garage_door', is: 'open', other: 'input_boolean.garage_auto_close', otherIs: 'on', secs: 1800 }] }, base), Object.assign({ id: 'cb', name: 'An old one', expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }] }, base, { start: start2 })]);
       const t = b._tune.cur.items[0]; t.draft = Object.assign({}, t.base, { triggers: [], actions: [] }); b._tuneDraw(); b._cmpOpen();
     });
     await until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase === 'done') || null; }), 15000);
@@ -226,7 +226,7 @@ test('a11y', async ({ browser }) => {
     await el(page, (b) => b._closeModal());
     await fbq(page, '.drawer [data-act="cmp-show"]').click(); await fbq(page, '.drawer .sbcmp .cmpt').waitFor({ timeout: 15000 });
     await audit(page, 'the first difference in the sandbox', found);
-    await el(page, (b) => { b._closeDrawer(); b._setChecks(b._data.ui.current, []); b._tune.drafts.clear(); b._openTune(b._model.nodes.get('automation.garage_left_open')); });
+    await el(page, async (b) => { b._closeDrawer(); await fbSeed(b, b._data.ui.current, []); b._tune.drafts.clear(); b._openTune(b._model.nodes.get('automation.garage_left_open')); });
     await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
     await el(page, (b) => { b._closeMenu(); const t = b._tune.cur.items[0]; b._tuneExtra(t.key).clear(); b._tuneDiscard(); const L = b._layout(b._model.label); delete L.pins; b._closeDrawer(); });
     // 0.31.0 the function's panel: a group, two values linked out of step, a preset, the preset's name field; then its Configure

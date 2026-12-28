@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, FN_RULES_ID, fmtDiffDur, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, fmtDiffDur, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
@@ -359,125 +359,6 @@ export class FunctionsBoard extends HTMLElement {
       return st;
     }
     _client() { if (!this._cid) this._cid = uid() + uid(); return this._cid; }
-    _markSaved(part) { this._sync.markSaved(this._data, part); }
-    _save() {
-      if (!this._data) return;
-      this._savePending = true;
-      // off the page, with its clock stopped, it's written at once: a write finishes wherever the board is
-      if (!this._clock.running) { this._flushSave(); return; }
-      this._clock.after('save', 700, () => this._doSave());
-    }
-    // a change made just before the tab closes or the page is left still gets written
-    _flushSave() {
-      if (!this._savePending || !this._data) return;
-      this._clock.cancel('save');
-      this._doSave();
-    }
-    // (0.38.0) Everything of the board's own data that waits to be written, written and waited for: the integration
-    // reads a function's layout and checks itself now (a version saved, a version planned), so what it reads must be
-    // what this board shows. A write that failed is still pending afterwards (_doSave tries again): it is said there
-    async _savedNow() {
-      this._flushSave();
-      await (this._saveChain || Promise.resolve());
-    }
-    // ... and the other way round: what the integration wrote of the board's own data (a version made active puts
-    // its layout and saved checks back) taken in now, not when its notice arrives
-    async _sharedNow(label) {
-      if (this._storeMode !== 'shared' || !this._data) return;
-      const asked = this._store.stamp();
-      const r = await this._sync.takeRemote(this._data);
-      this._store.put('data', true, asked);
-      if (r && r.setUp != null) this._setUp = r.setUp;
-      if (label && this._sync.sepChecks) await this._sync.takeRemoteChecks(this._data, label);
-    }
-    _doSave() {
-      this._savePending = false;
-      this._clock.cancel('save-retry');
-      // one write at a time, each looking at the data as it is when its turn comes
-      this._saveChain = (this._saveChain || Promise.resolve()).then(() => this._writeNow()).then(() => { this._saveFails = 0; }, (e) => {
-        // (0.36.7, C02) what failed is still to be written (BoardSync noted only it as not stored): it stays pending, is
-        // tried again after a pause that grows (2 s, 4 s … a minute), at once when the connection comes back
-        // (_catchUp), and when the page is left. Said once, not at every try
-        this._savePending = true;
-        this._saveFails = (this._saveFails || 0) + 1;
-        if (this._saveFails === 1) this._toast(T('could_not_save_the_layout', { message: errText(e) }) + ' ' + T('save_retry'));
-        this._clock.after('save-retry', Math.min(SAVE_RETRY_MAX, SAVE_RETRY_MS * 2 ** (this._saveFails - 1)), () => { if (this._savePending) this._doSave(); });
-      });
-      return this._saveChain;
-    }
-    async _writeNow() {
-      const conflicts = await this._sync.write(this._data);
-      for (const c of conflicts) {
-        // (0.36.5, B06) the list or a function's checks, stored with another board's changes meanwhile: taken in
-        if (c.kind === 'functions') { this._renderList(); continue; }
-        if (c.kind === 'checks') {
-          // (0.37.1, N05) and one this board changed that another deleted meanwhile: kept, and said
-          const said = [c.ids.length ? P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }) : '', (c.back || []).length ? P('chk_back_kept', c.back.length, { fnName: this._fnName(c.label) }) : ''].filter(Boolean).join(' ');
-          if (said) this._toast(said);
-          if (this._clearCheckRes) this._clearCheckRes(c.label);
-          if (this._sbx && this._sbx.label === c.label) this._renderChecks();
-          else this._checksDraw();
-          continue;
-        }
-        // another board saved this function's layout since this one read it: its version won
-        this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
-        if (this._model && this._model.label === c.label) this._placeSoon(() => { this._place(); this._render(); });
-      }
-      this._verOnFollow();
-    }
-    async _onShared(msg) {
-      // another open board (another admin, or this admin on another device) saved: take its changes
-      const d = msg || {};
-      if (this._storeMode !== 'shared' || !this._data) return;
-      // (0.38.0rc25) the integration turned off (or on again) while this page is open: it changes nothing meanwhile
-      if (d.what === 'set_up') { this._setUp = !!d.on; return; }
-      if (d.client && d.client === this._client()) return;
-      if (!['versions', 'nodered', 'aside', 'log', 'pause', 'changed'].includes(d.what)) this._snaps.heard();
-      // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
-      if (d.what === 'versions') { this._parkedStale(); if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
-      // (0.38.0) the integration's engine: something parked, put back or kept (the lists that show them are read
-      // again), a version made active somewhere else (by another board, or by Home Assistant itself: everything
-      // held of the function is read again)
-      if (d.what === 'parking' || d.what === 'kept') { this._parkedHeard(d); return; }
-      // (0.38.0) when a function last changed, for Home's order by it
-      if (d.what === 'changed') { if (d.label) { this._sync.changed = Object.assign({}, this._sync.changed, { [d.label]: d.at }); this._renderList(); } return; }
-      // (a switch parks and puts back without a notice for each piece: what is parked is read again after it, on the
-      // board that asked too)
-      // (0.38.0rc11) a function paused, resumed, or what waits for its Resume: by this board, another, or Home Assistant
-      if (d.what === 'pause') { this._pausesHeard(); return; }
-      if (d.what === 'switch') { this._parkedHeard(d); this._switchHeard(d); return; }
-      if (d.what === 'nodered') {
-        this._nrTheirs();
-        return;
-      }
-      // (0.37.0) another board dismissed a template that hasn't been true, or brought one back
-      // (0.39.0) ... or something else set aside across the home
-      // (0.39.0) something new in a function's list of changes
-      if (d.what === 'log') { if (d.label === this._data.ui.current) this._dbgReload(); return; }
-      if (d.what === 'aside') { this._ha.quiet(this._sync.asideRead().then(() => this._asideHeard()), 'what was set aside stays as it was read', null); return; }
-      if (d.what === 'checks' && this._sync.sepChecks && d.label) {
-        try {
-          if (await this._sync.takeRemoteChecks(this._data, d.label) && d.label === this._data.ui.current) { this._renderChecks(); this._checksSoon(d.label); }
-        } catch (e) { /* keep current checks */ }
-        return;
-      }
-      const act = this.shadowRoot.activeElement;
-      if (this._drag || (act && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName))) {
-        // finish what's in hand first; pick the change up shortly after
-        this._clock.after('remote', 1500, () => this._onShared({ what: 'all' }));
-        return;
-      }
-      try {
-        const asked = this._store.stamp();
-        const r = await this._sync.takeRemote(this._data);
-        // the board data is as new as this question: registries asked before it delete nothing it names
-        this._store.put('data', true, asked);
-        if (r && r.setUp != null) this._setUp = r.setUp;
-        this._staleCheck();
-        this._renderList();
-        if (this._data.ui.current && this._data.functions.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
-      } catch (e) { /* keep what we have */ }
-    }
     _viewKey(label) { return label + '|' + this._mode() + (this._compact ? '|narrow' : ''); }
     _viewFor(label) {
       // pan and zoom are per person and per board size (sidebar page, dashboard card, phone);
@@ -492,30 +373,6 @@ export class FunctionsBoard extends HTMLElement {
       const L = all[label];
       L.nodes = L.nodes || {}; L.frames = L.frames || []; L.notes = L.notes || [];
       return L;
-    }
-    // (all kept with its checks: the record of its own rules too, FN_RULES_ID in ui/rules.js, never a check)
-    _checksOf(label) { return this._checksAll(label).filter((c) => c.id !== FN_RULES_ID); }
-    _checksAll(label) {
-      if (!label || (this._ver && this._ver.label === label)) return [];
-      if (this._sync.sepChecks) {
-        this._data.checks = this._data.checks || {};
-        const L = this._data.layouts && this._data.layouts[label];
-        if (L && Array.isArray(L.checks)) {
-          if (!(this._data.checks[label] && this._data.checks[label].length) && L.checks.length) this._data.checks[label] = L.checks;
-          delete L.checks;
-        }
-        return this._data.checks[label] || [];
-      }
-      return this._layout(label).checks || [];
-    }
-    _setChecks(label, list, all) { // all: the list is everything (its rules' record too); else the rules stay as they are
-      if (!label) return;
-      if (!all && !(list || []).some((c) => c.id === FN_RULES_ID)) list = (list || []).concat(this._checksAll(label).filter((c) => c.id === FN_RULES_ID));
-      if (this._sync.sepChecks) {
-        this._data.checks = this._data.checks || {};
-        if (list && list.length) this._data.checks[label] = list; else delete this._data.checks[label];
-        if (this._data.layouts && this._data.layouts[label] && 'checks' in this._data.layouts[label]) delete this._data.layouts[label].checks;
-      } else this._layout(label).checks = list;
     }
     _known(x) {
       if (this._hass.states[x] || this._entMap.has(x)) return x;
@@ -689,7 +546,7 @@ export class FunctionsBoard extends HTMLElement {
           checks: d.checks && typeof d.checks === 'object' ? d.checks : {},
           ui: Object.assign({ current: null, list: true, outside: true, suggest: true, legend: false }, d.ui || {}),
         };
-        this._markSaved();
+        this._sync.markSaved(this._data);
         // (rc21) a first board the integration didn't take: none of it counts as stored, and it is saved again
         if (this._sync.notStored()) this._save();
         await Promise.all([this._loadRegistries('warm'), this._loadDescriptions()]);
@@ -790,7 +647,7 @@ export class FunctionsBoard extends HTMLElement {
         // functions keep theirs. No labels at all, or every function's gone at once, changes nothing
         const r = labelsGone(this._data, (l) => this._labelMap.has(l), this._labels.length, Date.now());
         if (r.changed) this._save();
-        r.dropped.forEach((l) => this._ha.quiet(this._ws({ type: 'functions_board/version_delete', label: l, client: this._client() }), 'versions of a label gone 30 days go with its layout; another board may have deleted them first', null));
+        r.dropped.forEach((l) => this._ha.quiet(this._boardForget(l), 'what is kept of a label gone 30 days goes at a later read; another board may have done it first', null));
       }
     }
     _cleanLayouts(all) {
@@ -830,7 +687,7 @@ export class FunctionsBoard extends HTMLElement {
     _catchUp() {
       if (!this._data || this._booting) return;
       // (0.36.7, C02) a save that failed while the connection was gone is tried again now
-      if (this._savePending) this._flushSave();
+      this._flushSave();
       // (0.36.10, S2) and the next change takes a snapshot of how things are now
       this._snaps.rearm();
       this._store.changed('cfg:'); this._store.changed('reg');

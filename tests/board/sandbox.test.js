@@ -299,11 +299,11 @@ test('0.11.2 a saved check replays a helper that follows what it reads', async (
   await until(() => el(page, (b, h) => !!(b._model && b._model.nodes.has(h)) || null, HOT), 10000);
   const res = await el(page, async (b, a) => {
     b._src = new Map();  // as after a config change: the replay asks for the rules itself
-    const L = b._layout(a.garage);
     // (as a check saved from a run has it since 0.37.2: what it starts from captured, the function's pieces and the sun)
-    L.checks = [{ id: 'fbhot1', name: 'Hot when warm', at: Date.now(), start: b._checkStart(b._hass.states, ['sun.sun']), items: [], steps: [{ op: 'set', id: a.T, state: '26.5' }], answers: [], expect: [{ k: 'state', id: a.HOT, state: 'on' }] }];
+    const x = { k: 'state', id: a.HOT, state: 'on' };
+    await fbSeed(b, a.garage, [{ id: 'fbhot1', name: 'Hot when warm', at: Date.now(), start: b._checkCapture(a.garage, { states: b._hass.states, reads: ['sun.sun'], expect: [x] }).start, items: [], steps: [{ op: 'set', id: a.T, state: '26.5' }], answers: [], expect: [x] }]);
     await b._runChecks(a.garage, null, true);
-    const r = b._checkRes.get(a.garage).res.get('fbhot1');
+    const r = b._checkResOf(a.garage).get('fbhot1');
     return { ok: r.ok, got: r.res.map((x) => x.got) };
   }, { garage, T, HOT });
   check('0.11.2 a saved check replays a threshold helper following its sensor', res.ok && res.got[0] === 'on', res);
@@ -356,11 +356,9 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const D = (fn, arg) => el(page, fn, arg);
-  await D((b, label) => {
-    b._layout(label).checks = [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [],
+  await D((b, label) => fbSeed(b, label, [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [],
       steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }],
-      expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }];
-  }, garage);
+      expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }]), garage);
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   // (0.37.0: the sandbox's checks are a tab of their own; a check's Edit, Share and Delete are in its menu)
@@ -1019,7 +1017,7 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   const garage = await openFn(page, /garage/i);
   await fake.setState('cover.garage_door', 'closed', { friendly_name: 'Garage Door', current_position: 0 });
   // a check captured with the door open and no attributes at all
-  await el(page, (b, l) => b._setChecks(l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);
+  await el(page, (b, l) => fbSeed(b, l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
@@ -1027,7 +1025,7 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   check('0.37.2 replayed from a check: its captured state, with no attributes (the live ones were put in), at the check\'s own time', got.state === 'open' && !('current_position' in got.attrs) && Date.parse(got.changed) < Date.now() - 3600e3, got);
   // (N23) a run recorded and saved as a check captures what it read that isn't a box (the sun its condition reads), so
   // replayed later it reads the sun as it was, and isn't unsure for it
-  await el(page, (b) => b._setChecks(b._model.label, []));
+  await el(page, (b) => fbSeed(b, b._model.label, []));
   await el(page, async (b, l) => { await b._sbxNew(l, null, null, b._dw.state); }, garage);
   const sunWas = await el(page, (b) => b._hass.states['sun.sun'] && b._hass.states['sun.sun'].state);
   const saved = await el(page, async (b, l) => {
@@ -1037,11 +1035,11 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
     await e.settle();
     b._checkSaveDlg();
     const box = b._$.modal.querySelector('input[name="ckx"]'); if (box) box.checked = true;
-    b._checkSaveGo();
+    await b._checkSaveGo();
     const c = b._checksOf(l)[0];
     if (!c) return { none: true };
     await b._runChecks(l, null, true);
-    const r = b._checkRes.get(l), x = r && r.res.get(c.id);
+    const x = b._checkResOf(l).get(c.id);
     return { sun: c.start['sun.sun'] && c.start['sun.sun'].state, read: e.reads.has('sun.sun'), unsure: x && x.unsure };
   }, garage);
   check('0.37.2 a check saved from a run captures what it read off the board (the sun), as it was', saved && saved.read && saved.sun === sunWas, saved);

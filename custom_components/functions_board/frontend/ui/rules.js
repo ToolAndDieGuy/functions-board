@@ -26,10 +26,6 @@ export const rulesPart = {
       return r && Array.isArray(r.expect) ? r.expect.map(cleanRule).filter(Boolean) : [];
     },
     _fnRulesDraft(label) { return fnRulesRecord(JSON.parse(JSON.stringify(this._fnRules(label)))); },
-    _setFnRules(label, rules) {
-      const rest = this._checksOf(label);
-      this._setChecks(label, rules.length ? rest.concat([fnRulesRecord(rules, Date.now())]) : rest, true);
-    },
     // the rules its saved checks hold themselves
     _checkRules(label) { return this._checksOf(label).flatMap((c) => c.expect.filter(isRule)).map(cleanRule).filter(Boolean); },
     // a check as it is run: held to the function's rules as well as its own (how many times something happens is said of one
