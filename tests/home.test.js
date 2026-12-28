@@ -2,25 +2,25 @@
 //   one tag a card, the most pressing; the cards in the order the person chose, and the orders they made
 const { homeTag, homeOrder, homeGroups, homeCustom, homeOrderSave, homeOrderDrop, homeOrderName, cleanHomeView, homeOff, offWords, snapOn, onState } = require('./lib/board-lib');
 const { check } = require('./lib/check');
-const c = (name, o = {}) => Object.assign({ label: name.toLowerCase(), name, probs: null, checkBad: 0, paused: false, ran: null }, o);
+const c = (name, o = {}) => Object.assign({ label: name.toLowerCase(), name, probs: null, paused: false, ran: null }, o);
 
 check('a card with nothing to say has no tag', homeTag(c('A')) === null && homeTag(c('A', { probs: { e: 0, w: 0 } })) === null && homeTag(null) === null);
-check('something broken is the tag, over a check that failed and over paused', homeTag(c('A', { probs: { e: 2, w: 0 }, checkBad: 1, paused: true })) === 'problem');
-check('a check that didn\'t pass is the tag over paused', homeTag(c('A', { checkBad: 1, paused: true })) === 'check');
+check('something broken is the tag, over a check that failed and over paused', homeTag(c('A', { probs: { e: 2, w: 0 }, checkFailed: 1, paused: true })) === 'problem');
+check('a check that didn\'t pass is the tag over paused', homeTag(c('A', { checkFailed: 1, paused: true })) === 'check');
 check('paused is the tag when nothing else is', homeTag(c('A', { paused: true })) === 'paused');
 // 0.39.0b8 one answer to "does it need a look": the count, its filter, the order, the tag and the red of a figure all go by it
 {
   const L = require('./lib/board-lib');
-  const all = c('A', { probs: { e: 2, w: 3 }, runBad: 1, checkBad: 4, paused: true });
+  const all = c('A', { probs: { e: 2, w: 3 }, runBad: 1, checkFailed: 4, paused: true });
   check('0.39.0b8 what a function needs a look for: broken, a last run that failed, a check that fails or can\'t say, worth a look, in that order', L.homeNeeds(all).map((x) => x.k + x.n).join() === 'problem2,run1,check4,look3' && !L.homeNeeds(null).length && !L.homeNeeds(c('A', { paused: true, off: 1, autos: 2 })).length, L.homeNeeds(all));
-  const some = [c('A', { probs: { e: 1, w: 0 } }), c('B', { runBad: 1 }), c('C', { checkBad: 1 }), c('D', { probs: { e: 0, w: 3 }, paused: true }), c('E', { paused: true }), c('F')];
+  const some = [c('A', { probs: { e: 1, w: 0 } }), c('B', { runBad: 1 }), c('C', { checkFailed: 1 }), c('D', { probs: { e: 0, w: 3 }, paused: true }), c('E', { paused: true }), c('F')];
   check('0.39.0b8 every function the count has wears its reason, and one it hasn\'t never does', some.map((x) => String(homeTag(x))).join() === 'problem,run,check,look,paused,null' && L.homeFilter(some, 'review').map((x) => x.name).join('') === 'ABCD', some.map(homeTag));
 }
 // 0.38.0: the cards in the order the person chose, A to Z to start with; what is alike by name
 const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.name).join(' ');
 {
   const cards = [c('Zed', { ran: 5, size: 2, changed: 9, areas: ['Yard'], probs: { e: 0, w: 4 } }), c('alpha', { ran: 900, size: 2, changed: null, areas: [], probs: null }),
-    c('Fn 10', { ran: null, size: 30, changed: 5, areas: ['Attic', 'Yard'], probs: { e: 1, w: 0 }, paused: true }), c('Fn 2', { ran: 50, size: 1, changed: 70, areas: ['Yard'], probs: { e: 3, w: 0 } }), c('Mid', { ran: 50, checkBad: 1 })];
+    c('Fn 10', { ran: null, size: 30, changed: 5, areas: ['Attic', 'Yard'], probs: { e: 1, w: 0 }, paused: true }), c('Fn 2', { ran: 50, size: 1, changed: 70, areas: ['Yard'], probs: { e: 3, w: 0 } }), c('Mid', { ran: 50, checkFailed: 1 })];
   check('0.38.0 A to Z whatever the case, 2 before 10, and nothing pressing goes ahead', names(cards, 'name') === 'alpha Fn 2 Fn 10 Mid Zed' && names(cards) === names(cards, 'name') && names(cards, 'nonsense') === names(cards, 'name'), names(cards, 'name'));
   check('0.38.0 problems: most errors first, then (0.39.0b8) a last run that failed, a check that didn\'t pass, most worth a look, the rest by name', names(cards, 'prob') === 'Fn 2 Fn 10 Mid Zed alpha' && names(cards.concat(c('Run', { runBad: 1 })), 'prob') === 'Fn 2 Fn 10 Run Mid Zed alpha', names(cards, 'prob'));
   check('0.38.0 area: by the first area\'s name, those with none last', names(cards, 'area') === 'Fn 10 Fn 2 Zed alpha Mid', names(cards, 'area'));
@@ -56,7 +56,7 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
   check('all of them off is said so, and one alone in its own words', offWords(10, 10) === 'All 10 automations off' && offWords(1, 1) === 'Its automation is off', [offWords(10, 10), offWords(1, 1)]);
   check('some automations off is the tag when nothing else is', homeTag(c('A', { off: 3, autos: 10 })) === 'off' && homeTag(c('A', { off: 0, autos: 10 })) === null && homeTag(c('A', { off: 0, autos: 0 })) === null);
   check('paused (the board\'s own Pause, still in effect) is said over the count, and so are a problem and a failed check', homeTag(c('A', { off: 2, autos: 2, paused: true })) === 'paused'
-    && homeTag(c('A', { off: 1, autos: 2, checkBad: 1 })) === 'check' && homeTag(c('A', { off: 1, autos: 2, probs: { e: 1, w: 0 } })) === 'problem');
+    && homeTag(c('A', { off: 1, autos: 2, checkFailed: 1 })) === 'check' && homeTag(c('A', { off: 1, autos: 2, probs: { e: 1, w: 0 } })) === 'problem');
 }
 {
   // (0.37.0) where a function's automations stand against what's defined for them
@@ -114,11 +114,11 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
 {
   const L = require('./lib/board-lib');
   const cards = [
-    { name: 'Garage', probs: { e: 0, w: 0 }, checkBad: 0, paused: false, checks: 2 },
-    { name: 'Morning', probs: { e: 1, w: 0 }, checkBad: 0, paused: true, checks: 0 },
-    { name: 'Furnace', probs: { e: 0, w: 2 }, checkBad: 0, paused: false, checks: 0 },
-    { name: 'Porch', probs: null, checkBad: 1, paused: false, checks: 3 },
-    { name: 'Attic', probs: { e: 0, w: 0 }, checkBad: 0, paused: true, checks: 1 },
+    { name: 'Garage', probs: { e: 0, w: 0 }, paused: false, checks: 2 },
+    { name: 'Morning', probs: { e: 1, w: 0 }, paused: true, checks: 0 },
+    { name: 'Furnace', probs: { e: 0, w: 2 }, paused: false, checks: 0 },
+    { name: 'Porch', probs: null, checkFailed: 1, paused: false, checks: 3 },
+    { name: 'Attic', probs: { e: 0, w: 0 }, paused: true, checks: 1 },
   ];
   const of = (k) => L.homeFilter(cards, k).map((c) => c.name).join();
   check('0.39.0b6 Home\'s counts: all of them, what needs a look (a problem, a thing worth a look, a check that fails), paused; (0.39.0b8) none of functions without checks', JSON.stringify(L.homeCounts(cards)) === JSON.stringify({ all: 5, review: 3, paused: 2 }), L.homeCounts(cards));
@@ -140,7 +140,7 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
 {
   const L = require('./lib/board-lib');
   const a = { ran: 18, failed: 1, stopped: 4, more: true }, say = (c, got) => L.cardFigures(c, got).map((f) => (f.v == null ? '-' : f.v) + (f.more ? '+' : '') + (f.of ? '/' + f.of : '') + (f.bad ? '!' : '') + (f.warn ? '?' : '')).join(' ');
-  const c = { autos: 2, na: 0, checks: 3, checkRan: true, checkBad: 1, runBad: 1 };
+  const c = { autos: 2, na: 0, checks: 3, checkOk: 2, checkFailed: 1, runBad: 1 };
   check('0.39.0b7 a card\'s figures: runs, failed (marked), stopped (more than counted), checks passed of all', say(c, { a, days: 14 }) === '18 1! 4+ 2/3?', say(c, { a, days: 14 }));
   check('0.39.0b8 ... runs that failed and one since that didn\'t are a number like the others', say(Object.assign({}, c, { runBad: 0 }), { a, days: 14 }) === '18 1 4+ 2/3?', say(Object.assign({}, c, { runBad: 0 }), { a, days: 14 }));
   check('0.39.0b7 ... none failed isn\'t marked, and checks never run are only counted', say({ autos: 1, checks: 3 }, { a: { ran: 0, failed: 0, stopped: 0, more: true }, days: 3 }) === '0 0 0 3', say({ autos: 1, checks: 3 }, { a: { ran: 0, failed: 0, stopped: 0, more: true }, days: 3 }));
@@ -149,4 +149,11 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
   const no = [say({ autos: 2, checks: 0 }, { wait: true }), say({ autos: 2, checks: 0 }, { a, days: 0 }), say({ autos: 0, na: 0, checks: 0 }, { a, days: 14 })];
   check('0.39.0b7 ... what nobody worked out is no figure, never 0: not read yet, nothing counted yet, no automations to count', no.every((x) => x === '- - -'), no);
   check('0.39.0b8 ... and the checks are a figure only on a function that has any', L.cardFigures({ autos: 1, checks: 0 }, { a, days: 14 }).map((f) => f.k).join() === 'runs,failed,stopped' && L.cardFigures({ autos: 1, checks: 1 }, { wait: true }).map((f) => f.k).join() === 'runs,failed,stopped,checks');
+}
+// 0.39.0b9 a function's saved checks in words, as they stand now
+{
+  const { checkWords, cardFigures } = require('./lib/board-lib');
+  const w = (checks, checkOk, checkFailed, checkUnsure) => checkWords({ checks, checkOk, checkFailed, checkUnsure }), fig = (checks, checkOk, checkFailed) => { const f = cardFigures({ autos: 1, checks, checkOk, checkFailed }, null).find((x) => x.k === 'checks'); return f.v + '/' + f.of + (f.warn ? '!' : ''); };
+  check('0.39.0b9 all passed, some failed, some couldn\'t tell, none run yet', w(2, 2, 0, 0) === '2 checks passed' && w(1, 1, 0, 0) === '1 check passed' && w(2, 1, 1, 0) === '1 of 2 checks failed' && w(3, 1, 1, 1) === '1 of 3 checks failed' && w(2, 0, 0, 1) === "1 of 2 checks couldn't tell, 1 not run since it changed" && w(1, 0, 1, 0) === 'Its check failed' && w(2, 0, 0, 0) === '2 saved checks' && w(0, 0, 0, 0) === '');
+  check('0.39.0b9 ... one added since the other was run isn\'t passed: it hasn\'t been run', w(2, 1, 0, 0) === '1 of 2 checks passed, 1 not run since it changed' && fig(2, 1, 0) === '1/2' && fig(2, 2, 0) === '2/2' && fig(2, 1, 1) === '1/2!' && fig(2, 0, 0) === '2/null', [w(2, 1, 0, 0), fig(2, 1, 0)]);
 }

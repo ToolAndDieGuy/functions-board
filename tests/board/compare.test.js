@@ -3,7 +3,7 @@
 // own record in tests/compare.test.js, and on its core in tests/judge.)
 const { test } = require('./fixtures');
 const { fbq, until, suite, openFn } = require('./helpers');
-const { imported, el, addPiece } = require('./common');
+const { imported, el, addPiece, seen } = require('./common');
 const { check, done } = suite('board-compare');
 const K = 'automation.fb_dawn', LIGHT = 'light.bed_light', AWAY = 'input_boolean.fb_away', T0 = Date.parse('2026-01-12T09:50:00Z');
 const cfg = (at, more = {}) => ({ alias: 'Dawn light', description: '', mode: 'single', triggers: [{ trigger: 'time', at }], conditions: [{ condition: 'state', entity_id: AWAY, state: 'off' }], actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT } }], ...more });
@@ -216,9 +216,8 @@ test('0.39.0 Compare from the function\'s own Edit, and a step taken out: what c
   check('0.39.0 the same from the function\'s Edit, where the draft is too', /Newly broken/.test(fn.v) && fn.names.includes('Dawn light'), fn);
 });
 
-// 0.39.0b4 a change here can be what another function goes by: which ones is read from the whole home, their checks are tried
-// when asked, and a check that doesn't run what was changed is never called a pass
-test('0.39.0 Compare: the other functions a change reaches, what their checks say, and which can say nothing', async ({ browser, fake }) => {
+// the dawn light in two functions (the garage and the morning), and a third that starts from the light it turns on
+async function reaching(browser, fake) {
   const { page } = await imported(browser), lid = await openFn(page, /garage/i);
   fake.config.time_zone = 'America/New_York';
   const fns = await el(page, (b) => b._data.functions.map((x) => [x, b._fnName(x)]));
@@ -234,6 +233,12 @@ test('0.39.0 Compare: the other functions a change reaches, what their checks sa
   const base = { at: T0, answers: [], start: { 'sun.sun': SUN, [LIGHT]: { state: 'off', attributes: {} }, [AWAY]: { state: 'off', attributes: {} }, [COFFEE]: { state: 'off', attributes: {} } } };
   // (the morning's own automations read its helpers: its check has them as they are, as one saved from its sandbox does)
   const theirs = await el(page, (b, m) => Object.fromEntries(b._ents.filter((e) => (e.labels || []).includes(m) && !/^(automation|script)\./.test(e.entity_id) && b._hass.states[e.entity_id]).map((e) => [e.entity_id, { state: b._hass.states[e.entity_id].state, attributes: b._hass.states[e.entity_id].attributes }])), morning);
+  return { page, lid, morning, furnace, base, theirs, COFFEE, W };
+}
+// 0.39.0b4 a change here can be what another function goes by: which ones is read from the whole home, their checks are tried
+// when asked, and a check that doesn't run what was changed is never called a pass
+test('0.39.0 Compare: the other functions a change reaches, what their checks say, and which can say nothing', async ({ browser, fake }) => {
+  const { page, lid, morning, furnace, base, theirs, COFFEE, W } = await reaching(browser, fake);
   const dark = Object.assign({ id: 'dark', name: 'Dark until a quarter past five', items: [K], steps: [{ op: 'advance', ms: 25 * 6e4 }], expect: [{ k: 'state', id: LIGHT, state: 'off' }] }, base, { start: Object.assign({}, theirs, base.start) });
   await el(page, async (b, [l, m, own, theirs]) => { await fbSeed(b, l, own); await fbSeed(b, m, theirs); b._save(); }, [lid, morning, [checkOf('quiet', 'Quiet morning', false)], [dark]]);
   await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
@@ -293,6 +298,13 @@ test('0.39.0 Versions: today\'s saved checks tried on a version and on now, besi
   const r1 = await run();
   check('0.39.0b4 ... what held in the version and doesn\'t now is newly broken, said by both names', !!r1 && r1.phase === 'done' && r1.out === 'broken' && /Newly broken Something that held in .Half past five. doesn.t hold in the function as it is now/.test(r1.say) && r1.cards.length === 1 && /^Dark until a quarter past five\s*Newly broken Bed Light ends off\s*Half past five: holds Now: ends on$/.test(r1.cards[0]), r1);
   check('0.39.0b4 ... each expectation is counted by what came of it, and nothing was written', /Newly broken: 1/.test(r1.counts) && /Still passes: 1/.test(r1.counts) && wrote(fake, mark).filter((t) => !/version_(get|now)$/.test(t)).length === 0, { c: r1.counts, w: wrote(fake, mark) });
+  // (0.39.0b9) one of the checks changed on another board while the answer shows: tried again, of what it is now
+  const lab = await el(page, (b) => b._data.ui.current), light = Object.assign({}, dark, { expect: [{ k: 'state', id: LIGHT, state: 'on' }] });
+  await fake.boardChange([{ op: 'check', label: lab, id: 'dark', on: fake.marksOf(lab).dark, to: light }]);
+  const r2 = await until(async () => { const x = await sec(); return x && x.phase === 'done' && x.out !== 'broken' ? x : null; }, 15000).catch(() => sec());
+  check('0.39.0b9 a check changed on another board while a version\'s answer shows: it is tried again', !!r2 && r2.out === 'fixed' && /Fixed/.test(r2.cards.join()), r2);
+  await fake.boardChange([{ op: 'check', label: lab, id: 'dark', on: fake.marksOf(lab).dark, to: dark }]);
+  await until(async () => { const x = await sec(); return x && x.phase === 'done' && x.out === 'broken' ? x : null; }, 15000).catch(() => null);
   await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();
   // ... and its automations on or off as each has them: turned off since, the light never comes on now
   await fake.setState(K, 'off', { friendly_name: 'Dawn light' });
@@ -311,3 +323,103 @@ test('0.39.0 Compare on a phone: everything fits, and Save is in sight', async (
 });
 
 test.afterAll(() => done());
+
+// 0.39.0b9 an answer about another function is of its checks, its rules and its pieces as they are now, whoever changed them
+test('0.39.0 Compare: another function it reaches is changed on another board while its answer is up', async ({ browser, fake }) => {
+  const { page, lid, morning, base, theirs } = await reaching(browser, fake);
+  fake.labels.push({ label_id: 'fb_attic', name: 'Attic', icon: null, color: null, description: null, created_at: 1, modified_at: 1 });
+  await fake.boardChange([{ op: 'function', label: 'fb_attic', to: 'in' }]);
+  const start = Object.assign({}, theirs, base.start), LATE = [{ op: 'advance', ms: 70 * 6e4 }], EARLY = [{ op: 'advance', ms: 25 * 6e4 }];
+  const at = (steps, state) => Object.assign({ id: 'm1', name: 'Light by six', items: [K] }, base, { start, steps, expect: [{ k: 'state', id: LIGHT, state }] });
+  const other = (label, id, to) => { const on = fake.marksOf(label)[id] || null; return fake.boardChange([{ op: 'check', label, id, on, to }]); };
+  await el(page, async (b, [l, m, own, c]) => { await fbSeed(b, l, own); await fbSeed(b, m, [c]); b._save(); }, [lid, morning, [checkOf('quiet', 'Quiet morning', false)], at(LATE, 'on')]);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
+  await fbq(page, '.drawer input[type="time"]').first().waitFor();
+  await time(page, '05:00');
+  await open(page); await over(page);
+  await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.cmpfar'); return (x && x.dataset.phase === 'ask') || null; }), 15000).catch(() => null);
+  await fbq(page, '.drawer [data-act="cmp-far"]').click({ timeout: 5000 }).catch(() => {});
+  // what is shown of the morning, with the check and rules this board has of it at that moment
+  await el(page, (b, m) => { window.fbFar = () => { const d = b._$.drawer, r = [...d.querySelectorAll('.cmpfn')].find((x) => x.dataset.fn === m), c = b._checksOf(m)[0]; return { phase: (d.querySelector('.cmpfar') || { dataset: {} }).dataset.phase || '', tag: r ? (r.querySelector('h4 .fbtag') || { textContent: '' }).textContent.trim() : '', note: (d.querySelector('.cmpfnote') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), want: c ? c.expect[0].state : '', rules: b._fnRules(m).length }; }; }, morning);
+  const far = () => page.evaluate(() => window.fbFar()), settled = (ok) => until(async () => { const f = await far(); return f.phase === 'done' && ok(f) ? f : null; }, 15000).catch(() => far());
+  const f0 = await settled((f) => f.tag === 'Still passes');
+  check('0.39.0b9 the other function\'s check passes with the change', f0.tag === 'Still passes' && !f0.note && f0.want === 'on', f0);
+  // every frame from here on is looked at: a pass is never shown beside a check it isn't of
+  await page.evaluate(() => { window.fbBad = []; const look = () => { const f = window.fbFar(); if (f.want === 'off' && f.tag === 'Still passes' && !f.rules) window.fbBad.push(f); window.fbRaf = requestAnimationFrame(look); }; look(); });
+  await other(morning, 'm1', at(EARLY, 'off'));
+  const f1 = await settled((f) => f.tag === 'Newly broken');
+  check('0.39.0b9 its check changed on another board: the pass goes, it is tried again by itself, and the page says it breaks', f1.tag === 'Newly broken' && f1.note === 'Newly broken in another function: Morning' && f1.want === 'off', f1);
+  check('0.39.0b9 ... and at no moment was the old pass there beside the new check', (await page.evaluate(() => { cancelAnimationFrame(window.fbRaf); return window.fbBad; })).length === 0);
+  await other(morning, 'm1', at(LATE, 'on'));
+  const f2 = await settled((f) => f.tag === 'Still passes');
+  check('0.39.0b9 ... and back: from broken to passing, the note gone', f2.tag === 'Still passes' && !f2.note, f2);
+  // only a rule of it
+  await fake.boardChange([{ op: 'check', label: morning, id: 'fn-rules', on: null, to: { id: 'fn-rules', name: 'Rules', at: 1, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'atmost', id: LIGHT, is: 'on', secs: 40 * 60 }] } }]);
+  const f3 = await settled((f) => f.tag === 'Newly broken' && f.rules === 1);
+  check('0.39.0b9 a rule given to that function, and nothing else: its checks are held to it', f3.tag === 'Newly broken' && f3.rules === 1, f3);
+  // the last check deleted, and one made again
+  await other(morning, 'm1', null);
+  const f4 = await until(async () => { const f = await far(); return f.tag === 'No saved checks' ? f : null; }, 10000).catch(() => far());
+  check('0.39.0b9 its last check deleted: nothing is said to pass or break', f4.tag === 'No saved checks' && !f4.note, f4);
+  await other(morning, 'm1', at(EARLY, 'off'));
+  const f5 = await settled((f) => f.tag === 'Newly broken');
+  check('0.39.0b9 ... and its first one: tried, since that was asked for', f5.tag === 'Newly broken', f5);
+  // changed while it is being tried: what comes of the old one is dropped
+  await el(page, (b, m) => { const was = b._checksWith.bind(b); let go; window.fbHeld = 0; const gate = new Promise((r) => { go = r; }); window.fbGo = go; b._checksWith = async (l, ...a) => { const r = await was(l, ...a); if (l === m && !window.fbHeld++) await gate; return r; }; }, morning);
+  await other(morning, 'm1', at(LATE, 'on'));
+  await until(() => page.evaluate(() => (window.fbHeld ? true : null)), 8000).catch(() => null);
+  await other(morning, 'm1', at(EARLY, 'on'));
+  await until(async () => ((await far()).want === 'on' ? true : null), 5000).catch(() => null);
+  await page.evaluate(() => window.fbGo());
+  const f6 = await settled((f) => f.tag === 'Newly fixed' || f.tag === 'Fixed' || /broken/i.test(f.tag));
+  check('0.39.0b9 changed again while it was being tried: the answer is of the last one', f6.tag !== 'Still passes' && f6.phase === 'done', f6);
+  // something that has nothing to do with it: nothing is asked again
+  const runs = await el(page, (b) => { const was = b._checksWith.bind(b); window.fbRuns = []; b._checksWith = (l, ...a) => { if (b._cmp && b._cmp.far && b._cmp.far.phase === 'run') window.fbRuns.push(l); return was(l, ...a); }; return b._cmp.seq; });
+  await other('fb_attic', 'z1', Object.assign(at(EARLY, 'off'), { id: 'z1', name: 'Of another function' }));
+  await until(() => el(page, (b) => (b._checksOf('fb_attic').length ? true : null)), 5000).catch(() => null);
+  await page.waitForTimeout(1200);
+  const still = await el(page, (b) => ({ seq: b._cmp.seq, runs: window.fbRuns, phase: b._cmp.phase, heard: b._checksOf('fb_attic').length }));
+  check('0.39.0b9 a check of a function it doesn\'t reach is changed: the comparison starts nothing', still.heard === 1 && still.seq === runs && !still.runs.length && still.phase === 'done', still);
+  // and with the sandbox open on it: back at the comparison, the old answer is gone
+  await other(morning, 'fn-rules', null); await other(morning, 'm1', at(LATE, 'on')); await settled((f) => f.tag === 'Still passes' && !f.rules);
+  await fbq(page, '.drawer [data-act="cmp-show"]').click();
+  await fbq(page, '.drawer .sbcmp .cmpt').waitFor();
+  await until(() => el(page, (b) => (!b._sbx.busy) || null), 8000);
+  await other(morning, 'm1', at(EARLY, 'off'));
+  await until(() => el(page, (b, m) => (b._checksOf(m)[0].expect[0].state === 'off') || null, morning), 8000);
+  await page.evaluate(() => { window.fbBad = []; const look = () => { const f = window.fbFar(); if (f.want === 'off' && f.tag === 'Still passes') window.fbBad.push(f); window.fbRaf = requestAnimationFrame(look); }; look(); });
+  await fbq(page, '.drawer [data-act="tune-back"]').click(); await over(page);
+  const f7 = await settled((f) => f.tag === 'Newly broken');
+  check('0.39.0b9 changed while the sandbox was open on it: back at the comparison the old pass is gone, and the draft is as it was', f7.tag === 'Newly broken' && !(await page.evaluate(() => { cancelAnimationFrame(window.fbRaf); return window.fbBad; })).length && (await fbq(page, '.drawer input[type="time"]').first().inputValue()) === '05:00', f7);
+  check('0.39.0b9 another function changed elsewhere: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// 0.39.0b9 a rule that can be judged is an answer, whatever was recorded (Astra's review of b8: A12)
+test('0.39.0 Compare on history with no change in it: a rule broken all along is said, one that held all along too', async ({ browser, fake }) => {
+  const own = Object.assign(cfg('x'), { triggers: [{ trigger: 'state', entity_id: LIGHT, to: 'on', for: '00:05:00' }], conditions: [{ condition: 'time', after: '00:00:00' }], actions: [{ action: 'notify.fb_none' }] });
+  const { page } = await ready(browser, fake, [], undefined, own);
+  fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  let has = 'on';
+  fake.history = (from, to, ids) => Object.fromEntries(ids.map((id) => [id, [{ s: id === LIGHT ? has : 'off', a: {}, lu: from / 1000 }]]));
+  const rule = async (x) => { await el(page, async (b, y) => { await fbRules(b, b._data.ui.current, y ? [y] : []); }, x); };
+  await rule({ k: 'atmost', id: LIGHT, is: 'on', secs: 60 });
+  await el(page, (b, k) => { const t = b._tune.cur.items.find((x) => x.key === k), f = b._tuneModel(t).fields.find((x) => x.f.kind === 'duration').f; b._tuneSet(t, f, '00:10:00'); b._tuneDraw(); }, K);
+  await open(page); await over(page);
+  await el(page, (b) => b._cmpSet({ src: 'history' })); await over(page);
+  const now = async () => ({ v: (await say(page, '.cmpv'))[0] || '', still: (await say(page, '[data-key="still"]'))[0] || '', row: (await say(page, '.cmpr'))[0] || '', n: await el(page, (b) => { const h = (b._cmp.ones[0] || {}).history; return h ? h.n + h.starts + h.ran : null; }), more: await el(page, (b) => [...b._$.drawer.querySelectorAll('.cmpans [data-act="cmp-days"]')].map((x) => x.dataset.v)) });
+  const a = await now();
+  check('0.39.0b9 on all day, with at most a minute allowed: already broken, not "Nothing to try it on"', a.n === 0 && /^Already broken/.test(a.v) && /Already broken/.test(a.row), a);
+  check('0.39.0b9 ... that nothing changed in that day is a line under it, with a longer time to pick', /this goes by what was so all along/.test(a.still) && a.more.join() === '7', a);
+  const again = async (x) => { await rule(x); await until(async () => ((await phase(page)) === 'run' ? true : null), 2000).catch(() => null); await over(page); return now(); };
+  const b = await again({ k: 'atmost', id: LIGHT, is: 'on', secs: 3 * 86400 });
+  check('0.39.0b9 on all day, with three days allowed: it came up, and holds', /^Still passes/.test(b.v), b);
+  const c = await again({ k: 'atmost', id: LIGHT, is: 'off', secs: 60 });
+  check('0.39.0b9 a rule about what it never was: nothing to try it on', /^Nothing to try it on/.test(c.v) && c.more.join() === '7', c);
+  has = 'unavailable';
+  const d = await again({ k: 'atmost', id: LIGHT, is: 'on', secs: 61 });
+  check('0.39.0b9 ... and where it was unavailable all day: can\'t tell, never "nothing"', /^Can.t tell/.test(d.v), d);
+  done();
+});

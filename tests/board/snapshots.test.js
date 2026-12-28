@@ -214,7 +214,7 @@ test('home', async ({ browser }) => {
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
   // (step 5) with what no function has yet listed: it's read a moment after Home shows
-  await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSum) || null), 20000);
+  await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSummary()) || null), 20000);
   await snap(page, 'home');
   // Home health as a page: its tabs, the one section in sight
   await fbq(page, '.lnav [data-act="hh-open"]').click();
@@ -249,7 +249,7 @@ test('home', async ({ browser }) => {
   await ctx.close();
   const ph = await garage(browser, { viewport: { width: 390, height: 844 } });
   await el(ph.page, (b) => b._showPage({ page: 'home', parts: [] }));
-  await until(() => el(ph.page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSum) || null), 20000);
+  await until(() => el(ph.page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSummary()) || null), 20000);
   await snap(ph.page, 'home phone');
   check('S no errors (home, phone)', ph.page.logs.length === 0, ph.page.logs);
   await ph.ctx.close();

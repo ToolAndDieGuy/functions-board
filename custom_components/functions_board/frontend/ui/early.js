@@ -10,7 +10,7 @@ export const earlyPart = {
        keeps and Home Assistant's traces: functions_board/early), so a function's entity says it with no board open; this part
        reads that answer, says it, and counts it with the function's problems. It reads only; a person can say one is intended
        (lib/boardsync.js: aside). Owns _early, _earlyBusy (PARTS):
-         _early { at, found: [{ f: the finding (sig: what a word about it is about), cond: the condition in words }], failed: Map(id → { edited }), runs: Map(id → its runs) }
+         _early { at, missed: it couldn't be read, found: [{ f: the finding (sig: what a word about it is about), cond: the condition in words }], failed: Map(id → { edited }), runs: Map(id → its runs) }
        ====================================================================================================== */
     plug() {
       const of = (el) => ((this._early && this._early.found) || []).find((x) => earlyKey(x.f) === el.dataset.k);
@@ -33,7 +33,7 @@ export const earlyPart = {
         const cfg = await this._ha.quiet(Promise.resolve(cfgOf(f.id)), 'without its config, which condition it is and what it goes by aren\'t said', null);
         found.push({ f, cond: cfg && f.kind === 'blocked' ? this._earlyCond(cfg, f.step) : '', dead: cfg ? earlyDead(analyze(cfg, false, (x) => this._known(x)).refs, (id) => this._hass.states[id]) : [] });
       }
-      return (this._early = { at: now, found, failed: e.failed, runs: e.runs });
+      return (this._early = { at: now, found, failed: e.failed, runs: e.runs, missed: this._storeMode === 'shared' && !got });
     },
     // the condition that stopped it, in words ("condition/1" is its second)
     _earlyCond(cfg, step) {

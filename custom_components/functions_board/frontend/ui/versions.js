@@ -625,7 +625,8 @@ export const versionsPart = {
     /* ---------- (0.39.0b4) today's saved checks tried on a version, beside what differs in its configs: what a check says of the
        version as it was, against now (or against another version). The same run and the same rows as Compare's
        (lib/sandbox/compare.js, _cmpRowHtml); only the two sides are others. Nothing is written.
-       _verCmp.chk { phase: run | done | none | err, i, n, ones, other: which it was held up to, err } */
+       _verCmp.chk { phase: run | done | none | err, i, n, ones, other: which it was held up to, of: the checks and what they were run
+       with (_checksMark), err } */
     // one side: a snapshot's automations and scripts as they run, and its automations on or off
     async _verSide(snap) {
       const cfgs = new Map(), on = {};
@@ -639,7 +640,7 @@ export const versionsPart = {
     async _verChecksRun() {
       const c = this._verCmp, label = c && c.label;
       if (!c || (c.chk && c.chk.phase === 'run')) return;
-      const list = this._checksOf(label).map((x) => this._checkHeld(label, x)), id = c.otherId, k = c.chk = { phase: list.length ? 'run' : 'none', i: 0, n: list.length, ones: [], other: id, err: '' };
+      const list = this._checksOf(label).map((x) => this._checkHeld(label, x)), id = c.otherId, k = c.chk = { phase: list.length ? 'run' : 'none', i: 0, n: list.length, ones: [], other: id, of: this._checksMark(label), err: '' };
       const mine = () => this._verCmp === c && c.chk === k && c.otherId === id && !this._$.modal.hidden, draw = () => { const box = this._$.modal.querySelector('.vcchk-box'); if (mine() && box) this._put(box, this._verChecksHtml()); };
       draw();
       if (!list.length) return;
@@ -668,6 +669,13 @@ export const versionsPart = {
         k.phase = 'done';
       } catch (e) { if (!mine()) return; k.phase = 'err'; k.err = this._engWhy(e); }
       draw();
+    },
+    // (0.39.0b9) ... tried with a check, a rule or a piece that is another now: tried again
+    _verChecksMoved() {
+      const c = this._verCmp, k = c && c.chk;
+      if (!k || this._$.modal.hidden || !this._$.modal.querySelector('.vcchk-box') || k.of === this._checksMark(c.label)) return;
+      c.chk = null;
+      this._ha.soft(this._verChecksRun(), 'today\'s saved checks tried on a version, again', null);
     },
     _verChecksHtml() {
       const c = this._verCmp, k = c && c.chk, n = c ? this._checksOf(c.label).length : 0;

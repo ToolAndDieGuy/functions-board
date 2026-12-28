@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, healthMissed, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, looked, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -10,6 +10,8 @@ const ATTR_DAYS = 10, ATTR_AT_ONCE = 25, ATTR_MAX = 1000;
 
 // (0.37.0) templates not true in a while: the recorder's last week for the sensors, a few at a time; kept half an hour
 const TRUE_AT_ONCE = 50, TRUE_LOG_AT_ONCE = 20, TRUE_KEEP_MS = 1800000;
+// how long a look at the whole home stands for Home, and how soon after it another is made when something it is of changed
+const LOOK_KEEP_MS = 600000, LOOK_AGAIN_MS = 60000;
 
 export const healthPart = {
     /* ======================================================================================================
@@ -20,7 +22,10 @@ export const healthPart = {
        no id, the same name, broken references outside any function) and runs (from the traces Home Assistant keeps).
        Read only: every action opens Home Assistant's own page or the function. Nothing here says something is safe
        to remove.
-       Owns _hh (PARTS): { busy, err, res, run }; run: { i, n, label, stop, done: [{ label, failed, unsure, ok }] }.
+       Owns _hh (PARTS), the page: { busy, err, res, run: { i, n, label, stop, end, cancelled } }. The newest look at the whole home
+       (the page's, or the light one Home asks for) is the store's answer "home" (0.39.0b9): Home counts from it each time it is
+       drawn, without what was set aside meanwhile, and says when it was read (it was stamped with the time it was drawn). What it
+       couldn't read is said where it matters (healthMissed), and a section that couldn't look isn't one with nothing in it.
        0.34.0: what can't work as written (a trigger id no
        trigger has, an action handed another kind of entity, a state an entity is never in: findLogicIssues), every
        template's traps (Template Studio's own, parsed by Home Assistant), what reads something that's gone (groups,
@@ -80,48 +85,58 @@ export const healthPart = {
       if (want) return want;
       return HEALTH_TABS.find((k) => n && n[k] > 0) || HEALTH_TABS[0];
     },
-    // (0.37.0) what Home says of the whole home: the counts of the newest look this session (the page's own, or a
-    // light one made for Home: no template traps, no attributes), and when. null until there is one.
-    _hhSummary() { return this._hhSum || null; },
+    // (0.37.0) what Home says of the whole home, from the newest look this session (the page's own, or a light one made for Home:
+    // no template traps, no attributes): { at: when it was read, n: healthCounts, missed: healthMissed, full }; null until there
+    // is one. Counted now, so what somebody set aside or parked since is in it
+    _hhSummary() {
+      const a = this._store.answer('home');
+      if (!a) return null;
+      const res = this._hhNow(a.value);
+      return { at: a.read, n: healthCounts(res), missed: healthMissed(res), full: !!(res.tpl && res.attr) };
+    },
+    // a look's lists as they are to be shown now: without what was set aside, with what is parked and what is not as usual now
+    _hhNow(res) {
+      res.parked = this._parkedKnown() || res.parked || null;
+      res.early = this._earlyList();
+      this._hhMeant(res);
+      return res;
+    },
+    // a look asked for by Home, once it is due
     _hhPrime() {
-      if (this._hhSumBusy || !this._hhSumOld()) return;
+      if (this._hhSumBusy || this._hhSumDue()) return;
       this._hhSumBusy = true;
       const look = async () => {
         try {
-          const r = { res: null };
+          const r = { res: null }, was = (this._store.answer('home') || {}).value, gen = this._cfgGen || 0;
           await this._hhLoad(r, { light: true });
           if (!r.res) return;
           // (0.39.0b8) what the page read slowly (templates, attributes) holds as long as no config was saved since
-          const slow = this._hhSum && this._hhSum.slow;
-          if (slow && slow.gen === (this._cfgGen || 0)) { Object.assign(r.res, { tpl: slow.tpl, attr: slow.attr }); this._hhMeant(r.res); }
-          this._hhSumOf(r.res);
-          this._pageRefresh();
+          if (was && was.tpl && was.attr && was.gen === gen && gen === (this._cfgGen || 0)) Object.assign(r.res, { tpl: was.tpl, attr: was.attr });
         } finally { this._hhSumBusy = false; }
+        this._pageRefresh();
       };
       this._ha.soft(look(), 'Home\'s look at the whole home', null);
     },
-    // what a look found, for Home: its counts, and (0.39.0b8) whose last run failed, which the cards go by. A look is looked at
-    // again after ten minutes, so a card isn't red for a run long since followed by a good one
-    _hhSumOf(res) {
-      const full = !!(res.tpl && res.attr);
-      this._hhSum = { at: Date.now(), n: healthCounts(res), failed: new Set(lastFailed(res)), complete: !!res.looked.complete, full, slow: full ? { tpl: res.tpl, attr: res.attr, gen: this._cfgGen || 0 } : null };
+    // how long until Home is to have another (0: now): ten minutes after the last was read, or a minute when something it is of
+    // changed since (a config saved, the registry)
+    _hhSumDue() {
+      const a = this._store.answer('home');
+      return a ? Math.max(0, a.read + (this._store.movedOn('home') ? LOOK_AGAIN_MS : LOOK_KEEP_MS) - Date.now()) : 0;
     },
     // how many of these automations' last run failed (none known before the first look)
-    _hhFailed(ids) { const s = this._hhSum; return s ? ids.filter((id) => s.failed.has(id)).length : 0; },
-    _hhSumOld() { return !this._hhSum || Date.now() - this._hhSum.at >= 600000; },
-    // the sentence on the last Check every function, for the page and for Home ('' when none was kept)
+    _hhFailed(ids) { const a = this._store.answer('home'), bad = new Set(a ? lastFailed(a.value) : []); return ids.filter((id) => bad.has(id)).length; },
+    // ---- every function's saved checks as they stand (0.39.0b9: from what each came to when it was last run, on whichever board, kept
+    // by the integration. It was this person's own last run of them all, whatever had changed since)
+    _hhStands() { return this._data.functions.map((l) => Object.assign({ label: l }, this._checkStand(l))).filter((x) => x.n); },
+    // ... in a sentence, for the page and for Home ('' with no checks, or none run yet)
     _hhRunLine() {
-      const last = this._data.ui.healthRun;
-      if (!last) return '';
-      // (0.36.4, B07) a run kept before 0.36.4 counted only failures: what else it found isn't known, so it's not called a pass
-      // (0.37.0: the run's time is kept in milliseconds and the snapshots' wording takes seconds: it said a day in the
-      // year 58924)
-      return `${T('hh_run_last', { when: esc(this._snapWhen(last.at / 1000)), ha: esc(last.ha || '?') })} ${last.failed ? P('hh_run_failed_n', last.failed)
-        : last.v !== 2 ? T('hh_run_old') : last.unsure || last.notrun ? P('hh_run_unsure_fns', last.unsure + last.notrun) : T('hh_run_all_ok')}`;
+      const all = this._hhStands(), ran = all.filter((x) => x.at), many = (k) => all.filter((x) => x[k]).length, old = all.reduce((n, x) => n + x.old, 0);
+      if (!ran.length) return '';
+      const say = many('failed') ? P('hh_run_failed_n', many('failed')) : many('unsure') ? P('hh_run_unsure_fns', many('unsure')) : old ? T('hh_run_rest_ok') : T('hh_run_all_ok');
+      return `${T('hh_run_last', { when: esc(this._snapWhen(Math.min(...ran.map((x) => x.at)) / 1000)) })} ${say}${old ? ' ' + P('hh_run_old_n', old) : ''}`;
     },
-    // how a function's saved checks did in that run: { failed, unsure, notrun } (null: not in it, or none kept)
-    _hhRunOf(label) { const last = this._data.ui.healthRun; return (last && last.fns && last.fns[label]) || null; },
     async _hhLoad(r, o = {}) {
+      const job = this._store.begin('home', ['cfg:', 'reg']);
       // (0.37.0) o.light: the look Home asks for, with no page: the same reads, without the slow ones
       const live = o.light ? () => true : () => this._hh === r;
       const read = await this._usesRead({ dash: true, live });
@@ -154,35 +169,40 @@ export const healthPart = {
       const exists = (id) => !!states[id] || this._entMap.has(id);
       const gone = findGoneReads({ states, sources: read.sources, dashboards: read.dashboards, isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
         dashIds: (cfg) => [...new Set(JSON.stringify(cfg || {}).match(ENTITY_RE) || [])] }, exists);
-      const bps = {};
-      for (const dom of ['automation', 'script']) bps[dom] = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'without the blueprints, unused ones aren\'t looked for', fallback: {} });
+      // (0.39.0b9) a list, or a blueprint's uses, that couldn't be read is counted: "no unused blueprints" was said of none looked at
+      const bps = {}, blueprints = [];
+      let bpMissed = 0;
+      for (const dom of ['automation', 'script']) { const got = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'counted, and said', fallback: null }); if (!got) bpMissed++; bps[dom] = got || {}; }
       if (!live()) return;
-      const blueprints = [];
       for (const b of findUnusedBlueprints(bps, read.logic)) {
         // (0.38.0rc13) the configs read are filled in and don't name their blueprint: every one in use was listed
-        const got = await this._ws({ type: 'search/related', item_type: b.dom + '_blueprint', item_id: b.path }, { optional: 'one that can\'t be told isn\'t called unused', fallback: null });
+        const got = await this._ws({ type: 'search/related', item_type: b.dom + '_blueprint', item_id: b.path }, { optional: 'one that can\'t be told isn\'t called unused; it is counted, and said', fallback: null });
         if (!live()) return;
+        if (!got) bpMissed++;
         if (got && !(got[b.dom] || []).length) blueprints.push(b);
       }
       if (!this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
       if (!live()) return;
-      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
+      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), earlyMissed: !!early && !!early.missed, logicIssues, gone, blueprints, bpMissed, gen: this._cfgGen || 0, tpl: null, attr: null, truth: null, looked: read.looked };
       this._hhMeant(r.res);
       // (0.38.0) what is parked and what is kept: the integration's own lists (a section of their own)
       await this._ha.quiet(this._parkedRead(), 'without it the section says it could not be read', null);
-      r.res.parked = this._parkedKnown();
+      r.res.parked = this._parkedKnown() || null;
       if (!live()) return;
       r.logic = runs0;
+      // (Home's answer from here on; what is still to come is read into it)
+      const done = () => { this._store.end(job, r.res); };
       // Home's light look counts the templates not true in a while too (the listener's times and a week of the sensors'
       // history: a few calls); the traps and the attributes wait for the page
-      if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); return; }
-      if (live()) { r.busy = false; this._hhDraw(); }
+      if (o.light) { r.res.truth = await this._hhTrueRead(runs0, live); done(); return; }
+      done();
+      r.busy = false; this._hhDraw();
       // every template's traps (each read by Home Assistant's own Jinja, a few at a time), and (0.35.0) the attributes
       // read held to the recorder's history: each drawn when it's ready
       await Promise.all([
-        this._hhTemplates(runs0, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),
-        this._hhAttrs(runs0, live).then((a) => { if (live()) { r.res.attr = a; this._hhDraw(); } }),
-        this._hhTrueRead(runs0, live).then((t) => { if (live()) { r.res.truth = t; this._hhDraw(); } }),
+        this._hhTemplates(runs0, live).then((t) => { if (live()) { r.res.tpl = t; done(); this._hhDraw(); } }),
+        this._hhAttrs(runs0, live).then((a) => { if (live()) { r.res.attr = a; done(); this._hhDraw(); } }),
+        this._hhTrueRead(runs0, live).then((t) => { if (live()) { r.res.truth = t; done(); this._hhDraw(); } }),
       ]);
     },
     // the functions an item is in
@@ -205,19 +225,16 @@ export const healthPart = {
       else {
         // (0.37.0) Check every function above; then the sections as tabs, one in sight. Every section is drawn (a tab
         // only shows it), so switching is at once and a count never disagrees with its list.
-        r.res.parked = this._parkedKnown() || r.res.parked || null;
-        this._hhMeant(r.res);
-        r.res.early = this._earlyList();
-        const n = healthCounts(r.res), cur = this._hhTab(n);
-        this._hhSumOf(r.res);
+        this._hhNow(r.res);
+        const n = healthCounts(r.res), cur = this._hhTab(n), miss = healthMissed(r.res);
         // (the order is made when the home is read, not at every count that comes in: a tab doesn't move under the pointer)
-        if (r.orderOf !== r.res) { r.orderOf = r.res; r.order = healthOrder(n); }
+        if (r.orderOf !== r.res) { r.orderOf = r.res; r.order = healthOrder(n, miss); }
         const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
         const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec(), park: this._parkedHealthSec(r.res.parked) };
         const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
         // (0.39.0b8) Check every function leads once there are checks to run; until then it is the last thing here
         const run = this._hhRunSec(), first = this._data.functions.some((l) => this._checksOf(l).length);
-        body = (first ? run : '') + (this._compact ? this._hhStack(n, secs, title) : tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: r.order.map((k) => [k, title[k], n[k]]) })
+        body = (first ? run : '') + (this._compact ? this._hhStack(n, miss, secs, title) : tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: r.order.map((k) => [k, title[k], n[k] === 0 && miss[k] ? '?' : n[k]]) })
           + HEALTH_TABS.map(panel).join('')) + (first ? '' : run);
       }
       this._put(pg, page({ phone: this._compact, help: 'home-health', cls: 'hhdlg', lead: T('hh_lead'),
@@ -226,10 +243,10 @@ export const healthPart = {
     },
     // (0.39.0b8) on a phone, the sections under one another, those with something to say; the ones that were looked at and have
     // nothing are named in one line, which opens (what was dismissed and what is kept is in them). One still being read is shown:
-    // it says so itself
-    _hhStack(n, secs, title) {
-      const none = this._hh.order.filter((k) => n[k] === 0);
-      return this._hh.order.filter((k) => n[k] !== 0).map((k) => secs[k]).join('')
+    // it says so itself. (0.39.0b9) So is one that couldn't look at all there is: it stood among those with "nothing to look at"
+    _hhStack(n, miss, secs, title) {
+      const none = this._hh.order.filter((k) => n[k] === 0 && !miss[k]);
+      return this._hh.order.filter((k) => !none.includes(k)).map((k) => secs[k]).join('')
         + (none.length ? fold({ key: 'clear', cls: 'hhclear', title: T('hh_clear', { list: none.map((k) => esc(unhtml(title[k]))).join(', ') }), body: none.map((k) => secs[k]).join('') }) : '');
     },
     // ... and to the one the address names, once it is there
@@ -277,29 +294,35 @@ export const healthPart = {
     },
     _hhHead(text, n) { return `${text} <span class="hhn">${n}</span>`; },
     _hhNone(text) { return `<p class="muted hhnone">${text}</p>`; },
+    // (0.39.0b9) a section's rows under what it couldn't read of what it looks at (missed: said in words, '' when all was). With no
+    // rows, none is what it says when all was read; when not, that there was none in what was (lib/looked.js)
+    _hhRows(rows, none, missed = '') {
+      const how = looked({ of: 1, found: rows.length, failed: !!missed });
+      return (missed ? `<p class="hhbad" role="status">${esc(missed)}</p>` : '') + (how === 'found' ? rows.join('') : how === 'cant' ? this._hhNone(T('hh_none_read')) : none ? this._hhNone(none) : '');
+    },
+    // the automations and scripts whose configuration couldn't be read, for the sections that go through every one
+    _hhMissLogic() { const k = this._hh.res.looked; return k.read < k.logic ? T('hh_part', { what: P('hh_missed_logic', k.logic - k.read) }) : ''; },
     // ---- check every function
+    // what came of it is how the checks stand (0.39.0b9), whoever ran them last: run is only how far this run is
     _hhRunSec() {
-      const r = this._hh, run = r.run, withChecks = this._data.functions.filter((l) => this._checksOf(l).length);
-      const last = this._data.ui.healthRun, ver = this._hass.config && this._hass.config.version;
+      const run = this._hh.run, going = !!run && !run.end, all = this._hhStands(), was = this._hhStale(), line = this._hhRunLine();
       let body = `<p class="vnote">${T('hh_run_note')}</p>`;
-      if (!withChecks.length) return section({ key: 'run', title: T('hh_run_title'), body: body + this._hhNone(T('hh_run_none')) });
-      if (run && !run.end) {
+      if (!all.length) return section({ key: 'run', title: T('hh_run_title'), body: body + this._hhNone(T('hh_run_none')) });
+      if (going) {
         body += `<div class="hhprog" role="status">${T('hh_run_progress', { i: run.i + 1, n: run.n, name: esc(this._fnName(run.label)) })}</div>`
           + btn({ kind: 'secondary', act: 'hh-run-stop', icon: 'mdi:stop', text: run.stop ? T('hh_run_stopping') : T('hh_run_stop'), disabled: run.stop });
       } else {
-        if (last && last.ha && ver && last.ha !== ver) body += `<p class="hhnew">${T('hh_run_updated', { was: esc(last.ha), now: esc(ver) })}</p>`;
-        if (last && !run) body += `<p class="muted">${this._hhRunLine()}</p>`;
-        body += btn({ kind: 'primary', act: 'hh-run', icon: 'mdi:flask-outline', text: P('hh_run_btn', withChecks.length) });
-      }
-      if (run) {
-        const bad = run.done.filter((x) => x.failed || x.unsure || x.notrun);
-        const sum = run.end ? (run.cancelled ? T('hh_run_cancelled', { done: run.done.length, n: run.n }) : bad.length ? P('hh_run_bad_n', bad.length) : T('hh_run_good', { n: run.n })) : '';
-        body += (sum ? `<p class="${bad.length ? 'hhbad' : 'muted'}">${esc(sum)}</p>` : '')
-          + bad.map((x) => row({
-            key: 'run-' + x.label, cls: 'hhrow', lead: `<ha-icon icon="${x.failed ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
-            title: `<b>${esc(this._fnName(x.label))}</b>`, sub: [x.failed ? P('hh_run_fn_failed', x.failed) : '', x.unsure ? P('hh_run_fn_unsure', x.unsure) : '', x.notrun ? P('hh_run_fn_notrun', x.notrun) : ''].filter(Boolean).join(' · '),
-            actions: [{ act: 'hh-fn', icon: 'mdi:alert-circle-outline', text: T('hh_open_problems'), data: { label: x.label } }].map((b) => btn({ kind: 'text', ...b })),
-          })).join('');
+        if (was) body += `<p class="hhnew">${T('hh_run_updated', { was: esc(was), now: esc(this._hass.config.version) })}</p>`;
+        if (run && run.cancelled) body += `<p class="hhbad">${T('hh_run_cancelled', { done: run.i, n: run.n })}</p>`;
+        if (line) body += `<p class="muted" role="status">${line}</p>`;
+        body += btn({ kind: 'primary', act: 'hh-run', icon: 'mdi:flask-outline', text: P('hh_run_btn', all.length) });
+        // (one with no answer right after a run is one that couldn't be replayed)
+        const over = !!run && !run.cancelled, bad = all.filter((x) => x.failed || x.unsure || (over && x.old));
+        body += bad.map((x) => row({
+          key: 'run-' + x.label, cls: 'hhrow', lead: `<ha-icon icon="${x.failed ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
+          title: `<b>${esc(this._fnName(x.label))}</b>`, sub: [x.failed ? P('hh_run_fn_failed', x.failed) : '', x.unsure ? P('hh_run_fn_unsure', x.unsure) : '', over && x.old ? P('hh_run_fn_notrun', x.old) : ''].filter(Boolean).join(' · '),
+          actions: [btn({ kind: 'text', act: 'hh-fn', icon: 'mdi:alert-circle-outline', text: T('hh_open_problems'), data: { label: x.label } })],
+        })).join('');
       }
       return section({ key: 'run', title: T('hh_run_title'), body });
     },
@@ -309,31 +332,20 @@ export const healthPart = {
       const r = this._hh;
       if (!r || (r.run && !r.run.end)) return;
       const labels = this._data.functions.filter((l) => this._checksOf(l).length);
-      const run = r.run = { i: 0, n: labels.length, label: labels[0], stop: false, done: [], end: false };
+      if (!labels.length) return;
+      const run = r.run = { i: 0, n: labels.length, label: labels[0], stop: false, end: false, cancelled: false };
       this._hhDraw();
-      for (let i = 0; i < labels.length; i++) {
-        if (run.stop || this._hh !== r) break;
-        Object.assign(run, { i, label: labels[i] });
+      while (run.i < labels.length && !run.stop && this._hh === r) {
+        run.label = labels[run.i];
         this._hhDraw();
-        // (0.36.4, B07, D28) counted from what this replay did: a check it couldn't replay is "not run", and a
-        // function whose replay threw is too, never a pass
-        let got;
-        try { got = await this._runChecks(labels[i], null, true); }
-        catch (e) { got = null; this._ha.report('task', 'check every function', e); }
-        const n = this._checksOf(labels[i]).length;
-        run.done.push(got ? { label: labels[i], failed: got.failed, unsure: got.unsure, notrun: Math.max(0, got.n - got.done) } : { label: labels[i], failed: 0, unsure: 0, notrun: n || 1 });
-        if (!(await this._clock.sleep(0))) { run.stop = true; break; }
+        // (0.36.4, B07, D28) one that couldn't be replayed has no answer then, and is said to be not replayed, never a pass
+        try { await this._runChecks(run.label, null, true); } catch (e) { this._ha.report('task', 'check every function', e); }
+        run.i++;
+        if (!(await this._clock.sleep(0))) break;
       }
       run.end = true;
-      run.cancelled = run.done.length < run.n;
-      if (!run.cancelled) {
-        const count = (k) => run.done.filter((x) => x[k]).length;
-        // (0.37.0) and how each function did, for its card on Home (a board before 0.37.0 ignores it)
-        const fns = Object.fromEntries(run.done.map((x) => [x.label, { failed: x.failed, unsure: x.unsure, notrun: x.notrun }]));
-        this._data.ui.healthRun = { v: 2, at: Date.now(), ha: (this._hass.config && this._hass.config.version) || '', n: run.n, failed: count('failed'), unsure: count('unsure'), notrun: count('notrun'), fns };
-        this._save();
-        this._renderList();
-      }
+      run.cancelled = run.i < run.n;
+      this._renderList();
       if (this._hh === r) this._hhDraw();
     },
     _hhRunStop() {
@@ -342,10 +354,13 @@ export const healthPart = {
       r.run.stop = true;
       this._hhDraw();
     },
-    // the list's Tools button wants a look when Home Assistant has changed version since the last full check
+    // the version of Home Assistant an answer of the checks is from, when it is another now ('' when none is: the list's Tools button
+    // wants a look then)
     _hhStale() {
-      const last = this._data && this._data.ui && this._data.ui.healthRun, ver = this._hass && this._hass.config && this._hass.config.version;
-      return !!(last && last.ha && ver && last.ha !== ver && this._data.functions.some((l) => this._checksOf(l).length));
+      const ver = this._hass && this._hass.config && this._hass.config.version;
+      if (!this._data || !ver) return '';
+      for (const l of this._data.functions) for (const x of this._checkResOf(l).values()) if (x.ha && x.ha !== ver) return x.ha;
+      return '';
     },
     // ---- conflicts
     // those said to be meant, apart (0.39.0), and (0.39.0b8) every other row that was dismissed: they count nowhere
@@ -364,7 +379,7 @@ export const healthPart = {
         actions: this._cflActs(c),
         more: this._hhMoreBtn((was ? 'meant-' : 'conf-') + i, [c.a.who, c.b.who].map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })), T('hh_conf_title')),
       });
-      const body = `<p class="vnote">${T('hh_conf_note')}</p>` + (list.length ? list.map((c, i) => line(c, i)).join('') : this._hhNone(meant.length ? T('hh_conf_only_meant') : T('hh_conf_none')))
+      const body = `<p class="vnote">${T('hh_conf_note')}</p>` + this._hhRows(list.map((c, i) => line(c, i)), meant.length ? T('hh_conf_only_meant') : T('hh_conf_none'), this._hhMissLogic())
         + (meant.length ? fold({ key: 'meant', title: P('cfl_meant_n', meant.length), body: meant.map((c, i) => line(c, i, true)).join('') }) : '');
       return section({ key: 'conf', title: this._hhHead(T('hh_conf_title'), list.length), body });
     },
@@ -409,8 +424,9 @@ export const healthPart = {
           title, sub: esc(`${where[x.at] || ''} · ${this._hhWhere(x.id)}`) + (x.kind === 'unknown_attr' ? ' · ' + esc(x.has.length ? T('hh_attr_has', { list: x.has.slice(0, 8).join(', ') + (x.has.length > 8 ? T('and_more', { n: x.has.length - 8 }) : '') }) : T('hh_attr_has_none')) : ''),
           actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } }), ...this._hhDisBtn(of(x), x, title, was)] });
       };
-      const body = `<p class="vnote">${T('hh_logic_note')}</p>` + (list.length ? list.map((x, i) => line(x, i)).join('') : attr ? this._hhNone(T('hh_logic_none')) : '') + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`)
-        + (attr && (attr.missed || attr.capped) ? `<p class="hhbad" role="status">${esc([attr.missed ? P('hh_attr_missed', attr.missed) : '', attr.capped ? P('hh_attr_capped', attr.capped) : ''].filter(Boolean).join(' '))}</p>` : '') + this._hhDisFold(['logicIssues', line], ['attr', line]);
+      const missed = [this._hhMissLogic(), attr && attr.missed ? P('hh_attr_missed', attr.missed) : '', attr && attr.capped ? P('hh_attr_capped', attr.capped) : ''].filter(Boolean).join(' ');
+      const body = `<p class="vnote">${T('hh_logic_note')}</p>` + this._hhRows(list.map((x, i) => line(x, i)), attr ? T('hh_logic_none') : '', missed) + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`)
+        + this._hhDisFold(['logicIssues', line], ['attr', line]);
       return section({ key: 'logic', title: this._hhHead(T('hh_logic_title'), list.length), body });
     },
     // ---- (0.34.0) every template's traps (Template Studio's own), each read by Home Assistant's Jinja
@@ -425,14 +441,17 @@ export const healthPart = {
         part.forEach((t, j) => parsed.set(t, got[j]));
       }
       const exists = (id) => !!this._hass.states[id] || this._entMap.has(id), out = [];
+      // (0.39.0b9) one Home Assistant's parser refuses: with the line it stopped at it is a finding, and with none (longer or deeper
+      // than is read) it wasn't looked at. It counted as looked at with nothing found
+      const wrong = (p) => !!p && !p.ok && !!p.error && p.error.line != null;
       all.forEach(({ id, f }) => {
         const p = parsed.get(f.template);
-        if (!p || !p.ok) return;
-        const traps = tplTraps(p, { limited: !!f.limited, exists }).filter((t) => HH_TRAPS.has(t.id));
+        if (!p || (!p.ok && !wrong(p))) return;
+        const traps = p.ok ? tplTraps(p, { limited: !!f.limited, exists }).filter((t) => HH_TRAPS.has(t.id)) : [{ id: 'syntax', sev: 'error', text: T('hh_tpl_syntax', { line: p.error.line, e: esc(p.error.message) }) }];
         if (traps.length) out.push({ id, place: f.place, path: f.path, template: f.template, limited: !!f.limited, traps });
       });
-      // (0.36.4, B08) what couldn't be read (no answer) and what was past the cap are said, not taken as clear
-      return { list: out, n: texts.length, of: all.length, missed: texts.filter((t) => !parsed.get(t)).length, capped: every.length - texts.length };
+      // (0.36.4, B08) what couldn't be read and what was past the cap are said, not taken as clear
+      return { list: out, n: texts.length, of: all.length, missed: texts.filter((t) => { const p = parsed.get(t); return !p || (!p.ok && !wrong(p)); }).length, capped: every.length - texts.length };
     },
     // ---- (0.37.0) templates not true in a while (lib/tpltrue.js): template binary sensors that haven't been on, and
     // automations no template trigger has started, in a week or a month. From what the integration has listened to
@@ -558,8 +577,7 @@ export const healthPart = {
       if (r.off) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted">${T('tt_off')}</p>` });
       const dis = r.dismissed.length ? fold({ cls: 'ttdis', title: esc(P('tt_dismissed_n', r.dismissed.length)), body: r.dismissed.map((x) => this._hhTrueRow(x, 'health', true)).join('') }) : '';
       if (!r.n) return section({ key: 'true', title: this._hhHead(T('tt_title'), 0), body: this._hhNone(T('tt_zero')) });
-      const body = `<p class="vnote">${P('tt_note', r.n)}</p>` + (r.missed ? `<p class="hhbad" role="status">${esc(P('tt_missed', r.missed))}</p>` : '')
-        + (r.list.length ? r.list.map((x) => this._hhTrueRow(x, 'health', false)).join('') : this._hhNone(T('tt_none'))) + dis;
+      const body = `<p class="vnote">${P('tt_note', r.n)}</p>` + this._hhRows(r.list.map((x) => this._hhTrueRow(x, 'health', false)), T('tt_none'), r.missed ? P('tt_missed', r.missed) : '') + dis;
       return section({ key: 'true', title: this._hhHead(T('tt_title'), r.list.length), body });
     },
     // in a function's Problems, with the quiet automations: worth a look, never an error
@@ -601,7 +619,6 @@ export const healthPart = {
     _hhTrueDrawn() {
       if (this._page && this._page.page === 'health' && this._hh) this._hhDraw();
       if (this._dw.state && this._dw.state.mode === 'problems' && !this._page) this._openProblems(!!this._dw.state.dismissed);
-      this._hhSumTrue();
     },
     // another board dismissed one or brought one back: what's kept here is read again when next looked at
     _hhTrueTheirs() {
@@ -612,15 +629,13 @@ export const healthPart = {
         this._ha.quiet(again, 'whatever is not read stays as it was', null);
       } else if (this._dw.state && this._dw.state.mode === 'problems' && !this._page) this._hhTruePrime();
     },
-    // the Templates count Home shows follows a dismissal
-    _hhSumTrue() { if (this._hhSum && this._hh && this._hh.res) { this._hhSum.n = healthCounts(this._hh.res); } },
     _hhTplSec() {
       const t = this._hh.res.tpl;
       if (!t) return section({ key: 'tpl', title: T('hh_tpl_title'), body: `<p class="muted" role="status">${T('hh_tpl_reading')}</p>` + this._hhTrueSec() });
       const nm = (k) => esc(this._nameOf(k));
       const dis = foundDismissed(this._hh.res, 'tpl');
       this._hh.tplRows = t.list.concat(dis);
-      const short = [t.missed ? P('hh_tpl_missed', t.missed) : '', t.capped ? P('hh_tpl_capped', t.capped) : ''].filter(Boolean).join(' ');
+      const missed = [this._hhMissLogic(), t.missed ? P('hh_tpl_missed', t.missed) : '', t.capped ? P('hh_tpl_capped', t.capped) : ''].filter(Boolean).join(' ');
       const line = (x, i, was) => row({
         key: 'tpl-' + i + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.traps.some((y) => y.sev === 'error') ? 'mdi:alert-circle' : 'mdi:code-braces'}"></ha-icon>`,
         title: T('hh_tpl_row', { name: nm(x.id), place: esc(tplPlace(x.path)) }),
@@ -628,7 +643,7 @@ export const healthPart = {
         actions: [btn({ kind: 'text', act: 'hh-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { i: this._hh.tplRows.indexOf(x) } }), ...this._hhDisBtn('tpl', x, T('hh_tpl_row', { name: nm(x.id), place: esc(tplPlace(x.path)) }), was)],
         more: this._hhMoreBtn('tpl-' + i, [{ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(x.id) }), data: { key: x.id } }], T('hh_tpl_title')),
       });
-      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + (short ? `<p class="hhbad" role="status">${esc(short)}</p>` : '') + (t.list.length ? t.list.map((x, i) => line(x, i)).join('') : this._hhNone(T('hh_tpl_none')))
+      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + this._hhRows(t.list.map((x, i) => line(x, i)), T('hh_tpl_none'), missed)
         + this._hhDisFold(['tpl', line]);
       // (0.37.0) and, under them, the templates that haven't been true in a while
       return section({ key: 'tpl', title: this._hhHead(T('hh_tpl_title'), t.list.length), body: body + this._hhTrueSec() });
@@ -653,7 +668,8 @@ export const healthPart = {
             : btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: x.who } });
         return row({ key: 'gone-' + i + '-' + x.who, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-off"></ha-icon>', title, sub: esc(ids) + (x.kind === 'dashboard' ? '' : ' · ' + esc(this._hhWhere(x.who))), actions: [act, ...this._hhDisBtn('gone', x, title, was)] });
       };
-      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + (list.length ? list.map((x, i) => line(x, i)).join('') : this._hhNone(T('hh_gone_none'))) + this._hhDisFold(['gone', line]);
+      const missed = this._lookedMissed(Object.assign({}, this._hh.res.looked, { read: this._hh.res.looked.logic, nrMissed: false }));
+      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + this._hhRows(list.map((x, i) => line(x, i)), T('hh_gone_none'), missed ? T('hh_part', { what: missed }) : '') + this._hhDisFold(['gone', line]);
       return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), list.length), body });
     },
     // ---- helpers nothing uses
@@ -674,7 +690,7 @@ export const healthPart = {
         sub: esc(b.dom === 'script' ? T('hh_bp_script') : T('hh_bp_auto')),
         actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') }), ...this._hhDisBtn('blueprints', b, esc(b.name), was)],
       });
-      const bpBody = bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b, i) => bpLine(b, i)).join('') : '';
+      const bpBody = (this._hh.res.bpMissed ? `<p class="hhbad" role="status">${T('hh_bp_missed')}</p>` : '') + (bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b, i) => bpLine(b, i)).join('') : '');
       return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length), body: body + bpBody + this._hhDisFold(['orphans', line], ['blueprints', bpLine]) });
     },
     // ---- configuration
@@ -695,7 +711,7 @@ export const healthPart = {
         more: this._hhMoreBtn('brk-' + p.kind + '-' + p.ref, p.by.slice(1).map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })), unhtml(this._probText(p))),
       });
       const n = config.length + broken.length, rows = config.map((x, i) => line(x, i)).concat(broken.map((p, i) => brk(p, i)));
-      return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + (n ? rows.join('') : this._hhNone(T('hh_cfg_none'))) + this._hhDisFold(['config', line], ['broken', brk]) });
+      return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + this._hhRows(rows, T('hh_cfg_none'), this._hhMissLogic()) + this._hhDisFold(['config', line], ['broken', brk]) });
     },
     // ---- runs
     // (0.39.0) what the whole home's automations did in the past two weeks (the integration's days: days.py), and the
@@ -719,7 +735,8 @@ export const healthPart = {
           actions: [btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: x.id } }), ...this._hhDisBtn('runs', x, text, was)],
         });
       };
-      const body = `<p class="vnote">${T('hh_runs_note')}</p>${this._hhActHtml()}${early}` + (list.length ? list.map((x, i) => line(x, i)).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : nE ? '' : this._hhNone(T('hh_runs_none'))) + this._hhDisFold(['runs', line]);
+      const { runsMissed, earlyMissed } = this._hh.res, missed = [runsMissed ? T('hh_runs_missed') : '', earlyMissed ? T('hh_early_missed') : ''].filter(Boolean).join(' ');
+      const body = `<p class="vnote">${T('hh_runs_note')}</p>${this._hhActHtml()}` + this._hhRows((early ? [early] : []).concat(list.map((x, i) => line(x, i))), T('hh_runs_none'), missed) + this._hhDisFold(['runs', line]);
       return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length + nE), body });
     },
     // ---- actions: Home Assistant's own pages, or the function (the page gives way first)

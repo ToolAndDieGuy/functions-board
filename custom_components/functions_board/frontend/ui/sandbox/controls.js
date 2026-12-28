@@ -496,7 +496,7 @@ export const sandboxPartControls = {
         case 'sbx-tag': { const tag = this._sbxVal('sbtag'); if (!tag) { this._toast(T('sbx_pick_tag')); return; } this._sbxStep({ op: 'tag', tag }); break; }
         case 'sbx-cal': this._sbxStep({ op: 'calendar', id: q('.sbcal').value, event: q('.sbcalev').value, summary: this._sbxVal('sbcals') || T('sbx_cal_summary') }); break;
         case 'sbx-say': { const text = this._sbxVal('sbsay'); if (!text || /\{/.test(text)) { this._toast(T('sbx_fill_slots')); return; } this._sbxStep({ op: 'say', text }); break; }
-        case 'sbx-tab': { this._sbx.tab = el.dataset.tab; this._renderSbx(); break; }
+        case 'sbx-tab': { this._sbxShowTab(el.dataset.tab); break; }
         case 'sbx-stepone': { this._sbx.eng.resume(+el.dataset.id); this._sbxAfterResume(); break; }
         case 'sbx-continue': { const e = this._sbx.eng; e.stepping = false; e.resumeAll(); const cb = q('.sbstep'); if (cb) cb.checked = false; this._sbxAfterResume(); break; }
         case 'sbx-again': {

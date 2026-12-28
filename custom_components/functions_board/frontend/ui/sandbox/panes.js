@@ -27,6 +27,10 @@ export const sandboxPartPanes = {
         default: return { main: e.text || '', sub: '' };
       }
     },
+    // (0.39.0b9) one of the tabs, in sight: on a phone they are all on the side "See", and one opened without the other left what was
+    // asked for behind "Do" (Explore, from a function's Checks). What a person does meanwhile stays theirs: nothing calls this
+    // as something ends
+    _sbxShowTab(tab) { const g = this._sbx; if (!g) return; g.tab = tab; g.view = 'see'; this._renderSbx(); },
     _renderSbx() {
       this._renderChecks(true);
       const g = this._sbx, d = this._$.drawer;

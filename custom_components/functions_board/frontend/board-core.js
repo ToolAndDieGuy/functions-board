@@ -546,6 +546,8 @@ export class FunctionsBoard extends HTMLElement {
           checks: d.checks && typeof d.checks === 'object' ? d.checks : {},
           ui: Object.assign({ current: null, list: true, outside: true, suggest: true, legend: false }, d.ui || {}),
         };
+        // (0.39.0b9: how every function's checks did when this person last ran them all: kept beside the checks now, for every board)
+        delete this._data.ui.healthRun;
         this._sync.markSaved(this._data);
         // (rc21) a first board the integration didn't take: none of it counts as stored, and it is saved again
         if (this._sync.notStored()) this._save();
@@ -710,6 +712,7 @@ export class FunctionsBoard extends HTMLElement {
       this._snaps.heard();
       this._store.changed('cfg:'); this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
       this._tuneRefresh();
+      this._answersMoved();
       this._clock.once('probscan2', 3000, () => this._scanProblems());
       this._clock.once('cfg', 1000, () => {
         if (this._drag) { this._configChanged(); return; }
@@ -729,6 +732,7 @@ export class FunctionsBoard extends HTMLElement {
     async _reload(held) {
       try { await this._loadRegistries(held ? 'held' : undefined); } catch (e) { return; }
       this._renderList();
+      this._answersMoved();
       const cur = this._data.ui.current;
       if (cur && this._data.functions.includes(cur)) await this._open(cur, true);
       // (0.37.1b5) a page showing (Home, Labels …) stays: a registry change with no function open took the person

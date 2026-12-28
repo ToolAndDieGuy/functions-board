@@ -3,7 +3,7 @@
 // shake of what the function reads through the states it was in lately. (The search itself is tests/explore.test.js.)
 const { test } = require('./fixtures');
 const { fbq, until, suite, openFn } = require('./helpers');
-const { imported, el, addPiece, toastSaid } = require('./common');
+const { imported, el, addPiece, toastSaid, seen } = require('./common');
 const { check, done } = suite('board-explore');
 const MOTION = 'binary_sensor.fb_motion', LAMP = 'light.fb_hall', GUEST = 'input_boolean.fb_guest', TEMP = 'sensor.fb_temp', DOOR = 'cover.garage_door';
 const on = (to, more) => [Object.assign({ trigger: 'state', entity_id: MOTION, to }, more)], lamp = (svc, data) => [Object.assign({ action: 'light.' + svc, target: { entity_id: LAMP } }, data ? { data } : {})];
@@ -235,5 +235,48 @@ test('0.39.0 Shake it: every combination of what the function reads that changed
   check('0.39.0 ... and either can be played', (await D(page, (b) => b._sbx.rec.steps.filter((s) => s.op === 'set').length)) >= 2);
   check('0.39.0 what a shake reaches counts for the pieces like any other scenario', (await D(page, (b) => b._sbx.ex.res.pieces.filter((p) => p.level === 2).length)) >= 4);
   check('0.39.0 Shake: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// 0.39.0b9 on a phone Explore, opened from a function's Checks, ended behind the wrong side: "Do", with the answer of no height
+// (Astra's review of b8: A22). What a person can see is asked here, not what the board holds
+test('0.39.0 Explore on a phone, opened from Checks: its answer is in sight, and going back to Do meanwhile is left alone', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page, lid } = await ready(browser, fake);
+  await page.setViewportSize({ width: 412, height: 880 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  await el(page, (b) => b._openChecks());
+  await fbq(page, '.drawer [data-act="chk-explore"]').click();
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx && b._sbx.ex ? true : null)), 20000).catch(() => null);
+  const t0 = await el(page, (b) => { const on = (q) => [...b._$.drawer.querySelectorAll(q)].filter((x) => x.getAttribute('aria-selected') === 'true').map((x) => x.dataset.v || x.dataset.tab).join(); return { view: on('.sbviews [role="tab"]'), tab: on('.sbtabs [role="tab"]'), focus: b.shadowRoot.activeElement ? b.shadowRoot.activeElement.dataset.tab || '' : '' }; });
+  check('0.39.0b9 it opens on See and on Explore together, the focus on its tab', t0.view === 'see' && t0.tab === 'ex' && t0.focus === 'ex', t0);
+  await found(page);
+  const s1 = { head: await seen(page, '.drawer .sbex .sbxhead'), look: await seen(page, '.drawer .sbex .sbxf', /Frost guard/), said: await el(page, (b) => (b._$.drawer.querySelector('.sbex .sbxhead') || { getAttribute: () => '' }).getAttribute('role')) };
+  check('0.39.0b9 ... and with no tap in between what it found is on the screen, and is announced', s1.head === '' && s1.said === 'status', s1);
+  await el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex .sbxf')].find((x) => /Frost guard/.test(x.textContent)); r.scrollIntoView({ block: 'center' }); });
+  await page.waitForTimeout(200);
+  check('0.39.0b9 ... with a Show that can be pressed', (await seen(page, '.drawer .sbex .sbxf [data-act="sbx-ex-show"]')) === '', await seen(page, '.drawer .sbex .sbxf [data-act="sbx-ex-show"]'));
+  // begun again, and gone back to Do while it looks: it stays there, and a message says it is over and leads to it
+  await el(page, (b) => { b._sbx.ex = null; b._sbxFound = null; b._$.toast.hidden = true; b._sbxExplore(); });
+  await fbq(page, '.drawer .sbviews [data-v="do"]').click();
+  await found(page);
+  const s2 = await until(() => el(page, (b) => (!b._$.toast.hidden && /pieces have a way to run/.test(b._$.toast.textContent) ? { view: b._sbx.view, focus: b.shadowRoot.activeElement ? b.shadowRoot.activeElement.dataset.v || '' : '', says: b._$.toast.textContent } : null)), 8000).catch(() => null);
+  check('0.39.0b9 gone back to Do while it looked: left there, the focus where it was, and the end is said', !!s2 && s2.view === 'do' && s2.focus === 'do', s2);
+  if (s2) await el(page, (b) => [...b._$.toast.querySelectorAll('button')].find((x) => /See it/.test(x.textContent)).click());
+  await page.waitForTimeout(200);
+  check('0.39.0b9 ... with one press to it', (await seen(page, '.drawer .sbex .sbxhead')) === '', await seen(page, '.drawer .sbex .sbxhead'));
+  // a rule made since: not looked for, and said
+  await el(page, (b, [l, m]) => fbRules(b, l, [{ k: 'atmost', id: 'light.fb_hall', is: 'on', secs: 77 }]), [lid]);
+  const s3 = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.sbex .sbxsince'); return x ? x.textContent.replace(/\s+/g, ' ') : null; }), 5000).catch(() => null);
+  check('0.39.0b9 a rule made since is said to be not looked for, with a way to look again', /^1 rule was added or changed since, so no way to break it was looked for\. ?Start over$/.test(s3 || ''), s3);
+  // wide: both sides, as ever; and from wide to narrow with it open it is still in sight
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await until(() => el(page, (b) => !b._compact || null), 5000);
+  const wide = { do: await seen(page, '.drawer .sbctl'), see: await seen(page, '.drawer .sbex .sbxhead') };
+  await page.setViewportSize({ width: 412, height: 880 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  await page.waitForTimeout(300);
+  check('0.39.0b9 on a wide screen both sides show, and narrow again it is still in sight', wide.do === '' && wide.see === '' && (await seen(page, '.drawer .sbex .sbxhead')) === '', wide);
+  check('0.39.0b9 Explore on a phone: no errors', page.logs.length === 0, page.logs);
   done();
 });

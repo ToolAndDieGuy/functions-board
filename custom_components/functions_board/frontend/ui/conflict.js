@@ -44,7 +44,8 @@ export const conflictPart = {
       const label = this._data && this._data.ui.current;
       if (this._model && label) this._applyCheckProblems(label);
       this._hhTrueTheirs();
-      if (this._page && this._page.page === 'health') this._hhDraw();
+      // (0.39.0b9) Home too: its numbers are of what is left, on whichever board something was set aside
+      if (this._page) this._pageRefresh();
       this._cflDraw();
     },
     // its buttons in a list: look into it, and (listed) it is meant or (set aside) take that back

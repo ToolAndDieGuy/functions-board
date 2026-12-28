@@ -1,4 +1,4 @@
-import { ago, btn, cardFigures, cssColor, dragPlace, errText, esc, healthLook, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, homeView, homeViewSet, html, lead, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
+import { ago, btn, cardFigures, checkWords, cssColor, dragPlace, errText, esc, healthLook, HEALTH_TABS, helpBtn, HOME_SORTS, homeCustom, homeCounts, homeFilter, homeGroups, HOME_FILTERS, homeOff, homeOrder, homeOrderDrop, homeOrderName, homeOrderSave, homeTag, homeView, homeViewSet, html, lead, looseItems, movedTo, offWords, ORDERS_MAX, P, raw, row, seg, T, tag, uid } from '../lib/index.js';
 
 /* The Home page.
 
@@ -44,14 +44,14 @@ export const homePart = {
       const runs = mem.filter((e) => /^(automation|script)\./.test(e.entity_id))
         .map((e) => { const st = this._hass.states[e.entity_id]; return st && st.attributes ? Date.parse(st.attributes.last_triggered || '') : NaN; })
         .filter((t) => isFinite(t));
-      const got = this._checksOf(lid).length ? this._hhRunOf(lid) : null;
+      const ck = this._checkStand(lid);
       // its automations Home Assistant has a state for (one disabled in the registry has none, and isn't counted)
       const autos = homeOff(mem.map((e) => e.entity_id).filter((id) => id.startsWith('automation.') && this._hass.states[id]), (id) => this._onOff(id));
       return {
         label: lid, name: l.name || lid, icon: l.icon || 'mdi:puzzle-outline', color: l.color,
         what: [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · '),
-        probs: this._probCount(lid), runBad: this._hhFailed(mem.map((e) => e.entity_id)), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: this._pauseOf(lid).paused, autos: autos.n, off: autos.off, na: autos.na,
-        ran: runs.length ? Math.max(...runs) : null, checks: this._checksOf(lid).length,
+        probs: this._probCount(lid), runBad: this._hhFailed(mem.map((e) => e.entity_id)), checks: ck.n, checkOk: ck.ok, checkFailed: ck.failed, checkUnsure: ck.unsure, paused: this._pauseOf(lid).paused, autos: autos.n, off: autos.off, na: autos.na,
+        ran: runs.length ? Math.max(...runs) : null,
         size: mem.length + devs, changed: (this._sync.changed || {})[lid] || null, areas: this._areasOf(lid).map((a) => this._areaMap.get(a).name),
       };
     },
@@ -179,7 +179,7 @@ export const homePart = {
       const t = homeTag(c);
       if (t === 'problem') return tag(esc(P('home_probs', c.probs.e)), 'red');
       if (t === 'run') return tag(esc(P('home_run_bad', c.runBad)), 'red');
-      if (t === 'check') return tag(esc(P('home_check_bad', c.checkBad)), 'amber');
+      if (t === 'check') return tag(esc(P('home_check_bad', c.checkFailed + c.checkUnsure)), 'amber');
       if (t === 'look') return tag(esc(P('home_worth', c.probs.w)), 'amber');
       if (t === 'paused') return tag(T('home_paused'), 'amber');
       if (t === 'off') return tag(esc(offWords(c.off, c.autos, c.na)), 'neutral');
@@ -196,9 +196,11 @@ export const homePart = {
       // (0.39.0b8) what the page counts, less what is no fault and only a text editor can end (healthLook)
       const some = sum ? HEALTH_TABS.filter((k) => healthLook(sum.n, k) > 0 || (k === 'tpl' && early)) : [];
       const tags = some.map((k) => `<button class="hlk fbtag fbtag-${k === 'orph' ? 'blue' : 'amber'}" data-act="home-look" data-v="${k}">${esc(k === 'tpl' && early ? P('home_n_true', sum.n.truth) : say[k](healthLook(sum.n, k)))}</button>`).join('');
+      // (0.39.0b9) a section that couldn't be read is said, whatever the others found: it isn't one with nothing in it
+      const part = !!sum && Object.keys(sum.missed).length > 0;
       const state = !sum ? `<span class="muted" role="status">${T('home_look_reading')}</span>`
-        : some.length ? `<div class="hlks">${tags}</div>` : `<span class="muted">${sum.complete ? T('home_look_none') : T('home_look_none_part')}</span>`;
-      const note = sum ? `<span class="muted hlnote">${esc(T('home_look_as_of', { t: ago(new Date(sum.at).toISOString()) }))}${sum.full || this._compact ? '' : ' ' + T('home_look_light')}</span>` : '';
+        : some.length ? `<div class="hlks">${tags}</div>` : `<span class="muted">${part ? T('home_look_none_part') : T('home_look_none')}</span>`;
+      const note = sum ? `<span class="muted hlnote">${part ? `<span class="hlpart">${T('home_look_part')}</span> ` : ''}${esc(T('home_look_as_of', { t: ago(new Date(sum.at).toISOString()) }))}${sum.full || this._compact ? '' : ' ' + T('home_look_light')}</span>` : '';
       const checks = this._data.functions.some((l) => this._checksOf(l).length);
       return `<section class="hlook" aria-labelledby="fbhomelook"><div class="hlt"><h2 id="fbhomelook">${T('home_look_title')}</h2>${state}${note}`
         + (run ? `<span class="muted${stale ? ' hhnew' : ''}">${run}</span>` : '') + '</div><div class="hla">'
@@ -318,7 +320,7 @@ export const homePart = {
       const bare = this._compact && homeView(this._data && this._data.ui, this._olKey()) === 'rows';
       // the last word on a card: what it is in order by, when nothing else on it says so, or its saved checks when it has any
       const last = (c) => (v.sort === 'changed' ? (c.changed ? T('home_changed', { t: ago(new Date(c.changed).toISOString()) }) : '') : v.sort === 'prob' && c.probs && c.probs.w && homeTag(c) !== 'look' ? P('home_worth', c.probs.w)
-        : !c.checks || (view !== 'rows' && this._actCard(c.label)) ? '' : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks));
+        : view !== 'rows' && this._actCard(c.label) ? '' : checkWords(c));
       // (0.39.0b7) what a card has room for and a row hasn't: its two weeks across, and its figures. The chart says the first three
       // in words for whoever can't see them, so the figures themselves are for the eye, and the checks are said beside them
       const FIG = { runs: [T('hc_runs'), T('hc_runs_t')], failed: [T('hc_failed'), T('hc_failed_t')], stopped: [T('hc_stopped'), T('hc_stopped_t')], checks: [T('checks'), T('hc_checks_t')] };
@@ -329,14 +331,16 @@ export const homePart = {
         const none = !(c.autos + (c.na || 0)), when = got.wait ? '' : none ? T('hc_no_autos') : got.days ? P('hc_days', got.days) : T('hc_none');
         return `<span class="hstat">${!got.wait && !none && got.days ? this._actSpark(c.label, 14, 280, 36, got.days) : '<span class="actsp wide"></span>'}<span class="hstw" aria-hidden="true"><span>${T('hc_a_day')}</span><span>${when}</span></span>`
           + `<span class="hfigs" aria-hidden="true">${cardFigures(c, got).map((f) => `<span class="hfig${f.bad ? ' bad' : f.warn ? ' warn' : ''}" data-k="${f.k}" title="${esc(FIG[f.k][1] + (f.trend ? '. ' + (f.trend === 'up' ? T('hc_up') : T('hc_down')) : ''))}"><b>${f.v == null ? '–' : many(f.v) + (f.more ? '+' : '') + (f.of ? '/' + many(f.of) : '')}${f.trend ? `<ha-icon class="at-${f.trend}" icon="${f.trend === 'up' ? 'mdi:trending-up' : 'mdi:trending-down'}"></ha-icon>` : ''}</b><span>${FIG[f.k][0]}</span></span>`).join('')}</span>`
-          + `<span class="srt">${!c.checks ? '' : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks)}</span></span>`;
+          + `<span class="srt">${checkWords(c)}</span></span>`;
       };
       const card = (c) => html`<div class="hcardw" data-key="w|${c.label}"><button class="hcard" data-fn="${c.label}"><span class="hch"><ha-icon icon="${c.icon}" style="color:${raw(cssColor(c.color))}"></ha-icon><span class="hcn">${c.name}</span>${raw(this._homeTagHtml(c))}</span>`
         + html`<span class="hcw">${[(v.sort === 'area' ? c.areas.slice(1) : c.areas).join(', '), c.what || T('home_empty_fn')].filter(Boolean).join(' · ')}</span>${raw(figs(c))}<span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span>${raw(figs(c) ? '' : this._actSpark(c.label))}<span>${last(c)}</span></span></button>` + (bare ? '' : links(c)) + '</div>';
       // (0.39.0) what each function did in the past two weeks, read once the page shows
       this._actPrime(() => { if (this._page && this._page.page === 'home') this._pageRefresh(); });
-      // a look at the whole home for the card above and whose last run failed, a moment after Home shows (kept ten minutes)
-      if (this._hhSumOld()) this._clock.once('hh-prime', 3000, () => { if (this._page && this._page.page === 'home') this._hhPrime(); });
+      // a look at the whole home for the card above and whose last run failed, a moment after Home shows; and (0.39.0b9) again when it is
+      // due, while Home shows
+      const due = this._hhSumDue(), look = () => { if (this._page && this._page.page === 'home') this._hhPrime(); };
+      if (due) this._clock.after('hh-again', due, look); else this._clock.once('hh-prime', 3000, look);
       // what no function has yet, a moment after that (and again when what it was made from has changed)
       if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once('loose-prime', this._loose ? 1500 : 3500, () => { if (this._page && this._page.page === 'home') this._loosePrime(); });
       this._put(pg, `<div class="pg home"><header class="hmhd"><div><h2 class="hmt">${T('home_h')}</h2>${lead(T('home_lead'), { phone: this._compact, cls: 'pglead' })}</div>${helpBtn('home', T('help_this_page'))}</header>${every.length ? mets : ''}` + this._homeLook()

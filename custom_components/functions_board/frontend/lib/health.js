@@ -408,8 +408,9 @@ export const HEALTH_ADDR = { conf: 'conflicts', logic: 'steps', tpl: 'templates'
 // (0.38.0) a parked piece worth a look: no saved version has it (nothing will put it back), or it is an automation
 // that is on (parked means off: someone turned it on, and it runs outside any function)
 export const parkedFlag = (p) => (!p ? null : !(p.versions || []).length ? 'orphan' : p.running ? 'running' : null);
-// (0.39.0b7) the order they show in: those with something in them first, each in its usual order
-export const healthOrder = (n) => [...HEALTH_TABS.filter((k) => n && n[k] > 0), ...HEALTH_TABS.filter((k) => !(n && n[k] > 0))];
+// (0.39.0b7) the order they show in: those with something in them first, then (0.39.0b9) those that couldn't look at all there is
+// (miss: healthMissed), each in its usual order
+export const healthOrder = (n, miss = {}) => { const at = (k) => (n && n[k] > 0 ? 0 : miss[k] ? 1 : 2); return HEALTH_TABS.slice().sort((a, b) => at(a) - at(b)); };
 export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word) || null;
 export function healthCounts(res) {
   const r = res || {}, len = (x) => (Array.isArray(x) ? x.length : 0);
@@ -429,6 +430,21 @@ export function healthCounts(res) {
     // without an id): listed and counted on the page, and left out of what Home says is worth a look (healthLook)
     cfgIdle: Array.isArray(r.config) ? r.config.filter((x) => x.kind === 'no_id').length : 0,
   };
+}
+// (0.39.0b9) which of the sections couldn't look at all there is: { section: true }. One that found nothing says so only of what was
+// read, and one that wasn't read at all is never "nothing found". (One still being read is null in healthCounts, and not here.)
+export function healthMissed(res) {
+  const r = res || {}, k = r.looked || {}, logic = k.read < k.logic, t = r.tpl, w = r.truth, out = {
+    conf: logic,
+    logic: logic || !!(r.attr && (r.attr.missed || r.attr.capped)),
+    tpl: logic || !!(t && (t.missed || t.capped)) || !!(w && w.missed),
+    gone: !!k.helpersMissed || k.srcUnread > 0 || k.dashMissed > 0,
+    orph: k.complete === false || r.bpMissed > 0,
+    cfg: logic,
+    runs: !!r.runsMissed || !!r.earlyMissed,
+    park: r.parked === null,
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
 }
 // what of a section Home counts as worth a look (null: not looked at yet)
 export const healthLook = (n, k) => (k === 'cfg' && n.cfg != null ? n.cfg - (n.cfgIdle || 0) : n[k]);

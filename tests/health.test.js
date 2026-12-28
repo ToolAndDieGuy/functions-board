@@ -288,3 +288,19 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const r2 = res(); setFound(r2, word('runs', r2.runs[0])); r2.runs = [res().runs[1]]; setFound(r2, {});
   check('0.39.0b8 ... a list read anew starts again: nothing of the one before is in it', r1.attr.list.length === 1 && foundDismissed(r1, 'attr').length === 0 && r2.runs.length === 1 && r2.runs[0].kind === 'skipped', [r1.attr, r2.runs]);
 }
+// 0.39.0b9 a section that couldn't look at all there is isn't one with nothing in it
+{
+  const { healthMissed, healthOrder, healthCounts, HEALTH_TABS } = require('./lib/board-lib');
+  const all = { logic: 4, read: 4, helpers: true, helpersMissed: false, srcUnread: 0, dashMissed: 0, complete: true };
+  const res = (o = {}, looked = {}) => Object.assign({ conflicts: [], orphans: [], config: [], broken: [], runs: [], early: [], logicIssues: [], gone: [], blueprints: [], bpMissed: 0, runsMissed: false, earlyMissed: false,
+    tpl: { list: [], missed: 0, capped: 0 }, attr: { list: [], missed: 0, capped: 0 }, truth: { list: [], missed: 0 }, parked: { parked: [], kept: [] }, looked: Object.assign({}, all, looked) }, o);
+  const of = (r) => Object.keys(healthMissed(r)).join();
+  check('0.39.0b9 everything read: no section missed anything', of(res()) === '', of(res()));
+  check('0.39.0b9 each thing that couldn\'t be read is its own section\'s: traces, what is as usual, a template, an attribute, a blueprint, a dashboard, what a helper reads, what is parked',
+    of(res({ runsMissed: true })) === 'runs' && of(res({ earlyMissed: true })) === 'runs' && of(res({ tpl: { list: [], missed: 1 } })) === 'tpl' && of(res({ truth: { list: [], missed: 2 } })) === 'tpl' && of(res({ attr: { list: [], missed: 1 } })) === 'logic'
+    && of(res({ bpMissed: 1 })) === 'orph' && of(res({}, { dashMissed: 1, complete: false })) === 'gone,orph' && of(res({}, { srcUnread: 1, complete: false })) === 'gone,orph' && of(res({ parked: null })) === 'park');
+  check('0.39.0b9 ... and an automation whose configuration couldn\'t be read is every section\'s that goes through them', of(res({}, { read: 3, complete: false })) === 'conf,logic,tpl,orph,cfg', of(res({}, { read: 3, complete: false })));
+  check('0.39.0b9 ... what is still being read isn\'t missed', of(res({ tpl: null, attr: null, truth: null })) === '');
+  const r = res({ runsMissed: true, gone: [1, 2] }), order = healthOrder(healthCounts(r), healthMissed(r));
+  check('0.39.0b9 the order: what has something, then what couldn\'t be read, then the rest', order.slice(0, 2).join() === 'gone,runs' && order.length === HEALTH_TABS.length, order);
+}

@@ -26,9 +26,9 @@ test('0.37.0 the board opens on Home: a card per function, each with its tag; ad
   check('0.37.0 ... the canvas under the page can\'t be reached, and no function was read to draw one', home.inert && !home.model, home);
   check('0.37.0 ... the address is the panel\'s own', (await at()) === '/functions', await at());
   // a light look at the whole home for the card, a moment after Home shows: counted, and said to be the light one
-  const look = await until(() => el(page, (b) => (b._hhSum && b._$.page.querySelector('.hlook .hlnote') && b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' ')) || null), 15000).catch(() => null);
+  const look = await until(() => el(page, (b) => (b._hhSummary() && b._$.page.querySelector('.hlook .hlnote') && b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' ')) || null), 15000).catch(() => null);
   check('0.37.0 Home looks at the whole home by itself: Worth a look says as of when, and that templates and attributes wait for the page', !!look && /As of/.test(look) && /also reads every template/.test(look) && /Open Home health/.test(look), look);
-  check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
+  check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSummary().full === false && b._hhSummary().n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
   // a paused function wears its tag, where the order it is in has it (0.38.0: nothing pressing goes ahead of the rest)
   const last = home.cards[home.cards.length - 1];
   await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._onOff = (id) => (id === auto ? false : onOff(id)); b._pauses = { [lid]: { paused: true, holds: ['@person'], held_by: [], waiting: [auto], pending: [], members: [] } }; b._renderList(); }, last);
@@ -548,9 +548,9 @@ test('0.39.0 Home: a function whose last run failed needs a look, by every place
   // (an automation written in YAML without an id: no fault, and only a text editor can end it)
   await fake.setState('automation.hy_yaml', 'on', { friendly_name: 'HY from YAML' });
   fake.autoByEntity['automation.hy_yaml'] = { alias: 'HY from YAML', triggers: [], actions: [] };
-  await el(page, (b) => { b._hhSum = null; b._act = null; return b._showPage({ page: 'home', parts: [] }); });
+  await el(page, (b) => { b._store._answers.delete('home'); b._act = null; return b._showPage({ page: 'home', parts: [] }); });
   await el(page, (b) => b._hhPrime());
-  const see = () => el(page, (b, l) => { const pg = b._$.page, c = pg.querySelector(`.hcard[data-fn="${l}"]`), f = c && c.querySelector('.hfig[data-k=failed]'); return { n: +(pg.querySelector('.hmet[data-v=review] strong') || { textContent: '-1' }).textContent, tag: c && c.querySelector('.fbtag') ? c.querySelector('.fbtag').textContent : '', red: !!f && f.classList.contains('bad'), look: [...pg.querySelectorAll('.hlook .hlk')].map((x) => x.dataset.v + ':' + x.textContent), first: (pg.querySelector('.hcard .hcn') || {}).textContent, cards: pg.querySelectorAll('.hcards .hcard').length, cfg: b._hhSum && b._hhSum.n.cfg }; }, garage);
+  const see = () => el(page, (b, l) => { const pg = b._$.page, c = pg.querySelector(`.hcard[data-fn="${l}"]`), f = c && c.querySelector('.hfig[data-k=failed]'); return { n: +(pg.querySelector('.hmet[data-v=review] strong') || { textContent: '-1' }).textContent, tag: c && c.querySelector('.fbtag') ? c.querySelector('.fbtag').textContent : '', red: !!f && f.classList.contains('bad'), look: [...pg.querySelectorAll('.hlook .hlk')].map((x) => x.dataset.v + ':' + x.textContent), first: (pg.querySelector('.hcard .hcn') || {}).textContent, cards: pg.querySelectorAll('.hcards .hcard').length, cfg: b._hhSummary() && b._hhSummary().n.cfg }; }, garage);
   const s1 = await until(async () => { const v = await see(); return v.tag && v.red ? v : null; }, 15000).catch(() => null) || await see();
   check('0.39.0b8 its last run failed: the count at the head has it, its card says so, and its Failed figure is red', s1.n === 1 && s1.tag === 'Last run failed' && s1.red, s1);
   check('0.39.0b8 ... an automation in YAML without an id is found, and Home doesn\'t count it as worth a look', s1.cfg >= 1 && !s1.look.some((x) => /^cfg/.test(x)) && s1.look.some((x) => /^runs:/.test(x)), s1);
@@ -562,9 +562,51 @@ test('0.39.0 Home: a function whose last run failed needs a look, by every place
   check('0.39.0b8 ... and the order by problems has it first', (await see()).first === 'Garage', await see());
   // it runs again, well: once Home has looked again, nothing is left of it but the number
   fake.traces.push(run('finished', 1));
-  await el(page, (b) => { b._hhSum.at = 0; b._renderHome(); });
+  await el(page, (b) => { b._store.answer('home').read = 0; b._renderHome(); });
   const s3 = await until(async () => { const v = await see(); return !v.tag ? v : null; }, 15000).catch(() => null) || await see();
   check('0.39.0b8 ... a good run since, and a look more than ten minutes old is made again: no count, no tag, no red', s3.n === 0 && !s3.tag && !s3.red, s3);
   check('0.39.0b8 a last run that failed: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// 0.39.0b9 what Home says is of what there is now, whoever changed it, and of when it was read
+test('0.39.0 Home: a check added or changed on another board, a row dismissed there, and the time of the look', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  await fake.setState('input_boolean.hz_a', 'off', { friendly_name: 'HZ by hand' });
+  await fake.setState('input_boolean.hz_b', 'off', { friendly_name: 'HZ other' });
+  fake.aside = {};
+  const door = (id, name, state) => ({ id, name, at: Date.now(), start: { 'sun.sun': { state: 'above_horizon', attributes: {} }, 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state }] });
+  await el(page, (b, [l, c]) => fbSeed(b, l, [c]), [garage, door('hz1', 'Door starts the timer', 'active')]);
+  await el(page, async (b, l) => { await b._runChecks(l, null, true); b._store._answers.delete('home'); await b._showPage({ page: 'home', parts: [] }); }, garage);
+  const see = () => el(page, (b, l) => { const pg = b._$.page, c = pg.querySelector(`.hcard[data-fn="${l}"]`); if (!c) return {}; const f = c.querySelector('.hfig[data-k=checks]'), s = b._hhSummary();
+    return { says: (c.querySelector('.hstat .srt') || {}).textContent, fig: f ? f.querySelector('b').textContent : '', warn: !!f && f.classList.contains('warn'), tag: c.querySelector('.fbtag') ? c.querySelector('.fbtag').textContent : '', look: (pg.querySelector('.hlook') || { textContent: '' }).textContent.replace(/\s+/g, ' '),
+      orph: (pg.querySelector('.hlk[data-v=orph]') || { textContent: '' }).textContent, at: s && s.at, due: b._hhSumDue() }; }, garage);
+  const h1 = await until(async () => { const v = await see(); return v.at && /passed/.test(v.says || '') ? v : null; }, 15000).catch(() => null) || await see();
+  check('0.39.0b9 one check, run: it passed', h1.says === '1 check passed' && h1.fig === '1/1' && !h1.tag, h1);
+  // (A16) another board adds one that fails; this board hasn't run it yet
+  await el(page, (b) => { b._fbRun = b._runChecks; b._runChecks = async () => ({ n: 0, done: 0, failed: 0, unsure: 0 }); });
+  await fake.boardChange([{ op: 'check', label: garage, id: 'hz2', on: null, to: door('hz2', 'Expects the wrong thing', 'idle') }]);
+  const h2 = await until(async () => { const v = await see(); return /not run/.test(v.says || '') ? v : null; }, 8000).catch(() => null) || await see();
+  check('0.39.0b9 a second one added on another board isn\'t called passed: it hasn\'t been run', h2.says === '1 of 2 checks passed, 1 not run since it changed' && h2.fig === '1/2' && !h2.warn && /1 check hasn.t been run since it changed/.test(h2.look), h2);
+  await el(page, (b, l) => { b._runChecks = b._fbRun; return b._runChecks(l, null, true); }, garage);
+  const h3 = await until(async () => { const v = await see(); return /failed/.test(v.says || '') ? v : null; }, 8000).catch(() => null) || await see();
+  check('0.39.0b9 ... once it is run, wherever that was asked for, its card says it failed', h3.says === '1 of 2 checks failed' && h3.fig === '1/2' && h3.warn && /1 function had a check fail/.test(h3.look), h3);
+  // (A10) dismissed on another board: one less here, of the same look
+  const key = require('../lib/board-lib').foundKey('orphans', 'input_boolean.hz_a');
+  const say = (off) => fake.ws({ type: 'functions_board/set_aside', key: key.key, ...(off ? { off: true } : { level: 'meant', sig: key.sig }), client: 'other' });
+  const reads = () => fake.calls.filter((m) => m.type === 'trace/list').length, r0 = reads(), n0 = +(/^\d+/.exec(h3.orph) || [0])[0];
+  await say(false);
+  const h4 = await until(async () => { const v = await see(); return +(/^\d+/.exec(v.orph) || [0])[0] === n0 - 1 ? v : null; }, 6000).catch(() => null) || await see();
+  check('0.39.0b9 a row dismissed on another board is out of Home\'s number, with nothing read again and the time of the look as it was', n0 >= 2 && +(/^\d+/.exec(h4.orph) || [0])[0] === n0 - 1 && h4.at === h3.at && reads() === r0, { h3, h4, r: [r0, reads()] });
+  await say(true);
+  const h5 = await until(async () => { const v = await see(); return v.orph === h3.orph ? v : null; }, 6000).catch(() => null) || await see();
+  check('0.39.0b9 ... and back in it once it is brought back there', h5.orph === h3.orph, h5);
+  // (A17) drawn again, an old look is still old; Home looks again by itself
+  const old = await el(page, (b) => { const a = b._store.answer('home'); a.read -= 700000; const at = a.read; b._renderHome(); b._showPage({ page: 'health', parts: [] }); return { at, now: b._store.answer('home').read, due: b._hhSumDue() }; });
+  check('0.39.0b9 showing an answer doesn\'t make it newer', old.now === old.at && old.due === 0, old);
+  await el(page, (b) => { b._showPage({ page: 'home', parts: [] }); });
+  const h6 = await until(async () => { const v = await see(); return v.at > h3.at ? v : null; }, 15000).catch(() => null) || await see();
+  check('0.39.0b9 ... and Home reads the home again', h6.at > h3.at && reads() > r0 && h6.due > 0, [h6, r0, reads()]);
+  check('0.39.0b9 what Home says is of now: no errors', page.logs.length === 0, page.logs);
   done();
 });

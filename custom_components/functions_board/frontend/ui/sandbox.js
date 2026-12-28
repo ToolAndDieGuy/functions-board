@@ -210,7 +210,7 @@ export const sandboxPart = joinPart('sandbox', {
       };
       g.eng = new Sandbox(g.opts);
       g.tab = (dw && dw.tab0) || 'tl';
-      if (dw) delete dw.tab0;
+      if (dw && dw.tab0) { g.view = 'see'; delete dw.tab0; }
       this._sbx = g;
       await g.eng.start();
     },

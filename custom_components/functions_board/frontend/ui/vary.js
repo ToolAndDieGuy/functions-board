@@ -25,15 +25,21 @@ export const varyPart = {
         },
       };
     },
+    _varySig(label, c) { return canon([label, this._checkHeld(label, c), this._checkWith(label)]); },
+    // (0.39.0b9) the check, a rule or a piece is another now, while what came of its variations shows: tried again; deleted: closed
+    _varyMoved() {
+      const v = this._varyOn() ? this._vary : null, c = v && this._checksOf(v.label).find((x) => x.id === v.id);
+      if (v && !c) this._closeModal(); else if (c && this._varySig(v.label, c) !== v.sig) this._ha.soft(this._varyOpen(v.id), 'the variations of a saved check, again', null);
+    },
     _varyOn() { const m = this._$.modal; return !!this._vary && !m.hidden && !!m.querySelector('.varydlg'); },
     async _varyOpen(id) {
       const label = this._data.ui.current, c0 = this._checksOf(label).find((x) => x.id === id);
       if (!c0 || this._ver) return;
-      const held = this._checkHeld(label, c0), sig = canon([label, held, this._cfgGen || 0]);
+      const held = this._checkHeld(label, c0), sig = this._varySig(label, c0);
       // (asked again for what it was worked out for already, as after a look in the sandbox: it is there)
       const had = this._vary && this._vary.sig === sig && this._vary.phase === 'done' ? this._vary : null;
       const v = this._vary = had || { label, id, name: c0.name, sig, phase: 'run', i: 0, n: 0, list: [], left: 0, short: null, ids: new Map(), err: '', own: c0, held };
-      this._varyDraw(true);
+      this._varyDraw(!this._varyOn());
       if (had) return;
       const mine = () => this._vary === v && this._varyOn();
       try {

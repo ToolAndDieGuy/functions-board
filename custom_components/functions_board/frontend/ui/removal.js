@@ -132,8 +132,8 @@ export const removalPart = {
       const nrFresh = !!(nr && !nr.err && !nr.need && Array.isArray(nr.groups));
       const nrCompanion = !!(this._hass.config && (this._hass.config.components || []).includes('nodered'));
       const nrMissed = !nrFresh && (nrCompanion || (nrOn && !!(nr && nr.slug)));
-      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed, srcUnread: srcUnread.length };
-      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed && !srcUnread.length;
+      const looked = { logic: ids.length, read, helpers: helpersOk, helpersMissed: this._storeMode === 'shared' && !helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed, srcUnread: srcUnread.length };
+      looked.complete = read === ids.length && !looked.helpersMissed && !dashMissed && !nrMissed && !srcUnread.length;
       return { uses, logic, dashboards, sources, looked };
     },
     // (0.37.1, a third review: 16) the stored config of an automation or script turned off in the registry (no state,
@@ -146,7 +146,7 @@ export const removalPart = {
     },
     // (0.36.4, B08; 0.37.2 for Where used too, N51) what couldn't be read of a _usesRead's look, in words ('' when all was)
     _lookedMissed(looked) {
-      return [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', this._storeMode === 'shared' && !looked.helpers ? T('hh_missed_helpers') : '', looked.srcUnread ? P('hh_missed_src', looked.srcUnread) : '',
+      return [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', looked.helpersMissed ? T('hh_missed_helpers') : '', looked.srcUnread ? P('hh_missed_src', looked.srcUnread) : '',
         looked.dashMissed ? P('hh_missed_dash', looked.dashMissed) : '', looked.nrMissed ? (looked.nrWhy === 'read' ? T('hh_missed_nr_read') : T('hh_missed_nr')) : ''].filter(Boolean).join(', ');
     },
     // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.

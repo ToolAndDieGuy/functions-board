@@ -1,8 +1,9 @@
 // The Home page's rules (0.37.0), as pure functions: what one tag a function's card wears, and the order of the cards
 // (0.38.0: the person's choice, one of HOME_SORTS or an order of their own, kept by BoardSync).
 //
-// A card: { label, name, probs: { e, w } | null (Problems' counts: errors, worth a look), checkBad: n (saved checks
-// that failed or couldn't tell in the last Check every function), runBad: n (its automations whose last run failed: Home
+// A card: { label, name, probs: { e, w } | null (Problems' counts: errors, worth a look), checks: n (its saved checks),
+// checkOk, checkFailed, checkUnsure: n (those that pass, fail and can't say, as they and what they run on are now; the rest have
+// no answer: made or changed since they were last run), runBad: n (its automations whose last run failed: Home
 // health's own list of them), paused: bool, ran: ms | null (its newest run),
 // size: n (its pieces and devices), changed: ms | null (last edited, or a version made active), areas: [names] }.
 //
@@ -71,7 +72,7 @@ export function onState(now, pause, ref) {
 // something broken, an automation whose last run failed, a saved check that fails or can't say, a thing worth a look
 export function homeNeeds(c) {
   const p = (c && c.probs) || {};
-  return [{ k: 'problem', n: p.e }, { k: 'run', n: c && c.runBad }, { k: 'check', n: c && c.checkBad }, { k: 'look', n: p.w }].filter((x) => x.n > 0);
+  return [{ k: 'problem', n: p.e }, { k: 'run', n: c && c.runBad }, { k: 'check', n: c && (c.checkFailed || 0) + (c.checkUnsure || 0) }, { k: 'look', n: p.w }].filter((x) => x.n > 0);
 }
 export function homeTag(c) {
   const first = homeNeeds(c)[0];
@@ -86,7 +87,7 @@ export const HOME_SORTS = ['name', 'prob', 'area', 'size', 'ran', 'changed'];
 
 // (0.39.0b6) The counts at the head of Home. Each is a filter of the cards under it, by the very rule that counted it, so a
 // count never says a number its list doesn't show. They overlap (a paused function may also need a look), and "all"
-// is every card. A card: what _homeCard makes (probs: { e, w }, runBad, checkBad, paused).
+// is every card.
 export const HOME_FILTERS = ['all', 'review', 'paused'];
 const HOME_IS = {
   all: () => true,
@@ -102,16 +103,26 @@ export function homeView(ui, key) { const v = ui && ui.homeView && ui.homeView[k
 export function homeViewSet(ui, key, v) { const was = (ui && ui.homeView) || {}; return HOME_VIEWS.includes(v) ? Object.assign({}, was, { [key]: v }) : was; }
 export function homeCounts(cards) { return Object.fromEntries(HOME_FILTERS.map((k) => [k, homeFilter(cards, k).length])); }
 // (0.39.0b7) the figures on a card: how often its automations ran, how many of those runs failed, how often a condition
-// stopped one, and, on a function that has any, its saved checks (passed of all, once Check every function has run them). A
+// stopped one, and, on a function that has any, its saved checks (passed of all, as they are now; none of them run yet: how many). A
 // figure nobody worked out is null, never 0. Failed is red while an automation's last run is one that failed (homeNeeds): runs
 // that failed before that are a number like the others. got: what early.js's _actCard gives (nothing read yet: { wait }; days: how many of them were counted)
+const checksOld = (c) => (c.checks || 0) - (c.checkOk || 0) - (c.checkFailed || 0) - (c.checkUnsure || 0);
+// (0.39.0b9) ... and in words: what failed or couldn't tell of how many, or that they passed, and how many have no answer for how
+// they are now ("2 checks passed" was said of two when one had been run and the other added since)
+export function checkWords(c) {
+  const n = c.checks || 0, old = checksOld(c);
+  if (!n) return '';
+  if (old === n) return P('home_checks', n);
+  const main = c.checkFailed ? P('home_checks_failed', n, { k: c.checkFailed }) : c.checkUnsure ? P('home_checks_unsure', n, { k: c.checkUnsure }) : old ? P('home_checks_some', n, { k: c.checkOk }) : P('home_checks_ok', n);
+  return main + (old ? ', ' + P('home_checks_old', old) : '');
+}
 export function cardFigures(c, got) {
-  const a = got && !got.wait && got.days && c.autos + (c.na || 0) > 0 ? got.a : null;
+  const a = got && !got.wait && got.days && c.autos + (c.na || 0) > 0 ? got.a : null, old = checksOld(c);
   return [
     { k: 'runs', v: a ? a.ran : null, trend: a && got.trend !== 'same' ? got.trend || null : null },
     { k: 'failed', v: a ? a.failed : null, bad: !!a && a.failed > 0 && c.runBad > 0 },
     { k: 'stopped', v: a ? a.stopped : null, more: !!a && a.stopped > 0 && a.more },
-    ...(c.checks ? [{ k: 'checks', v: c.checkRan ? Math.max(0, c.checks - c.checkBad) : c.checks, of: c.checkRan ? c.checks : null, warn: !!c.checkBad }] : []),
+    ...(c.checks ? [{ k: 'checks', v: old === c.checks ? c.checks : c.checkOk || 0, of: old === c.checks ? null : c.checks, warn: (c.checkFailed || 0) + (c.checkUnsure || 0) > 0 }] : []),
   ];
 }
 export const ORDERS_MAX = 10;

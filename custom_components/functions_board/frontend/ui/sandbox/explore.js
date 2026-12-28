@@ -37,10 +37,12 @@ export const sandboxPartExplore = {
       await probe.start();
       return Object.assign(shakeVars(hist || {}, probe.inputs()), { read: !!hist, ins: probe.inputs() });
     },
+    // what a search is of: the function (or the version of it), its pieces, and the configs
+    _sbxExOf(g) { return canon([g.label, this._ver ? this._ver.id : '', g.opts.items.filter((x) => !x.outside).map((x) => x.id).sort(), this._cfgGen || 0]); },
     _sbxExNew(g, o = {}) {
       const p = this._sbxExPieces(g), here = o.from === 'here' && g.rec.steps.length ? g.rec.steps.slice() : null;
       return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, at: g.rec.at, start: g.rec.start, items: g.rec.items.slice(), real: g.eng.real,
-        kept: new Map(), sug: [], shake: null, label: g.label, ver: this._ver ? this._ver.id : '', gen: this._cfgGen || 0 };
+        kept: new Map(), sug: [], shake: null, label: g.label, of: this._sbxExOf(g) };
     },
     _sbxExDone(g, x) {
       x.running = null;
@@ -53,7 +55,7 @@ export const sandboxPartExplore = {
     // what was found before, for this function as it still is: a sandbox opened again has it
     _sbxExBack(g) {
       const f = this._sbxFound;
-      return f && !f.running && f.label === g.label && f.ver === (this._ver ? this._ver.id : '') && f.gen === (this._cfgGen || 0) ? f : null;
+      return f && !f.running && f.of === this._sbxExOf(g) ? f : null;
     },
 
     // ---- looking
@@ -62,9 +64,17 @@ export const sandboxPartExplore = {
       if (!this._sbxOn()) await this._openSandbox();
       const g = this._sbx;
       if (!g || !this._sbxOn()) return;
-      g.tab = 'ex';
-      this._renderSbx();
+      this._sbxShowTab('ex');
+      const t = this._$.drawer.querySelector('.sbtabs [data-tab="ex"]');
+      if (t) t.focus({ preventScroll: true });
       if (!g.ex) await this._sbxExplore();
+    },
+    // what a search came to, in a line (r: reachResult)
+    _sbxExHead(r) { return P('sbx_ex_head', r.pieces.length, { a: r.pieces.filter((p) => p.level === 2).length }); },
+    // (0.39.0b9) it is over: said by the page itself where it is in sight; else in a message that leads there. The focus, and the side
+    // a person went to meanwhile, stay where they are
+    _sbxExOver(g, x) {
+      if (g.tab !== 'ex' || (this._compact && g.view !== 'see')) this._toast(this._sbxExHead(x.res), [{ text: T('sbx_ex_see'), fn: () => { if (this._sbx === g && this._sbxOn()) this._sbxShowTab('ex'); } }]);
     },
     async _sbxExplore(o = {}) {
       const g = this._sbx;
@@ -83,6 +93,7 @@ export const sandboxPartExplore = {
       x.stopped = g.exStop;
       this._sbxExDone(g, x);
       this._renderSbx();
+      this._sbxExOver(g, x);
     },
     // every combination of what changed lately, when there are few enough to play in the time; else every pair and more at random
     async _sbxShake() {
@@ -113,6 +124,7 @@ export const sandboxPartExplore = {
       x.stopped = g.exStop;
       this._sbxExDone(g, x);
       this._renderSbx();
+      this._sbxExOver(g, x);
     },
 
     // ---- what was found, acted on
@@ -127,8 +139,7 @@ export const sandboxPartExplore = {
       await this._sbxDo(async (e) => { for (const st of s.steps) { this._sbxRec(st); await sbxDoStep(e, st); } });
       if (this._sbx !== g) return;
       g.exShown = true;
-      g.tab = 'tl';
-      this._renderSbx();
+      this._sbxShowTab('tl');
       if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const st of mine.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); } })(), 'the sandbox says what it couldn\'t do', null); } }]);
     },
     // a scenario as a check: its steps from the start it was found from, expecting what came of it (one that breaks a rule: the rule)
@@ -220,9 +231,14 @@ export const sandboxPartExplore = {
       const acts = (...b) => b.filter(Boolean).slice(0, 2);
       const meantBtn = (id) => (this._storeMode !== 'shared' || !can ? null : btn({ kind: 'text', act: 'sbx-ex-meant', icon: 'mdi:check-decagram-outline', text: T('cfl_meant'), data: { k: id }, label: T('cfl_meant_a', { what: this._boxName(id) }) }));
       const cfgOf = (id) => (g.opts.items.find((i) => i.id === id) || {}).cfg || {};
+      // (0.39.0b9) of the function's rules as they are now: one changed or taken out since isn't said to be broken or held, and one made
+      // since is said to be not looked for (unless it is one of those these runs were seen to keep)
+      const fnr = can ? this._fnRules(g.label) : [], added = (s) => fnr.some((h) => ruleSame(h, s.x)), rulesNow = can ? this._rulesOf(g.label).filter((h) => h.k !== 'times') : null;
+      const goals = r.goals.filter((gl) => gl.kind !== 'rule' || !rulesNow || rulesNow.some((h) => canon(h) === canon(gl.x)));
+      const since = (rulesNow || []).filter((h) => !goals.some((gl) => gl.kind === 'rule' && canon(gl.x) === canon(h)) && !x.sug.some((s) => ruleSame(h, s.x))).length;
       // worth a look
       const look = [], aside = [];
-      r.goals.filter((gl) => gl.found).forEach((gl) => {
+      goals.filter((gl) => gl.found).forEach((gl) => {
         if (gl.kind === 'rule') look.push(row({ key: 'g-' + gl.key, cls: 'sbxf k-rule', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(T('sbx_ex_rule', { rule: this._ruleSays(gl.x), how: unhtml(this._ruleBroke(gl.x, gl.found.hit.r, { at: gl.found.at, end: gl.found.hit.until })) })) + keptTag(gl.key), sub: this._sbxExStepsHtml(gl.found.steps), actions: acts(show(gl.key), keep(gl.key)) }));
         else look.push(row({ key: 'g-' + gl.key, cls: 'sbxf k-fight', lead: '<ha-icon icon="mdi:call-split"></ha-icon>', title: this._conflictText(gl.x), sub: this._sbxExStepsHtml(gl.found.steps), actions: acts(show(gl.key), this._cflActs(gl.x)[0]) }));
       });
@@ -237,11 +253,12 @@ export const sandboxPartExplore = {
         (meant ? aside : look).push(line);
       });
       r.loops.forEach((s, i) => look.push(row({ key: 'l-' + i, cls: 'sbxf k-loop', lead: '<ha-icon icon="mdi:alert-outline"></ha-icon>', title: esc(T('sbx_ex_loop_2')), sub: this._sbxExStepsHtml(s.steps), actions: acts(show(s.key)) })));
-      const started = r.pieces.filter((p) => p.level === 2).length, held = r.goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = r.goals.filter((gl) => gl.kind === 'rule').length;
-      const head = `<p class="sbxhead"><b>${esc(P('sbx_ex_head', r.pieces.length, { a: started }))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut')) : ''}</p>`;
+      const started = r.pieces.filter((p) => p.level === 2).length, held = goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = goals.filter((gl) => gl.kind === 'rule').length + since;
+      const head = `<p class="sbxhead" role="status"><b>${esc(this._sbxExHead(r))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut')) : ''}</p>`;
       const more = `<div class="sbxgo">${btn({ act: 'sbx-ex-ways', icon: 'mdi:magnify-plus-outline', text: T('sbx_ex_more') }).replace('<button ', '<button aria-haspopup="menu" ')}${one}</div>`;
       const lookHtml = look.length ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', look.length))}</h4>${look.join('')}` : `<p class="muted sbxclean">${T('sbx_ex_clean')}</p>`;
       const heldHtml = held.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
+      const sinceHtml = since ? `<p class="sbxsince">${esc(P('sbx_ex_rules_since', since))} ${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}</p>` : '';
       // scenarios to keep
       const toKeep = r.scenarios.filter((s) => !this._sbxExKept(s.key)).length;
       // (0.39.0b3) what a scenario is and what each of its two buttons is for, said once above them; each scenario in
@@ -257,7 +274,6 @@ export const sandboxPartExplore = {
       const byPiece = ways.length ? fold({ key: 'ex-pieces', title: esc(P('sbx_ex_pieces_h', ways.length)), body: ways.map((p) => row({ key: 'w-' + p.id, title: `<b title="${esc(p.id)}">${nm(p.id)}</b>`, sub: this._sbxExStepsHtml(r.all.get(p.key).steps), actions: acts(show(p.key)) })).join('') }) : '';
       // rules it seems to keep
       // (0.39.0b3) added: here, or since (opened with Edit, changed and saved: the function has that rule now, but for its time)
-      const fnr = can ? this._fnRules(g.label) : [], added = (s) => fnr.some((h) => ruleSame(h, s.x));
       const sugLeft = x.sug.filter((s) => !added(s)).length;
       const sug = x.sug.length && can ? `<div class="sbxsec" data-key="sug"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_rules_h', x.sug.length))}</h4>${sugLeft > 1 ? btn({ act: 'sbx-ex-rule', icon: 'mdi:ruler', text: P('sbx_ex_rule_all', sugLeft), data: { i: 'all' } }) : ''}</div><p class="muted">${T('sbx_ex_rules_lead')}</p>`
         + x.sug.map((s, i) => row({ key: 'r-' + canon(s.x), cls: 'sbxrl', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(this._ruleSays(s.x)) + (added(s) ? ' ' + tag(T('sbx_ex_rule_added'), 'green') : ''), sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of })),
@@ -283,6 +299,6 @@ export const sandboxPartExplore = {
       if (slots || ins.zwave.length) cant.push(`<p>${esc(T('sbx_ex_not_tried', { what: [slots ? P('sbx_ex_nt_say', slots) : '', ins.zwave.length ? P('sbx_ex_nt_zw', ins.zwave.length) : ''].filter(Boolean).join(', ') }))}</p>`);
       const cantHtml = cant.length ? fold({ key: 'ex-cant', title: T('sbx_ex_cant_h'), body: cant.join('') }) : '';
       const asideHtml = aside.length ? fold({ key: 'ex-meant', title: P('cfl_meant_n', aside.length), body: aside.join('') }) : '';
-      this._put(box, `<div class="pad sbxres">${head}${from}${more}${lookHtml}${heldHtml}${scs}${byPiece}${sug}${shake}${asideHtml}${cantHtml}</div>`);
+      this._put(box, `<div class="pad sbxres">${head}${from}${more}${lookHtml}${heldHtml}${sinceHtml}${scs}${byPiece}${sug}${shake}${asideHtml}${cantHtml}</div>`);
     },
 };

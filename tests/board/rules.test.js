@@ -124,6 +124,29 @@ test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothi
   done();
 });
 
+// 0.39.0b9 a rule came up only where it was put to the test (Astra's review of b8: A9): a light nobody ever knew the state of isn't that
+test('0.39.0 Rules: came up, didn\'t, can\'t be told and not tried are four different words', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, undefined, { one: true });
+  const FN = { k: 'atmost', id: LAMP, is: 'on', secs: 5 }, base = { at: T0, items: [EV], answers: [], expect: [{ k: 'state', id: AWAY, state: 'off' }] }, start = (lamp) => ({ 'sun.sun': SUN, [LAMP]: st(lamp), [AWAY]: st('off'), [MOTION]: st('off') });
+  const blind = Object.assign({ id: 'blind', name: 'Nobody knows the light', start: start('unknown'), steps: [{ op: 'advance', ms: 10000 }] }, base);
+  const dark = Object.assign({ id: 'dark', name: 'Dark all along', start: start('off'), steps: [{ op: 'advance', ms: 10000 }] }, base);
+  const breach = Object.assign({ id: 'breach', name: 'On too long', start: start('off'), steps: [{ op: 'set', id: LAMP, state: 'on' }, { op: 'advance', ms: 10000 }] }, base);
+  const cover = async (list, until0) => {
+    await el(page, async (b, [l, cs, fr]) => { b._checkRes.clear(); await fbSeed(b, l, cs); await fbRules(b, l, [fr]); if (!b._dw.is('checks')) b._openChecks(); return b._runChecks(l, null, true); }, [lid, list, FN]);
+    const read = () => el(page, (b) => { const x = b._$.drawer.querySelector('.fnrl .ckrule .ckrest'); return x ? x.textContent.trim() : ''; });
+    return await until(async () => { const v = await read(); return until0.test(v) ? v : null; }, 8000).catch(() => null) || read();
+  };
+  const a = await cover([blind], /told/);
+  check('0.39.0b9 in the one check nobody knew its light: it can\'t be told whether it came up', /^In 1 saved check it can.t be told whether it came up/.test(a) && !/Came up in/.test(a), a);
+  const b2 = await cover([breach], /Came up/);
+  check('0.39.0b9 in the one check it is broken: it came up there', b2 === 'Came up in the saved check.', b2);
+  const c = await cover([blind, dark, breach], /of the 3/);
+  check('0.39.0b9 one of each: where it came up is counted, and where it can\'t be told is said beside it', /^Came up in 1 of the 3 saved checks\. In 1 saved check it can.t be told/.test(c), c);
+  const d = await cover([dark], /Didn/);
+  check('0.39.0b9 only where it had nothing to say: it didn\'t come up', /^Didn.t come up in the saved check/.test(d), d);
+  done();
+});
+
 // 0.39.0b4 a check that ends while an automation is still running (a second into a three-second delay): how that run ends
 // isn't known, so what is expected of the run can't be told, and what the check does say is said to be of the time before
 test('0.39.0 A check that ends with a run not over: not told what the run comes to, and said beside what it does tell', async ({ browser, fake }) => {
@@ -200,6 +223,13 @@ test('0.39.0 Variations of a saved check: what makes it come out differently, sh
   check('0.39.0b4 Show plays the variation in the sandbox, from what it starts from', shown === 'on', shown);
   const again = await el(page, (b) => { const had = b._vary.list; b._closeDrawer(); b._openChecks(); b._varyOpen('base'); const x = b._$.modal.querySelector('.varysay'); return x && (b._vary.list === had ? x.dataset.phase : 'tried again'); });
   check('0.39.0b4 ... and back from there, what was found is still there', again === 'done', again);
+  // (0.39.0b9) the check changed on another board while its variations show: tried again, of what it is now; deleted there: closed
+  const own = Object.assign({}, base, { expect: [{ k: 'state', id: LAMP, state: 'off' }] }), says0 = await el(page, (b) => b._vary.sig);
+  await fake.boardChange([{ op: 'check', label: lid, id: 'base', on: fake.marksOf(lid).base, to: own }]);
+  const redone = await until(() => el(page, (b, was) => { const v = b._vary, x = b._$.modal.querySelector('.varysay'); return v && v.sig !== was && x && x.dataset.phase === 'done' ? { own: !!b._$.modal.querySelector('.varyown'), fixed: v.list.some((y) => y.outcome === 'fixed') } : null; }, says0), 20000).catch(() => null);
+  check('0.39.0b9 the check changed on another board: its variations are tried again, of what it expects now', !!redone && redone.own && redone.fixed, redone);
+  await fake.boardChange([{ op: 'check', label: lid, id: 'base', on: fake.marksOf(lid).base, to: null }]);
+  check('0.39.0b9 ... and deleted there, the dialog closes', (await until(() => el(page, (b) => b._$.modal.hidden || null), 5000).catch(() => null)) === true);
   done();
 });
 

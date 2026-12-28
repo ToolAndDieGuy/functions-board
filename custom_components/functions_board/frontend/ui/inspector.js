@@ -109,8 +109,6 @@ export const inspectorPart = {
       this._fitLitbar();
     },
     _checksDraw() {
-      // (an edit being compared is held to them too: a rule added there is in its answer)
-      this._cmpChanged();
       const d = this._$.drawer, box = this._dw.is('checks') && d.querySelector('.fchk'), label = this._data.ui.current;
       if (!box) return;
       this._put(box, this._checksHtml(label));

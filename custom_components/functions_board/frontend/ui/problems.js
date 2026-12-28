@@ -229,20 +229,30 @@ export const problemsPart = {
       this._toast(r.ok ? T('chk_deleted', { name: c.name }) : r.said, r.ok ? [{ text: T('undo'), fn: this._undoLast() }] : []);
     },
     _checksSoon(label) { this._clock.after('checks', 400, () => this._runChecks(label)); },
-    // how each of a function's checks stands (check id → result). (0.39.0b9) An answer is of the check as it was run, the function's
-    // rules and the configs: with any of them another now it is no answer. What came of it here; else what another board (or this
-    // one, before) found on just those, as the integration keeps it (kept: how it came out and when, not each expectation)
+    // what a function's saved checks are run with: its rules, the automations and scripts in it, and the configs (0.39.0b9). What came
+    // of a run is of the checks and this, wherever it is kept (here, in Compare, a version's dialog, Try variations, Explore):
+    // with any of it another now it is no answer
+    _checkWith(label) { return canon([this._fnRules(label), this._ents.filter((e) => (e.labels || []).includes(label) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id).sort(), this._cfgGen || 0]); },
+    _checksMark(label) { return canon(this._checksOf(label)) + this._checkWith(label); },
+    // how each of a function's checks stands (check id → result), those that have an answer for how things are now: what came of it
+    // here; else what another board (or this one, before) found on just that, as the integration keeps it (kept: how it came out
+    // and when, not each expectation)
     _checkResOf(label) {
-      const got = this._checkRes.get(label) || new Map(), gen = this._cfgGen || 0, rules = this._rulesKey(label), out = new Map();
-      this._checksOf(label).forEach((c) => {
+      const list = this._checksOf(label), out = new Map();
+      if (!list.length) return out;
+      const got = this._checkRes.get(label) || new Map(), on = this._checkWith(label);
+      list.forEach((c) => {
         const r = got.get(c.id), k = this._sync.resultOf(label, c.id);
-        if (r && r.gen === gen && r.rules === rules && (r.of === c || canon(r.of) === canon(c))) { r.of = c; out.set(c.id, r); }
-        else if (k) out.set(c.id, { kept: true, ok: k.how === 'ok', unsure: k.how === 'unsure' ? k.why || T('chk_unsure_w') : null, why: k.why || '', res: [], at: k.at });
+        if (r && r.on === on && (r.of === c || canon(r.of) === canon(c))) { r.of = c; out.set(c.id, r); }
+        else if (k) out.set(c.id, { kept: true, ok: k.how === 'ok', unsure: k.how === 'unsure' ? k.why || T('chk_unsure_w') : null, why: k.why || '', res: [], at: k.at, ha: k.ha });
       });
       return out;
     },
-    // the function's rules, as what a result is of
-    _rulesKey(label) { return canon(this._fnRules(label)); },
+    // ... counted: { n, ok, failed, unsure, old: those with no answer for how things are now, at: when the oldest answer was given }
+    _checkStand(label) {
+      const n = this._checksOf(label).length, xs = n ? [...this._checkResOf(label).values()] : [], many = (f) => xs.filter(f).length;
+      return { n, ok: many((x) => x.ok), failed: many((x) => !x.ok && !x.unsure), unsure: many((x) => !x.ok && x.unsure), old: n - xs.length, at: xs.length ? Math.min(...xs.map((x) => x.at)) : null };
+    },
     _checkCovered(label, k) {
       if (!k.startsWith('c_')) return true;
       const ci = k.indexOf('|check:'), cid = ci > 0 ? k.slice(ci + 7) : '';
@@ -547,9 +557,9 @@ export const problemsPart = {
       const list = this._checksOf(label).filter((c) => !ids || ids.includes(c.id));
       const sum = () => { const res = this._checkResOf(label), xs = list.map((c) => res.get(c.id)).filter(Boolean); return { n: list.length, done: xs.length, failed: xs.filter((x) => !x.ok && !x.unsure).length, unsure: xs.filter((x) => !x.ok && x.unsure).length }; };
       if (!list.length || this._ver) return { n: list.length, done: 0, failed: 0, unsure: 0 };
-      const gen = this._cfgGen || 0, have = this._checkResOf(label), todo = force ? list : list.filter((c) => !have.has(c.id) || have.get(c.id).kept);
+      const have = this._checkResOf(label), todo = force ? list : list.filter((c) => !have.has(c.id) || have.get(c.id).kept);
       if (!todo.length) return sum();
-      const rules = this._rulesKey(label), run = await this._checksWith(label, todo, given), got = this._checkRes.get(label) || new Map(), mine = new Map();
+      const on = this._checkWith(label), run = await this._checksWith(label, todo, given), got = this._checkRes.get(label) || new Map(), mine = new Map();
       for (let idx = 0; idx < todo.length; idx++) {
         const c = todo[idx];
         let x;
@@ -557,14 +567,14 @@ export const problemsPart = {
           const held = this._checkHeld(label, c), r = await runCheck(held, await run.of(run.items[idx]));
           x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
         } catch (e) { x = { ok: false, unsure: errText(e), res: [] }; }
-        Object.assign(x, { of: c, rules, gen, at: Date.now() });
+        Object.assign(x, { of: c, on, at: Date.now() });
         got.set(c.id, x); mine.set(c.id, x);
       }
       this._checkRes.set(label, got);
       // (0.39.0b9) told to the integration, which keeps it for every board and for the function's history: what is still of how things
       // are now, unless it has the same already from a moment ago
       const now = this._checkResOf(label), told = this._checksOf(label).filter((c) => now.get(c.id) && now.get(c.id) === mine.get(c.id)).map((c) => { const x = mine.get(c.id); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x) }; });
-      const same = (x) => { const k = this._sync.resultOf(label, x.id); return !!k && k.how === x.how && (k.why || '') === x.why.slice(0, 300) && Date.now() - k.at < TOLD_MS; };
+      const same = (x) => { const k = this._sync.resultOf(label, x.id); return !!k && k.how === x.how && (k.why || '') === x.why.slice(0, 300) && k.ha === (this._hass.config && this._hass.config.version) && Date.now() - k.at < TOLD_MS; };
       if (force ? told.length : !told.every(same)) this._ha.quiet(this._sync.checksRan(label, told).then(() => this._pageRefresh()), 'the answer shows here all the same', null);
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();

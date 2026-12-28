@@ -73,17 +73,22 @@ export const rulesPart = {
       return bits.length ? (inline ? '; ' + bits.join('; ').toLowerCase().replace(/\./g, '') : ' ' + bits.join(' ')) : '';
     },
     // a function's rule over all its saved checks: { of: how many there are, tried: how many have a result with this rule in
-    // it, came: in how many it came up, says: which of the four it is (lib/looked.js) }; null with no checks.
+    // it, came: in how many it came up, cant: in how many of the others it couldn't be told, says: which of the four it is
+    // (lib/looked.js) }; null with no checks.
     // (0.39.0b8) a rule made since a check last ran has no row in its result: not tried, never "didn't come up"
+    // (0.39.0b9) it came up where it was put to the test, or was broken: one about something that was never known didn't
     _ruleCover(label, x) {
       const list = this._checksOf(label), res = this._checkResOf(label), k = canon(x);
       if (!list.length) return null;
       const rows = list.map((c) => { const r = res.get(c.id), i = r && r.res ? (r.exp || c.expect).findIndex((y) => canon(y) === k) : -1; return i >= 0 ? r.res[i] : null; }).filter(Boolean);
-      const came = rows.filter((r) => !r.idle).length;
-      return { came, tried: rows.length, of: list.length, says: looked({ of: rows.length, found: came }) };
+      const up = (r) => r.asked > 0 || r.at != null, came = rows.filter(up).length, cant = rows.filter((r) => !up(r) && r.unsure && r.unsure.length).length;
+      return { came, cant, tried: rows.length, of: list.length, says: looked({ of: rows.length, found: came, failed: cant > 0 }) };
     },
     // ... and in words
-    _ruleCoverSays(cv) { return cv.says === 'found' ? P('rr_cov', cv.came, { of: cv.of }) : cv.says === 'nothing' ? T('rr_cov_not') : P('rr_cov_none', cv.tried); },
+    _ruleCoverSays(cv) {
+      const cant = cv.cant ? P('rr_cov_cant', cv.cant) : '';
+      return cv.says === 'found' ? [cv.of === 1 ? T('rr_cov_1') : P('rr_cov', cv.came, { of: cv.of }), cant].filter(Boolean).join(' ') : cv.says === 'cant' ? cant : cv.says === 'nothing' ? T('rr_cov_not') : P('rr_cov_none', cv.tried);
+    },
 
     /* ---------- its line in the editor */
     // what a rule can be about: what the check starts from or sets (it knows those all through), then what else is on the

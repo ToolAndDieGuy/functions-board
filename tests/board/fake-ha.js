@@ -245,6 +245,8 @@ class FakeHA {
   }
   // what the checks run on (every config of the home here; the integration: the function's own and the checks'), and how each came out
   _runs() { return boarddata.mark([this.autos, this.scripts]); }
+  // the marks a board would name to change them (what another board has read)
+  marksOf(label) { return boarddata.marksOf(this.checks[label]); }
   _checkSaid(label) {
     const marks = boarddata.marksOf(this.checks[label]), runs = this._runs();
     return Object.fromEntries(Object.entries((this.checkResults || {})[label] || {}).filter(([id]) => marks[id]).map(([id, r]) => { const o = Object.assign({}, r, { current: r.of === marks[id] && r.rules === (marks['fn-rules'] || null) && r.runs === runs }); delete o.runs; return [id, o]; }));

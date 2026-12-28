@@ -12,6 +12,22 @@ async function imported(browser, opts) {
 
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
 
+// (0.39.0b9) can a person see it, and press it: there, of some size, on the screen, and nothing over its middle (a notice, a foot,
+// another side of a phone's sheet). → '' when they can, else why not. text: of those, one whose words match. (A test that asked
+// the board's own state passed over an answer of no height)
+const seen = (page, sel, text) => el(page, (b, [s, t]) => {
+  const all = [...b.shadowRoot.querySelectorAll(s)].filter((x) => !t || new RegExp(t).test(x.textContent.replace(/\s+/g, ' ')));
+  const why = (x) => {
+    const r = x.getBoundingClientRect(), l = Math.max(r.left, 0), e = Math.min(r.right, innerWidth), a = Math.max(r.top, 0), z = Math.min(r.bottom, innerHeight);
+    if (r.width < 1 || r.height < 1) return 'no size';
+    if (e - l < 1 || z - a < 1) return 'off the screen';
+    const h = b.shadowRoot.elementFromPoint((l + e) / 2, (a + z) / 2);
+    return h && x.contains(h) ? '' : 'under ' + (h ? h.className || h.tagName : 'nothing');
+  };
+  const ws = all.map(why);
+  return !all.length ? 'not there' : ws.includes('') ? '' : ws[0];
+}, [sel, text ? text.source : null]);
+
 // (0.38.0rc11) a function's pause as the integration tells it (functions_board/pause_state; nothing of it is in the layout)
 const pauseOf = async (page, lid) => (await ws(page, { type: 'functions_board/pause_state' })).functions[lid] || { paused: false, holds: [], held_by: [], waiting: [], pending: [], members: [] };
 
@@ -256,4 +272,4 @@ const look = async (page, name) => {
   await page.waitForTimeout(350);
 };
 
-module.exports = { GARAGE, imported, el, pauseOf, onBoard, stepNamed, toastSaid, holds, repScanned, store, regEntry, regWhenThere, hasLabel, tline, stepAct, stepMenu, api, missWhileAway, sawBoth, shown, addPiece, rows, rowWith, card, openImport, addAuto, editBox, twinUnits, tuneRace, saveFaults, verSetup, writesNaming, writesSince, goMakeActive, autoAt, yamlAt, repNew, catOf, labelNamed, said, GLO, GLO_PATH, toastOf, tops, delGarage, chkNamed, look };
+module.exports = { GARAGE, imported, el, pauseOf, onBoard, stepNamed, toastSaid, holds, repScanned, store, regEntry, regWhenThere, hasLabel, tline, stepAct, stepMenu, api, missWhileAway, sawBoth, shown, addPiece, rows, rowWith, card, openImport, addAuto, editBox, twinUnits, tuneRace, saveFaults, verSetup, writesNaming, writesSince, goMakeActive, autoAt, yamlAt, repNew, catOf, labelNamed, said, GLO, GLO_PATH, toastOf, tops, delGarage, chkNamed, look, seen };

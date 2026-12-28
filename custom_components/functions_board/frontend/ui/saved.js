@@ -59,8 +59,15 @@ export const savedPart = {
         if (this._sbx) this._renderSbx();
         this._checksSoon(cur);
       }
+      this._answersMoved();
+      // (another function's: counted again, its checks run as they are now)
+      if (labels.some((l) => l !== cur && this._data.functions.includes(l))) this._clock.once('probscan2', 1500, () => this._scanProblems());
       this._pageRefresh();
     },
+    // (0.39.0b9) what is kept on the screen as an answer goes by functions' checks and rules, the pieces in them and the configs, and
+    // any of those may be another now: what is said of an edit (Compare, Edit's foot), of a version, of a check's variations. Each
+    // knows what it is of (_checksMark, _checkWith) and asks again where that has moved; nothing else starts
+    _answersMoved() { this._cmpChanged(); this._verChecksMoved(); this._varyMoved(); },
     // a function whose label has been gone from Home Assistant for 30 days (lib/labels.js): its layout and saved checks go as one
     // change, and then its saved versions
     async _boardForget(label) {

@@ -798,7 +798,7 @@ export const tunePart = joinPart('tune', {
       if (link) { this._tuneLinkSet(link, tuneKindOf(f), v); return; }
       if (!t || t.ro) return;
       t.draft = tunePut(t.draft, t.base, f.path, v, f.dflt);
-      if (this._cmpOn()) this._cmpChanged(); else this._tuneFoot();
+      this._cmpChanged();
       // a blueprint's input changed: what it does with them is read again, a moment after the last change
       if (t.bp && f.kind === 'bp' && f.name !== undefined) this._clock.after('tune-bp', 700, () => { if (this._tune.cur && this._tune.cur.items.includes(t) && this._dw.is('tune')) this._tuneDraw(); });
     },
@@ -1025,8 +1025,6 @@ export const tunePart = joinPart('tune', {
     _tuneRefresh() {
       const c = this._tune && this._tune.cur;
       if (!c || !this._dw.is('tune')) return;
-      // (a comparison is of the configs as they were: any of them changed, it is asked again)
-      this._cmpChanged();
       this._clock.after('tune-ref', 400, async () => {
         const cur = this._tune && this._tune.cur;
         if (cur !== c || !this._dw.is('tune')) return;
