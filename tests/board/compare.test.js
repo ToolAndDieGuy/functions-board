@@ -341,7 +341,7 @@ test('0.39.0 Compare: another function it reaches is changed on another board wh
   await fbq(page, '.drawer [data-act="cmp-far"]').click({ timeout: 5000 }).catch(() => {});
   // what is shown of the morning, with the check and rules this board has of it at that moment
   await el(page, (b, m) => { window.fbFar = () => { const d = b._$.drawer, r = [...d.querySelectorAll('.cmpfn')].find((x) => x.dataset.fn === m), c = b._checksOf(m)[0]; return { phase: (d.querySelector('.cmpfar') || { dataset: {} }).dataset.phase || '', tag: r ? (r.querySelector('h4 .fbtag') || { textContent: '' }).textContent.trim() : '', note: (d.querySelector('.cmpfnote') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), want: c ? c.expect[0].state : '', rules: b._fnRules(m).length }; }; }, morning);
-  const far = () => page.evaluate(() => window.fbFar()), settled = (ok) => until(async () => { const f = await far(); return f.phase === 'done' && ok(f) ? f : null; }, 15000).catch(() => far());
+  const far = () => page.evaluate(() => window.fbFar()), settled = async (ok) => (await until(async () => { const f = await far(); return f.phase === 'done' && ok(f) ? f : null; }, 15000).catch(() => null)) || far();
   const f0 = await settled((f) => f.tag === 'Still passes');
   check('0.39.0b9 the other function\'s check passes with the change', f0.tag === 'Still passes' && !f0.note && f0.want === 'on', f0);
   // every frame from here on is looked at: a pass is never shown beside a check it isn't of
@@ -359,7 +359,7 @@ test('0.39.0 Compare: another function it reaches is changed on another board wh
   check('0.39.0b9 a rule given to that function, and nothing else: its checks are held to it', f3.tag === 'Newly broken' && f3.rules === 1, f3);
   // the last check deleted, and one made again
   await other(morning, 'm1', null);
-  const f4 = await until(async () => { const f = await far(); return f.tag === 'No saved checks' ? f : null; }, 10000).catch(() => far());
+  const f4 = (await until(async () => { const f = await far(); return f.tag === 'No saved checks' ? f : null; }, 10000).catch(() => null)) || await far();
   check('0.39.0b9 its last check deleted: nothing is said to pass or break', f4.tag === 'No saved checks' && !f4.note, f4);
   await other(morning, 'm1', at(EARLY, 'off'));
   const f5 = await settled((f) => f.tag === 'Newly broken');
