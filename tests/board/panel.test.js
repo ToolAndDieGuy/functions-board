@@ -668,7 +668,7 @@ test('0.39.0b7 A phone: the header is one line, the list starts under it, and a 
   const lead = () => el(page, (b) => { const x = b._$.drawer.querySelector('.vleads'), p = x && x.querySelector('p'); return p ? { fold: !!x.querySelector('details'), h: p.offsetHeight, line: parseFloat(getComputedStyle(p).lineHeight) || 20 } : null; });
   await until(() => el(page, (b) => b._$.drawer.querySelector('.vlist [data-act="ver-new"]') || null), 8000);
   const l0 = await lead();
-  const keeps = await el(page, (b) => { const x = b._$.drawer.querySelector('.vleads .fbfold'), s = b._$.drawer.querySelector('.vset'); return { says: b._$.drawer.querySelector('.vleads .vnote').textContent, fold: x ? x.querySelector('summary').textContent : '', open: !!x && x.open, set: !!s && !s.hidden && !!s.querySelector('select') }; });
+  const keeps = await el(page, (b) => { const x = b._$.drawer.querySelector('.vleads .fbfold'), s = b._$.drawer.querySelector('.vset'); return { says: b._$.drawer.querySelector('.vleads .vnote').textContent, fold: x ? x.querySelector('summary').textContent : '', open: !!x && x.open, set: !!s && !!s.querySelector('select') }; });
   check('0.39.0b8 what a version is, is one line, on a phone too, with what it keeps under a fold', !!l0 && l0.h <= l0.line * 3 + 2 && /^A version is this function as it is now, to compare with or come back to\./.test(keeps.says) && keeps.fold === 'What a version keeps' && !keeps.open, { l0, keeps });
   check('0.39.0b8 ... and what Home Assistant does with one isn\'t asked before there is one', !keeps.set, keeps);
   await el(page, (b) => b._closeDrawer());

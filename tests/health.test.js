@@ -285,5 +285,6 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const again = (l, change) => { const r = res(), a = word(l, of(r, l)[0]); change(of(r, l)[0]); setFound(r, a); return foundDismissed(r, l).length === 0; };
   check('0.39.0b8 ... and is listed again once it is another thing: a later run that failed, one more entity gone, an edited template', again('runs', (x) => { x.at = '2026-01-02T00:00:00Z'; }) && again('gone', (x) => { x.gone.push('light.c'); }) && again('tpl', (x) => { x.template = '{{ 2 }}'; }));
   const r1 = res(); setFound(r1, word('attr', r1.attr.list[0])); r1.attr = res().attr; setFound(r1, {});
-  check('0.39.0b8 ... a list read anew starts again: nothing of the one before is in it', r1.attr.list.length === 1 && foundDismissed(r1, 'attr').length === 0, r1.attr);
+  const r2 = res(); setFound(r2, word('runs', r2.runs[0])); r2.runs = [res().runs[1]]; setFound(r2, {});
+  check('0.39.0b8 ... a list read anew starts again: nothing of the one before is in it', r1.attr.list.length === 1 && foundDismissed(r1, 'attr').length === 0 && r2.runs.length === 1 && r2.runs[0].kind === 'skipped', [r1.attr, r2.runs]);
 }

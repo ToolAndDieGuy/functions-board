@@ -2023,7 +2023,7 @@
   "replace": "_verRefresh() { this._verStandSoon(); }",
   "suite": "core-versions",
   "only": "Save as a new version, Save over and Make active: a version",
-  "expect": "a change made in Home Assistant shows in the open list: Unsaved changes first, o"
+  "expect": "a change made in Home Assistant shows in the open list: Changed since it was saved first"
  },
  {
   "name": "versions: deleting one offers to delete what a function still has",
@@ -7637,7 +7637,7 @@
   "replace": "&& this._dbgShown(e, cur));",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
-  "expect": "0.37.0 Runs lists every stored run, newest first"
+  "expect": "0.37.0 Runs lists every stored run Home Assistant still keeps, newest first"
  },
  {
   "name": "history: narrowed to a piece, it shows every piece's (0.37.0)",
@@ -23290,7 +23290,7 @@
   "replace": "const none = this._hh.order.slice(1);",
   "suite": "board-health",
   "only": "0\\.39\\.0 Home health: a row dismissed",
-  "expect": "0.39.0b8 on a phone every section with something in it is there"
+  "expect": "0.39.0b8 ... and those looked at with nothing in them are named in one line"
  },
  {
   "name": "health, board: an address of an empty section leaves its line shut",
@@ -23338,10 +23338,10 @@
   "expect": "0.39.0b8 a rule no check has been run with"
  },
  {
-  "name": "rules: changed from Explore, the checks aren't run again",
+  "name": "rules: changed, the answers of before stay and nothing is run again",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      if (this._sbx) this._renderSbx();\n      this._runChecks(label, null, true);\n    },",
-  "replace": "      if (this._sbx) this._renderSbx();\n    },",
+  "find": "      this._checkRes.delete(label);\n      this._save();\n      this._renderChecks();\n      this._checksDraw();\n      this._cmpDraw();\n      if (this._sbx) this._renderSbx();\n      this._runChecks(label, null, true);\n",
+  "replace": "      this._save();\n      this._renderChecks();\n      this._checksDraw();\n      this._cmpDraw();\n      if (this._sbx) this._renderSbx();\n",
   "suite": "board-rules",
   "only": "a rule that didn",
   "expect": "0.39.0b8 ... and changing the rules runs the checks"

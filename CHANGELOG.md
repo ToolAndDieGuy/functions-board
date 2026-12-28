@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b8 (2026-12-27)
 
-This one is about what the screens say. It comes of a walk through ten everyday tasks, on a phone and on a desk, done the way
+0.39.0b8 is about what the screens say. It comes from a walk through ten everyday tasks, on a phone and on a desk, done the way
 someone new to the board would.
 
 ### Added
@@ -15,71 +15,6 @@ someone new to the board would.
   press plays the same steps from your home as it is now and saves them over the check.
 - **What Home counts, a card says.** "With problems" now also counts a function whose automation's last run failed, and
   every card in it wears the reason: problems, last run failed, checks to look at, or something worth a look.
-
-### Changed
-
-- **History has no "From the last" to pick.** It goes back by itself until it has the latest hundred events. All the choice
-  still did was move a line across the list.
-- **A run its conditions stopped says what it needed first**: "condition 1 needs Vacation mode to be off; it was on". It is no
-  longer the dimmest row, and a single step has no step buttons over it.
-- **Compare leads with what is different.** The line about rules is one sentence under it, and Edit has one leading way to
-  try a change, **See what it would have done**, with the sandbox beside it.
-- **Home on a phone opens in Rows**: the name, its tag and when it last ran, and a tap opens the function. Cards are one press
-  away, and what you choose is kept.
-- **Home no longer points at functions without saved checks.** The tile, the dash and the "No checks yet" are gone; a function
-  that has checks shows them. **Check every function** is at the end of Home health until there is a check to run.
-- **Home health on a phone** shows its sections under one another, those with something in them first, and names the ones with
-  nothing in one line.
-- **Home doesn't count an automation in YAML without an `id`.** Home health still lists it: nothing is wrong with it, and only
-  a text editor can change it.
-- **Versions says "Changed since it was saved"** where it said "Unsaved changes", which read as if your edit hadn't been saved.
-  The filled button is now **Save as a new version**, which loses nothing; **Save over…** is beside it. What a version keeps is
-  under a fold, and the setting for what Home Assistant does with one appears once there is one.
-- **The sandbox's first dialog is short**: what it is, the one thing to keep in mind, and what it can't show you under a fold.
-- **Explore says what it is for before how it looks**, with one button to start and one to go on (**Keep looking**, which has
-  Shake it and Start over). "No trouble found" and "2 scenarios run every piece" replace two lines that argued with each other,
-  and the rules it suggests start with those about states.
-- **The Map uses the board's words** (triggers, checks, changes), and on a phone it opens on its List.
-- **On a phone, Edit's first value is near the top**: one line of words, then Find, Arrange and ⋮ in one row.
-- **Beside a panel the board is larger**, never under half size, and the panel starts a little narrower.
-- **Clearer names**: **Only if** for a box's conditions (as in Edit), **Remove from this function** and **Delete from Home
-  Assistant…** in a box's menu, **In and out** for what a function both changes and reads, and **Sort into functions** on
-  the welcome screen too.
-- **Tools stays folded in the left column** until you open it, also before you have a function.
-- **HACS shows how often a version was downloaded.** Each release now has its files as a zip, which HACS installs from,
-  and GitHub counts its downloads. The board itself still sends nothing to anyone. Going back to an older version works
-  as before.
-
-### Fixed
-
-- **Why? on a run that didn't happen** answered "The logbook has no run of it", right under the run you had picked. Home
-  Assistant writes no logbook entry for a run its conditions stopped, so it now asks about what stopped it (**Why was Vacation
-  mode on?**). Opened from a row, Why? reads up to that moment, looks back as far as 30 days when a day has nothing, and says
-  how far it looked.
-- **Compare said "exactly the same" when nothing had been recorded to try a change on.** It now says there was nothing to try it
-  on, and offers the last 7 days.
-- **A rule added from Explore said "nothing here tests it yet"** before any check had been run with it. Adding a rule runs the
-  function's checks, wherever it is added.
-- **The Map said "0 in · 0 out" under a box with an arrow going in**, when all that joined it to the others was a setting they
-  share. It says how many it reads, and its List has the shared settings. A switch or a choice is no longer headed "Change it
-  here" when it is changed somewhere else.
-- **Two ways to write a time, side by side.** The sandbox and Compare used 24 hours, History and Versions your browser's
-  own. Every time is now written the way your Home Assistant profile says.
-- **IDs where a name is known**: "At Wake-up time", not "At input_datetime.wake_up".
-- **A new rule started as one the board made up**, ready to be saved. It starts empty, and Save says what is missing.
-- **Pause's question moved away from under the pointer** on a wide board. It stays where the button is.
-- **The sandbox: an automation triggered twice in the same moment.** When an automation in single mode published an MQTT
-  message, or was finishing a wait, and an event of that same moment would start it again, the sandbox ran it twice. Home
-  Assistant ignores the second start, because the first is still running, and now so does the sandbox.
-- **A pause: an automation that stayed off after it.** One that Put back or a version had made only in part, finished while its
-  function was paused, stayed off when the pause ended if Home Assistant had been restarted in between.
-- **Explore: a suggestion or a scenario you kept and then deleted** still said Added or Kept, and couldn't be kept again.
-- **Home: a sort picked right after opening the page** could jump back to the old order for a moment on a slow connection.
-
-## 0.39.0b7 (2026-12-27)
-
-### Added
-
 - **Merge anything in Sort into functions.** The import groups by wiring, and can't know that a leak alarm, a
   siren and a door reminder are all "safety". Tick any rows and press **Merge**: new groups become one group, groups ticked
   with a function join it, and of two functions or more you choose which one stays. The others' pieces move into it
@@ -199,12 +134,41 @@ someone new to the board would.
 
 ### Changed
 
+- **A run its conditions stopped says what it needed first**: "condition 1 needs Vacation mode to be off; it was on". It is no
+  longer the dimmest row, and a single step has no step buttons over it.
+- **Compare leads with what is different.** The line about rules is one sentence under it, and Edit has one leading way to
+  try a change, **See what it would have done**, with the sandbox beside it.
+- **Home on a phone opens in Rows**: the name, its tag and when it last ran, and a tap opens the function. Cards are one press
+  away, and what you choose is kept.
+- **Home no longer points at functions without saved checks.** The tile, the dash and the "No checks yet" are gone; a function
+  that has checks shows them. **Check every function** is at the end of Home health until there is a check to run.
+- **Home health on a phone** shows its sections under one another, those with something in them first, and names the ones with
+  nothing in one line.
+- **Home doesn't count an automation in YAML without an `id`.** Home health still lists it: nothing is wrong with it, and only
+  a text editor can change it.
+- **Versions says "Changed since it was saved"** where it said "Unsaved changes", which read as if your edit hadn't been saved.
+  The filled button is now **Save as a new version**, which loses nothing; **Save over…** is beside it. What a version keeps is
+  under a fold, and the setting for what Home Assistant does with one appears once there is one.
+- **The sandbox's first dialog is short**: what it is, the one thing to keep in mind, and what it can't show you under a fold.
+- **Explore says what it is for before how it looks**, with one button to start and one to go on (**Keep looking**, which has
+  Shake it and Start over). "No trouble found" and "2 scenarios run every piece" replace two lines that argued with each other,
+  and the rules it suggests start with those about states.
+- **The Map uses the board's words** (triggers, checks, changes), and on a phone it opens on its List.
+- **On a phone, Edit's first value is near the top**: one line of words, then Find, Arrange and ⋮ in one row.
+- **Beside a panel the board is larger**, never under half size, and the panel starts a little narrower.
+- **Clearer names**: **Only if** for a box's conditions (as in Edit), **Remove from this function** and **Delete from Home
+  Assistant…** in a box's menu, **In and out** for what a function both changes and reads, and **Sort into functions** on
+  the welcome screen too.
+- **Tools stays folded in the left column** until you open it, also before you have a function.
+- **HACS shows how often a version was downloaded.** Each release now has its files as a zip, which HACS installs from,
+  and GitHub counts its downloads. The board itself still sends nothing to anyone. Going back to an older version works
+  as before.
 - **Home's cards have figures.** A card now shows its two weeks as a chart across it, and under that how often its
   automations ran, how many runs failed, how often a condition stopped one, and its saved checks. Until two weeks are
   counted, it says how many days the figures are of. Rows stay one short line each.
-- **History never opens empty on a quiet function.** Under the time you picked, the list goes on into what came before,
-  until it has the latest hundred events, with **Show older** for more. They are read from what Home Assistant records
-  anyway, so nothing has to be open for them to be kept. The times a condition stopped an
+- **History never opens empty on a quiet function.** It goes back by itself until it has the latest hundred events, with
+  **Show older** for more, and has no "From the last" to pick. They are read from what Home Assistant records anyway, so
+  nothing has to be open for them to be kept. The times a condition stopped an
   automation are listed from what the integration counted, further back than Home Assistant's five traces.
 - **A phone has a layout of its own.** A function's name, Board | List and Undo are one line, and its pieces start right
   under it; find and the order wait behind a button. What a view explains about itself is one line, with the rest a tap
@@ -215,7 +179,6 @@ someone new to the board would.
   instead of cutting it off at the edge.
 - **What there is to do comes first.** In Sort into functions: new groups and what is in no function, before the functions
   with nothing to add. In Home health: the tabs with something in them.
-- **Home's count is With problems.** It was called Worth a look, as the card under it, which counts something else.
 - **A clearer look.** Everything had one weight and one surface, so a heading read like a row and the column, a page
   and a panel ran together. Now the page, what stands beside it and what is chosen are shades apart, mixed from your
   theme's own colors; names and section titles are bolder than what is said of them; icons sit in a square of their
@@ -223,7 +186,7 @@ someone new to the board would.
   starts it, what decides, what it does.
 - **Jump to a section.** The list has a button for each of its headings, with how many pieces it has, and Edit has one
   for each of an automation's sections (When, Only if, Then, Settings).
-- **Home starts with counts that filter.** All, Worth a look, Paused and No saved checks: press one to see just those
+- **Home starts with counts that filter.** All, With problems and Paused: press one to see just those
   functions. Under each card, **Edit**, **Checks** and **History** open that function at that place.
 - **Home as rows.** **Cards | Rows** shows the functions one to a line, for a home with many of them. It is your own
   choice, kept separately for a wide screen and a phone.
@@ -244,8 +207,8 @@ someone new to the board would.
   head of the list, and the merge button on each row is gone: tick and **Merge** does all of it.
 - **A deadline that was missed says each time it was met too**, with how long that took: *due from 12:00:06, and it took
   3 s (1 of the 3 times it was due); at 12:00:00 it was so already; from 12:00:08 it took 1 s*.
-- **The map is the page, as a function's board is.** It opened on its connections in words (a screenful of them on a phone)
-  with the picture under them. Now the picture has the whole page under one bar. What is said of a function, an arrow or a
+- **The map is the page, as a function's board is.** It opened on its connections in words with the picture under them. Now
+  the picture has the whole page under one bar (a phone opens on the List). What is said of a function, an arrow or a
   shared setting you pick is in the drawer beside it (a sheet under it on a phone), and **List** opens every connection in
   words, what two functions both set, and what the arrows mean.
 - **A calmer screen.** The left column keeps Home, Map, Sort into functions and Home health in sight, and **Tools** opens the rest, so
@@ -259,6 +222,29 @@ someone new to the board would.
 
 ### Fixed
 
+- **Why? on a run that didn't happen** answered "The logbook has no run of it", right under the run you had picked. Home
+  Assistant writes no logbook entry for a run its conditions stopped, so it now asks about what stopped it (**Why was Vacation
+  mode on?**). Opened from a row, Why? reads up to that moment, looks back as far as 30 days when a day has nothing, and says
+  how far it looked.
+- **Compare said "exactly the same" when nothing had been recorded to try a change on.** It now says there was nothing to try it
+  on, and offers the last 7 days.
+- **A rule added from Explore said "nothing here tests it yet"** before any check had been run with it. Adding a rule runs the
+  function's checks, wherever it is added.
+- **The Map said "0 in · 0 out" under a box with an arrow going in**, when all that joined it to the others was a setting they
+  share. It says how many it reads, and its List has the shared settings. A switch or a choice is no longer headed "Change it
+  here" when it is changed somewhere else.
+- **Two ways to write a time, side by side.** The sandbox and Compare used 24 hours, History and Versions your browser's
+  own. Every time is now written the way your Home Assistant profile says.
+- **IDs where a name is known**: "At Wake-up time", not "At input_datetime.wake_up".
+- **A new rule started as one the board made up**, ready to be saved. It starts empty, and Save says what is missing.
+- **Pause's question moved away from under the pointer** on a wide board. It stays where the button is.
+- **The sandbox: an automation triggered twice in the same moment.** When an automation in single mode published an MQTT
+  message, or was finishing a wait, and an event of that same moment would start it again, the sandbox ran it twice. Home
+  Assistant ignores the second start, because the first is still running, and now so does the sandbox.
+- **A pause: an automation that stayed off after it.** One that Put back or a version had made only in part, finished while its
+  function was paused, stayed off when the pause ended if Home Assistant had been restarted in between.
+- **Explore: a suggestion or a scenario you kept and then deleted** still said Added or Kept, and couldn't be kept again.
+- **Home: a sort picked right after opening the page** could jump back to the old order for a moment on a slow connection.
 - **Missing references are found again when a target lists templates.** An automation or script whose target is a list
   with a template in it stopped the look for missing entities, devices, areas, floors and labels, for every function:
   no Repair, **Missing references** off and **Functions with a problem** at 0, whatever was gone, and an error in Home

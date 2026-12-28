@@ -1,5 +1,7 @@
 // What an answer that can be "none" says (lib/looked.js), and a time as Home Assistant writes it (lib/times.js). 0.39.0b8.
 // Run: node --test tests/looked.test.js
+// (a machine in the home's own zone would say the right time whatever the code did)
+process.env.TZ = 'UTC';
 const L = require('./lib/board-lib');
 const { check } = require('./lib/check');
 

@@ -107,9 +107,12 @@ test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothi
   await el(page, (b, [l, x]) => { b._setFnRules(l, b._fnRules(l).concat([x])); b._checksDraw(); }, [lid, LATER]);
   const before = await of2();
   check('0.39.0b8 a rule no check has been run with says it hasn\'t been tried, not that nothing tests it', /Not tried on the saved checks yet\.$/.test(before), before);
-  await el(page, (b, l) => b._rulesChanged(l, b._fnRules(l)), lid);
+  // (with the list of checks closed, as it is from Explore: opening it runs what hasn't been)
+  await el(page, (b, l) => { b._closeDrawer(); b._rulesChanged(l, b._fnRules(l)); }, lid);
+  const ran = await until(() => el(page, (b, l) => (b._checkResOf(l).size === 3 ? 3 : null), lid), 15000).catch(() => null);
+  await el(page, (b) => b._openChecks());
   const tried = await until(async () => { const v = await of2(); return /Came up/.test(v) ? v : null; }, 15000).catch(() => null) || await of2();
-  check('0.39.0b8 ... and changing the rules runs the checks with them, whoever changed them', /Came up in 1 of the 3 saved checks\.$/.test(tried), tried);
+  check('0.39.0b8 ... and changing the rules runs the checks with them, whoever changed them', ran === 3 && /Came up in 1 of the 3 saved checks\.$/.test(tried), { ran, tried });
   await el(page, (b, l) => b._rulesChanged(l, b._fnRules(l).slice(0, 1)), lid);
   // one more check in which Away is on: it comes up in that one
   const away = Object.assign({ id: 'away', name: 'Away for a while', steps: [{ op: 'set', id: AWAY, state: 'on' }, { op: 'advance', ms: 30000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }] }, base);
