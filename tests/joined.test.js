@@ -14,7 +14,7 @@ process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 function join(files, entry) {
   const py = `import json,sys\nsys.path.insert(0, ${JSON.stringify(FB)})\nimport joined\nq = json.load(sys.stdin)\ntry:\n    c, m = joined.join(q["files"], q["entry"])\n    print(json.dumps({"code": c, "map": json.loads(m)}))\nexcept joined.JoinError as e:\n    print(json.dumps({"error": str(e)}))`;
   const r = spawnSync('python3', ['-B', '-c', py], { input: JSON.stringify({ files, entry }), encoding: 'utf8', maxBuffer: 1 << 28 });
-  if (r.status) throw new Error(r.stderr);
+  if (r.status) return { error: 'crashed: ' + r.stderr.trim().split('\n').pop() };
   return JSON.parse(r.stdout);
 }
 let n = 0;

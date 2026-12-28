@@ -18,6 +18,7 @@ export const engineActions = {
     if (a == null || (typeof a === 'object' && a.enabled === false)) return;
     if (Array.isArray(a)) return this._seq(a, run);
     if (typeof a !== 'object') return;
+    run.acted = true;
     this._step();
     if (!(typeof a.condition === 'string' || a.and || a.or || a.not)) await this._gate(run, T('sbx_pause_act', { what: this.o.actText ? this.o.actText(a) : Object.keys(a)[0] }));
     this.hit.add(a);

@@ -422,6 +422,9 @@ export const comparePart = {
       const empty = h && looked({ of: events, found: diff || judged ? 1 : 0, failed: worst === 'cant' }) === 'nothing';
       // (a longer stretch, where nothing happened in this one: the way on when that is all there is to say, and a line under it else)
       const more = h && !events && c.days < DAYS[DAYS.length - 1] ? btn({ kind: 'text', act: 'cmp-days', icon: 'mdi:calendar-arrow-left', data: { v: String(DAYS[DAYS.length - 1]) }, text: P('cmp_longer', DAYS[DAYS.length - 1]) }) : '';
+      // (0.39.0b11) it stops before now: said under the answer, which is of that part alone, with the way to a stretch it can take whole
+      const less = h && h.cut ? DAYS.filter((d) => d < c.days).pop() : null;
+      const cutAt = h && h.cut ? `<div class="cmpnr" data-key="cut" role="status"><p>${T('cmp_cut_to', { t: `<b>${esc(this._cmpWhen(h.to, one))}</b>` })}</p>${less ? btn({ kind: 'text', act: 'cmp-days', icon: 'mdi:calendar-arrow-right', data: { v: String(less) }, text: P('cmp_shorter', less) }) : ''}</div>` : '';
       const still = h && !events && !empty && !diff ? `<div class="cmpnr" data-key="still"><p class="muted">${P('cmp_hs_still', c.days)}</p>${more}</div>` : '';
       // ... and with no rule to hold it to, what happens differently comes first: that it can't be judged is a line under it
       const none = h && !rows.length && diff ? `<div class="cmpnr" data-key="norules"><p class="muted">${T('cmp_no_rules')}</p>${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</div>` : '';
@@ -451,7 +454,7 @@ export const comparePart = {
       const ruleBtns = (this._rulesOf(c.label).length ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', text: T('rules_edit') }) : '') + btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:plus', data: { add: '1' }, text: T('chk_rule_add'), title: T('rules_add_t') });
       const tried = cards ? `<section class="fbsec cmpscn" data-key="scn"><div class="cmponeh"><h4>${h ? T('cmp_h_rules') : P('cmp_tried', ones.length)}</h4>${ruleBtns}</div>${cards}</section>` : '';
       const unk = this._cmpUnknown(ones), what = this._cmpWhat(c, one, many);
-      return head + this._cmpSaidHtml(c) + this._cmpFarNote(c, worst) + still + (worst === 'cant' ? unk + what : what + unk) + none + tried + this._cmpFarHtml(c);
+      return head + this._cmpSaidHtml(c) + cutAt + this._cmpFarNote(c, worst) + still + (worst === 'cant' ? unk + what : what + unk) + none + tried + this._cmpFarHtml(c);
     },
     // (0.39.0b10) the function's rules saved from here: said here, and that the change itself wasn't. It goes with the next change to either
     _cmpRulesSaved(undo) {

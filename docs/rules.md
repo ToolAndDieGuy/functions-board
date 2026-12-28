@@ -77,9 +77,13 @@ its conditions stopped), or a message sent. It can be exactly, at most or at lea
   hasn't been tried.
 - A rule made by a newer version of the board than yours, of a kind yours doesn't know, isn't dropped without a word: what is
   held to the function's rules then says it can't tell.
-- **How many times** counts runs that began: a run that is still going when the check ends is one that ran (it is said that it
-  wasn't over), and so is one that ended in an error (said too). A run its conditions stopped, or that its mode didn't let
-  start, is none.
+- **How many times** counts runs that began, however they ended: one still going when the check ends (it is said that it wasn't
+  over), one that ended in an error, and one that was stopped on its way because the automation was started again (*restart*
+  mode), which may have turned something on by then. One waiting its turn (*queued* mode) counts too: Home Assistant has taken it
+  and will run it. A run its conditions stopped, or that its mode didn't let start, is none.
+- **What wasn't known** could have been anything. A sensor that was unavailable for a minute may have turned on ten times in it, so
+  *at most once* can't be told over that minute, and *answered in time* can't where the answer wasn't there. The check then says what
+  wasn't known, and from when to when. What was seen stands: a rule seen broken is broken, whatever else wasn't seen.
 
 ## Looking for a way to break one
 

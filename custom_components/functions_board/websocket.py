@@ -33,7 +33,7 @@ from .diagnostics import async_build as async_build_diagnostics
 from .fnlog import DAYS as LOG_DAYS
 from .gateway import Refused
 from .nodered import clean_groups
-from .pastevents import MAX_EVENTS, NoRecorder, async_past_events
+from .pastevents import MAX_EVENTS, NoRecorder, async_past_events, up_to
 from .reader import Unread
 from .setaside import LEVELS, MAX_NOTE
 from .snapshots import Snapshots
@@ -885,6 +885,8 @@ def ws_set_aside(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 @websocket_api.async_response
 async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """The events the recorder kept, of the kinds asked for (pastevents.py). It only reads."""
+    from .tplwatch import RUNS  # noqa: PLC0415 - avoids an import cycle
+
     # (0.39.0) an event the integration heard itself for all of the period is its own to tell (heard.py); the recorder's
     # tables are asked only for the rest, and for when automations started
     board = _board(hass)
@@ -896,13 +898,19 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
         if not whole:
             connection.send_error(msg["id"], "no_recorder", "The recorder isn't set up")
             return
-        out = {"events": [], "starts": [], "cut": False, "unread": True, "left_out": []}
-    out["events"] = sorted([*out["events"], *own], key=lambda e: e["t"])[: msg["limit"]]
+        out = {"events": [], "starts": [], "until": None, "unread": True, "left_out": []}
+    # (0.39.0b11) up to when nothing is missing, said after all of it is together: the limit cuts what both have, and the end that
+    # is gone was no part of what was said to be cut
+    out["events"], short = up_to(sorted([*out["events"], *own], key=lambda e: e["t"]), msg["limit"], lambda e: e["t"])
+    out["until"] = min((x for x in (out["until"], short) if x is not None), default=None)
     if out.pop("unread", False):
         # what only the recorder could have told isn't known for this period: said as left out, never as "nothing happened".
         # When automations started is in the integration's own record of runs
         out["left_out"] = sorted({*out["left_out"], *(t for t in msg["event_types"] if t not in whole)})
         watch, asked = board.tplwatch, set(msg["automations"])
+        # (its runs, a hundred of each automation at most: one that ran more often than that has earlier ones nobody can tell)
+        if any(len(runs) >= RUNS and runs[0][0] > start for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked):
+            out["left_out"] = sorted({*out["left_out"], "automation_triggered"})
         out["starts"] = sorted(({"t": r[0], "id": eid, "source": ""} for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked for r in runs if start <= r[0] <= end), key=lambda x: x["t"])
     out["heard"] = heard.between(msg["start"], msg["end"], msg["automations"]) if heard else {"items": [], "since": {}}
     connection.send_result(msg["id"], out)

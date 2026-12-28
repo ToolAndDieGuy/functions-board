@@ -75,9 +75,9 @@ export const rulesPart = {
       if (x.k === 'times') return (r.count ? P('rr_times', r.count) : T('rr_times_0')) + this._ruleRuns(r);
       return r.idle ? T('rr_idle') : r.asked ? P('rr_held', r.asked) : '';
     },
-    // of the runs counted: those not over at the end, and those that ended in an error
+    // of the runs counted: those stopped on their way, not over at the end, waiting their turn, and those that ended in an error
     _ruleRuns(r, inline) {
-      const bits = [r.going ? P('rr_going', r.going) : '', r.errors ? P('rr_errors', r.errors) : ''].filter(Boolean);
+      const bits = [r.cancelled ? P('rr_cancelled', r.cancelled) : '', r.going ? P('rr_going', r.going) : '', r.waiting ? P('rr_waiting', r.waiting) : '', r.errors ? P('rr_errors', r.errors) : ''].filter(Boolean);
       return bits.length ? (inline ? '; ' + bits.join('; ').toLowerCase().replace(/\./g, '') : ' ' + bits.join(' ')) : '';
     },
     // a function's rule over all its saved checks: { of: how many there are, tried: how many have a result with this rule in

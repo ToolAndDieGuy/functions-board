@@ -488,15 +488,25 @@ export const sandboxPart = joinPart('sandbox', {
     // autos, capped, read(from, to) → Home Assistant's history of all of it }. more: these read too (what a rule is about)
     // (0.39.0) what isn't a state, as the recorder has it (the integration reads it: pastevents.py), or null when nobody could
     // ask. hears: sbxHears
+    // (0.39.0b11) as many as the integration answers for at once are asked at a time: none is left out without a word
     async _sbxPastOf(hears, from, to) {
-      if (!hears.types.length && !hears.ask.length) return { events: [], starts: [], cut: false, left_out: [] };
+      const all = { events: [], starts: [], until: null, left_out: [], heard: { items: [], since: {} }, from: from / 1000 };
+      if (!hears.types.length && !hears.ask.length) return all;
       if (this._storeMode !== 'shared') return null;
-      const r = await this._ws({ type: 'functions_board/past_events', start: from / 1000, end: to / 1000, event_types: hears.types.slice(0, 100), automations: hears.ask.slice(0, 500) },
-        { optional: 'without them the replay has states only, and says so', fallback: null });
-      return r && Object.assign({}, r, { from: from / 1000 });
+      for (let i = 0; i * 100 < hears.types.length || i * 500 < hears.ask.length; i++) {
+        const r = await this._ws({ type: 'functions_board/past_events', start: from / 1000, end: to / 1000, event_types: hears.types.slice(i * 100, i * 100 + 100), automations: hears.ask.slice(i * 500, i * 500 + 500) },
+          { optional: 'without them the replay has states only, and says so', fallback: null });
+        if (!r) return null;
+        const h = r.heard || { items: [], since: {} };
+        all.events.push(...r.events); all.starts.push(...r.starts); all.left_out.push(...r.left_out.filter((x) => !all.left_out.includes(x))); all.heard.items.push(...h.items); Object.assign(all.heard.since, h.since);
+        if (r.until != null) all.until = Math.min(all.until == null ? Infinity : all.until, r.until);
+      }
+      [all.events, all.starts].forEach((l) => l.sort((a, b) => a.t - b.t));
+      return all;
     },
-    // where what could be read of them stops, when there was more
-    _sbxPastEnd(past) { return past && past.cut && past.events.length ? Math.round(past.events[past.events.length - 1].t * 1000) : null; },
+    // up to when all of it was read (ms), where there was more than could be; null: to the end. The integration's own word
+    // (pastevents.py): what is there says nothing of where it stops
+    _sbxPastEnd(past) { return past && past.until != null ? Math.floor(past.until * 1000) : null; },
     // what the replay can't say of what isn't a state, in words. x: { id, why } (sbxPast)
     _sbxPastSays(x) {
       const name = esc(/^automation\.|^script\./.test(x.id) ? this._boxName(x.id) : x.id);
@@ -538,7 +548,7 @@ export const sandboxPart = joinPart('sandbox', {
         if (x.kind === 'runs') return `<li class="bad">${T('sbx_hist_runs_diff', { name: nm(x.id), real: f.real ? t(f.real.t) : T('sbx_hist_never'), here: f.here ? t(f.here.t) : T('sbx_hist_never'), nr: x.real.length, nh: x.here.length })}</li>`;
         return `<li class="bad">${T('sbx_hist_state_diff', { name: nm(x.id), real: f.real ? esc(this._fmtState(x.id, f.real.s)) + ' ' + t(f.real.t) : T('sbx_hist_nothing'), here: f.here ? esc(this._fmtState(x.id, f.here.s)) + ' ' + t(f.here.t) : T('sbx_hist_nothing') })}</li>`;
       };
-      return `<div class="sbhistp" role="status"><b>${P('sbx_hist_done', H.n, { from: t(H.from), to: t(H.to) })}</b>${H.cut ? ` <span class="warn">${T('sbx_hist_cut')}</span>` : ''}`
+      return `<div class="sbhistp" role="status"><b>${P('sbx_hist_done', H.n, { from: t(H.from), to: t(H.to) })}</b>${H.cut ? ` <span class="warn">${T('sbx_hist_cut', { t: t(H.until) })}</span>` : ''}`
         + cover
         + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : unrec.length || partly.length ? '' : `<p>${T('sbx_hist_same')}</p>`) + (unrec.length ? `<p class="warn">${P('sbx_hist_unrec_cmp', unrec.length, { list: names(unrec.map((x) => x.id)) })}</p>` : '') + (partly.length ? `<p class="warn">${P('sbx_hist_partly_cmp', partly.length, { list: names(partly.map((x) => x.id)) })}</p>` : '') + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
         + '</div>';

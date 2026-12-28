@@ -64,7 +64,7 @@ export const engineRuns = {
       else if (act.length + (mode === 'queued' ? (this.queue.get(it.id) || []).length : 0) >= max) { this._log({ kind: 'note', key: it.id, cause, warn: true, text: T('sbx_max', { mode, max }) }); return null; }
       else if (mode === 'queued') {
         const q = this.queue.get(it.id) || [];
-        q.push([vars, cause, opt]); this.queue.set(it.id, q);
+        q.push([vars, cause, opt, this.now]); this.queue.set(it.id, q);
         this._log({ kind: 'note', key: it.id, cause, text: T('sbx_queued') });
         return null;
       }
@@ -173,7 +173,7 @@ export const engineRuns = {
       this._parked(run);
       const list = (this.runs.get(it.id) || []).filter((r) => r !== run);
       this.runs.set(it.id, list);
-      if (outcome !== 'cancelled' || !this.halted) this._log({ kind: 'run', key: it.id, outcome, why, cause: run.cause, vars: this._snap(run.vars), started: run.t0 });
+      if (outcome !== 'cancelled' || !this.halted) this._log({ kind: 'run', key: it.id, outcome, why, cause: run.cause, vars: this._snap(run.vars), started: run.t0, acted: !!run.acted });
       const q = this.queue.get(it.id);
       // the next queued run waits on the lock this one lets go of: it starts a turn later, after the work in hand (#128)
       if (q && q.length && !this.halted) { const [v, c, o] = q.shift(); this._later(() => { if (!this.halted) this._start(it, v, c, o); }); }

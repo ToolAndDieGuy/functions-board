@@ -3,6 +3,7 @@ what the recorder's settings leave out."""
 
 from __future__ import annotations
 
+import asyncio
 import time
 
 import pytest
@@ -61,19 +62,53 @@ async def test_what_was_fired_and_by_whom(recorder_mock, hass: HomeAssistant, ha
     assert [e["data"] for e in res["events"] if e.get("big")] == [{}]
     # when an automation started, in Home Assistant's words, and nothing of one that never did
     assert [(s["id"], s["source"]) for s in res["starts"]] == [("automation.on_the_press", "event 'remote_pressed'")]
-    assert abs(res["starts"][0]["t"] - time.time()) < 60 and res["cut"] is False and res["left_out"] == []
+    assert abs(res["starts"][0]["t"] - time.time()) < 60 and res["until"] is None and res["left_out"] == []
 
 
 async def test_a_limit_is_said_and_a_period_is_kept_to(recorder_mock, hass: HomeAssistant, hass_ws_client) -> None:
     await _home(hass)
     for i in range(4):
         hass.bus.async_fire("remote_pressed", {"n": i})
+        await asyncio.sleep(0.01)
     await async_wait_recording_done(hass)
     ws = await hass_ws_client(hass)
     res = (await _ask(ws, event_types=["remote_pressed"], limit=3))["result"]
-    assert [e["data"]["n"] for e in res["events"]] == [0, 1, 2] and res["cut"] is True
+    # (0.39.0b11) up to just before the first that is missing: nothing before that is
+    assert [e["data"]["n"] for e in res["events"]] == [0, 1, 2] and res["events"][-1]["t"] <= res["until"] < time.time()
+    assert (await _ask(ws, event_types=["remote_pressed"], limit=4))["result"]["until"] is None
     res = (await _ask(ws, event_types=["remote_pressed"], start=time.time() - 600, end=time.time() - 300))["result"]
-    assert res["events"] == [] and res["cut"] is False
+    assert res["events"] == [] and res["until"] is None
+
+
+async def test_where_what_is_told_stops_is_said_once_it_is_all_together(recorder_mock, hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """0.39.0b11 (U07): the recorder's events and those the integration heard are cut together, so where that is, is said after:
+    the last of them went missing under an answer that said it was whole. And of several at one moment, none or all."""
+    from custom_components.functions_board import DATA_KEY  # noqa: PLC0415
+    from custom_components.functions_board.pastevents import up_to  # noqa: PLC0415
+
+    await _home(hass)
+    for i in range(3):
+        hass.bus.async_fire("remote_pressed", {"n": i})
+        await asyncio.sleep(0.01)
+    await async_wait_recording_done(hass)
+    later = time.time() + 1
+    heard = [{"t": later + i, "type": "own_event", "data": {"n": 10 + i}} for i in range(3)]
+    monkeypatch.setattr(hass.data[DATA_KEY].heard, "events", lambda types, start, end: (heard if "own_event" in types else [], {"own_event"}))
+    ws = await hass_ws_client(hass)
+    ask = {"event_types": ["remote_pressed", "own_event"], "end": later + 60}
+    whole = (await _ask(ws, **ask, limit=6))["result"]
+    assert [e["data"]["n"] for e in whole["events"]] == [0, 1, 2, 10, 11, 12] and whole["until"] is None
+    short = (await _ask(ws, **ask, limit=4))["result"]
+    assert [e["data"]["n"] for e in short["events"]] == [0, 1, 2, 10] and later < short["until"] < later + 1
+
+    def at(*times: float) -> list[tuple[float]]:
+        return [(t,) for t in times]
+
+    assert up_to(at(1, 2, 3), 3, lambda r: r[0]) == (at(1, 2, 3), None)
+    kept, until = up_to(at(1, 2, 2, 2, 3), 3, lambda r: r[0])
+    assert kept == at(1) and 1 < until < 2
+    kept, until = up_to(at(5, 5, 5), 2, lambda r: r[0])
+    assert kept == [] and until < 5
 
 
 @pytest.mark.parametrize("recorder_config", [{"exclude": {"event_types": ["remote_pressed"]}}])

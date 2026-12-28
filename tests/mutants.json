@@ -18340,8 +18340,8 @@
  {
   "name": "rules: a run its conditions stopped is counted",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "&& !['stopped', 'cancelled'].includes(e.outcome));",
-  "replace": ");",
+  "find": "e.key === x.id && e.started != null && (e.outcome !== 'cancelled' || e.acted));",
+  "replace": "e.key === x.id);",
   "suite": "rules",
   "expect": "times: a run its conditions stopped"
  },
@@ -20189,8 +20189,8 @@
  {
   "name": "times: a run still going isn't counted",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "const still = (going || []).filter((g) => g.key === x.id);",
-  "replace": "const still = [];",
+  "find": "const still = (going || []).filter((g) => g.key === x.id), n =",
+  "replace": "const still = [], n =",
   "suite": "rules",
   "expect": "a run that has begun and isn't over when the check ends is one that ran"
  },
@@ -20205,16 +20205,16 @@
  {
   "name": "times: one waiting its turn isn't counted",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "  if (eng && eng.queue) eng.queue.forEach((list, key) => (list || []).forEach(() => out.push({ key, t: eng.now })));\n",
-  "replace": "",
+  "find": "  if (eng && eng.queue) eng.queue.forEach(",
+  "replace": "  if (false) eng.queue.forEach(",
   "suite": "rules",
   "expect": "one waiting its turn behind another"
  },
  {
   "name": "times: an error isn't told",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "errors: over.filter((e) => e.outcome === 'error').length });",
-  "replace": "errors: 0 });",
+  "find": "errors: n((e) => e.outcome === 'error'),",
+  "replace": "errors: 0,",
   "suite": "rules",
   "expect": "a run that ended in an error ran"
  },
@@ -25462,5 +25462,85 @@
   "replace": "oneOf = (p, q) => !!p && !!q && p.t != null && q.t != null && Math.abs(p.t - q.t) <= CONF_SAME && p.source === q.source;",
   "suite": "rules",
   "expect": "of two occurrences close together"
+ },
+ {
+  "name": "past events: where it stops is said before the two are together (0.39.0b11, U07)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "min((x for x in (out[\"until\"], short) if x is not None), default=None)",
+  "replace": "out[\"until\"]",
+  "suite": "backend",
+  "expect": "test_where_what_is_told_stops_is_said_once_it_is_all_together"
+ },
+ {
+  "name": "past events: some of the last moment's are taken for all of them (0.39.0b11, U07)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "    return [r for r in rows[:limit] if when(r) <= until], until",
+  "replace": "    return rows[:limit], until",
+  "suite": "backend",
+  "expect": "test_where_what_is_told_stops_is_said_once_it_is_all_together"
+ },
+ {
+  "name": "rules: a run stopped on its way isn't counted (0.39.0b11, U04)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "e.started != null && (e.outcome !== 'cancelled' || e.acted));",
+  "replace": "e.started != null && !['stopped', 'cancelled'].includes(e.outcome));",
+  "suite": "rules",
+  "expect": "in restart mode, cut short after it did something"
+ },
+ {
+  "name": "rules: one put off before its first step counts (0.39.0b11, U04)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "e.started != null && (e.outcome !== 'cancelled' || e.acted));",
+  "replace": "e.started != null);",
+  "suite": "rules",
+  "expect": "one put off again by the next trigger of the same change"
+ },
+ {
+  "name": "times: since when one has waited isn't known (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
+  "find": "q.push([vars, cause, opt, this.now]);",
+  "replace": "q.push([vars, cause, opt]);",
+  "suite": "rules",
+  "expect": "as one too many it is said when it was set off"
+ },
+ {
+  "name": "rules: a stretch nobody saw hides one at most (0.39.0b11, U05)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const could = may.length > 0 && (n < least || most !== Infinity);",
+  "replace": "const could = may.length > 0 && (n < least || n + may.length > most);",
+  "suite": "rules",
+  "expect": "unseen for a while: not at most once"
+ },
+ {
+  "name": "rules: on after a stretch nobody saw isn't once at least (0.39.0b11, U05)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "u.was != null && u.was !== x.is).map(",
+  "replace": "false).map(",
+  "suite": "rules",
+  "expect": "off before it and on after it is once at least"
+ },
+ {
+  "name": "rules: what may have been asked unseen is passed over (0.39.0b11, U05)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "    blindOf(b, end).filter((u) => u.to > u.from).forEach(",
+  "replace": "    [].forEach(",
+  "suite": "rules",
+  "expect": "high water unseen for longer than the time allowed"
+ },
+ {
+  "name": "rules: anything not known of what asks makes it unknown, answered or not (0.39.0b11, U05)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "if (not.some((g) => { const t = Math.max(u.from, g.from); return t < u.to && (g.to == null || (t < g.to && g.to - t > x.secs * 1000)); }))",
+  "replace": "if (u)",
+  "suite": "rules",
+  "expect": "with the pump on all through it"
+ },
+ {
+  "name": "checks: from when to when it wasn't known isn't said (0.39.0b11, U05)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "return k.length !== 1 || one[0].from == null ?",
+  "replace": "return true ?",
+  "suite": "rules",
+  "expect": "a check says from when to when"
  }
 ]

@@ -5,6 +5,7 @@ import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, ruleParts, runRule, RULE_KINDS, sbxGoing } from './rules.js';
 import { attrStr } from './values.js';
+import { timeText } from '../times.js';
 
 /* ---------- saved checks (0.9.0): a run in the sandbox kept with what should come of it, replayed on the
    function's current configs, so "did I just break it?" has an answer. A check is
@@ -160,7 +161,9 @@ export async function runCheck(c, o) {
   // (a rule something not known could have broken: no gap in what was followed, but no pass either)
   const may = !unsure && res.every((r) => r.ok || (r.unsure && r.unsure.length)) ? res.flatMap((r) => r.unsure || []) : [];
   const named = (l) => [...new Set(l.map((x) => (o.name ? o.name(x.id) : x.id)))].join(', ');
-  if (may.length) unsure = !may.every((x) => x.short) ? T('chk_rule_unknown', { what: named(may) }) : may.some((x) => x.going) ? T('chk_going', { what: named(may.filter((x) => x.going)) }) : T('chk_rule_short');
+  // (of one thing, for one stretch: from when to when)
+  const span = (l) => { const one = l.filter((x) => !x.short), k = [...new Set(one.map((x) => [x.id, x.from, x.until].join()))], w = (t) => timeText(t, { tz: o.tz, secs: true }); return k.length !== 1 || one[0].from == null ? T('chk_rule_unknown', { what: named(one) }) : one[0].until != null ? T('chk_rule_unknown_at', { what: named(one), a: w(one[0].from), b: w(one[0].until) }) : T('chk_rule_unknown_from', { what: named(one), a: w(one[0].from) }); };
+  if (may.length) unsure = !may.every((x) => x.short) ? span(may) : may.some((x) => x.going) ? T('chk_going', { what: named(may.filter((x) => x.going)) }) : T('chk_rule_short');
   // (0.39.0b3) nothing it expects came up: every one is a rule, and none of them had anything to say in this run. Nothing is
   // broken and nothing was shown, so it is no pass (idle: said apart from what couldn't be told, for whoever tells the two apart)
   const idle = !unsure && res.length > 0 && res.every((r) => r.idle);

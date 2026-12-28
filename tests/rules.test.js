@@ -97,11 +97,26 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   const back = run(soon, { [PUMP]: lane([0, 'off']), [WATER]: lane([0, 'unavailable'], [20, 'on']) });
   check('within: high water back from unavailable may have been high before: can\'t be told', !back.ok && back.at === null && back.unsure[0].id === WATER, back);
 
+  // (0.39.0b11, U05) asked where nobody saw: it matters where the answer wasn't there in time
+  const gapW = lane([0, 'off'], [10, 'on'], [15, 'unavailable'], [50, 'off']), five = Object.assign({}, soon, { secs: 5 });
+  const hid = run(five, { [PUMP]: lane([0, 'off'], [10, 'on'], [15, 'off']), [WATER]: gapW });
+  check('within: high water unseen for longer than the time allowed, with the pump off: it could have been asked and never answered', !hid.ok && hid.at === null && hid.asked === 1 && hid.unsure.length === 1 && hid.unsure[0].id === WATER && hid.unsure[0].from === 15000 && hid.unsure[0].until === 50000, hid);
+  check('within: ... with the pump on all through it, or on again within that time of any moment of it, nothing could have been missed', run(five, { [PUMP]: lane([0, 'on']), [WATER]: gapW }).ok && run(Object.assign({}, soon, { secs: 40 }), { [PUMP]: lane([0, 'off'], [10, 'on'], [15, 'off'], [55, 'on']), [WATER]: gapW }).ok && !run(Object.assign({}, soon, { secs: 39 }), { [PUMP]: lane([0, 'off'], [10, 'on'], [15, 'off'], [55, 'on']), [WATER]: gapW }).ok);
+  check('within: ... one seen to be broken stays broken, whatever wasn\'t seen after it', run(five, { [PUMP]: lane([0, 'off']), [WATER]: gapW }).at === 10000);
+  check('within: gone and back in the same moment hides nothing, and neither does something the rule isn\'t about', run(five, { [PUMP]: lane([0, 'off'], [10, 'on'], [15, 'off']), [WATER]: lane([0, 'off'], [10, 'on'], [15, 'unavailable'], [15, 'off']) }).ok && run(five, { [PUMP]: lane([0, 'off'], [10, 'on'], [15, 'off']), [WATER]: lane([0, 'off'], [10, 'on'], [15, 'off']), 'sensor.other': lane([0, 'unavailable']) }).ok);
   // ---- how many times
-  const runs = (...o) => o.map((outcome, i) => ({ id: i + 1, t: (i + 1) * 1000, kind: 'run', key: 'automation.a', outcome }));
+  const runs = (...o) => o.map((outcome, i) => ({ id: i + 1, t: (i + 1) * 1000, kind: 'run', key: 'automation.a', outcome, started: outcome === 'stopped' ? undefined : (i + 1) * 1000, acted: outcome !== 'stopped' && outcome !== 'cancelled' }));
   const times = (n, how, log, id = 'automation.a') => run({ k: 'times', id, how, n }, {}, 100, log);
   check('times: a run its conditions stopped or its mode didn\'t start isn\'t one; one that failed is', times(1, 'eq', runs('stopped', 'finished', 'cancelled')).ok && times(1, 'eq', runs('finished', 'error')).count === 2 && !times(1, 'eq', runs('finished', 'error')).ok);
+  // (0.39.0b11, U04) one that began its steps counts however it ended: stopped by a restart of its own, or by a stop step
+  const cutRun = { id: 9, t: 9000, kind: 'run', key: 'automation.a', outcome: 'cancelled', started: 8000, acted: true }, stopStep = { id: 10, t: 9500, kind: 'run', key: 'automation.a', outcome: 'stopped', started: 9400, acted: true };
+  check('times: one stopped on its way, by a restart or a stop step, had begun and counts, and how many were cut short is said', times(2, 'eq', [cutRun, stopStep]).ok && times(2, 'eq', [cutRun, stopStep]).cancelled === 1 && !times(1, 'eq', [cutRun, ...runs('finished')]).ok, times(2, 'eq', [cutRun, stopStep]));
   check('times: one too many is broken at that one; too few, at the end', times(1, 'most', runs('finished', 'finished', 'finished')).at === 2000 && times(2, 'least', runs('finished')).few === true && times(2, 'least', runs('finished')).at === 100000 && times(0, 'eq', []).ok);
+  // (0.39.0b11, U05) a stretch nobody saw can hide any number of them, however short: "at most" can't be told over one
+  const became = (n, how, l) => run({ k: 'times', id: PUMP, is: 'on', how, n }, { [PUMP]: l }), hour = lane([0, 'off'], [10, 'unavailable'], [90, 'off']);
+  check('times: unseen for a while: not at most once, not exactly none; at least that many stands once it was seen', !became(1, 'most', hour).ok && became(1, 'most', hour).unsure[0].until === 90000 && !became(0, 'eq', hour).ok && became(1, 'least', lane([0, 'off'], [5, 'on'], [9, 'off'], [10, 'unavailable'], [90, 'off'])).ok && !became(1, 'least', hour).ok && became(1, 'least', hour).unsure.length === 1, became(1, 'most', hour));
+  check('times: off before it and on after it is once at least; from nothing known, it may have been so all along', became(1, 'least', lane([0, 'off'], [10, 'unavailable'], [20, 'on'])).ok && became(1, 'least', lane([0, 'off'], [10, 'unavailable'], [20, 'on'])).count === 1 && !became(1, 'least', lane([0, 'unavailable'], [20, 'on'])).ok);
+  check('times: seen too often is broken, whatever else wasn\'t seen; gone and back in the same moment hides nothing', became(1, 'most', lane([0, 'off'], [5, 'on'], [6, 'off'], [7, 'on'], [10, 'unavailable'], [90, 'off'])).at === 7000 && became(1, 'most', lane([0, 'off'], [5, 'on'], [6, 'unavailable'], [6, 'off'])).ok);
   const call = (svc, ents) => ({ id: 1, t: 1000, kind: 'call', key: 'automation.a', svc, ents });
   check('times: a message is counted by its action or by the entity it is sent to', times(1, 'eq', [call('notify.phone', [])], 'notify.phone').ok && times(1, 'eq', [call('notify.send_message', ['notify.phone'])], 'notify.phone').ok && !times(1, 'eq', [call('notify.other', [])], 'notify.phone').ok);
   const opens = { k: 'times', id: PUMP, is: 'on', how: 'eq', n: 1 };
@@ -218,6 +233,9 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     check('a check: ... with an end it does expect, it passes on that, and the rule is still said not to have come up', c1.ok && !c1.idle && !c1.unsure && c1.res[1].idle === true, [c1.ok, c1.res]);
     const c2 = await chk(dry2, pump2, [set(WATER, 'on'), wait(11000)], [soon]);
     check('a check: ... and with high water, it came up once and held', c2.ok && !c2.idle && c2.res[0].asked === 1 && c2.res[0].each[0].ok, c2.res);
+    // (0.39.0b11, U05) what wasn't known, and from when to when, in the check's own answer
+    const cu = await chk({ [PUMP]: S('off'), [WATER]: S('off') }, pump2, [wait(5000), set(WATER, 'unavailable'), wait(35000), set(WATER, 'off'), wait(1000)], [soon]);
+    check('a check says from when to when something it goes by wasn\'t known', !cu.ok && /isn't known from \d\d:00:05 to \d\d:00:40, and a rule could have been broken then\.$/.test(cu.unsure || ''), cu.unsure);
     // runs: one that has begun counts though it isn't over; one that ended in an error is said
     const slow = [auto('slow', { triggers: [on(WATER, 'on')], actions: [{ delay: 30 }, { action: 'switch.turn_on', target: { entity_id: PUMP } }] })];
     const one = { k: 'times', id: 'automation.slow', how: 'eq', n: 1 }, zero = { k: 'times', id: 'automation.slow', how: 'eq', n: 0 };
@@ -226,7 +244,18 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     check('times: ... over by the end, it is the same one, and none is still going', f1.ok && f1.res[0].count === 1 && f1.res[0].going === 0, f1.res);
     const q = [auto('slow', { mode: 'queued', triggers: [on(WATER, 'on')], actions: [{ delay: 30 }] })];
     const q2 = await chk(dry2, q, [set(WATER, 'on'), wait(1000), set(WATER, 'off'), wait(1000), set(WATER, 'on'), wait(3000)], [{ k: 'times', id: 'automation.slow', how: 'eq', n: 2 }]);
-    check('times: one waiting its turn behind another (queued) has been set off too', q2.ok && q2.res[0].count === 2 && q2.res[0].going === 2, q2.res);
+    check('times: one waiting its turn behind another (queued) has been set off too, since it was; it is told apart from the one that runs', q2.ok && q2.res[0].count === 2 && q2.res[0].going === 1 && q2.res[0].waiting === 1, q2.res);
+    const q1 = await chk(dry2, q, [set(WATER, 'on'), wait(1000), set(WATER, 'off'), wait(1000), set(WATER, 'on'), wait(3000)], [one]);
+    check('times: ... as one too many it is said when it was set off', !q1.ok && q1.res[0].at === T0 + 2000, q1.res);
+    // (0.39.0b11, U04) restarted after its first step it ran twice, whatever became of the first; held against what it really did
+    const again = (mode, acts, steps) => chk(dry2, [auto('slow', { mode, triggers: [on(WATER, 'on')], actions: acts })], steps, [one]), tog = { action: 'switch.toggle', target: { entity_id: PUMP } }, did = (r) => r.log.filter((e) => e.kind === 'call').length;
+    const twiceOn = [set(WATER, 'on'), wait(1000), set(WATER, 'off'), set(WATER, 'on'), wait(40000)], rs = await again('restart', [tog, { delay: 30 }], twiceOn), sg = await again('single', [tog, { delay: 30 }], twiceOn), st1 = await again('single', [tog, { stop: 'done' }], [set(WATER, 'on'), wait(1000)]);
+    check('times: in restart mode, cut short after it did something: two runs and two commands, so not exactly once', !rs.ok && rs.res[0].count === 2 && rs.res[0].cancelled === 1 && did(rs) === 2, [rs.res, did(rs)]);
+    check('times: ... in single mode the second never starts: one run, one command; and one that ends in a stop step ran', sg.ok && sg.res[0].count === 1 && did(sg) === 1 && st1.ok && st1.res[0].count === 1, [sg.res, st1.res]);
+    const put2 = await chk(dry2, [auto('slow', { mode: 'restart', triggers: [on(WATER, 'on'), { trigger: 'state', entity_id: WATER, to: 'on' }], actions: [tog, { delay: 30 }] })], twiceOn, [one]), ended = put2.log.filter((e) => e.kind === 'run');
+    check('times: ... one put off again by the next trigger of the same change, before its first step, did nothing and is none', ended.some((e) => e.outcome === 'cancelled' && !e.acted) && put2.res[0].count === ended.filter((e) => e.acted).length && did(put2) === put2.res[0].count, [ended.map((e) => [e.outcome, e.acted]), put2.res, did(put2)]);
+    const said = L.cmpEffects ? rs.log.filter((e) => e.kind === 'run').map((e) => [e.outcome, e.acted]) : [];
+    check('times: ... the log says of each whether it got as far as a step', JSON.stringify(said) === '[["cancelled",true],["finished",true]]', said);
     const bad = [auto('slow', { triggers: [on(WATER, 'on')], actions: [{ stop: 'broken', error: true }] })];
     const e1 = await chk(dry2, bad, [set(WATER, 'on'), wait(1000)], [one]);
     check('times: a run that ended in an error ran, and that it did is told with the count', e1.ok && e1.res[0].count === 1 && e1.res[0].errors === 1, e1.res);
