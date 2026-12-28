@@ -263,8 +263,13 @@ at once. Read it before touching anything that changes a home or the board's own
   `tw.placeOf` and finds it again by text (`tplPut`'s `where.was`). `tplparse.py` answers places in UTF-16 (`_u16`).
   `latest()` in `cause.js` prefers at or before. `durLike` keeps milliseconds. `mergeInto` gives ids of their own.
 - **The function on screen goes, elsewhere** (0.39.0b10): merged, deleted or taken off the list on another board, `_reload` and `_onShared`
-  hand it to `_fnLeft` (`ui/functions.js`): where more than half of its pieces are now, else Home (the first screen, if it was the last one), with why in a message, and with what Edit says of a change in hand (`_tuneInHand`). What this board
-  does itself sets `ui.current` first (`_fnGone`, `_mergeGo`), so that it never comes there. `tests/core/merge.test.js` has two boards.
+  hand it to `_fnLeft` (`ui/functions.js`): where more than half of its pieces are now, else Home (the first screen, if it was the last one),
+  with why in a message, and with what Edit says of a change in hand (`_tuneInHand`). What this board does itself sets `ui.current` first
+  (`_fnGone`, `_mergeGo`), so that it never comes there. `tests/core/merge.test.js` has two boards.
+- **Two boards see the same thing gone** (0.39.0b10): with a field in hand a board takes in the other's list only later (`_onShared`), so the
+  registries say first that the label is gone, and `labelsGone` takes off what is off already. A change about the list is always answered with
+  the list as it is now, changed by it or not (`_Draft.listed`). And a layout that another board's won over is only said to be "rearranged"
+  when something of this board's was lost by it (`kind: 'taken'` when not: `BoardSync._writeLayout`).
 - **An old page, the disk, merging** (0.36.9): `functions_board/get` gives the integration's `version`
   (`BoardData.version`, set in `async_setup_entry`; `None` before an entry); `BoardSync.version` from
   `load()`/`takeRemote()`; core's `_staleCheck()` (after boot and in `_onShared`) keeps `_staleV` and `_staleShow()` a

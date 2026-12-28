@@ -18,7 +18,8 @@ class Board {
   said() { return this._text('.toast'); }
   // the name over what is open: a function's, a page's
   title() { return this._text('.title .ttl'); }
-  async firstScreen() { return (await this.$('.empty.wel').count()) > 0 && this.$('.empty.wel').isVisible(); }
+  // the first screen, to start from: there, and nothing over it
+  async firstScreen() { return this.$('.empty.wel [data-act="import"]').click({ trial: true, timeout: 1500 }).then(() => true, () => false); }
   async press(name) { await this._done(this.$('.toast button', {}).filter({ hasText: name }).click()); }
   async undo() { await this._step('undo', 'Control+z'); }
   async redo() { await this._step('redo', 'Control+y'); }

@@ -25210,5 +25210,37 @@
   "suite": "core-merge",
   "only": "A change not saved yet",
   "expect": "why, and that the change is kept"
+ },
+ {
+  "name": "boarddata: a function off the list already is answered without the list (0.39.0b10)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "    if d.listed:",
+  "replace": "    if fns:",
+  "suite": "backend",
+  "expect": "test_the_list_of_functions"
+ },
+ {
+  "name": "boardsync: a function that went on another board is said to be rearranged there (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "none = r.changed[0].now == null || (",
+  "replace": "none = (",
+  "suite": "boardsync",
+  "expect": "which another board took off already"
+ },
+ {
+  "name": "boardsync: a layout only marked as gone here counts as arranged here (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": ": !!own && bare(own) === bare(JSON.parse(was)));",
+  "replace": ": false);",
+  "suite": "boardsync",
+  "expect": "both boards mark its layout as gone"
+ },
+ {
+  "name": "boardsync: a box moved here is lost to another board's without a word (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": ": !!own && bare(own) === bare(JSON.parse(was)));",
+  "replace": ": true);",
+  "suite": "boardsync",
+  "expect": "but a box moved here"
  }
 ]

@@ -206,7 +206,10 @@ async def test_the_list_of_functions(hass: HomeAssistant, board: Any) -> None:
     out = change(hass, board, [{"op": "function", "label": "b", "to": "out"}])
     assert out["functions"] == ["a", "c"] and out["fn_rev"] == board.fn_rev
     rev = board.fn_rev
-    assert change(hass, board, [{"op": "function", "label": "b", "to": "out"}])["done"] and board.fn_rev == rev, "out already: nothing to save"
+    # (0.39.0b10: the list was left out, and the board that asked, with a label gone that another board had seen to, couldn't go on)
+    again = change(hass, board, [{"op": "function", "label": "b", "to": "out"}])
+    assert again["done"] and board.fn_rev == rev, "out already: nothing to save"
+    assert again["functions"] == ["a", "c"] and again["fn_rev"] == rev, "... and how the list is"
     assert change(hass, board, out["undo"])["functions"] == ["a", "b", "c"]
     turned = change(hass, board, [{"op": "functions", "to": ["c", "b", "a", "c"], "on": board.fn_rev}])
     assert turned["functions"] == ["c", "b", "a"]

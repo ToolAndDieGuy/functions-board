@@ -156,6 +156,10 @@ class _Draft:
         # the layouts this change is about, and those changed in some places: whoever asked doesn't know the rest of them
         self.laid: set[str] = set()
         self.placed: set[str] = set()
+        # whether it is about the list of functions: what the list is now is answered then, changed by this or not (0.39.0b10: a function
+        # taken off that another board had taken off already was answered without it, and the board that asked had an error it met again
+        # at every try)
+        self.listed = False
         # the functions that go with all that is kept with them: (the part's number, the label)
         self.bare: list[tuple[int, str]] = []
 
@@ -310,6 +314,7 @@ class _Draft:
         if to not in ("in", "out"):
             self.bad.append({"op": i, "why": "a function is put in the list or taken out of it"})
             return
+        self.listed = True
         k, bare = self.fns.index(label) if label in self.fns else -1, {"bare": True} if p.get("bare") else {}
         if bare and to == "out":
             self.bare.append((i, label))
@@ -337,6 +342,7 @@ class _Draft:
         if not isinstance(to, list) or not all(isinstance(x, str) and 0 < len(x) <= MAX_LABEL_LEN for x in to):
             self.bad.append({"op": i, "why": "the functions must be a list of labels"})
             return
+        self.listed = True
         if on is not None and not self.force and on != self.board.fn_rev:
             self.changed.append({"op": i, "functions": list(self.fns0), "rev": self.board.fn_rev})
             return
@@ -437,7 +443,7 @@ def _commit(hass: HomeAssistant, board: BoardData, d: _Draft, client: str) -> di
         board.revs = {**board.revs, **{lab: board.revs.get(lab, 0) + 1 for lab in lays}}
         told += [{"what": "layout", "label": lab, "rev": board.revs[lab]} for lab in lays]
         board.save()
-    if fns or any(u["op"] in ("function", "functions") for u in d.undo):
+    if d.listed:
         out |= {"functions": list(d.fns), "fn_rev": board.fn_rev}
     if d.laid:
         out["revs"] = {lab: board.revs.get(lab, 0) for lab in sorted(d.laid)}

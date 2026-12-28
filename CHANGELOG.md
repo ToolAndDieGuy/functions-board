@@ -312,6 +312,9 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 - **The function you have open goes, somewhere else.** Merged into another or taken off the list on another device, it left you in the
   first function of the list without a word. You are now taken to where its pieces went, or to Home, and told why. A change you hadn't
   saved yet is kept, and a button opens it there.
+- **Two devices, and a function deleted or merged on one while you were typing on the other** (a name, a time in Edit): the other said
+  "Could not save the layout: Cannot read properties of undefined", tried again every minute, and it could say that a function that was
+  gone "was rearranged on another board".
 - **Make active** said "The saved checks come back too" of a version from before there were any, and those you had saved since went. It now
   lists which come back, which change and which go, by name, and what becomes of the rules.
 - Under Versions, a version that differs only in the layout was "The same as now". It says "but for the layout", as **Running now** does.

@@ -8479,7 +8479,12 @@
     ],
     "answer": {
      "done": true,
-     "undo": []
+     "undo": [],
+     "functions": [
+      "a",
+      "c"
+     ],
+     "fn_rev": 5
     }
    },
    {
@@ -9368,6 +9373,10 @@
     "answer": {
      "done": true,
      "undo": [],
+     "functions": [
+      "a"
+     ],
+     "fn_rev": 1,
      "checks": {
       "garage": []
      },

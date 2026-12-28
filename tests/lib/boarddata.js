@@ -30,6 +30,7 @@ function change(st, parts, { dry = false, force = false, client = '' } = {}) {
   const fns0 = st.functions || [], lays0 = st.layouts || {}, chk0 = st.checks || {};
   let fns = fns0.slice();
   const lays = Object.assign({}, lays0), chk = {}, wrote = [], changed = [], bad = [], undo = [], placed = new Set(), about = new Set(), bare = [];
+  let listed = false;
   const rows = (l) => chk[l] || (chk[l] = (chk0[l] || []).slice()), at = (l, id) => rows(l).findIndex((r) => r.id === id);
   const place = (list, x, i) => list.splice(Number.isInteger(i) && i >= 0 && i <= list.length ? i : list.length, 0, x);
   const OPS = {
@@ -81,6 +82,7 @@ function change(st, parts, { dry = false, force = false, client = '' } = {}) {
     },
     function(i, p) {
       if (p.to !== 'in' && p.to !== 'out') { bad.push({ op: i, why: 'a function is put in the list or taken out of it' }); return; }
+      listed = true;
       const k = fns.indexOf(p.label), b = p.bare ? { bare: true } : {};
       if (p.bare && p.to === 'out') bare.push([i, p.label]);
       if ((p.to === 'in') === (k >= 0)) return;
@@ -88,6 +90,7 @@ function change(st, parts, { dry = false, force = false, client = '' } = {}) {
     },
     functions(i, p) {
       if (!Array.isArray(p.to)) { bad.push({ op: i, why: 'the functions must be a list of labels' }); return; }
+      listed = true;
       if (p.on != null && !force && p.on !== (st.fnRev || 0)) { changed.push({ op: i, functions: fns0.slice(), rev: st.fnRev || 0 }); return; }
       undo.push({ op: 'functions', to: fns.slice() });
       fns = [...new Set(p.to)];
@@ -121,7 +124,7 @@ function change(st, parts, { dry = false, force = false, client = '' } = {}) {
   const told = [], moved = [...new Set([...Object.keys(lays), ...Object.keys(lays0)])].filter((l) => !same(lays[l], lays0[l])).sort(), fnsMoved = !same(fns, fns0);
   if (fnsMoved) { st.functions = fns; st.fnRev = (st.fnRev || 0) + 1; told.push({ what: 'functions' }); }
   if (moved.length) { st.layouts = lays; st.revs = Object.assign({}, st.revs); moved.forEach((l) => { st.revs[l] = (st.revs[l] || 0) + 1; told.push({ what: 'layout', label: l, rev: st.revs[l] }); }); }
-  if (fnsMoved || undo.some((u) => u.op === 'function' || u.op === 'functions')) Object.assign(out, { functions: fns.slice(), fn_rev: st.fnRev || 0 });
+  if (listed) Object.assign(out, { functions: fns.slice(), fn_rev: st.fnRev || 0 });
   if (about.size) out.revs = Object.fromEntries([...about].map((l) => [l, (st.revs || {})[l] || 0]));
   if (placed.size) out.layouts = Object.fromEntries([...placed].map((l) => [l, (st.layouts || {})[l] === undefined ? null : clone(st.layouts[l])]));
   const labels = Object.keys(chk);

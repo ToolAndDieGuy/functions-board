@@ -2,7 +2,7 @@
 // request, all of it or none), writing only what a person did on the board since, another board's newer one winning, and taking
 // in what another board saved. The integration here is tests/lib/boarddata.js, which answers as the real one does: the cases of
 // tests/shared/boarddata.json are played on both. Run: node --test tests/boardsync.test.js
-const { BoardSync, overSaid } = require('./lib/board-lib');
+const { BoardSync, overSaid, labelsGone } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const boarddata = require('./lib/boarddata');
 
@@ -99,6 +99,31 @@ const up = async (o) => { const x = pretend(o), r = await x.sync.load(); x.sync.
     d.layouts.garage.pins = pins(200);
     await sync.write(d);
     check('0.39.0b9 ... changed to something else it is, and is kept', st.data.layouts.garage.pins.length === 200, st.sent.length);
+  }
+  {
+    // (0.39.0b10) a label gone from Home Assistant, seen by two boards at once: the other has taken its function off by the time this one
+    // does. The answer had no list, which threw, and this board tried again for ever; and then it said that somebody had "rearranged"
+    // a function that is no more
+    const start = () => up({ data: { functions: ['a', 'b'], layouts: { a: { nodes: { x: { x: 1, y: 1 } } }, b: { nodes: { x: { x: 1, y: 1 } } } } }, revs: { a: 1, b: 2 } }), see = (d, at) => labelsGone(d, (l) => l === 'a', 1, at);
+    const { st, sync, d } = await start();
+    st.do([{ op: 'function', label: 'b', to: 'out' }, { op: 'layout', label: 'b', to: null }]);
+    d.layouts.b.nodes.x.x = 5;   // (a box moved here just before: it went with the function)
+    see(d, 1000);
+    const told = await sync.write(d).catch((e) => [{ kind: String(e) }]), n = st.sent.length;
+    const more = await sync.write(d).catch((e) => [{ kind: String(e) }]);
+    check('0.39.0b10 a function gone, which another board took off already (merged, deleted): the same here, nothing said, nothing left to write', told.every((t) => t.kind === 'taken') && d.functions.join() === 'a' && !d.layouts.b && !more.length && st.sent.length === n, { told, more, fns: d.functions, b: d.layouts.b });
+    const two = await start(), theirs = clone(two.st.data);
+    see(theirs, 900);
+    two.st.do([{ op: 'function', label: 'b', to: 'out' }, { op: 'layout', label: 'b', to: theirs.layouts.b }]);
+    see(two.d, 1000);
+    const said = await two.sync.write(two.d).catch((e) => [{ kind: String(e) }]);
+    check('0.39.0b10 ... its label deleted in Home Assistant, and both boards mark its layout as gone: the first one\'s mark, and nothing is said', said.length === 1 && said[0].kind === 'taken' && two.d.layouts.b.gone === 900 && two.d.functions.join() === 'a', { said, b: two.d.layouts.b });
+    const three = await start();
+    three.st.do([{ op: 'layout', label: 'b', to: { nodes: { x: { x: 7, y: 7 } } } }]);
+    three.d.layouts.b.nodes.x.x = 5;
+    see(three.d, 1000);
+    const lost = await three.sync.write(three.d).catch((e) => [{ kind: String(e) }]);
+    check('0.39.0b10 ... but a box moved here as another board arranged it is still said', lost.length === 1 && !lost[0].kind && three.d.layouts.b.nodes.x.x === 7, { lost });
   }
   {
     const { st, sync, d } = await up();

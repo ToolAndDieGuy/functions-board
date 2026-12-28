@@ -44,6 +44,7 @@ const withLater = (c, raw) => {
 const lostPart = (raw, c) => !c || (c.cut || []).includes('unknown') && !(Array.isArray(raw.cut) && raw.cut.includes('unknown'));
 const json = (x) => (x ? JSON.stringify(x) : null);
 // a layout nobody made anything of (a function gets one the first time it is opened)
+const bare = (L) => { const { gone, goneFn, ...x } = L || {}; return JSON.stringify(x); };
 const blank = (L) => !L || !Object.entries(L).some(([k, v]) => !['view', 'gone', 'goneFn'].includes(k) && !(k === 'dir' && v === 'right') && (v && typeof v === 'object' ? Object.keys(v).length : v));
 
 export class BoardSync {
@@ -342,8 +343,11 @@ export class BoardSync {
       // another board saved this function's layout since this one read it: its version wins
       this.revs[label] = r.changed[0].rev;
       this.takeLayout(d, label, r.changed[0].now);
-      // (with nothing of this board's lost, there is nothing to say)
-      told.push(Object.assign({ label, layout: r.changed[0].now }, was == null && blank(JSON.parse(j)) ? { kind: 'taken' } : {}));
+      // (with nothing of this board's lost, there is nothing to say: it was never arranged here, or only marked as one whose label is
+      // gone, lib/labels.js; and so when the function itself went there. 0.39.0b10: "attic was rearranged on another board", of one
+      // that had just been merged)
+      const own = JSON.parse(j), none = r.changed[0].now == null || (was == null ? blank(own) : !!own && bare(own) === bare(JSON.parse(was)));
+      told.push(Object.assign({ label, layout: r.changed[0].now }, none ? { kind: 'taken' } : {}));
       return;
     }
     back();
