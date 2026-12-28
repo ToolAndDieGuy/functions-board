@@ -1,4 +1,4 @@
-import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, platformOf, snapOn, T, lead } from '../lib/index.js';
+import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, fold, helpBtn, P, platformOf, snapOn, T, dateText } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -133,7 +133,7 @@ export const versionsPart = {
     _verMembers(label) {
       return this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat(this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id));
     },
-    _verWhen(at) { try { return new Date(at).toLocaleString(this._hass.language || undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return new Date(at).toLocaleString(); } },
+    _verWhen(at) { return dateText(+new Date(at)); },
 
     async _openVersions() {
       const label = this._data.ui.current;
@@ -143,13 +143,17 @@ export const versionsPart = {
       this._dw.open('versions');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="vers"><div class="vleads">${lead(T('ver_note'), { phone: this._compact, cls: 'vnote' })}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div><div class="vset" hidden></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="vers"><div class="vleads">${this._verLead()}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div><div class="vset" hidden></div></div>`);
       this._inspBarRefresh();
       this._fitLitbar();
       await this._renderVersions();
     },
-    // the list (0.11.3): the active version pinned at the top, or "unsaved changes" there when what's there now is no
-    // saved version, with Save (over the version they came from) and Save as copy; then the rest, newest first
+    // what a version is, in a line, and what it keeps under a fold (0.39.0b8)
+    _verLead() { return `<p class="vnote">${T('ver_note')}</p>` + fold({ key: 'keeps', cls: 'vkeepsf', title: T('ver_keeps_h'), body: `<p class="vnote">${T('ver_keeps')}</p>` }); },
+    // the list (0.11.3): the active version pinned at the top, or what's there now when it is no saved version ("Changed since
+    // it was saved"), with Save as a new version and Save over… (the version it came from); then the rest, newest first.
+    // (0.39.0b8) the filled button is the one that loses nothing: whoever is here for last week's version is not one click
+    // from writing over it
     async _renderVersions(sameRef) {
       const label = this._data.ui.current, box = this._$.drawer.querySelector('.vlist');
       if (!box || !this._dw.state || this._dw.state.mode !== 'versions') return;
@@ -172,8 +176,8 @@ export const versionsPart = {
         + `<button data-act="ver-open" data-id="${esc(v.id)}"><ha-icon icon="mdi:tab"></ha-icon>${T('ver_open')}</button><button data-act="ver-compare" data-id="${esc(v.id)}" title="${T('ver_cmp_t')}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx" data-id="${esc(v.id)}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button>`
         // (0.37.0rc3) what is used less (rename, download, delete) is under one menu: a row is one line of buttons
         + `<button class="ib" data-act="ver-more" data-id="${esc(v.id)}" aria-haspopup="menu" aria-label="${esc(T('ver_more_t', { name: this._verName(v) }))}" title="${esc(T('ver_more_t', { name: this._verName(v) }))}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button></div></div>`;
-      // Save (over the active version, or the one unsaved changes came from: what's there now, its layout too) and
-      // Save as copy; on the active version's row they stand in for Make active
+      // Save as a new version, and Save over… (the active version, or the one the changes came from: what's there now, its
+      // layout too); on the active version's row they stand in for Make active
       // (0.37.0rc3) on the active version there is something to save only when which automations are on differs from
       // what it has (or it is from before versions kept that); otherwise Save is off and says why
       let snap = null;
@@ -182,19 +186,17 @@ export const versionsPart = {
       const refOn = snap ? snapOn(snap, (k, it) => this._liveOf(k, it)) : null, nowOn = snapOn(r.now);
       const onDiffers = !!active && !!refOn && canon(refOn) !== canon(nowOn || {});
       const canSave = !active || !refOn || onDiffers;
-      const saveOver = base ? `<button${canSave ? ' class="primary"' : ' disabled'} data-act="ver-over" title="${esc(canSave ? T('ver_over_t', { name: this._verName(base) }) : T('ver_over_same'))}"><ha-icon icon="mdi:content-save-outline"></ha-icon>${T('ver_over_b')}</button>` : '';
+      const saveOver = base ? `<button${canSave ? '' : ' disabled'} data-act="ver-over" title="${esc(canSave ? T('ver_over_t', { name: this._verName(base) }) : T('ver_over_same'))}"><ha-icon icon="mdi:content-save-outline"></ha-icon>${T('ver_over_b')}</button>` : '';
       if (gone()) return;
       // ... and the panel says so, with the way back to how the version has them
       const ids = Object.keys(refOn || {}).filter((id) => nowOn && id in nowOn), to = { on: ids.filter((id) => refOn[id] && !nowOn[id]), off: ids.filter((id) => !refOn[id] && nowOn[id]) };
       const onNote = onDiffers ? `<div class="vonoff" data-key="onoff"><ha-icon icon="mdi:power"></ha-icon><span>${esc(T('ver_onoff_differs'))}</span>${to.on.length || to.off.length ? btn({ kind: 'text', act: 'ver-onoff-back', data: { id: active.id }, text: T('ver_onoff_back') }) : ''}</div>` : '';
-      const copy = `<button${saveOver || !vs.length ? ' class="' + (saveOver ? '' : 'primary') + '"' : ''} data-act="ver-new"><ha-icon icon="mdi:content-copy"></ha-icon>${vs.length ? T('ver_copy_b') : T('ver_save_b')}</button>`;
+      const asNew = `<button${canSave ? ' class="primary"' : ''} data-act="ver-new"><ha-icon icon="mdi:content-copy"></ha-icon>${vs.length ? T('ver_copy_b') : T('ver_save_b')}</button>`;
       const head = active
-        ? row(active, true, saveOver + copy)
-        : `<div class="vrow cur on top"><div class="vh"><b>${vs.length ? T('ver_unsaved') : T('ver_now')}</b><span class="vbadge">${T('ver_active')}</span></div><div class="vm">${base ? (guess ? T('ver_unsaved_newest', { name: esc(this._verName(base)) }) : layoutOnly ? T('ver_unsaved_layout', { name: esc(this._verName(base)) }) : T('ver_unsaved_from', { name: esc(this._verName(base)) })) : T('ver_now_unsaved')}</div><div class="vb">${saveOver}${copy}</div></div>`;
+        ? row(active, true, asNew + saveOver)
+        : `<div class="vrow cur on top"><div class="vh"><b>${vs.length ? T('ver_unsaved') : T('ver_now')}</b><span class="vbadge">${T('ver_active')}</span></div><div class="vm">${base ? (guess ? T('ver_unsaved_newest', { name: esc(this._verName(base)) }) : layoutOnly ? T('ver_unsaved_layout', { name: esc(this._verName(base)) }) : T('ver_unsaved_from', { name: esc(this._verName(base)) })) : T('ver_now_unsaved')}</div><div class="vb">${asNew}${saveOver}</div></div>`;
       const rest = vs.slice().reverse().filter((v) => !active || v.id !== active.id);
       this._put(box, head + (rest.length ? rest.map((v) => row(v)).join('') : vs.length ? '' : `<div class="muted pad">${T('ver_none')}</div>`));
-      // (with none saved yet, what a version is is what there is to say)
-      this._put(this._$.drawer.querySelector('.vleads'), lead(T('ver_note'), { phone: this._compact, full: !vs.length, cls: 'vnote' }));
       this._verSetDraw(label, r);
       this._verDnFill(label, vs, r.now, active, r.prints);
     },
@@ -205,9 +207,10 @@ export const versionsPart = {
       if (!box) return;
       const flows = (r.now.prints && r.now.prints.flows) || [], extra = (r.fn && r.fn.extra) || 'park';
       const opt = (v, text) => `<option value="${v}"${extra === v ? ' selected' : ''}>${text}</option>`;
-      box.hidden = false;
+      // (0.39.0b8) what Home Assistant does with a version is asked once there is one
+      box.hidden = !flows.length && !r.vs.length;
       this._put(box, (flows.length ? `<div class="dwarn vnr" data-key="nr"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T('ver_warn_nodered', { flows: flows.join(', ') }))}</span></div>` : '')
-        + field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn">${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` }));
+        + (!r.vs.length ? '' : field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn">${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` })));
     },
     // (0.38.0) what a version of this function can't keep or change, from what the integration read of it: its Node-RED
     // flows, the blueprints its automations are made from, what is set up in YAML (said where a version is saved)
@@ -261,10 +264,10 @@ export const versionsPart = {
       const c = this._verCache, v = c && this._verFind(c.base), m = this._$.modal;
       if (!v) return;
       m.hidden = false;
-      m.innerHTML = dialog({ help: 'versions#the-active-version-and-unsaved-changes',
+      m.innerHTML = dialog({ help: 'versions#the-active-version-and-changes-since',
         icon: 'mdi:content-save-outline', title: T('ver_over_h', { name: esc(v.name) }), lead: T('ver_save_hint'),
         body: `<p>${T('ver_over_text', { name: esc(v.name) })}</p>${field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` })}${this._verKeepsHtml()}<div class="aval hint" role="alert"></div>`,
-        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'ver-new', text: T('ver_copy_b') })], primary: { act: 'ver-over-go', text: T('ver_over_b') } }),
+        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'ver-new', text: T('ver_copy_b') })], primary: { act: 'ver-over-go', text: T('ver_over_go') } }),
       });
       // (0.37.1, a third review: 23) the version as it was when this opened: what Save over is written at
       if (m.firstElementChild && typeof v.at === 'number') { m.firstElementChild.dataset.vid = v.id; m.firstElementChild.dataset.seenAt = String(v.at); }
@@ -747,7 +750,8 @@ export const versionsPart = {
         // automatic one (numbered, named for the version it is saved before)
         + (plan.saved_as ? `<div class="hint vsavedas">${T('ver_now_saved_as', { name: esc(this._verName(plan.saved_as)) })}</div>` : plan.auto_n == null ? '' : `<div class="hint vautosave">${T('ver_auto_first', { n: plan.auto_n })}</div>`)
         + [...doms].filter((d) => d === 'automation' || d === 'script').map((d) => this._yamlWarn(d)).join('')
-        + this._snapFreshNote()
+        // (0.39.0b8) one way back is said, the nearest: the snapshot taken first is said where neither of those is there
+        + (plan.saved_as || plan.auto_n != null ? '' : this._snapFreshNote())
         + `<div class="aval hint"></div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="ver-restore-go"${plan.ambiguous.length ? ' disabled' : ''}><span>${T('ver_restore')}</span></button></div></footer></div>`;
       // a replaced device: Home Assistant's own device picker, or a plain list if it isn't loaded
       m.querySelectorAll('.vdevpick').forEach((box) => {

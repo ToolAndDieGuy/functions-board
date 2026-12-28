@@ -49,8 +49,8 @@ export const listPart = {
         // (0.38.0rc9) the project's blueprints, to read, save and import
         ['bp-open', 'mdi:file-document-multiple-outline', T('bp_title'), T('bp_nav_t'), 'blueprints']];
     },
-    // in sight: as the person left it; before that, only while there are no functions to make room for
-    _navMore() { const u = this._data.ui; return u.navMore != null ? u.navMore : !this._data.functions.length; },
+    // in sight: as the person left it; before that, folded (0.39.0b8: with no function yet there is one place to go, not eight)
+    _navMore() { return !!this._data.ui.navMore; },
     _renderList() {
       if (!this._data) return;
       this._$.board.classList.toggle('tight', !!this._data.ui.tight);

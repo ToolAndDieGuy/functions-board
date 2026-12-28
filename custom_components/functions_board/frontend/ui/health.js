@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthOrder, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, fold, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -48,8 +48,9 @@ export const healthPart = {
           'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },
           'hh-fn': (el) => { this._hhFn(el.dataset.label); },
           'hh-more': (el) => { this._hhMoreMenu(el); },
+          'hh-dis': (el) => this._hhDismiss(el.dataset.k, false),
+          'hh-undis': (el) => this._hhDismiss(el.dataset.k, true),
         },
-        change: (t) => this._healthChange(t),
         pages: { health: { draw: () => this._hhPage(), title: () => ({ icon: 'mdi:heart-pulse', text: T('hh_title') }), left: () => this._hhClosed() } },
       };
     },
@@ -83,17 +84,31 @@ export const healthPart = {
     // light one made for Home: no template traps, no attributes), and when. null until there is one.
     _hhSummary() { return this._hhSum || null; },
     _hhPrime() {
-      if (this._hhSumBusy || (this._hhSum && Date.now() - this._hhSum.at < 600000)) return;
+      if (this._hhSumBusy || !this._hhSumOld()) return;
       this._hhSumBusy = true;
       const look = async () => {
         try {
           const r = { res: null };
           await this._hhLoad(r, { light: true });
-          if (r.res && !(this._hhSum && this._hhSum.full)) { this._hhSum = { at: Date.now(), n: healthCounts(r.res), complete: !!r.res.looked.complete, full: false }; this._pageRefresh(); }
+          if (!r.res) return;
+          // (0.39.0b8) what the page read slowly (templates, attributes) holds as long as no config was saved since
+          const slow = this._hhSum && this._hhSum.slow;
+          if (slow && slow.gen === (this._cfgGen || 0)) { Object.assign(r.res, { tpl: slow.tpl, attr: slow.attr }); this._hhMeant(r.res); }
+          this._hhSumOf(r.res);
+          this._pageRefresh();
         } finally { this._hhSumBusy = false; }
       };
       this._ha.soft(look(), 'Home\'s look at the whole home', null);
     },
+    // what a look found, for Home: its counts, and (0.39.0b8) whose last run failed, which the cards go by. A look is looked at
+    // again after ten minutes, so a card isn't red for a run long since followed by a good one
+    _hhSumOf(res) {
+      const full = !!(res.tpl && res.attr);
+      this._hhSum = { at: Date.now(), n: healthCounts(res), failed: new Set(lastFailed(res)), complete: !!res.looked.complete, full, slow: full ? { tpl: res.tpl, attr: res.attr, gen: this._cfgGen || 0 } : null };
+    },
+    // how many of these automations' last run failed (none known before the first look)
+    _hhFailed(ids) { const s = this._hhSum; return s ? ids.filter((id) => s.failed.has(id)).length : 0; },
+    _hhSumOld() { return !this._hhSum || Date.now() - this._hhSum.at >= 600000; },
     // the sentence on the last Check every function, for the page and for Home ('' when none was kept)
     _hhRunLine() {
       const last = this._data.ui.healthRun;
@@ -149,7 +164,7 @@ export const healthPart = {
         if (!live()) return;
         if (got && !(got[b.dom] || []).length) blueprints.push(b);
       }
-      if ((conflicts.length || early.found.length) && !this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
+      if (!this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
       if (!live()) return;
       r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
       this._hhMeant(r.res);
@@ -194,24 +209,37 @@ export const healthPart = {
         this._hhMeant(r.res);
         r.res.early = this._earlyList();
         const n = healthCounts(r.res), cur = this._hhTab(n);
-        this._hhSum = { at: Date.now(), n, complete: !!r.res.looked.complete, full: true };
+        this._hhSumOf(r.res);
         // (the order is made when the home is read, not at every count that comes in: a tab doesn't move under the pointer)
         if (r.orderOf !== r.res) { r.orderOf = r.res; r.order = healthOrder(n); }
         const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title'), park: T('hh_park_title') };
         const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec(), park: this._parkedHealthSec(r.res.parked) };
         const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
-        body = this._hhRunSec()
-          + tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: r.order.map((k) => [k, title[k], n[k]]) })
-          + `<label class="hhpick"><span class="srt">${T('hh_pick_a')}</span><select class="hhsel" aria-label="${T('hh_pick_a')}">${r.order.map((k) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(unhtml(title[k]))}${n[k] != null ? ` (${n[k]})` : ''}</option>`).join('')}</select></label>`
-          + HEALTH_TABS.map(panel).join('');
+        // (0.39.0b8) Check every function leads once there are checks to run; until then it is the last thing here
+        const run = this._hhRunSec(), first = this._data.functions.some((l) => this._checksOf(l).length);
+        body = (first ? run : '') + (this._compact ? this._hhStack(n, secs, title) : tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: r.order.map((k) => [k, title[k], n[k]]) })
+          + HEALTH_TABS.map(panel).join('')) + (first ? '' : run);
       }
       this._put(pg, page({ phone: this._compact, help: 'home-health', cls: 'hhdlg', lead: T('hh_lead'),
         body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + `<div class="hhbody">${body}</div>` }));
+      this._hhToSec();
     },
-    _healthChange(t) {
-      if (!t.classList || !t.classList.contains('hhsel')) return false;
-      this._showPage({ page: 'health', parts: [HEALTH_ADDR[t.value]] }, { replace: true });
-      return true;
+    // (0.39.0b8) on a phone, the sections under one another, those with something to say; the ones that were looked at and have
+    // nothing are named in one line, which opens (what was dismissed and what is kept is in them). One still being read is shown:
+    // it says so itself
+    _hhStack(n, secs, title) {
+      const none = this._hh.order.filter((k) => n[k] === 0);
+      return this._hh.order.filter((k) => n[k] !== 0).map((k) => secs[k]).join('')
+        + (none.length ? fold({ key: 'clear', cls: 'hhclear', title: T('hh_clear', { list: none.map((k) => esc(unhtml(title[k]))).join(', ') }), body: none.map((k) => secs[k]).join('') }) : '');
+    },
+    // ... and to the one the address names, once it is there
+    _hhToSec() {
+      const r = this._hh, want = healthTabOf(this._page.parts[0]);
+      if (!this._compact || !want || !r.res || r.went === want) return;
+      r.went = want;
+      const el = this._$.page.querySelector(`.hhbody .fbsec[data-key="${want}"]`), f = el && el.closest('.hhclear');
+      if (f) f.open = true;
+      if (el) el.scrollIntoView({ block: 'start' });
     },
     // a row's ⋮: the rest of its actions, kept until the dialog is drawn again (as Problems keeps its rows')
     _hhMoreBtn(k, items, what) {
@@ -222,6 +250,30 @@ export const healthPart = {
     _hhMoreMenu(el) {
       const items = (this._hh && this._hh.more && this._hh.more.get(el.dataset.k)) || [];
       if (items.length) this._menu(el, items.map((x) => ({ act: x.act, icon: x.icon, text: x.text, data: x.data })));
+    },
+    // ---- (0.39.0b8) a row dismissed, as a function's problem can be: on every board, and in none of the counts. Kept by whose it
+    // is and what was found (lib/health.js: foundKey), so it is listed again once that is another thing
+    _hhDisBtn(list, x, what, was) {
+      if (this._storeMode !== 'shared') return [];
+      const { key, sig } = foundKey(list, x), name = unhtml(what);
+      (this._hh.dis || (this._hh.dis = new Map())).set(key, sig);
+      return [was ? btn({ kind: 'text', act: 'hh-undis', icon: 'mdi:eye-outline', text: T('tt_bring_back'), data: { k: key }, label: T('tt_bring_back_a', { name }) })
+        : btn({ kind: 'text', act: 'hh-dis', icon: 'mdi:eye-off-outline', text: T('prob_dismiss'), title: T('hh_dis_t'), data: { k: key }, label: T('prob_dismiss_a', { what: name }) })];
+    },
+    // ... those dismissed of a section, under a fold at its end. line(x, i, true): the row, with Bring back
+    _hhDisFold(...of) {
+      const rows = of.map(([list, line]) => foundDismissed(this._hh.res, list).map((x, i) => line(x, 'd' + i, true))).flat();
+      return rows.length ? fold({ key: 'dis-' + of[0][0], title: esc(P('prob_dismissed_n', rows.length)), body: rows.join('') }) : '';
+    },
+    async _hhDismiss(key, back) {
+      const sig = this._hh && this._hh.dis && this._hh.dis.get(key);
+      if (sig == null) return;
+      const say = async (off) => {
+        try { await this._sync.asidePut(key, off ? null : { level: 'meant', sig }); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return false; }
+        this._asideHeard();
+        return true;
+      };
+      if (await say(back)) this._toast(back ? T('hh_undis_done') : T('hh_dis_done'), [{ text: T('undo'), fn: () => { this._ha.quiet(say(!back), 'it says so if it can\'t', null); } }]);
     },
     _hhHead(text, n) { return `${text} <span class="hhn">${n}</span>`; },
     _hhNone(text) { return `<p class="muted hhnone">${text}</p>`; },
@@ -296,8 +348,9 @@ export const healthPart = {
       return !!(last && last.ha && ver && last.ha !== ver && this._data.functions.some((l) => this._checksOf(l).length));
     },
     // ---- conflicts
-    // those said to be meant, apart (0.39.0): they count nowhere
+    // those said to be meant, apart (0.39.0), and (0.39.0b8) every other row that was dismissed: they count nowhere
     _hhMeant(res) {
+      setFound(res, this._sync.aside);
       const all = res.conflicts.concat(res.meant || []), by = (x, y) => (x.entity < y.entity ? -1 : x.entity > y.entity ? 1 : 0);
       res.meant = all.filter((c) => this._cflMeant(c)).sort(by);
       res.conflicts = all.filter((c) => !res.meant.includes(c)).sort(by);
@@ -340,9 +393,9 @@ export const healthPart = {
       return { list, n: ents.length, to, missed: unread.size, capped: every.length - ents.length };
     },
     _hhLogicSec() {
-      const attr = this._hh.res.attr, list = (this._hh.res.logicIssues || []).concat(attr ? attr.list : []), nm = (k) => esc(this._nameOf(k));
+      const attr = this._hh.res.attr, list = (this._hh.res.logicIssues || []).concat(attr ? attr.list : []), nm = (k) => esc(this._nameOf(k)), of = (x) => (x.kind === 'unknown_attr' ? 'attr' : 'logicIssues');
       const where = { trigger: T('hh_at_trigger'), condition: T('hh_at_condition'), action: T('hh_at_action') };
-      const body = `<p class="vnote">${T('hh_logic_note')}</p>` + (list.length ? list.map((x, i) => {
+      const line = (x, i, was) => {
         let title;
         if (x.kind === 'never_state') title = x.near ? T('hh_never_near', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value), near: esc(x.near) })
           : x.opts ? T('hh_never_opts', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value) }) : T('hh_never', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value) });
@@ -354,9 +407,10 @@ export const healthPart = {
         else title = T('hh_trigger_id', { name: nm(x.id), tid: esc(x.tid) });
         return row({ key: 'lg-' + i + '-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'never_state' ? 'mdi:help-rhombus-outline' : x.kind === 'unknown_attr' ? 'mdi:tag-off-outline' : x.kind === 'wrong_kind' ? 'mdi:swap-horizontal' : 'mdi:identifier'}"></ha-icon>`,
           title, sub: esc(`${where[x.at] || ''} · ${this._hhWhere(x.id)}`) + (x.kind === 'unknown_attr' ? ' · ' + esc(x.has.length ? T('hh_attr_has', { list: x.has.slice(0, 8).join(', ') + (x.has.length > 8 ? T('and_more', { n: x.has.length - 8 }) : '') }) : T('hh_attr_has_none')) : ''),
-          actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } })] });
-      }).join('') : attr ? this._hhNone(T('hh_logic_none')) : '') + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`)
-        + (attr && (attr.missed || attr.capped) ? `<p class="hhbad" role="status">${esc([attr.missed ? P('hh_attr_missed', attr.missed) : '', attr.capped ? P('hh_attr_capped', attr.capped) : ''].filter(Boolean).join(' '))}</p>` : '');
+          actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } }), ...this._hhDisBtn(of(x), x, title, was)] });
+      };
+      const body = `<p class="vnote">${T('hh_logic_note')}</p>` + (list.length ? list.map((x, i) => line(x, i)).join('') : attr ? this._hhNone(T('hh_logic_none')) : '') + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`)
+        + (attr && (attr.missed || attr.capped) ? `<p class="hhbad" role="status">${esc([attr.missed ? P('hh_attr_missed', attr.missed) : '', attr.capped ? P('hh_attr_capped', attr.capped) : ''].filter(Boolean).join(' '))}</p>` : '') + this._hhDisFold(['logicIssues', line], ['attr', line]);
       return section({ key: 'logic', title: this._hhHead(T('hh_logic_title'), list.length), body });
     },
     // ---- (0.34.0) every template's traps (Template Studio's own), each read by Home Assistant's Jinja
@@ -559,20 +613,23 @@ export const healthPart = {
       } else if (this._dw.state && this._dw.state.mode === 'problems' && !this._page) this._hhTruePrime();
     },
     // the Templates count Home shows follows a dismissal
-    _hhSumTrue() { if (this._hhSum && this._hhSum.full && this._hh && this._hh.res) { this._hhSum.n = healthCounts(this._hh.res); } },
+    _hhSumTrue() { if (this._hhSum && this._hh && this._hh.res) { this._hhSum.n = healthCounts(this._hh.res); } },
     _hhTplSec() {
       const t = this._hh.res.tpl;
       if (!t) return section({ key: 'tpl', title: T('hh_tpl_title'), body: `<p class="muted" role="status">${T('hh_tpl_reading')}</p>` + this._hhTrueSec() });
       const nm = (k) => esc(this._nameOf(k));
-      this._hh.tplRows = t.list;
+      const dis = foundDismissed(this._hh.res, 'tpl');
+      this._hh.tplRows = t.list.concat(dis);
       const short = [t.missed ? P('hh_tpl_missed', t.missed) : '', t.capped ? P('hh_tpl_capped', t.capped) : ''].filter(Boolean).join(' ');
-      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + (short ? `<p class="hhbad" role="status">${esc(short)}</p>` : '') + (t.list.length ? t.list.map((x, i) => row({
+      const line = (x, i, was) => row({
         key: 'tpl-' + i + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.traps.some((y) => y.sev === 'error') ? 'mdi:alert-circle' : 'mdi:code-braces'}"></ha-icon>`,
         title: T('hh_tpl_row', { name: nm(x.id), place: esc(tplPlace(x.path)) }),
         sub: x.traps.map((y) => esc(unhtml(y.text))).join(' · '),
-        actions: [btn({ kind: 'text', act: 'hh-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { i } })],
+        actions: [btn({ kind: 'text', act: 'hh-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { i: this._hh.tplRows.indexOf(x) } }), ...this._hhDisBtn('tpl', x, T('hh_tpl_row', { name: nm(x.id), place: esc(tplPlace(x.path)) }), was)],
         more: this._hhMoreBtn('tpl-' + i, [{ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(x.id) }), data: { key: x.id } }], T('hh_tpl_title')),
-      })).join('') : this._hhNone(T('hh_tpl_none')));
+      });
+      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + (short ? `<p class="hhbad" role="status">${esc(short)}</p>` : '') + (t.list.length ? t.list.map((x, i) => line(x, i)).join('') : this._hhNone(T('hh_tpl_none')))
+        + this._hhDisFold(['tpl', line]);
       // (0.37.0) and, under them, the templates that haven't been true in a while
       return section({ key: 'tpl', title: this._hhHead(T('hh_tpl_title'), t.list.length), body: body + this._hhTrueSec() });
     },
@@ -586,7 +643,7 @@ export const healthPart = {
     // ---- (0.34.0) what reads something that's gone
     _hhGoneSec() {
       const list = this._hh.res.gone || [];
-      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + (list.length ? list.map((x, i) => {
+      const line = (x, i, was) => {
         const ids = x.gone.slice(0, 6).join(', ') + (x.gone.length > 6 ? T('and_more', { n: x.gone.length - 6 }) : '');
         const who = x.kind === 'dashboard' ? esc(x.title) : esc(this._nameOf(x.who));
         const title = x.kind === 'dashboard' ? P('hh_gone_dash', x.gone.length, { name: who }) : x.kind === 'scene' ? P('hh_gone_scene', x.gone.length, { name: who })
@@ -594,8 +651,9 @@ export const healthPart = {
         const act = x.kind === 'dashboard' ? btn({ kind: 'text', act: 'hh-dash', icon: 'mdi:view-dashboard-outline', text: T('hh_gone_open_dash'), data: { path: x.path } })
           : x.kind === 'scene' ? btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.who } })
             : btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: x.who } });
-        return row({ key: 'gone-' + i + '-' + x.who, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-off"></ha-icon>', title, sub: esc(ids) + (x.kind === 'dashboard' ? '' : ' · ' + esc(this._hhWhere(x.who))), actions: [act] });
-      }).join('') : this._hhNone(T('hh_gone_none')));
+        return row({ key: 'gone-' + i + '-' + x.who, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-off"></ha-icon>', title, sub: esc(ids) + (x.kind === 'dashboard' ? '' : ' · ' + esc(this._hhWhere(x.who))), actions: [act, ...this._hhDisBtn('gone', x, title, was)] });
+      };
+      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + (list.length ? list.map((x, i) => line(x, i)).join('') : this._hhNone(T('hh_gone_none'))) + this._hhDisFold(['gone', line]);
       return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), list.length), body });
     },
     // ---- helpers nothing uses
@@ -604,37 +662,40 @@ export const healthPart = {
       const what = [P('hh_looked_logic', looked.read), looked.helpers ? T('hh_looked_helpers') : '', T('hh_looked_groups'), looked.nodered ? T('hh_looked_nr') : '', looked.dashboards ? P('hh_looked_dash', looked.dashboards) : T('hh_looked_dash_none')].filter(Boolean).join(', ');
       // (0.36.4, B08) what couldn't be read: no helper is called unused then
       const missed = this._lookedMissed(looked);
-      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? `<h4 class="hhsub">${P('hh_orphan_n', orphans.length)}</h4>` + orphans.map((id) => row({
+      const line = (id, i, was) => row({
         key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),
-        actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : []),
-      })).join('') : this._hhNone(T('hh_orphan_none')));
+        actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : [], this._hhDisBtn('orphans', id, esc(this._nameOf(id)), was)),
+      });
+      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? `<h4 class="hhsub">${P('hh_orphan_n', orphans.length)}</h4>` + orphans.map((id, i) => line(id, i)).join('') : this._hhNone(T('hh_orphan_none')));
       // (0.34.0) blueprints nothing uses
       const bp = this._hh.res.blueprints || [];
-      const bpBody = bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b) => row({
+      const bpLine = (b, i, was) => row({
         key: 'bp-' + b.dom + '-' + b.path, cls: 'hhrow', lead: '<ha-icon icon="mdi:file-document-outline"></ha-icon>', title: `<b>${esc(b.name)}</b> <small>${esc(b.path)}</small>`,
         sub: esc(b.dom === 'script' ? T('hh_bp_script') : T('hh_bp_auto')),
-        actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') })],
-      })).join('') : '';
-      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length), body: body + bpBody });
+        actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') }), ...this._hhDisBtn('blueprints', b, esc(b.name), was)],
+      });
+      const bpBody = bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b, i) => bpLine(b, i)).join('') : '';
+      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length), body: body + bpBody + this._hhDisFold(['orphans', line], ['blueprints', bpLine]) });
     },
     // ---- configuration
     _hhConfigSec() {
       const { config, broken } = this._hh.res;
       const nm = (k) => esc(this._nameOf(k));
-      const rows = config.map((x) => {
+      const line = (x, i, was) => {
         const text = x.kind === 'not_loaded' ? T('hh_cfg_not_loaded', { name: nm(x.id) }) : x.kind === 'no_id' ? T('hh_cfg_no_id', { name: nm(x.id) })
           : T('hh_cfg_same_name', { n: x.ids.length, name: nm(x.id) });
         const sub = x.kind === 'same_name' ? esc(x.ids.join(', ')) : esc(`${x.id} · ${this._hhWhere(x.id)}`);
         const acts = x.kind === 'same_name' ? [] : [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } })];
-        return row({ key: 'cfg-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'not_loaded' ? 'mdi:alert-circle' : 'mdi:file-cog-outline'}"></ha-icon>`, title: text, sub, actions: acts });
-      }).concat(broken.map((p) => row({
+        return row({ key: 'cfg-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'not_loaded' ? 'mdi:alert-circle' : 'mdi:file-cog-outline'}"></ha-icon>`, title: text, sub, actions: acts.concat(this._hhDisBtn('config', x, text, was)) });
+      };
+      const brk = (p, i, was) => row({
         key: 'brk-' + p.kind + '-' + p.ref, cls: 'hhrow', lead: '<ha-icon icon="mdi:alert-circle"></ha-icon>', title: this._probText(p),
         sub: esc(T('hh_in_logic', { names: p.by.map((b) => this._nameOf(b)).join(', ') })),
-        actions: p.by.slice(0, 1).map((k) => btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })),
+        actions: p.by.slice(0, 1).map((k) => btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })).concat(this._hhDisBtn('broken', p, this._probText(p), was)),
         more: this._hhMoreBtn('brk-' + p.kind + '-' + p.ref, p.by.slice(1).map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })), unhtml(this._probText(p))),
-      })));
-      const n = config.length + broken.length;
-      return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + (n ? rows.join('') : this._hhNone(T('hh_cfg_none'))) });
+      });
+      const n = config.length + broken.length, rows = config.map((x, i) => line(x, i)).concat(broken.map((p, i) => brk(p, i)));
+      return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + (n ? rows.join('') : this._hhNone(T('hh_cfg_none'))) + this._hhDisFold(['config', line], ['broken', brk]) });
     },
     // ---- runs
     // (0.39.0) what the whole home's automations did in the past two weeks (the integration's days: days.py), and the
@@ -649,15 +710,16 @@ export const healthPart = {
     _hhRunsSec() {
       const list = this._hh.res.runs, nm = (k) => esc(this._nameOf(k));
       const early = this._earlyHtml(), nE = this._earlyList().length;
-      const body = `<p class="vnote">${T('hh_runs_note')}</p>${this._hhActHtml()}${early}` + (list.length ? list.map((x) => {
+      const line = (x, i, was) => {
         const text = x.kind === 'error' ? T('hh_runs_error', { name: nm(x.id), msg: esc(x.msg || T('hh_runs_no_msg')) })
           : x.kind === 'skipped' ? T('hh_runs_skipped', { name: nm(x.id), n: x.n, of: x.of }) : T('hh_runs_busy', { name: nm(x.id), n: x.n, secs: x.secs });
         return row({
           key: 'run-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'error' ? 'mdi:alert-circle' : x.kind === 'busy' ? 'mdi:speedometer' : 'mdi:skip-next-circle-outline'}"></ha-icon>`,
           title: (x.kind === 'error' && this._earlyFailed(x.id) ? text.replace(/([^.!?])$/, '$1.') : text) + (x.kind === 'error' && this._earlyFailed(x.id) ? ` <span class="warn">${this._earlyFailed(x.id)}</span>` : ''), sub: esc(this._hhWhere(x.id)),
-          actions: [btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: x.id } })],
+          actions: [btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: x.id } }), ...this._hhDisBtn('runs', x, text, was)],
         });
-      }).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : nE ? '' : this._hhNone(T('hh_runs_none')));
+      };
+      const body = `<p class="vnote">${T('hh_runs_note')}</p>${this._hhActHtml()}${early}` + (list.length ? list.map((x, i) => line(x, i)).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : nE ? '' : this._hhNone(T('hh_runs_none'))) + this._hhDisFold(['runs', line]);
       return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length + nE), body });
     },
     // ---- actions: Home Assistant's own pages, or the function (the page gives way first)

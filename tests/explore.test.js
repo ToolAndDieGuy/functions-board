@@ -130,6 +130,11 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   check('suggest: each is shown by at least two scenarios and broken by none', sug.every((s) => s.n >= 2 && s.of === ex.runs.length) && sug.length <= 8, sug);
   const once = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
   check('suggest: one scenario alone doesn\'t make a rule; two that show it do', L.suggestRules([once(0)], home, []).length === 0 && L.suggestRules([once(0), once(500000)], home, []).some((x) => x.x.k === 'within' && x.x.id === LAMP && x.n === 2), L.suggestRules([once(0)], home, []));
+  // (0.39.0b8) two things answer motion: a light coming on, seen twice, and a fan's mode, seen every time: the state comes first
+  const fan = 'fan.f', lit = (t0, on) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1400, key: fan, from: 'on', to: 'on', attrs: { preset_mode: 'high' }, you: false, set: true }]
+    .concat(on ? [{ id: 3, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] : []) });
+  const both = L.suggestRules([lit(0, true), lit(500000, true), lit(1000000), lit(1500000)], Object.assign({}, home, { [LAMP]: S('on'), [fan]: S('on', { preset_mode: 'low' }) }), []).filter((y) => y.x.k === 'within');
+  check('0.39.0b8 suggest: rules about states come before those about an attribute, however often each was seen', both.length === 2 && both[0].x.id === LAMP && !both[0].x.attr && both[1].x.attr === 'preset_mode' && both[1].n > both[0].n, both.map((y) => [y.x.id, y.x.attr, y.n]));
   check('suggest: a rule the function has already is not offered again', !L.suggestRules(ex.runs, withOn(items), [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 30 }]).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
   check('suggest: nothing is offered that a scenario breaks', !L.suggestRules(ex.runs.concat([{ t0: 0, end: 100000, log: [{ id: 1, t: 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] }]), withOn(items), []).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
 

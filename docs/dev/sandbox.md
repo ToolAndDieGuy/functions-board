@@ -93,7 +93,10 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   had nothing (`rests()`), `each` every time In time was asked; `runCheck` is no pass when every expectation is idle
   (`idle`, `chk_idle`), and Compare has an outcome of its own for it (`'idle'`, last in `CMP_ORDER`). How many times counts the
   runs still going at the end too (`sbxGoing(eng)`, handed to `runRule` by every caller) and says `going` and `errors`.
-  Whoever reads a result reads `idle` before calling it held: `_ruleRests`, `_ruleCover` (`ui/rules.js`). What a rule means is written once, at the top of that file; `tests/compare.test.js` holds it to Home Assistant's own
+  Whoever reads a result reads `idle` before calling it held: `_ruleRests`, `_ruleCover` (`ui/rules.js`). **A rule with no row
+  in a stored result wasn't tried** (0.39.0b8): `_ruleCover` hands on how many checks tried it (`tried`), and `_ruleCoverSays` has
+  its own words for none. `_rulesChanged(label, rules)` (`ui/problems.js`) is the one way the rules change: it lets go of the
+  results and runs the checks again, whoever changed them (the editor, Explore). What a rule means is written once, at the top of that file; `tests/compare.test.js` holds it to Home Assistant's own
   record of the same homes. **A new rule** is a new kind in `RULE_KINDS` and `KINDS` there, and in `ui/rules.js` (part `rules`, which
   keeps nothing) its sentence (`_ruleText`), how it is broken (`_ruleBroke`) and its line in the editor (`_ruleHtml`); everything
   else asks `isRule` and `ruleEnts`. A kind a board doesn't know survives an
@@ -112,7 +115,8 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   config names it), several things in a row for each piece not reached, done to what it reads, then each goal with what it is
   about, then anything at all. `reachHarvest` takes every scenario in for every target and goal (`reachLook`: who started,
   who got past its conditions, what was left changed), keeping for each the scenario that costs least (fewest things done, then
-  fewest steps, then least waiting). `reachResult` is what the screen shows. **A new thing for Explore to find is a goal**,
+  fewest steps, then least waiting). `reachResult` is what the screen shows. The pane has one button to start (Explore) and one to go on (Keep looking:
+  `_sbxExWays`, a menu with more, a shake and starting over; 0.39.0b8). **A new thing for Explore to find is a goal**,
   not a new round. Engines are not kept: a scenario is its steps, and Show plays them.
 - **What the sandbox can do to a function** is `inputs()` (`engine_you.js`), for Set and for every search. 0.39.0 widened it:
   either side of a number a template compares with (`sbxTplNums`), a state a template asks for (`sbxTplStates`), the other
@@ -124,7 +128,7 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   doing) and plays a few again without each variable to say which made no difference (`inert`).
 - **What Explore offers to keep** (`lib/sandbox/suggest.js`): `outcomeExpect` (a scenario as a check's expectations) and
   `suggestRules` (within, at most, never together: read from the changes of state of the scenarios kept, offered when two
-  show one and none breaks it). A piece with no way found is set aside in the home's store as `nostart|<entity>`
+  show one and none breaks it; rules about states come before those about an attribute). A piece with no way found is set aside in the home's store as `nostart|<entity>`
   (`setaside.py`), by a mark of its triggers and conditions.
 - **What isn't a state, in history** (0.39.0, `lib/sandbox/past.js`, `pastevents.py`): Home Assistant's history commands give
   states only. `functions_board/past_events` reads the recorder's events of the kinds a function listens for (`sbxHears`), with

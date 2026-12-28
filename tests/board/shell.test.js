@@ -1239,7 +1239,7 @@ test('0.38.0rc25 Five things said better: Paused by the name, Make active first,
   // Home health: the part that lists helpers and blueprints says neither alone
   await el(page, (b) => b._showPage({ page: 'health', parts: ['unused'] }));
   await until(() => el(page, (b) => (b._$.page.querySelector('.fbsec[data-key="orph"]') ? 1 : null)), 20000);
-  const hh = await el(page, (b) => { const n = b._hh.res.orphans.length, m = b._hh.res.blueprints.length; b._hh.res.looked.complete = true; if (!n) b._hh.res.orphans = ['input_boolean.a_forgotten']; if (!m) b._hh.res.blueprints = [{ dom: 'script', path: 'x/y.yaml', name: 'Y' }]; b._hhDraw(); const s = b._$.page.querySelector('.fbsec[data-key="orph"]'); return { name: s.getAttribute('aria-label'), subs: [...s.querySelectorAll('.hhsub')].map((x) => x.textContent) }; });
+  const hh = await el(page, (b) => { const n = b._hh.res.orphans.length, m = b._hh.res.blueprints.length; b._hh.res.looked.complete = true; if (!n) b._hh.res.orphans = ['input_boolean.a_forgotten']; if (!m) b._hh.res.blueprints = [{ dom: 'script', path: 'x/y.yaml', name: 'Y' }]; b._hhDraw(); const s = b._$.page.querySelector('.fbsec[data-key="orph"]'); return { name: s.getAttribute('aria-label') || s.querySelector('h4').firstChild.textContent.trim(), subs: [...s.querySelectorAll('.hhsub')].map((x) => x.textContent) }; });
   check('0.38.0rc25 Home health: Nothing uses, with helpers and blueprints each under their own heading and count', hh.name === 'Nothing uses' && hh.subs.length === 2 && /^\d+ helpers? nothing uses$/.test(hh.subs[0]) && /^\d+ blueprints? nothing uses$/.test(hh.subs[1]), hh);
   check('0.38.0rc25 five things: no errors', page.logs.length === 0, page.logs);
   await ctx.close();

@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): the sandbox's tabs: the timeline, the states, Explore, coverage.
-import { attrOnly, attrsText, btn, condText, errText, esc, fmtDur, fmtDurLong, P, runCheck, Sandbox, sbxCoverage, sbxDoStep, shorten, T, toList, tzParts, unhtml, tlFromSandbox } from '../../lib/index.js';
+import { attrOnly, attrsText, btn, condText, errText, esc, fmtDur, fmtDurLong, P, runCheck, Sandbox, sbxCoverage, sbxDoStep, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
 
 export const sandboxPartPanes = {
     // (0.39.0b3) attributes of an entity as Home Assistant words them ("Fan mode → On"), and a recorded change in words after
@@ -108,7 +108,7 @@ export const sandboxPartPanes = {
     // one row of the timeline (0.37.0: a row of the board's one timeline, its kind and tone from lib/timeline.js; the
     // sandbox's own kind stays on it as a class where it says more: a press, a trigger, an MQTT message, a pause)
     _sbxRow(e, eng, g, fl, fnum, icon) {
-      const t = this._sbxText(e), p = tzParts(e.t, eng.tz), tm = `${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}:${String(p.s).padStart(2, '0')}`;
+      const t = this._sbxText(e), tm = timeText(e.t, { tz: eng.tz });
       const ic = e.kind === 'cond' ? (e.ok ? 'mdi:check-circle-outline' : 'mdi:close-circle-outline') : e.msg ? 'mdi:message-text-outline' : icon[e.kind] || 'mdi:circle-small';
       const partly = e.partly && e.partly.length ? `<span class="sbpart">${T('sbx_partly', { what: e.partly.map((x) => ({ states: T('sbx_reads_states'), closest: T('sbx_reads_places'), distance: T('sbx_reads_places'), state_translated: T('sbx_reads_translated') })[x] || T('sbx_reads_other')).join(', ') })}</span>` : '';
       const fn = fnum.get(e.id), inf = fl && e.id >= fl.act.a && e.id <= fl.act.b, row = tlFromSandbox(e), own = row.kind === e.kind ? '' : 'k-' + e.kind;

@@ -75,7 +75,7 @@ integration ([Removing the integration](what-it-changes.md#removing-the-integrat
 
 Open **Functions** from the sidebar. The page opens on a short welcome with two buttons.
 
-**Import from my setup** reads every automation and script you have and finds the systems already in it:
+**Sort into functions** reads every automation and script you have and finds the systems already in it:
 automations, scripts and helpers that trigger, change or call each other, start from the same device, or are named as
 one system, along with the categories and labels you already use (and your Node-RED flows, if you switch those on).
 It lists each group it found with its pieces.

@@ -1,4 +1,4 @@
-style {188791 chars, #b27efa71}
+style {189907 chars, #3c39e19f}
 div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -366,7 +366,7 @@ Related, not in this function. Select it to add it."
               span | 2
             button data-act="ol-jump" data-v="g-logic" | Logic
               span | 4
-            button data-act="ol-jump" data-v="g-mid" | In the middle
+            button data-act="ol-jump" data-v="g-mid" | In and out
               span | 2
             button data-act="ol-jump" data-v="g-out" | Outputs
               span | 1
@@ -440,9 +440,9 @@ Related, not in this function. Select it to add it."
                     span.oltags
                       span.oltag | Automation
                     span.olwire | Triggered by Garage Door. Changes Garage open timer.
-            section.olsec aria-label="In the middle" data-key="g-mid"
+            section.olsec aria-label="In and out" data-key="g-mid"
               h3.olh tabindex="-1"
-                span | In the middle
+                span | In and out
                 span.fbn | 2
                 small | What it changes and also reads
               ul.ollist
@@ -503,12 +503,12 @@ Related, not in this function. Select it to add it."
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
             ol
               li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
+                b | Sort into functions
               li | Or start a and build it with Home Assistant's own editors.
                 b | new function
               li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
@@ -557,7 +557,7 @@ Related, not in this function. Select it to add it."
               ha-icon aria-hidden="true" icon="mdi:view-grid-outline"
               span | All
               strong | 3
-            button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem or something worth a look on their board, or a saved check that fails or can't be told"
+            button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem, an automation whose last run failed, a saved check that fails or can't say, or something worth a look"
               ha-icon aria-hidden="true" icon="mdi:alert-circle-outline"
               span | With problems
               strong | 0
@@ -565,16 +565,11 @@ Related, not in this function. Select it to add it."
               ha-icon aria-hidden="true" icon="mdi:pause-circle-outline"
               span | Paused
               strong | 0
-            button.hmet aria-pressed="false" data-act="home-flt" data-v="nochecks"
-              ha-icon aria-hidden="true" icon="mdi:flask-empty-outline"
-              span | No saved checks
-              strong | 3
           section.hlook aria-labelledby="fbhomelook"
             div.hlt
               h2 | Worth a look
-              div.hlks
-                button.fbtag.fbtag-amber.hlk data-act="home-look" data-v="cfg" | 1 in configuration
-              span.hlnote.muted | As of <dur>. Template traps and attributes are counted once Home health has been opened.
+              span.muted | Home health found nothing worth a look.
+              span.hlnote.muted | As of <dur>.
             div.hla
               button.fbb.fbb-primary data-act="hh-open" type="button"
                 ha-icon icon="mdi:heart-pulse"
@@ -584,130 +579,43 @@ Related, not in this function. Select it to add it."
               h2 | Functions
               span.hfn.muted role="status" | 3 functions
               div.fbseg.hvsw aria-label="Show the functions as" role="radiogroup"
-                button.on aria-checked="true" data-act="home-view" data-v="cards" role="radio" title="A card for each function" type="button"
+                button aria-checked="false" data-act="home-view" data-v="cards" role="radio" title="A card for each function" type="button"
                   ha-icon aria-hidden="true" icon="mdi:view-grid-outline"
                   span | Cards
-                button aria-checked="false" data-act="home-view" data-v="rows" role="radio" title="One function to a line: more of them in sight" type="button"
+                button.on aria-checked="true" data-act="home-view" data-v="rows" role="radio" title="One function to a line: more of them in sight" type="button"
                   ha-icon aria-hidden="true" icon="mdi:view-list-outline"
                   span | Rows
               button.fbb.fbb-secondary aria-haspopup="menu" data-act="home-by" title="Sort functions by" type="button"
                 ha-icon icon="mdi:sort"
                 span | Sort: A to Z
-            div.hcards data-key="c|"
+            div.hcards.hrows data-key="c|"
               div.hcardw data-key="w|furnace_filter"
                 button.hcard data-fn="furnace_filter"
                   span.hch
                     ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
                     span.hcn | Furnace filter
                   span.hcw | 2 automations · 1 script · 2 helpers
-                  span.hstat
-                    span.actsp.wide
-                    span.hstw aria-hidden="true"
-                      span | Runs a day
-                      span | Counted from the next run
-                    span.hfigs aria-hidden="true"
-                      span.hfig data-k="runs" title="How often its automations ran"
-                        b | –
-                        span | Runs
-                      span.hfig data-k="failed" title="Runs that ended in an error"
-                        b | –
-                        span | Failed
-                      span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
-                        b | –
-                        span | Stopped
-                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
-                        b | –
-                        span | Checks
-                    span.srt | No checks yet
                   span.hcf
                     span | No runs yet
                     span
-                div.hlinks aria-label="Furnace filter" role="group"
-                  button aria-label="Edit: Furnace filter" data-act="home-go" data-label="furnace_filter" data-v="edit" title="Edit: Furnace filter"
-                    ha-icon aria-hidden="true" icon="mdi:tune-variant"
-                    span | Edit
-                  button aria-label="Checks: Furnace filter" data-act="home-go" data-label="furnace_filter" data-v="checks" title="Checks: Furnace filter"
-                    ha-icon aria-hidden="true" icon="mdi:flask-outline"
-                    span | Checks
-                  button aria-label="History: Furnace filter" data-act="home-go" data-label="furnace_filter" data-v="history" title="History: Furnace filter"
-                    ha-icon aria-hidden="true" icon="mdi:timeline-clock-outline"
-                    span | History
               div.hcardw data-key="w|garage"
                 button.hcard data-fn="garage"
                   span.hch
                     ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
                     span.hcn | Garage
                   span.hcw | 3 automations · 1 script · 2 helpers
-                  span.hstat
-                    span.actsp.wide
-                    span.hstw aria-hidden="true"
-                      span | Runs a day
-                      span | Counted from the next run
-                    span.hfigs aria-hidden="true"
-                      span.hfig data-k="runs" title="How often its automations ran"
-                        b | –
-                        span | Runs
-                      span.hfig data-k="failed" title="Runs that ended in an error"
-                        b | –
-                        span | Failed
-                      span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
-                        b | –
-                        span | Stopped
-                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
-                        b | –
-                        span | Checks
-                    span.srt | No checks yet
                   span.hcf
                     span | No runs yet
                     span
-                div.hlinks aria-label="Garage" role="group"
-                  button aria-label="Edit: Garage" data-act="home-go" data-label="garage" data-v="edit" title="Edit: Garage"
-                    ha-icon aria-hidden="true" icon="mdi:tune-variant"
-                    span | Edit
-                  button aria-label="Checks: Garage" data-act="home-go" data-label="garage" data-v="checks" title="Checks: Garage"
-                    ha-icon aria-hidden="true" icon="mdi:flask-outline"
-                    span | Checks
-                  button aria-label="History: Garage" data-act="home-go" data-label="garage" data-v="history" title="History: Garage"
-                    ha-icon aria-hidden="true" icon="mdi:timeline-clock-outline"
-                    span | History
               div.hcardw data-key="w|morning"
                 button.hcard data-fn="morning"
                   span.hch
                     ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
                     span.hcn | Morning
                   span.hcw | 2 automations · 1 script · 2 helpers
-                  span.hstat
-                    span.actsp.wide
-                    span.hstw aria-hidden="true"
-                      span | Runs a day
-                      span | Counted from the next run
-                    span.hfigs aria-hidden="true"
-                      span.hfig data-k="runs" title="How often its automations ran"
-                        b | –
-                        span | Runs
-                      span.hfig data-k="failed" title="Runs that ended in an error"
-                        b | –
-                        span | Failed
-                      span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
-                        b | –
-                        span | Stopped
-                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
-                        b | –
-                        span | Checks
-                    span.srt | No checks yet
                   span.hcf
                     span | No runs yet
                     span
-                div.hlinks aria-label="Morning" role="group"
-                  button aria-label="Edit: Morning" data-act="home-go" data-label="morning" data-v="edit" title="Edit: Morning"
-                    ha-icon aria-hidden="true" icon="mdi:tune-variant"
-                    span | Edit
-                  button aria-label="Checks: Morning" data-act="home-go" data-label="morning" data-v="checks" title="Checks: Morning"
-                    ha-icon aria-hidden="true" icon="mdi:flask-outline"
-                    span | Checks
-                  button aria-label="History: Morning" data-act="home-go" data-label="morning" data-v="history" title="History: Morning"
-                    ha-icon aria-hidden="true" icon="mdi:timeline-clock-outline"
-                    span | History
           section.hloose.hsec aria-labelledby="fbhomeloose"
             div.hsh
               h2 | Not in any function yet

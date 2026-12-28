@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): what the person can do: each row of the controls, its choices, and doing it.
-import { errText, esc, EXACT_RE, fmtDurLong, localAt, nextLocal, P, parseHMS, parseLoose, scalar, SBX_OTHER, SBX_PRESS, sbxDoStep, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressKey, sbxTopic, sbxZwCoerce, shorten, T, toList, tzParts, WD, ATTR_SKIP } from '../../lib/index.js';
+import { errText, esc, EXACT_RE, fmtDurLong, localAt, nextLocal, P, parseHMS, parseLoose, scalar, SBX_OTHER, SBX_PRESS, sbxDoStep, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressKey, sbxTopic, sbxZwCoerce, shorten, T, toList, tzParts, ATTR_SKIP, timeText, dayText } from '../../lib/index.js';
 
 export const sandboxPartControls = {
     // the drawer's controls (0.11.1: everything a dropdown, with Other… to type anything else). Set: every entity or
@@ -241,11 +241,9 @@ export const sandboxPartControls = {
     // a time on the sandbox clock: Fri 20 Nov, 22:00:53 (the day only when it isn't today)
     _sbxWhen(ms, full) {
       const eng = this._sbx && this._sbx.eng, tz = eng ? eng.tz : undefined, p = tzParts(ms, tz), q = eng ? tzParts(eng.now, tz) : p;
-      const hms = `${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}:${String(p.s).padStart(2, '0')}`;
+      const hms = timeText(ms, { tz });
       if (!full && p.y === q.y && p.mo === q.mo && p.d === q.d) return hms;
-      let day = `${WD[p.wd]} ${p.d}/${p.mo}`;
-      try { day = new Intl.DateTimeFormat(this._hass.language || undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz || undefined }).format(new Date(ms)); } catch (e) { /* the plain one */ }
-      return `${day}, ${hms}`;
+      return `${dayText(ms, { tz, weekday: true })}, ${hms}`;
     },
     // a time typed under Jump to: 21:30 (the next one), 2026-11-21 07:00, or +90 min / +2 h / +1 d
     _sbxParseWhen(txt) {

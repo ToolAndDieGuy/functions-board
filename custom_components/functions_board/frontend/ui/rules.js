@@ -1,4 +1,4 @@
-import { attrName, attrsOffered, attrValText, attrValues, CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
+import { attrName, attrsOffered, attrValText, attrValues, CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, looked, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
 
 // how long, as a number and its unit: the largest one it is whole in (0: seconds)
 const UNITS = [3600, 60, 1];
@@ -76,14 +76,18 @@ export const rulesPart = {
       const bits = [r.going ? P('rr_going', r.going) : '', r.errors ? P('rr_errors', r.errors) : ''].filter(Boolean);
       return bits.length ? (inline ? '; ' + bits.join('; ').toLowerCase().replace(/\./g, '') : ' ' + bits.join(' ')) : '';
     },
-    // a function's rule over all its saved checks: in how many it came up. res: each check's result; null until every one has run
+    // a function's rule over all its saved checks: { of: how many there are, tried: how many have a result with this rule in
+    // it, came: in how many it came up, says: which of the four it is (lib/looked.js) }; null with no checks.
+    // (0.39.0b8) a rule made since a check last ran has no row in its result: not tried, never "didn't come up"
     _ruleCover(label, x) {
       const list = this._checksOf(label), res = this._checkResOf(label), k = canon(x);
-      if (!list.length || !list.every((c) => res.has(c.id))) return null;
-      let came = 0;
-      list.forEach((c) => { const r = res.get(c.id), i = (r.exp || c.expect).findIndex((y) => canon(y) === k), rr = i >= 0 && r.res ? r.res[i] : null; if (rr && !rr.idle) came++; });
-      return { came, of: list.length };
+      if (!list.length) return null;
+      const rows = list.map((c) => { const r = res.get(c.id), i = r && r.res ? (r.exp || c.expect).findIndex((y) => canon(y) === k) : -1; return i >= 0 ? r.res[i] : null; }).filter(Boolean);
+      const came = rows.filter((r) => !r.idle).length;
+      return { came, tried: rows.length, of: list.length, says: looked({ of: rows.length, found: came }) };
     },
+    // ... and in words
+    _ruleCoverSays(cv) { return cv.says === 'found' ? P('rr_cov', cv.came, { of: cv.of }) : cv.says === 'nothing' ? T('rr_cov_not') : P('rr_cov_none', cv.tried); },
 
     /* ---------- its line in the editor */
     // what a rule can be about: what the check starts from or sets (it knows those all through), then what else is on the
@@ -123,8 +127,13 @@ export const rulesPart = {
       // (the attribute each half was about stays with it)
       if (was && was.id === id && was.attr && ent(id)) x.attr = was.attr;
       if (was && x.other && was.other === x.other && was.otherAttr) x.otherAttr = was.otherAttr;
-      return x;
+      // (nothing picked yet stays so, whatever kind it is made)
+      return was && was.id === '' ? this._ruleBlank(x) : x;
     },
+    // (0.39.0b8) a rule not said yet: its sentence with nothing picked in it. Add a rule opened on one made up ("auto-close must
+    // not stay on for longer than 1 h") with Save beside it, and a rule nobody meant was a click away
+    _ruleBlank(x) { return Object.assign({}, x, { id: '' }, 'is' in x ? { is: '' } : {}, 'other' in x ? { other: '', otherIs: '' } : {}); },
+    _ruleUnsaid(x) { return isRule(x) && (x.id === '' || x.other === ''); },
     // fn: the function's own (how many times is a check's to say, so it isn't offered)
     // bad: what is wrong with a number typed into it (_ruleRead), drawn as it was typed with the reason under the sentence
     _ruleHtml(c, x, i, only, fn, bad) {
@@ -134,10 +143,10 @@ export const rulesPart = {
       const named = (k) => { const n = this._checkName(k); return count.get(n) > 1 ? `${n} (${k})` : n; };
       const pick = (f, label, opts) => `<select data-ckr="${i}" data-f="${f}" aria-label="${esc(label)}">${opts}</select>`;
       const ents = (f, on) => {
-        const list = (ks) => ks.map((k) => opt(k, named(k), k === on)).join(''), gone = mine.concat(rest).includes(on) ? '' : opt(on, this._checkName(on), true);
+        const list = (ks) => ks.map((k) => opt(k, named(k), k === on)).join(''), gone = on === '' ? `<option value="" selected disabled>${esc(T('chk_rule_pick'))}</option>` : mine.concat(rest).includes(on) ? '' : opt(on, this._checkName(on), true);
         return pick(f, f === 'id' ? T('chk_rule_what') : T('chk_rule_while'), !mine.length ? gone + list(rest) : `${gone}<optgroup label="${esc(T('chk_rule_in'))}">${list(mine)}</optgroup>${rest.length ? `<optgroup label="${esc(T('chk_rule_out'))}">${list(rest)}</optgroup>` : ''}`);
       };
-      const sts = (f, id, on) => pick(f, `${T('chk_e_state')}: ${this._checkName(id)}`, this._ruleStates(c, id, on).map((s) => opt(s, this._fmtState(id, s).toLowerCase(), s === on)).join(''));
+      const sts = (f, id, on) => (id === '' ? `<select data-ckr="${i}" data-f="${f}" aria-label="${esc(T('chk_e_state'))}" disabled><option value="">…</option></select>` : '') || pick(f, `${T('chk_e_state')}: ${this._checkName(id)}`, this._ruleStates(c, id, on).map((s) => opt(s, this._fmtState(id, s).toLowerCase(), s === on)).join(''));
       // (0.39.0b3) beside each thing: its state, or one of its attributes; then a value of that: picked where the entity says
       // which there are (its fan modes), typed where it doesn't (a brightness)
       const atts = (f, id, on) => { const l = ruleCounts(id) === 'state' ? this._ruleAttrs(c, id, on) : []; return l.length ? pick(f, `${T('chk_rule_attr')}: ${this._checkName(id)}`, opt('', T('chk_rule_state'), !on) + l.map((a) => opt(a, attrName(this._hass, this._hass.states[id], a).toLowerCase(), a === on)).join('')) : ''; };
@@ -147,7 +156,7 @@ export const rulesPart = {
         return v.fixed ? pick(f, label, v.vals.map((s) => opt(s, String(this._subjVal(id, attr, s)).toLowerCase(), s === on)).join('')) : `<input class="ckval" data-ckr="${i}" data-f="${f}" value="${esc(on == null ? '' : on)}" aria-label="${esc(label)}">`;
       };
       const num = (f, v, label) => `<input type="number" min="0" step="any" inputmode="decimal" data-ckr="${i}" data-f="${f}" value="${esc(bad && bad[f] ? bad[f].raw : v)}" aria-label="${esc(label)}"${bad && bad[f] ? ' aria-invalid="true"' : ''}>`;
-      const id = ents('id', x.id) + atts('attr', x.id, x.attr), is = x.is == null ? '' : vals('is', x.id, x.is, x.attr), other = x.other ? ents('other', x.other) + atts('otherAttr', x.other, x.otherAttr) : '', otherIs = x.other ? vals('otherIs', x.other, x.otherIs, x.otherAttr) : '', u = bad && bad.secs ? bad.secs.unit : unitOf(x.secs);
+      const id = ents('id', x.id) + atts('attr', x.id, x.attr), is = x.is == null ? '' : vals('is', x.id, x.is, x.attr), other = x.other != null ? ents('other', x.other) + atts('otherAttr', x.other, x.otherAttr) : '', otherIs = x.other != null ? vals('otherIs', x.other, x.otherIs, x.otherAttr) : '', u = bad && bad.secs ? bad.secs.unit : unitOf(x.secs);
       let n = '', how = '';
       if (x.secs != null) n = `<span class="ckdur">${num('secs', x.secs / u, x.k === 'within' ? T('chk_rule_in_n') : T('chk_rule_secs'))}${pick('unit', T('chk_rule_unit'), [[1, T('tune_u_s')], [60, T('tune_u_min')], [3600, T('tune_u_h')]].map(([k, l]) => opt(String(k), l, k === u)).join(''))}</span>`;
       if (x.k === 'times') { how = pick('how', T('chk_rule_how'), HOW.map(([k, l]) => opt(k, l(), k === x.how)).join('')); n = num('n', x.n, T('chk_rule_n')); }

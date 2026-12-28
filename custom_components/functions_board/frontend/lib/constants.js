@@ -1,4 +1,5 @@
 import { T, onLang } from './i18n.js';
+import { timeText, whenText } from './times.js';
 
 export const STORE = 'functions_board';
 // on a touch screen, how long a box is held before it moves: a phone's own long-press (0.13.0; it was a second, so the
@@ -146,18 +147,9 @@ export function ago(iso) {
   if (s < 86400) return T('h_ago', { round: Math.round(s / 3600) });
   return T('d_ago', { round: Math.round(s / 86400) });
 }
-export function clock(iso) {
-  const d = new Date(iso || '');
-  if (isNaN(d)) return '';
-  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-  return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + t;
-}
-
+export function clock(iso) { return whenText(new Date(iso || '').getTime()); }
 export const shorten = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-export function clockShort(t) {
-  const d = new Date(t);
-  return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-}
+export function clockShort(t) { return timeText(new Date(t).getTime()); }
 // a typed value: numbers, true/false and null as such, quoted strings unquoted
 
 export const getPath = (o, path) => path.reduce((x, k) => (x == null ? x : x[k]), o);
@@ -209,11 +201,9 @@ onLang(() => {
   DBG_FILTERS = { all: [T('all'), null], state: [T('hist_states'), ['state', 'log']], run: [T('runs'), ['run']], edit: [T('hist_edits'), ['edit', 'check']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
 });
 export const NO_MONITOR = new Set(['state_changed', 'call_service', 'state_reported', 'service_registered', 'component_loaded']);
-// History starts with the last 15 minutes
+// History reads the last 15 minutes first, then backwards until it has HIST_LATEST (0.39.0b8: no choice of its own, how far
+// back it goes is Show older). The timeline keeps at most DBG_MAX entries (as many again with each Show older)
 export const DBG_BACK = 15;
-// (0.26.0) or as far back as the person picks, in minutes; (0.39.0b7) with fewer than HIST_LATEST in that, it goes on into
-// what came before. The timeline keeps at most DBG_MAX entries (as many again with each Show older)
-export const DBG_BACKS = [15, 60, 360, 1440];
 export const DBG_MAX = 1500;
 export const DBG_QUIET = new Set(['logbook', 'system_log', 'recorder', 'frontend', 'browser_mod']);
 export const DBG_ICON = { state: 'mdi:swap-horizontal', run: 'mdi:play-circle-outline', call: 'mdi:gesture-tap', test: 'mdi:flask-outline', watch: 'mdi:eye-outline', log: 'mdi:text-box-outline', edit: 'mdi:pencil-outline', check: 'mdi:clipboard-check-outline' };

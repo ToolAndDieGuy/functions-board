@@ -88,6 +88,8 @@ with what it expected and found, or couldn't be told with why), and:
 
 - **Run**: run it now.
 - **Replay**: play it in the sandbox, step by step.
+- **Record it again**, in place of Replay, on a check that can't say because your automations now read something it didn't
+  capture: the same steps are played from your home as it is now and saved over the check, with that in it.
 - in its **⋮** menu: **Edit** (its name, the order and values of its steps, and what it expects), **Share** (the check
   as text, to copy) and **Delete**.
 

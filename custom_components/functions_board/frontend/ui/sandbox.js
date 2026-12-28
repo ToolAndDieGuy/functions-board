@@ -68,6 +68,7 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-nact': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-history': () => { if (!this._sbxOn()) return; const s = this._$.drawer.querySelector('.sbhist'); this._ha.soft(this._sbxHistory(s ? s.value : 'night'), 'replaying from history', null); },
           'sbx-explore': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-ways': (el) => { if (this._sbxOn()) this._sbxExWays(el); },
           'sbx-ex-stop': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-show': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-more': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
@@ -104,16 +105,13 @@ export const sandboxPart = joinPart('sandbox', {
       };
     },
     _sbxOn() { return !!(this._sbx && this._sbx.eng && this._dw.state && this._dw.state.mode === 'sandbox'); },
-    // every time it opens: what the sandbox is for, and everything it can't do, to click through
+    // every time it opens: what the sandbox is, and what it can't show, under a fold (0.39.0b8: said once, and short)
     _sbxIntro() {
       const m = this._$.modal, li = (xs) => xs.map((x) => `<li>${x}</li>`).join(''), open = this._sbxOn();
       m.hidden = false;
       m.innerHTML = dialog({ help: 'sandbox#what-it-is-and-what-it-isnt',
         cls: 'sbxdlg', icon: 'mdi:flask-outline', title: T('sbxi_title'), lead: T('sbxi_lead'),
-        body: `<p>${T('sbxi_why')}</p>`
-          + `<div class="okbox"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${T('sbxi_safe')}</span></div>`
-          + `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('sbxi_bottom')}</span></div>`
-          + `<ul class="sbxs">${li([T('sbxi_s1'), T('sbxi_s2'), T('sbxi_s3')])}</ul>`
+        body: `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('sbxi_bottom')}</span></div>`
           + fold({ title: T('sbxi_limits_h'), body: `<ol class="sbxl">${li([T('sbxi_l_board'), T('sbxi_l_devices'), T('sbxi_l_calls'), T('sbxi_l_triggers'), T('sbxi_l_ask'), T('sbxi_l_tpl'), T('sbxi_l_nodered'), T('sbxi_l_copy'), T('sbxi_l_time')])}</ol>` })
           + `<label class="chk"><input type="checkbox" name="sbxwhole"${this._data.ui.sbxWhole ? ' checked' : ''}>${T('sbxi_whole')}</label>`
           + `<label class="chk"><input type="checkbox" name="sbxskip"${this._data.ui.sbxIntro === false ? ' checked' : ''}>${T('sbxi_skip')}</label>`,

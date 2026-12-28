@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const lib = require('./lib/board-lib');
-const { analyze, loopEdges, layered, ROLE_RANK, cssColor, cleanLayout, esc, setDomains, focusSet, sides, edgeGeom, whyStopped, runPath, srcKey, parseLoose, toLoose, cleanTest, condText, trigVar, toYaml, refsTo, dropRefs, refPlace, nrGroups, T: tx, P: px, setLang, onLang, STR } = lib;
+const { analyze, loopEdges, layered, ROLE_RANK, cssColor, cleanLayout, esc, setDomains, focusSet, sides, edgeGeom, whyStopped, stoppedAt, condAt, runPath, srcKey, parseLoose, toLoose, cleanTest, condText, trigVar, toYaml, refsTo, dropRefs, refPlace, nrGroups, T: tx, P: px, setLang, onLang, STR } = lib;
 
 const { check } = require('./lib/check');
 
@@ -293,8 +293,15 @@ for (const [name, cfgs, want] of phase2) { const got = loops(cfgs); check(name, 
   const failed = { script_execution: 'failed_conditions', config: { conditions: [{ condition: 'state', entity_id: 'cover.g', state: 'open' }] },
     trace: { 'trigger/0': [{ changed_variables: { trigger: { idx: '0', platform: 'event', event: { event_type: 'timer.finished', data: { entity_id: 'timer.t' } } } } }],
       'condition/0': [{ result: { result: false } }], 'condition/0/entity_id/0': [{ result: { result: false, state: 'closed', wanted_state: 'open' } }] } };
-  check('9.4 a failed condition names itself and what it saw', whyStopped(failed) === "condition 1 wasn't met: cover.g is open (it was closed, needs open)", whyStopped(failed));
+  check('9.4 a failed condition names itself, what it needs and (0.39.0b8: after that) what it saw', whyStopped(failed) === 'condition 1 needs cover.g to be open; it was closed', whyStopped(failed));
+  // (0.39.0b8) what the condition that stopped it read, to ask about: one entity, or none (a template, a time, several)
+  const st = stoppedAt(failed), at = (conditions, path) => (condAt({ conditions }, path) || {}).ent;
+  check('0.39.0b8 the entity a stopped run was stopped by, and what it was', st.ent === 'cover.g' && st.state === 'closed' && st.n === 0 && stoppedAt({ trace: { 'trigger/0': [{}] } }) === null, st);
+  check('0.39.0b8 ... in a nested condition, the one of several that wasn\'t so; none for a template, a time or several with none named',
+    at([{ condition: 'or', conditions: [{ condition: 'state', entity_id: 'a.a', state: 'on' }, { condition: 'state', entity_id: ['a.b', 'a.c'], state: 'on' }] }], 'condition/0/conditions/1/entity_id/1') === 'a.c'
+    && at([{ condition: 'state', entity_id: ['a.b', 'a.c'], state: 'on' }], 'condition/0') === null && at(['{{ 1 }}'], 'condition/0') === null && at([{ condition: 'time', after: '10:00' }], 'condition/0') === null && condAt({}, 'action/0') === null);
   const nt = { not_triggered: true, script_execution: 'not_triggered', trace: { 'trigger/1': [{ result: { reason: 'state_not_matched' } }] } };
+  check('0.39.0b8 a time condition in words: its times as a time is written, a helper that holds one by name', condText({ condition: 'time', after: 'input_datetime.up', before: '22:00:00' }, (k) => (k === 'input_datetime.up' ? 'Wake-up time' : k)).includes('Wake-up time') && /22:00/.test(condText({ condition: 'time', before: '22:00:00' })), condText({ condition: 'time', after: 'input_datetime.up', before: '22:00:00' }));
   check('9.4 a trigger that saw a change but did not fire says why', whyStopped(nt) === "trigger 2 saw a change but didn't fire: state not matched", whyStopped(nt));
   check('9.4 an error in a step is named', /action\/1 failed: boom/.test(whyStopped({ script_execution: 'error', trace: { 'action/1': [{ error: 'boom' }] } })));
   check('9.4 condition text for numbers and templates', condText({ condition: 'numeric_state', entity_id: 's.t', above: 3 }) === 's.t above 3' && /^template /.test(condText('{{ 1 }}')));

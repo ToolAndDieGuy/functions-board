@@ -1,4 +1,4 @@
-style {188791 chars, #b27efa71}
+style {189907 chars, #3c39e19f}
 div.board.compact.m-panel.nolist.pc.tracing style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -380,7 +380,7 @@ Related, not in this function. Select it to add it."
               span | 2
             button data-act="ol-jump" data-v="g-logic" | Logic
               span | 4
-            button data-act="ol-jump" data-v="g-mid" | In the middle
+            button data-act="ol-jump" data-v="g-mid" | In and out
               span | 2
             button data-act="ol-jump" data-v="g-out" | Outputs
               span | 1
@@ -454,9 +454,9 @@ Related, not in this function. Select it to add it."
                     span.oltags
                       span.oltag | Automation
                     span.olwire | Triggered by Garage Door. Changes Garage open timer.
-            section.olsec aria-label="In the middle" data-key="g-mid"
+            section.olsec aria-label="In and out" data-key="g-mid"
               h3.olh tabindex="-1"
-                span | In the middle
+                span | In and out
                 span.fbn | 2
                 small | What it changes and also reads
               ul.ollist
@@ -517,12 +517,12 @@ Related, not in this function. Select it to add it."
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
             ol
               li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
+                b | Sort into functions
               li | Or start a and build it with Home Assistant's own editors.
                 b | new function
               li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
@@ -585,7 +585,7 @@ Related, not in this function. Select it to add it."
             dt | Starts when
             dd
               span.ovl | The event timer.finished
-            dt | Checks
+            dt | Only if
             dd
               span.ovl | Garage Door is open
             dt | Then

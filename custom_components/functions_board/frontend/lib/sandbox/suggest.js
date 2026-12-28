@@ -83,6 +83,7 @@ export function suggestRules(runs, real, have = [], o = {}) {
     if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: b.n, of: runs.length });
   });
   // one of each pair of entities at most (the answer to something is said once), the most often shown first
-  const rank = { within: 0, atmost: 1, apart: 2 }, seenPair = new Set();
-  return out.sort((a, b) => rank[a.x.k] - rank[b.x.k] || b.n - a.n).filter((s) => { const k = [s.x.k, s.x.id, s.x.attr || '', s.x.other || '', s.x.otherAttr || '', s.x.otherIs || ''].join('|'); if (seenPair.has(k)) return false; seenPair.add(k); return true; }).slice(0, o.max || 8);
+  // (0.39.0b8) and those about states before those about an attribute, which are read less easily and meant less often
+  const rank = { within: 0, atmost: 1, apart: 2 }, onAttr = (x) => (x.attr || x.otherAttr ? 1 : 0), seenPair = new Set();
+  return out.sort((a, b) => onAttr(a.x) - onAttr(b.x) || rank[a.x.k] - rank[b.x.k] || b.n - a.n).filter((s) => { const k = [s.x.k, s.x.id, s.x.attr || '', s.x.other || '', s.x.otherAttr || '', s.x.otherIs || ''].join('|'); if (seenPair.has(k)) return false; seenPair.add(k); return true; }).slice(0, o.max || 8);
 }

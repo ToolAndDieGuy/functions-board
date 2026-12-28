@@ -1,4 +1,4 @@
-import { T, TPL_KINDS, btn, page, dialogFoot, errText, esc, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart, leadKept } from '../lib/index.js';
+import { T, TPL_KINDS, btn, page, dialogFoot, errText, esc, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart, leadKept, dateText } from '../lib/index.js';
 import { wizardPartQuestions } from './wizard/questions.js';
 import { wizardPartAnswers } from './wizard/answers.js';
 import { GOALS, isNum, toCrow, badWindow } from './wizard/words.js';
@@ -499,12 +499,12 @@ export const wizardPart = joinPart('wizard', {
       if (st === 'unavailable') return T('tw_unavailable');
       if (st === 'unknown' || st == null) return T('tw_unknown');
       if (type === 'bool') return st === 'on' || st === 'locked' || st === 'open' ? T('tw_on') : T('tw_off');
-      if (type === 'timestamp') { const d = new Date(st); return Number.isNaN(+d) ? st : d.toLocaleString(); }
+      if (type === 'timestamp') { const d = new Date(st); return Number.isNaN(+d) ? st : dateText(+d); }
       const u = pv.attributes && pv.attributes.unit_of_measurement;
       return u ? `${st} ${u}` : st;
     },
     _twShown(r, type) {
-      if (type === 'timestamp' && r) { const d = new Date(r); return Number.isNaN(+d) ? String(r) : d.toLocaleString(); }
+      if (type === 'timestamp' && r) { const d = new Date(r); return Number.isNaN(+d) ? String(r) : dateText(+d); }
       if (type === 'yesno') return r === true || r === 'True' ? T('tw_yes') : T('tw_no');
       if (r == null || r === 'None') return T('tw_unknown');
       if (type === 'bool' || typeof r === 'boolean') return r === true || r === 'True' ? T('tw_on') : T('tw_off');

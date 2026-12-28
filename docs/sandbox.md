@@ -43,7 +43,8 @@ Use it to:
 
 ## Opening it
 
-**Sandbox**, one of the toolbar's lenses. Each time it opens, a short dialog says what it's for and what it can't show you; tick
+**Sandbox**, one of the toolbar's lenses. Each time it opens, a short dialog says what it is, with what it can't show you under a
+fold; **Open the sandbox** goes on. Tick
 **Don't show this again** to skip it (the **ⓘ** in the sandbox's heading shows it any time). The same dialog has
 **Whole home** ([Settings](#settings)).
 
@@ -276,14 +277,15 @@ A change that leaves the state as it was says what did change: *Thermostat: Fan 
 changed" when the state is the same). Each is editable in
 place (**Set…**), and **Put back** returns it to your home's value.
 
-**Explore** looks for a way to make each automation and script of the function run. It does each thing that could happen
+**Explore** finds what nobody thought to try: a piece that never gets to run, a way to break a rule, two automations that pull
+one thing two ways. It looks for a way to make each automation and script of the function run. It does each thing that could happen
 here by itself (every value Set offers, every button, webhook, tag and sentence, Home Assistant starting, and a day with
 nothing done), then several in a row with waits between them, and lets the clock run on up to a day after each. So it also
 finds what one thing alone can't reach: an automation whose trigger is already as it names it (the door is closed, and it
 starts on *closed*), one that needs two things (guest mode on, then motion), one that waits, one for another day of the week.
 What it finds is cut to the fewest steps.
 
-It then says, most important first:
+It then says, most important first (**No trouble found** when there is nothing worth a look):
 
 - **What is worth a look**: a piece it found *no way to start* (or one that something starts and whose conditions stop it
   every time, with the condition that was never true), a way to break one of the function's [rules](rules.md), a way to make
@@ -291,7 +293,7 @@ It then says, most important first:
   the sandbox. "No way found" is said with how many scenarios were tried: it is a search, not a proof. When the automation
   did run for real lately, it says that instead. **That's intended** sets one aside, for every administrator, until that
   automation is changed.
-- **Scenarios found**: a scenario is something that can happen here (a thing set, time passing) and what the function then
+- **Scenarios** ("2 scenarios run every piece"): a scenario is something that can happen here (a thing set, time passing) and what the function then
   does. These are the fewest that between them run every piece. Each says, on lines of their own, what it **runs**, what it
   **leaves** changed, what it **sets** of a thing whose state stays as it was (a thermostat's fan mode, a light's
   brightness), and what **only this one runs**. **Show** plays it in the sandbox, step by step on the board, so you can watch
@@ -304,19 +306,20 @@ It then says, most important first:
   10 s"), offered only when at least two scenarios show it and none breaks it. **Add** makes one a rule of the function;
   **Add all** adds every one; **Edit** opens the rules' editor on one, to change its time or what it is about before it is
   added. They are guesses at what you mean: add the ones you do. A rule is read from what changed: a state, or, where the
-  state stayed as it was, the attribute that did. A thermostat whose fan was turned on stays "heat": the rule offered is
+  state stayed as it was, the attribute that did; those about states come first. A thermostat whose fan was turned on stays "heat": the rule offered is
   of its fan mode, never that it "must be heat". None is made of a number (a measurement at one exact value, a brightness).
 - **What it couldn't tell**: a call whose effect the sandbox doesn't know, a scenario that needed an answer it doesn't have,
   automations that are turned off, and what it didn't try (a sentence with a word to fill in, a Z-Wave value).
 
-**Keep looking** goes on from what is known, for longer. With something done in the sandbox first, it asks whether to start
+**Keep looking** has the ways to go on: **Look for more ways to run it**, from what is known and for longer; **Shake it**, below;
+and **Start over**. With something done in the sandbox first, it asks whether to start
 from the home as it is or from what you did (a saved check's ⋯ menu has **Explore from here**, which plays the check
 first). With a box picked on the board, **Only *name*** looks for that one alone. What
 was found stays until a config changes, also after the sandbox is closed.
 
 ### Shake it
 
-**Shake it** takes everything the function reads in a trigger or a condition that changed in the past week, with the
+**Shake it**, under **Keep looking**, takes everything the function reads in a trigger or a condition that changed in the past week, with the
 states each was in, and plays the combinations: every one when there are few enough for the time, otherwise enough that every
 two states of every two of them meet, and more at random. Each combination is come to from the home as it is now, in more
 than one order and with different waits between, the same ones every time. It never sets what the function only changes. It says:

@@ -153,7 +153,7 @@ test('a11y', async ({ browser }) => {
     });
     await audit(page, 'history', found);
     await fbq(page, '.drawer .dtl .dbrow[data-id="st:a11y"]').click();
-    await fbq(page, '.drawer .dstep .tlbar').waitFor({ timeout: 5000 }); await page.waitForTimeout(900);
+    await fbq(page, '.drawer .dstep [data-act="dbg-why"]').waitFor({ timeout: 5000 }); await page.waitForTimeout(900);
     await audit(page, 'history, a row picked', found);
     await el(page, (b) => { b._clearLit(); b._openDebug({ key: 'automation.garage_left_open', tab: 'run' }); });
     await fbq(page, '.drawer .dtl .dbend').waitFor({ timeout: 5000 });

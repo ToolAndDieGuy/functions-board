@@ -1,4 +1,4 @@
-import { analyze, btn, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, T, tag, unhtml } from '../lib/index.js';
+import { analyze, btn, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, T, tag, unhtml, dateText, dayText } from '../lib/index.js';
 
 const DAYS = 10;
 
@@ -38,7 +38,7 @@ export const conflictPart = {
     },
     // (0.39.0b4) what the registry knows an entity by, for the mark of what was said (lib/conflict.js)
     _cflId() { return (e) => (this._entMap.get(e) || {}).id || null; },
-    _cflMeantText(r) { return (r.at ? T('cfl_meant_since', { d: new Date(r.at).toLocaleDateString(this._hass.language || undefined, { dateStyle: 'medium' }) }) : T('cfl_meant_w')) + (r.note ? `: ${r.note}` : ''); },
+    _cflMeantText(r) { return (r.at ? T('cfl_meant_since', { d: dayText(r.at, { year: true }) }) : T('cfl_meant_w')) + (r.note ? `: ${r.note}` : ''); },
     // something set aside, or brought back: everything that lists such things
     _asideHeard() {
       const label = this._data && this._data.ui.current;
@@ -126,7 +126,7 @@ export const conflictPart = {
       if (!first && !this._cflOn()) return;
       const c = this._cfl.c, k = conflictKey(c), r = this._cflRes(c) || { busy: 2, days: DAYS }, meant = this._cflMeant(c), m = this._$.modal;
       const nm = (x) => esc(this._boxName(x)), does = (x) => (c.how === 'values' ? T('conf_sets', { v: esc(this._fmtState(c.entity, x.value)) }) : esc(this._svcWord(x.svc))), of = (who) => (who === c.a.who ? c.a : c.b), gap = (ms) => esc(this._cmpFor(ms));
-      const when = (t) => esc(new Date(t).toLocaleString(this._hass.language || undefined, { dateStyle: 'medium', timeStyle: 'short' }));
+      const when = (t) => esc(dateText(t));
       const icon = (i, cls = '') => `<ha-icon icon="${i}" class="${cls}" aria-hidden="true"></ha-icon>`, wait = icon('mdi:progress-clock', 'muted');
       const pair = (x, y) => { const v = [nm(x.who), does(of(x.who)), nm(y.who), does(of(y.who))]; return y.t - x.t >= 1000 ? T('cfl_pair', { a: v[0], da: v[1], b: v[2], db: v[3], gap: gap(y.t - x.t) }) : T('cfl_pair_0', { a: v[0], da: v[1], b: v[2], db: v[3] }); };
       const trying = r.tried == null && !r.cant, looking = !r.seen && !r.unread && !r.nohist;

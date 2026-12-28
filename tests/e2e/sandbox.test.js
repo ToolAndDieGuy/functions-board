@@ -27,7 +27,7 @@ test('sandbox', async ({ browser }) => {
   // a dialog first, every time: what it's for and what it can't do, to click through
   await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
   const intro = await fbq(page, '.modal .sbxdlg').textContent();
-  check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 9 && /doesn't prove/.test(intro), intro.slice(0, 120));
+  check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 9 && /not that your devices/.test(intro), intro.slice(0, 120));
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   check('Cancel: no sandbox', await el(page, (b) => !b._sbx && !b._$.board.classList.contains('sbx')));
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
@@ -240,7 +240,8 @@ test('sandbox', async ({ browser }) => {
   await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 180000);
   const exr = await el(page, (b) => { const r = b._sbx.ex.res; return { tried: r.tried, levels: r.pieces.map((p) => p.id + ':' + p.level), look: [...b._$.drawer.querySelectorAll('.sbex .sbxf')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), scenarios: r.scenarios.length }; });
   check('0.39.0 Explore on a real Home Assistant: every piece of the garage has a way to run, and nothing is said to have none', exr.levels.length >= 4 && exr.levels.every((x) => /:2$/.test(x)) && exr.look.length === 0 && exr.scenarios >= 2, exr);
-  await fbq(page, '.drawer .sbex [data-act="sbx-shake"]').click();
+  await fbq(page, '.drawer .sbex [data-act="sbx-ex-ways"]').click();
+  await fbq(page, '.menu [data-act="sbx-shake"]').click();
   await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.shake) || null), 180000);
   const shk = await el(page, (b) => ({ sh: b._sbx.ex.shake, hist: b._sbx.exHist && Object.keys(b._sbx.exHist).length, text: (b._$.drawer.querySelector('.sbex [data-key="shake"]') || {}).innerText || '' }));
   check('0.39.0 ... a shake reads the past week from Home Assistant\'s own history and says what it came to', shk.hist > 0 && (shk.sh.none ? /Nothing this function reads changed in the past week/.test(shk.text) : shk.sh.played > 0 && /combination/.test(shk.text)), shk);

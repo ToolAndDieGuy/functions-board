@@ -1,5 +1,5 @@
 // part: tune (ui/tune.js, which joins its files): the function's own Edit: what is pinned and what isn't, found, linked, its presets, and Arrange.
-import { btn, esc, helpBtn, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, section, T, tag, tuneGet, tuneKindOf, tuneLike, tuneMain, tuneNorm, tunePut, tuneSame, uid } from '../../lib/index.js';
+import { btn, esc, helpBtn, lead, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, section, T, tag, tuneGet, tuneKindOf, tuneLike, tuneMain, tuneNorm, tunePut, tuneSame, uid } from '../../lib/index.js';
 
 // how many of a part's values the function's Tune shows before any is pinned
 const TUNE_MAIN = 4;
@@ -11,7 +11,7 @@ export const tunePartFn = {
     _tuneFindHtml(c, ents, steps) {
       const S = this._tuneState(), q = String(S.findq || '').trim().toLowerCase();
       const field = `<div class="tfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="tfindq" type="search" value="${esc(S.findq || '')}" placeholder="${T('tune_find_ph')}" aria-label="${T('tune_find_ph')}"></div>`;
-      if (q.length < 2) return field;
+      if (q.length < 2) return [field, ''];
       const hits = [];
       const add = (t, sig, text, byName) => { if (hits.length < FIND_MAX + 1 && (text.toLowerCase().includes(q) || (byName && t.name.toLowerCase().includes(q)))) hits.push({ t, sig, text }); };
       steps.forEach(({ t, r }) => { if (!t.ro) add(t, r.sig, this._tuneSentence(r), true); });
@@ -20,7 +20,7 @@ export const tunePartFn = {
         const on = this._tunePinned(c.label, h.t.key, h.sig);
         return row({ key: 'f|' + h.t.key + '|' + h.sig, title: esc(h.text), sub: esc(h.t.name), actions: [btn({ kind: 'text', act: 'tune-pin', icon: on ? 'mdi:pin' : 'mdi:pin-outline', data: { k: h.t.key, sig: h.sig }, text: on ? T('tune_unpin') : T('tune_find_pin') })] });
       });
-      return field + (rows.length ? `<div class="tcrows tfound">${rows.join('')}</div>${hits.length > FIND_MAX ? `<p class="muted">${T('tune_find_more')}</p>` : ''}` : `<p class="muted tfound">${T('tune_find_none')}</p>`);
+      return [field, (rows.length ? `<div class="tcrows tfound">${rows.join('')}</div>${hits.length > FIND_MAX ? `<p class="muted">${T('tune_find_more')}</p>` : ''}` : `<p class="muted tfound">${T('tune_find_none')}</p>`)];
     },
     // a component's main values for the function's Tune: a step's numbers and times, the likeliest first (lib/tune.js
     // tuneMain); a blueprint's first inputs; a timer's duration, a counter's start
@@ -120,13 +120,18 @@ export const tunePartFn = {
       const cfg = btn({ kind: 'text', act: 'tune-cfg', icon: 'mdi:tune-variant', text: T('tune_cfg'), title: T('tune_fn_cfg_t') });
       const rest = sug ? restAll : [];
       const sugBtn = btn({ kind: 'text', act: 'tune-sug', icon: sug ? 'mdi:eye-off-outline' : 'mdi:eye-outline', text: sug ? T('tune_sug_hide') : T('tune_sug_show'), title: T('tune_sug_t') }).replace('<button ', `<button aria-pressed="${!sug}" `);
-      const sugHead = restAll.length ? `<div class="tsech tsugh"><h3 class="tsup">${!sug ? P('tune_sug_hidden', restAll.length) : secs.length ? T('tune_fn_parts') : T('tune_sug_all')}</h3>${sugBtn}</div>` : '';
+      // (0.39.0b8) on a phone the head is a line of words and a line of tools, and the values come right after: hiding the
+      // suggestions is under ⋮ there (hidden, the way to have them back is said where they were)
+      const tucked = !!this._compact && sug && restAll.length > 0;
+      const sugHead = restAll.length ? `<div class="tsech tsugh"><h3 class="tsup">${!sug ? P('tune_sug_hidden', restAll.length) : secs.length ? T('tune_fn_parts') : T('tune_sug_all')}</h3>${tucked ? '' : sugBtn}</div>` : '';
+      const tools = cfg + (tucked ? btn({ kind: 'icon', act: 'tune-more', icon: 'mdi:dots-vertical', label: T('tune_more_a') }).replace('<button ', '<button aria-haspopup="menu" ') : '');
+      const [find, found] = this._tuneFindHtml(c, ents, steps), say = !sug ? (pins.length ? T('tune_fn_lead_hid') : T('tune_fn_lead_none_hid')) : pins.length ? T('tune_fn_lead') : T('tune_fn_lead_none');
       const body = secs.length || restAll.length
         ? (secs.length && restAll.length ? `<h3 class="tsup">${T('tune_fn_yours')}</h3>` : '') + secs.join('') + sugHead + rest.join('')
         : `<p class="muted">${T('tune_fn_none')}</p>`;
       this._put(d, `<div class="dhead"><span class="dtitle">${esc(this._fnName(c.label))}</span>${helpBtn('edit#the-functions-edit', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspFnBarHtml('tune')
-        + `<div class="tune"><div class="tsech tfnlead"><p class="tlead">${!sug ? (pins.length ? T('tune_fn_lead_hid') : T('tune_fn_lead_none_hid')) : pins.length ? T('tune_fn_lead') : T('tune_fn_lead_none')}</p>${cfg}</div>${this._tuneFindHtml(c, ents, steps)}${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
+        + `<div class="tune">${lead(say, { phone: this._compact, cls: 'tlead' })}<div class="tfindr">${find}${tools}</div>${found}${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       this._tuneMount();
       this._tuneDragOn();

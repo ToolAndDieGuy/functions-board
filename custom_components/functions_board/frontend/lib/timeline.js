@@ -16,9 +16,10 @@ export const TL_FILTERS = { all: null, run: ['run'], state: ['state'], call: ['c
 
 const errOf = (r) => !!(r && (r.error || r.err || r.script_execution === 'error' || r.exec === 'error'));
 const WARN = new Set(['aborted', 'timeout', 'failed_wait']);
-// how a run ended, from Home Assistant's own word for it (script_execution; the debugger keeps it as exec)
+// how a run ended, from Home Assistant's own word for it (script_execution; the debugger keeps it as exec). One a condition
+// stopped is what somebody asking "why didn't it?" came for: a line like any other, not the faintest (0.39.0b8)
 // ('gone': it ran, and how it ended isn't known any more)
-const endOf = (r) => { const x = r && (r.script_execution || r.exec); return errOf(r) ? 'err' : !x || x === 'finished' || x === 'gone' ? 'ok' : WARN.has(x) ? 'warn' : 'muted'; };
+const endOf = (r) => { const x = r && (r.script_execution || r.exec); return errOf(r) ? 'err' : !x || x === 'finished' || x === 'gone' ? 'ok' : WARN.has(x) ? 'warn' : x === 'failed_conditions' ? '' : 'muted'; };
 
 // ---- each source's entries as rows
 

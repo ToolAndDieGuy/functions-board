@@ -1,4 +1,4 @@
-style {188791 chars, #b27efa71}
+style {189907 chars, #3c39e19f}
 div.board.firstrun.m-panel
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -8,25 +8,10 @@ div.board.firstrun.m-panel
       button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
-      button.lbtn.navmore aria-expanded="true" data-act="nav-more" title="Labels, snapshots, replace, Template Studio and blueprints"
+      button.lbtn.navmore aria-expanded="false" data-act="nav-more" title="Labels, snapshots, replace, Template Studio and blueprints"
         ha-icon icon="mdi:tools"
         span.lbt | Tools
-        ha-icon icon="mdi:chevron-up"
-      button.lbtn.sub data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
-        ha-icon icon="mdi:label-multiple-outline"
-        span.lbt | Labels
-      button.lbtn.sub data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
-        ha-icon icon="mdi:camera-timer"
-        span.lbt | Snapshots
-      button.lbtn.sub data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
-        ha-icon icon="mdi:swap-horizontal-bold"
-        span.lbt | Replace entity / device
-      button.lbtn.sub data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
-        ha-icon icon="mdi:code-braces-box"
-        span.lbt | Template Studio
-      button.lbtn.sub data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
-        ha-icon icon="mdi:file-document-multiple-outline"
-        span.lbt | Blueprints
+        ha-icon icon="mdi:chevron-down"
     div.lhead
       span | Functions
       span
@@ -110,12 +95,12 @@ div.board.firstrun.m-panel
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
             ol
               li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
+                b | Sort into functions
               li | Or start a and build it with Home Assistant's own editors.
                 b | new function
               li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started

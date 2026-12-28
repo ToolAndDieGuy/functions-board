@@ -2,6 +2,7 @@
 // Methods of class Sandbox (engine.js), which this is mixed into: "this" is the engine.
 import { EXACT_RE, TPL_RE, canon, shorten, toList } from '../constants.js';
 import { T } from '../i18n.js';
+import { timeText } from '../times.js';
 import { SBX_PLATS, sbxDevCond, sbxZwId } from './devices.js';
 import { NEST_TURNS, SBX_CANCEL, SBX_COND_FAIL, WD, asBool, durMs, parseHMS, sbxReads, tzParts } from './values.js';
 
@@ -285,7 +286,7 @@ export const engineRuns = {
         else if (a != null) ok = sec >= a;
         else if (b != null) ok = sec < b;
         if (c.weekday) ok = ok && toList(c.weekday).includes(WD[p.wd]);
-        return { ok, why: ok ? '' : T('sbx_it_is', { t: `${WD[p.wd]} ${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}` }) };
+        return { ok, why: ok ? '' : T('sbx_it_is', { t: `${WD[p.wd]} ${timeText(this.now, { tz: this.tz, secs: false })}` }) };
       }
       case 'zone': {
         const ents = toList(c.entity_id), zones = toList(c.zone).map((z) => this._zoneName(z));
@@ -299,7 +300,7 @@ export const engineRuns = {
         // before sunrise or after sunset is one or the other, as Home Assistant has it
         // (after is from the moment itself: in Home Assistant the check runs a moment after what set it off)
         const ok = c.before === 'sunrise' && c.after === 'sunset' ? this.now < b || this.now >= a : (b == null || this.now < b) && (a == null || this.now >= a);
-        const hm = (x) => { const q = tzParts(x, this.tz); return `${String(q.h).padStart(2, '0')}:${String(q.mi).padStart(2, '0')}`; };
+        const hm = (x) => timeText(x, { tz: this.tz, secs: false });
         return { ok, why: T('sbx_sun_why', { now: hm(this.now), what: [a != null ? T('sbx_sun_after', { t: hm(a) }) : '', b != null ? T('sbx_sun_before', { t: hm(b) }) : ''].filter(Boolean).join(', ') }) };
       }
       case 'device': {

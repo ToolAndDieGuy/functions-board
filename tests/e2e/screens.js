@@ -208,7 +208,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await ws(page, { type: 'fire_event', event_type: 'timer.finished', event_data: { entity_id: TIMER } });
   await until(() => el(page, (b, k) => b._dbg.entries.some((x) => x.kind === 'run' && x.key === k && x.why), LEFT), 12000);
   await el(page, (b, k) => b._select(k), LEFT);
-  await until(async () => /wasn't met/.test(await fbq(page, '.drawer .dwhy').textContent().catch(() => '')), 8000);
+  await until(async () => /needs Garage Door to be/.test(await fbq(page, '.drawer .dwhy').textContent().catch(() => '')), 8000);
   await frame(page, [LEFT, CLOSE], 1.2);
   await page.waitForTimeout(600);
   await shot(page, 'why', await rect(page, null));

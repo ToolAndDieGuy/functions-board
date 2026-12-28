@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, FN_RULES_ID, fmtDiffDur, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, FN_RULES_ID, fmtDiffDur, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
@@ -157,7 +157,7 @@ export class FunctionsBoard extends HTMLElement {
 
     set hass(hass) {
       this._hass = hass;
-      setLang(hass.language);
+      setLang(hass.language); setTimes(hass);
       // the user picked another language in their profile: start the page again in it (4.9)
       // (0.38.0rc25) never in the middle of an action: it is done first, and the next word from Home Assistant does this
       if (this._$ && this._lang !== LANG && !this._booting && !this._acting) this._relang();
@@ -321,9 +321,7 @@ export class FunctionsBoard extends HTMLElement {
       const sn = await this._snaps.fresh(cause);
       this._snapAt = sn;
       if (!sn) return '';
-      let when;
-      try { when = new Date(sn.at).toLocaleTimeString(this._hass.language || undefined, { hour: 'numeric', minute: '2-digit' }); } catch (e) { when = new Date(sn.at).toLocaleTimeString(); }
-      return T('snap_fresh_said', { when });
+      return T('snap_fresh_said', { when: timeText(+new Date(sn.at), { secs: false }) });
     }
     _readOnly(call) {
       if (!isWrite(call)) return;
@@ -564,7 +562,7 @@ export class FunctionsBoard extends HTMLElement {
       // (0.38.1) one wait for each asking: answered, the last one's went on, and took the next question back early
       if (el._asked) this._clock.cancel(el._asked);
       if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; return fn(); }
-      el.dataset.confirm = '1'; el._orig = el.innerHTML; el.innerHTML = `<span>${esc(text)}</span>`;
+      el.style.setProperty('--ask-w', el.offsetWidth + 'px'); el.dataset.confirm = '1'; el._orig = el.innerHTML; el.innerHTML = `<span>${esc(text)}</span>`;
       el._asked = this._clock.after(null, 4000, () => { if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; } });
       return undefined;
     }
@@ -1266,6 +1264,7 @@ export class FunctionsBoard extends HTMLElement {
       const st = this._hass.states[k];
       try { return st && this._hass.formatEntityState ? this._hass.formatEntityState(Object.assign({}, st, { state: String(state) })) : String(state); } catch (e) { return String(state); }
     }
+    _stLow(k, state) { const s = String(this._fmtState(k, state)); return /^(input_)?(select|text)\./.test(k) ? s : s.toLowerCase(); }
     // a box's state as the board shows it: the sandbox's while it's open, Home Assistant's otherwise
     _stOf(k) {
       if (!this._sbxOn()) {

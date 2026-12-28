@@ -108,12 +108,17 @@ them.
   What came of it is kept by the conflict, what it is about (`conflictSig`) and the configs' generation. Problems and Home health draw its buttons with `_cflActs(c)`.
 - **What is set aside across the home** (0.39.0, `setaside.py`, `BoardSync.aside`): the one list of findings a person said are as
   they should be, by key (`<kind>|<entity>|…`), with a level, the mark (`sig`) of what it was said of, and a note. Templates not true
-  in a while and conflicts that are meant are in it; a new kind is a line in its `KINDS`. It follows a renamed entity and lets go
+  in a while and conflicts that are meant are in it; a new kind is a line in its `KINDS`. **A row of Home health's own lists**
+  (0.39.0b8) is kind `found`: `found:<mark>|<entity>`, the mark a hash of the list and of what was found, so one entity can have
+  several; what has no entity goes by a name shaped like one (`blueprint.…`, `dashboard.…`). `foundKey(list, x)` and `setFound(res,
+  aside)` (`lib/health.js`) make the key and take the dismissed rows out of every list; `foundDismissed` has them, for the fold.
+  **A new list of Home health needs a line in `FOUND`** (whose it is, what was found, what may change of it), its rows
+  `_hhDisBtn`, its section `_hhDisFold`, and that is all: the counts follow. It follows a renamed entity and lets go
   of a removed one. `functions_board/aside` reads it, `functions_board/set_aside` writes it, and every board hears `aside`
   (`_asideHeard`). A function's own problems are dismissed in its layout, as before.
 - **How functions depend on each other** (0.39.0, `lib/fnmap.js`, `ui/map.js`, the page `/-/map`): `functionMap` on the same reading of
   the home as Home health (`_usesRead`): what an automation changes, what follows that by itself (a helper's sources, a group), and
-  what goes by it. `feltBy` walks it automation by automation. The picture is `layered`, both ways round, whichever shows larger.
+  what goes by it. What a box says is counted from the arrows and hubs drawn at it (`fm_box`, `fm_box_and`, `fm_box_set`; 0.39.0b8). `feltBy` walks it automation by automation. The picture is `layered`, both ways round, whichever shows larger.
   A **shared setting** (`functionMap().settings`: an `input_*` helper that automations of two or more functions read and no
   automation or script writes) is a hub with no setters (`mapHubbed`, `setting: true`), and a function it alone joins is
   wired for it. Picked, `_fmLive` shows its value as Edit's own live control (`_tuneLiveCtl`, the one markup for a helper's

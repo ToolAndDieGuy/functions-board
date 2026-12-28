@@ -1,4 +1,5 @@
 import { TPL_RE, toList, trigList } from './constants.js';
+import { tplSig } from './tpltrue.js';
 import { FIXED_STATES } from './states.js';
 import { COMMON_ATTRS, DOMAIN_ATTRS, UNRECORDED_ATTRS } from './attrs.js';
 
@@ -424,5 +425,50 @@ export function healthCounts(res) {
     park: r.parked ? len((r.parked.parked || []).filter((p) => parkedFlag(p))) : null,
     // (0.37.0) templates not true in a while, alone: Home's light look counts these before the traps are read
     truth: r.truth ? len(r.truth.list) : null,
+    // (0.39.0b8) of cfg, the ones that are no fault and that only a text editor can end (an automation written in YAML
+    // without an id): listed and counted on the page, and left out of what Home says is worth a look (healthLook)
+    cfgIdle: Array.isArray(r.config) ? r.config.filter((x) => x.kind === 'no_id').length : 0,
   };
 }
+// what of a section Home counts as worth a look (null: not looked at yet)
+export const healthLook = (n, k) => (k === 'cfg' && n.cfg != null ? n.cfg - (n.cfgIdle || 0) : n[k]);
+// the automations whose last run failed, as Home health lists them: Home's cards go by the same list
+export const lastFailed = (res) => ((res && res.runs) || []).filter((x) => x.kind === 'error').map((x) => x.id);
+
+// ---- (0.39.0b8) dismissing one. Every row of Home health's own lists can be dismissed, as a function's problems can: kept by the
+// integration for every board (setaside.py: kind "found"), by whose it is and a mark of what was found; `sig` is what may change of
+// it, and once that is another it is listed again (a run that failed again, a dashboard that lost one more). Conflicts, templates
+// not true in a while and automations that aren't as usual have words of their own for it, kept in the same place.
+// FOUND[list](x) → [the entity it is of (or a name shaped like one: a dashboard, a blueprint), [what was found], what may change]
+const named = (kind, s) => kind + '.' + (String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_') || '_').slice(0, 80);
+const FOUND = {
+  logicIssues: (x) => [x.id, [x.kind, x.at, x.ent, x.value, x.action, x.tid]],
+  attr: (x) => [x.id, [x.kind, x.at, x.ent, x.attr]],
+  tpl: (x) => [x.id, ['trap', x.path], [x.template, x.traps.map((t) => t.id)]],
+  gone: (x) => [x.kind === 'dashboard' ? named('dashboard', x.path || x.title) : x.who, ['gone', x.kind, x.kind === 'dashboard' ? x.path || x.title : ''], x.gone.slice().sort()],
+  orphans: (id) => [id, ['unused']],
+  blueprints: (b) => [named('blueprint', b.path), ['unused', b.dom, b.path]],
+  config: (x) => [x.id, [x.kind], x.ids || ''],
+  broken: (p) => [p.by[0], ['broken', p.kind, p.ref], p.by],
+  runs: (x) => [x.id, ['run', x.kind], x.kind === 'error' ? x.at : ''],
+};
+export function foundKey(list, x) {
+  const [ent, what, may] = FOUND[list](x);
+  return { key: `found:${tplSig(JSON.stringify([list, ...what])).replace(':', '')}|${ent}`, sig: may ? tplSig(JSON.stringify(may)) : '' };
+}
+// Those dismissed (aside: { key: { level, sig } }, as the integration keeps them) taken out of every list, and back where they
+// were when they no longer are: done again whenever either changes. foundDismissed(res, list): those taken out of one. (Beside
+// each list, on what holds it: { all, shown, dis }; a list read anew is another array, and starts again.)
+const holder = (res, list) => (list === 'tpl' || list === 'attr' ? [res[list], 'list'] : [res, list]);
+export function setFound(res, aside) {
+  const is = (list, x) => { const { key, sig } = foundKey(list, x), r = (aside || {})[key]; return !!r && r.level === 'meant' && r.sig === sig; };
+  Object.keys(FOUND).forEach((list) => {
+    const [host, at] = holder(res, list);
+    if (!host || !Array.isArray(host[at])) return;
+    const by = host.found || (host.found = {}), was = by[at], all = was && was.shown === host[at] ? was.all : host[at];
+    by[at] = { all, shown: all.filter((x) => !is(list, x)), dis: all.filter((x) => is(list, x)) };
+    host[at] = by[at].shown;
+  });
+  return res;
+}
+export function foundDismissed(res, list) { const [host, at] = holder(res, list); return (host && host.found && host.found[at] && host.found[at].dis) || []; }

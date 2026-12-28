@@ -2,7 +2,9 @@
 
 One list for every finding that is about the home rather than about one function (a function's own problems are dismissed
 in its layout): a template that hasn't been true in a while, two automations that pull one thing two ways on purpose.
-Each is a key, `<kind>|<entity>|<entity>…`, with how it was set aside:
+Each is a key, `<kind>|<entity>|<entity>…`, with how it was set aside. A kind that can find more than one thing of an entity
+says which after a colon (`found:<mark>|<entity>`, 0.39.0b8: any row of Home health, dismissed), and what has no entity
+(a blueprint, a dashboard) goes by a name shaped like one:
 
 - `level`: "week" (ask again at a month), "month" (until its template is edited), "meant" (it is meant to be like this);
 - `sig`: what it was said of (a mark of the template, of what the two automations do). The board shows it again once that is
@@ -40,9 +42,12 @@ KINDS: dict[str, tuple[int, tuple[str, ...]]] = {
     "quiet": (1, ("meant",)),
     # one that Explore found no way to start, or no way past its conditions (0.39.0: ui/sandbox/explore.js)
     "nostart": (1, ("meant",)),
+    # a row of Home health's own lists, dismissed there (0.39.0b8: lib/health.js foundKey): its mark is what was found
+    "found": (1, ("meant",)),
 }
+MARKED = ("found",)
 LEVELS = ("week", "month", "meant")
-_KEY = re.compile(rf"^([a-z]+)((?:\|{ENT})+)\Z")
+_KEY = re.compile(rf"^([a-z]+)(:[a-z0-9]{{1,16}})?((?:\|{ENT})+)\Z")
 MAX_ITEMS = 2000
 MAX_NOTE = 200
 SAVE_AFTER = 5.0
@@ -51,9 +56,9 @@ SAVE_AFTER = 5.0
 def parts(key: Any) -> tuple[str, list[str]] | None:
     """A key's kind and entities, or None for one that isn't a key."""
     m = _KEY.match(key) if isinstance(key, str) else None
-    if m is None or m[1] not in KINDS:
+    if m is None or m[1] not in KINDS or bool(m[2]) != (m[1] in MARKED):
         return None
-    ents = m[2][1:].split("|")
+    ents = m[3][1:].split("|")
     return (m[1], ents) if len(ents) == KINDS[m[1]][0] else None
 
 
@@ -130,8 +135,8 @@ class SetAside:
             named = [k for k in self.items if old in k.split("|")[1:]]
             for key in named:
                 rec = self.items.pop(key)
-                kind, ents = parts(key) or ("", [])
-                self.items["|".join([kind, *(eid if e == old else e for e in ents)])] = rec
+                head, *ents = key.split("|")
+                self.items["|".join([head, *(eid if e == old else e for e in ents)])] = rec
             if named:
                 self._save()
 
@@ -146,7 +151,7 @@ class SetAside:
 
     def of(self, *kinds: str) -> dict[str, dict[str, Any]]:
         """Those of these kinds (none given: all)."""
-        return {k: v for k, v in self.items.items() if not kinds or k.split("|", 1)[0] in kinds}
+        return {k: v for k, v in self.items.items() if not kinds or k.split("|", 1)[0].split(":", 1)[0] in kinds}
 
     @callback
     def put(self, key: str, level: str | None, sig: str = "", note: str = "") -> str | None:

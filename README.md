@@ -129,7 +129,7 @@ on the board, counted on Home, and raised as a Repair in Home Assistant.
 
 ## History and Why?
 
-![History answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/why.png)
+![History answering "Garage: left open: why did or didn't it run?": conditions not met, condition 1 needs Garage Door to be open and it was closed](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/why.png)
 
 - **History:** every run and change in a function, live, each run's chain lit on the board.
 - **Why did or didn't it run?** Its last runs and, for each that stopped, the condition that failed and the value it
@@ -230,7 +230,7 @@ Copy `custom_components/functions_board` into the `custom_components` folder of 
 
 [Getting started](docs/getting-started.md) walks through it.
 
-The page opens on a short welcome. **Import from my setup** lists the systems it found; open a group to untick pieces that don't belong, rename it, merge it with another or separate it again, and import it. Or start a **New function** and build it from the board. From then on the page opens on [Home](#home).
+The page opens on a short welcome. **Sort into functions** lists the systems it found; open a group to untick pieces that don't belong, rename it, merge it with another or separate it again, and import it. Or start a **New function** and build it from the board. From then on the page opens on [Home](#home).
 
 ## What it changes in your Home Assistant
 

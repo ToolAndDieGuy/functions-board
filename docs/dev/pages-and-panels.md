@@ -13,12 +13,13 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   keeps its size and state underneath); `_leavePage()` (from `_open`) takes it off;
   `_pageDraw(name)`/`_pageTitle(name)` are the tables a new page joins. The panel opened at its own address shows Home
   and reads no function until one is opened; with no functions there is no Home (the welcome). Home's cards:
-  `_homeCard`, one tag (`homeTag`: problem, check, paused) and the order (`homeOrder`, the person's choice since
+  `_homeCard`, one tag (`homeTag`: the first of `homeNeeds`, else paused, off) and the order (`homeOrder`, the person's choice since
   0.38.0: see Home's order). The left column (`ui/list.js`) is navigation: `.lnav` (Home, Map, Sort into functions,
   Home health, and since 0.39.0 **Tools**, a fold over the rest: `_navTools`, `ui.navMore`; a tool's page showing keeps its button), the
   functions, `.lfoot` (Help). A card says **Paused** only while the function has a hold (`_pauseOf`, the
   integration's word); automations off for any other reason are a gray count (`homeOff`, `offWords`: "3 of 10
-  automations off", tag `off`, which moves no card), said beside the function's name on its board too (`ui/onoff.js`'s
+  automations off", tag `off`, which moves no card; `homeNeeds` is 0.39.0b8's one answer to "does it need a look", see The
+  look), said beside the function's name on its board too (`ui/onoff.js`'s
   `_offState`, `_offChip`, `_renderOff` from `_renderPause`; `off-list` lists which, `off-pick` goes to one; not in a
   version tab). Home shows every function's card at every width. The fake's panel route follows the address
   (`routeNow`, on `location-changed` and `popstate`), as Home Assistant's panel resolver hands it on. **Home health as
@@ -26,9 +27,12 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   its class, `.hhdlg`); `_pageLeft(name)` is what a page stops when it's left (`_closeModal` no longer ends Home
   health's look), `_pageToBoard()` goes from a page to the function's board under it. `_hhPage` starts the look when
   the page shows and keeps it while it does; `_hhDraw` draws every section and shows one (`HEALTH_TABS`,
-  `healthCounts(res)` in `lib/health.js`; `hh-tab` and the phone's `.hhsel` replace the address); `_hhOpen` while it
+  `healthCounts(res)` in `lib/health.js`; `hh-tab` replaces the address); on a phone (0.39.0b8) `_hhStack` puts the sections with
+  something in them under one another, those with nothing (a count of 0; null is still being read, and is shown) under one
+  fold, and `_hhToSec` goes to the one the address names. `_hhOpen` while it
   shows looks again. Home's card reads `_hhSummary()` (`_hhSum`: the page's own look, or `_hhPrime`'s light one,
-  `_hhLoad(r, { light })`: no template traps, no attributes) and `_hhRunLine()`; `healthRun.fns` keeps how each
+  `_hhLoad(r, { light })`: no template traps, no attributes; what the page read of those is kept in `_hhSum.slow` until a
+  config is saved), older than ten minutes looked at again (`_hhSumOld`), and `_hhRunLine()`; `healthRun.fns` keeps how each
   function's checks did (`_hhRunOf`), for its card's `check` tag. **Labels, Snapshots and Replace as pages** (step 4):
   `page()` takes `title` and `back` for a view under a page's first; a page's foot is `dialogFoot` (`cancel: false`
   where the way back is at the top), and `modal-cancel` inside `.page` is `_pageBack()` (up one view, else Home).
@@ -205,18 +209,21 @@ What was taken, and where it is:
   more, hidden under a phone's sheet) and `tune-jump` (`ui/tune.js`: `heads`, collected as the sections are made).
   Each scrolls its section to the top and gives its heading the focus.
 - **Home's counts** are `homeCounts` and `homeFilter` (`lib/home.js`, `HOME_FILTERS`): one rule counts and filters, so
-  a count never says a number its list doesn't show. The filter is `_homeFlt`, the page's own, never kept, and never
+  a count never says a number its list doesn't show. **What needs a look** is `homeNeeds(card)` (0.39.0b8: problem, run,
+  check, look), and the count, the filter, the order `prob`, the tag and the red of the Failed figure all ask it. `runBad` is
+  Home health's own list (`_hhFailed`: `lastFailed(res)`), so it is known once Home has looked. `healthLook(n, k)` is what of
+  a section Home counts: the page's number, less an automation in YAML without an id. The filter is `_homeFlt`, the page's own, never kept, and never
   the order's (Arrange has every function). **A card's links** are `home-go` → `_homeGo(label, what)`: the function
   opened, then its Edit, Checks or History, unless the person went elsewhere meanwhile (`_navGen`).
 - **Home as rows** (asked for after the rest): `homeView(ui, key)` and `homeViewSet` (`lib/home.js`, `HOME_VIEWS`).
   The choice is in the person's own `ui.homeView`, by the same width key as Board | List (`_olKey`, which the list
   offers). There is one card markup: rows are the class `hrows` on each `.hcards` and the rules under it in
-  `lib/styles.js` (the links' words are hidden to the eye only; a phone's row drops what the function is made of and
-  its bars). A new thing on a card needs a place in the row too. Arrange keeps its own layout.
+  `lib/styles.js` (the links' words are hidden to the eye only; a phone's row drops what the function is made of,
+  its bars and, 0.39.0b8, its links: `bare`). With none chosen a phone has rows and a wide board cards. A new thing on a card needs a place in the row too. Arrange keeps its own layout.
 - **A card's figures** (0.39.0b7): `cardFigures` (`lib/home.js`) from what `_actCard` (`ui/early.js`) gives; drawn as
   cards only, where a row has the small bars. They read nothing new: the same `functions_board/activity` answer.
-  `activityCounted` says how many of the 14 days were counted, and a figure nobody worked out is a dash, never 0. The
-  figures are `aria-hidden`: the chart's label says them in a sentence, and a `.srt` span the checks.
+  `activityCounted` says how many of the 14 days were counted, and a figure nobody worked out is a dash, never 0. Checks is
+  there only on a function that has any. The figures are `aria-hidden`: the chart's label says them in a sentence, and a `.srt` span the checks.
 - **Not taken**, each a feature of its own rather than part of the look, and cheap to add on these: favorites (stars
   on cards, a count of them), the column's width dragged, a brand line over the column, a
   zoom percentage that resets, a button that hides the toolbar, a panel widened to the whole board, and scopes in
@@ -224,8 +231,9 @@ What was taken, and where it is:
 
 ## History's reach (0.39.0b7)
 
-It shows the time picked and goes on until it has the latest `HIST_LATEST` events, under a line where the time picked ends
-(no choice of its own: the maintainer's call). **Nothing is stored for it**: Home Assistant's recorder is the rolling
+It shows the latest `HIST_LATEST` events: the last `DBG_BACK` minutes first, then backwards until it has them (no choice of
+its own: the maintainer's call. The control over it, "From the last", went in 0.39.0b8: all it still did was move a line across a
+list that fit). **Nothing is stored for it**: Home Assistant's recorder is the rolling
 store, with what caused each. `_dbgFill` reads the logbook backwards from there, a longer stretch each time (`histOlder`, `HIST_SPANS`), until there are enough.
 
 - `g.from`: everything since then was read. A row older than that is `old` (the traces and the function's own log reach
@@ -235,12 +243,17 @@ store, with what caused each. `_dbgFill` reads the logbook backwards from there,
 - The integration fills the recorder's two gaps: a stop by a condition (`_dbgStops`, from `functions_board/activity` with
   `ids`) and how a run ended whose trace is gone (`runEnded`, from the runs it keeps; `exec: 'gone'` when nobody knows).
   Such a row has `gone: true`: no trace is asked for or offered.
+- **Why?, from a row** (0.39.0b8, `_dbgAsk(e)`): a run its conditions stopped has no logbook entry (Home Assistant fires
+  `automation_triggered` only once they pass), so nothing can be followed back from it. It asks about the entity the failed
+  condition read (`e.stop`, from `stoppedAt` in `lib/wiring.js`, which finds the condition at a trace's path, nested ones too).
+  Asked about a moment, `_openCause` reads up to that moment, and says so when the logbook has nothing there.
 
 ## The room a panel leaves (0.39.0b7)
 
 `_viewRoom` (`ui/view.js`), asked from `_inspWidth` at every draw and answered when the room changed: `_room` keeps the view
 from before and the one it made. Closed, the view goes back **only if it is still the one it made**; moved meanwhile, by a
-person or by a moment lit, it stays. A box's own panel moves nothing. The view it makes isn't saved.
+person or by a moment lit, it stays. A box's own panel moves nothing. The view it makes isn't saved. It goes no smaller than
+half size (0.39.0b8: at 40% no name can be read), and a panel starts at 45% of the board, 620 px at most.
 
 ## A phone's own layout (0.39.0b7)
 
@@ -248,7 +261,8 @@ The maintainer's rule: the two needn't match. Density is dealt with on a phone (
 the HTML differs); a wide board keeps its words in sight.
 
 - `lead()` (`lib/kit.js`): every page's and panel's explanation. Folded on a phone unless `full` (nothing in the list yet).
-  A dialog's lead says what it is about to change and is never folded. A page drawn whole each time wraps its HTML in
+  Edit's is one line of words over one row of tools (Find, Arrange and, on a phone, ⋮ with Hide suggestions; 0.39.0b8). The
+  Map opens on its List there. A dialog's lead says what it is about to change and is never folded. A page drawn whole each time wraps its HTML in
   `leadKept`.
 - The list's head is `shut` behind the jump bar's first button. Closing it clears what was typed.
 - Undo and Redo are hidden while there is nothing to undo, not merely off.

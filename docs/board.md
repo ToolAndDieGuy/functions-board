@@ -129,7 +129,7 @@ Every piece the board shows is a row, under what it is to the function:
 |---|---|
 | **Inputs** | what the function only reads: what starts it and what it checks |
 | **Logic** | its automations and scripts |
-| **In the middle** | what it both changes and reads: a timer one automation starts and another waits for |
+| **In and out** | what it both changes and reads: a timer one automation starts and another waits for |
 | **Outputs** | what it only changes or runs |
 | **Not wired** | in the function, with none of its arrows |
 | **Related** | not in the function: related automations and Node-RED flows that use its pieces |
@@ -258,9 +258,9 @@ Only what applies to the box you selected is listed, in five groups:
 4. **On this board**
    - **Keep in place** / **Let Auto-arrange move it**.
    - **Add to section** / **Take out of section** (with [sections](big-functions.md#sections)).
-   - **Remove** (in the function): takes the function's label off it. It stays in Home Assistant and keeps working.
+   - **Remove from this function** (in the function): takes the function's label off it. It stays in Home Assistant and keeps working.
    - **Add to function** (outside or related): puts the function's label on it.
-5. **Delete** (automations, scripts, scenes and helpers): deletes it from Home Assistant, after
+5. **Delete from Home Assistant…** (automations, scripts, scenes and helpers): deletes it, after
    showing what uses it ([Before you delete](where-used.md#before-you-delete)).
 
 ## Clicking an arrow

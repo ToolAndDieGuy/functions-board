@@ -99,8 +99,9 @@ export const viewPart = {
         const ns = [...this._visibleKeys()].map((k) => m.nodes.get(k)).filter(Boolean);
         const x0 = Math.min(...ns.map((n) => n.x)), x1 = Math.max(...ns.map((n) => n.x + n.w)), pad = 24;
         if (ns.length && x1 * from.k + from.x > W - pad) {
-          // (no smaller than can be read: then its start, if that was in sight, else what was in the middle)
-          const kf = (W - pad * 2) / Math.max(1, x1 - x0), k = Math.min(from.k, Math.max(0.4, kf)), mid = vp.clientHeight / 2, y = mid - ((mid - from.y) / from.k) * k;
+          // (no smaller than can be read, half size (0.39.0b8: it went to 40%): then its start, if that was in sight, else what
+          // was in the middle)
+          const kf = (W - pad * 2) / Math.max(1, x1 - x0), k = Math.min(from.k, Math.max(0.5, kf)), mid = vp.clientHeight / 2, y = mid - ((mid - from.y) / from.k) * k;
           to = kf >= k ? { k, x: (W - (x1 - x0) * k) / 2 - x0 * k, y } : x0 * from.k + from.x >= 0 ? { k, x: pad - x0 * k, y } : { k: from.k, x: from.x - (vp.clientWidth - W) / 2, y: from.y };
         }
         this._room = { key, label: m.label, from, to: Object.assign({}, to) };

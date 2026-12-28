@@ -348,11 +348,20 @@ test('9.4 why didn\'t it run: the condition that stopped it, named', async ({ br
   await openFn(page, /garage/i);
   await fbq(page, '[data-act="lens"][data-v="history"]').click();
   await until(() => el(page, (b) => b._dbg && b._dbg.rec), 5000);
+  const from = new Date(Date.now() - 1000).toISOString();
   await ws(page, { type: 'fire_event', event_type: 'timer.finished', event_data: { entity_id: TIMER } });
   const row = await until(() => el(page, (b, k) => { const e = b._dbg.entries.slice().reverse().find((x) => x.kind === 'run' && x.key === k && x.why); return e ? e.why : null; }, LEFT), 12000);
-  check('9.4 the timeline says which condition stopped it and what it saw', /condition 1 wasn't met: Garage Door is open \(it was closed, needs open\)/.test(row || ''), row);
+  check('9.4 the timeline says which condition stopped it and what it saw', /condition 1 needs Garage Door to be open; it was closed/i.test(row || ''), row);
+  // (0.39.0b8) what Why? goes by: Home Assistant's logbook has nothing for a run its conditions stopped (it fires the event the
+  // entry is made of only once they pass), so there is nothing to follow back from it, and it asks about what stopped it
+  await page.waitForTimeout(3000);
+  const logged = await ws(page, { type: 'logbook/get_events', start_time: from, entity_ids: [LEFT] });
+  check('0.39.0b8 Home Assistant\'s logbook has nothing for a run its conditions stopped', Array.isArray(logged) && !logged.some((r) => r.domain === 'automation' || r.context_event_type === 'automation_triggered'), logged);
+  await el(page, (b, k) => { const e = b._dbg.entries.slice().reverse().find((x) => x.kind === 'run' && x.key === k && x.why); return b._dbgPick(e.id); }, LEFT);
+  const ask = await until(() => el(page, (b) => { const w = b._$.drawer.querySelector('.dstep [data-act="dbg-why"]'); return w ? w.textContent.trim() : null; }), 5000).catch(() => null);
+  check('0.39.0b8 ... and its Why? asks about what stopped it', /^Why was Garage Door closed\?$/i.test(ask || ''), ask);
   await select(page, LEFT);
-  const why = await until(async () => { const t = await fbq(page, '.drawer .dwhy').textContent().catch(() => ''); return /wasn't met/.test(t) ? t : null; }, 6000);
+  const why = await until(async () => { const t = await fbq(page, '.drawer .dwhy').textContent().catch(() => ''); return /needs Garage Door to be/.test(t) ? t : null; }, 6000);
   check('9.4 selecting the automation answers why did or didn\'t it run', !!why && /Conditions not met/.test(why), why);
   check('9.4 no errors', page.logs.length === 0, page.logs);
   await ctx.close();

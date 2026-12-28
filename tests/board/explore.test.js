@@ -33,6 +33,13 @@ const openEx = async (page) => {
 };
 const found = (page, what = 'res') => until(() => el(page, (b, w) => (b._sbx && b._sbx.ex && !b._sbx.ex.running && b._sbx.ex[w]) ? true : null, what), 90000);
 const explore = async (page) => { await openEx(page); await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click(); await found(page); };
+// (0.39.0b8) a shake is one of the ways to go on, once something was looked for
+const shakeIt = async (page) => {
+  if (!(await el(page, (b) => !!(b._sbx.ex && b._sbx.ex.res)))) { await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click(); await found(page); }
+  await el(page, (b) => { b.__tried0 = b._sbx.ex.ex.tried; });
+  await fbq(page, '.drawer .sbex [data-act="sbx-ex-ways"]').click();
+  await fbq(page, '.menu [data-act="sbx-shake"]').click();
+};
 const rowOf = (page, re) => el(page, (b, src) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); return r ? { key: r.dataset.key, text: r.textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act + ':' + x.textContent.trim()) } : null; }, re.source);
 const press = (page, re, act) => el(page, (b, [src, a]) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); r.querySelector(`[data-act="${a}"]`).click(); }, [re.source, act]);
 
@@ -52,6 +59,13 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   // (0.39.0b3) what a scenario is and what its two buttons are for is said above them, and each one's outcome is in labelled lines
   const what = await D(page, (b) => { const w = b._$.drawer.querySelector('.sbex [data-key="scs"] .sbxwhat'); return w ? { p: w.querySelector('p').textContent, dt: [...w.querySelectorAll('dt')].map((x) => x.textContent.trim()), dd: [...w.querySelectorAll('dd')].map((x) => x.textContent.trim()) } : null; });
   check('0.39.0 above the scenarios: what a scenario is, and what Show and Keep as a check each do for you', !!what && /^A scenario is something that can happen here/.test(what.p) && /fewest that, between them, run every piece/.test(what.p) && what.dt.join() === 'Show,Keep as a check' && /watch what happens and why\. Nothing in your home changes\.$/.test(what.dd[0]) && /played again whenever the function changes, and you are told when it no longer ends this way\.$/.test(what.dd[1]), what);
+  const scsH = (await txt(page, '.sbex [data-key="scs"] .sbexh'))[0] || '', nSc = await D(page, (b) => b._sbx.ex.res.scenarios.length);
+  check('0.39.0b8 ... headed by how many run how many of the pieces', scsH === `${nSc} scenarios run 8 of the 9 pieces`, scsH);
+  // (0.39.0b8) one button goes on, with the ways to: further, a shake, from the start
+  await fbq(page, '.drawer .sbex [data-act="sbx-ex-ways"]').click();
+  const goOn = await D(page, (b) => ({ menu: [...b._$.board.querySelectorAll('.menu [data-act]')].map((x) => x.dataset.act), btns: [...b._$.drawer.querySelectorAll('.sbex .sbxgo [data-act]')].map((x) => x.dataset.act) }));
+  await D(page, (b) => b._closeMenu());
+  check('0.39.0b8 ... and one button to go on, with the ways to under it', goOn.btns.join() === 'sbx-ex-ways' && goOn.menu.join() === 'sbx-ex-more,sbx-shake,sbx-explore', goOn);
   const lines = await D(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] .fbrow')].find((x) => /Guest welcome/.test(x.textContent)); return r ? [...r.querySelectorAll('.sbxol')].map((x) => [x.querySelector('.sbxk').textContent, x.textContent.replace(/\s+/g, ' ').trim()]) : null; });
   check('0.39.0 a scenario\'s outcome in labelled lines: what runs, what it leaves, and what only it runs', !!lines && lines.map((l) => l[0]).join() === 'Runs,Leaves,Only this one runs' && lines[2][1] === 'Only this one runs Guest welcome', lines);
   const look = await txt(page, '.sbex .sbxf'), never = await rowOf(page, /Frost guard/);
@@ -94,13 +108,13 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   const ed = await until(() => el(page, (b, l) => (b._fnRules(l).length ? b._fnRules(l) : null), lid), 8000).catch(() => null);
   const edRow = await el(page, (b, t) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="sug"] .fbrow')].find((x) => x.textContent.startsWith(t)); return r ? { text: r.textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act) } : null; }, other);
   check('0.39.0 ... changed there and saved, it is the function\'s rule as changed, and the suggestion says Added', !!ed && ed.length === 1 && ed[0].secs === 2700 && !!edRow && /Added/.test(edRow.text) && edRow.acts.length === 0, { ed, edRow });
-  await el(page, (b, l) => { b._setFnRules(l, []); b._save(); b._rulesChanged(); }, lid);
+  await el(page, (b, l) => { b._rulesChanged(l, []); }, lid);
   await until(() => el(page, (b, l) => (b._fnRules(l).length === 0 ? true : null), lid), 8000);
   await press(page, /When Hall motion becomes on, Hall light must be on/, 'sbx-ex-rule');
   const r1 = await until(() => el(page, (b, l) => (b._fnRules(l).length ? b._fnRules(l) : null), lid), 8000).catch(() => null);
   check('0.39.0 one added is a rule of the function, and says Added', JSON.stringify(r1) === JSON.stringify([{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }]) && /Added/.test((await rowOf(page, /When Hall motion becomes on, Hall light must be on/)).text), r1);
   // (0.39.0b8) deleted from the function's rules, it can be added again
-  await el(page, (b, l) => { b._setFnRules(l, []); b._save(); b._rulesChanged(); }, lid);
+  await el(page, (b, l) => { b._rulesChanged(l, []); }, lid);
   const gone = await until(async () => { const r = await rowOf(page, /When Hall motion becomes on, Hall light must be on/); return r && !/Added/.test(r.text) ? r : null; }, 5000).catch(() => null);
   check('0.39.0b8 an added rule deleted since can be added again', !!gone && gone.acts.some((x) => x.startsWith('sbx-ex-rule:')), gone);
   await fbq(page, '.drawer .sbex [data-key="sug"] .sbxsh [data-act="sbx-ex-rule"]').click();
@@ -145,7 +159,8 @@ test('0.39.0 Explore: a scenario shown, what was intended, and what was found is
   const { page } = await ready(browser, fake);
   await openEx(page);
   const intro = (await txt(page, '.sbex'))[0];
-  check('0.39.0 Explore says what it will do before it does it, and offers the shake beside it', /a way to make each automation and script here run/.test(intro) && /search, not a proof/.test(intro) && (await fbq(page, '.drawer .sbex [data-act="sbx-shake"]').count()) === 1, intro);
+  const ways0 = await el(page, (b) => ({ btns: [...b._$.drawer.querySelectorAll('.sbex .sbxgo [data-act]')].map((x) => x.dataset.act), how: !!b._$.drawer.querySelector('.sbex [data-key="ex-how"]:not([open])') }));
+  check('0.39.0b8 Explore says what it is for before anything else, with one way to start; how it looks is under a fold', /^Finds what nobody thought to try: a piece that never gets to run/.test(intro) && /search, not a proof/.test(intro) && ways0.btns.join() === 'sbx-explore' && ways0.how, { intro, ways0 });
   // one piece picked on the board: only that one
   await fbq(page, '.nodes .node[data-key="automation.fb_guest"]').click();
   await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
@@ -175,7 +190,7 @@ test('0.39.0 Explore: a scenario shown, what was intended, and what was found is
   await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
   await press(page, /Frost guard/, 'sbx-ex-meant');
   const aside = await until(() => el(page, (b) => { const f = b._$.drawer.querySelector('.sbex [data-key="ex-meant"]'); return f && !b._$.drawer.querySelector('.sbex .sbxf:not(.fbfold .sbxf)') ? f.querySelector('summary').textContent : null; }), 8000).catch(() => null);
-  check('0.39.0 said to be intended, it is no longer worth a look, and is kept for every board until the automation changes', /1 marked as intended/.test(aside || '') && !!fake.aside['nostart|automation.fb_never'] && fake.aside['nostart|automation.fb_never'].level === 'meant' && /Nothing found that is worth a look/.test((await txt(page, '.sbex .sbxclean'))[0] || ''), [aside, fake.aside]);
+  check('0.39.0 said to be intended, it is no longer worth a look, and is kept for every board until the automation changes', /1 marked as intended/.test(aside || '') && !!fake.aside['nostart|automation.fb_never'] && fake.aside['nostart|automation.fb_never'].level === 'meant' && /^No trouble found\.$/.test((await txt(page, '.sbex .sbxclean'))[0] || ''), [aside, fake.aside]);
   await D(page, (b) => { b._$.drawer.querySelector('.sbex [data-key="ex-meant"]').open = true; b._$.drawer.querySelector('.sbex [data-key="ex-meant"] [data-act="sbx-ex-back"]').click(); });
   const again = await until(() => el(page, (b) => (b._$.drawer.querySelector('.sbex .sbxf') && !b._$.drawer.querySelector('.sbex [data-key="ex-meant"]')) || null), 8000).catch(() => null);
   check('0.39.0 ... and that can be taken back', again === true && !fake.aside['nostart|automation.fb_never'], fake.aside);
@@ -198,17 +213,17 @@ test('0.39.0 Shake it: every combination of what the function reads that changed
   const { page } = await ready(browser, fake);
   // nothing changed: nothing to shake
   await openEx(page);
-  await fbq(page, '.drawer .sbex [data-act="sbx-shake"]').click();
+  await shakeIt(page);
   await found(page, 'shake');
-  check('0.39.0 nothing it reads changed in the week: it says so and plays nothing', /Nothing this function reads changed in the past week/.test((await txt(page, '.sbex [data-key="shake"]'))[0] || '') && (await D(page, (b) => b._sbx.ex.ex.tried)) === 0);
+  check('0.39.0 nothing it reads changed in the week: it says so and plays nothing', /Nothing this function reads changed in the past week/.test((await txt(page, '.sbex [data-key="shake"]'))[0] || '') && (await D(page, (b) => b._sbx.ex.ex.tried === b.__tried0)));
   // a week in which motion, guest mode and the door changed, and the lamp (which the function only changes) too
   const now = Date.now() / 1000, rows = (...ss) => ss.map((s, i) => ({ s, lu: now - 6 * 86400 + i * 3600, a: {} }));
   fake.history = { [MOTION]: rows('off', 'on', 'off', 'on', 'off'), [GUEST]: rows('off', 'on', 'off'), [DOOR]: rows('closed', 'open', 'closed', 'unavailable', 'closed'), [LAMP]: rows('off', 'on', 'off') };
   await D(page, (b) => b._closeDrawer());
   await openEx(page);
-  await fbq(page, '.drawer .sbex [data-act="sbx-shake"]').click();
+  await shakeIt(page);
   await found(page, 'shake');
-  const sh = await D(page, (b) => { const s = b._sbx.ex.shake, r = b._sbx.ex.res; return { vars: s.vars.map((v) => v.id + ':' + v.vals.join('/')), total: s.total, whole: s.whole, orders: s.orders, played: s.played, sum: r.outcomes.reduce((a, o) => a + o.n, 0), ways: r.outcomes.length, sets: [...new Set(b._sbx.ex.ex.runs.flatMap((x) => x.log.filter((e) => e.you).map((e) => e.key)))].sort() }; });
+  const sh = await D(page, (b) => { const s = b._sbx.ex.shake, r = b._sbx.ex.res; return { vars: s.vars.map((v) => v.id + ':' + v.vals.join('/')), total: s.total, whole: s.whole, orders: s.orders, played: s.played, sum: r.outcomes.reduce((a, o) => a + o.n, 0), ways: r.outcomes.length, sets: [...new Set(r.outcomes.flatMap((o) => r.all.get(o.key).steps.filter((e) => e.op === 'set').map((e) => e.id)))].sort() }; });
   const text = (await txt(page, '.sbex [data-key="shake"]'))[0];
   check('0.39.0 only what the function reads and that changed is shaken, through the states it was in: never what it only changes, never a state like unavailable', sh.vars.join(' ') === `${MOTION}:off/on ${DOOR}:closed/open ${GUEST}:off/on` && sh.sets.join() === [MOTION, DOOR, GUEST].sort().join(), sh);
   check('0.39.0 few enough, every combination is played, in more than one order, and it says so', sh.total === 8 && sh.whole && sh.orders >= 2 && /^ShakenEvery one of the 8 combinations of Hall motion, Garage Door, Guest mode, as each was seen in the past week\. Each in \d orders\./.test(text), [sh, text]);

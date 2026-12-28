@@ -255,6 +255,46 @@ async def test_what_the_template_watch_kept_is_taken_over_once(hass: HomeAssista
     assert again.items == {}
 
 
+async def test_a_dismissed_row_of_home_health_is_kept_and_follows_its_entity(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    """0.39.0b8: any row of Home health's own lists: more than one of an entity, each with a mark of what was found; what
+    has no entity (a blueprint, a dashboard) by a name shaped like one."""
+    from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE  # noqa: PLC0415
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    from custom_components.functions_board.setaside import SetAside, parts  # noqa: PLC0415
+
+    await _home(hass)
+    aside, ws = _aside(hass), await hass_ws_client(hass)
+
+    async def put(key: str, **more) -> dict:
+        await ws.send_json_auto_id({"type": "functions_board/set_aside", "key": key, **more})
+        return await ws.receive_json()
+
+    reg = er.async_get(hass)
+    ent = reg.async_get_or_create("automation", "automation", "row", suggested_object_id="row").entity_id
+    for key in (f"found:abc12|{ent}", f"found:zz9|{ent}", "found:abc12|blueprint.me_some_thing_yaml"):
+        assert (await put(key, level="meant", sig="1:2"))["success"]
+    assert len(aside.items) == 3 and aside.items[f"found:zz9|{ent}"]["sig"] == "1:2" and set(aside.of("found")) == set(aside.items) and not aside.of("conflict")
+    # a kind that has a mark needs one, and one that hasn't takes none; nor another level, nor two entities
+    for bad in (f"found|{ent}", f"found:|{ent}", f"found:NO|{ent}", f"found:{'a' * 17}|{ent}", f"quiet:abc|{ent}", f"found:abc|{ent}|{ent}"):
+        assert parts(bad) is None and (await put(bad, level="meant"))["error"]["code"] == "bad_key"
+    assert (await put(f"found:abc12|{ent}", level="week"))["error"]["code"] == "bad_level"
+    reg.async_update_entity(ent, new_entity_id="automation.row_two")
+    await hass.async_block_till_done()
+    assert set(aside.items) == {"found:abc12|automation.row_two", "found:zz9|automation.row_two", "found:abc12|blueprint.me_some_thing_yaml"}
+    # read again as a restart reads it (written as Home Assistant stops)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    again = SetAside(hass)
+    await again.async_load()
+    assert again.items == aside.items
+    # brought back, and gone with its entity
+    assert (await put("found:zz9|automation.row_two"))["success"] and "found:zz9|automation.row_two" not in aside.items
+    reg.async_remove("automation.row_two")
+    await hass.async_block_till_done()
+    assert set(aside.items) == {"found:abc12|blueprint.me_some_thing_yaml"}
+
+
 async def test_what_is_meant_follows_every_entity_it_names(hass: HomeAssistant) -> None:
     """0.39.0: two automations that pull one thing two ways on purpose: three entities in one key."""
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
@@ -315,7 +355,7 @@ async def test_diagnostics_say_how_many_never_which(hass: HomeAssistant, hass_ws
         out = (await ws.receive_json())["result"]
         tw = out["template_watch"]
         assert tw["sensors"] == 2 and tw["automations"] == 2 and tw["dismissed"] == 1 and set(tw) == {"since", "sensors", "automations", "dismissed"}
-        assert out["set_aside"] == {"sensor": 1, "trigger": 0, "conflict": 0, "blocked": 0, "stopped": 0, "slower": 0, "busier": 0, "quiet": 0, "nostart": 0}
+        assert out["set_aside"] == {"sensor": 1, "trigger": 0, "conflict": 0, "blocked": 0, "stopped": 0, "slower": 0, "busier": 0, "quiet": 0, "nostart": 0, "found": 0}
         assert "canary-sig-5521" not in json.dumps(out) and "door_open" not in json.dumps(tw)
 
 

@@ -1,4 +1,5 @@
 export * from './i18n.js';
+export * from './times.js';
 export * from './styles.js';
 export * from './clock.js';
 export * from './link.js';
@@ -13,6 +14,7 @@ export * from './router.js';
 export * from './home.js';
 export * from './loose.js';
 export * from './outline.js';
+export * from './looked.js';
 export * from './timeline.js';
 export * from './inspector.js';
 export * from './tpltrue.js';

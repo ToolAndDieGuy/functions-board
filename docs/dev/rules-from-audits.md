@@ -129,3 +129,10 @@ Earlier ones are with the thing they are about.
   it up, and the next called what the switch did an edit. The mark is now the time of the switch: it is done with once a look
   has seen the fingerprint move, or after `SWITCH_SETTLES`. **A mark that says "the next change is mine" is let go by seeing
   that change, or by time: never by the next look at whatever there is.**
+- **"Not looked at" said as "looked, and found none"** (0.39.0b8, a usability audit of the whole board). Four screens did it: a
+  rule with no row in a check's stored result was "Didn't come up: nothing here tests it yet"; a change tried on days with
+  nothing recorded was "exactly the same"; a run its conditions stopped had a Why? that answered "no run of it"; three arrows
+  into three boxes that each said "0 in". **An answer carries how much was looked at, from where it was looked at** (`lib/looked.js`; `docs/design.md`, component 10), and none of the three wordings stands in for another. A count shown twice is
+  made once: what a box, a tile or a tag says comes from the function that made the list, never from a second look.
+- **One way for a thing to change** (0.39.0b8). The rules were changed from two places, and only one of them ran the checks
+  again. A change with consequences has one method that has them all; whoever changes it calls that.

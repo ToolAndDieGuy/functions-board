@@ -2,12 +2,15 @@
 // (0.38.0: the person's choice, one of HOME_SORTS or an order of their own, kept by BoardSync).
 //
 // A card: { label, name, probs: { e, w } | null (Problems' counts: errors, worth a look), checkBad: n (saved checks
-// that failed or couldn't tell in the last Check every function), paused: bool, ran: ms | null (its newest run),
+// that failed or couldn't tell in the last Check every function), runBad: n (its automations whose last run failed: Home
+// health's own list of them), paused: bool, ran: ms | null (its newest run),
 // size: n (its pieces and devices), changed: ms | null (last edited, or a version made active), areas: [names] }.
 //
-// homeTag(card) -> 'problem' | 'check' | 'paused' | 'off' | null. One tag at most, the most pressing: something
-// broken, then a check that didn't pass, then paused, then some of its automations off (card.off of card.autos).
-// "Worth a look" alone is no tag: Problems says it on the function's own page.
+// homeNeeds(card) -> [{ k: 'problem' | 'run' | 'check' | 'look', n }], the most pressing first: why the function needs a
+// look, and the one answer to that question on Home (0.39.0b8). The count at the head, its filter, the order "Problems,
+// most first", the card's tag and the red of its Failed figure all ask it, so none of them can say another thing.
+// homeTag(card) -> the first of those, else 'paused' | 'off' (some of its automations: card.off of card.autos) | null.
+// One tag at most; every function the count has wears its reason.
 // homeOrder(cards, by, order) -> a sorted copy: by one of HOME_SORTS, or by `order` (a list of label ids; what it
 // doesn't have comes after, by name). What is alike is by name.
 import { P, T } from './i18n.js';
@@ -65,9 +68,14 @@ export function onState(now, pause, ref) {
   return { state, n: ids.length, on, off: off.length, na: all.length - ids.length, back, toRef, added: ref ? ids.filter((k) => !(k in ref)).length : 0 };
 }
 
+// something broken, an automation whose last run failed, a saved check that fails or can't say, a thing worth a look
+export function homeNeeds(c) {
+  const p = (c && c.probs) || {};
+  return [{ k: 'problem', n: p.e }, { k: 'run', n: c && c.runBad }, { k: 'check', n: c && c.checkBad }, { k: 'look', n: p.w }].filter((x) => x.n > 0);
+}
 export function homeTag(c) {
-  if (c && c.probs && c.probs.e > 0) return 'problem';
-  if (c && c.checkBad > 0) return 'check';
+  const first = homeNeeds(c)[0];
+  if (first) return first.k;
   if (c && c.paused) return 'paused';
   if (c && ((c.off > 0 && c.autos > 0) || c.na > 0)) return 'off';
   return null;
@@ -77,33 +85,33 @@ export function homeTag(c) {
 export const HOME_SORTS = ['name', 'prob', 'area', 'size', 'ran', 'changed'];
 
 // (0.39.0b6) The counts at the head of Home. Each is a filter of the cards under it, by the very rule that counted it, so a
-// count never says a number its list doesn't show. They overlap (a paused function may also have no checks), and "all"
-// is every card. A card: what _homeCard makes (probs: { e, w }, checkBad, paused, checks).
-export const HOME_FILTERS = ['all', 'review', 'paused', 'nochecks'];
+// count never says a number its list doesn't show. They overlap (a paused function may also need a look), and "all"
+// is every card. A card: what _homeCard makes (probs: { e, w }, runBad, checkBad, paused).
+export const HOME_FILTERS = ['all', 'review', 'paused'];
 const HOME_IS = {
   all: () => true,
-  // something to look at: a problem or a thing worth a look on its board, or a saved check that fails or can't be told
-  review: (c) => !!(c.checkBad || (c.probs && (c.probs.e || c.probs.w))),
+  review: (c) => homeNeeds(c).length > 0,
   paused: (c) => !!c.paused,
-  nochecks: (c) => !c.checks,
 };
 export function homeFilter(cards, key) { const is = HOME_IS[key] || HOME_IS.all; return (cards || []).filter(is); }
 // (0.39.0b6) Home's functions as cards or as rows, one to a line: the person's own choice, kept with their view of the
-// board, one for each width of screen (as Board | List is). Anything else kept there reads as cards.
+// board, one for each width of screen (as Board | List is). With none chosen (or anything else kept there) it is cards, and
+// on a phone rows (0.39.0b8: cards there are one function to a screen).
 export const HOME_VIEWS = ['cards', 'rows'];
-export function homeView(ui, key) { const v = ui && ui.homeView && ui.homeView[key]; return HOME_VIEWS.includes(v) ? v : 'cards'; }
+export function homeView(ui, key) { const v = ui && ui.homeView && ui.homeView[key]; return HOME_VIEWS.includes(v) ? v : key === 'narrow' ? 'rows' : 'cards'; }
 export function homeViewSet(ui, key, v) { const was = (ui && ui.homeView) || {}; return HOME_VIEWS.includes(v) ? Object.assign({}, was, { [key]: v }) : was; }
 export function homeCounts(cards) { return Object.fromEntries(HOME_FILTERS.map((k) => [k, homeFilter(cards, k).length])); }
 // (0.39.0b7) the figures on a card: how often its automations ran, how many of those runs failed, how often a condition
-// stopped one, and its saved checks (passed of all, once Check every function has run them). A figure nobody worked out is
-// null, never 0. got: what early.js's _actCard gives (nothing read yet: { wait }; days: how many of them were counted)
+// stopped one, and, on a function that has any, its saved checks (passed of all, once Check every function has run them). A
+// figure nobody worked out is null, never 0. Failed is red while an automation's last run is one that failed (homeNeeds): runs
+// that failed before that are a number like the others. got: what early.js's _actCard gives (nothing read yet: { wait }; days: how many of them were counted)
 export function cardFigures(c, got) {
   const a = got && !got.wait && got.days && c.autos + (c.na || 0) > 0 ? got.a : null;
   return [
     { k: 'runs', v: a ? a.ran : null, trend: a && got.trend !== 'same' ? got.trend || null : null },
-    { k: 'failed', v: a ? a.failed : null, bad: !!a && a.failed > 0 },
+    { k: 'failed', v: a ? a.failed : null, bad: !!a && a.failed > 0 && c.runBad > 0 },
     { k: 'stopped', v: a ? a.stopped : null, more: !!a && a.stopped > 0 && a.more },
-    { k: 'checks', v: c.checks ? (c.checkRan ? Math.max(0, c.checks - c.checkBad) : c.checks) : null, of: c.checks && c.checkRan ? c.checks : null, warn: !!(c.checks && c.checkBad) },
+    ...(c.checks ? [{ k: 'checks', v: c.checkRan ? Math.max(0, c.checks - c.checkBad) : c.checks, of: c.checkRan ? c.checks : null, warn: !!c.checkBad }] : []),
   ];
 }
 export const ORDERS_MAX = 10;
@@ -113,8 +121,8 @@ const num = (v) => (typeof v === 'number' && isFinite(v) ? v : -Infinity);
 const down = (f) => (a, b) => { const x = f(a), y = f(b); return x === y ? 0 : y > x ? 1 : -1; };
 const SORTS = {
   name: () => 0,
-  // errors first, then what is worth a look, then checks that didn't pass
-  prob: (a, b) => down((c) => (c.probs ? c.probs.e : 0))(a, b) || down((c) => (c.probs ? c.probs.w : 0))(a, b) || down((c) => c.checkBad || 0)(a, b),
+  // by what it needs a look for (homeNeeds), the most pressing kind first, then how many
+  prob: (a, b) => { const of = (c, k) => (homeNeeds(c).find((x) => x.k === k) || { n: 0 }).n; return ['problem', 'run', 'check', 'look'].reduce((d, k) => d || down((c) => of(c, k))(a, b), 0); },
   area: (a, b) => { const x = (a.areas || [])[0], y = (b.areas || [])[0]; return x == null || y == null ? (x == null) - (y == null) : x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }); },
   size: down((c) => num(c.size)),
   ran: down((c) => num(c.ran)),

@@ -26,36 +26,43 @@ With no functions yet there is no Home: the board shows the welcome, and [Import
 templates to look at, what reads something that's gone, helpers and blueprints nothing uses, configuration, runs.
 
 - Home looks at the whole home by itself a moment after it shows, and says when ("As of 2 minutes ago").
-- Template traps and attributes take longer to read, so they're counted only once Home health has been opened. Until
+- Template traps and attributes take longer to read, so they're counted once Home health has been opened. Until
   then Home counts the [templates not true in a while](home-health.md#templates-not-true-in-a-while) by themselves.
-  Home never shows a number it hasn't worked out.
+  Home never shows a number it hasn't worked out. It looks again when its last look is more than ten minutes old.
+- What you [dismissed in Home health](home-health.md#dismissing-a-row) isn't counted, and neither is an automation written in
+  YAML without an `id`: that is listed there, and nothing is wrong with it.
 - **Check every function** runs every function's saved checks, and the line beside it says how the last run did.
 - None of it is an error by itself, and nothing here means something is safe to remove.
 
 ## Functions
 
-At the head of Home are four counts: **All**, **With problems** (a problem or something worth a look on its board, or a
-saved check that fails or can't be told), **Paused** and **No saved checks**. Each is also a filter: press one and
+At the head of Home are three counts: **All**, **With problems** and **Paused**. Each is also a filter: press one and
 only those functions' cards show, in the order you have them, with "2 of 9" beside the heading. They overlap (a paused
-function may also have no checks). A count that has come down to none says so, with **Show all**.
+function may also have a problem). A count that has come down to none says so, with **Show all**.
+
+**With problems** counts a function that has a problem, an automation whose last run failed, a saved check that fails or
+can't say, or something worth a look on its board. The tag on its card says which, and the order **Problems, most first**
+goes by the same.
 
 Under each card are three ways in: **Edit**, **Checks** and **History** open that function at its own Edit, its saved
 checks or its History.
 
 **Cards | Rows**, beside the order, shows the functions as cards or one to a line: a row has the same name, tag,
 last run and checks as its card, with the three ways in as icons at its end, so many more functions are in sight at
-once. The choice is your own and kept, one for a wide screen and one for a phone.
+once. The choice is your own and kept, one for a wide screen and one for a phone. A phone starts with rows: there a row
+is the function's name, its tag and when it last ran, and a tap opens it.
 
 A card for each function: its name and icon, what's in it, when it last ran, and at most one tag. Across it are **the
-past two weeks**, a bar a day for how often its automations ran, the part that failed marked in red. Under that are four
+past two weeks**, a bar a day for how often its automations ran, the part that failed marked in red. Under that are
 figures for the same days:
 
 - **Runs**: how often its automations ran, with an arrow when that is clearly more or fewer in the second week than in
   the first.
-- **Failed**: how many of those runs ended in an error, in red when any did.
+- **Failed**: how many of those runs ended in an error, in red while the last run of one of its automations is one of them.
 - **Stopped**: how often a trigger fired and a condition said no. A **+** means there were likely more: Home Assistant
   keeps only the last few of these for the board to count.
-- **Checks**: how many saved checks it has. Once **Check every function** has run them, how many passed of all, as 2/3.
+- **Checks**, on a function that has saved checks: how many. Once **Check every function** has run them, how many passed of
+  all, as 2/3.
 
 The integration counts these itself, from when 0.39.0 is installed. Until it has two weeks, a card says how many days
 its figures are of. A dash means nothing was counted: a function with no automations, for one. Scripts aren't counted.
@@ -67,7 +74,10 @@ The tags:
 - **N problems** (red): something it uses is broken or gone. See [Problems](problems.md). While Home Assistant is
   still starting, nothing is counted (integrations being set up have no entities or actions yet); the count comes as
   soon as it has started.
+- **Last run failed** (red): the newest run of one of its automations ended in an error, as [Home
+  health](home-health.md#runs) lists it.
 - **N checks to look at** (amber): a saved check failed, was unsure or couldn't run.
+- **N worth a look** (amber): something in its Problems that isn't an error.
 - **Paused** (amber): you, or an automation, paused it with [Pause](building.md#pause-and-resume), and nobody has
   resumed it yet. A function with some automations off for your own reasons is not called paused.
 - **3 of 10 automations off** (gray): how many of its automations are turned off right now, whoever turned them off.
@@ -86,7 +96,7 @@ in the left column is in the same order.
 | Sort | Order |
 |---|---|
 | **A to Z** | by name; what it starts as |
-| **Problems, most first** | the most errors, then the most worth a look (said on the card), then saved checks that didn't pass |
+| **Problems, most first** | the most errors, then last runs that failed, saved checks that didn't pass, and the most worth a look |
 | **Area** | under a heading for each area, those with none last ([a function's areas](#a-functions-areas)) |
 | **Size, biggest first** | the most pieces in it, devices included |
 | **Recently ran** | the newest run of any of its automations and scripts |

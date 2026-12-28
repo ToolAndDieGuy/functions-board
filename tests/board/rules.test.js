@@ -35,19 +35,22 @@ test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', a
   await fbq(page, '.modal .ckrl').waitFor();
   const kinds = await el(page, (b) => [...b._$.modal.querySelectorAll('.ckrl select[data-f="k"] option')].map((x) => x.textContent));
   check('0.39.0 a rule is one of five kinds, picked where it stands, by name', kinds.join() === 'Never together,Not for too long,In time,How many times,Left alone', kinds);
-  await pick(page, 'k', 'atmost');
+  // (0.39.0b8) it starts with nothing said, and can't be kept so
+  const blank = await el(page, (b) => { const m = b._$.modal, r = m.querySelector('.ckrl'), go = m.querySelector('[data-act="chk-edit-go"]'); return { id: r.querySelector('[data-f="id"]').value, picks: r.querySelector('[data-f="id"]').selectedOptions[0].textContent, other: (r.querySelector('[data-f="other"]') || {}).value, off: go.disabled, why: (m.querySelector('.dreason') || { textContent: '' }).textContent }; });
+  check('0.39.0b8 a rule starts with nothing said, and Save says what is missing', blank.id === '' && blank.other === '' && blank.off && /\S/.test(blank.why), blank);
+  await pick(page, 'k', 'atmost'); await pick(page, 'id', LAMP); await pick(page, 'is', 'on');
   const one = await says(page), cut = { other: await fbq(page, '.modal .ckrl [data-f="other"]').count(), secs: await fbq(page, '.modal .ckrl input[data-f="secs"]').inputValue(), unit: await fbq(page, '.modal .ckrl [data-f="unit"]').inputValue() };
   check('0.39.0 ... another kind is another sentence, with the parts it has, and its time in the unit it is whole in', /must not stay/.test(one) && cut.other === 0 && cut.secs === '1' && cut.unit === '3600', { one, cut });
   await pick(page, 'unit', '60');
   await fbq(page, '.modal .ckrl input[data-f="secs"]').fill('30');
   await fbq(page, '.modal [data-act="chk-r-add"]').click();
-  await pick(page, 'k', 'within'); await pick(page, 'other', MOTION);
+  await pick(page, 'k', 'within'); await pick(page, 'id', LAMP); await pick(page, 'is', 'on'); await pick(page, 'other', MOTION); await pick(page, 'otherIs', 'on');
   await fbq(page, '.modal [data-act="chk-r-add"]').click();
   await pick(page, 'k', 'times'); await pick(page, 'id', EV);
   const tm = await says(page);
   check('0.39.0 ... of an automation it counts its runs, and asks for no state', /must run/.test(tm) && await fbq(page, '.modal .ckrl >> nth=-1 >> [data-f="is"]').count() === 0, tm);
   await fbq(page, '.modal [data-act="chk-r-add"]').click();
-  await pick(page, 'k', 'hold'); await pick(page, 'other', MOTION); await pick(page, 'otherIs', 'on');
+  await pick(page, 'k', 'hold'); await pick(page, 'id', LAMP); await pick(page, 'other', MOTION); await pick(page, 'otherIs', 'on');
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
   await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.ckr'); return r && r.classList.contains('ck-bad') ? true : null; }), 10000);
   const kept = await el(page, (b, l) => b._checksOf(l)[0].expect.slice(1), lid);
@@ -99,6 +102,15 @@ test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothi
   check('0.39.0 ... a check that ends as it expects passes on that, its rule still said not to have come up', !!c && c.how === 'ck-ok' && c.rest.some(([t, idle]) => /^Didn.t come up/.test(t) && idle), c);
   const cover = await el(page, (b) => [...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => [x.textContent.replace(/\s+/g, ' ').trim(), !!x.querySelector('.ckrest.idle')]));
   check('0.39.0 the function\'s own rule says in how many of the saved checks it came up: in none, nothing here tests it yet', cover.length === 1 && /must not be on while Away is on.*Didn.t come up in any of the 3 saved checks: nothing here tests it yet\.$/.test(cover[0][0]) && cover[0][1] === true, cover);
+  // (0.39.0b8) a rule made since the checks last ran hasn't been tried on them: that isn't that it didn't come up
+  const LATER = { k: 'atmost', id: LAMP, is: 'on', secs: 7200 }, of2 = () => el(page, (b) => ([...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).find((x) => /longer than 2 h/.test(x)) || ''));
+  await el(page, (b, [l, x]) => { b._setFnRules(l, b._fnRules(l).concat([x])); b._checksDraw(); }, [lid, LATER]);
+  const before = await of2();
+  check('0.39.0b8 a rule no check has been run with says it hasn\'t been tried, not that nothing tests it', /Not tried on the saved checks yet\.$/.test(before), before);
+  await el(page, (b, l) => b._rulesChanged(l, b._fnRules(l)), lid);
+  const tried = await until(async () => { const v = await of2(); return /Came up/.test(v) ? v : null; }, 15000).catch(() => null) || await of2();
+  check('0.39.0b8 ... and changing the rules runs the checks with them, whoever changed them', /Came up in 1 of the 3 saved checks\.$/.test(tried), tried);
+  await el(page, (b, l) => b._rulesChanged(l, b._fnRules(l).slice(0, 1)), lid);
   // one more check in which Away is on: it comes up in that one
   const away = Object.assign({ id: 'away', name: 'Away for a while', steps: [{ op: 'set', id: AWAY, state: 'on' }, { op: 'advance', ms: 30000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }] }, base);
   await el(page, (b, [l, cs]) => { b._setChecks(l, cs); b._save(); return b._runChecks(l, null, true); }, [lid, [still, moved, ends, away]]);
@@ -264,6 +276,7 @@ test('0.39.0 A check or the rules changed elsewhere while their dialog is open: 
   await page.waitForTimeout(600);
   await fbq(page, '.drawer .fnrules [data-act="rules-edit"][data-add="1"]').click();
   await fbq(page, '.modal .ckrl').waitFor();
+  await pick(page, 'k', 'atmost'); await pick(page, 'id', LAMP); await pick(page, 'is', 'on');
   const cur3 = await el(page, (b, l) => b._checksAll(l), lid);
   await other(cur3.filter((c) => c.id !== 'fn-rules').concat([{ id: 'fn-rules', name: 'Rules', at: 0, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'atmost', id: LAMP, is: 'on', secs: 99 }] }]));
   await until(() => el(page, (b, l) => (b._fnRules(l).length === 1 ? true : null), lid), 8000);

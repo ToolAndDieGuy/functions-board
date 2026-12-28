@@ -8,14 +8,21 @@ check('a card with nothing to say has no tag', homeTag(c('A')) === null && homeT
 check('something broken is the tag, over a check that failed and over paused', homeTag(c('A', { probs: { e: 2, w: 0 }, checkBad: 1, paused: true })) === 'problem');
 check('a check that didn\'t pass is the tag over paused', homeTag(c('A', { checkBad: 1, paused: true })) === 'check');
 check('paused is the tag when nothing else is', homeTag(c('A', { paused: true })) === 'paused');
-check('worth a look alone is no tag (Problems says it on the function\'s page)', homeTag(c('A', { probs: { e: 0, w: 3 } })) === null);
+// 0.39.0b8 one answer to "does it need a look": the count, its filter, the order, the tag and the red of a figure all go by it
+{
+  const L = require('./lib/board-lib');
+  const all = c('A', { probs: { e: 2, w: 3 }, runBad: 1, checkBad: 4, paused: true });
+  check('0.39.0b8 what a function needs a look for: broken, a last run that failed, a check that fails or can\'t say, worth a look, in that order', L.homeNeeds(all).map((x) => x.k + x.n).join() === 'problem2,run1,check4,look3' && !L.homeNeeds(null).length && !L.homeNeeds(c('A', { paused: true, off: 1, autos: 2 })).length, L.homeNeeds(all));
+  const some = [c('A', { probs: { e: 1, w: 0 } }), c('B', { runBad: 1 }), c('C', { checkBad: 1 }), c('D', { probs: { e: 0, w: 3 }, paused: true }), c('E', { paused: true }), c('F')];
+  check('0.39.0b8 every function the count has wears its reason, and one it hasn\'t never does', some.map((x) => String(homeTag(x))).join() === 'problem,run,check,look,paused,null' && L.homeFilter(some, 'review').map((x) => x.name).join('') === 'ABCD', some.map(homeTag));
+}
 // 0.38.0: the cards in the order the person chose, A to Z to start with; what is alike by name
 const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.name).join(' ');
 {
   const cards = [c('Zed', { ran: 5, size: 2, changed: 9, areas: ['Yard'], probs: { e: 0, w: 4 } }), c('alpha', { ran: 900, size: 2, changed: null, areas: [], probs: null }),
     c('Fn 10', { ran: null, size: 30, changed: 5, areas: ['Attic', 'Yard'], probs: { e: 1, w: 0 }, paused: true }), c('Fn 2', { ran: 50, size: 1, changed: 70, areas: ['Yard'], probs: { e: 3, w: 0 } }), c('Mid', { ran: 50, checkBad: 1 })];
   check('0.38.0 A to Z whatever the case, 2 before 10, and nothing pressing goes ahead', names(cards, 'name') === 'alpha Fn 2 Fn 10 Mid Zed' && names(cards) === names(cards, 'name') && names(cards, 'nonsense') === names(cards, 'name'), names(cards, 'name'));
-  check('0.38.0 problems: most errors first, then most worth a look, then a check that didn\'t pass, the rest by name', names(cards, 'prob') === 'Fn 2 Fn 10 Zed Mid alpha', names(cards, 'prob'));
+  check('0.38.0 problems: most errors first, then (0.39.0b8) a last run that failed, a check that didn\'t pass, most worth a look, the rest by name', names(cards, 'prob') === 'Fn 2 Fn 10 Mid Zed alpha' && names(cards.concat(c('Run', { runBad: 1 })), 'prob') === 'Fn 2 Fn 10 Run Mid Zed alpha', names(cards, 'prob'));
   check('0.38.0 area: by the first area\'s name, those with none last', names(cards, 'area') === 'Fn 10 Fn 2 Zed alpha Mid', names(cards, 'area'));
   check('0.38.0 size: the biggest first', names(cards, 'size').startsWith('Fn 10 alpha Zed Fn 2'), names(cards, 'size'));
   check('0.38.0 recently ran: the newest run first, never run last', names(cards, 'ran') === 'alpha Fn 2 Mid Zed Fn 10', names(cards, 'ran'));
@@ -114,8 +121,8 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
     { name: 'Attic', probs: { e: 0, w: 0 }, checkBad: 0, paused: true, checks: 1 },
   ];
   const of = (k) => L.homeFilter(cards, k).map((c) => c.name).join();
-  check('0.39.0b6 Home\'s counts: all of them, what needs a look (a problem, a thing worth a look, a check that fails), paused, with no checks', JSON.stringify(L.homeCounts(cards)) === JSON.stringify({ all: 5, review: 3, paused: 2, nochecks: 2 }), L.homeCounts(cards));
-  check('0.39.0b6 ... and each count is the number of cards its filter shows, in the order they were', of('all') === 'Garage,Morning,Furnace,Porch,Attic' && of('review') === 'Morning,Furnace,Porch' && of('paused') === 'Morning,Attic' && of('nochecks') === 'Morning,Furnace' && L.HOME_FILTERS.every((k) => L.homeFilter(cards, k).length === L.homeCounts(cards)[k]));
+  check('0.39.0b6 Home\'s counts: all of them, what needs a look (a problem, a thing worth a look, a check that fails), paused; (0.39.0b8) none of functions without checks', JSON.stringify(L.homeCounts(cards)) === JSON.stringify({ all: 5, review: 3, paused: 2 }), L.homeCounts(cards));
+  check('0.39.0b6 ... and each count is the number of cards its filter shows, in the order they were', of('all') === 'Garage,Morning,Furnace,Porch,Attic' && of('review') === 'Morning,Furnace,Porch' && of('paused') === 'Morning,Attic' && L.HOME_FILTERS.every((k) => L.homeFilter(cards, k).length === L.homeCounts(cards)[k]));
   check('0.39.0b6 a filter nobody knows shows everything, and no cards is no cards', of('stars') === of('all') && L.homeFilter(null, 'paused').length === 0 && L.homeCounts([]).all === 0);
 }
 
@@ -123,7 +130,8 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
 {
   const L = require('./lib/board-lib');
   const ui = { homeView: { wide: 'rows', narrow: 'table' } };
-  check('0.39.0b6 Home is cards until rows are chosen, for that width of screen only; a view nobody knows reads as cards', L.homeView(ui, 'wide') === 'rows' && L.homeView(ui, 'narrow') === 'cards' && L.homeView(ui, 'card') === 'cards' && L.homeView({}, 'wide') === 'cards' && L.homeView(null, 'wide') === 'cards', ui);
+  check('0.39.0b6 Home is cards until rows are chosen, for that width of screen only; a view nobody knows reads as none chosen', L.homeView(ui, 'wide') === 'rows' && L.homeView(ui, 'card') === 'cards' && L.homeView({}, 'wide') === 'cards' && L.homeView(null, 'wide') === 'cards' && L.homeView({ homeView: { wide: 'table' } }, 'wide') === 'cards', ui);
+  check('0.39.0b8 ... and on a phone it is rows until cards are chosen there', L.homeView(ui, 'narrow') === 'rows' && L.homeView(null, 'narrow') === 'rows' && L.homeView({ homeView: { narrow: 'cards' } }, 'narrow') === 'cards');
   const set = L.homeViewSet(ui, 'narrow', 'rows');
   check('0.39.0b6 choosing one keeps the other widths\' choices, in a new record; a view nobody knows changes nothing', set.narrow === 'rows' && set.wide === 'rows' && set !== ui.homeView && ui.homeView.narrow === 'table' && L.homeViewSet(ui, 'wide', 'table') === ui.homeView && JSON.stringify(L.homeViewSet(null, 'wide', 'rows')) === '{"wide":"rows"}', set);
 }
@@ -132,11 +140,13 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
 {
   const L = require('./lib/board-lib');
   const a = { ran: 18, failed: 1, stopped: 4, more: true }, say = (c, got) => L.cardFigures(c, got).map((f) => (f.v == null ? '-' : f.v) + (f.more ? '+' : '') + (f.of ? '/' + f.of : '') + (f.bad ? '!' : '') + (f.warn ? '?' : '')).join(' ');
-  const c = { autos: 2, na: 0, checks: 3, checkRan: true, checkBad: 1 };
+  const c = { autos: 2, na: 0, checks: 3, checkRan: true, checkBad: 1, runBad: 1 };
   check('0.39.0b7 a card\'s figures: runs, failed (marked), stopped (more than counted), checks passed of all', say(c, { a, days: 14 }) === '18 1! 4+ 2/3?', say(c, { a, days: 14 }));
+  check('0.39.0b8 ... runs that failed and one since that didn\'t are a number like the others', say(Object.assign({}, c, { runBad: 0 }), { a, days: 14 }) === '18 1 4+ 2/3?', say(Object.assign({}, c, { runBad: 0 }), { a, days: 14 }));
   check('0.39.0b7 ... none failed isn\'t marked, and checks never run are only counted', say({ autos: 1, checks: 3 }, { a: { ran: 0, failed: 0, stopped: 0, more: true }, days: 3 }) === '0 0 0 3', say({ autos: 1, checks: 3 }, { a: { ran: 0, failed: 0, stopped: 0, more: true }, days: 3 }));
   const trend = (t) => L.cardFigures(c, { a, days: 14, trend: t })[0].trend;
   check('0.39.0b7 ... and whether the runs are clearly more or fewer lately; about the same says nothing', trend('up') === 'up' && trend('down') === 'down' && trend('same') === null && trend(null) === null);
   const no = [say({ autos: 2, checks: 0 }, { wait: true }), say({ autos: 2, checks: 0 }, { a, days: 0 }), say({ autos: 0, na: 0, checks: 0 }, { a, days: 14 })];
-  check('0.39.0b7 ... what nobody worked out is no figure, never 0: not read yet, nothing counted yet, no automations to count', no.every((x) => x === '- - - -'), no);
+  check('0.39.0b7 ... what nobody worked out is no figure, never 0: not read yet, nothing counted yet, no automations to count', no.every((x) => x === '- - -'), no);
+  check('0.39.0b8 ... and the checks are a figure only on a function that has any', L.cardFigures({ autos: 1, checks: 0 }, { a, days: 14 }).map((f) => f.k).join() === 'runs,failed,stopped' && L.cardFigures({ autos: 1, checks: 1 }, { wait: true }).map((f) => f.k).join() === 'runs,failed,stopped,checks');
 }

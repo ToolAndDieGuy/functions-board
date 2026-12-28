@@ -110,6 +110,8 @@ export function sbxFlip(s) {
     || (st.trim() !== '' && Number.isFinite(n) ? String(n + 1) : 'unknown');
   return Object.assign({}, s || { attributes: {} }, { state: to });
 }
+// what a gap is about, by name (0.39.0b8: "it reads input_boolean.vacation_mode"), the first four
+const gapNames = (ids, name) => ids.slice(0, 4).map((id) => (name ? name(id) : id)).join(', ') + (ids.length > 4 ? ', …' : '');
 export async function runCheck(c, o) {
   // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
   // check alone: it threw, and stopped every check after it
@@ -125,7 +127,7 @@ export async function runCheck(c, o) {
     const differs = first.res.some((r, i) => !second.res[i] || r.ok !== second.res[i].ok || r.got !== second.res[i].got || r.at !== second.res[i].at || r.count !== second.res[i].count);
     if (differs && !first.gaps.some((g) => g.why === 'uncaptured')) {
       const unc = first.touched.slice().sort();
-      first.gaps.push({ why: 'uncaptured', what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });
+      first.gaps.push({ why: 'uncaptured', what: gapNames(unc, o.name), ids: unc });
     }
   }
   const { gaps, res } = first;
@@ -238,13 +240,13 @@ export async function playCheck(c, o, live) {
   eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (!mine(id) && !(setAt.has(id) && setAt.get(id) < i)) condFirst.add(id); }); });
   const ruled = c.expect.flatMap(ruleEnts).filter((id) => uncaptured.has(id));
   const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep], ruled))].sort();
-  if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });
+  if (unc.length) gap('uncaptured', { what: gapNames(unc, o.name), ids: unc });
   // (after 0.38.2) ... and what a condition or a rule read that neither the check nor this home has: the scenario leaves out
   // something that decides it, so what came of it says nothing (it passed)
   const gone = new Set();
   eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (EXACT_RE.test(id) && !states[id] && !eng.items.has(id) && !(setAt.has(id) && setAt.get(id) < i)) gone.add(id); }); });
   c.expect.flatMap(ruleEnts).forEach((id) => { if (!states[id] && !setAt.has(id)) gone.add(id); });
-  if (gone.size) gap('absent', { what: [...gone].slice(0, 4).join(', ') + (gone.size > 4 ? ', …' : ''), ids: [...gone] });
+  if (gone.size) gap('absent', { what: gapNames([...gone], o.name), ids: [...gone] });
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
   return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now, going };
 }

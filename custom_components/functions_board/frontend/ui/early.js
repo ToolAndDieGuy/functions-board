@@ -1,4 +1,4 @@
-import { activityBars, activityCounted, activityOf, activityTrend, analyze, btn, condText, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T } from '../lib/index.js';
+import { activityBars, activityCounted, activityOf, activityTrend, analyze, btn, condText, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T, dateText, dayText } from '../lib/index.js';
 
 const KEEP_MS = 600000;
 
@@ -38,7 +38,7 @@ export const earlyPart = {
     // the condition that stopped it, in words ("condition/1" is its second)
     _earlyCond(cfg, step) {
       const m = /^condition\/(\d+)/.exec(step || ''), list = [].concat(cfg.conditions || cfg.condition || []);
-      return m && list[+m[1]] ? condText(list[+m[1]], (k) => this._nameOf(k), (k, s) => String(this._fmtState(k, s)).toLowerCase()) : '';
+      return m && list[+m[1]] ? condText(list[+m[1]], (k) => this._nameOf(k), (k, s) => this._stLow(k, s)) : '';
     },
     // one run of History's, against that automation's own: { usual } or null
     _earlySlow(id, t, secs) { return this._early && this._early.runs ? slowRun(this._early.runs.get(id), t, secs) : null; },
@@ -81,8 +81,8 @@ export const earlyPart = {
     },
     /* ---------- in words */
     _earlyWhen(t) {
-      const lang = this._hass.language || undefined, days = Math.round((Date.now() - t) / 864e5);
-      return days < 2 ? esc(new Date(t).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })) : esc(T('early_day_ago', { day: new Date(t).toLocaleDateString(lang, { month: 'short', day: 'numeric' }), ago: P('early_days', days) }));
+      const days = Math.round((Date.now() - t) / 864e5);
+      return days < 2 ? esc(dateText(t)) : esc(T('early_day_ago', { day: dayText(t), ago: P('early_days', days) }));
     },
     // a day of the home's ("2026-12-26") as a date, or "today"
     _earlyDay(day) {

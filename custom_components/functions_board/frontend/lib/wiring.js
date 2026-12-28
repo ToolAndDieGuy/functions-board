@@ -1,6 +1,7 @@
 import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList, trigFlat } from './constants.js';
 import { PROTO, SEP, STUB, arrowGeo, orderLanes, orthoAll, orthoSides } from './geometry.js';
 import { P, T } from './i18n.js';
+import { clockText } from './times.js';
 
 /* ---------- config analysis: what does an automation/script read, wait on, change, call ---------- */
 // Home Assistant 2026.x purpose-specific triggers (light.turned_on, door.opened, counter.incremented...):
@@ -794,12 +795,12 @@ export function condText(c, nm, st) {
   const name = (x) => (nm ? nm(x) : x);
   if (c == null) return T('a_condition');
   if (typeof c === 'string') return T('template_2', { c: shorten(c, 60) });
-  const ent = toList(c.entity_id).map(name).join(', ');
+  const ent = toList(c.entity_id).map(name).join(', '), lim = (v) => (typeof v === 'string' && EXACT_RE.test(v) ? name(v) : typeof v === 'string' ? clockText(v) : v);
   switch (c.condition) {
     case 'state': return T('is', { ent, state: toList(c.state).map((s) => (st ? st(toList(c.entity_id)[0], s) : s)).join(T('or')) });
-    case 'numeric_state': return [ent, c.above != null ? T('above', { above: c.above }) : '', c.below != null ? T('below', { below: c.below }) : ''].filter(Boolean).join(' ');
+    case 'numeric_state': return [ent, c.above != null ? T('above', { above: lim(c.above) }) : '', c.below != null ? T('below', { below: lim(c.below) }) : ''].filter(Boolean).join(' ');
     case 'template': return T('template', { value_template: shorten(c.value_template, 60) });
-    case 'time': return T('time_2', { list: [c.after ? T('after', { after: c.after }) : '', c.before ? T('before', { before: c.before }) : '', c.weekday ? T('on_2', { weekday: toList(c.weekday).join(', ') }) : ''].filter(Boolean).join(' ') });
+    case 'time': return T('time_2', { list: [c.after ? T('after', { after: lim(c.after) }) : '', c.before ? T('before', { before: lim(c.before) }) : '', c.weekday ? T('on_2', { weekday: toList(c.weekday).join(', ') }) : ''].filter(Boolean).join(' ') });
     case 'and': case 'or': case 'not': return `${c.condition} (${P('n_conditions', toList(c.conditions).length)})`;
     default: return String(c.condition || 'condition') + (ent ? ' ' + ent : '');
   }
@@ -810,8 +811,33 @@ export function trigVar(g) {
   const el = k && tr[k] && tr[k][0];
   return (el && el.changed_variables && el.changed_variables.trigger) || null;
 }
+// (0.39.0b8) the condition at a place of a trace ("condition/0/conditions/1/entity_id/0"), and the one entity it goes by
+// there: { n (which of the automation's conditions, from 0), cond, ent }, or null for a place that isn't one. A template, a
+// time or a sun condition has no entity to ask about, and neither has one of several (which of them it was isn't said)
+export function condAt(cfg, path) {
+  const m = /^condition\/(\d+)(.*)$/.exec(path || '');
+  if (!m || !cfg) return null;
+  let cond = toList(cfg.conditions != null ? cfg.conditions : cfg.condition)[+m[1]], ents = null, i = null;
+  for (const [, part, at] of m[2].matchAll(/\/([a-z_]+)\/(\d+)/g)) {
+    if (part === 'entity_id') i = +at;
+    else if (part === 'conditions' && cond && typeof cond === 'object') cond = toList(cond.conditions)[+at];
+    else break;
+  }
+  if (cond && typeof cond === 'object' && (cond.condition === 'state' || cond.condition === 'numeric_state')) ents = toList(cond.entity_id);
+  return { n: +m[1], cond, ent: ents && (i != null ? ents[i] : ents.length === 1 ? ents[0] : null) || null };
+}
+// what stopped a run at its conditions, from its trace: condAt, with what the entity was (state); null when the trace has none
+export function stoppedAt(g) {
+  const tr = (g && g.trace) || {}, no = (el) => el && el.result && el.result.result === false;
+  const k = Object.keys(tr).find((p) => /^condition\/\d+$/.test(p) && tr[p].some(no));
+  if (!k) return null;
+  const sub = Object.keys(tr).filter((p) => p.startsWith(k + '/') && no(tr[p][0]) && tr[p][0].result.state !== undefined)[0];
+  const at = condAt((g && g.config) || {}, sub || k);
+  return at && Object.assign(at, { state: sub ? tr[sub][0].result.state : null, wanted: sub ? tr[sub][0].result.wanted_state : null });
+}
 // why a stopped run stopped: the condition that failed and what it saw, why a trigger didn't fire, or the error
-export function whyStopped(g, nm) {
+// st(entity, state): a state as it is shown
+export function whyStopped(g, nm, st) {
   const tr = (g && g.trace) || {}, cfg = (g && g.config) || {};
   if (g.not_triggered || g.script_execution === 'not_triggered') {
     const k = Object.keys(tr).find((p) => /^trigger(\/\d+)?$/.test(p)), el = k && tr[k][0], res = (el && el.result) || {};
@@ -819,12 +845,13 @@ export function whyStopped(g, nm) {
     return T('trigger_saw_a_change_but', { n: i + 1, extra: res.reason ? ': ' + String(res.reason).replace(/_/g, ' ') : '' });
   }
   if (g.script_execution === 'failed_conditions') {
-    const k = Object.keys(tr).find((p) => /^condition\/\d+$/.test(p) && tr[p].some((el) => el.result && el.result.result === false));
-    if (!k) return T('a_condition_was_not_met');
-    const i = +k.split('/')[1], conds = toList(cfg.conditions != null ? cfg.conditions : cfg.condition);
-    const sub = Object.keys(tr).filter((p) => p.startsWith(k + '/')).map((p) => tr[p][0])
-      .find((el) => el && el.result && el.result.result === false && el.result.state !== undefined);
-    return T('condition_wasn_t_met', { n: i + 1, condText: condText(conds[i], nm), extra: sub ? T('it_was', { state: sub.result.state, extra: sub.result.wanted_state != null ? T('needs', { wanted_state: sub.result.wanted_state }) : '' }) : '' });
+    const x = stoppedAt(g);
+    if (!x) return T('a_condition_was_not_met');
+    if (x.state == null) return T('condition_wasn_t_met', { n: x.n + 1, condText: condText(x.cond, nm, st) });
+    // (0.39.0b8: "Vacation mode is off (it was on, needs off)" said first what wasn't so)
+    const say = (v) => (st && x.ent ? st(x.ent, v) : v), name = x.ent ? (nm ? nm(x.ent) : x.ent) : '';
+    const need = x.ent && x.cond.condition === 'state' && x.cond.attribute == null ? T('cond_to_be', { ent: name, state: toList(x.wanted != null ? x.wanted : x.cond.state).map(say).join(T('or')) }) : condText(x.cond, nm, st);
+    return T('condition_needed', { n: x.n + 1, need, state: say(x.state) });
   }
   if (g.error) return T('error', { error: g.error });
   const bad = Object.keys(tr).map((p) => [p, (tr[p] || []).find((el) => el && el.error)]).find(([, el]) => el);

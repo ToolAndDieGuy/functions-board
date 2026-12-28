@@ -2,7 +2,7 @@
 
 You change a value in **Edit**. Before you save it: will what you rely on still work, and if not, when does it first go wrong?
 
-As soon as you change something in Edit, a line above **Save** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. What happens is different.*), with **See what changes** beside it. That opens Compare, which tries your change and what is saved on the same days, in the sandbox, and puts the two side by side. With no saved checks, the line offers **Try it on recorded history**. Nothing is written, and nothing in your home is changed. Your unsaved change stays as it is.
+As soon as you change something in Edit, a line above **Save** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. What happens is different.*), with **See what changes** beside it. That opens Compare, which tries your change and what is saved on the same days, in the sandbox, and puts the two side by side. With no saved checks the button is **See what it would have done**, on recorded history. **Try in sandbox**, beside it, opens the [sandbox](sandbox.md) with your change instead, to play with by hand. Nothing is written, and nothing in your home is changed. Your unsaved change stays as it is.
 
 ## What it tries
 
@@ -21,7 +21,7 @@ A function with no saved checks starts on history. Pick the other one at any tim
 | **Still passes** | It holds either way |
 | **Didn't come up** | A rule that had nothing to say in what was tried, with either version: nothing is broken, and nothing was put to the test |
 | **Can't tell** | Something it depends on isn't known, and it says what |
-| **Not tested** | There is nothing to try it on. You can still save |
+| **Nothing to try it on** | The function has no saved checks, or nothing it reads was recorded in those days. It says nothing about your change, either way. With a shorter time picked, it offers the last 7 days. You can still save |
 
 The answer at the top is never better than the worst one under it.
 
@@ -64,7 +64,7 @@ that isn't reached.
 
 ## When it can't tell
 
-It says so instead of guessing, and it names what is missing:
+**It would have been exactly the same** is said only when something was recorded to try your change on, with how much. It says so instead of guessing, and it names what is missing:
 
 - The check doesn't have something your automations read. Record the check again to have it in it.
 - Home Assistant has no history of something, or only from a certain time on. Before that, it isn't known.

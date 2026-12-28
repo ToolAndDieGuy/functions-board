@@ -1,4 +1,4 @@
-import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag } from '../lib/index.js';
+import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag, dayText, sameDay, timeText } from '../lib/index.js';
 
 // nothing, an empty list and an empty map are the same setting; a list in any order is the same list
 const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
@@ -74,15 +74,10 @@ export const snapsPart = {
     },
     // when: today and yesterday in words, otherwise the date (the year only when it isn't this one)
     _snapWhen(at) {
-      const d = new Date(at * 1000), now = new Date(), lang = (this._hass && this._hass.language) || undefined;
-      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-      const ago = Math.round((day(now) - day(d)) / 864e5);
-      try {
-        const time = d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
-        if (ago === 0) return T('snap_today', { time });
-        if (ago === 1) return T('snap_yesterday', { time });
-        return d.toLocaleString(lang, Object.assign({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }, d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}));
-      } catch (e) { return d.toLocaleString(); }
+      const ms = at * 1000, d = new Date(ms), now = new Date(), time = timeText(ms, { secs: false });
+      if (sameDay(ms, +now)) return T('snap_today', { time });
+      if (sameDay(ms, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).getTime())) return T('snap_yesterday', { time });
+      return `${dayText(ms, { year: d.getFullYear() !== now.getFullYear() })}, ${time}`;
     },
     _snapLabel(s) { return s.reason === 'named' && s.name ? s.name : this._snapWhen(s.at); },
     // what a Before a change snapshot came before, in words (the write gateway's kind: <domain>.<what>)

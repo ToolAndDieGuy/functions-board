@@ -1,4 +1,4 @@
-import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, dtInput, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, dtInput, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
 import { tunePartSteps } from './tune/steps.js';
 import { tunePartFn } from './tune/fn.js';
 import { tunePartSetting } from './tune/setting.js';
@@ -83,6 +83,7 @@ export const tunePart = joinPart('tune', {
           'tune-save': () => this._tuneSave(),
           'tune-back': () => { const k = this._dw.state && this._dw.state.tune; this._cmpBack(k); this._tuneReopen(k); },
           'tune-cfg': () => { this._tuneCfg(true); },
+          'tune-more': (el) => { this._menu(el, [{ act: 'tune-sug', icon: 'mdi:eye-off-outline', text: T('tune_sug_hide') }], T('tune_more_a')); },
           'tune-sug': () => { const c = this._tune.cur; if (c && c.mode === 'fn') { this._setFlt(c.label, 'tunesug', !this._flt(c.label).tunesug); this._tuneDraw(); const b = this._$.drawer.querySelector('[data-act="tune-sug"]'); if (b) b.focus(); } },
           'tune-cfg-back': () => { this._tuneCfg(false); },
           'tune-cfg-reset': () => { this._tunePinReset(); },
@@ -482,7 +483,7 @@ export const tunePart = joinPart('tune', {
       if (m.st && m.st.bp) secs.push(this._tuneBpHtml(t, off));
       if (sets.length) { heads.push(['sets', T('tune_s_settings')]); secs.push(`<section class="fbsec tsets" data-key="sets"><h4>${T('tune_s_settings')}</h4>${list(sets)}</section>`); }
       const knobs = m.fields.some((x) => shows(x)), hidden = m.fields.some((x) => !shows(x));
-      const lead = off ? '' : `<p class="tsub tleadl">${t.kind === 'entry' ? T('tune_entry_lead') : t.kind === 'helper' ? T('tune_helper_lead') : m.st && m.st.bp ? T('tune_bp_lead') : knobs ? T('tune_lead') : T('tune_none_vals')}</p>`;
+      const top = off ? '' : lead(t.kind === 'entry' ? T('tune_entry_lead') : t.kind === 'helper' ? T('tune_helper_lead') : m.st && m.st.bp ? T('tune_bp_lead') : knobs ? T('tune_lead') : T('tune_none_vals'), { phone: this._compact, cls: 'tsub tleadl' });
       const add = !off && hidden ? `<div class="tadd">${btn({ kind: 'text', act: 'tune-add', icon: 'mdi:plus', data: { k: t.key }, text: T('tune_add_val'), title: T('tune_add_val_t') })}</div>` : '';
       // a pin whose value isn't there any more
       const gone = off ? [] : this._tunePinsOf(t, m, c.label).gone;
@@ -491,7 +492,7 @@ export const tunePart = joinPart('tune', {
       const jump = heads.length > 1 ? `<nav class="jump tjump" aria-label="${T('jump_a')}">${heads.map(([k, h]) => `<button data-act="tune-jump" data-v="${k}">${h}</button>`).join('')}</nav>` : '';
       this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${status}${helpBtn('edit', T('tune_btn'))}${close}</div>`
         + this._inspBarHtml(t.key, 'tune')
-        + `<div class="tune tone1">${this._tuneNotes(t)}${lead}${jump}${secs.join('')}${lost}${add}</div><footer class="dft tfoot"></footer>`);
+        + `<div class="tune tone1">${this._tuneNotes(t)}${top}${jump}${secs.join('')}${lost}${add}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       if (!off) { this._tuneMount(); this._tuneDragOn(); }
     },
@@ -730,17 +731,19 @@ export const tunePart = joinPart('tune', {
       const why = ro === 'yaml' ? T('tune_why_yaml') : ro === 'version' ? T('tune_why_version') : stale ? T('tune_why_stale') : !n ? T('tune_why_none') : '';
       const left = [];
       const can = !ro && items.some((t) => t.kind !== 'entry');
-      if (can) left.push(btn({ kind: 'text', act: 'tune-try', icon: 'mdi:flask-outline', text: T('tune_try') }));
-      if (n || stale) left.push(btn({ kind: 'text', act: 'tune-discard', text: T('tune_discard') }));
       // (0.39.0) what comes of the change on the saved checks, worked out by itself and said here
       const tried = n && can && !stale;
       if (tried) this._cmpPreAsk();
+      const pre = tried ? this._cmpPreHtml() : '';
+      // (0.39.0b8: in that line once there is one)
+      if (can && !pre) left.push(btn({ kind: 'text', act: 'tune-try', icon: 'mdi:flask-outline', text: T('tune_try') }));
+      if (n || stale) left.push(btn({ kind: 'text', act: 'tune-discard', text: T('tune_discard') }));
       const open = S.review && n > 0;
       // what else uses what's changed (0.27.0, the uses engine): read once when Review opens, kept a minute
       const imp = open && S.imp && S.imp.read ? items.filter((t) => this._tuneChanges(t).length).map((t) => ({ t, i: this._impactFor(S.imp.read, [t.key], new Set(items.map((x) => x.key))) })).filter((x) => x.i.total) : [];
       const impLines = imp.map(({ t, i }) => `<li class="trimp" data-i="imp-${esc(t.key)}"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T('tune_imp', { name: t.name, names: i.users.slice(0, 4).map((u) => this._impactWho(u)).join(', ') + (i.users.length > 4 ? T('and_more', { n: i.users.length - 4 }) : '') }))}</span></li>`).join('');
       const review = n ? btn({ kind: 'text', act: 'tune-review', cls: 'tcount', icon: open ? 'mdi:chevron-down' : 'mdi:chevron-up', text: P('tune_n_changes', n) }).replace('<button ', `<button aria-expanded="${open}" `) : '';
-      this._put(foot, `${open ? `<ul class="trev" aria-label="${T('tune_rv_title')}">${changes.map((x, i) => `<li data-i="${i}">${esc(x)}</li>`).join('')}${impLines}</ul>` : ''}${tried ? this._cmpPreHtml() : ''}<div class="tfrow">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why ? `<span class="dreason" id="tunewhy">${why}</span>` : ''}${review}${btn({ kind: 'primary', act: 'tune-save', text: T('tune_save'), disabled: !!why, describedby: why ? 'tunewhy' : undefined })}</div></div>`);
+      this._put(foot, `${open ? `<ul class="trev" aria-label="${T('tune_rv_title')}">${changes.map((x, i) => `<li data-i="${i}">${esc(x)}</li>`).join('')}${impLines}</ul>` : ''}${pre}<div class="tfrow">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why ? `<span class="dreason" id="tunewhy">${why}</span>` : ''}${review}${btn({ kind: 'primary', act: 'tune-save', text: T('tune_save'), disabled: !!why, describedby: why ? 'tunewhy' : undefined })}</div></div>`);
       // what's been edited, marked where it is
       this._$.drawer.querySelectorAll('.tune [data-fp]').forEach((el) => {
         const at = el.dataset.fp.indexOf('|'), t = this._tuneItemOf(el.dataset.fp.slice(0, at)), f = t && this._tuneFieldOf(t, el.dataset.fp.slice(at + 1));

@@ -7,7 +7,7 @@ changed in plain sentences, try it in the sandbox, and make it active again. [Al
 
 - [What a version keeps](#what-a-version-keeps)
 - [Saving a version](#saving-a-version)
-- [The active version and unsaved changes](#the-active-version-and-unsaved-changes)
+- [The active version, and changes since](#the-active-version-and-changes-since)
 - [Opening a version](#opening-a-version)
 - [Comparing](#comparing)
 - [Trying a version in the sandbox](#trying-a-version-in-the-sandbox)
@@ -20,7 +20,8 @@ changed in plain sentences, try it in the sandbox, and make it active again. [Al
 
 ## What a version keeps
 
-A version keeps everything the function **is**:
+A version is the function as it is now, to compare with or come back to. (The drawer says that in a line, with this list
+under **What a version keeps**.) It keeps everything the function **is**:
 
 - the configs of its automations, scripts and scenes;
 - which of its automations are on and which are off;
@@ -55,34 +56,35 @@ Save one before you change things. A saved version changes only when you save ov
 **A name is one version's in its function.** Saving under a name another version has (capitals and spaces at the ends
 aside) is refused, and the dialog says so: Home Assistant's Version entity and its actions find a version by its
 name, and a name that two share would mean one today and the other once the first is deleted. Save over the version
-instead (**Save** on its row), or give this one another name. Versions already kept under one name stay; an
+instead (**Save over…** on its row), or give this one another name. Versions already kept under one name stay; an
 automatic save names itself.
 
 A version is on the disk when the board says it is saved. If Home Assistant couldn't write it (the disk full or
 read-only), the board says so and nothing is kept; a version you were saving over is then still as it was, name,
 contents and all.
 
-## The active version and unsaved changes
+## The active version, and changes since
 
 The **active** version is the one the function is right now: its automations, scripts, helpers and layout all the same.
-It's pinned at the top of the drawer, marked **active**, with **Save** and **Save as copy**. **Save** is off while
-nothing has changed since it was saved. If only which automations are on differs from it, the row says so, with **As
-this version has them** to switch them back, and Save to keep how they are now.
+It's pinned at the top of the drawer, marked **active**, with **Save as a new version**. If only which automations are on
+differs from it, the row says so, with **As this version has them** to switch them back, and **Save over…** to keep how they
+are now.
 
 Every other row says how it differs from now ("2 pieces differ from now", or "The same as now"), worked out for the
 newest twelve. Each row has **Make active**, **Show on the board**, **Compare** and **Try in sandbox**; **⋮** holds
 Rename or describe, Download for debugging and Delete.
 
-Once you change something (boxes moved included), the top row says **Unsaved changes** instead, and how:
+Once you change something (boxes moved included), the top row says **Changed since it was saved** instead, and how. (What you
+changed is saved in Home Assistant, as always: it is only no longer what a version has.)
 
 - "Changed since *Winter timings* was made active or saved",
 - "The same as *Winter timings* but for the layout",
 - or "Not the same as any version".
 
-**Save** writes over that version, after asking ("*Winter timings* is replaced with the function as it is now…"), and
-**Save as copy** keeps it and saves a new one. If someone saved over the same version after you opened that dialog,
-your Save is refused and says so, rather than writing over theirs: close it to see the version as it is now, or save
-yours as a copy. A Save writes the version, its description and "the function is made from this" in one go, all on the
+**Save as a new version** keeps every version there is and adds one. **Save over…** writes over that version, after asking
+("*Winter timings* is replaced with the function as it is now, and what it held before is gone"). If someone saved over the
+same version after you opened that dialog, yours is refused and says so, rather than writing over theirs: close it to see the
+version as it is now, or save yours as a new one. Saving over a version writes the version, its description and "the function is made from this" in one go, all on the
 disk before it says saved; a rename or a new description is on the disk before it is shown too.
 
 **Automatic saves.** Before a version is made active, what's there is saved by itself if it isn't a saved version
@@ -176,8 +178,8 @@ A dialog lists every change first (**What will change**):
 
 Before anything is written:
 
-- **What's there now is saved.** If it's already a saved version, the dialog says so ("you can go back to it either
-  way"). If it isn't, it is saved first by itself, as an automatic save, and the dialog says under which number. There
+- **What's there now is saved.** If it's already a saved version, the dialog names it: to go back afterwards, press Undo or
+  make that one active. If it isn't, it is saved first by itself, as an automatic save, and the dialog says under which number. There
   is nothing to tick, so nothing to forget. Which automations are on, and the saved checks, count here: one turned
   off by hand since the last switch, or a check changed, means what's there is saved first.
 - **What the version doesn't have** (added since it was saved). For each automation, script, scene or helper you
@@ -192,7 +194,7 @@ Before anything is written:
 
   Other things added since (a sensor, a light, a device) are just taken out of the function. What's shared with
   another function or used elsewhere is only ever taken out of this function, never parked, turned off or deleted.
-  Under the list, the Versions drawer has the function's own setting for this, **When Home Assistant makes a version
+  Under the list, once there is a version, the Versions drawer has the function's own setting for this, **When Home Assistant makes a version
   active**: what is done when nobody is there to choose, and what the dialog picks first.
 - **Devices that were replaced**: if a device the version's steps used is gone, pick the one that replaced it (Home
   Assistant's device picker) and its steps are pointed at the new device. Left empty, they keep the old device. Once

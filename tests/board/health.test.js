@@ -73,13 +73,13 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   check('0.37.0 Home: the function whose check failed is tagged (a failed check is one of its problems), its checks not called passed', /Garage/.test(hm.first) && hm.tag === '1 problem' && /saved checks?$/.test(hm.said || '') && hm.fig === '1/2', hm);
   check('0.37.0 the last run\'s time is said as a time of this year (it read milliseconds as seconds: the year 58924)', /Last checked/.test(hm.look) && !/\d{5}/.test(hm.look), hm.look);
   check('0.37.0 Home: Worth a look has Home health\'s counts from the look just made, each a way into its section, and the last run',
-    hm.tags.some(([k, t]) => k === 'conf' && /^\d+ conflicts?$/.test(t)) && /1 function had a check fail/.test(hm.look) && !/counted once Home health has been opened/.test(hm.look), hm);
+    hm.tags.some(([k, t]) => k === 'conf' && /^\d+ conflicts?$/.test(t)) && /1 function had a check fail/.test(hm.look) && !/also reads every template/.test(hm.look), hm);
   await fbq(page, '.page .hlook .hlk[data-v="runs"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'health' && b._hh && b._hh.res) || null), 20000);
   const tab = await el(page, (b) => ({ at: location.pathname, sel: (b._$.page.querySelector('.hhtabs [aria-selected="true"]') || {}).dataset, shown: [...b._$.page.querySelectorAll('.hhpanel:not([hidden])')].map((x) => x.dataset.key),
-    title: b._$.title.textContent.trim(), tabs: b._$.page.querySelectorAll('.hhtabs [role="tab"]').length, pick: !!b._$.page.querySelector('.hhsel') }));
+    title: b._$.title.textContent.trim(), tabs: b._$.page.querySelectorAll('.hhtabs [role="tab"]').length }));
   check('0.37.0 a count on Home opens Home health on that section: its address, its tab chosen, only its section in sight',
-    tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health' && tab.tabs === 8 && tab.pick, tab);
+    tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health' && tab.tabs === 8, tab);
   const hist = await page.evaluate(() => history.length);
   await fbq(page, '.page .hhtabs [data-v="orph"]').click();
   await until(() => el(page, (b) => (b._page.parts[0] === 'unused') || null), 5000);
@@ -117,6 +117,55 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   check('0.25.0 a menu opened from inside a dialog is drawn above it', over.z > over.zm, over);
   check('0.25.0 Home health: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
+});
+
+// 0.39.0b8: every row can be dismissed, as a function's problem can, and brought back; and what a phone shows
+test('0.39.0 Home health: a row dismissed counts nowhere, on every board; and the sections on a phone', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fake.setState('automation.hd_yaml', 'on', { friendly_name: 'HD from YAML' });
+  fake.autoByEntity['automation.hd_yaml'] = { alias: 'HD from YAML', triggers: [], actions: [] };
+  await fake.setState('input_boolean.hd_a', 'off', { friendly_name: 'HD by hand' });
+  await fake.setState('input_boolean.hd_b', 'off', { friendly_name: 'HD other' });
+  fake.aside = {};
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr) || null), 20000);
+  const sec = (k) => el(page, (b, key) => { const x = b._$.page.querySelector(`.fbsec[data-key="${key}"]`), d = x && x.querySelector(`.fbfold[data-key^="dis-"]`); return x ? { n: +x.querySelector('h4 .hhn').textContent, rows: [...x.querySelectorAll(':scope > .fbrow')].map((r) => r.textContent.replace(/\s+/g, ' ')), dis: d ? { says: d.querySelector('summary').textContent, rows: [...d.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' ')) } : null } : null; }, k);
+  const o0 = await sec('orph'), c0 = await sec('cfg'), any = o0.rows.concat(c0.rows);
+  check('0.39.0b8 every row of Home health has a Dismiss', any.length >= 3 && any.every((r) => /Dismiss/.test(r)) && !o0.dis, { o0, c0 });
+  // with no saved check in the home, Check every function is the last thing on the page
+  const run = await el(page, (b) => { const l = [...b._$.page.querySelectorAll('.hhbody > *')]; return { i: l.findIndex((x) => x.dataset.key === 'run'), n: l.length }; });
+  check('0.39.0b8 with no saved checks yet, Check every function is at the end', run.n > 2 && run.i === run.n - 1, run);
+  await fbq(page, '.page .hhtabs [data-v="orph"]').click();
+  await fbq(page, '.page .fbsec[data-key="orph"] > .fbrow').filter({ hasText: 'HD by hand' }).locator('[data-act="hh-dis"]').click();
+  const o1 = await until(async () => { const v = await sec('orph'); return v.dis ? v : null; }, 5000).catch(() => null) || await sec('orph');
+  const kept = Object.entries(fake.aside);
+  check('0.39.0b8 dismissed: out of its section and its count, under a fold that says how many, with Bring back; the other stays', o1.n === o0.n - 1 && !o1.rows.some((r) => /HD by hand/.test(r)) && o1.rows.some((r) => /HD other/.test(r)) && o1.dis && o1.dis.says === '1 dismissed' && /HD by hand.*Bring back/.test(o1.dis.rows[0]), o1);
+  check('0.39.0b8 ... kept by the integration, by whose it is and what was found', kept.length === 1 && /^found:[a-z0-9]+\|input_boolean\.hd_a$/.test(kept[0][0]) && kept[0][1].level === 'meant', kept);
+  check('0.39.0b8 ... and Home counts one less', await el(page, (b, n) => b._hhSum.n.orph === n, o0.n - 1));
+  // the page read anew has it dismissed still; Bring back, and Undo of that
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await until(() => el(page, (b) => (b._hh && b._hh.res) || null), 20000);
+  const o2 = await until(async () => { const v = await sec('orph'); return v && v.dis ? v : null; }, 8000).catch(() => null);
+  check('0.39.0b8 ... and it is still dismissed the next time the page is read', !!o2 && o2.n === o0.n - 1, o2);
+  await el(page, (b) => { b._$.page.querySelector('.fbfold[data-key="dis-orphans"]').open = true; });
+  await fbq(page, '.page .fbfold[data-key="dis-orphans"] [data-act="hh-undis"]').click();
+  const o3 = await until(async () => { const v = await sec('orph'); return v && !v.dis ? v : null; }, 5000).catch(() => null) || await sec('orph');
+  check('0.39.0b8 Bring back: listed and counted again, where it was', o3.n === o0.n && JSON.stringify(o3.rows) === JSON.stringify(o0.rows) && !Object.keys(fake.aside).length, o3);
+  // a phone: the sections with something in them, one under another; the empty ones named in one line that opens
+  await page.setViewportSize({ width: 412, height: 900 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  await el(page, (b) => b._hhOpen());
+  await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr && b._hh.res.truth) || null), 20000);
+  const ph = await el(page, (b) => { const box = b._$.page.querySelector('.hhbody'), seen = [...box.children].filter((x) => x.classList.contains('fbsec')), f = box.querySelector('.hhclear'); return { tabs: !!b._$.page.querySelector('.hhtabs'), shown: seen.map((x) => [x.dataset.key, x.offsetHeight > 0, !!x.querySelector('h4').offsetHeight]), n: b._hhSum.n, says: f ? f.querySelector('summary').textContent : '', in: f ? [...f.querySelectorAll('.fbsec')].filter((x) => x.parentElement === f).map((x) => x.dataset.key) : [], open: !!f && f.open }; });
+  const has = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs', 'park'].filter((k) => ph.n[k] !== 0), not = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs', 'park'].filter((k) => ph.n[k] === 0);
+  check('0.39.0b8 on a phone every section with something in it is there, under its name, with no tabs', !ph.tabs && has.length >= 2 && ph.shown.filter(([k]) => k !== 'run').map(([k]) => k).sort().join() === has.slice().sort().join() && ph.shown.every(([, a, h]) => a && h), ph);
+  check('0.39.0b8 ... and those looked at with nothing in them are named in one line, closed, and are inside it', /^Nothing to look at in: /.test(ph.says) && !ph.open && ph.in.slice().sort().join() === not.slice().sort().join() && not.length >= 2, ph);
+  // an address of a section that has nothing opens that line on it
+  await el(page, (b, k) => b._hhOpen(k), not[0]);
+  const to = await until(() => el(page, (b, k) => { const f = b._$.page.querySelector('.hhclear'), x = f && f.querySelector(`.fbsec[data-key="${k}"]`); return x && f.open ? { h: x.offsetHeight, top: x.getBoundingClientRect().top } : null; }, not[0]), 20000).catch(() => null);
+  check('0.39.0b8 ... which opens on one an address names', !!to && to.h > 0 && to.top < 900, to);
+  check('0.39.0b8 Home health\'s dismissals: no errors', page.logs.length === 0, page.logs);
 });
 
 // 0.34.0: Home health catches more. What can't work as written
@@ -298,9 +347,6 @@ test('0.37.0 Templates not true in a while: a week from the recorder, a month fr
   check('0.37.0 its Dismiss says what it does: at a week, ask again at a month; at a month, until edited',
     row(first, 'fb37_week').acts.join('|') === 'Explain|Ask again at a month' && row(first, 'fb37_never').acts.join('|') === 'Explain|Dismiss until edited', [row(first, 'fb37_week').acts, row(first, 'fb37_never').acts]);
   const tabN = await el(page, (b) => { const t = b._$.page.querySelector('.hhtabs [data-v="tpl"]'); return t ? t.textContent.replace(/\s+/g, ' ') : ''; });
-  // (a wide board shows the tabs alone: the one list to pick from is the narrow board's)
-  const pick = await el(page, (b) => ({ tabs: getComputedStyle(b._$.page.querySelector('.hhtabs')).display, pick: getComputedStyle(b._$.page.querySelector('.hhpick')).display }));
-  check('0.37.0 on a wide board Home health shows its tabs and not the narrow board\'s list to pick from', pick.tabs !== 'none' && pick.pick === 'none', pick);
   check('0.37.0 ... and the tab counts them with the templates to look at', (await el(page, (b) => b._hh.res.tpl && b._hh.res.truth && (b._hhSum.n.tpl === b._hh.res.tpl.list.length + 5))) === true, tabN);
   // dismissed at a week: kept by the integration at that level, quiet, and said so
   await fbq(page, '.page .hhtabs [data-v="tpl"]').click();

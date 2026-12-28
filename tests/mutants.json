@@ -1877,11 +1877,11 @@
  {
   "name": "versions: the active one not pinned at the top",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        ? row(active, true, saveOver + copy)",
+  "find": "        ? row(active, true, asNew + saveOver)",
   "replace": "        ? ''",
   "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
-  "expect": "Save as copy makes a new version, first and active, with no Make active on it"
+  "only": "Save as a new version, Save over and Make active: a version",
+  "expect": "Save as a new version makes one, first and active, with no Make active on it"
  },
  {
   "name": "builder: every run's buttons have the same ids",
@@ -2001,11 +2001,11 @@
  {
   "name": "versions: no Save on the active version's row",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        ? row(active, true, saveOver + copy)",
-  "replace": "        ? row(active, true, copy)",
+  "find": "        ? row(active, true, asNew + saveOver)",
+  "replace": "        ? row(active, true, asNew)",
   "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
-  "expect": "Save as copy makes a new version, first and active, with no Make active on it"
+  "only": "Save as a new version, Save over and Make active: a version",
+  "expect": "Save as a new version makes one, first and active, with no Make active on it"
  },
  {
   "name": "toolbar: no recipes in the Add menu",
@@ -2022,7 +2022,7 @@
   "find": "_verRefresh() { this._verStandSoon(); if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); }",
   "replace": "_verRefresh() { this._verStandSoon(); }",
   "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
+  "only": "Save as a new version, Save over and Make active: a version",
   "expect": "a change made in Home Assistant shows in the open list: Unsaved changes first, o"
  },
  {
@@ -4824,15 +4824,6 @@
   "expect": "opens at that very run"
  },
  {
-  "name": "debugger: always 15 minutes back (0.26.0)",
-  "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "const now = Date.now(), back = this._dbgBack();",
-  "replace": "const now = Date.now(), back = 900000;",
-  "suite": "board-history",
-  "only": "0.26.0 the debugger",
-  "expect": "24 hours picked"
- },
- {
   "name": "impact: what goes with it counted (0.27.0)",
   "file": "custom_components/functions_board/frontend/lib/impact.js",
   "find": "  const users = uses.ofAny(ids).filter((u) => !skip.has(u.who))",
@@ -6343,8 +6334,8 @@
  {
   "name": "home: paused shown over a check that didn't pass (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  if (c && c.checkBad > 0) return 'check';\n  if (c && c.paused) return 'paused';",
-  "replace": "  if (c && c.paused) return 'paused';\n  if (c && c.checkBad > 0) return 'check';",
+  "find": "  if (first) return first.k;\n  if (c && c.paused) return 'paused';",
+  "replace": "  if (c && c.paused) return 'paused';\n  if (first) return first.k;",
   "suite": "home",
   "expect": "a check that didn't pass is the tag over paused"
  },
@@ -6893,15 +6884,6 @@
   "replace": "\"template_watch\": board.tplwatch.seen() if board.tplwatch else None,",
   "suite": "backend",
   "expect": "test_diagnostics_say_how_many_never_which"
- },
- {
-  "name": "styles: a page's fields make Home health show its phone picker on a wide board (0.37.0)",
-  "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": ".hhpick,.fbpage label.hhpick{display:none}",
-  "replace": ".hhpick{display:none}",
-  "suite": "board-health",
-  "only": "0.37.0 Templates not true",
-  "expect": "0.37.0 on a wide board Home health shows its tabs and not the narrow board's list"
  },
  {
   "name": "health: Home's light look leaves out the templates not true in a while (0.37.0)",
@@ -7653,15 +7635,6 @@
   "file": "custom_components/functions_board/frontend/ui/debug.js",
   "find": "&& this._dbgShown(e, cur)).reverse();",
   "replace": "&& this._dbgShown(e, cur));",
-  "suite": "board-history",
-  "only": "0.37.0 History: the lenses",
-  "expect": "0.37.0 Runs lists every stored run, newest first"
- },
- {
-  "name": "history: no line before the earlier runs (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "(i === firstOld ? `<div class=\"dbrow note dbold\"",
-  "replace": "(false ? `<div class=\"dbrow note dbold\"",
   "suite": "board-history",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 Runs lists every stored run, newest first"
@@ -11321,8 +11294,8 @@
  {
   "name": "checks: a state never captured is read from the home now (0.37.2, N23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "  if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });",
-  "replace": "  uncaptured.clear();\n  if (false) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });",
+  "find": "  if (unc.length) gap('uncaptured', { what: gapNames(unc, o.name), ids: unc });",
+  "replace": "  uncaptured.clear();\n  if (false) gap('uncaptured', { what: gapNames(unc, o.name), ids: unc });",
   "suite": "sandbox",
   "expect": "N23 a state it never captured"
  },
@@ -13757,8 +13730,8 @@
   "find": "const active = by(r.active), from = by(made && made.id), wiring = by(r.wiring);",
   "replace": "const active = null, from = by(made && made.id), wiring = by(r.wiring);",
   "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
-  "expect": "Save as copy makes a new version, first and active, with no Make active on it"
+  "only": "Save as a new version, Save over and Make active: a version",
+  "expect": "Save as a new version makes one, first and active, with no Make active on it"
  },
  {
   "name": "versions: no Save over the newest when no version is noted as made (0.38.0)",
@@ -13766,8 +13739,8 @@
   "find": "const base = active || from || wiring || vs[vs.length - 1] || null;",
   "replace": "const base = active || from || wiring || null;",
   "suite": "core-versions",
-  "only": "The version it was made from deleted: Save go",
-  "expect": "Unsaved changes, with Save over Old"
+  "only": "The version it was made from deleted: Save over go",
+  "expect": "Changed since it was saved, with Save over for Old"
  },
  {
   "name": "versions: only the layout differing isn't said (0.38.0)",
@@ -13775,8 +13748,8 @@
   "find": "layoutOnly: !active && !!wiring && base === wiring };",
   "replace": "layoutOnly: false };",
   "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
-  "expect": "only the layout changed: said so, and Save is there"
+  "only": "Save as a new version, Save over and Make active: a version",
+  "expect": "only the layout changed: said so, and Save over is there"
  },
  {
   "name": "versions: no snapshot of now before Make active (0.38.0)",
@@ -13793,8 +13766,8 @@
   "find": "`<div class=\"hint vautosave\">${T('ver_auto_first', { n: plan.auto_n })}</div>`",
   "replace": "''",
   "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
-  "expect": "with unsaved changes it says they are saved first"
+  "only": "Save as a new version, Save over and Make active: a version",
+  "expect": "with something changed since it says that is saved first"
  },
  {
   "name": "versions: the boxes on this board aren't sent with a switch (0.38.0)",
@@ -13802,7 +13775,7 @@
   "find": "choices, devmap, client: this._client() }, this._verKeys(label)));",
   "replace": "choices, devmap, client: this._client() }));",
   "suite": "core-versions",
-  "only": "Save, Save as copy and Make active: a version",
+  "only": "Save as a new version, Save over and Make active: a version",
   "expect": "Good is active and in Home Assistant; the throwaway is as it was saved"
  },
  {
@@ -17560,8 +17533,8 @@
  {
   "name": "home order: what is worth a look counts for nothing (0.38.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "down((c) => (c.probs ? c.probs.w : 0))(a, b) || ",
-  "replace": "",
+  "find": "return ['problem', 'run', 'check', 'look'].reduce(",
+  "replace": "return ['problem', 'run', 'check'].reduce(",
   "suite": "home",
   "expect": "problems: most errors first"
  },
@@ -19481,15 +19454,6 @@
   "only": "finds a way to run each piece"
  },
  {
-  "name": "explore: no shake beside Explore before anything was looked for",
-  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "text: T('sbx_ex_go') })}${btn({ act: 'sbx-shake', icon: 'mdi:vibrate', text: T('sbx_sh_go'), title: T('sbx_sh_about') })}${one}</div>`;",
-  "replace": "text: T('sbx_ex_go') })}${one}</div>`;",
-  "suite": "board-explore",
-  "expect": "says what it will do before it does it, and offers the shake beside it",
-  "only": "a scenario shown"
- },
- {
   "name": "explore: Only this one looks for everything",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
   "find": "this._sbxExNew(g, { from: g.exFrom, only: o.only });\n      g.ex = x; g.exStop = false;\n      x.running = 'find';",
@@ -20457,15 +20421,6 @@
   "replace": "w = '';",
   "suite": "board-rules",
   "expect": "a check that ends as it expects passes on that",
-  "only": "a rule that didn"
- },
- {
-  "name": "rests, board: a function's rule is said to come up everywhere",
-  "file": "custom_components/functions_board/frontend/ui/rules.js",
-  "find": "if (rr && !rr.idle) came++;",
-  "replace": "came++;",
-  "suite": "board-rules",
-  "expect": "the function's own rule says in how many of the saved checks it came up",
   "only": "a rule that didn"
  },
  {
@@ -22561,24 +22516,16 @@
  {
   "name": "home counts: worth a look leaves out a check that fails",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  review: (c) => !!(c.checkBad || (c.probs && (c.probs.e || c.probs.w))),",
-  "replace": "  review: (c) => !!(c.probs && (c.probs.e || c.probs.w)),",
+  "find": "{ k: 'check', n: c && c.checkBad }, ",
+  "replace": "",
   "suite": "home",
   "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
  },
  {
   "name": "home counts: worth a look leaves out a thing worth a look",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "(c.probs && (c.probs.e || c.probs.w))),",
-  "replace": "(c.probs && c.probs.e)),",
-  "suite": "home",
-  "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
- },
- {
-  "name": "home counts: a function with checks counts as having none",
-  "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  nochecks: (c) => !c.checks,",
-  "replace": "  nochecks: () => true,",
+  "find": ", { k: 'look', n: p.w }]",
+  "replace": "]",
   "suite": "home",
   "expect": "0.39.0b6 Home's counts: all of them, what needs a look"
  },
@@ -22692,8 +22639,8 @@
  {
   "name": "home rows: a view nobody knows is shown as it is named",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "return HOME_VIEWS.includes(v) ? v : 'cards'; }",
-  "replace": "return v || 'cards'; }",
+  "find": "return HOME_VIEWS.includes(v) ? v : key === 'narrow' ? 'rows' : 'cards'; }",
+  "replace": "return v || (key === 'narrow' ? 'rows' : 'cards'); }",
   "suite": "home",
   "expect": "0.39.0b6 Home is cards until rows are chosen"
  },
@@ -22803,10 +22750,10 @@
  {
   "name": "card figures: the foot says the checks again",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "view !== 'rows' && this._actCard(c.label) ? '' : !c.checks ?",
-  "replace": "!c.checks ?",
+  "find": ": !c.checks || (view !== 'rows' && this._actCard(c.label)) ? '' : c.checkRan",
+  "replace": ": !c.checks ? '' : c.checkRan",
   "suite": "board-home",
-  "expect": "0.39.0b7 ... a screen reader hears the chart's sentence",
+  "expect": "0.39.0b8 ... one that has a saved check has it as a figure",
   "only": "what it did in two weeks"
  },
  {
@@ -22903,8 +22850,8 @@
  {
   "name": "card figures: a check that failed isn't marked",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "warn: !!(c.checks && c.checkBad) },",
-  "replace": "warn: false },",
+  "find": "warn: !!c.checkBad }] : []),",
+  "replace": "warn: false }] : []),",
   "suite": "home",
   "expect": "0.39.0b7 a card's figures"
  },
@@ -23101,15 +23048,6 @@
   "expect": "0.39.0b7 what there is to do comes first"
  },
  {
-  "name": "history: nothing says where the time picked ends",
-  "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "(e) => e.kind !== 'note' && e.t < edge)",
-  "replace": "(e) => false)",
-  "suite": "board-history",
-  "only": "0\\.39\\.0b7 History",
-  "expect": "0.39.0b7 ... with no choice to make for it"
- },
- {
   "name": "release: a pre-release goes up without its zip",
   "file": ".github/workflows/release.yml",
   "find": "gh release create \"v$v\" functions_board.zip --target \"$(git rev-parse HEAD)\" --title \"$v\" --notes-file notes.md --prerelease",
@@ -23173,5 +23111,337 @@
   "suite": "board-explore",
   "only": "finds a way to run each piece",
   "expect": "a kept scenario whose check is deleted can be kept again"
+ },
+ {
+  "name": "looked: nothing to look at is called looked and none",
+  "file": "custom_components/functions_board/frontend/lib/looked.js",
+  "find": "return +of > 0 ? 'none' : 'nothing';",
+  "replace": "return 'none';",
+  "suite": "looked",
+  "expect": "0.39.0b8 an answer says which it is"
+ },
+ {
+  "name": "times: 12 hours whatever the profile says",
+  "file": "custom_components/functions_board/frontend/lib/times.js",
+  "find": "h12: f === '12' ? true : f === '24' ? false :",
+  "replace": "h12: f === '24' ? true :",
+  "suite": "looked",
+  "expect": "0.39.0b8 a time is written with the 12 or 24 hours picked"
+ },
+ {
+  "name": "times: the home's zone is ignored",
+  "file": "custom_components/functions_board/frontend/lib/times.js",
+  "find": "tz: zone || undefined };",
+  "replace": "tz: undefined };",
+  "suite": "looked",
+  "expect": "0.39.0b8 a time is written with the 12 or 24 hours picked"
+ },
+ {
+  "name": "times, board: the board never says how its Home Assistant writes one",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "setTimes(hass);",
+  "replace": "",
+  "suite": "board-history",
+  "only": "writes a time the way",
+  "expect": "0.39.0b8 12 hours: both again"
+ },
+ {
+  "name": "steps in words: a time kept in a helper is said by its ID",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "isEnt(x) ? nm(x) : typeof x === 'string'",
+  "replace": "typeof x === 'string'",
+  "suite": "ver_diff",
+  "expect": "0.39.0b8 a time or a limit kept in a helper"
+ },
+ {
+  "name": "why stopped: what stopped it isn't found in a nested condition",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "else if (part === 'conditions' && cond && typeof cond === 'object') cond = toList(cond.conditions)[+at];",
+  "replace": "else if (part === 'conditions') break;",
+  "suite": "wiring",
+  "expect": "0.39.0b8 ... in a nested condition"
+ },
+ {
+  "name": "timeline: a run its conditions stopped is dimmed again",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "x === 'failed_conditions' ? '' : 'muted'",
+  "replace": "'muted'",
+  "suite": "timeline",
+  "expect": "how a run ended, from Home Assistant's own word for it"
+ },
+ {
+  "name": "suggest: rules about an attribute come first when seen more often",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "onAttr(a.x) - onAttr(b.x) || ",
+  "replace": "",
+  "suite": "explore",
+  "expect": "0.39.0b8 suggest: rules about states come before"
+ },
+ {
+  "name": "home: a last run that failed isn't why a function needs a look",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "{ k: 'run', n: c && c.runBad }, ",
+  "replace": "",
+  "suite": "home",
+  "expect": "0.39.0b8 what a function needs a look for"
+ },
+ {
+  "name": "home: cards on a phone with none chosen",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": ": key === 'narrow' ? 'rows' : 'cards'; }",
+  "replace": ": 'cards'; }",
+  "suite": "home",
+  "expect": "0.39.0b8 ... and on a phone it is rows"
+ },
+ {
+  "name": "card figures: failed is red for a run long followed by good ones",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "a.failed > 0 && c.runBad > 0 }",
+  "replace": "a.failed > 0 }",
+  "suite": "home",
+  "expect": "0.39.0b8 ... runs that failed and one since that didn't"
+ },
+ {
+  "name": "card figures: a function without checks has a dash for them",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "...(c.checks ? [{ k: 'checks',",
+  "replace": "...(true ? [{ k: 'checks',",
+  "suite": "home",
+  "expect": "0.39.0b8 ... and the checks are a figure only on a function that has any"
+ },
+ {
+  "name": "health: Home counts an automation in YAML without an id",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "? n.cfg - (n.cfgIdle || 0) : n[k]",
+  "replace": "? n.cfg : n[k]",
+  "suite": "health",
+  "expect": "0.39.0b8 an automation in YAML without an id is counted on the page and not on Home"
+ },
+ {
+  "name": "health: a skipped run is a last run that failed",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": ".filter((x) => x.kind === 'error').map((x) => x.id)",
+  "replace": ".map((x) => x.id)",
+  "suite": "health",
+  "expect": "0.39.0b8 whose last run failed"
+ },
+ {
+  "name": "health: a dismissed row stands whatever it becomes",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "return !!r && r.level === 'meant' && r.sig === sig; };",
+  "replace": "return !!r && r.level === 'meant'; };",
+  "suite": "health",
+  "expect": "0.39.0b8 ... and is listed again once it is another thing"
+ },
+ {
+  "name": "health: two things found of one automation share a dismissal",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "logicIssues: (x) => [x.id, [x.kind, x.at, x.ent, x.value, x.action, x.tid]],",
+  "replace": "logicIssues: (x) => [x.id, [x.kind]],",
+  "suite": "health",
+  "expect": "0.39.0b8 every row has a key of its own"
+ },
+ {
+  "name": "health: a list read anew keeps the rows of the one before",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "all = was && was.shown === host[at] ? was.all : host[at];",
+  "replace": "all = was ? was.all : host[at];",
+  "suite": "health",
+  "expect": "0.39.0b8 ... a list read anew starts again"
+ },
+ {
+  "name": "set aside: a row of Home health without its mark is kept",
+  "file": "custom_components/functions_board/setaside.py",
+  "find": "or bool(m[2]) != (m[1] in MARKED):",
+  "replace": ":",
+  "suite": "backend",
+  "expect": "dismissed_row_of_home_health"
+ },
+ {
+  "name": "set aside: a renamed entity loses its dismissed row",
+  "file": "custom_components/functions_board/setaside.py",
+  "find": "head, *ents = key.split(\"|\")",
+  "replace": "head, ents = \"found\", key.split(\"|\")[1:]",
+  "suite": "backend",
+  "expect": "dismissed_row_of_home_health"
+ },
+ {
+  "name": "health, board: a dismissed row is still in the count",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      setFound(res, this._sync.aside);\n",
+  "replace": "",
+  "suite": "board-health",
+  "only": "0\\.39\\.0 Home health: a row dismissed",
+  "expect": "0.39.0b8 dismissed: out of its section and its count"
+ },
+ {
+  "name": "health, board: Check every function leads with nothing to check",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "body = (first ? run : '') +",
+  "replace": "body = run +",
+  "suite": "board-health",
+  "only": "0\\.39\\.0 Home health: a row dismissed",
+  "expect": "0.39.0b8 with no saved checks yet, Check every function is at the end"
+ },
+ {
+  "name": "health, board: a phone names the sections still being read as empty",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "const none = this._hh.order.filter((k) => n[k] === 0);",
+  "replace": "const none = this._hh.order.slice(1);",
+  "suite": "board-health",
+  "only": "0\\.39\\.0 Home health: a row dismissed",
+  "expect": "0.39.0b8 on a phone every section with something in it is there"
+ },
+ {
+  "name": "health, board: an address of an empty section leaves its line shut",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "if (f) f.open = true;",
+  "replace": "",
+  "suite": "board-health",
+  "only": "0\\.39\\.0 Home health: a row dismissed",
+  "expect": "0.39.0b8 ... which opens on one an address names"
+ },
+ {
+  "name": "home, board: whose last run failed isn't handed to the cards",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "runBad: this._hhFailed(mem.map((e) => e.entity_id)),",
+  "replace": "runBad: 0,",
+  "suite": "board-home",
+  "only": "a function whose last run failed needs a look",
+  "expect": "0.39.0b8 its last run failed"
+ },
+ {
+  "name": "home, board: an old look is never made again",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "_hhSumOld() { return !this._hhSum || Date.now() - this._hhSum.at >= 600000; }",
+  "replace": "_hhSumOld() { return !this._hhSum; }",
+  "suite": "board-home",
+  "only": "a function whose last run failed needs a look",
+  "expect": "0.39.0b8 ... a good run since"
+ },
+ {
+  "name": "home, board: buttons in a phone's rows",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "+ (bare ? '' : links(c))",
+  "replace": "+ links(c)",
+  "suite": "board-home",
+  "only": "Home as rows",
+  "expect": "0.39.0b8 a phone starts with rows"
+ },
+ {
+  "name": "rules: one not tried yet is said not to have come up",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "looked({ of: rows.length, found: came })",
+  "replace": "looked({ of: list.length, found: came })",
+  "suite": "board-rules",
+  "only": "a rule that didn",
+  "expect": "0.39.0b8 a rule no check has been run with"
+ },
+ {
+  "name": "rules: changed from Explore, the checks aren't run again",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (this._sbx) this._renderSbx();\n      this._runChecks(label, null, true);\n    },",
+  "replace": "      if (this._sbx) this._renderSbx();\n    },",
+  "suite": "board-rules",
+  "only": "a rule that didn",
+  "expect": "0.39.0b8 ... and changing the rules runs the checks"
+ },
+ {
+  "name": "rules: a new rule starts as one made up",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "_ruleBlank(x) { return Object.assign({}, x, { id: '' }, 'is' in x ? { is: '' } : {}, 'other' in x ? { other: '', otherIs: '' } : {}); },",
+  "replace": "_ruleBlank(x) { return x; },",
+  "suite": "board-rules",
+  "only": "each kind in the check",
+  "expect": "0.39.0b8 a rule starts with nothing said"
+ },
+ {
+  "name": "compare: nothing recorded is called exactly the same",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "failed: worst === 'cant' }) === 'nothing';",
+  "replace": "failed: worst === 'cant' }) === 'never';",
+  "suite": "board-compare",
+  "only": "with nothing recorded",
+  "expect": "0.39.0b8 nothing recorded since yesterday"
+ },
+ {
+  "name": "why: a stopped run is asked about itself",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "return e.stop && here(e.stop.ent) ? { key: e.stop.ent, state: e.stop.state, so: true } : null;",
+  "replace": "return { key: e.key };",
+  "suite": "board-history",
+  "only": "from a run its conditions stopped",
+  "expect": "0.39.0b8 ... its Why\\? asks about what stopped it"
+ },
+ {
+  "name": "why: a moment picked is read up to now",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "const to = when ? when + 2500 : now,",
+  "replace": "const to = now,",
+  "suite": "board-history",
+  "only": "from a run its conditions stopped",
+  "expect": "0.39.0b8 ... reading up to the moment of the row"
+ },
+ {
+  "name": "history: four step buttons for one step",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "if (at.of <= 1) return '';",
+  "replace": "",
+  "suite": "board-history",
+  "only": "from a run its conditions stopped",
+  "expect": "0.39.0b8 ... its Why\\? asks about what stopped it"
+ },
+ {
+  "name": "map: a box with only settings says nothing goes in or out",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "!sets ? T('fm_box', { out: n.out, into: n.into }) :",
+  "replace": "true ? T('fm_box', { out: n.out, into: n.into }) :",
+  "suite": "board-map",
+  "only": "a setting several functions go by",
+  "expect": "0.39.0b8 a function's box says how many arrows it has"
+ },
+ {
+  "name": "map: a phone opens on the picture",
+  "file": "custom_components/functions_board/frontend/ui/map.js",
+  "find": "list: !!this._compact && !this._page.parts[0] }",
+  "replace": "list: false }",
+  "suite": "board-map",
+  "only": "Map on a phone",
+  "expect": "0.39.0b8 on a phone the Map opens on its List"
+ },
+ {
+  "name": "explore: every way to go on is a button again",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "btn({ act: 'sbx-ex-ways',",
+  "replace": "btn({ act: 'sbx-ex-more', text: 'x' })}${btn({ act: 'sbx-ex-ways',",
+  "suite": "board-explore",
+  "only": "finds a way to run each piece",
+  "expect": "0.39.0b8 ... and one button to go on"
+ },
+ {
+  "name": "edit: on a phone Hide suggestions is over the values again",
+  "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
+  "find": "const tucked = !!this._compact && sug && restAll.length > 0;",
+  "replace": "const tucked = false;",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7",
+  "expect": "0.39.0b8 on a phone Edit has its first value"
+ },
+ {
+  "name": "versions: the setting for a switch is asked with no version",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "(!r.vs.length ? '' : field({ cls: 'vextrafn',",
+  "replace": "(false ? '' : field({ cls: 'vextrafn',",
+  "suite": "board-panel",
+  "only": "0\\.39\\.0b7",
+  "expect": "0.39.0b8 ... and what Home Assistant does with one"
+ },
+ {
+  "name": "static: a name another module of the library exports is left out of an import",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "import { clockText } from './times.js';\n",
+  "replace": "",
+  "suite": "static",
+  "expect": "every name the board and its parts call is defined"
  }
 ]

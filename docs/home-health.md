@@ -5,6 +5,7 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 [All the documentation](README.md).
 
 - [Opening it](#opening-it)
+- [Dismissing a row](#dismissing-a-row)
 - [Check every function](#check-every-function)
 - [Conflicts](#conflicts)
 - [What can't work as written](#what-cant-work-as-written)
@@ -21,17 +22,28 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 
 **Home health** in the left column opens its page (its address ends `/-/health`). Its sections are tabs, each with its
 count and an address of its own (`/-/health/conflicts`, `/-/health/templates`), so a link or a bookmark can point at
-one; on a phone the tabs are one list. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
+one. On a phone the sections are under one another, those with something in them first; the ones with nothing are named in
+one line at the end, which opens them. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
 dashboard…") and changes nothing. Pressing **Home health** again while it shows looks again. Each line has:
 
 - **Show** or **Problems**: the item on its function's board, or that function's problems;
 - **Open**, **Edit**, **Settings** or **Runs**: Home Assistant's own page for that item;
-- a **⋮** with the rest.
+- **Dismiss**, and a **⋮** with the rest.
+
+## Dismissing a row
+
+**Dismiss** says that a row is as it should be: a helper you use by hand, an automation that is meant to be in YAML. It leaves
+the section's count and Home's, on every board. It is under **dismissed** at the end of its section, with **Bring back**.
+
+It is listed again when what was found is another thing: a run that failed is dismissed until a later run fails, a dashboard
+until something else on it is gone, a template until it is edited. Deleting the automation or helper forgets it. Conflicts,
+templates not true in a while and automations that aren't as usual have their own words for it (**That's intended**, for
+one), and do the same.
 
 ## Check every function
 
 Replays every function's [saved checks](testing.md#saved-checks) in the sandbox, one function after another. Nothing is
-sent to your devices.
+sent to your devices. It is at the top of the page once a function has a saved check, and at the end until then.
 
 - **Check N functions** starts it. It says which function it's on ("Checking 3 of 12: Garage…") and has **Cancel**,
   which stops after the function in hand; what was checked is kept on each function's Problems.
@@ -234,7 +246,7 @@ Assistant's own search has it.
 - **Couldn't load**: an automation Home Assistant couldn't load: its configuration has an error, and Home Assistant's
   log says what.
 - **No id**: an automation set up in YAML without an `id`. Home Assistant keeps no record of its runs, and it can't be
-  edited in the UI. Add `id:` with any unique text to fix it.
+  edited in the UI. Add `id:` with any unique text to change that. It is no fault, so Home doesn't count it.
 - **Shared names**: automations and scripts with the same name, which are hard to tell apart in logs and runs.
 - **References that are gone** in automations and scripts that aren't in any function (those in one are its Problems).
 

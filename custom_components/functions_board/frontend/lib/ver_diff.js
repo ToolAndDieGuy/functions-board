@@ -1,5 +1,6 @@
-import { canon, humanize, shorten, toList, trigFlat } from './constants.js';
+import { canon, EXACT_RE, humanize, shorten, toList, trigFlat } from './constants.js';
 import { P, T } from './i18n.js';
+import { clockText } from './times.js';
 
 /* ---------- what changed, in words (0.16.0; worded in 0.16.2) ----------
    Two configs (a saved version's and another's, or the function as it is now) as sentences: "Waits 15 min instead
@@ -53,6 +54,12 @@ function offText(o) {
 }
 
 // what a trigger is, in words ("Garage door turns open"); how long it must last is said apart, when it changes
+// a time of day as a step has it: a time ("06:30:00") as a time is written, a helper or a sensor by its name, with its offset
+// (0.39.0b8: a wake-up time read "At input_datetime.wake_up")
+const isEnt = (v) => typeof v === 'string' && EXACT_RE.test(v);
+const atText = (v, nm) => toList(v).map((x) => (x && typeof x === 'object' && x.entity_id ? nm(x.entity_id) + (x.offset ? ` (${valText(x.offset)})` : '') : isEnt(x) ? nm(x) : typeof x === 'string' ? clockText(x) : valText(x))).join(', ');
+// a limit: a number, or the helper that holds it
+const limText = (v, nm) => (isEnt(v) ? nm(v) : valText(v));
 export function trigSummary(t, nm) {
   if (!t || typeof t !== 'object') return T('vd_t_trigger');
   const kind = t.trigger || t.platform || 'trigger';
@@ -64,11 +71,11 @@ export function trigSummary(t, nm) {
     return T('vd_t_changes', { ents });
   }
   if (kind === 'numeric_state') {
-    if (t.above != null && t.below != null) return T('vd_t_between', { ents, above: t.above, below: t.below });
-    if (t.above != null) return T('vd_t_above', { ents, above: t.above });
-    return T('vd_t_below', { ents, below: valText(t.below) });
+    if (t.above != null && t.below != null) return T('vd_t_between', { ents, above: limText(t.above, nm), below: limText(t.below, nm) });
+    if (t.above != null) return T('vd_t_above', { ents, above: limText(t.above, nm) });
+    return T('vd_t_below', { ents, below: limText(t.below, nm) });
   }
-  if (kind === 'time') return T('vd_t_time', { at: valText(t.at) });
+  if (kind === 'time') return T('vd_t_time', { at: atText(t.at, nm) });
   if (kind === 'time_pattern') return T('vd_t_pattern');
   if (kind === 'sun') return t.offset ? T('vd_t_sun_off', { event: t.event || 'sunset', offset: offText(t.offset) }) : T('vd_t_sun', { event: t.event || 'sunset' });
   if (kind === 'event') return T('vd_t_event', { type: valText(t.event_type) });
@@ -95,13 +102,13 @@ export function condSummary(c, nm) {
   const ents = toList(c.entity_id).map(nm).join(', ') || T('vd_t_something');
   if (kind === 'state') return T('vd_c_state', { ents, state: valText(c.state) });
   if (kind === 'numeric_state') {
-    if (c.above != null && c.below != null) return T('vd_c_between', { ents, above: c.above, below: c.below });
-    if (c.above != null) return T('vd_c_above', { ents, above: c.above });
-    return T('vd_c_below', { ents, below: valText(c.below) });
+    if (c.above != null && c.below != null) return T('vd_c_between', { ents, above: limText(c.above, nm), below: limText(c.below, nm) });
+    if (c.above != null) return T('vd_c_above', { ents, above: limText(c.above, nm) });
+    return T('vd_c_below', { ents, below: limText(c.below, nm) });
   }
-  if (kind === 'time') return T('vd_c_time', { when: timeWords(c) });
+  if (kind === 'time') return T('vd_c_time', { when: timeWords(c, nm) });
   if (kind === 'template') return T('vd_c_template');
-  if (kind === 'sun') return T('vd_c_sun', { when: timeWords(c) });
+  if (kind === 'sun') return T('vd_c_sun', { when: timeWords(c, nm) });
   if (kind === 'and') return P('vd_c_and', toList(c.conditions).length);
   if (kind === 'or') return P('vd_c_or', toList(c.conditions).length);
   if (kind === 'not') return P('vd_c_not', toList(c.conditions).length);
@@ -109,8 +116,8 @@ export function condSummary(c, nm) {
   return toList(c.entity_id).length ? T('vd_t_other_ents', { kind: humanize(kind), ents }) : humanize(kind);
 }
 // a time or sun condition's window: "after 22:00:00 and before 06:00:00, on mon, tue"
-function timeWords(c) {
-  const w = [c.after != null ? T('vd_w_after', { t: valText(c.after) }) : '', c.before != null ? T('vd_w_before', { t: valText(c.before) }) : ''].filter(Boolean).join(T('vd_w_and'));
+function timeWords(c, nm) {
+  const w = [c.after != null ? T('vd_w_after', { t: atText(c.after, nm) }) : '', c.before != null ? T('vd_w_before', { t: atText(c.before, nm) }) : ''].filter(Boolean).join(T('vd_w_and'));
   const days = c.weekday != null ? T('vd_w_days', { days: valText(c.weekday) }) : '';
   return [w || T('vd_w_any'), days].filter(Boolean).join(', ');
 }

@@ -1,10 +1,10 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, OUTCOME, P, runEnded, runPath, seg, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, condAt, DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, OUTCOME, P, runEnded, runPath, stoppedAt, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
        part: debug: History (0.37.0; the debugger and the Runs list before it): what ran and what changed in the open
        function, newest first, from Home Assistant's logbook and traces. It follows along live while it's open (with a
-       Pause), reaches back as far as picked, and its Runs tab also lists the stored runs from before that. It can be
+       Pause), opens with the latest and goes further back when asked, and its Runs tab also lists the stored runs from before that. It can be
        narrowed to one piece (a box's Runs). A row picked lights what led to it, and the step bar goes back along that
        chain; Why? follows a row further back than this (ui/cause.js). Owns _dbg, _dbgSel, _dbgFlt, _dbgSeq (PARTS):
        only its own methods use them; the other parts ask its methods.
@@ -21,7 +21,6 @@ export const debugPart = {
           'dbg-mon': () => { this._monitorDlg(); },
           'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbg.chain = null; this._dbgSel = null; this._renderDbg(); } },
           'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._renderDbg(); const tl = this._$.drawer.querySelector('.dtl'); if (tl) tl.scrollTop = 0; },
-          'dbg-back': (el) => { this._dbgSetBack(el.dataset.v); },
           'dbg-older': () => { this._dbgOlder(); },
           'dbg-pick': (el) => { this._dbgPick(el.dataset.id); },
           'why-run': (el) => { this._showRun({ kind: 'run', key: el.dataset.key, t: Date.now(), run: { domain: 'automation', item_id: el.dataset.item, run_id: el.dataset.rid } }, null); },
@@ -66,20 +65,7 @@ export const debugPart = {
     // only: the piece it is narrowed to; chain: the ids that led to the row first picked, oldest first; paused: by the person
     // from: everything since then was read; want: until there are this many; reach: Map(piece → from), a piece's own
     // read further back than the function's
-    _dbgNew(label) { const now = Date.now(), back = this._dbgBack(); return { from: now - back, want: HIST_LATEST, max: DBG_MAX, reach: new Map(), stops: null, filling: false, until: null, label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back, only: null, chain: null, paused: false }; },
-    // how far back the timeline starts (0.26.0): the person's choice, 15 minutes unless they picked another
-    _dbgBack() { const m = this._data && this._data.ui && this._data.ui.dbgBack; return DBG_BACKS.includes(m) ? m * 60000 : DBG_BACK * 60000; },
-    _dbgSetBack(v) {
-      const m = +v;
-      if (!DBG_BACKS.includes(m)) return;
-      if (m === DBG_BACK) delete this._data.ui.dbgBack; else this._data.ui.dbgBack = m;
-      this._save();
-      const only = this._dbg && this._dbg.only;
-      this._dbgStop(true);
-      this._dbg = null;
-      this._openDebug({ key: only });
-    },
-    _dbgBackWords(min) { return min >= 60 ? P('dbg_back_h', min / 60) : P('dbg_back_min', min); },
+    _dbgNew(label) { const now = Date.now(), back = DBG_BACK * 60000; return { from: now - back, want: HIST_LATEST, max: DBG_MAX, reach: new Map(), stops: null, filling: false, until: null, label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back, only: null, chain: null, paused: false }; },
     // o.key: narrowed to one piece (a box's Runs); o.tab: the tab to show; o.keep: as it was left (back from a trace)
     async _openDebug(o = {}) {
       const label = this._data.ui.current;
@@ -99,7 +85,7 @@ export const debugPart = {
       this._dw.open('debug');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('hist_title', { fnName: esc(this._fnName(label)) })}</span><span class="rec" role="status"><i></i><span class="rect"></span></span><span class="dpause"></span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${helpBtn('debugging#history', T('lens_history'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="itabsh"></div><div class="dbg"><div class="dback"></div><div class="donly" hidden></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dstep" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading', { span: this._dbgBackWords(this._dbgBack() / 60000) })}</div></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('hist_title', { fnName: esc(this._fnName(label)) })}</span><span class="rec" role="status"><i></i><span class="rect"></span></span><span class="dpause"></span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${helpBtn('debugging#history', T('lens_history'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="itabsh"></div><div class="dbg"><div class="donly" hidden></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dstep" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading')}</div></div></div>`);
       this._fitLitbar();
       if (!this._dbg || this._dbg.label !== label) this._dbg = this._dbgNew(label);
       const g = this._dbg;
@@ -410,8 +396,8 @@ export const debugPart = {
       const g = this._dbg, from = this._dbgFrom();
       (g.stops || []).forEach((x) => {
         if (x.t < from || (from < g.from && x.t < g.from && x.key !== g.only)) return;
-        const n = this._model && this._model.nodes.get(x.key), cond = n && n.config && x.step ? this._earlyCond(n.config, x.step) : '';
-        this._dbgAdd({ id: `stop:${x.key}:${x.t}`, kind: 'run', t: x.t, key: x.key, run: { domain: 'automation' }, src: '', state: 'stopped', exec: 'failed_conditions', why: cond ? T('hist_stopped_at', { cond }) : '', gone: true, secs: null, old: x.t < g.from });
+        const n = this._model && this._model.nodes.get(x.key), cond = n && n.config && x.step ? this._earlyCond(n.config, x.step) : '', at = n && condAt(n.config, x.step);
+        this._dbgAdd({ id: `stop:${x.key}:${x.t}`, kind: 'run', t: x.t, key: x.key, run: { domain: 'automation' }, src: '', state: 'stopped', exec: 'failed_conditions', why: cond ? T('hist_stopped_at', { cond }) : '', gone: true, secs: null, old: x.t < g.from, stop: at && at.ent ? { ent: at.ent, state: null } : null });
       });
     },
     // the foot of the list: how far back it goes, and the way further
@@ -427,7 +413,9 @@ export const debugPart = {
       const tr = await this._ws({ type: 'trace/get', domain: e.run.domain, item_id: e.run.item_id, run_id: e.run.run_id }, { optional: 'a trace can be gone: Home Assistant keeps only the last few runs', fallback: null });
       e.explaining = false;
       if (!tr) return;
-      e.why = whyStopped(tr, (x) => this._nameOf(x));
+      e.why = whyStopped(tr, (x) => this._nameOf(x), (k, s) => this._stLow(k, s));
+      const at = tr.script_execution === 'failed_conditions' || e.exec === 'failed_conditions' ? stoppedAt(tr) : null;
+      if (at && at.ent) e.stop = { ent: at.ent, state: at.state };
       if (!e.ctx && tr.context) e.ctx = tr.context.id;
       this._renderDbgSoon();
     },
@@ -458,8 +446,7 @@ export const debugPart = {
     _renderDbg() {
       const g = this._dbg, d = this._$.drawer;
       if (!g || !this._dw.state || this._dw.state.mode !== 'debug') return;
-      const box = d.querySelector('.dtl'), fl = d.querySelector('.dflt'), rec = d.querySelector('.rec'), bk = d.querySelector('.dback'), on = d.querySelector('.donly'), ps = d.querySelector('.dpause');
-      if (bk) this._put(bk, `<span class="dbkl">${T('dbg_back_label')}</span>` + seg({ act: 'dbg-back', value: String(g.back / 60000), label: T('dbg_back_label'), options: DBG_BACKS.map((m) => [String(m), this._dbgBackWords(m)]) }));
+      const box = d.querySelector('.dtl'), fl = d.querySelector('.dflt'), rec = d.querySelector('.rec'), on = d.querySelector('.donly'), ps = d.querySelector('.dpause');
       if (!box) return;
       if (rec) { rec.classList.toggle('on', !!g.rec); rec.querySelector('.rect').textContent = g.rec ? T('hist_live') : T('hist_paused'); }
       if (ps) this._put(ps, g.rec ? btn({ kind: 'icon', act: 'dbg-pause', icon: 'mdi:pause', label: T('hist_pause') }) : btn({ kind: 'icon', act: 'dbg-pause', icon: 'mdi:play', label: T('hist_follow') }));
@@ -472,12 +459,10 @@ export const debugPart = {
       const F = DBG_FILTERS, cur = F[this._dbgFlt] ? this._dbgFlt : 'all';
       const count = (tab, kinds) => g.entries.filter((e) => e.kind !== 'note' && (!kinds || kinds.includes(e.kind)) && this._dbgShown(e, tab)).length;
       if (fl) this._put(fl, tabs({ act: 'dbg-flt', value: cur, label: T('dbg_show_a'), items: Object.entries(F).map(([k, [t, kinds]]) => [k, t, count(k, kinds)]) }));
-      // newest first; the stored runs from before the reach come last, under a line saying so
+      // newest first
       const kinds = F[cur][1], list = g.entries.filter((e) => (!kinds || kinds.includes(e.kind) || e.kind === 'note') && this._dbgShown(e, cur)).reverse();
-      // (a line where the time picked ends: what is under it came before)
-      const edge = g.since - g.back, firstOld = cur === 'edit' ? -1 : list.findIndex((e) => e.kind !== 'note' && e.t < edge);
       const top = box.scrollTop, h0 = box.scrollHeight;
-      this._put(box, list.length ? list.map((e, i) => (i === firstOld ? `<div class="dbrow note dbold" data-tid="old"><span class="rt"></span><span class="dm">${esc(T('hist_before', { span: this._dbgBackWords(g.back / 60000) }))}</span></div>` : '') + this._dbgRow(e) + (e.row && e.id === this._dbgSel ? this._flDetail(e, g.entries) : '')).join('') + (cur === 'edit' ? this._flKeepHtml() : this._dbgEndHtml())
+      this._put(box, list.length ? list.map((e) => this._dbgRow(e) + (e.row && e.id === this._dbgSel ? this._flDetail(e, g.entries) : '')).join('') + (cur === 'edit' ? this._flKeepHtml() : this._dbgEndHtml())
         : `${cur === 'edit' ? this._flKeepHtml() : ''}<div class="muted pad">${cur === 'edit' ? T('fl_none') : g.filling ? '' : g.only ? T('hist_none_one') : T('hist_none')}</div>${this._dbgEndHtml()}`);
       // new rows come in at the top: a list scrolled down stays on what it was showing
       if (top > 40) box.scrollTop = top + (box.scrollHeight - h0);
@@ -496,10 +481,21 @@ export const debugPart = {
       const e = this._dbgSel && g.byId.get(this._dbgSel), chain = e && g.chain && g.chain.includes(e.id) ? g.chain : null;
       bar.hidden = !chain;
       if (!chain) { this._put(bar, ''); return; }
-      const why = (e.kind === 'state' || e.kind === 'run') && e.key && this._hass.states[e.key] && this._model && this._model.nodes.has(e.key);
+      const ask = this._dbgAsk(e);
       // (0.37.2, N33) a step found only a moment after what it led to is said as probably that
       const main = this._dbgWords(e).main, guess = (g.guess || []).includes(e.id);
-      this._put(bar, this._tlBarHtml('dbg', tlStep(chain, e.id), guess ? T('hist_probably', { what: main }) : main) + (why ? btn({ kind: 'text', act: 'dbg-why', icon: 'mdi:help-circle-outline', text: T('hist_why') }) : ''));
+      const html = this._tlBarHtml('dbg', tlStep(chain, e.id), guess ? T('hist_probably', { what: main }) : main)
+        + (!ask ? '' : btn({ kind: 'text', act: 'dbg-why', icon: 'mdi:help-circle-outline', text: ask.key === e.key ? T('hist_why') : ask.state == null ? T('hist_why_ent', { name: this._boxName(ask.key) }) : T('hist_why_was', { name: this._boxName(ask.key), state: this._stLow(ask.key, ask.state) }) }));
+      bar.hidden = !html;
+      this._put(bar, html);
+    },
+    // what Why? is asked about for a row: the change or the run itself; for a run a condition stopped, what that condition went
+    // by, as it was then. (0.39.0b8) Home Assistant's logbook has no entry for a run that didn't get past its conditions, so
+    // asked about the run itself it said there was none, under the row that said there was. null: nothing to ask
+    _dbgAsk(e) {
+      const here = (k) => !!k && !!this._hass.states[k] && !!this._model && this._model.nodes.has(k);
+      if (e.kind === 'run' && (e.nt || e.exec === 'failed_conditions')) return e.stop && here(e.stop.ent) ? { key: e.stop.ent, state: e.stop.state, so: true } : null;
+      return (e.kind === 'state' || e.kind === 'run') && here(e.key) ? { key: e.key } : null;
     },
     // a step of the bar: the chain in time order, so back is to what led to the row picked
     _dbgStep(dir) {
@@ -518,7 +514,8 @@ export const debugPart = {
     // Why? for the row picked: followed back as far as the logbook goes, across functions
     _dbgWhy() {
       const g = this._dbg, e = g && this._dbgSel && g.byId.get(this._dbgSel);
-      if (e && e.key) this._openCause(e.key, { at: e.t, back: true });
+      const ask = e && this._dbgAsk(e);
+      if (ask) this._openCause(ask.key, { at: e.t, back: true, so: ask.so });
     },
     // an entry in words
     _dbgWords(e) {

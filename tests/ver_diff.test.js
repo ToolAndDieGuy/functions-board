@@ -167,3 +167,12 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   const ms = said({ actions: [{ delay: { milliseconds: 250 } }] }, { actions: [{ delay: { milliseconds: 900 } }] });
   check('0.38.0rc21 a wait of milliseconds is said in milliseconds ("0 s instead of 0 s")', ms.length === 1 && /900 ms/.test(ms[0]) && /250 ms/.test(ms[0]) && fmtDiffDur(1.5) === '1 s 500 ms' && fmtDiffDur(0) === '0 s' && fmtDiffDur('00:15:00') === '15 min', ms);
 }
+
+// (0.39.0b8) what a step goes by is named: a helper that holds the time or the limit, by its name rather than its ID
+{
+  const { trigSummary, condSummary } = require('./lib/board-lib');
+  const nm = (id) => ({ 'input_datetime.wake_up': 'Wake-up time', 'input_number.low': 'Low limit', 'sensor.t': 'Temperature' }[id] || id);
+  const said = [trigSummary({ trigger: 'time', at: 'input_datetime.wake_up' }, nm), trigSummary({ trigger: 'time', at: ['06:30:00', { entity_id: 'input_datetime.wake_up', offset: '-00:10:00' }] }, nm),
+    trigSummary({ trigger: 'numeric_state', entity_id: 'sensor.t', below: 'input_number.low' }, nm), condSummary({ condition: 'numeric_state', entity_id: 'sensor.t', above: 'input_number.low', below: 30 }, nm), condSummary({ condition: 'time', after: 'input_datetime.wake_up', before: '22:00:00' }, nm)];
+  check('0.39.0b8 a time or a limit kept in a helper is said by the helper\'s name', said.every((t) => !/input_(datetime|number)\./.test(t)) && /Wake-up time/.test(said[0]) && /06:30:00, Wake-up time \(/.test(said[1]) && /Low limit/.test(said[2]) && /Low limit/.test(said[3]) && /after Wake-up time and before 22:00:00/.test(said[4]), said);
+}

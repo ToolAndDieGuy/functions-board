@@ -582,7 +582,7 @@ class FakeHA {
       case 'functions_board/aside': this._admin(); return clone({ now: Date.now() / 1000, items: this.aside || {} });
       case 'functions_board/set_aside': {
         this._admin();
-        const p = String(m.key).split('|'), kind = { sensor: [2, ['week', 'month']], trigger: [2, ['week', 'month']], conflict: [4, ['meant']], blocked: [2, ['meant']], stopped: [2, ['meant']], slower: [2, ['meant']], busier: [2, ['meant']], quiet: [2, ['meant']], nostart: [2, ['meant']] }[p[0]];
+        const p = String(m.key).split('|'), mk = /^([a-z]+)(:[a-z0-9]{1,16})?$/.exec(p[0]) || [], kind = !!mk[2] === (mk[1] === 'found') && { found: [2, ['meant']], sensor: [2, ['week', 'month']], trigger: [2, ['week', 'month']], conflict: [4, ['meant']], blocked: [2, ['meant']], stopped: [2, ['meant']], slower: [2, ['meant']], busier: [2, ['meant']], quiet: [2, ['meant']], nostart: [2, ['meant']] }[mk[1]];
         if (!kind || p.length !== kind[0] || !p.slice(1).every((x) => /^[a-z0-9_]+\.[a-z0-9_]+$/.test(x))) throw new HAError('bad_key', 'That can\'t be set aside');
         if (m.level && !kind[1].includes(m.level)) throw new HAError('bad_level', 'That can\'t be set aside');
         this.aside = this.aside || {};
@@ -942,7 +942,8 @@ const PAGE_SIDE = `(() => {
   window.__fbConnListeners = () => [...on.values()].reduce((n, x) => n + x.size, 0);
   const make = () => ({
     states: view.states, user: view.user, themes: { darkMode: view.dark, themes: {}, default_theme: 'default' }, selectedTheme: null,
-    language: 'en', locale: { language: 'en', number_format: 'language', time_format: 'language' }, config: view.config, services: view.services,
+    language: 'en', // (24-hour, so a time in a check reads as a config has it; 0.39.0b8's own test has the other)
+    locale: { language: 'en', number_format: 'language', time_format: window.__fbHours || '24' }, config: view.config, services: view.services,
     panels: { functions: view.panel }, connected: true, auth: { external: null, data: { hassUrl: location.origin } },
     callWS: (m) => call('ws', m), callApi: (method, path, body) => call('api', { method, path, body }),
     callService: (domain, service, data, target) => call('svc', { domain, service, data, target }),

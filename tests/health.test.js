@@ -202,7 +202,7 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('0.37.0 addresses: every section has a word of its own, read back to its section; a word no section has is none (the first with something to say shows)',
     HEALTH_TABS.every((k) => /^[a-z]+$/.test(HEALTH_ADDR[k]) && healthTabOf(HEALTH_ADDR[k]) === k) && new Set(HEALTH_TABS.map((k) => HEALTH_ADDR[k])).size === 8
     && HEALTH_ADDR.conf === 'conflicts' && HEALTH_ADDR.tpl === 'templates' && healthTabOf('orph') === null && healthTabOf(undefined) === null && healthTabOf(false) === null, HEALTH_ADDR);
-  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, park: null, truth: null }), healthCounts(null));
+  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, park: null, truth: null, cfgIdle: 0 }), healthCounts(null));
   // (0.38.0) parked pieces worth a look: no saved version has it, or an automation that is on while parked
   const { parkedFlag } = require('./lib/board-lib');
   const parked = [{ entity_id: 'automation.a', versions: [{ id: 'v' }], running: false }, { entity_id: 'automation.b', versions: [], running: false }, { entity_id: 'automation.c', versions: [{ id: 'v' }], running: true }, { entity_id: 'script.d' }];
@@ -256,4 +256,34 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const { healthOrder, HEALTH_TABS } = require('./lib/board-lib');
   const o = healthOrder({ conf: 0, logic: 2, tpl: null, gone: 0, orph: 0, cfg: 1, runs: 0, park: null });
   check('0.39.0b7 the tabs with something in them come first, each group in its usual order, none left out', o.join() === 'logic,cfg,conf,tpl,gone,orph,runs,park' && healthOrder(null).join() === HEALTH_TABS.join(), o);
+}
+
+// (0.39.0b8) what Home counts as worth a look: the page's counts, less what is no fault and only a text editor can end
+{
+  const { healthCounts, healthLook, lastFailed, foundKey, setFound, foundDismissed } = require('./lib/board-lib');
+  const n = healthCounts({ config: [{ kind: 'no_id', id: 'automation.y' }, { kind: 'same_name', id: 'automation.a', ids: ['automation.a', 'automation.b'] }], broken: [], runs: [] });
+  check('0.39.0b8 an automation in YAML without an id is counted on the page and not on Home', n.cfg === 2 && n.cfgIdle === 1 && healthLook(n, 'cfg') === 1, n);
+  check('0.39.0b8 ... every other section counts the same on both, and one not read yet is still not a number', healthLook({ conf: 3, tpl: null, cfg: null }, 'conf') === 3 && healthLook({ conf: 3, tpl: null, cfg: null }, 'tpl') === null && healthLook({ cfg: null }, 'cfg') === null);
+  check('0.39.0b8 whose last run failed: the runs that ended in an error, not those skipped or too fast', lastFailed({ runs: [{ kind: 'error', id: 'automation.a' }, { kind: 'skipped', id: 'automation.b' }, { kind: 'busy', id: 'automation.c' }] }).join() === 'automation.a' && lastFailed(null).length === 0);
+
+  // dismissing a row: every list of the page, by whose it is and what was found, until that is another thing
+  const rows = {
+    logicIssues: [{ kind: 'never_state', id: 'automation.a', at: 'trigger', ent: 'light.x', value: 'opn' }, { kind: 'never_state', id: 'automation.a', at: 'trigger', ent: 'light.y', value: 'opn' }],
+    gone: [{ kind: 'dashboard', path: 'my-home', title: 'My home', gone: ['light.b', 'light.a'] }, { kind: 'group', who: 'group.g', gone: ['light.a'] }],
+    orphans: ['input_boolean.a', 'input_boolean.b'], blueprints: [{ dom: 'automation', path: 'me/Some Thing.yaml', name: 'Some thing' }],
+    config: [{ kind: 'no_id', id: 'automation.y' }], broken: [{ kind: 'gone', ref: 'light.z', by: ['automation.q', 'automation.r'] }],
+    runs: [{ kind: 'error', id: 'automation.a', at: '2026-01-01T00:00:00Z' }, { kind: 'skipped', id: 'automation.a', n: 2, of: 5 }],
+  };
+  const res = () => Object.assign(JSON.parse(JSON.stringify(rows)), { tpl: { list: [{ id: 'automation.a', path: ['conditions', 0], template: '{{ 1 }}', traps: [{ id: 't1' }] }] }, attr: { list: [{ kind: 'unknown_attr', id: 'automation.a', at: 'condition', ent: 'light.x', attr: 'brite' }] } });
+  const LISTS = ['logicIssues', 'attr', 'tpl', 'gone', 'orphans', 'blueprints', 'config', 'broken', 'runs'], of = (r, l) => (l === 'tpl' || l === 'attr' ? r[l].list : r[l]);
+  const r0 = res(), keys = LISTS.flatMap((l) => of(r0, l).map((x) => foundKey(l, x).key));
+  // (setaside.py's own shape: a kind, a mark, and one entity)
+  check('0.39.0b8 every row has a key of its own that the integration keeps, one for each thing found', keys.every((k) => /^found:[a-z0-9]{1,16}\|[a-z0-9_]+\.[a-z0-9_]+$/.test(k)) && new Set(keys).size === keys.length && keys.length === 13, keys);
+  const word = (l, x) => { const k = foundKey(l, x); return { [k.key]: { level: 'meant', sig: k.sig } }; };
+  const bad = LISTS.filter((l) => { const r = res(), x = of(r, l)[0], had = of(r, l).length, a = word(l, x); setFound(r, a); const out = of(r, l).length === had - 1 && foundDismissed(r, l).length === 1; setFound(r, a); const twice = of(r, l).length === had - 1; setFound(r, {}); return !out || !twice || of(r, l).length !== had || foundDismissed(r, l).length || JSON.stringify(of(r, l)[0]) !== JSON.stringify(x); });
+  check('0.39.0b8 a row dismissed leaves its list and its count, and brought back it is where it was: in every list', !bad.length, bad);
+  const again = (l, change) => { const r = res(), a = word(l, of(r, l)[0]); change(of(r, l)[0]); setFound(r, a); return foundDismissed(r, l).length === 0; };
+  check('0.39.0b8 ... and is listed again once it is another thing: a later run that failed, one more entity gone, an edited template', again('runs', (x) => { x.at = '2026-01-02T00:00:00Z'; }) && again('gone', (x) => { x.gone.push('light.c'); }) && again('tpl', (x) => { x.template = '{{ 2 }}'; }));
+  const r1 = res(); setFound(r1, word('attr', r1.attr.list[0])); r1.attr = res().attr; setFound(r1, {});
+  check('0.39.0b8 ... a list read anew starts again: nothing of the one before is in it', r1.attr.list.length === 1 && foundDismissed(r1, 'attr').length === 0, r1.attr);
 }

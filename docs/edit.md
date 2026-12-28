@@ -243,12 +243,12 @@ With nothing pinned, it shows each part's main values and says so. A part set up
 it's left to its own Edit, where it's shown read only.
 
 The suggestions are the board's guess at what matters, made without knowing what the function is for. **Hide
-suggestions** beside their heading leaves only what you pinned (and Find, to pin more); **Show** brings them back. It
+suggestions** beside their heading (on a phone, under **⋮** beside **Arrange**) leaves only what you pinned (and Find, to pin more); **Show** brings them back. It
 is kept for you, for that function, and changes nothing for anyone else.
 
 ### Find
 
-Type in **Find a step or a value in this function to pin** at the top: it lists the steps and values of every part
+Type in **Find a step or value to pin** at the top: it lists the steps and values of every part
 that match (by their words, or a step by its part's name), each with the part it's in and a **Pin**. Pin one and it
 joins what's pinned at once.
 
@@ -365,6 +365,9 @@ fixed, and what would first happen differently, before anything is saved. See
 [Compare a change before you save it](compare.md).
 
 ## Try in sandbox
+
+Once something is changed, the line above Save says what came of it on your saved checks, with **See what changes** (or, with
+no saved checks, **See what it would have done**) to [compare](compare.md) the two. **Try in sandbox** is beside it.
 
 **Try in sandbox** opens the [sandbox](sandbox.md) with your changes in place of what's saved: an automation's or
 script's new config, a blueprint filled in by Home Assistant from your new inputs, a helper's new settings as its

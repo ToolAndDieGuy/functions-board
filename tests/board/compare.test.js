@@ -138,7 +138,10 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   await open(page); await over(page);
   const h = { v: (await say(page, '.cmpv'))[0], f: (await say(page, '.cmpfirst'))[0], cover: (await say(page, '.cmpcover'))[0], src: await fbq(page, '.cmpsrc [aria-checked="true"]').allTextContents() };
   check('0.39.0 with no checks it starts on history, and asks for what the function reads and changes', h.src.some((x) => /history/i.test(x)) && asked.ids.includes(AWAY) && asked.ids.includes(LIGHT) && Math.abs(asked.from / 1000 - day(0)) < 3700, { asked, h });
-  check('0.39.0 ... the first difference is five in the morning, by the automation; that nothing is held to a rule is said', /05:00/.test(h.f || '') && /by Dawn light/.test(h.f || '') && /no rule/.test(h.v) && !/Can.t tell/.test(h.v), h);
+  check('0.39.0 ... the first difference is five in the morning, by the automation; that nothing is held to a rule is said', /05:00/.test(h.f || '') && /by Dawn light/.test(h.f || '') && /^It would have been different\.$/.test(h.v) && !/Can.t tell/.test(h.v), h);
+  // (0.39.0b8) the answer first, and that no rule says whether it is good or bad in a line under it
+  const nr = await el(page, (b) => { const d = b._$.drawer, r = d.querySelector('[data-key="norules"]'), f = d.querySelector('.cmpfirst'); return r && f ? { after: !!(f.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), says: r.textContent, box: !!r.closest('.cmpv') } : null; });
+  check('0.39.0b8 ... with no rule to judge it by, what is different comes first and that is a line under it, with Add a rule', !!nr && nr.after && !nr.box && /Whether that is good or bad is yours to say/.test(nr.says) && /Add a rule/.test(nr.says), nr);
   // the hand that turned it off at nine happens to both: from there on nothing differs
   const diffs = await el(page, (b) => b._cmp.ones[0].diffs.filter((d) => d.t < b._cmp.ones[0].at + 864e5).length), sets = await el(page, (b) => b._cmp.ones[0].c.steps.filter((s) => s.op === 'set').map((s) => s.id + ' ' + s.state));
   check('0.39.0 ... what the automation did itself isn\'t played back at it; what a hand did is', sets.join() === LIGHT + ' off' && diffs === 2, { sets, diffs });
@@ -157,6 +160,25 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   fake.history = () => { throw new Error('no recorder'); };
   await fbq(page, '.cmpsrc [data-act="cmp-days"][data-v="7"]').click(); await over(page);
   check('0.39.0 history that can\'t be read is said, and Save still works', /couldn.t/.test((await say(page, '.cmpv'))[0]) && await fbq(page, '.drawer [data-act="tune-save"]').isEnabled(), await say(page, '.cmpv'));
+});
+
+// 0.39.0b8 a day on which nothing it reads was recorded: "exactly the same" was said of it, and nothing had been tried
+test('0.39.0 Compare on history with nothing recorded: it says there was nothing to try it on, not that nothing changes', async ({ browser, fake }) => {
+  const { page } = await ready(browser, fake, [], undefined, Object.assign(cfg('x'), { triggers: [{ trigger: 'state', entity_id: LIGHT, to: 'on', for: '00:05:00' }], conditions: [{ condition: 'time', after: '00:00:00' }], actions: [{ action: 'light.turn_off', target: { entity_id: LIGHT } }] }));
+  fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  let on = false;
+  fake.history = (from, to, ids) => Object.fromEntries(ids.map((id) => [id, [{ s: 'off', a: {}, lu: from / 1000 }].concat(on && id === LIGHT ? [{ s: 'on', a: {}, lu: to / 1000 - 7200 }, { s: 'off', a: {}, lu: to / 1000 - 3600 }] : [])]));
+  await el(page, (b, k) => { const t = b._tune.cur.items.find((x) => x.key === k), f = b._tuneModel(t).fields.find((x) => x.f.kind === 'duration').f; b._tuneSet(t, f, '00:10:00'); b._tuneDraw(); }, K);
+  await open(page); await over(page);
+  const q = { v: (await say(page, '.cmpv'))[0] || '', act: await el(page, (b) => (b._$.drawer.querySelector('.cmpv [data-act="cmp-days"]') || { dataset: {} }).dataset.v || '') };
+  check('0.39.0b8 nothing recorded since yesterday: there was nothing to try it on, with a longer time to pick', /^Nothing to try it on\./.test(q.v) && !/exactly the same/.test(q.v) && q.act === '7', q);
+  on = true;
+  await fbq(page, '.cmpv [data-act="cmp-days"]').click(); await over(page);
+  const l = { v: (await say(page, '.cmpv'))[0] || '', days: await el(page, (b) => b._cmp.days) };
+  check('0.39.0b8 ... pressed, the last 7 days are tried, and with something recorded there it has an answer', l.days === 7 && !/Nothing to try it on/.test(l.v) && /It would have been/.test(l.v), l);
+  done();
 });
 
 test('0.39.0 Compare on history knows the button presses the recorder kept, and says what it couldn\'t read', async ({ browser, fake }) => {

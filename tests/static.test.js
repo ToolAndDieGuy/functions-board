@@ -534,12 +534,16 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 // JavaScript's, the browser's or CSS's own. (A rewrite once turned esc((…) || e) into escerrText(e): no syntax error,
 // and the board's start-up failure message and Versions' errors threw instead of showing.)
 {
-  const files = ['board-core.js', 'functions-board.js', 'card-loader.js', ...allFiles.map((f) => f.rel).filter((f) => f.startsWith('ui/'))];
+  const files = ['board-core.js', 'functions-board.js', 'card-loader.js', ...allFiles.map((f) => f.rel).filter((f) => /^(ui|lib)\//.test(f))];
 const GLOBAL = new Set(('if for while switch catch function return typeof await new super import export async void delete in of with '
     + 'String Object Array Promise Math JSON Number Boolean Date Set Map WeakMap WeakSet WeakRef RegExp Error TypeError Symbol BigInt Intl '
     + 'encodeURIComponent decodeURIComponent parseInt parseFloat isNaN isFinite structuredClone queueMicrotask fetch Blob URL '
     + 'URLSearchParams Worker ResizeObserver MutationObserver IntersectionObserver CustomEvent Event KeyboardEvent PointerEvent DOMParser AbortController TextEncoder TextDecoder Image Proxy Reflect Function Uint8Array ArrayBuffer DataView Float64Array Int32Array getComputedStyle matchMedia requestAnimationFrame atob btoa alert confirm prompt escape unescape sbx calc var rgba rgb hsl hsla translate translateX translateY rotate scale matrix color-mix mix url drop-shadow min max clamp cubic-bezier steps attr not is where has nth-child').split(/\s+/));
   const out = [], caps = [];
+  // (0.39.0b8) the library too, for what another of its modules exports: a name left out of an import throws where it is called
+  // (a time condition's words did, and the run they were for ended in an error nothing on the page said). What else looks like a
+  // call there is Jinja or CSS in a text
+  const shared = new Set(allFiles.filter((f) => f.rel.startsWith('lib/')).flatMap((f) => [...fs.readFileSync(path.join(FRONT, f.rel), 'utf8').matchAll(/^export (?:async )?(?:function|const|class)\*? ([\w$]+)/gm)].map((m) => m[1])));
   for (const rel of files) {
     let t = fs.readFileSync(path.join(FRONT, rel), 'utf8');
     t = t.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''")
@@ -558,10 +562,10 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     for (const m of t.matchAll(/([\w$]+)\s*=\s*(?:async\s*)?(?:\([^()]*(?:\([^()]*\)[^()]*)*\)|[\w$]+)\s*=>/g)) known.add(m[1]);
     for (const m of t.matchAll(/catch\s*\(([\w$]+)\)/g)) known.add(m[1]);
     // one read or set, where no template's words can be meant: after ( , = ? : ! or return, or before = or .
-    for (const m of t.matchAll(/(?:^|[^.\w$-])([A-Z][A-Z0-9_]{2,})(?=\s*=[^=>]|\.\w|\[)|(?:[(,=?:!&|]\s?|\breturn )([A-Z][A-Z0-9_]{2,})(?=[),;\s\]])/g)) { const n = m[1] || m[2]; if (!known.has(n) && !GLOBAL.has(n) && !caps.includes(`${rel} ${n}`)) caps.push(`${rel} ${n}`); }
+    for (const m of t.matchAll(/(?:^|[^.\w$-])([A-Z][A-Z0-9_]{2,})(?=\s*=[^=>]|\.\w|\[)|(?:[(,=?:!&|]\s?|\breturn )([A-Z][A-Z0-9_]{2,})(?=[),;\s\]])/g)) { const n = m[1] || m[2]; if (!(rel.startsWith('lib/') && !shared.has(n)) && !known.has(n) && !GLOBAL.has(n) && !caps.includes(`${rel} ${n}`)) caps.push(`${rel} ${n}`); }
     for (const m of t.matchAll(/(^|[^.\w$-])([A-Za-z_$][\w$]*)\(/g)) {
       const name = m[2];
-      if (known.has(name) || GLOBAL.has(name)) continue;
+      if (known.has(name) || GLOBAL.has(name) || (rel.startsWith('lib/') && !shared.has(name))) continue;
       if (/(^|[^|])\|\s*$/.test(t.slice(Math.max(0, m.index - 3), m.index + m[1].length))) continue;  // a filter in a template's own text
       const line = t.slice(0, m.index).split('\n').length, src = t.split('\n')[line - 1];
       if (new RegExp('^\\s+(?:static\\s+)?(?:async\\s+)?(?:get\\s+|set\\s+)?' + name.replace(/\$/g, '\\$') + '\\(').test(src)) continue;  // a method's own definition

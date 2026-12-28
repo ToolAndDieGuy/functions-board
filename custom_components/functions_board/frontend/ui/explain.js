@@ -1,4 +1,4 @@
-import { P, T, TPL_KINDS, btn, dialog, dialogFoot, errText, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps } from '../lib/index.js';
+import { P, T, TPL_KINDS, btn, dialog, dialogFoot, errText, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps, dateText } from '../lib/index.js';
 
 // (0.37.0) values to start from for what only a run gives a template, as JSON a person can change
 const VARS_START = {
@@ -384,7 +384,7 @@ export const explainPart = {
       Object.values(tr.trace).flat().filter((x) => x && x.changed_variables).sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
         .forEach((x) => Object.assign(vars, x.changed_variables));
       delete vars.context;
-      this._txVarsSet(vars, T('tx_vars_from_run', { when: new Date(last.timestamp.start).toLocaleString() }));
+      this._txVarsSet(vars, T('tx_vars_from_run', { when: dateText(Date.parse(last.timestamp.start)) }));
     },
     // typed: a place to write them, started with the shape of each
     _txVarsType() {

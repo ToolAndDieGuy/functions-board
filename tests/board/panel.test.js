@@ -39,7 +39,7 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
     v1.ol && !v1.hidden && v1.inert && v1.sw.v === 'list' && v1.rows === want && want >= 9 && v1.kept && v1.kept.wide === 'list' && !v1.kept.narrow, { v1, want });
   const secs = await el(page, (b) => [...b._$.outline.querySelectorAll('.olsec')].map((s) => ({ g: s.dataset.key, h: s.querySelector('.olh span').textContent, n: +s.querySelector('.olh .fbn').textContent, rows: [...s.querySelectorAll('.olrow')].map((r) => r.dataset.key) })));
   const sec = (g) => secs.find((s) => s.g === 'g-' + g) || { rows: [] };
-  check('0.37.0 the headings in reading order, each with its count', secs.map((s) => s.h).join() === 'Inputs,Logic,In the middle,Outputs,Related' && secs.every((s) => s.n === s.rows.length), secs.map((s) => [s.h, s.n]));
+  check('0.37.0 the headings in reading order, each with its count', secs.map((s) => s.h).join() === 'Inputs,Logic,In and out,Outputs,Related' && secs.every((s) => s.n === s.rows.length), secs.map((s) => [s.h, s.n]));
   check('0.37.0 what it only reads is an input; its automations and scripts are the logic; what it changes and reads is in the middle; what it only changes is an output; a related automation is beside it',
     sec('in').rows.includes('input_boolean.garage_auto_close') && GARAGE.every((k) => sec('logic').rows.includes(k)) && sec('logic').rows.includes('script.close_garage')
     && sec('mid').rows.includes('timer.garage_open') && sec('mid').rows.includes('cover.garage_door') && sec('out').rows.includes('light.fb38_gone') && sec('related').rows.some((k) => /restart/.test(k)), secs);
@@ -205,7 +205,7 @@ test('0.37.0 The panel: a box\'s Tune, History and Uses are tabs of that box, wi
   const t2 = await tabsOf();
   const ov = await el(page, (b) => { const d = b._$.drawer, kv = Object.fromEntries([...d.querySelectorAll('.ovkv dt')].map((x) => [x.textContent, x.nextElementSibling.textContent.replace(/\s+/g, ' ').trim()])); return { kv, trace: [...d.querySelectorAll('.ovkv [data-act="cause-trace"]')].map((x) => x.dataset.rid).join(), inputs: d.querySelectorAll('.ovw input, .ovw select, .ovw textarea').length }; });
   check('0.37.0 Overview is a tab of the same box, titled with its name', t2.mode === 'overview' && t2.on === 'overview' && t2.tabs === 'overview,tune,history,uses' && t2.title === 'Garage: left open' && t2.key === K, t2);
-  check('0.37.0 Overview says what it does in words: what starts it, what it checks, what it then does', /timer\.finished/.test(ov.kv['Starts when'] || '') && /Garage Door/.test(ov.kv['Checks'] || '') && !!ov.kv['Then'] && !!ov.kv['Now'], ov.kv);
+  check('0.37.0 Overview says what it does in words: what starts it, what it checks, what it then does', /timer\.finished/.test(ov.kv['Starts when'] || '') && /Garage Door/.test(ov.kv['Only if'] || '') && !!ov.kv['Then'] && !!ov.kv['Now'], ov.kv);
   check('0.37.0 ... its last run, with its trace a click away, and what it is wired to on this board', /^Finished · /.test(ov.kv['Last run'] || '') && ov.trace === 'ov1' && /Triggered by/.test(ov.kv['Wired'] || ''), ov);
   check('0.37.0 ... and it is read only', ov.inputs === 0);
   // History: the History list narrowed to the box; the lens stays on Now
@@ -448,7 +448,7 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   const tab = (v) => fbq(page, `.drawer .ibar.ifn [data-act="insp-tab"][data-v="${v}"]`).click();
   // the toolbar's Tune: the function's panel on Tune
   await fbq(page, '.tools [data-act="fn-tune"]').click();
-  await fbq(page, '.drawer .tune .tfnlead').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer .tune .tfindr').waitFor({ timeout: 8000 });
   const t1 = await at();
   check('0.37.0 the toolbar\'s Tune opens the function\'s panel on Tune: the function\'s name, and Tune, Problems, Checks as tabs', t1.mode === 'tune' && t1.title === 'Garage' && /^tune\*,problems/.test(t1.tabs) && /checks\(2\)$/.test(t1.tabs), t1);
   check('0.37.0 ... at the drawer\'s full width, with no box\'s actions', t1.wide && t1.acts === 0, t1);
@@ -478,7 +478,7 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   const t4 = await at();
   check('0.37.0 the Problems tab is the function\'s Problems, under the same name and tabs', t4.mode === 'problems' && t4.title === 'Garage' && /problems\*/.test(t4.tabs), t4);
   await tab('tune');
-  await fbq(page, '.drawer .tune .tfnlead').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer .tune .tfindr').waitFor({ timeout: 8000 });
   check('0.37.0 ... and Tune from there is the function\'s Tune again', (await at()).mode === 'tune' && await el(page, (b) => !!b._dw.state.fn));
   // a version shown on the board has no saved checks of its own: no Checks tab there
   const vt = await el(page, (b) => { const v = b._ver; b._ver = { id: 'x' }; const t = b._inspFnTabs().join(); b._ver = v; return t; });
@@ -642,7 +642,7 @@ test('0.39.0b7 The room a panel leaves: the function comes into it whole, goes b
 });
 
 // 0.39.0b7 the phone's own layout: what isn't needed at a glance waits behind a tap
-test('0.39.0b7 A phone: the header is one line, the list starts under it, and a view\'s explanation is one line until asked for', async ({ browser }) => {
+test('0.39.0b7 A phone: the header is one line, the list starts under it, and a view\'s explanation is one line until asked for', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser, { mobile: true });
   await openFn(page, /garage/i);
   await until(() => el(page, (b) => (b._compact && b._olOn() && b._$.outline.querySelector('.oljump')) || null), 8000);
@@ -668,7 +668,9 @@ test('0.39.0b7 A phone: the header is one line, the list starts under it, and a 
   const lead = () => el(page, (b) => { const x = b._$.drawer.querySelector('.vleads'), p = x && x.querySelector('p'); return p ? { fold: !!x.querySelector('details'), h: p.offsetHeight, line: parseFloat(getComputedStyle(p).lineHeight) || 20 } : null; });
   await until(() => el(page, (b) => b._$.drawer.querySelector('.vlist [data-act="ver-new"]') || null), 8000);
   const l0 = await lead();
-  check('0.39.0b7 with no version saved yet, what a version is is said in full', !!l0 && !l0.fold && l0.h > 60, l0);
+  const keeps = await el(page, (b) => { const x = b._$.drawer.querySelector('.vleads .fbfold'), s = b._$.drawer.querySelector('.vset'); return { says: b._$.drawer.querySelector('.vleads .vnote').textContent, fold: x ? x.querySelector('summary').textContent : '', open: !!x && x.open, set: !!s && !s.hidden && !!s.querySelector('select') }; });
+  check('0.39.0b8 what a version is, is one line, on a phone too, with what it keeps under a fold', !!l0 && l0.h <= l0.line * 3 + 2 && /^A version is this function as it is now, to compare with or come back to\./.test(keeps.says) && keeps.fold === 'What a version keeps' && !keeps.open, { l0, keeps });
+  check('0.39.0b8 ... and what Home Assistant does with one isn\'t asked before there is one', !keeps.set, keeps);
   await el(page, (b) => b._closeDrawer());
   await el(page, (b) => b._showPage({ page: 'sort', parts: [] }));
   await until(() => el(page, (b) => b._$.page.querySelector('.mgr .cand') || null), 15000);
@@ -692,9 +694,21 @@ test('0.39.0b7 A phone: the header is one line, the list starts under it, and a 
   const w2 = await until(async () => { const v = await all(); return v && v.fold ? v : null; }, 5000).catch(() => null);
   check('0.39.0b7 ... a page made wide folds when the screen is turned narrow', !!w1 && !w1.fold && !!w2 && w2.fold, [w1, w2]);
   await openFn(page, /garage/i);
-  await el(page, (b) => b._openDebug());
-  const bk = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.dback .fbseg'); return s ? { h: s.offsetHeight, n: s.querySelectorAll('button').length, right: Math.round(s.getBoundingClientRect().right), W: b._$.board.clientWidth } : null; }), 5000).catch(() => null);
-  check('0.39.0b7 History\'s reach is one line there', !!bk && bk.n === 4 && bk.h < 50 && bk.right <= bk.W, bk);
+  // (0.39.0b8) the function's Edit: a line of words, a row of tools, then its values; hiding the suggestions is under ⋮
+  const gid = await el(page, (b) => b._hass.states['automation.garage_left_open'].attributes.id);
+  fake.autos[gid] = Object.assign({}, fake.autos[gid], { actions: [{ delay: { minutes: 5 } }].concat(fake.autos[gid].actions || fake.autos[gid].action || []) }); delete fake.autos[gid].action;
+  await fake._automationSaved(gid);
+  await el(page, (b) => { b._closeDrawer(); b._store.changed('cfg:'); return b._reload(); });
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await fbq(page, '.drawer .tune .tvals').first().waitFor({ timeout: 8000 });
+  const head = () => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'), r = (x) => x && x.getBoundingClientRect(), f = r(t.querySelector('.tfindr')), l = r(t.querySelector('.fblead')), v = r(t.querySelector('.tvals')); return { lead: l ? Math.round(l.height) : null, row: Math.round(f.height), first: v ? Math.round(v.top - r(t).top) : null, tools: [...t.querySelectorAll('.tfindr [data-act]')].map((x) => x.dataset.act).join(), hide: t.querySelectorAll('.tsugh [data-act="tune-sug"]').length, over: r(t.querySelector('.tfindr')).right > r(b._$.board).right }; });
+  const h0 = await head();
+  check('0.39.0b8 on a phone Edit has its first value under a line of words and a row of tools', h0.lead < 30 && h0.row < 56 && h0.first != null && h0.first < 200 && h0.tools === 'tune-cfg,tune-more' && !h0.hide && !h0.over, h0);
+  await fbq(page, '.drawer .tfindr [data-act="tune-more"]').click();
+  await fbq(page, '.menu [data-act="tune-sug"]').click();
+  const h1 = await until(async () => { const v = await head(); return v.hide === 1 ? v : null; }, 5000).catch(() => null) || await head();
+  check('0.39.0b8 ... Hide suggestions is under its ⋮, and hidden, the way back is where they were', h1.hide === 1 && h1.tools === 'tune-cfg' && h1.first === null, h1);
+  await fbq(page, '.drawer .tsugh [data-act="tune-sug"]').click();
   check('0.39.0b7 a phone: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

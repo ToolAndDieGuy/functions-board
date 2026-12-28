@@ -175,6 +175,7 @@
   after Done), `'values'` (a pinned value's line). A value with no step keeps `_tunePinBtn` in its row (`_tuneField`).
   "Pin this step" is not in the step's menu.
   **Hide suggestions** (0.37.0rc2): the function's panel lists `restAll` (each unpinned part's main values) under
-  `.tsugh` (its heading with `tune-sug`, `aria-pressed` while hidden); `_flt(label).tunesug` (per person, per
+  `.tsugh` (its heading with `tune-sug`, `aria-pressed` while hidden; on a phone, while they show, it is in the ⋮ beside
+  Arrange, `tune-more`); `_flt(label).tunesug` (per person, per
   function, shown unless set false) through `_setFlt`; hidden, only the pins and Find show, and the lead says so
   (`tune_fn_lead_hid`, `tune_fn_lead_none_hid`).

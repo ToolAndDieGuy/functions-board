@@ -1,4 +1,4 @@
-import { analyze, btn, canon, fold, reachOf, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, T, tag, tzParts, unhtml } from '../lib/index.js';
+import { analyze, btn, canon, dayText, fold, reachOf, cmpActive, cmpBars, cmpLane, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, row, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -208,8 +208,8 @@ export const comparePart = {
     _cmpPreHtml() {
       const p = this._cmpPre;
       if (!p) return '';
-      const see = (text) => btn({ kind: 'text', act: 'cmp-open', icon: 'mdi:compare-horizontal', text, title: T('cmp_btn_t') });
-      const line = (cls, icon, words, b) => `<div class="tpre ${cls}" role="status" data-phase="${p.phase}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span class="tprew">${words}</span>${see(b)}</div>`;
+      // (0.39.0b8) the ways to try a change, in one place: what would come of it leads, the sandbox is the second
+      const line = (cls, icon, words, b) => `<div class="tpre ${cls}" data-phase="${p.phase}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span class="tprew" role="status">${words}</span><span class="tpreb">${btn({ kind: 'secondary', act: 'cmp-open', icon: 'mdi:compare-horizontal', text: b, title: T('cmp_btn_t') })}${btn({ kind: 'text', act: 'tune-try', icon: 'mdi:flask-outline', text: T('tune_try') })}</span></div>`;
       if (p.phase === 'run') return line('', 'mdi:progress-clock', T('cmp_pre_run'), T('cmp_btn'));
       if (p.phase === 'err') return line('', 'mdi:help-circle-outline', T('cmp_pre_err'), T('cmp_btn'));
       if (p.phase === 'none') return line('', 'mdi:clipboard-off-outline', this._cmpHist() ? T('cmp_pre_none_hist') : T('cmp_pre_none'), this._cmpHist() ? T('cmp_pre_try_hist') : T('cmp_btn'));
@@ -276,7 +276,9 @@ export const comparePart = {
       H.inputs.filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes').forEach((id) => unk.set(id, { id, never: h.known[id] !== 'late', first: true, until: h.known[id] === 'late' ? histT(hist[id][0]) : null }));
       r.unknown = [...unk.values()].concat(pe.unknown.map((x) => ({ id: x.id, past: x })));
       if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';
-      r.history = { from, to: h.until, cut: h.cut, capped: H.capped, n: h.n, starts: pe.starts.length };
+      // (0.39.0b8) ran: how many runs came of it, in both versions: with nothing recorded, a time of day can still start one
+      const ran = [r.saved, r.edited].reduce((n, x) => n + x.log.filter((e) => e.kind === 'trigger').length, 0);
+      r.history = { from, to: h.until, cut: h.cut, capped: H.capped, n: h.n, starts: pe.starts.length, ran };
       c.i = 1;
       return [r];
     },
@@ -284,9 +286,8 @@ export const comparePart = {
     /* ---------- in words */
     // a moment of a scenario: 05:00, 05:00:30; with its day where the scenario is longer than one
     _cmpWhen(ms, one) {
-      const tz = this._hass.config && this._hass.config.time_zone, p = tzParts(ms, tz), t = [p.h, p.mi].concat(p.s ? [p.s] : []).map((x) => String(x).padStart(2, '0')).join(':');
-      if (!one || one.end - one.at < 25 * 36e5) return t;
-      try { return new Intl.DateTimeFormat(this._hass.language || undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz || undefined }).format(new Date(ms)) + ', ' + t; } catch (e) { return t; }
+      const o = { tz: this._hass.config && this._hass.config.time_zone, secs: 'if' }, t = timeText(ms, o);
+      return !one || one.end - one.at < 25 * 36e5 ? t : `${dayText(ms, Object.assign({ weekday: true }, o))}, ${t}`;
     },
     // for how long: to the minute from an hour on (exact: to the second, where the seconds are the difference)
     _cmpFor(ms, exact) { return fmtDiffDur(ms >= 36e5 && !exact ? Math.round(ms / 6e4) * 60 : Math.round(ms / 1000)); },
@@ -361,14 +362,21 @@ export const comparePart = {
       const rows = ones.flatMap((x) => x.rows), nOf = (o) => rows.filter((r) => r.outcome === o).length;
       const tail = diff ? T('cmp_s_diff') : T('cmp_s_nodiff'), text = { broken: T('cmp_s_broken'), cant: T('cmp_s_cant'), already: T('cmp_s_already'), fixed: T('cmp_s_fixed'), same: `${T('cmp_s_same')} ${tail}`, idle: `${T('cmp_s_idle')} ${tail}` };
       const counts = rows.length > 1 ? `<p class="cmpcounts">${CMP_ORDER.filter(nOf).map((o) => tag(`${OUT[o][0]()}: ${nOf(o)}`, OUT[o][1])).join('')}</p>` : '';
-      const none = h && !rows.length ? `<p class="cmpvs">${T('cmp_no_rules')}</p><p class="cmpvs">${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>` : '';
+      // (0.39.0b8) a stretch with nothing in it to try the change on isn't "exactly the same" (lib/looked.js)
+      const empty = h && looked({ of: h.n + h.starts + h.ran, found: diff ? 1 : 0, failed: worst === 'cant' }) === 'nothing';
+      // ... and with no rule to hold it to, what happens differently comes first: that it can't be judged is a line under it
+      const none = h && !rows.length && diff ? `<div class="cmpnr" data-key="norules"><p class="muted">${T('cmp_no_rules')}</p>${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</div>` : '';
       // (what it is about, said: the first of the worst, when it is, and in which check)
       const wOne = ones.find((x) => x.outcome === worst), wRow = wOne && (wOne.rows.find((r) => r.outcome === worst && r.told && r.told[1] === false) || wOne.rows.find((r) => r.outcome === worst)), wAt = wRow && (worst === 'fixed' ? wRow.saved : wRow.edited);
       // (can't be told, and nothing by name to say: why, as the sandbox says it)
       const sure = worst === 'cant' && wRow && isRule(wRow.x) && wRow.told && wRow.told[1] === false ? `<p class="cmpvs cmpabout">${T('cmp_cant_but')} ${this._cmpAbout(wOne, wRow, wRow.edited, ones.length > 1)}</p>` : '';
       const why = worst === 'cant' && !wOne.unknown.length && wOne.unsure ? `<p class="cmpvs">${esc(cap(wOne.unsure))}</p>` : '';
       const about = !wRow || worst === 'same' || worst === 'idle' || worst === 'cant' ? '' : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt, ones.length > 1)}</p>`;
-      const head = worst ? say('v-' + worst, OUT[worst][2], `<b class="cmpw">${OUT[worst][0]()}.</b> ${text[worst]}`, sure + why + about + counts + none) : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'), none);
+      const head = worst ? say('v-' + worst, OUT[worst][2], `<b class="cmpw">${OUT[worst][0]()}.</b> ${text[worst]}`, sure + why + about + counts) : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'));
+      if (empty) {
+        const longer = DAYS.find((x) => x > c.days);
+        return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_hs_nothing')}</b> ${P('cmp_hs_quiet', c.days)}`, longer ? `<p class="cmpvs">${btn({ kind: 'text', act: 'cmp-days', icon: 'mdi:calendar-arrow-left', data: { v: String(DAYS[DAYS.length - 1]) }, text: P('cmp_longer', DAYS[DAYS.length - 1]) })}</p>` : `<p class="cmpvs">${T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
+      }
       const at = (x) => (x.outcome ? CMP_ORDER.indexOf(x.outcome) : 9);
       // (0.39.0) with many checks, the ones nothing changed for are folded away: what is broken, fixed or can't be told stays in sight
       const calm = ones.filter((x) => !x.history).length > 3 ? ones.filter((x) => (x.outcome === 'same' || x.outcome === 'idle') && x !== one && !x.history && !x.first) : [], card = (x) => {
@@ -378,7 +386,7 @@ export const comparePart = {
       };
       const sorted = ones.slice().sort((a, b) => at(a) - at(b)), cards = sorted.filter((x) => !calm.includes(x)).map(card).join('') + (calm.length > 1 ? fold({ key: 'cmp-calm', title: P('cmp_more_same', calm.length), body: sorted.filter((x) => calm.includes(x)).map(card).join('') }) : calm.map(card).join(''));
       const unk = this._cmpUnknown(ones), what = this._cmpWhat(c, one, ones.length > 1);
-      return head + this._cmpFarNote(c, worst) + (worst === 'cant' ? unk + what : what + unk) + cards + this._cmpFarHtml(c);
+      return head + this._cmpFarNote(c, worst) + (worst === 'cant' ? unk + what : what + unk) + none + cards + this._cmpFarHtml(c);
     },
     // (0.39.0b4) under the head, when another function's checks say worse than this one's: nobody saves on "still passes" without it
     _cmpFarNote(c, worst) {
@@ -443,7 +451,7 @@ export const comparePart = {
       const others = [...new Set([...one.rows.flatMap((r) => ruleEnts(r.x)), ...one.c.steps.filter((s) => s.op === 'set').map((s) => s.id)])].filter((k) => !ids.includes(k) && !k.includes(':')).slice(0, 3);
       const lanes = ids.map((k) => `<div class="cmplg" data-key="l-${esc(k)}"><div class="cmpln">${esc(this._boxName(k))}</div>${['saved', 'edited'].map((v) => `<div class="cmpla la-${v}"><span class="cmplb">${v === 'saved' ? T('cmp_saved') : T('cmp_edited')}</span>${track(mark + bars(k, v, bad(k, v)))}</div>`).join('')}</div>`).join('')
         + others.map((k) => `<div class="cmplg" data-key="l-${esc(k)}"><div class="cmpla la-both"><span class="cmplb cmpln">${esc(this._boxName(k))}</span>${track(mark + bars(k, 'edited'))}</div></div>`).join('');
-      const ticks = cmpTicks(win, tz, this._compact ? 4 : 6).map((t) => { const p = tzParts(t, tz), day = long && !p.h && !p.mi; let l = `${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}`; if (day) { try { l = new Intl.DateTimeFormat(this._hass.language || undefined, { weekday: 'short', timeZone: tz || undefined }).format(new Date(t)); } catch (e) { /* the time then */ } } const at = pct(t); return `<span class="${at < 6 ? 'tl' : at > 94 ? 'tr' : ''}" style="left:${at.toFixed(3)}%">${esc(l)}</span>`; }).join('');
+      const ticks = cmpTicks(win, tz, this._compact ? 4 : 6).map((t) => { const p = tzParts(t, tz), l = long && !p.h && !p.mi ? dayText(t, { tz, weekday: true }) : timeText(t, { tz, secs: false }); const at = pct(t); return `<span class="${at < 6 ? 'tl' : at > 94 ? 'tr' : ''}" style="left:${at.toFixed(3)}%">${esc(l)}</span>`; }).join('');
       const broken = ids.some((k) => bad(k, 'saved').length || bad(k, 'edited').length);
       const zoom = win0 ? seg({ act: 'cmp-zoom', value: c.whole ? 'all' : 'near', label: T('cmp_zoom_a'), options: [['near', T('cmp_zoom_near')], ['all', T('cmp_zoom_all')]] }) : '';
       return `<div class="cmpchart" data-key="chart"><div class="cmpch0">${zoom}<span class="cmpkey" aria-hidden="true"><i class="cb-key"></i>${T('cmp_k_first')}${broken ? `<i class="cb-kbad"></i>${T('cmp_k_bad')}` : ''}</span></div><div class="cmplanes" role="img" aria-label="${esc(T('cmp_chart_a', { from: this._cmpWhen(win.from, one), to: this._cmpWhen(win.to, one) }))}">${lanes}<div class="cmpla cmpax"><span class="cmplb"></span><div class="cmptk">${ticks}</div></div></div></div>`;

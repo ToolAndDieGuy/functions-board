@@ -62,13 +62,20 @@ markup of its own.
    Problems, Import picks, Replace items and its broken list, versions, timeline entries.
 9. **Tag.** `--fb-t-xs` in the status color's ink on a light tint of it (10%, so the text keeps 4.5:1), sentence
    case: "Missing", not "MISSING".
-10. **Empty state.** One sentence in the section's own place saying what will appear and how.
+10. **Empty state.** One sentence in the section's own place saying what will appear and how. **An answer that can be
+    "none" has three wordings** (0.39.0b8), and picks by how much was looked at: *there is nothing to look at* (no saved
+    checks, nothing recorded, no logbook entry), *looked, and found none* (with how much was looked at), *couldn't look*
+    (with what was missing). `looked({ of, found, failed })` (`lib/looked.js`) says which. How much was looked at is part of
+    the answer, counted where the looking was done and handed on with it; a screen never works it out again from
+    something else it has. "Exactly the same", "no run of it" and "nothing here tests it" are claims, and each was said
+    once of something nobody had looked at.
 11. **Toolbar.** Every button keeps its word beside its icon: people learn the board by the words. When the board is
     short of room the separators go first, then Undo and Redo shorten to their icons (the pair
     everyone knows). On a phone the toolbar is a bar along the bottom with each word under its icon, as in a tab
     bar, and everything fits without scrolling; Undo and Redo move up beside the function's name (0.24.0, as in a
-    phone's editors: the same two buttons, `_placeUndo`), so the bar keeps room for the rest; a button asking "are
-    you sure?" covers the bar with its question.
+    phone's editors: the same two buttons, `_placeUndo`), so the bar keeps room for the rest. A button asking "are
+    you sure?" doesn't move: its question lies over the buttons beside it, ending where the button ends, so the answer is
+    under the pointer (0.39.0b8); on a phone it covers the bar.
 12. **Toast, menu.** As they are, on the scale.
 13. **Switch** (0.24.0), for something on or off at once (a step in Edit had one until 0.37.0 moved it into the step's
     menu; no view uses one now, and the gallery keeps it): a button with `role="switch"` and
@@ -185,3 +192,22 @@ and the dialog checker; Replace, Template Studio, Explain, Import, the Problems 
 builders and the recipe gallery (with Home Assistant's entity picker), every other dialog, the drawers; then every
 remaining style value moved onto the scale (mechanically: spaces to the nearest 4 px step, sizes to the nearest step
 of the type scale) and the rule made enforcing.
+
+## Rules from the usability audit (0.39.0b8)
+
+A walk through ten tasks as someone who has never seen the board, at a phone's width and a wide one. What it asked for, as rules:
+
+- **One question, one rule.** Two screens that answer the same question ask the same function. "Does this function need a
+  look?" is `homeNeeds`: Home's count, its filter, its order, a card's tag and the red of its figure all go by it.
+- **One word for one thing.** A newer tool takes the board's words (triggers, checks, changes, runs), not its own. A saved
+  sandbox run is a *check*; what an automation asks before it acts is a *condition*, under **Only if**.
+- **What it is for, before how it works.** A tool's first line says why anyone would want it. How it goes about it is under
+  a fold, and so is a list of what it keeps or can't do.
+- **A tool nobody has used yet isn't counted against them.** No tile, figure or line says that a function has no saved
+  checks; the figure is there on a function that has some.
+- **One filled button, and it loses nothing.** Where one of two saves over something, the other is filled. Of several ways
+  to try something, one leads.
+- **What went wrong is said as what was needed, then what was**: "needs Vacation mode to be off; it was on".
+- **On a phone, the content before the head**: one line of words, one row of tools. A picture whose names can't be read there
+  opens as its list.
+- **Every row that says something is worth a look can be finished with**: by fixing it, or by Dismiss.

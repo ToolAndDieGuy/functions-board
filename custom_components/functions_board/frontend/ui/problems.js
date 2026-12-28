@@ -17,6 +17,7 @@ export const problemsPart = {
           'chk-save-go': () => { this._checkSaveGo(); },
           'chk-run': (el) => { this._runChecks(this._data.ui.current, el.dataset.id ? [el.dataset.id] : null, true); },
           'chk-replay': (el) => { this._checkReplay(el.dataset.id); },
+          'chk-again': (el) => this._checkAgain(el.dataset.id),
           'chk-explore-from': (el) => { this._ha.quiet(this._checkExplore(el.dataset.id), 'the sandbox says what it couldn\'t do', null); },
           'chk-del': (el) => { this._checkDel(el.dataset.id); },
           'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
@@ -159,21 +160,23 @@ export const problemsPart = {
       box.dataset.sig = sig;
       this._put(box, this._ver ? '' : this._checksHtml(label, { sandbox: true, can }));
     },
-    _checkSaveDlg() {
+    // again: the saved check this run is a new recording of (it is saved over)
+    _checkSaveDlg(again) {
       const g = this._sbx;
       if (!g || !g.rec || !g.rec.steps.length || this._ver) return;
-      const sug = this._checkSuggest(), m = this._$.modal, going = [...new Set(sbxGoing(g.eng).map((x) => x.key))];
-      this._chkDraft = { sug };
+      const had = again ? again.expect.map((x) => canon(x)) : [];
+      const sug = (again ? again.expect.map((x) => ({ x, on: true })) : []).concat(this._checkSuggest().filter((s) => !had.includes(canon(s.x))).map((s) => (again ? { x: s.x, on: false } : s))), m = this._$.modal, going = [...new Set(sbxGoing(g.eng).map((x) => x.key))];
+      this._chkDraft = { sug, again: again || null };
       m.hidden = false;
       m.innerHTML = dialog({ help: 'testing#saved-checks',
-        cls: 'ckdlg', icon: 'mdi:clipboard-check-outline', title: T('chk_save_h'), lead: T('chk_save_lead'),
+        cls: 'ckdlg', icon: 'mdi:clipboard-check-outline', title: again ? T('chk_again_h') : T('chk_save_h'), lead: again ? T('chk_again_lead') : T('chk_save_lead'),
         body: ''
-          + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(unhtml(this._chkStepText(g.rec.steps[0])))}">` })
+          + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(again ? again.name : unhtml(this._chkStepText(g.rec.steps[0])))}">` })
           + section({ title: T('chk_steps_h'), body: `<ol class="cksteps">${g.rec.steps.map((x) => `<li>${this._chkStepText(x)}</li>`).join('')}</ol>` })
           + section({ title: T('chk_expect_h'), body: sug.length ? sug.map((s, i) => `<label class="chk"><input type="checkbox" name="ckx" value="${i}"${s.on ? ' checked' : ''}><span>${this._expText(s.x)}</span></label>`).join('') : `<p class="muted">${T('chk_expect_none')}</p>` })
           + (going.length ? `<p class="muted ckgoing">${esc(T('chk_save_going', { what: going.map((k) => this._checkName(k)).join(', ') }))}</p>` : '')
           + '<div class="dval" role="status"></div>',
-        foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-save-go', text: T('chk_save_b') } }),
+        foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-save-go', text: again ? T('chk_again_b') : T('chk_save_b') } }),
       });
       const n = m.querySelector('input[name="ckname"]'); if (n) { n.focus(); n.select(); }
     },
@@ -182,12 +185,12 @@ export const problemsPart = {
       if (!g || !d) return;
       const expect = [...m.querySelectorAll('input[name="ckx"]:checked')].map((x) => d.sug[+x.value].x);
       if (!expect.length) { m.querySelector('.dval').textContent = T('chk_pick_one'); return; }
-      const c = cleanCheck({ id: uid(), name: m.querySelector('input[name="ckname"]').value.trim() || T('chk_default'), at: g.rec.at, start: Object.assign(this._checkStart(g.eng.real, [...g.eng.reads].filter((k) => !g.rec.items.includes(k))), g.rec.start), items: g.rec.items, steps: g.rec.steps, answers: g.rec.answers, expect });
+      const label = g.label, was = d.again && this._checksOf(label).find((x) => x.id === d.again.id);
+      const c = cleanCheck({ id: was ? was.id : uid(), name: m.querySelector('input[name="ckname"]').value.trim() || T('chk_default'), at: g.rec.at, start: Object.assign(this._checkStart(g.eng.real, [...g.eng.reads].filter((k) => !g.rec.items.includes(k))), g.rec.start), items: g.rec.items, steps: g.rec.steps, answers: g.rec.answers, expect });
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
       // (0.36.4, D23) over what a check may hold: not saved cut short, said
       if (c.cut) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
-      const label = g.label;
-      this._setChecks(label, this._checksOf(label).concat([c]));
+      this._setChecks(label, was ? this._checksOf(label).map((x) => (x.id === c.id ? c : x)) : this._checksOf(label).concat([c]));
       this._save();
       this._closeModal();
       this._toast(T('chk_saved', { name: c.name }));
@@ -263,8 +266,19 @@ export const problemsPart = {
       this._checkEditOn(d);
       this._checkEditDraw();
     },
-    // whatever shows what the rules come to is drawn again: an open comparison runs again by itself
-    _rulesChanged() { this._cmpDraw(); if (this._sbx) this._renderSbx(); },
+    // (0.39.0b8) the one way a function's rules change, wherever they are changed (the dialog, a guess of Explore's): every
+    // check is run again, held to them, and whatever shows what they come to is drawn again (an open comparison runs again by
+    // itself). Explore's didn't run the checks, and a rule added there was said to be tested by none
+    _rulesChanged(label, rules) {
+      this._setFnRules(label, rules);
+      this._checkRes.delete(label);
+      this._save();
+      this._renderChecks();
+      this._checksDraw();
+      this._cmpDraw();
+      if (this._sbx) this._renderSbx();
+      this._runChecks(label, null, true);
+    },
     // a rule added to it (ui/rules.js writes the line)
     _checkRuleAdd() {
       const d = this._chkEdit;
@@ -272,7 +286,7 @@ export const problemsPart = {
       this._checkEditRead();
       const x = d.fn ? this._ruleNew(d.c, 'atmost') || this._ruleNew(d.c, 'apart') : this._ruleNew(d.c, 'apart') || this._ruleNew(d.c, 'times');
       if (!x) { this._checkEditDraw(); this._$.modal.querySelector('.dval').textContent = d.fn ? T('rules_nothing') : T('chk_rule_two'); return; }
-      d.c.expect.push(x);
+      d.c.expect.push(this._ruleBlank(x));
       this._checkEditDraw();
       const f = [...this._$.modal.querySelectorAll('select[data-ckr][data-f="k"]')].pop();
       if (f) { f.focus(); f.scrollIntoView({ block: 'nearest' }); }
@@ -332,7 +346,7 @@ export const problemsPart = {
       });
     },
     _checkEditDraw() {
-      const d = this._chkEdit, m = this._$.modal, c = d.c;
+      const d = this._chkEdit, m = this._$.modal, c = d.c, unsaid = c.expect.some((x) => this._ruleUnsaid(x));
       // (0.39.0b3) it was saved elsewhere since this was opened (another tab, another person): said, with what can be done.
       // What is written here stays as it is until one of the two is picked
       const newer = !d.newer ? '' : `<div class="cknewer" role="alert"><ha-icon icon="mdi:account-alert-outline" aria-hidden="true"></ha-icon><div><p>${d.newer === 'gone' ? T('chk_newer_gone') : d.fn ? T('chk_newer_rules') : T('chk_newer')}</p><div class="cknewb">`
@@ -352,7 +366,7 @@ export const problemsPart = {
         m.innerHTML = dialog({ help: 'testing#rules',
           cls: 'ckdlg ckfn', icon: 'mdi:ruler', title: T('rules_h', { fnName: esc(this._fnName(this._data.ui.current)) }), lead: T('rules_lead'), wide: true,
           body: `${rules ? `<ul class="cksteps cked">${rules}</ul>` : `<p class="muted">${T('rules_none')}</p>`}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}${held ? `<p class="muted">${P('rules_in_checks', held)}</p>` : ''}${newer}<div class="dval" role="status"></div>`,
-          foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save') } }),
+          foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save'), disabled: unsaid }, reason: unsaid ? T('chk_rule_unsaid') : '' }),
         });
         return;
       }
@@ -372,7 +386,7 @@ export const problemsPart = {
           + `<select name="ckxid" aria-label="${esc(T('chk_e_what'))}">${ids.map((k) => opt(k, this._checkName(k))).join('')}</select><select name="ckxa" aria-label="${esc(T('chk_rule_attr'))}" hidden></select><input name="ckxs" aria-label="${esc(T('chk_e_state'))}" placeholder="${esc(T('chk_e_state'))}"><button class="chip" data-act="chk-x-add">${T('chk_e_add')}</button></div>${later ? `<p class="muted">${P('chk_later', later)}</p>` : ''}`
           + fold({ key: 'ckrules', cls: 'ckrfold', open: !!rules, title: T('chk_rules_own'), body: `<p class="muted">${T('chk_rules_lead')}</p>${rules ? `<ul class="cksteps cked">${rules}</ul>` : ''}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}` })
           + `${newer}<div class="dval" role="status"></div>`,
-        foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save') } }),
+        foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', text: T('save'), disabled: unsaid }, reason: unsaid ? T('chk_rule_unsaid') : '' }),
       });
     },
     _checkEditMove(i, by) {
@@ -418,6 +432,7 @@ export const problemsPart = {
       const d = this._chkEdit, m = this._$.modal;
       if (!d) return;
       this._checkEditRead();
+      if (d.c.expect.some((x) => this._ruleUnsaid(x))) { m.querySelector('.dval').textContent = T('chk_rule_unsaid'); return; }
       if (d.c.expect.some((x) => isRule(x) && x.id === x.other && (x.attr || '') === (x.otherAttr || ''))) { m.querySelector('.dval').textContent = T('chk_rule_same'); return; }
       // (0.39.0b3) a value left empty (an attribute's, typed): said, not dropped with the rule
       if (d.c.expect.some((x) => isRule(x) && !cleanRule(x))) { m.querySelector('.dval').textContent = T('chk_rule_need'); const e = [...m.querySelectorAll('input.ckval')].find((q) => !q.value.trim()); if (e) e.focus(); return; }
@@ -433,15 +448,10 @@ export const problemsPart = {
       if (newer) { d.newer = newer; this._checkEditDraw(); const b = m.querySelector('[data-act="chk-edit-theirs"]'), n = m.querySelector('.cknewer'); if (b) b.focus(); if (n) n.scrollIntoView({ block: 'nearest' }); return; }
       if (d.fn) {
         const label = this._data.ui.current, rules = d.c.expect.map(cleanRule).filter(Boolean), seen = new Set();
-        this._setFnRules(label, rules.filter((x) => { const k = canon(x); if (seen.has(k)) return false; seen.add(k); return true; }));
-        this._checkRes.delete(label);
         this._chkEdit = null;
-        this._save();
         this._closeModal();
         this._toast(P('rules_saved', rules.length));
-        this._renderChecks();
-        this._rulesChanged(label);
-        this._runChecks(label, null, true);
+        this._rulesChanged(label, rules.filter((x) => { const k = canon(x); if (seen.has(k)) return false; seen.add(k); return true; }));
         return;
       }
       const c = cleanCheck(Object.assign({}, d.c, { name: (d.c.name || '').trim() || T('chk_default') }));
@@ -531,7 +541,7 @@ export const problemsPart = {
         const c = list[idx];
         try {
           const held = this._checkHeld(label, c), r = await runCheck(held, await run.of(run.items[idx]));
-          rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, going: [...new Set((r.going || []).map((x) => x.key))] });
+          rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, uncap: (r.gaps || []).some((x) => x.why === 'uncaptured'), going: [...new Set((r.going || []).map((x) => x.key))] });
         }
         catch (e) { rec.res.set(c.id, { ok: false, unsure: errText(e), res: [] }); }
       }
@@ -580,7 +590,7 @@ export const problemsPart = {
       this._checksOf(label).forEach((c) => {
         const x = r.res.get(c.id);
         if (!x || x.ok) return;
-        if (x.unsure) { out.push({ sev: 'warn', kind: 'c_unsure', ref: 'check:' + c.id, by: [], name: c.name, detail: x.unsure }); return; }
+        if (x.unsure) { out.push({ sev: 'warn', kind: 'c_unsure', ref: 'check:' + c.id, by: [], name: c.name, detail: x.unsure, uncap: !!x.uncap }); return; }
         const i = x.res.findIndex((y) => !y.ok);
         out.push({ sev: 'error', kind: 'c_failed', ref: 'check:' + c.id, by: [], name: c.name, detail: i >= 0 ? unhtml(this._expText((x.exp || c.expect)[i], x.res[i].got, x.res[i])) : '' });
       });
@@ -617,6 +627,12 @@ export const problemsPart = {
         if (pause && !(await this._clock.sleep(pause))) return null;
       }
       return this._sbxOn() ? c : null;
+    },
+    // (0.39.0b8) recorded again, as "can't say" asks for: its steps played on a sandbox that captures all they read, then saved
+    // over it, what it expects kept (what this run came to besides is offered)
+    async _checkAgain(id) {
+      const c = await this._checkPlay(id, 0);
+      if (c && this._sbxOn()) this._checkSaveDlg(c);
     },
     async _checkReplay(id) {
       const c = await this._checkPlay(id, 300);
@@ -836,6 +852,7 @@ export const problemsPart = {
         const k = probKey(p), what = unhtml(this._probText(p)), all = [];
         if (!this._ver && canReplace(p)) all.push(mk({ act: 'prob-replace' }, 'mdi:swap-horizontal-bold', T('rep_btn'), { ref: p.ref }, { title: T('rep_prob_t') }));
         p.by.filter((b) => /^(automation|script)\./.test(b)).forEach((b) => all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: plain(b) }), { key: b })));
+        if (p.uncap) all.push(mk({ act: 'chk-again' }, 'mdi:record-circle-outline', T('chk_again'), { id: p.ref.slice(6) }, { title: T('chk_again_t') }));
         if (/^c_/.test(p.kind)) all.push(mk({ act: 'chk-replay' }, 'mdi:flask-outline', T('chk_replay'), { id: p.ref.slice(6) }));
         if (!p.by.length && /^(automation|script)\./.test(p.ref)) all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: plain(p.ref) }), { key: p.ref }));
         const show = showKey ? mk({ act: 'prob-go' }, 'mdi:crosshairs-gps', T('prob_show'), { key: showKey }) : null;

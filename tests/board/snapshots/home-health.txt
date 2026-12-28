@@ -1,4 +1,4 @@
-style {188791 chars, #b27efa71}
+style {189907 chars, #3c39e19f}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -352,12 +352,12 @@ Related, not in this function. Select it to add it."
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
             ol
               li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
+                b | Sort into functions
               li | Or start a and build it with Home Assistant's own editors.
                 b | new function
               li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
@@ -399,10 +399,6 @@ Related, not in this function. Select it to add it."
               ha-icon icon="mdi:help-circle-outline"
           div.dbd
             div.hhbody
-              section.fbsec data-key="run"
-                h4 | Check every function
-                p.vnote | Replays each function's saved checks in the sandbox, one function after another. Nothing is sent to your devices. Worth doing after Home Assistant updates.
-                p.hhnone.muted | No function has saved checks yet. Save one from the sandbox, and it can be checked here.
               div.fbtabs.hhtabs aria-label="Home health" role="tablist"
                 button.on aria-selected="true" data-act="hh-tab" data-v="cfg" role="tab" type="button" | Configuration
                   span.fbn | 1
@@ -420,17 +416,6 @@ Related, not in this function. Select it to add it."
                   span.fbn | 0
                 button aria-selected="false" data-act="hh-tab" data-v="park" role="tab" type="button" | Parked and kept
                   span.fbn | 0
-              label.hhpick
-                span.srt | Section
-                select.hhsel aria-label="Section" ·value="cfg"
-                  option selected value="cfg" | Configuration (1)
-                  option value="conf" | Conflicts (0)
-                  option value="logic" | What can't work as written (0)
-                  option value="tpl" | Templates (0)
-                  option value="gone" | Reading what's gone (0)
-                  option value="orph" | Nothing uses (0)
-                  option value="runs" | Runs (0)
-                  option value="park" | Parked and kept (0)
               section.fbsec.hhpanel aria-label="Conflicts" data-key="conf" hidden role="tabpanel"
                 h4 | Conflicts
                   span.hhn | 0
@@ -474,6 +459,9 @@ Related, not in this function. Select it to add it."
                     button.fbb.fbb-text data-act="hh-edit" data-key="automation.garage_restart_timer_when_reopened" type="button"
                       ha-icon icon="mdi:pencil-outline"
                       span | Open
+                    button.fbb.fbb-text aria-label="Dismiss: Garage: restart timer when reopened is set up in YAML without an id: Home Assistant keeps no record of its runs, and it can't be edited in the UI." data-act="hh-dis" data-k="found:1pogevqi|automation.garage_restart_timer_when_reopened" title="Stop counting this one, here and on Home, on every board. It's listed again if what was found changes" type="button"
+                      ha-icon icon="mdi:eye-off-outline"
+                      span | Dismiss
               section.fbsec.hhpanel aria-label="Runs" data-key="runs" hidden role="tabpanel"
                 h4 | Runs
                   span.hhn | 0
@@ -488,6 +476,10 @@ Related, not in this function. Select it to add it."
                   span.hhn | 0
                 p.vnote | Before the board deletes something from Home Assistant, it keeps a copy. A copy stays until you make it again or throw it away.
                 p.hhnone.muted | No copies are kept.
+              section.fbsec data-key="run"
+                h4 | Check every function
+                p.vnote | Replays each function's saved checks in the sandbox, one function after another. Nothing is sent to your devices. Worth doing after Home Assistant updates.
+                p.hhnone.muted | No function has saved checks yet. Save one from the sandbox, and it can be checked here.
       div.toast aria-live="polite" hidden role="status"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo

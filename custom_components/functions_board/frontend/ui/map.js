@@ -49,7 +49,8 @@ export const mapPart = {
     },
     // the page, from its address: all of it, or one function (/-/map/<label>)
     _fmPage() {
-      const f = this._fm || (this._fm = { busy: false, err: '', m: null, o: null, sel: null }), lid = this._page.parts[0];
+      const f = this._fm || (this._fm = { busy: false, err: '', m: null, o: null, sel: null, list: !!this._compact && !this._page.parts[0] }), lid = this._page.parts[0];
+      // (0.39.0b8) on a phone it opens on the list, as a function does: the whole picture there is names too small to read
       if (lid && this._data.functions.includes(lid)) f.sel = { kind: 'fn', id: lid }; else if (f.sel && f.sel.kind === 'fn') f.sel = null;
       this._fmDraw();
       if (!f.m && !f.busy) this._ha.quiet(this._fmRead(f), 'the page says what went wrong', null);
@@ -185,19 +186,19 @@ export const mapPart = {
       }).join('') + (r ? backMarks(geo, r, litOf) + splitDots(geo, r, litOf) : '')
         + geo.map(({ e, gm }) => `<path class="hit" data-act="${e.hub ? 'fm-ent' : 'fm-link'}" data-id="${esc(e.hub || e.link)}" d="${gm.d}"><title>${esc(this._fmArrowName(e))}</title></path>`).join('');
       const hubBox = (k) => { const h = hubOf.get(k), on = f.sel && f.sel.kind === 'ent' && f.sel.id === h.ent, c = hot ? (hot.fns.has(k) || on ? ' hot' : ' dim') : ''; return `<button class="fmn fmhub${h.setting ? ' fmset' : ''}${c}" data-key="n-${esc(k)}" data-act="fm-ent" data-id="${esc(h.ent)}" aria-pressed="${!!on}" title="${esc(h.ent)}" style="left:${pos.get(k).x}px;top:${pos.get(k).y}px;width:${HW}px;height:${HH}px"><span class="fmt"><b>${esc(this._boxName(h.ent))}</b><small>${esc(h.setting ? T('fm_setting', { n: h.read.length }) : T('fm_hub', { set: h.set.length, read: h.read.length }))}</small></span></button>`; };
-      const box = (k) => { if (hubOf.has(k)) return hubBox(k); const l = this._labelMap.get(k) || {}, n = m.nodes.find((x) => x.label === k), c = hot ? (hot.fns.has(k) ? (hot.far && hot.far.has(k) ? ' far' : ' hot') : ' dim') : ''; return `<button class="fmn${c}" data-key="n-${esc(k)}" data-act="fm-fn" data-id="${esc(k)}" aria-pressed="${!!(f.sel && f.sel.kind === 'fn' && f.sel.id === k)}" style="left:${pos.get(k).x}px;top:${pos.get(k).y}px;width:${W}px;height:${H}px"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon><span class="fmt"><b>${esc(this._fnName(k))}</b><small>${esc(T('fm_box', { out: n.out, into: n.into }))}</small></span>${portMarks(W, H, down)}</button>`; };
+      const box = (k) => { if (hubOf.has(k)) return hubBox(k); const l = this._labelMap.get(k) || {}, n = m.nodes.find((x) => x.label === k), sets = (m.settings || []).filter((x) => x.read.some((y) => y.label === k)).length, c = hot ? (hot.fns.has(k) ? (hot.far && hot.far.has(k) ? ' far' : ' hot') : ' dim') : ''; return `<button class="fmn${c}" data-key="n-${esc(k)}" data-act="fm-fn" data-id="${esc(k)}" aria-pressed="${!!(f.sel && f.sel.kind === 'fn' && f.sel.id === k)}" style="left:${pos.get(k).x}px;top:${pos.get(k).y}px;width:${W}px;height:${H}px"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon><span class="fmt"><b>${esc(this._fnName(k))}</b><small>${esc(!sets ? T('fm_box', { out: n.out, into: n.into }) : n.out + n.into ? P('fm_box_and', sets, { out: n.out, into: n.into }) : P('fm_box_set', sets))}</small></span>${portMarks(W, H, down)}</button>`; };
       const zb = (v, icon, label) => btn({ kind: 'icon', act: 'fm-zoom', icon, label, data: { v } });
       const listed = this._dw.is('map') || !!(f.sel || f.list);
       const bar = `<div class="fmbar" data-key="bar">${btn({ act: 'fm-list', icon: 'mdi:format-list-bulleted', text: T('fm_list'), title: T('fm_list_t'), cls: listed ? 'on' : '', pressed: listed })}${one && every.length > 3 ? seg({ act: 'fm-near', value: near ? 'near' : 'all', label: T('fm_scope_a'), options: [['near', T('fm_near')], ['all', T('fm_whole')]] }) : big ? `<span class="muted">${T('fm_big_hint')}</span>` : '<span></span>'}<span class="fmzoom">${zb('out', 'mdi:minus', T('zoom_out'))}${btn({ kind: 'text', act: 'fm-zoom', text: Math.round(z * 100) + '%', data: { v: 'fit' }, title: T('fm_fit_t'), label: T('fm_fit_t') })}${zb('in', 'mdi:plus', T('zoom_in'))}</span>${helpBtn('map', T('help_this_page'))}</div>`;
-      return bar + `<div class="fmscroll${down ? ' vert' : ''}" tabindex="0" role="group" aria-label="${esc(T('fm_pic_a', { n: wired.filter((k) => !hubOf.has(k)).length, links: m.links.length }))}"><div class="fmfit" style="width:${Math.ceil(w * z)}px;height:${Math.ceil(h * z)}px"><div class="fmin" style="width:${w}px;height:${h}px;transform:scale(${z.toFixed(3)})"><div class="fmat" style="left:${-x0}px;top:${-y0}px">`
+      return bar + `<div class="fmscroll${down ? ' vert' : ''}" tabindex="0" role="group" aria-label="${esc(T('fm_pic_a', { n: wired.filter((k) => !hubOf.has(k)).length, links: E.length }))}"><div class="fmfit" style="width:${Math.ceil(w * z)}px;height:${Math.ceil(h * z)}px"><div class="fmin" style="width:${w}px;height:${h}px;transform:scale(${z.toFixed(3)})"><div class="fmat" style="left:${-x0}px;top:${-y0}px">`
         + `<svg class="edges" aria-hidden="true">${markersOf(DEFS, 'fbm-')}${down ? `<g transform="matrix(0 1 1 0 0 0)">${lines}</g>` : lines}${counts.join('')}</svg>${wired.map(box).join('')}</div></div></div></div>`;
       // (what the arrows mean and the functions on their own are words: said with the list, in the drawer)
     },
-    // what each kind of arrow means, and the functions nothing joins to another
+    // what each kind of arrow that is drawn means, and the functions nothing joins to another
     _fmKey(f) {
       const m = f.m, lone = this._fmLone(m);
-      const roles = new Set(mapArrows(m).map((e) => e.role)), keys = [['trigger', T('fm_key_starts')], ['call', T('fm_key_runs')], ['condition', T('fm_key_asks')], ['action', T('fm_key_sets')]].filter(([x]) => roles.has(x) || (x === 'action' && (m.settings || []).length));
-      return (keys.length ? section({ key: 'key', title: T('fm_h_key'), body: `<div class="lg fmkey">${keys.map(([x, t]) => `${keyLine('role-' + x)}<span>${t}</span>`).join('')}${mapArrows(m).some((e) => e.n > 1) ? `<b class="fmcount" aria-hidden="true">3</b><span>${T('fm_key_many')}</span>` : ''}</div>` }) : '')
+      const drawn = mapHubbed(m).arrows, roles = new Set(drawn.map((e) => e.role)), keys = [['trigger', T('fm_key_starts')], ['call', T('fm_key_runs')], ['condition', T('fm_key_asks')], ['action', T('fm_key_sets')]].filter(([x]) => roles.has(x));
+      return (keys.length ? section({ key: 'key', title: T('fm_h_key'), body: `<div class="lg fmkey">${keys.map(([x, t]) => `${keyLine('role-' + x)}<span>${t}</span>`).join('')}${drawn.some((e) => e.n > 1) ? `<b class="fmcount" aria-hidden="true">3</b><span>${T('fm_key_many')}</span>` : ''}</div>` }) : '')
         + (lone.length ? `<p class="muted fmlone">${P('fm_lone', lone.length, { list: esc(lone.map((k) => this._fnName(k)).join(', ')) })}</p>` : '');
     },
     _fmArrowName(e) {
@@ -224,10 +225,11 @@ export const mapPart = {
       const s = (m.settings || []).find((x) => x.ent === ent), st = this._hass.states[ent];
       if (!s || !st) return '';
       const can = !['unavailable', 'unknown'].includes(st.state), live = /^(input_number|input_datetime)\./.test(ent);
-      const body = `<p class="muted">${T('fm_live_lead', { n: s.read.length })}</p>` + (!can ? `<p class="muted">${T('set_unavail')}</p>`
-        : live ? `<span class="fbfld tlivew fmlive">${this._tuneLiveCtl(ent, esc(this._boxName(ent)), `data-eid="${esc(ent)}"`)}</span>`
-          : `<p>${T('fm_live_other', { state: esc(this._fmtState(ent, st.state)) })}</p>`);
-      return section({ key: 'live', title: T('fm_h_live', { name: esc(this._boxName(ent)) }), body });
+      // (0.39.0b8) "Change X here" only over a control that does
+      const name = esc(this._boxName(ent));
+      if (!live) return section({ key: 'live', title: name, body: `<p>${T('fm_live_other', { state: esc(this._stLow(ent, st.state)), n: s.read.length })}</p>` });
+      const body = `<p class="muted">${T('fm_live_lead', { n: s.read.length })}</p>` + (can ? `<span class="fbfld tlivew fmlive">${this._tuneLiveCtl(ent, name, `data-eid="${esc(ent)}"`)}</span>` : `<p class="muted">${T('set_unavail')}</p>`);
+      return section({ key: 'live', title: T('fm_h_live', { name }), body });
     },
     _fmSide(f) {
       const m = f.m, s = f.sel, back = btn({ kind: 'text', act: 'fm-all', icon: 'mdi:arrow-left', text: T('fm_all') });
@@ -244,7 +246,9 @@ export const mapPart = {
       }
       const ents = mapEnts(m), names = ents.map((k) => [k, this._boxName(k)]).sort((a, b) => a[1].localeCompare(b[1]));
       const pick = ents.length ? `<label class="fmpick"><span>${T('fm_pick')}</span><select class="fment"><option value="">${T('fm_pick_none')}</option>${names.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select></label>` : '';
-      const all = `<p class="muted fmlead">${T('fm_lead')}</p>${pick}` + section({ key: 'links', title: T('fm_h_links', { n: m.links.length }), body: m.links.length ? m.links.map((l) => this._fmLink(l)).join('') : `<p class="muted">${T('fm_none')}</p>` });
+      const all = `<p class="muted fmlead">${T('fm_lead')}</p>${pick}` + section({ key: 'links', title: T('fm_h_links', { n: m.links.length }), body: m.links.length ? m.links.map((l) => this._fmLink(l)).join('') : `<p class="muted">${(m.settings || []).length ? T('fm_none_but') : T('fm_none')}</p>` })
+        // (0.39.0b8) the settings several functions share, which are arrows of the picture like the rest: the list said there was nothing
+        + ((m.settings || []).length ? section({ key: 'sets', title: P('fm_h_sets', m.settings.length), body: `<p class="muted">${T('fm_sets_lead')}</p>` + m.settings.map((x) => row({ key: 'set-' + x.ent, act: 'fm-ent', data: { id: x.ent }, title: esc(this._boxName(x.ent)), sub: esc(x.read.map((y) => this._fnName(y.label)).join(', ')) })).join('') }) : '');
       const both = m.both.length ? section({ key: 'both', title: T('fm_h_both'), body: `<p class="muted">${T('fm_both_lead')}</p><ul class="fmdir">${m.both.flatMap((b) => b.ents.map((e) => `<li data-key="${esc(b.a + b.b + e.ent)}"><b title="${esc(e.ent)}">${esc(this._boxName(e.ent))}</b>: ${e.a.map((x) => this._fmWho(x, b.a)).join(', ')} (${esc(this._fnName(b.a))}), ${e.b.map((x) => this._fmWho(x, b.b)).join(', ')} (${esc(this._fnName(b.b))})</li>`)).join('')}</ul>` }) : '';
       return all + both + this._fmKey(f);
     },

@@ -27,7 +27,7 @@ test('0.37.0 the board opens on Home: a card per function, each with its tag; ad
   check('0.37.0 ... the address is the panel\'s own', (await at()) === '/functions', await at());
   // a light look at the whole home for the card, a moment after Home shows: counted, and said to be the light one
   const look = await until(() => el(page, (b) => (b._hhSum && b._$.page.querySelector('.hlook .hlnote') && b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' ')) || null), 15000).catch(() => null);
-  check('0.37.0 Home looks at the whole home by itself: Worth a look says as of when, and that templates and attributes wait for the page', !!look && /As of/.test(look) && /counted once Home health has been opened/.test(look) && /Open Home health/.test(look), look);
+  check('0.37.0 Home looks at the whole home by itself: Worth a look says as of when, and that templates and attributes wait for the page', !!look && /As of/.test(look) && /also reads every template/.test(look) && /Open Home health/.test(look), look);
   check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
   // a paused function wears its tag, where the order it is in has it (0.38.0: nothing pressing goes ahead of the rest)
   const last = home.cards[home.cards.length - 1];
@@ -446,12 +446,16 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
   // (0.39.0b7) a card has them as figures too, under a chart as wide as the card
   const figs = () => el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.hcard')].map((c) => { const w = c.getBoundingClientRect().width, s = c.querySelector('.actsp svg'); return [c.querySelector('.hcn').textContent, { figs: [...c.querySelectorAll('.hfig')].map((f) => f.dataset.k + ' ' + f.querySelector('b').textContent + (f.classList.contains('bad') ? ' bad' : '')).join(), when: [...c.querySelectorAll('.hstw span')].map((x) => x.textContent).join(' | '), wide: !!s && s.getBoundingClientRect().width > w * 0.8, foot: c.querySelector('.hcf').textContent, said: (c.querySelector('.hstat .srt') || { textContent: '' }).textContent, hid: [...c.querySelectorAll('.hfigs,.hstw')].every((x) => x.getAttribute('aria-hidden') === 'true') }]; })));
   const f1 = await figs();
-  check('0.39.0b7 a card has its two weeks across it and four figures: runs, failed marked, stopped by a condition, checks', !!f1.Garage && f1.Garage.figs === 'runs 18,failed 1 bad,stopped 4+,checks –' && f1.Garage.when === 'Runs a day | Past 14 days' && f1.Garage.wide, f1);
-  check('0.39.0b7 ... one that didn\'t run says 0, not failed', !!f1.Morning && f1.Morning.figs === 'runs 0,failed 0,stopped 0,checks –', f1.Morning);
-  check('0.39.0b7 ... a screen reader hears the chart\'s sentence and the checks, not loose numbers; the foot doesn\'t say the checks again', !!f1.Garage && f1.Garage.hid && f1.Garage.said === 'No checks yet' && !/check/i.test(f1.Garage.foot), f1.Garage);
+  // (0.39.0b8: one of its runs failed, and it has run since: a number like the others; and no figure for checks it hasn't)
+  check('0.39.0b7 a card has its two weeks across it and its figures: runs, failed, stopped by a condition', !!f1.Garage && f1.Garage.figs === 'runs 18,failed 1,stopped 4+' && f1.Garage.when === 'Runs a day | Past 14 days' && f1.Garage.wide, f1);
+  check('0.39.0b7 ... one that didn\'t run says 0, not failed', !!f1.Morning && f1.Morning.figs === 'runs 0,failed 0,stopped 0', f1.Morning);
+  check('0.39.0b7 ... a screen reader hears the chart\'s sentence, not loose numbers; (0.39.0b8) nobody is told a function has no saved checks', !!f1.Garage && f1.Garage.hid && f1.Garage.said === '' && Object.values(f1).every((x) => !/check/i.test(x.foot + x.said)), f1);
+  await el(page, (b, l) => { b._setChecks(l, [{ id: 'c1', name: 'c', at: 1, items: [], start: {}, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [] }]); b._pageRefresh(); }, garage);
+  const f2 = await until(async () => { const v = await figs(); return /checks/.test(v.Garage.figs) ? v : null; }, 5000).catch(() => null) || await figs();
+  check('0.39.0b8 ... one that has a saved check has it as a figure, said beside the chart\'s sentence, and only that one', /,checks 1$/.test(f2.Garage.figs) && f2.Garage.said === '1 saved check' && !/check/i.test(f2.Garage.foot) && !/checks/.test(f2.Morning.figs), f2);
   await fbq(page, '.hvsw [data-v="rows"]').click();
   const r1 = await until(async () => { const v = await el(page, (b) => (b._$.page.querySelector('.hrows') ? { figs: b._$.page.querySelectorAll('.hfig').length, bars: b._$.page.querySelectorAll('.hrows .actsp').length, foot: b._$.page.querySelector('.hrows .hcf').textContent } : null)); return v; }, 5000).catch(() => null);
-  check('0.39.0b7 ... a row stays short: its small bars and its checks in words, no figures', !!r1 && r1.figs === 0 && r1.bars === 2 && /No checks yet/.test(r1.foot), r1);
+  check('0.39.0b7 ... a row stays short: its small bars and its checks in words, no figures', !!r1 && r1.figs === 0 && r1.bars === 2 && !/No checks/.test(r1.foot), r1);
   await fbq(page, '.hvsw [data-v="cards"]').click();
   // counting only since yesterday: the figures say of how many days they are, and the days before are left empty
   await el(page, (b, [d0, d1]) => { b._act = Object.assign({}, b._act, { days: { 'automation.garage_start_open_timer': { [d0]: [2, 0, 1, 0, 0], [d1]: [1, 0, 1, 0, 0] } }, counted: 2 }); b._pageRefresh(); }, [day(0), day(1)]);
@@ -460,7 +464,7 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
   check('0.39.0b7 ... counted for two days, it says so, and shows nothing for the days before', !!y && /^runs 3,/.test(y.figs) && !!ys && ys.rects === 2 && ys.words === 'Ran 3 times in the past 2 days.', { y, ys });
   await el(page, (b) => { b._act = Object.assign({}, b._act, { days: null }); b._pageRefresh(); });
   const old = await until(async () => { const v = (await figs()).Garage; return v && !v.figs ? v : null; }, 5000).catch(() => null);
-  check('0.39.0b7 ... where nothing keeps them, a card has no figures and says its checks in words', !!old && /No checks yet/.test(old.foot), old);
+  check('0.39.0b7 ... where nothing keeps them, a card has no figures and says its checks in words', !!old && /1 saved check/.test(old.foot), old);
   // the whole home, in Home health's Runs
   await el(page, (b) => { b._act = null; });
   await el(page, (b) => b._hhOpen('runs'));
@@ -480,13 +484,11 @@ test('0.39.0 Home: counts that filter the cards, and a card\'s links to its Edit
   const mets = () => el(page, (b) => Object.fromEntries([...b._$.page.querySelectorAll('.hmet')].map((x) => [x.dataset.v, { says: x.querySelector('span').textContent, n: +x.querySelector('strong').textContent, on: x.getAttribute('aria-pressed') === 'true' }])));
   const cards = () => el(page, (b) => [...b._$.page.querySelectorAll('.hcards .hcard')].map((x) => x.querySelector('.hcn').textContent));
   const m0 = await mets(), all = await cards(), total = await el(page, (b) => b._data.functions.length);
-  check('0.39.0b6 Home has a title and four counts: all, worth a look, paused, with no saved checks; All is on', (await fbq(page, '.home .hmt').innerText()) === 'Your functions' && Object.keys(m0).join() === 'all,review,paused,nochecks' && m0.all.on && m0.all.n === total && m0.all.says === 'All' && m0.paused.n === 1 && m0.nochecks.n === total - 1 && all.length === total, { m0, all });
-  await fbq(page, '.hmet[data-v="nochecks"]').click();
-  const m1 = await mets(), some = await cards();
-  check('0.39.0b6 a count pressed shows just those functions, in the order they were, and says how many of how many', m1.nochecks.on && !m1.all.on && some.length === total - 1 && !some.includes('Garage') && JSON.stringify(some) === JSON.stringify(all.filter((n) => n !== 'Garage')) && (await fbq(page, '.home .hfn').innerText()) === `${total - 1} of ${total}`, { m1, some, all });
-  check('0.39.0b6 ... with the focus still on it, and the counts as they were', (await el(page, (b) => { const a = b.shadowRoot.activeElement; return a && a.dataset.v; })) === 'nochecks' && m1.all.n === m0.all.n && m1.paused.n === 1);
+  check('0.39.0b6 Home has a title and three counts: all, with problems, paused (0.39.0b8: none of what has no saved checks); All is on', (await fbq(page, '.home .hmt').innerText()) === 'Your functions' && Object.keys(m0).join() === 'all,review,paused' && m0.all.on && m0.all.n === total && m0.all.says === 'All' && m0.paused.n === 1 && all.length === total, { m0, all });
   await fbq(page, '.hmet[data-v="paused"]').click();
-  check('0.39.0b6 Paused: the one that is', JSON.stringify(await cards()) === JSON.stringify(['Garage']), await cards());
+  const m1 = await mets(), some = await cards();
+  check('0.39.0b6 a count pressed shows just those functions, and says how many of how many', m1.paused.on && !m1.all.on && JSON.stringify(some) === JSON.stringify(['Garage']) && (await fbq(page, '.home .hfn').innerText()) === `1 of ${total}`, { m1, some, all });
+  check('0.39.0b6 ... with the focus still on it, and the counts as they were', (await el(page, (b) => { const a = b.shadowRoot.activeElement; return a && a.dataset.v; })) === 'paused' && m1.all.n === m0.all.n && m1.paused.n === 1);
   await el(page, (b, l) => { const p = Object.assign({}, b._pauses); delete p[l]; b._pauses = p; b._renderHome(); }, garage);
   const none = await el(page, (b) => { const x = b._$.page.querySelector('.hnone'); return x ? { says: x.textContent.replace(/\s+/g, ' ').trim(), cards: b._$.page.querySelectorAll('.hcards .hcard').length } : null; });
   check('0.39.0b6 a count that has come down to none says so, with the way back to all', !!none && none.cards === 0 && /None of your functions is in this count now\. Show all/.test(none.says), none);
@@ -528,10 +530,41 @@ test('0.39.0 Home as rows: one function to a line with its three ways in, kept f
   await page.setViewportSize({ width: 412, height: 900 });
   await until(() => el(page, (b) => b._compact || null), 5000);
   const n0 = await until(async () => { const v = await see(); return v.ws.length ? v : null; }, 5000).catch(() => null) || await see();
-  check('0.39.0b6 a phone has its own choice: cards there until rows are chosen', !n0.rows && JSON.stringify(n0.sw) === '[["cards","true"],["rows","false"]]' && n0.kept.wide === 'rows' && !n0.kept.narrow, n0);
-  await fbq(page, '.hvsw [data-v="rows"]').click();
-  const n1 = await until(async () => { const v = await see(); return v.rows ? v : null; }, 5000).catch(() => null) || await see();
-  check('0.39.0b6 ... and rows on a phone are shorter than its cards, with icons large enough for a finger', n1.rows && oneToALine(n1) && n1.ws.every((w, i) => w.h < n0.ws[i].h && w.wide) && n1.kept.narrow === 'rows' && n1.kept.wide === 'rows', n1);
+  check('0.39.0b8 a phone starts with rows, whatever the wide board has, and each opens its function: its name, its tag and one line, with no buttons in it',
+    n0.rows && JSON.stringify(n0.sw) === '[["cards","false"],["rows","true"]]' && !n0.kept.narrow && oneToALine(n0) && n0.ws.every((w) => !w.links.length && w.h >= 44 && w.h <= 96), n0);
+  await fbq(page, '.hvsw [data-v="cards"]').click();
+  const n1 = await until(async () => { const v = await see(); return !v.rows ? v : null; }, 5000).catch(() => null) || await see();
+  check('0.39.0b8 ... cards are a press away there, taller, with the three ways in; the choice is kept for a phone alone', !n1.rows && n1.ws.every((w, i) => w.h > n0.ws[i].h && w.links.length === 3) && n1.kept.narrow === 'cards' && n1.kept.wide === 'rows', n1);
   done();
 });
 
+// 0.39.0b8 one answer to "does it need a look": the count at the head, its filter, the order, the tag and the red of a figure
+test('0.39.0 Home: a function whose last run failed needs a look, by every place that says so', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  const today = new Date().toISOString().slice(0, 10), id = await el(page, (b) => b._hass.states['automation.garage_left_open'].attributes.id);
+  const run = (exec, min, error) => ({ domain: 'automation', item_id: id, run_id: 'r' + min, state: 'stopped', script_execution: exec, timestamp: { start: new Date(Date.now() - min * 60000).toISOString(), finish: new Date(Date.now() - min * 60000).toISOString() }, ...(error ? { error } : {}) });
+  fake.traces = [run('finished', 90), run('error', 30, 'Door not reachable')];
+  fake.activity = { today, days: { 'automation.garage_left_open': { [today]: [2, 1, 3, 0, 0] } } };
+  // (an automation written in YAML without an id: no fault, and only a text editor can end it)
+  await fake.setState('automation.hy_yaml', 'on', { friendly_name: 'HY from YAML' });
+  fake.autoByEntity['automation.hy_yaml'] = { alias: 'HY from YAML', triggers: [], actions: [] };
+  await el(page, (b) => { b._hhSum = null; b._act = null; return b._showPage({ page: 'home', parts: [] }); });
+  await el(page, (b) => b._hhPrime());
+  const see = () => el(page, (b, l) => { const pg = b._$.page, c = pg.querySelector(`.hcard[data-fn="${l}"]`), f = c && c.querySelector('.hfig[data-k=failed]'); return { n: +(pg.querySelector('.hmet[data-v=review] strong') || { textContent: '-1' }).textContent, tag: c && c.querySelector('.fbtag') ? c.querySelector('.fbtag').textContent : '', red: !!f && f.classList.contains('bad'), look: [...pg.querySelectorAll('.hlook .hlk')].map((x) => x.dataset.v + ':' + x.textContent), first: (pg.querySelector('.hcard .hcn') || {}).textContent, cards: pg.querySelectorAll('.hcards .hcard').length, cfg: b._hhSum && b._hhSum.n.cfg }; }, garage);
+  const s1 = await until(async () => { const v = await see(); return v.tag && v.red ? v : null; }, 15000).catch(() => null) || await see();
+  check('0.39.0b8 its last run failed: the count at the head has it, its card says so, and its Failed figure is red', s1.n === 1 && s1.tag === 'Last run failed' && s1.red, s1);
+  check('0.39.0b8 ... an automation in YAML without an id is found, and Home doesn\'t count it as worth a look', s1.cfg >= 1 && !s1.look.some((x) => /^cfg/.test(x)) && s1.look.some((x) => /^runs:/.test(x)), s1);
+  await fbq(page, '.hmet[data-v="review"]').click();
+  const s2 = await see();
+  check('0.39.0b8 ... the count pressed shows it', s2.cards === 1 && s2.first === 'Garage', s2);
+  await fbq(page, '.hmet[data-v="all"]').click();
+  await el(page, (b) => b._homeSortSet('prob'));
+  check('0.39.0b8 ... and the order by problems has it first', (await see()).first === 'Garage', await see());
+  // it runs again, well: once Home has looked again, nothing is left of it but the number
+  fake.traces.push(run('finished', 1));
+  await el(page, (b) => { b._hhSum.at = 0; b._renderHome(); });
+  const s3 = await until(async () => { const v = await see(); return !v.tag ? v : null; }, 15000).catch(() => null) || await see();
+  check('0.39.0b8 ... a good run since, and a look more than ten minutes old is made again: no count, no tag, no red', s3.n === 0 && !s3.tag && !s3.red, s3);
+  check('0.39.0b8 a last run that failed: no errors', page.logs.length === 0, page.logs);
+  done();
+});

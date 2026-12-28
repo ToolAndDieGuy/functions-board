@@ -62,7 +62,7 @@ test('versions', async ({ browser }) => {
   await page.waitForTimeout(1500);
   await el(page, (b) => b._renderVersions());
   await until(async () => (await vlist(page)).every((x) => !x.on) || null, 10000);
-  check('once things change, no version is marked active; "Unsaved changes" is, from Original', /Unsaved changes[\s\S]*Original/.test(await fbq(page, '.drawer .vlist .vrow.cur').textContent()));
+  check('once things change, no version is marked active; "Changed since it was saved" is, from Original', /Changed since it was saved[\s\S]*Original/.test(await fbq(page, '.drawer .vlist .vrow.cur').textContent()));
 
   // a version's tab
   await fbq(page, `.drawer [data-act="ver-open"][data-id="${vid}"]`).click();
@@ -122,7 +122,7 @@ test('versions', async ({ browser }) => {
   check('0.38.0 ... for a piece the version doesn\'t have: park it (picked first), take it out of the function, or delete it', !!picks && JSON.stringify(picks.values) === '["park","leave","delete"]' && picks.picked === 'park', picks);
   // (an automatic save's number is the function's own and never used twice: another suite on this Home Assistant
   // may have used some already)
-  const autoN = Number((dlg.match(/it is saved first, as "Auto-save (\d+)"/) || [])[1] || 0), AUTO = `Auto-save ${autoN}, before "Original"`;
+  const autoN = Number((dlg.match(/make "Auto-save (\d+)" active: what's there now is saved as that first/) || [])[1] || 0), AUTO = `Auto-save ${autoN}, before "Original"`;
   check('0.38.0 ... and what\'s there now, which is no saved version, is saved first by itself, the dialog says under which name', autoN >= 1, dlg.slice(-500));
   const after = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
   check('made active: the automation\'s config is back', after.alias === original.alias, after.alias);
@@ -151,7 +151,7 @@ test('versions', async ({ browser }) => {
   await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
   const dlg2 = await makeActive(autoRow.id);
   check('0.38.0 going back to the automatic save: the dialog says the parked piece comes back into the function, and that what\'s there now is a saved version already',
-    /1 comes out of parking, back into the function/.test(dlg2) && /already saved as "Original"/.test(dlg2), dlg2.slice(0, 600));
+    /1 comes out of parking, back into the function/.test(dlg2) && /make "Original" active: it is what's there now/.test(dlg2), dlg2.slice(0, 600));
   await until(async () => (await stateOf(ADDED)) === 'on' || null, 10000).catch(() => null);
   const reg2 = await regOf(ADDED), back1 = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
   check('0.38.0 ... and it does: back in the function (its label again, the parking label off), on as that version has it, the edits back',

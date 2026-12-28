@@ -1,4 +1,4 @@
-style {188791 chars, #b27efa71}
+style {189907 chars, #3c39e19f}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -352,12 +352,12 @@ Related, not in this function. Select it to add it."
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
             ol
               li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
+                b | Sort into functions
               li | Or start a and build it with Home Assistant's own editors.
                 b | new function
               li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
@@ -403,7 +403,7 @@ Related, not in this function. Select it to add it."
               ha-icon aria-hidden="true" icon="mdi:view-grid-outline"
               span | All
               strong | 3
-            button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem or something worth a look on their board, or a saved check that fails or can't be told"
+            button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem, an automation whose last run failed, a saved check that fails or can't say, or something worth a look"
               ha-icon aria-hidden="true" icon="mdi:alert-circle-outline"
               span | With problems
               strong | 0
@@ -411,16 +411,11 @@ Related, not in this function. Select it to add it."
               ha-icon aria-hidden="true" icon="mdi:pause-circle-outline"
               span | Paused
               strong | 0
-            button.hmet aria-pressed="false" data-act="home-flt" data-v="nochecks"
-              ha-icon aria-hidden="true" icon="mdi:flask-empty-outline"
-              span | No saved checks
-              strong | 3
           section.hlook aria-labelledby="fbhomelook"
             div.hlt
               h2 | Worth a look
-              div.hlks
-                button.fbtag.fbtag-amber.hlk data-act="home-look" data-v="cfg" | 1 in configuration
-              span.hlnote.muted | As of <dur>. Template traps and attributes are counted once Home health has been opened.
+              span.muted | Home health found nothing worth a look.
+              span.hlnote.muted | As of <dur>. Home health itself also reads every template, which takes a moment.
             div.hla
               button.fbb.fbb-primary data-act="hh-open" type="button"
                 ha-icon icon="mdi:heart-pulse"
@@ -461,10 +456,7 @@ Related, not in this function. Select it to add it."
                       span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
                         b | –
                         span | Stopped
-                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
-                        b | –
-                        span | Checks
-                    span.srt | No checks yet
+                    span.srt
                   span.hcf
                     span | No runs yet
                     span
@@ -499,10 +491,7 @@ Related, not in this function. Select it to add it."
                       span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
                         b | –
                         span | Stopped
-                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
-                        b | –
-                        span | Checks
-                    span.srt | No checks yet
+                    span.srt
                   span.hcf
                     span | No runs yet
                     span
@@ -537,10 +526,7 @@ Related, not in this function. Select it to add it."
                       span.hfig data-k="stopped" title="Times a condition stopped an automation before it ran"
                         b | –
                         span | Stopped
-                      span.hfig data-k="checks" title="Its saved checks: how many passed the last time all were run, or how many there are"
-                        b | –
-                        span | Checks
-                    span.srt | No checks yet
+                    span.srt
                   span.hcf
                     span | No runs yet
                     span
