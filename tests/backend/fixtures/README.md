@@ -1,4 +1,7 @@
-# Storage as older versions wrote it
+# What older versions wrote, and sent
+
+`commands.json` (0.39.0b11): what the pages of older versions send, by version: every key of every command, and whether it was always there.
+`test_older_page.py` has this version's commands take it, and says how to add a version. It is made by that version's own code.
 
 `storage_0_36.json`: every file of the integration's own as 0.36.12 kept them (`.storage/<key>` by key), for an invented
 home. `test_upgrade.py` starts the current version on it: everything is read as it was, and stays whole when written

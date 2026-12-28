@@ -273,7 +273,7 @@ at once. Read it before touching anything that changes a home or the board's own
 - **An old page, the disk, merging** (0.36.9): `functions_board/get` gives the integration's `version`
   (`BoardData.version`, set in `async_setup_entry`; `None` before an entry); `BoardSync.version` from
   `load()`/`takeRemote()`; core's `_staleCheck()` (after boot and in `_onShared`) keeps `_staleV` and `_staleShow()` a
-  kept toast (`'stale'`, `stale_page`, Reload) shown again whenever another toast goes (its timeout, a toast button,
+  kept toast (`'stale'`, `stale_page`, Reload; what such a page sends is still taken: `releases.md`) shown again whenever another toast goes (its timeout, a toast button,
   `_toastOff`); a kept toast wins. The fake answers `version: fake.intVersion || VERSION`. `Kept(..., atomic=True)`
   for the snapshot and version stores (Home Assistant's `atomic_writes`); `_Store._async_write_data` notes a failure
   (`failed`) and `save_now` raises `WriteFailed`, so `Snapshots.take` lets the snapshot go and answers `write_failed`.

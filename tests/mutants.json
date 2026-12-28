@@ -26382,5 +26382,23 @@
   "suite": "board-gallery",
   "only": "dialog checker",
   "expect": "0.21.0 dialog checker .412 px.: save a version"
+ },
+ {
+  "name": "older page: how its checks came out is an error in the log again (0.39.0b11)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "        vol.Optional(\"answers\", default=0): int,\n",
+  "replace": "        vol.Required(\"answers\"): int,\n",
+  "suite": "backend",
+  "only": "test_older_page",
+  "expect": "test_what_the_pages_before_send_is_still_taken"
+ },
+ {
+  "name": "older page: a row without what its run was given is refused again (0.39.0b11)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "vol.Optional(\"with\", default=0): vol.All(int, vol.Range(min=0))",
+  "replace": "vol.Required(\"with\"): vol.All(int, vol.Range(min=0))",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
  }
 ]

@@ -304,6 +304,9 @@ async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistan
     now = await _ask(ws, "checks", label=label)
     assert now["results"]["a"]["current"] is False and now["results"]["b"]["current"] is True
     assert (await _ask(ws, "check_results", label=label, rows=[rows[0]], **given))["took"] == []
+    # a page of the version before, still open, doesn't say what its runs were given: answered, and what is kept stays
+    old = await _ask(ws, "check_results", label=label, rows=[{k: v for k, v in rows[1].items() if k != "with"} | {"how": "ok"}])
+    assert old["took"] == [] and (old["results"]["b"]["how"], old["results"]["b"]["current"]) == ("failed", True)
     # a rule more, and what each was held to is another
     assert change(hass, board, [{"op": "check", "label": label, "id": "fn-rules", "on": None, "to": rules(1)}])["done"]
     assert (await _ask(ws, "checks", label=label))["results"]["b"]["current"] is False

@@ -22,6 +22,13 @@ kept of an invented home, and `test_upgrade.py` starts this version on it: befor
 release (run in a worktree of its tag, by its own commands). Then the other way by hand: that release started on files this one
 wrote, and what it doesn't understand goes under "Going back to an older board" in `docs/versions.md`.
 
+**A page left open over an update** (0.39.0b11) goes on asking in its own version's words until it is reloaded, by itself too: what isn't
+taken is an error in Home Assistant's log each time. So a command takes what the pages before it send: what is new in a message may be left
+out (and is then answered as what it is: nothing kept of it), and nothing is taken out of one; a command that has to ask for more gets a name
+of its own. `test_older_page.py` holds every command to `fixtures/commands.json`, what the versions listed there send. Before a full release,
+add the one of the last full release and of the last pre-release (the file's head says how). And try the update itself on a home with its
+page open: that is how this was found.
+
 **A full release, step by step.** Its short notes in `docs/releases/X.Y.Z.md` (see Conventions); the weekly jobs run on
 the code that will go out, one by one (`minimum`, `beta`, `strict`, `jitter`, `mutants`, `monkey`, `diff`, `pause`: `gh
 api -X POST repos/{owner}/{repo}/actions/workflows/weekly.yml/dispatches -f ref=<branch> -f "inputs[only]=<job>"`);

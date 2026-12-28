@@ -918,11 +918,11 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
 
 _LABEL = vol.All(str, vol.Length(min=1, max=255))
 _CHECK_ROWS = vol.All(
-    [{vol.Required("id"): vol.All(str, vol.Length(max=64)), vol.Required("of"): vol.All(str, vol.Length(max=64)), vol.Required("how"): vol.In(HOW), vol.Optional("why"): vol.All(str, vol.Length(max=2000)), vol.Required("with"): vol.All(int, vol.Range(min=0))}],
+    [{vol.Required("id"): vol.All(str, vol.Length(max=64)), vol.Required("of"): vol.All(str, vol.Length(max=64)), vol.Required("how"): vol.In(HOW), vol.Optional("why"): vol.All(str, vol.Length(max=2000)), vol.Optional("with", default=0): vol.All(int, vol.Range(min=0))}],
     vol.Length(min=1, max=100),
 )
 # (0.39.0b11) what those runs were given: each thing by name, with its fingerprint (None: there was none)
-_GIVEN = vol.All([vol.All({vol.All(str, vol.Length(max=300)): vol.Any(None, vol.All(str, vol.Length(max=64)))}, vol.Length(max=2000))], vol.Length(min=1, max=100))
+_GIVEN = vol.All([vol.All({vol.All(str, vol.Length(max=300)): vol.Any(None, vol.All(str, vol.Length(max=64)))}, vol.Length(max=2000))], vol.Length(max=100))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log", vol.Required("label"): _LABEL})
@@ -948,8 +948,9 @@ async def ws_log_change(hass: HomeAssistant, connection: websocket_api.ActiveCon
         vol.Required("type"): "functions_board/check_results",
         vol.Required("label"): _LABEL,
         vol.Required("rows"): _CHECK_ROWS,
-        vol.Required("sets"): _GIVEN,
-        vol.Required("answers"): int,
+        # (a page from before the update, still open, says neither: that is an answer nobody can hold against anything, and no error)
+        vol.Optional("sets", default=list): _GIVEN,
+        vol.Optional("answers", default=0): int,
         vol.Optional("rules"): vol.Any(None, vol.All(str, vol.Length(max=64))),
         vol.Optional("client"): CLIENT,
     }
