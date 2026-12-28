@@ -29,6 +29,7 @@ const SAYS = {
   'an and in an or': ['condition 1 needs one of these, and none was so: Guest to be on (it was off); Door to be open (it was closed)', 'input_boolean.guest off'],
   'written short': ['condition 1 needs one of these, and none was so: Guest to be on (it was off); Away not to be on (it was on)', 'input_boolean.guest off'],
   'one switched off before it': ['condition 1 needs Door to be open; it was closed', 'cover.door closed'],
+  'one switched off in an or': ['condition 1 needs one of these, and none was so: Guest to be on (it was off); Door to be open (it was closed)', 'input_boolean.guest off'],
   'a number': ['condition 1 needs Temperature above 25; it was 21', 'sensor.temp 21'],
   'a number, not': ['condition 1 needs Temperature not to be above 15; it was 21', 'sensor.temp 21'],
   'a number of an attribute': ['condition 1 needs Zone humidity below 30; it was 40', null],
@@ -45,6 +46,7 @@ const SAYS = {
   'gone, in an and that says no anyway': ['condition 1 needs Door to be open; it was closed', 'cover.door closed'],
   'gone, in an or': ["condition 1 couldn't be checked: light.gone isn't there", null],
   'gone, and the next one says no': ['condition 2 needs Door to be open; it was closed', 'cover.door closed'],
+  'two gone, in an and': ["condition 1 couldn't be checked: light.gone isn't there", null],
 };
 check('every case Home Assistant was asked has its words here', Object.keys(SAYS).sort().join() === Object.keys(CASES).sort().join(), Object.keys(CASES).filter((k) => !SAYS[k]));
 Object.entries(SAYS).forEach(([name, [says, ask]]) => {

@@ -270,8 +270,10 @@ def test_pins_moved_together_stay_together() -> None:
     out, came = merging.merge_pins([], theirs, "g", fresh)
     assert came == 3 and out[0]["link"] == out[1]["link"] == "new0" and "link" not in out[2] and all(p["g"] == "g" for p in out)
     # one of them is pinned here already, alone: it takes the link; with a link of its own: the others take that
-    out, came = merging.merge_pins([{"k": "a", "sig": "1", "g": "x"}], theirs, "g", fresh)
+    here = [{"k": "a", "sig": "1", "g": "x"}]
+    out, came = merging.merge_pins(here, theirs, "g", fresh)
     assert came == 2 and out[0] == {"k": "a", "sig": "1", "g": "x", "link": "new1"} and out[1]["link"] == "new1"
+    assert here == [{"k": "a", "sig": "1", "g": "x"}], "and so is what was here: the caller still has it as it was"
     out, came = merging.merge_pins([{"k": "a", "sig": "1", "link": "M"}, {"k": "z", "sig": "1", "link": "M"}], theirs, "g", fresh)
     assert came == 2 and [p.get("link") for p in out] == ["M", "M", "M", None]
     assert mark(theirs[0]) == mark({"link": "L", "sig": "1", "k": "a"}), "what came in is left as it was"

@@ -12182,7 +12182,7 @@
   "find": "            add = _new_checks(have, good)",
   "replace": "            add = [] if label in by_label else _new_checks(have, good)",
   "suite": "backend",
-  "expect": "test_checks_moved_into_a_function_that_has_some\\[distinct\\]"
+  "expect": "test_checks_moved_into_a_function_that_has_some"
  },
  {
   "name": "checks: the same check moved twice is kept twice (0.37.1, a fourth review: 10)",
@@ -12190,7 +12190,7 @@
   "find": "        if b in known:\n            continue\n",
   "replace": "",
   "suite": "backend",
-  "expect": "test_checks_moved_into_a_function_that_has_some\\[identical\\]"
+  "expect": "test_checks_moved_into_a_function_that_has_some"
  },
  {
   "name": "checks: too many together still moved (0.37.1, a fourth review: 10)",
@@ -12198,7 +12198,7 @@
   "find": "                if sum(r[\"id\"] != RULES_ID for r in merged) > MAX_CHECKS_PER_FN or size",
   "replace": "                if size",
   "suite": "backend",
-  "expect": "test_checks_moved_into_a_function_that_has_some\\[over\\]"
+  "expect": "test_checks_moved_into_a_function_that_has_some"
  },
  {
   "name": "checks: a trigger's previous value on a state not captured is the check's (0.37.1, a fourth review: 25)",
@@ -22946,7 +22946,7 @@
   "find": "    if (kind === 'or' ? val : !val) { const i = pick(ran, at, want);",
   "replace": "    if (kind === 'or' ? val : !val) { const i = ran[0];",
   "suite": "stopped",
-  "expect": "every case Home Assistant was asked has its words here"
+  "expect": "an and: the or in it held: what stopped it"
  },
  {
   "name": "timeline: a run its conditions stopped is dimmed again",
@@ -23469,7 +23469,7 @@
   "find": "{ d.functions = r.functions.slice(); this.last.fns = JSON.stringify(r.functions); this.fnRev = r.fn_rev; }",
   "replace": "{ d.functions = r.functions.slice(); this.fnRev = r.fn_rev; }",
   "suite": "boardsync",
-  "expect": "and nothing of it is left to write"
+  "expect": "change: a function taken off with its layout and checks, in one"
  },
  {
   "name": "one change: an older answer takes the place of a newer one (0.39.0b9)",
@@ -23764,7 +23764,7 @@
   "find": "    return all.length ? all.flatMap(",
   "replace": "    return all.length ? all.slice(0, 1).flatMap(",
   "suite": "stopped",
-  "expect": "every case Home Assistant was asked has its words here"
+  "expect": "an or: none of it: what stopped it"
  },
  {
   "name": "why stopped: a \"not\" is read as what is in it (0.39.0b9)",
@@ -23772,7 +23772,7 @@
   "find": "want = kind === 'not' ? !val : val,",
   "replace": "want = val,",
   "suite": "stopped",
-  "expect": "every case Home Assistant was asked has its words here|from the place it stopped at alone"
+  "expect": "a not of an or: what stopped it|from the place it stopped at alone"
  },
  {
   "name": "why stopped: a part switched off is a reason (0.39.0b9)",
@@ -23780,7 +23780,7 @@
   "find": "!(kids[i] && kids[i].enabled === false) && see.came(at + '/' + i) !== null && ",
   "replace": "",
   "suite": "stopped",
-  "expect": "every case Home Assistant was asked has its words here"
+  "expect": "one switched off in an or: what stopped it"
  },
  {
   "name": "why stopped: one that can't be checked is the reason though another is false (0.39.0b9)",
@@ -23788,7 +23788,7 @@
   "find": "  if (no !== undefined) return { n: no,",
   "replace": "  if (no !== undefined && bad === undefined) return { n: no,",
   "suite": "stopped",
-  "expect": "every case Home Assistant was asked has its words here"
+  "expect": "gone, and the next one says no: what stopped it"
  },
  {
   "name": "why stopped: not for long enough is said as not so (0.39.0b9)",
@@ -23796,7 +23796,7 @@
   "find": "how: cut != null ? 'for' : 'state', wanted",
   "replace": "how: 'state', wanted",
   "suite": "stopped",
-  "expect": "every case Home Assistant was asked has its words here"
+  "expect": "as wanted, not for long enough: what stopped it"
  },
  {
   "name": "why stopped: the order a trace has its keys in decides (0.39.0b9)",

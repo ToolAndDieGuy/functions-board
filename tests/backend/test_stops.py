@@ -51,6 +51,7 @@ CASES: dict[str, tuple[Any, dict[str, Any]]] = {
     "an and in an or": ({"condition": "or", "conditions": [{"condition": "and", "conditions": [_is(AWAY, "on"), _is(GUEST, "on")]}, _is(DOOR, "open")]}, {}),
     "written short": ([{"or": [_is(GUEST, "on"), {"not": [_is(AWAY, "on")]}]}], {}),
     "one switched off before it": ({"condition": "and", "conditions": [{**_is(LAMP, "on"), "enabled": False}, _is(AWAY, "on"), _is(DOOR, "open")]}, {}),
+    "one switched off in an or": ({"condition": "or", "conditions": [{**_is(LAMP, "on"), "enabled": False}, _is(GUEST, "on"), _is(DOOR, "open")]}, {}),
     "a number": (_num(TEMP, above=25), {}),
     "a number, not": ({"condition": "not", "conditions": [_num(TEMP, above=15)]}, {}),
     "a number of an attribute": (_num(ZONE, below=30, attribute="humidity"), {}),
@@ -67,6 +68,7 @@ CASES: dict[str, tuple[Any, dict[str, Any]]] = {
     "gone, in an and that says no anyway": ({"condition": "and", "conditions": [_is("light.gone", "on"), _is(DOOR, "open")]}, {}),
     "gone, in an or": ({"condition": "or", "conditions": [_is(GUEST, "on"), _is("light.gone", "on")]}, {}),
     "gone, and the next one says no": ([_is("light.gone", "on"), _is(DOOR, "open")], {}),
+    "two gone, in an and": ({"condition": "and", "conditions": [_is("light.gone", "on"), _is("light.lost", "on")]}, {}),
 }
 
 

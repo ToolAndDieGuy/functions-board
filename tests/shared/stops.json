@@ -959,6 +959,84 @@
    ]
   }
  },
+ "one switched off in an or": {
+  "conditions": {
+   "condition": "or",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "light.lamp",
+     "state": "on",
+     "enabled": false
+    },
+    {
+     "condition": "state",
+     "entity_id": "input_boolean.guest",
+     "state": "on"
+    },
+    {
+     "condition": "state",
+     "entity_id": "cover.door",
+     "state": "open"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/2/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": null
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/2": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/2/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
  "a number": {
   "conditions": {
    "condition": "numeric_state",
@@ -1453,6 +1531,56 @@
       "state": "closed",
       "wanted_state": "open"
      }
+    }
+   ]
+  }
+ },
+ "two gone, in an and": {
+  "conditions": {
+   "condition": "and",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "light.gone",
+     "state": "on"
+    },
+    {
+     "condition": "state",
+     "entity_id": "light.lost",
+     "state": "on"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'and' (item 1 of 2):\n  In 'state':\n    In 'state' condition: unknown entity light.gone\nIn 'and' (item 2 of 2):\n  In 'state':\n    In 'state' condition: unknown entity light.lost"
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity light.lost"
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state' condition: unknown entity light.lost"
     }
    ]
   }

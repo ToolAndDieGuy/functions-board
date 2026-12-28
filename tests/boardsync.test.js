@@ -297,9 +297,10 @@ const up = async (o) => { const x = pretend(o), r = await x.sync.load(); x.sync.
     check('B06 ... and this board takes the list stored (and says it changed)', JSON.stringify(d.functions) === JSON.stringify(st.data.functions) && out.some((c) => c.kind === 'functions'), { d: d.functions, out });
     const n = st.sent.length; await sync.write(d);
     check('B06 ... and what it took in isn\'t written again', st.sent.length === n, st.sent.slice(n));
+    const rev = st.fnRev;
     d.functions = ['porch', 'garage', 'shed'];
     await sync.write(d);
-    check('the same functions in another order: the order is written, by the list\'s revision', st.data.functions.join() === 'porch,garage,shed' && st.sent.at(-1).parts[0].op === 'functions', st.sent.at(-1));
+    check('the same functions in another order: the order is written, by the list\'s revision', st.data.functions.join() === 'porch,garage,shed' && st.sent.at(-1).parts[0].op === 'functions' && st.sent.at(-1).parts[0].on === rev, st.sent.at(-1));
   }
   {
     // the person's own view (shared mode) and a board keeping its data in the person's own store: written again too
