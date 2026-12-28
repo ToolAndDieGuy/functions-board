@@ -16857,8 +16857,8 @@
  {
   "name": "rc21 version diff: steps in another order aren't said",
   "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
-  "find": "    if (ap.moved) out.push(",
-  "replace": "    if (false) out.push(",
+  "find": "  if (p.moved) out.push({ kind: 'changed', area: 'action', text: T('vd_act_order') });",
+  "replace": "",
   "suite": "ver_diff",
   "expect": "rc21 steps in another order"
  },
@@ -24757,5 +24757,62 @@
   "replace": ".menu{position:absolute;z-index:26;",
   "suite": "static",
   "expect": "0.39.0b10 the recorded views have the styles as they are now"
+ },
+ {
+  "name": "version diff: what changed inside a step isn't looked into (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "  diffInside(a, b, nm, out, cap(label), inside);\n",
+  "replace": "",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 in an if-then: its condition, its steps and its else"
+ },
+ {
+  "name": "version diff: a choice's options are paired by their place (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "(plain || !x.alias ? 'if:' + canon(x.conditions) : 'alias:' + x.alias)",
+  "replace": "''",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 in a choice: which option"
+ },
+ {
+  "name": "version diff: each step around it is said again (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "out.push(inside ? l : Object.assign(l,",
+  "replace": "out.push(Object.assign(l,",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 ... in a repeat, steps side by side"
+ },
+ {
+  "name": "version diff: a group of conditions is one thing that changed (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "  if (GROUPS.includes(kind) && condKind(a) === kind) {",
+  "replace": "  if (false) {",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 in a group of conditions: the one that changed"
+ },
+ {
+  "name": "version diff: one group in another without brackets (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "inside && n > 1 ? `(${said})` : said;",
+  "replace": "said;",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 ... one group in another is in brackets"
+ },
+ {
+  "name": "version diff: a step given a name is another step (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "  [false, true].forEach((plain) =>",
+  "replace": "  [false].forEach((plain) =>",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 a step given a name is the same step"
+ },
+ {
+  "name": "edit: a group of conditions is written out over the conditions in it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "r.sec === 'condition' && heads && condIsGroup(a)",
+  "replace": "r.sec === 'condition' && false",
+  "suite": "board-panel",
+  "only": "Jump to a section",
+  "expect": "0.39.0b10 ... in Edit, over what it holds"
  }
 ]

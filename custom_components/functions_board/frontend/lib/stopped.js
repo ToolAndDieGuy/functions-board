@@ -1,7 +1,7 @@
 import { EXACT_RE, humanize, shorten, toList } from './constants.js';
 import { P, T } from './i18n.js';
 import { clockText } from './times.js';
-import { fmtDiffDur } from './ver_diff.js';
+import { condIsGroup, condKids, condKind, fmtDiffDur } from './ver_diff.js';
 
 /* ---------- why a run stopped at its conditions (0.39.0b9) ----------
    The one reader of it: History's row and what its Why? asks, the debugger's list of attempts, Home health's and Problems'
@@ -22,9 +22,6 @@ import { fmtDiffDur } from './ver_diff.js';
      state: what was seen (null: the trace doesn't say) }, and by how:
      state | for (as wanted, but not for long enough: forMs) | noattr (it has no such attribute) | nonum (no number: state) |
      limit (what it is held against has no number) | time (now, day) | error (error, gone: the entity that isn't there) | '' */
-const GROUPS = ['and', 'or', 'not'];
-const kindOf = (c) => (typeof c === 'string' ? 'template' : !c || typeof c !== 'object' ? '' : c.condition ? String(c.condition) : GROUPS.find((k) => c[k] !== undefined) || '');
-const kidsOf = (c) => toList(c.conditions !== undefined ? c.conditions : c[kindOf(c)]);
 const last = (l) => (Array.isArray(l) && l.length ? l[l.length - 1] : null);
 const num = (v) => { const t = Date.parse(v); return isFinite(t) ? t : null; };
 
@@ -43,7 +40,7 @@ function inStep(step) {
 
 function part(see, c, ent, path, val) {
   const el = see.el(path), r = (el && el.result) || {}, msg = typeof r.message === 'string' ? r.message : '', none = /^value '(.*)' is non-numeric/.exec(msg);
-  const out = { cond: c, kind: kindOf(c), ent: ent || null, attr: c && typeof c.attribute === 'string' ? c.attribute : null, val, at: el ? num(el.timestamp) : null, state: null, how: '' };
+  const out = { cond: c, kind: condKind(c), ent: ent || null, attr: c && typeof c.attribute === 'string' ? c.attribute : null, val, at: el ? num(el.timestamp) : null, state: null, how: '' };
   if (el && el.error) { const e = String(el.error), gone = /(?:unknown (?:'\w+' )?|the '\w+' )entity ([a-z_]+\.[a-z0-9_]+)/.exec(e); return Object.assign(out, { how: 'error', error: e.split('\n').pop().replace(/^\s*In '[^']*'[^:]*: /, '').trim(), gone: gone ? gone[1] : null }); }
   if (none) return Object.assign(out, { how: 'nonum', state: none[1] === 'None' ? null : none[1] });
   if (/^attribute '.*' of entity \S+ does not exist$/.test(msg)) return Object.assign(out, { how: 'noattr' });
@@ -57,11 +54,11 @@ function part(see, c, ent, path, val) {
 }
 // what made a condition come to `val`: its parts
 function why(see, c, path, val) {
-  const kind = kindOf(c);
+  const kind = condKind(c);
   // the one that decided: the last looked at, of those that came to it (where a trace says what each came to)
   const pick = (ran, at, want) => { const l = ran.filter((i) => see.came(at + '/' + i) === want); return l.length ? l[l.length - 1] : ran.some((i) => see.came(at + '/' + i) !== undefined) ? undefined : last(ran); };
-  if (GROUPS.includes(kind)) {
-    const kids = kidsOf(c), at = path + '/conditions', want = kind === 'not' ? !val : val, ran = see.ran(at).filter((i) => i < kids.length);
+  if (condIsGroup(c)) {
+    const kids = condKids(c), at = path + '/conditions', want = kind === 'not' ? !val : val, ran = see.ran(at).filter((i) => i < kids.length);
     if (kind === 'or' ? val : !val) { const i = pick(ran, at, want); return i == null ? [part(see, c, null, path, val)] : why(see, kids[i], at + '/' + i, want); }
     // (one that is switched off has no say)
     const all = kids.map((_, i) => i).filter((i) => !(kids[i] && kids[i].enabled === false) && see.came(at + '/' + i) !== null && (ran.includes(i) || !see.el(path)));
@@ -75,7 +72,7 @@ function why(see, c, path, val) {
 }
 // one that couldn't be checked: the first of it that says why
 function broke(see, c, path) {
-  const kids = GROUPS.includes(kindOf(c)) ? kidsOf(c) : null, at = path + (kids ? '/conditions' : '/entity_id'), i = see.ran(at).find((x) => (see.el(at + '/' + x) || {}).error);
+  const kids = condIsGroup(c) ? condKids(c) : null, at = path + (kids ? '/conditions' : '/entity_id'), i = see.ran(at).find((x) => (see.el(at + '/' + x) || {}).error);
   if (i === undefined) return [part(see, c, null, path, false)];
   return kids ? broke(see, kids[i], at + '/' + i) : [part(see, c, toList((c || {}).entity_id)[i], at + '/' + i, false)];
 }
@@ -103,14 +100,14 @@ const lasting = (c) => { const d = c && c.for != null ? fmtDiffDur(c.for) : null
 export function condText(c, nm, st) {
   if (c == null) return T('a_condition');
   if (typeof c === 'string') return T('template_2', { c: shorten(c, 60) });
-  const kind = kindOf(c), ents = toList(c.entity_id), ent = ents.map((k) => nameOf(nm, k, c.attribute)).join(', '), lim = (v) => (typeof v === 'string' && EXACT_RE.test(v) ? nameOf(nm, v) : typeof v === 'string' ? clockText(v) : v);
+  const kind = condKind(c), ents = toList(c.entity_id), ent = ents.map((k) => nameOf(nm, k, c.attribute)).join(', '), lim = (v) => (typeof v === 'string' && EXACT_RE.test(v) ? nameOf(nm, v) : typeof v === 'string' ? clockText(v) : v);
   switch (kind) {
     case 'state': return T('is', { ent, state: allowed(c, ents[0], nm, st) }) + lasting(c);
     case 'numeric_state': return [ent, limits(c, nm)].filter(Boolean).join(' ');
     case 'template': return T('template', { value_template: shorten(c.value_template, 60) });
     case 'time': return T('time_2', { list: [c.after ? T('after', { after: lim(c.after) }) : '', c.before ? T('before', { before: lim(c.before) }) : '', c.weekday ? T('on_2', { weekday: toList(c.weekday).join(', ') }) : ''].filter(Boolean).join(' ') });
     case 'and': case 'or': case 'not': {
-      const kids = kidsOf(c), said = kids.length && kids.length <= 3 ? kids.map((k) => condText(k, nm, st)).join(kind === 'and' ? T('cond_and') : T('or')) : '';
+      const kids = condKids(c), said = kids.length && kids.length <= 3 ? kids.map((k) => condText(k, nm, st)).join(kind === 'and' ? T('cond_and') : T('or')) : '';
       return !said ? `${kind} (${P('n_conditions', kids.length)})` : kind === 'not' ? T('cond_not', { list: said }) : kids.length > 1 ? `(${said})` : said;
     }
     default: {

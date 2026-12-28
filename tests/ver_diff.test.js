@@ -1,5 +1,5 @@
 // Plain-English version diffs (0.16.0). Run: node --test tests/ver_diff.test.js
-const { VER_DOMAINS, VER_OK_ACTS, diffConfigs, diffSnapshots, fmtDiffDur } = require('./lib/board-lib');
+const { condSummary, VER_DOMAINS, VER_OK_ACTS, diffConfigs, diffSnapshots, fmtDiffDur } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // 1. Duration formatting
@@ -46,7 +46,7 @@ check('0.16.2 a trigger\'s "for" changed says which trigger, and its new and old
 const named = diffConfigs(baseAuto, Object.assign({}, baseAuto, { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.motion', to: 'off', for: '00:10:00' }] }), 'automation', { name: (k) => (k === 'binary_sensor.motion' ? 'Garage motion' : k) }).map((l) => l.text);
 check('0.16.2 a changed trigger says what it is now and what it was, by name', JSON.stringify(named) === JSON.stringify(['A trigger is now: Garage motion turns off (it was: Garage motion turns on)']), named);
 const step = diffConfigs({ alias: 'S', sequence: [{ wait_for_trigger: [], timeout: '00:05:00' }, { choose: [{ conditions: [] }, { conditions: [] }] }] }, { alias: 'S', sequence: [{ wait_for_trigger: [], timeout: '00:10:00' }, { choose: [{ conditions: [] }, { conditions: [1] }] }] }, 'script').map((l) => l.text);
-check('0.16.2 a step\'s words start with a capital, and a choice counts its options', JSON.stringify(step) === JSON.stringify(['Wait for a trigger: gives up after 10 min instead of 5 min', 'Changed action: a choice of 2 options']), step);
+check('0.16.2 a step\'s words start with a capital, and a choice counts its options', JSON.stringify(step) === JSON.stringify(['Wait for a trigger: gives up after 10 min instead of 5 min', 'A choice of 2 options, option 2: Added condition: a condition']), step);
 check('reports added action', lines.some((l) => l.kind === 'added' && l.area === 'action' && /notify\.mobile_app/.test(l.text)), lines);
 
 // 4. Helper diffs (input_select options, timer duration, input_number range)
@@ -175,4 +175,33 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   const said = [trigSummary({ trigger: 'time', at: 'input_datetime.wake_up' }, nm), trigSummary({ trigger: 'time', at: ['06:30:00', { entity_id: 'input_datetime.wake_up', offset: '-00:10:00' }] }, nm),
     trigSummary({ trigger: 'numeric_state', entity_id: 'sensor.t', below: 'input_number.low' }, nm), condSummary({ condition: 'numeric_state', entity_id: 'sensor.t', above: 'input_number.low', below: 30 }, nm), condSummary({ condition: 'time', after: 'input_datetime.wake_up', before: '22:00:00' }, nm)];
   check('0.39.0b8 a time or a limit kept in a helper is said by the helper\'s name', said.every((t) => !/input_(datetime|number)\./.test(t)) && /Wake-up time/.test(said[0]) && /06:30:00, Wake-up time \(/.test(said[1]) && /Low limit/.test(said[2]) && /Low limit/.test(said[3]) && /after Wake-up time and before 22:00:00/.test(said[4]), said);
+}
+
+// 0.39.0b10: what changed inside a step that holds others, or in a group of conditions, is said ("Changed action: a choice of 2 options" was
+// all there was, whatever had changed)
+{
+  const NAMES = { 'climate.hvac': 'Hvac', 'light.a': 'Lamp', 'cover.door': 'Door', 'binary_sensor.m': 'Motion' }, name = (k) => NAMES[k] || k;
+  const is = (s, e = 'climate.hvac') => ({ condition: 'state', entity_id: e, state: s }), on = { action: 'light.turn_on', target: { entity_id: 'light.a' } }, off = { action: 'light.turn_off', target: { entity_id: 'light.a' } }, wait = (n) => ({ delay: { minutes: n } });
+  const steps = (a, b) => diffConfigs({ alias: 'S', sequence: a }, { alias: 'S', sequence: b }, 'script', { name }).map((l) => l.text);
+  const conds = (a, b) => diffConfigs({ alias: 'S', conditions: a }, { alias: 'S', conditions: b }, 'automation', { name }).map((l) => l.text);
+  const eq = (got, want) => JSON.stringify(got) === JSON.stringify(want);
+  const iff = [steps([{ if: [is('off')], then: [on, wait(10)] }], [{ if: [is('heat')], then: [on, wait(5)], else: [off] }])];
+  check('0.39.0b10 in an if-then: its condition, its steps and its else, each a line', eq(iff[0], ['An if-then: A condition is now: Hvac is heat (it was: Hvac is off)', 'An if-then: Waits 5 min instead of 10 min', 'An if-then, else: Added action: light.turn_off on Lamp']), iff[0]);
+  const opt = (c, ...s) => ({ conditions: [is(c)], sequence: s }), ch = (o, d) => [Object.assign({ choose: o }, d ? { default: d } : {})];
+  const choose = [steps(ch([opt('off', on), opt('on', wait(1))]), ch([opt('off', on), opt('on', wait(3))], [off])), steps(ch([opt('off', on)]), ch([opt('heat', off), opt('off', on)])), steps(ch([opt('off', on), opt('heat', off)]), ch([opt('heat', off), opt('off', on)])), steps(ch([opt('off', on)]), ch([opt('heat', off), opt('off', on, wait(2))]))];
+  check('0.39.0b10 in a choice: which option, and what when none fits; one put before the others is one more, not every one changed; their order', eq(choose, [['A choice of 2 options, option 2: Waits 3 min instead of 1 min', 'A choice of 2 options, when none fits: Added action: light.turn_off on Lamp'], ['A choice of 2 options: One option more'], ['A choice of 2 options: Its options are in another order'], ['A choice of 2 options, option 2: Added action: wait 2 min', 'A choice of 2 options: One option more']]), choose);
+  const rest = [steps([{ repeat: { count: 3, sequence: [wait(1)] } }], [{ repeat: { count: 5, sequence: [wait(2)] } }]), steps([{ repeat: { count: 3, sequence: [on] } }], [{ repeat: { while: [is('off')], sequence: [on] } }]),
+    steps([{ parallel: [on, [off, wait(1)]] }], [{ parallel: [on, [off, wait(9)]] }]), steps([{ wait_for_trigger: [{ trigger: 'state', entity_id: 'binary_sensor.m', to: 'on' }] }], [{ wait_for_trigger: [{ trigger: 'state', entity_id: 'binary_sensor.m', to: 'off' }] }]),
+    steps(ch([opt('off', { if: [is('open', 'cover.door')], then: [wait(1)] })]), ch([opt('off', { if: [is('open', 'cover.door')], then: [wait(7)] })]))];
+  check('0.39.0b10 ... in a repeat, steps side by side, a wait\'s trigger, and a step in a step in a step', eq(rest, [['A repeat: Repeats 5 times instead of 3', 'A repeat: Waits 2 min instead of 1 min'], ['A repeat: How often it repeats is decided another way', 'A repeat: Added condition: Hvac is off'], ['Steps run side by side: Waits 9 min instead of 1 min'], ['Wait for a trigger: A trigger is now: Motion turns off (it was: Motion turns on)'], ['A choice of 1 option, option 1: Waits 7 min instead of 1 min']]), rest);
+  const grp = (k, ...l) => [{ condition: k, conditions: l }];
+  const groups = [conds(grp('not', is('off')), grp('not', is('heat'))), conds(grp('or', is('off')), grp('or', is('off'), is('on', 'light.a'))), conds([{ or: [is('off'), is('on', 'light.a')] }], [{ or: [is('off')] }]), conds([], grp('not', is('off'))), conds(grp('and', is('off'), is('on', 'light.a')), grp('or', is('off'), is('on', 'light.a')))];
+  check('0.39.0b10 in a group of conditions: the one that changed, or was added or taken out, and what the group asks; a group is said by what is in it', eq(groups, [['A condition is now: Hvac is heat (it was: Hvac is off)'], ['Added to a group of conditions (one is enough): Lamp is on'], ['Removed from a group of conditions (one is enough): Lamp is on'], ['Added condition: not (Hvac is off)'], ['Added condition: Hvac is off or Lamp is on', 'Removed condition: Hvac is off and Lamp is on']]), groups);
+  const deep = condSummary({ and: [{ or: [is('off'), is('on', 'light.a')] }, is('open', 'cover.door')] }, name), many = condSummary({ condition: 'or', conditions: [1, 2, 3, 4].map(() => is('off')) }, name);
+  check('0.39.0b10 ... one group in another is in brackets, and more than three are counted', deep === '(Hvac is off or Lamp is on) and Door is open' && many === 'any of 4 conditions', [deep, many]);
+  const named = [steps([on], [Object.assign({ alias: 'Lamp on' }, on)]), steps([Object.assign({ alias: 'Lamp on' }, on)], [on]), steps([is('off'), on], [is('heat'), on]), conds(['{{ 1 }}'], ['{{ 2 }}'])];
+  check('0.39.0b10 a step given a name is the same step; a condition among the steps is a condition; a template in its short form is one that changed', eq(named, [['light.turn_on on Lamp is now called "Lamp on"'], ['light.turn_on on Lamp is no longer called "Lamp on"'], ['A condition is now: Hvac is heat (it was: Hvac is off)'], ['The template of a condition changed: a template is true']]), named);
+  let odd = null;
+  try { odd = steps([{ choose: 'x' }, { repeat: null }, { if: 'x', then: null }, null, 5], [{ choose: null }, { repeat: { sequence: 'y' } }, { if: 'y', then: 'z' }, undefined, 6]).length; } catch (e) { odd = String(e); }
+  check('0.39.0b10 ... and steps written wrongly stop nothing', typeof odd === 'number' && odd > 0, odd);
 }

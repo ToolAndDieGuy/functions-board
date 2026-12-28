@@ -27,7 +27,10 @@ them.
   `ui/tools.js`: what names the item, and what reaches it through an area, floor, label or device, resolved as the
   board resolves targets; it says what it looked through, never that something is safe to remove); what changed
   between two versions or a version and now, in sentences from the word table (`lib/ver_diff.js`, from the version to
-  the other; the Compare dialog and Make active in `ui/versions.js`). 0.16.0's Share as YAML package is the
+  the other; the Compare dialog and Make active in `ui/versions.js`). It looks into what holds other things (0.39.0b10): `diffInside`
+  into an if-then, a choice, a repeat, steps side by side and a wait's triggers, `diffConds` into a group of conditions; a line from inside
+  says the outermost step it is in, and where in it (`vd_in`, `vd_in_…`). A new kind of step that holds others is a branch there. Which
+  condition one is, also in the short form (`{ or: [...] }`), is `condKind` and `condKids`, for `stopped.js` too. 0.16.0's Share as YAML package is the
   Diagnostics dialog's YAML choice now (`snapshotYaml`, through the integration's anonymiser); a package import was
   built and shelved (branch `shelved/package-import`): sharing for other homes is what Home Assistant's blueprints are
   for.

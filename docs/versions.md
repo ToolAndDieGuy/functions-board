@@ -131,6 +131,9 @@ words:
 - "Waits 15 min instead of 10 min"
 - "Run mode changed from single to restart"
 - a trigger, condition or action added, removed or turned off
+- "A choice of 2 options, option 2: Waits 3 min instead of 1 min": a change inside another step (an if-then, a choice, a repeat,
+  steps side by side) is said with the step it is in
+- "Added to a group of conditions (one is enough): Lamp is on"
 - "Its steps are in another order", when the same steps run in a different order
 - an automation **Turned on** or **Turned off**
 - a helper's setting changed

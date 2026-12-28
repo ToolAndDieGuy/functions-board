@@ -304,6 +304,17 @@ test('0.39.0 Jump to a section: over the list with how many each has, and over a
   await fbq(page, `.drawer .tjump [data-v="${to}"]`).click();
   const tw = await el(page, (b, k) => { const a = b.shadowRoot.activeElement, s = b._$.drawer.querySelector(`.tune.tone1>[data-key="${k}"]`); return !!a && a.tagName === 'H4' && a.parentElement === s; }, to);
   check('0.39.0b6 pressed, that section\'s heading has the focus', tw === true, tw);
+  // conditions in a group: what is in it, where they aren't listed; in Edit, over those it holds, only what the group asks of them
+  await el(page, (b) => b._closeDrawer());
+  await openFn(page, /furnace/i);
+  await el(page, (b, k) => { b._select(k); b._inspShow(true); }, 'automation.furnace_filter_count_down_daily');
+  const only = () => el(page, (b) => { const t = [...b._$.drawer.querySelectorAll('dt')].find((x) => x.textContent === 'Only if'); return (t && t.nextElementSibling.textContent) || null; });
+  const says = await until(only, 8000).catch(() => null);
+  check('0.39.0b10 a box\'s Overview says what is in a group of conditions, not how many there are', says === 'Not (Hvac is off)', says);
+  await el(page, (b) => b._inspGo('tune'));
+  await fbq(page, '.drawer .tune .tline').first().waitFor({ timeout: 8000 });
+  const grp = await el(page, (b) => [...b._$.drawer.querySelectorAll('.tune .tline .tlt')].map((x) => x.textContent.trim()));
+  check('0.39.0b10 ... in Edit, over what it holds, only what the group asks', grp.indexOf('None of these') >= 0 && grp[grp.indexOf('None of these') + 1] === 'Hvac is off', grp);
   done();
 });
 

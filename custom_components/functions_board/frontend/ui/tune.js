@@ -1,4 +1,4 @@
-import { actSummary, applyChanges, btn, canon, clockText, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, clockText, condIsGroup, condKind, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
 import { tunePartSteps } from './tune/steps.js';
 import { tunePartFn } from './tune/fn.js';
 import { tunePartSetting } from './tune/setting.js';
@@ -257,10 +257,12 @@ export const tunePart = joinPart('tune', {
     },
     // a step in words (the version comparison's wording); a service by Home Assistant's own name for it ("Turn on
     // Bed light"), and every sentence starting with a capital
-    _tuneSentence(r) {
+    // heads: what it holds is listed right under it, so a group of conditions is only what it asks of them
+    _tuneSentence(r, heads) {
       const nm = (k) => this._boxName(k), a = r.node;
       let s;
       if (r.sec === 'trigger') s = trigSummary(a, nm);
+      else if (r.sec === 'condition' && heads && condIsGroup(a)) s = condKind(a) === 'and' ? T('tune_g_and') : condKind(a) === 'or' ? T('tune_g_or') : T('tune_g_not');
       else if (r.sec === 'condition') s = condSummary(a, nm);
       else {
         const id = a && typeof a === 'object' && !a.alias && (a.action || a.service), svc = typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id) && this._tuneSvc(id);
@@ -421,7 +423,7 @@ export const tunePart = joinPart('tune', {
     },
     _tuneLineO(t) {
       const low = (s) => { const w = String(s); return w.charAt(0).toLowerCase() + w.slice(1); };
-      return { say: (r) => this._tuneSentence(r), name: (k) => this._boxName(k), label: (f) => low(this._tuneLabel(t, f)), text: (f) => this._tuneValText(t, f) };
+      return { say: (r) => this._tuneSentence(r, this._tune.cur && this._tune.cur.mode !== 'fn'), name: (k) => this._boxName(k), label: (f) => low(this._tuneLabel(t, f)), text: (f) => this._tuneValText(t, f) };
     },
     _tuneValText(t, f) { return this._tuneVal(f, tuneGet(t.draft, f.path)); },
     // a value where it is, in plain words, with what it is now marked: "Porch motion has been off for [3 min]",

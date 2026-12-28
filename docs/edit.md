@@ -354,7 +354,8 @@ The count of changes beside **Save** opens **Review**, which lists what changes,
 - "Motion stops · For: 5 min → 10 min"
 - "Garage door is closed: switched off"
 - "Added action: Turn on Porch light", "Removed trigger: Garage door opens" (steps added, removed, or changed into
-  something else in their editor are said step by step, in the words [Versions](versions.md) compares with)
+  something else in their editor are said step by step, in the words [Versions](versions.md#comparing) compares with)
+- "An if-then, else: Added action: Turn off Porch light" (one inside another step says which)
 
 and what else uses what you changed ("Garage open timer is also used by Porch light at night"), so a helper changed for
 one automation doesn't surprise another. That list comes from the same look through your home as

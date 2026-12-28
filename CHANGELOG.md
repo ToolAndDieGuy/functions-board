@@ -168,6 +168,9 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 - **The rules' dialog says whose rules they are** ("Rules for every check of Garage") and what a time comes to exactly ("Exactly 5 s
   is still allowed", "0 s: not even for a moment"). Saved from a comparison, it says there that your change is still a draft, with an
   Undo for the rules.
+- **What changed inside a step is said.** A change in an if-then, a choice, a repeat or a group of conditions was "Changed action: a choice
+  of 2 options", in Versions, History and Compare. It is now what it was and is, and where: "A choice of 2 options, option 2: Waits 3 min
+  instead of 1 min". A box's Overview says what is in a group of conditions, too: "Not (Hvac is off)".
 - **A replay opens on what came of it**, on a wide screen too, with the controls one tab away. The sandbox's clock is under its name,
   where both are whole at any width.
 - **A step opened in Edit comes into view.** Home Assistant's editor for it is tall, and opened below the fold, on a phone all of it.
