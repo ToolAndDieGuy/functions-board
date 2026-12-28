@@ -26172,5 +26172,14 @@
   "suite": "board-rules",
   "only": "A pump that restarts",
   "expect": "0.39.0b11 the check fails on what is known"
+ },
+ {
+  "name": "compare: a value that came out otherwise is said bare (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "(x.k === 'state' || (x.k === 'attr' && v.got !== 'none') ?",
+  "replace": "(x.k === 'state' ?",
+  "suite": "board-compare",
+  "only": "A morning light changes",
+  "expect": "0.39.0b11 ... and today's check says it held in the version from before"
  }
 ]

@@ -345,6 +345,66 @@ test('0.39.0 Versions: today\'s saved checks tried on a version and on now, besi
   done();
 });
 
+// 0.39.0b11 a light that comes on brighter without anything failing: the change is said though the check passes, and so is what else it
+// reaches; a check that expects the brightness then fails on it, with the same said of the others; and an older version is told by it too
+test('0.39.0b11 A morning light changes without failing: said all the same, then held to, and told of an older version', async ({ browser, fake }) => {
+  test.setTimeout(120000);
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i);
+  fake.config.time_zone = 'America/New_York';
+  const fns = await el(page, (b) => b._data.functions.map((x) => [x, b._fnName(x)])), fnOf = (re) => (fns.find(([, n]) => re.test(n)) || [])[0], morning = fnOf(/morning/i), furnace = fnOf(/furnace/i);
+  const UP = 'input_boolean.fb_up', FAN = 'switch.fb_fan', CALL = 'script.fb_say_up', W = 'automation.fb_fan_on';
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true }); await fake.setState(UP, 'off', { friendly_name: 'Up', editable: true }); await fake.setState(FAN, 'off', { friendly_name: 'Fan' });
+  await fake.setState(LIGHT, 'off', { friendly_name: 'Bed Light', supported_color_modes: ['brightness'] });
+  const dawn = (bright) => cfg('05:30:00', { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { brightness: bright } }, { action: CALL }] });
+  // the light, and a script of the morning's it calls, which sets what the furnace's fan goes by
+  await addPiece(page, fake, K, dawn(40), [lid]);
+  await addPiece(page, fake, CALL, { alias: 'Say up', mode: 'single', sequence: [{ action: 'input_boolean.turn_on', target: { entity_id: UP } }] }, [morning]);
+  await addPiece(page, fake, W, { alias: 'Fan on', description: '', mode: 'single', triggers: [{ trigger: 'state', entity_id: UP, to: 'on' }], conditions: [], actions: [{ action: 'switch.turn_on', target: { entity_id: FAN } }] }, [furnace]);
+  await el(page, (b) => { b._hass.config.time_zone = 'America/New_York'; b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  const quiet = Object.assign(checkOf('quiet', 'Quiet morning', false), { start: { 'sun.sun': SUN, [LIGHT]: { state: 'off', attributes: {} }, [AWAY]: { state: 'off', attributes: {} }, [UP]: { state: 'off', attributes: {} }, [FAN]: { state: 'off', attributes: {} } } });
+  await el(page, async (b, [l, c]) => { await fbSeed(b, l, [c]); b._save(); }, [lid, quiet]);
+  // a version of it as it is, to come back to
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Soft');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await fbq(page, '.drawer [data-act="ver-compare"]').first().waitFor({ timeout: 8000 });
+  const edit = async (from, to) => {
+    await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
+    await until(() => el(page, (b, v) => { const i = [...b._$.drawer.querySelectorAll('input[type="number"]')].find((x) => x.value === v); if (!i) return null; i.dataset.t = 'bright'; return true; }, String(from)), 8000);
+    await el(page, (b, v) => { const i = b._$.drawer.querySelector('input[data-t="bright"]'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }, String(to));
+  };
+  const pre = () => until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.tfoot .tpre[data-phase="done"]'); return x ? x.querySelector('.tprew').textContent.replace(/\s+/g, ' ').trim() : null; }), 8000).catch(() => null);
+  const far = () => until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.cmpfar'); return x && x.dataset.phase !== 'read' && x.dataset.phase !== 'run' ? { lead: (x.querySelector('.cmpflead') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), ways: [...x.querySelectorAll('.cmpfn')].map((y) => y.querySelector('h4').firstChild.textContent.trim() + ': ' + y.querySelector('.cmpfway').textContent.replace(/\s+/g, ' ').trim()) } : null; }), 15000).catch(() => null);
+  await edit(40, 220);
+  const p1 = await pre();
+  await open(page); await over(page);
+  const v1 = (await say(page, '.cmpv'))[0] || '', f1 = await far();
+  check('0.39.0b11 the light comes on brighter and the check passes: both are said, in Edit and in Compare', /Still passes\. Bed Light has brightness 220 instead of 40\.$/.test(p1 || '') && /^Still passes ?Bed Light has brightness 220 instead of 40\./.test(v1) && /It reaches 2 other functions, and nothing was tried there\./.test(v1), { p1, v1 });
+  check('0.39.0b11 ... and what it reaches, through the script it calls to a third function, though nothing was tried there', !!f1 && f1.ways.length === 2 && f1.ways.some((w) => /^Morning.*Say up/.test(w)) && f1.ways.some((w) => /^Furnace filter: .*Say up → Up → Fan on/.test(w)) && /none has a saved check/.test(f1.lead), f1);
+  // what the check couldn't say: held to from now on
+  await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
+  await el(page, async (b, [l, c]) => { await fbSeed(b, l, [c]); b._save(); }, [lid, Object.assign({}, quiet, { expect: quiet.expect.concat([{ k: 'attr', id: LIGHT, attr: 'brightness', state: '40' }]) })]);
+  const p2 = await until(async () => { const x = await pre(); return x && !/Still passes/.test(x) ? x : null; }, 10000).catch(() => pre());
+  await open(page); await over(page);
+  const v2 = (await say(page, '.cmpv'))[0] || '', f2 = await far();
+  check('0.39.0b11 ... with the brightness expected, the same change breaks the check', /Newly broken/.test(p2 || '') && /Newly broken/.test(v2), { p2, v2 });
+  check('0.39.0b11 ... and the same is said of the other functions', JSON.stringify(f2) === JSON.stringify(f1), { f1, f2 });
+  // saved, and held up to the version from before it
+  await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (JSON.stringify(fake.autoByEntity[K] || fake.autos).includes('220') ? true : null), 8000).catch(() => null);
+  await el(page, (b) => b._closeDrawer());
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer [data-act="ver-compare"]').first().click(); await fbq(page, '.modal .vcchk').waitFor({ timeout: 8000 });
+  await fbq(page, '.modal [data-act="ver-cmp-checks"]').click();
+  const vc = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.vcchk'); return x && (x.dataset.phase === 'done' || x.dataset.phase === 'err') ? { out: (x.querySelector('.vcsay') || { dataset: {} }).dataset.out || '', cards: [...x.querySelectorAll('.vcone')].map((y) => y.textContent.replace(/\s+/g, ' ').trim()) } : null; }), 15000).catch(() => null);
+  check('0.39.0b11 ... and today\'s check says it held in the version from before, and doesn\'t now', !!vc && vc.out === 'broken' && /Quiet morning.*Newly broken.*brightness ends 40.*Soft: holds Now: ends 220/.test(vc.cards.join()), vc);
+  check('0.39.0b11 the morning light: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
 // 0.39.0b10 a longer wait keeps a run going past its check's end. That was "What Dawn light was isn't known from 05:30 on", as if something
 // hadn't been recorded: it is only waiting, and what helps is a longer check
 test('0.39.0 Compare: a run still going when its check ends is said as that', async ({ browser, fake }) => {
