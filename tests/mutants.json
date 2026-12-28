@@ -20673,19 +20673,11 @@
  },
  {
   "name": "reach: a state left as it was is called left changed",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "        if (e.from == null || String(e.from) !== String(e.to)) states.set(e.key, by);\n        else if (e.attrs)",
-  "replace": "        states.set(e.key, by);\n        if (e.attrs)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "    q.moved = q.moved || f.moved; ",
+  "replace": "    q.moved = true; ",
   "suite": "explore",
   "expect": "reach: what a scenario set of something whose state stayed is said as that"
- },
- {
-  "name": "reach: a check kept expects a state that never changed",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "if (e.from == null || String(e.from) !== String(e.to)) states.set(e.key, by);",
-  "replace": "if (e.from == null || String(e.from) !== String(e.to) || e.attrs) states.set(e.key, by);",
-  "suite": "explore",
-  "expect": "so a check kept of it expects nothing of that state"
  },
  {
   "name": "reach: another fan mode ends the same way",
@@ -20729,17 +20721,17 @@
  },
  {
   "name": "compare: an attribute set with the state left as it was is nothing it does",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "      else if (e.attrs && e.from != null) out.push({ t: e.t, key: e.key, sig: String(e.to) + ' ' + canon(e.attrs), lid: e.id, e });\n",
-  "replace": "",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "  return moved || (e.from != null && Object.keys(attrs).length) ?",
+  "replace": "  return moved ?",
   "suite": "compare",
   "expect": "and the same one set in both is none"
  },
  {
   "name": "compare: whatever an attribute is set to is the same effect",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "sig: String(e.to) + ' ' + canon(e.attrs), lid: e.id, e });",
-  "replace": "sig: String(e.to), lid: e.id, e });",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "f.state + (Object.keys(f.attrs).length ? ' ' + canon(f.attrs) : '')",
+  "replace": "f.state",
   "suite": "compare",
   "expect": "a fan mode set to another value is a difference between two versions"
  },
@@ -20800,11 +20792,11 @@
  {
   "name": "sandbox, board: the timeline calls a fan mode set a change to the same state",
   "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
-  "find": "_fmtChange(e) { return attrOnly(e) ? `: ${this._fmtAttrs(e.key, e.attrs)}` : ` → ${this._fmtState(e.key, e.to)}`; },",
-  "replace": "_fmtChange(e) { return ` → ${this._fmtState(e.key, e.to)}`; },",
+  "find": "return attrOnly(e) ? `: ${a || this._fmtAttrs(e.key, e.attrs)}` :",
+  "replace": "return",
   "suite": "board-explore",
-  "expect": "and the timeline says the fan mode changed",
-  "only": "An attribute set"
+  "only": "An attribute set",
+  "expect": "and the timeline says the fan mode changed"
  },
  {
   "name": "map: its words are on show before they are asked for",
@@ -21132,11 +21124,11 @@
  {
   "name": "attr, board: Save as a check offers the state it left as it was",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "if (attrOnly(e)) Object.keys(e.attrs).forEach((a) => q.attrs.add(a)); else q.moved = true;",
-  "replace": "q.moved = true;",
+  "find": "states: left.filter((x) => x.state != null),",
+  "replace": "states: left.map((x) => ({ id: x.id, state: String(eng.get(x.id).state) })),",
   "suite": "board-rules",
-  "expect": "Save as a check offers the fan mode as the automation left it",
-  "only": "about an attribute"
+  "only": "about an attribute",
+  "expect": "Save as a check offers the fan mode as the automation left it"
  },
  {
   "name": "attr, board: a step's summary says the state it left as it was",
@@ -23973,8 +23965,8 @@
  {
   "name": "compare: the first difference isn't said to be the same thing at another time (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "return { side, x, twin: twin ? twin.t : null };",
-  "replace": "return { side, x, twin: null };",
+  "find": "return { side, x, twin: twin ? twin.t : null,",
+  "replace": "return { side, x, twin: null,",
   "suite": "compare",
   "expect": "moved: the same thing done earlier than as saved"
  },
@@ -24250,8 +24242,8 @@
  {
   "name": "explore: a tick taken out keeps it all the same (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "y.on = t.checked; this._sbxExKeepDraw(); },",
-  "replace": "},",
+  "find": "      y.on = t.checked; this._sbxExKeepDraw();\n    },",
+  "replace": "    },",
   "suite": "board-explore",
   "only": "finds a way to run each piece",
   "expect": "0.39.0b10 ... one unticked is left out"
@@ -25690,5 +25682,53 @@
   "replace": "    if (q.n && q.n < STEPS) does.forEach(",
   "suite": "fnmap",
   "expect": "reach: ... and whoever goes by what it changes or runs"
+ },
+ {
+  "name": "outcome: a light turned on is just on, however bright (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "{ state: String(e.to), moved, attrs } : null;",
+  "replace": "{ state: String(e.to), moved, attrs: moved ? {} : attrs } : null;",
+  "suite": "compare",
+  "expect": "a light turned on at another brightness passes"
+ },
+ {
+  "name": "outcome: a brightness that goes with the light is told (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": " && !(moved && v == null)",
+  "replace": "",
+  "suite": "compare",
+  "expect": "a brightness that goes as the light goes off is no more than that"
+ },
+ {
+  "name": "outcome: a name changed is something done (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "!IDLE.has(k)",
+  "replace": "k",
+  "suite": "compare",
+  "expect": "what an effect is: not its name or picture"
+ },
+ {
+  "name": "compare: a value one version leaves alone is said to be nothing (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "saved: at('saved', a, attr), edited: at('edited', b, attr)",
+  "replace": "saved: a.attrs[attr] == null ? null : String(a.attrs[attr]), edited: b.attrs[attr] == null ? null : String(b.attrs[attr])",
+  "suite": "compare",
+  "expect": "one version that sets none leaves what it was"
+ },
+ {
+  "name": "compare: the same done earlier with another value is two other things (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "twin = find(same) || (x.state != null ? find(like) : null)",
+  "replace": "twin = find(same)",
+  "suite": "compare",
+  "expect": "done earlier and with another value: both are told"
+ },
+ {
+  "name": "compare: a start that moved for nothing isn't told (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "  if (one.first || !one.saved) return null;",
+  "replace": "  if (one) return null;",
+  "suite": "compare",
+  "expect": "a time moved whose conditions stop it either way"
  }
 ]

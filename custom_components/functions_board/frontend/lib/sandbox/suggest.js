@@ -7,7 +7,7 @@ import { cleanRule, ruleLanes, runRule, ruleStates } from './rules.js';
 import { attrStr, numWhole } from './values.js';
 
 // out: what a scenario came to (reach.js: { states: [{ id, state }], attrs: [{ id, attrs }], ran: [ids], stopped: [ids] }) → what
-// a check of it expects. (0.39.0b3) What it set of something whose state stayed (a fan mode, a brightness) is expected as that
+// a check of it expects: the state it left something in, and each value it set with it or by itself (a brightness, a fan mode)
 const one = (v) => v != null && typeof v !== 'object';
 export const outcomeExpect = (out) => [
   ...out.states.map((x) => ({ k: 'state', id: x.id, state: x.state })),

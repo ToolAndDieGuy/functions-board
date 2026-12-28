@@ -101,7 +101,7 @@ export function attrLike(text, held) {
 // (not its name, its picture, or the lists of what it can be set to)
 export const ATTR_SKIP = ['friendly_name', 'icon', 'entity_picture', 'supported_features', 'attribution'];
 // ... nor how it was set up, which doesn't change as it does (a helper's limits, a sensor's unit)
-const ATTR_SETUP = ['editable', 'device_class', 'unit_of_measurement', 'state_class', 'restored', 'id', 'min', 'max', 'step', 'mode', 'initial', 'pattern', 'has_date', 'has_time', 'assumed_state', 'min_temp', 'max_temp', 'target_temp_step', 'min_humidity', 'max_humidity', 'min_mireds', 'max_mireds', 'min_color_temp_kelvin', 'max_color_temp_kelvin'];
+export const ATTR_SETUP = ['editable', 'device_class', 'unit_of_measurement', 'state_class', 'restored', 'id', 'min', 'max', 'step', 'mode', 'initial', 'pattern', 'has_date', 'has_time', 'assumed_state', 'min_temp', 'max_temp', 'target_temp_step', 'min_humidity', 'max_humidity', 'min_mireds', 'max_mireds', 'min_color_temp_kelvin', 'max_color_temp_kelvin'];
 export const attrsOffered = (st) => Object.entries((st && st.attributes) || {}).filter(([a, v]) => !ATTR_SKIP.includes(a) && !ATTR_SETUP.includes(a) && v != null && typeof v !== 'object').map(([a]) => a).sort();
 // the values an attribute can take, the one it has first: { vals, fixed }. fixed: the entity says which there are (its
 // fan_modes for fan_mode, its effect_list for effect, yes and no for one it holds as that); else only those seen

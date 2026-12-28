@@ -1,8 +1,8 @@
 // The sandbox: an edit compared with what is saved. The same scenario (a saved check, or a period of recorded history) is run
 // twice by the one check runner (checks.js), on the saved configs and on the edited ones, and what came of the two is put side
 // by side: each expectation's outcome, the first thing that happens differently, and what each entity did.
-import { EXACT_RE, canon } from '../constants.js';
 import { playCheck, runCheck } from './checks.js';
+import { effectOf, effectSig } from './outcome.js';
 import { sbxOwn } from './past.js';
 import { ruleLanes } from './rules.js';
 import { localAt } from './values.js';
@@ -15,16 +15,15 @@ export const cmpWorst = (outs) => CMP_ORDER.find((o) => outs.includes(o)) || nul
 
 /* ---------- what a function did in a run */
 // everything it did that someone would notice, in order: a state it changed (not one the scenario set), a message sent, an
-// event fired, an MQTT message, a call the sandbox can only list. { t, key, sig, lid, e }
+// event fired, an MQTT message, a call the sandbox can only list. { t, key, sig, lid, e }, and of a state { state, attrs }
 export function cmpEffects(log) {
   const out = [];
   log.forEach((e) => {
     if (e.by === 'you') return;
-    if (e.kind === 'state' && EXACT_RE.test(e.key || '') && !/^(automation|script)\./.test(e.key)) {
-      if (String(e.from) !== String(e.to)) out.push({ t: e.t, key: e.key, sig: String(e.to), lid: e.id, e });
-      // (0.39.0b3) its state as it was and attributes changed (a fan mode, a brightness): an effect too, told by them. Left
-      // out, a change to what an automation sets a thermostat's fan to was no difference between two versions
-      else if (e.attrs && e.from != null) out.push({ t: e.t, key: e.key, sig: String(e.to) + ' ' + canon(e.attrs), lid: e.id, e });
+    if (e.kind === 'state' && !/^(automation|script)\./.test(e.key || '')) {
+      // (0.39.0b11) its state and the attributes that changed with it, together (outcome.js)
+      const f = effectOf(e);
+      if (f) out.push({ t: e.t, key: e.key, sig: effectSig(f), state: f.state, attrs: f.attrs, lid: e.id, e });
     }
     else if (e.kind === 'call' && (e.msg || e.unknown)) out.push({ t: e.t, key: (e.ents && e.ents[0]) || e.svc, sig: e.svc + JSON.stringify(e.data || null), lid: e.id, e });
     else if ((e.kind === 'event' && !/^timer\./.test(e.text || '')) || e.kind === 'mqtt') out.push({ t: e.t, key: e.key, sig: JSON.stringify(e.kind === 'mqtt' ? e.payload : e.data || null), lid: e.id, e });
@@ -111,13 +110,48 @@ export function cmpPut(c, saved, edited) {
 // (0.39.0b10) the first thing done differently, and what became of it: { side: which version does it then ('both': each something
 // else), x: what it does, twin: when the other does that same thing (ms), or null when it doesn't }. "Bed Light comes on, 30 min
 // earlier", where it said what one did at 05:00 and that the other did nothing then
+// (0.39.0b11) vals: the values it is done with, where those are what differs ([{ attr, saved, edited }]): the same state, at the same
+// moment or at another, with another brightness
 export function cmpMoved(one) {
   const f = one.first;
   if (!f) return null;
-  if (f.saved.length && f.edited.length) return { side: 'both', x: null, twin: null };
-  const side = f.edited.length ? 'edited' : 'saved', other = side === 'edited' ? 'saved' : 'edited', x = f[side][0], has = (l) => l.some((y) => y.sig === x.sig);
-  const twin = one.diffs.filter((d) => d.key === f.key && d.t !== f.t && has(d[other]) && !has(d[side])).sort((a, b) => a.t - b.t)[0];
-  return { side, x, twin: twin ? twin.t : null };
+  if (f.saved.length && f.edited.length) {
+    const vals = f.saved.length === 1 && f.edited.length === 1 ? cmpVals(one, f.saved[0], f.edited[0]) : [];
+    return vals.length ? { side: 'vals', x: f.edited[0], twin: null, vals } : { side: 'both', x: null, twin: null, vals: [] };
+  }
+  const side = f.edited.length ? 'edited' : 'saved', other = side === 'edited' ? 'saved' : 'edited', x = f[side][0];
+  const find = (is) => one.diffs.filter((d) => d.key === f.key && d.t !== f.t && d[other].some(is) && !d[side].some(is)).sort((a, b) => a.t - b.t)[0];
+  const same = (y) => y.sig === x.sig, like = (y) => y.state != null && y.state === x.state, twin = find(same) || (x.state != null ? find(like) : null), of = twin && twin[other].find((y) => same(y) || like(y));
+  return { side, x, twin: twin ? twin.t : null, vals: of ? (side === 'edited' ? cmpVals(one, of, x) : cmpVals(one, x, of)) : [] };
+}
+// the attributes two effects on one entity differ in, one of each version, where its state is the same: [{ attr, saved, edited }], each as
+// it was then (one that a version leaves alone is what it was before)
+export function cmpVals(one, a, b) {
+  if (a.state == null || a.state !== b.state || a.key !== b.key) return [];
+  const at = (v, x, attr) => { const l = cmpLane(one, v, x.key, attr).filter((s) => s.t < x.t || (s.t === x.t && (s.lid == null || s.lid <= x.lid))).pop(); return l ? l.s : null; };
+  return [...new Set([...Object.keys(a.attrs), ...Object.keys(b.attrs)])].sort().map((attr) => ({ attr, saved: at('saved', a, attr), edited: at('edited', b, attr) })).filter((v) => v.saved !== v.edited);
+}
+// (0.39.0b11) what was done with other values in the two versions, the first of each entity's attributes: [{ key, attr, saved, edited, t }].
+// What a check doesn't expect passes whatever it is: this is what to say beside that
+export function cmpValued(one) {
+  const out = [], put = (key, t, l) => l.forEach((v) => { if (!out.some((x) => x.key === key && x.attr === v.attr)) out.push(Object.assign({ key, t }, v)); });
+  one.diffs.forEach((d, i) => {
+    if (d.saved.length && d.edited.length) { put(d.key, d.t, cmpVals(one, d.saved[d.saved.length - 1], d.edited[d.edited.length - 1])); return; }
+    // (done at another time in the other version: held up to the next such thing there)
+    const mine = d.saved.length ? 'saved' : 'edited', other = mine === 'saved' ? 'edited' : 'saved', x = d[mine][d[mine].length - 1], y = one.diffs.slice(i + 1).filter((z) => z.key === d.key).flatMap((z) => z[other]).find((z) => z.state != null && z.state === x.state);
+    if (y) put(d.key, d.t, mine === 'saved' ? cmpVals(one, x, y) : cmpVals(one, y, x));
+  });
+  return out;
+}
+// (0.39.0b11) a time moved, or a trigger changed, and what is done stays the same all the same: the first start of an automation that the
+// two versions don't share → { key, saved, edited: when it is set off (null: not), stopped: whether its conditions stop it there, in
+// each }, or null. Told only where nothing is done differently: else that says it
+export function cmpStart1(one) {
+  if (one.first || !one.saved) return null;
+  const of = (r) => r.log.filter((e) => e.kind === 'trigger' && String(e.key).startsWith('automation.')).map((e) => ({ key: e.key, t: e.t, stopped: r.log.some((y) => y.kind === 'run' && y.cause === e.id && y.outcome === 'stopped' && y.started == null) }));
+  const a = of(one.saved), b = of(one.edited), only = (l, m) => l.filter((x) => !m.some((y) => y.key === x.key && y.t === x.t));
+  const p = only(a, b)[0] || null, q = only(b, a).find((x) => !p || x.key === p.key) || null, x = p || q;
+  return x ? { key: x.key, saved: p && p.t, edited: q && q.t, stopped: [p ? p.stopped : null, q ? q.stopped : null] } : null;
 }
 // where a version of it breaks what it is held to, the first of these outcomes' rows that says when: { x: what is broken, t, to, r }
 export function cmpBreak(one, side, outs) {

@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrOnly, attrStr, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -132,17 +132,10 @@ export const problemsPart = {
     // what the run in the sandbox suggests checking: states that changed, and how each automation and script ended
     _checkSuggest() {
       const g = this._sbx, eng = g.eng, out = [];
-      // what the function changed (whatever you set yourself is a step, not an outcome), as it ended
-      // (0.39.0b3) its state where that changed; where it stayed as it was, the attributes that did (a fan mode, a brightness):
-      // "the thermostat ends heat" passes whatever the automation set its fan to
-      const byFn = new Map();
-      eng.log.filter((e) => e.kind === 'state' && e.by !== 'you' && EXACT_RE.test(e.key || '') && !/^(automation|script)\./.test(e.key)).forEach((e) => { const q = byFn.get(e.key) || { moved: false, attrs: new Set() }; if (attrOnly(e)) Object.keys(e.attrs).forEach((a) => q.attrs.add(a)); else q.moved = true; byFn.set(e.key, q); });
-      byFn.forEach((q, k) => {
-        const v = eng.get(k);
-        if (!v) return;
-        if (q.moved) out.push({ x: { k: 'state', id: k, state: String(v.state) }, on: true });
-        else [...q.attrs].forEach((a) => { const s = attrStr((v.attributes || {})[a]); if (s != null && typeof v.attributes[a] !== 'object') out.push({ x: { k: 'attr', id: k, attr: a, state: s }, on: true }); });
-      });
+      // what the function changed (whatever you set yourself is a step, not an outcome), as it ended: its state where that
+      // changed, and each value it set (outcome.js): "the lamp ends on" passes however bright the automation makes it
+      const left = leftBy(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you'), (k) => eng.get(k));
+      outcomeExpect({ states: left.filter((x) => x.state != null), attrs: left, ran: [], stopped: [] }).forEach((x) => out.push({ x, on: true }));
       const runs = new Map();
       eng.log.filter((e) => e.kind === 'run').forEach((e) => { const r = runs.get(e.key) || []; r.push(e.outcome); runs.set(e.key, r); });
       runs.forEach((r, k) => { if (r.includes('finished')) out.push({ x: { k: 'ran', id: k }, on: true }); else if (r.includes('stopped')) out.push({ x: { k: 'stopped', id: k }, on: true }); });

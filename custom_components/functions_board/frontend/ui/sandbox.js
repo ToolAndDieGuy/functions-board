@@ -100,7 +100,7 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-runbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-firebox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
         },
-        change: (t) => { if (t.name === 'exkeep') { this._sbxExKeepPick(t); return true; } return this._sbxChange(t); },
+        change: (t) => { if (t.name === 'exkeep' || t.name === 'exkx') { this._sbxExKeepPick(t); return true; } return this._sbxChange(t); },
         // (0.39.0b10) Explore, to come back to: what it found is there again (_sbxExBack)
         places: { explore: { mode: 'sandbox', open: () => this._sbxExOpen() } },
         input: (t) => { if (t.classList && t.classList.contains('sbentf')) { this._sbxFind(t.value); return true; } return false; },

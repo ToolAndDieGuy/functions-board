@@ -32,6 +32,36 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     const brk = C.SCENARIOS.find((x) => x.want.rule.outcome === 'newly broken');
     check('compare: ... where it came up in one version and was broken there, it is that outcome as before', !!brk && (await compare(brk)).rows[1].outcome === 'broken');
   }
+  // ---- (0.39.0b11, U02) what was done is a state and the values that came with it: a check that expects only the state passes both, and the values are told
+  {
+    const LAMP = 'light.den', MO = 'binary_sensor.mo', TH = 'climate.zone', M = 'automation.m', T1 = C.startedAt;
+    const mk = (actions, more) => [{ id: M, cfg: Object.assign({ alias: 'M', triggers: [{ trigger: 'state', entity_id: MO, to: 'on' }], actions }, more) }], on = (data, id = LAMP) => ({ action: 'light.turn_on', target: { entity_id: id }, data });
+    const put = async (a, b, { lamp = 'off', steps, more = {} } = {}) => {
+      const st = Object.assign({ [LAMP]: S(lamp, { brightness: 30, supported_color_modes: ['brightness'] }), [MO]: S('off'), [M]: S('on'), [TH]: S('off', { temperature: 18, fan_mode: 'auto', hvac_modes: ['off', 'heat'] }) }, more), o = opts(st);
+      const c = L.cleanCheck({ id: 'c', name: 'c', at: T1, items: [M], start: st, answers: [], steps: steps || [{ op: 'set', id: MO, state: 'on' }, { op: 'advance', ms: 3000 }], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+      return L.cmpPut(c, await L.cmpRun(c, o, { items: a }), await L.cmpRun(c, o, { items: b }));
+    };
+    const vals = (r) => L.cmpValued(r).map((v) => `${v.key} ${v.attr} ${v.saved}>${v.edited}`).join(', ');
+    const off = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 220 })])), was = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 220 })]), { lamp: 'on' });
+    check('values: a light turned on at another brightness passes "ends on", and the brightness is told, whether it was off or on before', [off, was].every((r) => r.outcome === 'same' && r.diffs.length === 1 && vals(r) === `${LAMP} brightness 40>220` && L.cmpMoved(r).side === 'vals'), [vals(off), vals(was), off.outcome]);
+    const none = await put(mk([on({ brightness: 40 })]), mk([on({})]));
+    check('values: ... one version that sets none leaves what it was', vals(none) === `${LAMP} brightness 40>30`, vals(none));
+    const same = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 40 })], { alias: 'Another name' }));
+    check('values: ... another name for it is no difference', same.diffs.length === 0 && same.first === null, same.diffs);
+    const heat = (t, m = 'heat') => [{ action: 'climate.set_temperature', target: { entity_id: TH }, data: { temperature: t, hvac_mode: m } }], hot = await put(mk(heat(20)), mk(heat(23)));
+    check('values: a thermostat set to another temperature with the same mode', vals(hot) === `${TH} temperature 20>23`, vals(hot));
+    const later = await put(mk([{ delay: 5 }, on({ brightness: 40 })]), mk([on({ brightness: 220 })]), { steps: [{ op: 'set', id: MO, state: 'on' }, { op: 'advance', ms: 9000 }] }), mv = L.cmpMoved(later);
+    check('values: done earlier and with another value: both are told', mv.side === 'edited' && mv.twin === T1 + 5000 && JSON.stringify(mv.vals) === '[{"attr":"brightness","saved":"40","edited":"220"}]' && vals(later) === `${LAMP} brightness 40>220`, [mv.side, mv.twin, mv.vals, vals(later)]);
+    const offs = await put(mk([on({ brightness: 40 }), { delay: 1 }, { action: 'light.turn_off', target: { entity_id: LAMP } }]), mk([on({ brightness: 40 }), { delay: 1 }, { action: 'light.turn_off', target: { entity_id: LAMP } }]));
+    check('values: a brightness that goes as the light goes off is no more than that', offs.diffs.length === 0 && offs.saved.effects.map((x) => x.sig).join() === 'on {"brightness":40},off', offs.saved.effects.map((x) => x.sig));
+    check('values: what an effect is: not its name or picture, nor a time that only says when', JSON.stringify(L.effectOf({ kind: 'state', key: LAMP, from: 'on', to: 'on', attrs: { friendly_name: 'x', icon: 'y' } })) === 'null' && JSON.stringify(L.effectOf({ kind: 'state', key: 'timer.t', from: 'idle', to: 'active', attrs: { duration: '0:05:00', finishes_at: 'x' } }).attrs) === '{"duration":"0:05:00"}' && JSON.stringify(L.effectOf({ kind: 'state', key: LAMP, from: 'on', to: 'on', attrs: { effect: null } }).attrs) === '{"effect":null}');
+    // a start that moved and comes to the same: stopped by its conditions, or doing what is so already
+    const at = (h, conds) => [{ id: M, cfg: { alias: 'M', triggers: [{ trigger: 'time', at: h }], conditions: conds || [], actions: [on({})] } }], day = [{ op: 'advance', ms: 864e5 }], no = [{ condition: 'state', entity_id: MO, state: 'on' }], hm2 = (x) => (x == null ? null : hm(x));
+    const st = async (a, b, o) => { const x = L.cmpStart1(await put(a, b, Object.assign({ steps: day, lamp: 'on' }, o))); return x && [x.key, hm2(x.saved), hm2(x.edited), x.stopped]; };
+    const s1 = await st(at('05:30', no), at('05:00', no)), s2 = await st(at('05:30'), at('05:00')), s3 = await st(at('05:30', no), at(['05:30', '06:00'], no)), s4 = await st(at('05:30'), at('05:30')), s5 = await st(at('05:30'), at('05:00'), { lamp: 'off' });
+    check('starts: a time moved whose conditions stop it either way, or that finds the light on already: it is set off at another time, and that is told', JSON.stringify([s1, s2, s3]) === JSON.stringify([[M, '05:30', '05:00', [true, true]], [M, '05:30', '05:00', [false, false]], [M, null, '06:00', [null, true]]]), [s1, s2, s3]);
+    check('starts: ... nothing moved is nothing to tell, and where something is done differently that says it', s4 === null && s5 === null, [s4, s5]);
+  }
   // ---- every case of the judge's, against Home Assistant's own record of it
   for (const s of C.SCENARIOS) {
     const r = await compare(s), [end, ap] = r.rows, w = s.want;

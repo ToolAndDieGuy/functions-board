@@ -7,6 +7,7 @@
 // as that, with how many scenarios were tried: it is a search, not a proof.
 import { ENTITY_RE, EXACT_RE, canon } from '../constants.js';
 import { sbxCoverage, sbxTries, setKey } from './explore.js';
+import { leftBy } from './outcome.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
 const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500;
@@ -16,18 +17,14 @@ const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500;
 export function reachLook(eng) {
   const byId = new Map(eng.log.map((x) => [x.id, x]));
   const setter = (x) => { let c = byId.get(x.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
-  const started = new Set(), ran = new Set(), halted = new Set(), unknown = [], states = new Map(), attrs = new Map(), log = [];
+  const started = new Set(), ran = new Set(), halted = new Set(), unknown = [], own = [], log = [];
   let last = eng.t0 == null ? eng.now : eng.t0, asked = 0;
   eng.log.forEach((e) => {
     if (e.kind === 'state') {
       const by = e.by === 'you' ? null : setter(e);
-      // (0.39.0b3) set by the function: its state, when that changed; else the attributes that did (a fan mode, a brightness).
-      // A state left as it was is nothing the function left changed, and nothing to hold it to
-      if (by) {
-        last = e.t;
-        if (e.from == null || String(e.from) !== String(e.to)) states.set(e.key, by);
-        else if (e.attrs) attrs.set(e.key, Object.assign(attrs.get(e.key) || {}, e.attrs));
-      }
+      // (what the function set: its state, and the attributes that changed with it (outcome.js). A state left as it was is nothing
+      // the function left changed, and nothing to hold it to)
+      if (by) { last = e.t; own.push(e); }
       log.push(Object.assign({ id: e.id, t: e.t, key: e.key, from: e.from == null ? null : String(e.from), to: String(e.to), you: e.by === 'you', set: !!by }, e.attrs ? { attrs: e.attrs } : {}));
     } else if (e.by === 'you') return;
     else if (e.kind === 'trigger') { started.add(e.key); last = e.t; }
@@ -38,10 +35,11 @@ export function reachLook(eng) {
       if (e.unknown) unknown.push({ svc: e.svc, by: e.key });
     } else if (e.kind === 'ask') asked++;
   });
+  const left = leftBy(own, (id) => eng.get(id)).sort((a, b) => (a.id < b.id ? -1 : 1));
   const out = {
-    states: [...states.keys()].filter((k) => EXACT_RE.test(k) && !/^(automation|script)\./.test(k)).sort().map((k) => ({ id: k, state: String((eng.get(k) || {}).state) })),
-    // what it set of things whose state it left as it was: [{ id, attrs: { name: value } }]
-    attrs: [...attrs.keys()].filter((k) => EXACT_RE.test(k) && !states.has(k)).sort().map((k) => ({ id: k, attrs: attrs.get(k) })),
+    states: left.filter((x) => x.state != null).map((x) => ({ id: x.id, state: x.state })),
+    // the values it set, of what it turned on and of what it left on alike: [{ id, attrs: { name: value } }]
+    attrs: left.filter((x) => Object.keys(x.attrs).length).map((x) => ({ id: x.id, attrs: x.attrs })),
     ran: [...ran].sort(), stopped: [...halted].filter((k) => !ran.has(k)).sort(),
   };
   return { started, ran, out, unknown, asked, loop: !!eng.halted, last, log, sc: null };

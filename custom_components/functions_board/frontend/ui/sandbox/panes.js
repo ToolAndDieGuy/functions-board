@@ -1,11 +1,12 @@
 // part: sandbox (ui/sandbox.js, which joins its files): the sandbox's tabs: the timeline, the states, Explore, coverage.
-import { attrOnly, attrsText, btn, condText, esc, fmtDur, fmtDurLong, P, runCheck, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
+import { attrOnly, attrsText, btn, condText, effectOf, esc, fmtDur, fmtDurLong, P, runCheck, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
 
 export const sandboxPartPanes = {
     // (0.39.0b3) attributes of an entity as Home Assistant words them ("Fan mode → On"), and a recorded change in words after
     // the thing's name: " → On", or, when its state stayed as it was and attributes changed, ": Fan mode → On"
     _fmtAttrs(k, attrs, sep) { return attrsText(this._hass, this._hass.states[k], attrs, sep); },
-    _fmtChange(e) { return attrOnly(e) ? `: ${this._fmtAttrs(e.key, e.attrs)}` : ` → ${this._fmtState(e.key, e.to)}`; },
+    // (0.39.0b11) a state it goes to with the values that came with it: "→ On, Brightness 40"
+    _fmtChange(e) { const f = effectOf(e), a = f && Object.keys(f.attrs).length ? this._fmtAttrs(e.key, f.attrs) : ''; return attrOnly(e) ? `: ${a || this._fmtAttrs(e.key, e.attrs)}` : ` → ${this._fmtState(e.key, e.to)}${a ? ', ' + a : ''}`; },
     _sbxText(e) {
       const nm = (k) => (k ? this._boxName(k) : ''), g = this._sbx, by = (x) => g && g.eng.log.find((y) => y.id === x);
       switch (e.kind) {

@@ -594,6 +594,9 @@ button.rst{cursor:pointer}
 .evid ha-icon{--mdc-icon-size:16px;flex:none;margin-top:2px}
 .evid.t-amber{color:var(--fb-amber-ink)}
 .dlg.exkdlg .fbrow{align-items:flex-start}
+.exkx{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1) var(--fb-s3);padding:0 0 var(--fb-s2) calc(var(--fb-s5) + var(--fb-s3));font-size:var(--fb-t-md)}
+.exkx .sbxk{flex-basis:100%;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.exkx .chk{margin:0}
 .racts{position:relative;display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s1)}
 .racts .rap{display:inline-flex;gap:var(--fb-s1);margin-inline-start:auto}
 .fbfold>summary{cursor:pointer;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--secondary-text-color);padding:var(--fb-s1) 0}
@@ -1706,6 +1709,7 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .cmpv.v-same,.cmpv.v-fixed{background:color-mix(in srgb,var(--fb-green) 12%,transparent)}.cmpv.v-same>ha-icon,.cmpv.v-fixed>ha-icon{color:var(--fb-green)}
 .cmpv p{margin:0}
 .cmpv .cmpvs{margin-top:var(--fb-s1);font-size:var(--fb-t-md)}
+.cmp .cmplk{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--fb-primary-ink);text-decoration:underline;cursor:pointer;white-space:nowrap}
 .cmpv .cmpvin{margin-top:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
 .cmpt,.cmpabout b{white-space:nowrap}.cmpt{font-variant-numeric:tabular-nums}
 .cmp .cmpnr{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1) var(--fb-s3)}.cmp .cmpnr p{flex:1 1 16em;margin:0;font-size:var(--fb-t-sm)}

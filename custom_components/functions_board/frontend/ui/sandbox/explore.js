@@ -172,7 +172,7 @@ export const sandboxPartExplore = {
     // (0.39.0b10) several kept at once: first what each is called, what it runs and what it will hold to, each with a tick
     _sbxExKeepDlg() {
       const g = this._sbx, x = g.ex;
-      g.exKeep = x.res.scenarios.filter((s) => !this._sbxExKept(s.key)).map((s) => { let why = ''; const c = this._sbxExCheck(s, (w) => { why = w; }); return { s, c, why, on: !!c }; });
+      g.exKeep = x.res.scenarios.filter((s) => !this._sbxExKept(s.key)).map((s) => { let why = ''; const c = this._sbxExCheck(s, (w) => { why = w; }); return { s, c, why, on: !!c, skip: new Set() }; });
       this._$.modal.innerHTML = '';
       this._sbxExKeepDraw();
       const b = this._$.modal.querySelector('input[name="exkeep"]'); if (b) b.focus();
@@ -181,20 +181,29 @@ export const sandboxPartExplore = {
       const g = this._sbx, list = g && g.exKeep, m = this._$.modal;
       if (!list) return;
       const n = list.filter((y) => y.on).length, names = (ids) => ids.map((k) => `<span title="${esc(k)}">${esc(this._boxName(k))}</span>`).join(' \u00b7 '), line = (k, v) => `<span class="sbxol"><span class="sbxk">${esc(k)}</span> ${v}</span>`;
-      // (what it is held to: which pieces must run to the end, and what must be so then)
-      const holds = (xs) => { const ran = xs.filter((e) => e.k === 'ran'), ends = xs.filter((e) => e.k === 'state' || e.k === 'attr'), rest = xs.filter((e) => !ran.includes(e) && !ends.includes(e));
-        return (ran.length ? line(T('sbx_ex_keep_run'), names(ran.map((e) => e.id))) : '') + (ends.length ? line(T('sbx_ex_keep_ends'), ends.map((e) => this._expText(e)).join(' \u00b7 ')) : '') + (rest.length ? line(T('sbx_ex_keep_holds'), rest.map((e) => this._expText(e)).join('; ')) : ''); };
+      // (what it is held to: which pieces must run to the end, and what must be so then. (0.39.0b11) Each of the latter with a tick of its
+      // own: a value that only happened to be so needn't be held to)
+      const isEnd = (e) => e.k === 'state' || e.k === 'attr';
+      const ticks = (y, i) => { const xs = y.c && y.on ? y.c.expect.map((e, j) => [e, j]).filter(([e]) => isEnd(e)) : []; return xs.length ? `<div class="exkx" role="group" aria-label="${T('sbx_ex_keep_ends')}"><span class="sbxk">${T('sbx_ex_keep_ends')}</span>${xs.map(([e, j]) => `<label class="chk"><input type="checkbox" name="exkx" value="${i}:${j}"${y.skip.has(j) ? '' : ' checked'}><span>${this._expText(e)}</span></label>`).join('')}</div>` : ''; };
+      const holds = (xs) => { const ran = xs.filter((e) => e.k === 'ran'), rest = xs.filter((e) => !ran.includes(e) && !isEnd(e));
+        return (ran.length ? line(T('sbx_ex_keep_run'), names(ran.map((e) => e.id))) : '') + (rest.length ? line(T('sbx_ex_keep_holds'), rest.map((e) => this._expText(e)).join('; ')) : ''); };
       const rows = list.map((y, i) => row({ key: 'k-' + y.s.key, label: !!y.c, lead: y.c ? `<input type="checkbox" name="exkeep" value="${i}"${y.on ? ' checked' : ''}>` : '<ha-icon icon="mdi:cancel"></ha-icon>',
         title: y.c ? esc(y.c.name) : this._sbxExStepsHtml(y.s.steps),
-        sub: !y.c ? esc(y.why || T('chk_cant')) : holds(y.c.expect) })).join('');
+        sub: !y.c ? esc(y.why || T('chk_cant')) : holds(y.c.expect) }) + ticks(y, i)).join('');
       m.hidden = false;
       this._put(m, dialog({ help: 'sandbox#timeline-states-explore-and-coverage', cls: 'exkdlg', icon: 'mdi:clipboard-check-multiple-outline', title: T('sbx_ex_keep_h', { fnName: esc(this._fnName(g.label)) }), lead: T('sbx_ex_keep_lead'), wide: true,
         body: rows + '<div class="dval" role="status"></div>', foot: dialogFoot({ cancel: 'cancel', primary: { act: 'sbx-ex-keep-go', text: P('sbx_ex_keep_go', n), disabled: !n }, reason: n ? '' : T('sbx_ex_keep_none') }) }));
     },
-    _sbxExKeepPick(t) { const g = this._sbx, y = g && g.exKeep && g.exKeep[+t.value]; if (!y) return; y.on = t.checked; this._sbxExKeepDraw(); },
+    _sbxExKeepPick(t) {
+      const g = this._sbx, [i, j] = String(t.value).split(':').map(Number), y = g && g.exKeep && g.exKeep[i];
+      if (!y) return;
+      if (t.name === 'exkx') { if (t.checked) y.skip.delete(j); else y.skip.add(j); return; }
+      y.on = t.checked; this._sbxExKeepDraw();
+    },
     async _sbxExKeepGo() {
-      const g = this._sbx, list = g && g.exKeep ? g.exKeep.filter((y) => y.on) : [];
+      const g = this._sbx, list = (g && g.exKeep ? g.exKeep.filter((y) => y.on) : []).map((y) => Object.assign({}, y, { c: Object.assign({}, y.c, { expect: y.c.expect.filter((e, k) => !y.skip.has(k)) }) }));
       if (!list.length) return;
+      if (list.some((y) => !y.c.expect.length)) { this._$.modal.querySelector('.dval').textContent = T('chk_pick_one'); return; }
       const r = await this._dlgSaves(() => this._sbxExKeepSave(g, list));
       if (r.ok) { g.exKeep = null; this._closeModal(); }
     },
@@ -227,15 +236,17 @@ export const sandboxPartExplore = {
     },
     _sbxExOutText(out) {
       const nm = (k) => esc(this._boxName(k)), ran = out.ran.filter((k) => /^(automation|script)\./.test(k));
-      const left = out.states.map((s) => `${nm(s.id)} ${esc(String(this._fmtState(s.id, s.state)).toLowerCase()) || T('sbx_ex_empty')}`).join(', ');
-      // (what it set of something whose state stayed as it was: a thermostat's fan mode, a light's brightness)
-      const sets = (out.attrs || []).map((a) => `${nm(a.id)} ${esc(this._fmtAttrs(a.id, a.attrs, ' ').toLowerCase())}`).join(', ');
+      // (0.39.0b11) a state with the values set with it; and what was set of something whose state stayed (a thermostat's fan mode)
+      const A = new Map((out.attrs || []).map((a) => [a.id, esc(this._fmtAttrs(a.id, a.attrs, ' ').toLowerCase())])), on = new Set(out.states.map((s) => s.id));
+      const left = out.states.map((s) => `${nm(s.id)} ${esc(String(this._fmtState(s.id, s.state)).toLowerCase()) || T('sbx_ex_empty')}${A.has(s.id) ? ` (${A.get(s.id)})` : ''}`).join(', ');
+      const sets = [...A].filter(([id]) => !on.has(id)).map(([id, w]) => `${nm(id)} ${w}`).join(', ');
       return [ran.length ? T('sbx_ex_runs', { names: ran.map(nm).join(', ') }) : '', left ? T('sbx_ex_leaves', { what: left }) : '', sets ? T('sbx_ex_sets', { what: sets }) : ''].filter(Boolean).join(' ');
     },
     // what came of a scenario, in labelled lines. only: the pieces that no other scenario listed runs
     _sbxExOutHtml(out, only = []) {
       const nm = (k) => `<span title="${esc(k)}">${esc(this._boxName(k))}</span>`, ran = out.ran.filter((k) => /^(automation|script)\./.test(k)), line = (k, v) => `<span class="sbxol"><span class="sbxk">${esc(k)}</span> ${v}</span>`;
-      const left = out.states.map((s) => `${nm(s.id)} → ${esc(String(this._fmtState(s.id, s.state)) || T('sbx_ex_empty'))}`), sets = (out.attrs || []).map((a) => `${nm(a.id)}: ${esc(this._fmtAttrs(a.id, a.attrs))}`);
+      const A = new Map((out.attrs || []).map((a) => [a.id, esc(this._fmtAttrs(a.id, a.attrs))])), on = new Set(out.states.map((s) => s.id));
+      const left = out.states.map((s) => `${nm(s.id)} → ${esc(String(this._fmtState(s.id, s.state)) || T('sbx_ex_empty'))}${A.has(s.id) ? ', ' + A.get(s.id) : ''}`), sets = [...A].filter(([id]) => !on.has(id)).map(([id, w]) => `${nm(id)}: ${w}`);
       return [ran.length ? line(T('sbx_ex_o_runs'), ran.map(nm).join(' · ')) : line(T('sbx_ex_o_runs_0'), ''), left.length ? line(T('sbx_ex_o_leaves'), left.join(' · ')) : '', sets.length ? line(T('sbx_ex_o_sets'), sets.join(' · ')) : '',
         only.length ? line(T('sbx_ex_o_only'), only.map(nm).join(' · ')) : ''].join('');
     },

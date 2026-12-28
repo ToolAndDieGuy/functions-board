@@ -49,6 +49,7 @@ export * from './sandbox/devices.js';
 export * from './sandbox/templates.js';
 export * from './sandbox/rules.js';
 export * from './sandbox/checks.js';
+export * from './sandbox/outcome.js';
 export * from './sandbox/compare.js';
 export * from './sandbox/seek.js';
 export * from './sandbox/past.js';
