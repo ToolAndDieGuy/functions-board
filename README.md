@@ -66,7 +66,7 @@ before you change or delete it).
 Most of looking after a home isn't writing new automations. It's changing a delay from 5 minutes to 10, nudging a
 threshold, picking another light, switching off one step for a while. [Edit](docs/edit.md) does that on the board.
 
-![Edit on "Garage: left open": its steps as sentences, each value a field in place, a pin at the end of every line, and Review, Try in sandbox and Save at the foot](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/edit.png)
+![Edit on "Furnace filter: count down daily": its steps as sentences, each value a field in place, a pin at the end of every line, and Try in sandbox and Save at the foot](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/edit.png)
 
 - **Every value is a field where it's used:** times, durations, numbers, states, entities, the run mode.
 - **Any step opens in Home Assistant's own editor**, in place: add, move, duplicate or delete steps without leaving.

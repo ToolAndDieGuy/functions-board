@@ -137,7 +137,9 @@ const drawerWidth = (page, w) => el(page, (b, w) => b._sideSet(w), w);
   try {
     await el(page, (b) => b._olSet('list'));
     await fbq(page, '.outline .olrow').first().waitFor({ timeout: 8000 });
+    // (a row picked, as it is when a person points one out, and the list from its top)
     await el(page, (b, k) => b._select(k), TIMER);
+    await el(page, (b) => { [b._$.outline, ...b._$.outline.querySelectorAll('*')].forEach((x) => { if (x.scrollTop) x.scrollTop = 0; }); });
     await page.waitForTimeout(600);
     await shot(page, 'list', await rect(page, '.main'));
     await el(page, (b) => { b._select(null); b._olSet('board'); });
@@ -439,7 +441,8 @@ const drawerWidth = (page, w) => el(page, (b, w) => b._sideSet(w), w);
     await fbq(page, '.drawer .iacts').waitFor({ timeout: 8000 });
     await el(page, (b) => b._inspGo('tune'));
     await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
-    await el(page, (b) => b._fit && b._fit());
+    // (the whole function in the room beside the panel)
+    await el(page, (b) => b._fit({ all: true }));
     await page.waitForTimeout(900);
     await shot(page, 'edit', await rect(page, '.main'));
     await el(page, (b, l) => { b._closeDrawer(); b._select(null); return b._open(l); }, garage);

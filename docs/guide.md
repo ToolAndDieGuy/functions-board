@@ -66,7 +66,7 @@ the timer runs out while it's still open, and a furnace filter countdown.
 
 **Click a box to follow its chain.** Everything it depends on and everything it sets off lights up.
 
-![Clicking "Garage: left open" lights up its chain, with its bar above it](images/focus.png)
+![Clicking "Garage: left open" lights up its chain and opens its panel beside the board](images/focus.png)
 
 **The Arrows menu** chooses how far a selection lights up, which kinds of arrow show, and the live check marks.
 
@@ -168,7 +168,7 @@ part of a function can be a section that folds into one box or opens on its own.
 Save a function as it is, open a version beside what's there now, compare in plain words, try it in the sandbox, make it
 active again.
 
-![A saved version open in a tab beside Now (active), with the Versions drawer](images/versions.png)
+![A saved version open in a tab beside Now, with the Versions panel](images/versions.png)
 
 [Versions](versions.md)
 

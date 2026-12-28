@@ -3,7 +3,7 @@
 Save a function as it is, with a name, before you change it. Open a saved version beside what's there now, read what
 changed in plain sentences, try it in the sandbox, and make it active again. [All the documentation](README.md).
 
-![A saved version, "Reminder only", open in a tab beside Now (active): a banner says it's not active and counts what changed since, and the Versions drawer lists the saved versions, each with Open, Try in sandbox, Restore, edit and delete](images/versions.png)
+![A saved version, "Reminder only", open in a tab beside Now: a banner says it's not active and counts what changed since, and the Versions panel lists the saved versions, the one running now first, each with Make active, Compare, Show on the board and Try in sandbox](images/versions.png)
 
 - [What a version keeps](#what-a-version-keeps)
 - [Saving a version](#saving-a-version)
