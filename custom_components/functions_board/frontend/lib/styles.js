@@ -1875,7 +1875,8 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 /* (the function's name on one line with Board | List: Undo and Redo are there when there is something to undo) */
 .board.compact .urtop button:disabled{display:none}
 .board.compact .bar .title .tt{flex-basis:88px}
-.board.compact .bar:not(:has(.hchips button)):has(.urtop button:not(:disabled)) .title>ha-icon{display:none}
+/* (with Undo there, the icon's room keeps all of it on one line; narrower than this it is on two either way) */
+@container (min-width:416px){.board.compact .bar:not(:has(.hchips button)):has(.urtop button:not(:disabled)) .title>ha-icon{display:none}}
 .board.compact .olhead.shut{display:none}
 .jump .olfb{flex:none;min-width:var(--fb-h-form);padding:0}
 .jump .olfb ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color)}

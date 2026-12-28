@@ -9,6 +9,7 @@
         near: how far outside one still counts as on it (px), for the gaps of a grid,
         pane: what scrolls when the pointer is held near its top or bottom, frame(fn): run fn at the next frame }
 
+   What is held and where it would land stay marked when the list is drawn again under the pointer.
    A press that never moved is a click, and is left to be one; the click a browser sends after a drag is swallowed. */
 const EDGE = 56, STEP = 12, MOVED = 4;
 
@@ -48,9 +49,17 @@ export function dragPlace(e, grip, o) {
     hit = d && { over: all[d.i], after: d.after };
     if (hit) hit.over.classList.add(hit.after ? 'tdropa' : 'tdropb');
   };
+  // (0.39.0b10) the list drawn again meanwhile (a late answer, a state) has the classes of its new HTML: the marks are put back. They were
+  // gone until the pointer moved again
+  const paint = () => {
+    const has = (x, c) => { if (!x.classList.contains(c)) x.classList.add(c); };
+    has(o.host, 'tdrag');
+    if (hit) has(hit.over, hit.after ? 'tdropa' : 'tdropb');
+  };
   // held near the pane's top or bottom, it scrolls, and what is under the pointer changes with it
   const scroll = () => {
     if (!live || !o.pane) return;
+    if (moved) paint();
     const r = o.pane.getBoundingClientRect(), by = at.y < r.top + EDGE ? -STEP : at.y > r.bottom - EDGE ? STEP : 0;
     if (moved && by) { const was = o.pane.scrollTop; o.pane.scrollTop += by; if (o.pane.scrollTop !== was) look(); }
     o.frame(scroll);

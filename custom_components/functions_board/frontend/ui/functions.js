@@ -474,6 +474,24 @@ export const functionsPart = {
       this._data.ui.current = this._data.functions[0] || null;
       this._model = null; this._clearWorld();
     },
+    // (0.39.0b10) the function on screen isn't one any more, and not by anything done here: merged, deleted or taken off the list on another
+    // board, or in Home Assistant. It is said, and the board goes where its pieces are now, else Home. (It went to the first of the list
+    // without a word: somebody on a phone was in the garage because the desk had merged two others)
+    async _fnLeft() {
+      const was = this._data.ui.current, fns = this._data.functions, m = this._model && this._model.label === was ? this._model : null;
+      if (was && fns.includes(was)) return;
+      if (!was || !m) { if (fns.length) await this._open(fns[0]); return; }
+      // (where most of them are: one that another function has too isn't where the rest went)
+      const at = new Map(), had = [...m.nodes.values()].filter((n) => n.kind === 'member'), name = m.name || was;
+      had.forEach((n) => this._homeOf(n.key, was).forEach((l) => at.set(l, (at.get(l) || 0) + 1)));
+      const into = [...at].filter(([, n]) => n * 2 > had.length).sort((a, b) => b[1] - a[1]).map(([l]) => l)[0];
+      this._closeDrawer();
+      this._fnGone(was);
+      if (into) await this._open(into, false, { replace: true });
+      else if (this._mode() === 'panel') { this._renderHeader(); this._showPage({ page: 'home', parts: [] }, { replace: true }); }
+      else await this._open(fns[0]);
+      this._toast(into ? T('fn_left_into', { name, into: this._fnName(into) }) : T('fn_left', { name }));
+    },
     // label several items, carrying on past ones that can't take a label; one undo step for all of them
     // (0.39.0b5) moved: [{ id, from }] the ones that left another function for this one
     async _labelMany(ids, label, withCat, opt = {}) {

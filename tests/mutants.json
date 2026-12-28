@@ -24302,8 +24302,8 @@
  {
   "name": "versions: how far what runs now is from its version isn't said (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "return n ? P('ver_now_dn', n, { name: this._verName(v) }) : ''; },",
-  "replace": "return ''; },",
+  "find": "return !d ? '' : d.n ? P('ver_now_dn', d.n, { name }) : but",
+  "replace": "return !d ? '' : but",
   "suite": "board-versions",
   "only": "what runs now is said by how many",
   "expect": "0.39.0b10 a piece changed since: what is running now"
@@ -25066,5 +25066,68 @@
   "suite": "board-versions",
   "only": "One step, the same words",
   "expect": "0.39.0b10 ... in a comparison too"
+ },
+ {
+  "name": "versions: a version with another layout is said to be the same as now (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "but ? T('ver_dn_but', { what: but }) : T('ver_dn_same');",
+  "replace": "T('ver_dn_same');",
+  "suite": "board-versions",
+  "only": "what runs now is said by how many pieces",
+  "expect": "0.39.0b10 only the layout another"
+ },
+ {
+  "name": "drag: a list drawn again under the pointer loses its marks (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/drag.js",
+  "find": "    if (moved) paint();\n",
+  "replace": "",
+  "suite": "board-home",
+  "only": "an order of their own arranged by hand",
+  "expect": "0.39.0b10 drawn again while it is held"
+ },
+ {
+  "name": "functions: a board whose function was merged away goes to the first of the list (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "      if (into) await this._open(into, false, { replace: true });",
+  "replace": "      if (into) await this._open(fns[0], false, { replace: true });",
+  "suite": "core-merge",
+  "only": "Another board with the function open",
+  "expect": "merged: it is in the one that has its pieces now"
+ },
+ {
+  "name": "functions: a board whose function was merged away says nothing (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "      this._toast(into ? T('fn_left_into', { name, into: this._fnName(into) }) : T('fn_left', { name }));\n",
+  "replace": "",
+  "suite": "core-merge",
+  "only": "Another board with the function open",
+  "expect": "merged: it is in the one that has its pieces now"
+ },
+ {
+  "name": "functions: one piece another function has too is taken for where the rest went (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "filter(([, n]) => n * 2 > had.length)",
+  "replace": "filter(([, n]) => n > 0)",
+  "suite": "core-merge",
+  "only": "Another board with the function open",
+  "expect": "off the list: on Home"
+ },
+ {
+  "name": "functions: a board stays on a function taken off the list elsewhere (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
+  "find": "this._clock.after('fn-left', 2500,",
+  "replace": "this._clock.after('fn-left', 9e9,",
+  "suite": "core-merge",
+  "only": "Another board with the function open",
+  "expect": "off the list: on Home"
+ },
+ {
+  "name": "header: a phone's icon goes whenever there is something to undo (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "@container (min-width:416px){.board.compact .bar:not(:has(.hchips button))",
+  "replace": "@container (min-width:16px){.board.compact .bar:not(:has(.hchips button))",
+  "suite": "board-shell",
+  "only": "0.37.0 On a phone",
+  "expect": "0.39.0b10 ... and with something to undo its icon"
  }
 ]

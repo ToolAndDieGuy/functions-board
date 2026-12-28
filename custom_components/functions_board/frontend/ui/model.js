@@ -166,7 +166,7 @@ export const modelPart = {
       const sp = V ? { shown: found, hidden: [] } : this._splitProbs(label, found, (k) => !k.startsWith('q|') && !k.startsWith('c_'));
       markProblems(nodes, list, sp.shown);
       if (!V) this._noteProblems(label, sp.shown);
-      return { label, nodes, edges: list, problems: sp.shown, dismissed: sp.hidden, ignored: sp.ignored || [] };
+      return { label, name: this._fnName(label), nodes, edges: list, problems: sp.shown, dismissed: sp.hidden, ignored: sp.ignored || [] };
     },
 
     // its automations commanding the same entity opposite ways from the same cause (0.25.0, lib/health.js): worth a look

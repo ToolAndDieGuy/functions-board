@@ -51,7 +51,8 @@ test('0.39.0 Home leads to the check that failed: open and in sight on a phone, 
   await mode(page, 'debug');
   const hs = await el(page, (b, l) => ({ mode: b._dw.state && b._dw.state.mode, fn: b._data.ui.current === l }), lid), hb = await back(page);
   check('0.39.0b10 ... and it opens the function on it, with the way back to Home', hs.mode === 'debug' && hs.fn && hb === 'Back to Home', { hs, hb });
-  // (with the way back in it too, the panel's name was cut to four letters)
+  // (with the way back in it too, the panel's name was cut to four letters; looked at once it has begun to follow)
+  await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.rec'); return (r && r.classList.contains('on')) || null; }), 8000).catch(() => null);
   const nm = await el(page, (b) => { const t = b._$.drawer.querySelector('.dtitle'), r = b._$.drawer.querySelector('.rec'); return { cut: t.scrollWidth - t.clientWidth, on: r.classList.contains('on'), said: r.textContent.trim(), room: r.offsetWidth, pause: b._$.drawer.querySelectorAll('.dpause button').length }; });
   check('0.39.0b10 ... with its name whole beside the way back; that it follows live is still read out', nm.cut <= 1 && nm.on && nm.said === 'Following live' && nm.room <= 1 && nm.pause === 1, nm);
   await el(page, (b) => b._closeDrawer());

@@ -26,6 +26,12 @@ export function mixParts(BoardClass, parts) {
 // map of every use, read from the code, is lib/registry.js.
 export function traceParts(BoardClass, sink, board) {
   const proto = BoardClass.prototype, stack = [], undo = [];
+  // (0.39.0b10) a function that a method hands back is still its part's, whoever calls it, and so are the ones on it (core's _says())
+  const lent = (r, part) => {
+    if (typeof r !== 'function') return r;
+    const as = (f) => function (...args) { stack.push(part); try { return f.apply(this, args); } finally { stack.pop(); } };
+    return Object.assign(as(r), Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'function' ? as(v) : v])));
+  };
   for (const [name, part] of BoardClass.partOf || []) {
     const d = Object.getOwnPropertyDescriptor(proto, name);
     if (!d || typeof d.value !== 'function') continue;
@@ -34,7 +40,7 @@ export function traceParts(BoardClass, sink, board) {
       const from = stack[stack.length - 1];
       if (from && from !== part) sink(from, part, name);
       stack.push(part);
-      try { return fn.apply(this, args); } finally { stack.pop(); }
+      try { return lent(fn.apply(this, args), part); } finally { stack.pop(); }
     };
     Object.defineProperty(proto, name, Object.assign({}, d, { value: traced }));
     undo.push(() => Object.defineProperty(proto, name, d));

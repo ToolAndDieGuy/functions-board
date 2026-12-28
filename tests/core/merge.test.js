@@ -71,6 +71,19 @@ test('A check another board saves after a merge outlives its Undo and its Redo',
   check('Redo anyway merges what is there now: every check, once', ids(await home.checks('Garage')) === 'c1,c2,late,porch-new' && (await home.functions()).join() === 'Garage', [ids(await home.checks('Garage')), await home.functions()]);
 });
 
+// (0.39.0b10: it went to the first function of the list without a word)
+test('Another board with the function open that goes: merged, it is where the pieces went; off the list, on Home; it says why each time', async ({ start }) => {
+  const { board, another } = await start(TWO({ entities: { [LAMP]: { state: 'off', name: 'Porch lamp' }, 'light.attic': { state: 'off', name: 'Attic lamp' } }, functions: { Porch: [AUTO, LAMP, BOTH], Attic: ['light.attic'] } }));
+  const two = (await another()).board;
+  await two.open('Attic');
+  await board.askMerge('Porch', 'Attic'); await board.merge();
+  await two.look(3);
+  check('merged: it is in the one that has its pieces now, not the first of the list', (await two.title()) === 'Porch' && /^Attic isn't a function any more\. What was in it is in Porch\./.test((await two.said()) || ''), [await two.title(), await two.said()]);
+  await board.hide('Porch');
+  await two.look(3);
+  check('off the list: on Home. One piece that another function has too isn\'t where the rest went', (await two.title()) === 'Home' && /^Porch isn't a function any more\.$/.test(((await two.said()) || '').trim()), [await two.title(), await two.said()]);
+});
+
 test('A check that came with the merge and was changed since: Undo asks before it takes that back', async ({ start }) => {
   const { home, board } = await start(TWO());
   await home.saveCheck('Porch', CK('c2', 'Lamp'));

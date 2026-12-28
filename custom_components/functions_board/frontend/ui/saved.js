@@ -190,7 +190,10 @@ export const savedPart = {
         await this._sharedNow();
         this._staleCheck();
         this._renderList();
-        if (this._data.ui.current && this._data.functions.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
+        const cur = this._data.ui.current;
+        if (cur && this._data.functions.includes(cur)) this._open(cur, true);
+        // (its labels may be on their way: what moved them says so after this)
+        else if (cur && !this._page && this._data.functions.length) this._clock.after('fn-left', 2500, () => { if (!this._page) this._ha.quiet(this._fnLeft(), 'the function that was open is gone: the next change asks again', null); });
       } catch (e) { /* keep what we have */ }
     },
 };

@@ -79,7 +79,7 @@ Once you change something (boxes moved included), no version is what is running:
 how it differs. (What you changed is saved in Home Assistant, as always: it is only no longer what a version has.)
 
 - "2 pieces differ from *Winter timings*", the version it came from,
-- "The same as *Winter timings* but for the layout",
+- "The same as *Winter timings* but for the layout" (or the saved checks),
 - or "Not the same as any version".
 
 **Save as a new version** keeps every version there is and adds one. **Save over…** writes over that version, after asking

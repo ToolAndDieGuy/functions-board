@@ -309,6 +309,11 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 
 - A function's list kept an empty band at its top after a function with a saved version's tab open, and the strip over a version could lie
   over the first rows beside a panel. On a phone, the list's find row stayed open, and empty, in the next function.
+- **The function you have open goes, somewhere else.** Merged into another or taken off the list on another device, it left you in the
+  first function of the list without a word. You are now taken to where its pieces went, or to Home, and told why.
+- Under Versions, a version that differs only in the layout was "The same as now". It says "but for the layout", as **Running now** does.
+- What you drag, and the line for where it would land, lost their marks when the list was drawn again under your finger.
+- On a phone narrower than 416 px, a function's icon went from the header as soon as there was something to undo.
 - The strip over a saved version counted what doesn't differ too ("Only in this version: 0"), and its sign stood on a line of its own.
 - Find or do anything listed a dozen entities the board itself makes for every function, as things "in no function yet".
 - On a phone, a menu of the bar at the bottom came down over the bar, and at the right it touched the screen's edge.

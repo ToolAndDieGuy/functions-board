@@ -16,6 +16,8 @@ const CHECK = { id: 'dawn', name: 'Dawn', at: Date.parse('2026-01-12T09:50:00Z')
 // doesn't) and whether Undo and Redo would take what they would have
 async function comparing({ home, page, board }) {
   const d = new Driver({ home, page }), list = [];
+  // (a board takes a snapshot of its own five seconds after it opens: before the first comparison, or it falls in one of them)
+  await home.settled({ looks: 6 });
   await home.conn.ask({ type: 'functions_board/set_checks', label: home.labelOf.Garage, checks: [CHECK] });
   return { list, async compare(to) {
     const before = await home.picture(), steps = JSON.stringify(await board.steps());

@@ -303,12 +303,18 @@ test('0.38.0 Home\'s order: the menu, an order of their own arranged by hand, up
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
     await page.mouse.move(g.x, g.y + 12, { steps: 2 });
     await page.mouse.move(o.x + (far ? o.width - 8 : 8), o.y + (far ? o.height - 5 : 5), { steps: 4 });
-    const mark = await el(page, (b, k) => { const x = [...b._$.page.querySelectorAll('.harr')].find((y) => y.dataset.key === k); return x.classList.contains('tdropb') ? 'before' : x.classList.contains('tdropa') ? 'after' : ''; }, over);
+    const marks = () => el(page, (b, k) => { const x = [...b._$.page.querySelectorAll('.harr')].find((y) => y.dataset.key === k); return (x.classList.contains('tdropb') ? 'before' : x.classList.contains('tdropa') ? 'after' : '') + (b._$.page.querySelector('.harr.tdrag') ? '' : ', nothing held'); }, over);
+    const mark = await until(marks, 1500).catch(() => '');
+    // (drawn again under the pointer, as a late answer has it do)
+    await el(page, (b) => b._pageRefresh()); await page.waitForTimeout(80);
+    again = await marks();
     await page.mouse.up();
     return mark;
   };
+  let again = null;
   const [A, B, C] = byName;
   const mark = await drag(C, A, false);
+  check('0.39.0b10 drawn again while it is held, where it would land and what is held are still marked', again === 'before', again);
   check('0.38.0 dragged by its handle, where it would land is marked, and let go it is there', mark === 'before' && same((await cards()).slice(0, 3), [C, A, B]), [mark, await cards()]);
   // carried off and back to its own handle: it goes nowhere, and that isn't a click on the handle either
   const own = await grip(C).boundingBox(), ox = own.x + own.width / 2, oy = own.y + own.height / 2, arranged = await cards();

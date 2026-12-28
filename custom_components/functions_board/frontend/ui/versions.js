@@ -192,7 +192,7 @@ export const versionsPart = {
       const onNote = onDiffers ? `<div class="vonoff" data-key="onoff"><ha-icon icon="mdi:power"></ha-icon><span>${esc(T('ver_onoff_differs'))}</span>${to.on.length || to.off.length ? btn({ kind: 'text', act: 'ver-onoff-back', data: { id: active.id }, text: T('ver_onoff_back') }) : ''}</div>` : '';
       const asNew = btn({ kind: canSave ? 'primary' : 'secondary', act: 'ver-new', icon: 'mdi:content-copy', text: vs.length ? T('ver_copy_b') : T('ver_save_b') });
       // (0.39.0b10) what runs now and is no version of its own: how many pieces it is from the one it came from (_verDnFill), never "active"
-      const from = !base ? T('ver_now_unsaved') : guess ? T('ver_unsaved_newest', { name: this._verName(base) }) : layoutOnly ? T('ver_unsaved_layout', { name: this._verName(base) }) : this._verNowText(label, base) || T('ver_unsaved_from', { name: this._verName(base) });
+      const from = !base ? T('ver_now_unsaved') : guess ? T('ver_unsaved_newest', { name: this._verName(base) }) : layoutOnly ? T('ver_now_but', { name: this._verName(base), what: T('ver_dn_layout') }) : this._verNowText(label, base) || T('ver_unsaved_from', { name: this._verName(base) });
       const head = active
         ? row(active, true, asNew + saveOver)
         : `<div class="vrow cur top" data-key="v-now"><div class="vh"><b>${T('ver_now')}</b></div><div class="vm"${base && !guess && !layoutOnly ? ` data-from="${esc(base.id)}"` : ''}>${esc(from)}</div><div class="vb">${asNew}${saveOver}</div></div>`;
@@ -231,19 +231,28 @@ export const versionsPart = {
     },
     // (0.37.0rc3) How each version differs from what's there now, said on its row: worked out after the list is drawn,
     // the newest twelve (each needs its snapshot read), and kept while the version and the function are as they were
-    _verDnOf(label, v) { const n = this._verDn && this._verDn.get(label + '|' + v.id + '|' + v.at + '|' + (this._verDnGen || '')); return n == null ? null : n; },
-    _verDnText(label, v) { const n = this._verDnOf(label, v), a = this._verCache && this._verCache.active === v.id; return n == null ? '' : n ? P('ver_dn', n) : a ? '' : T('ver_dn_same'); },
+    // { n: pieces that differ, layout, checks: whether those do }, or null while it isn't known
+    _verDnOf(label, v) { return (this._verDn && this._verDn.get(label + '|' + v.id + '|' + v.at + '|' + (this._verDnGen || ''))) || null; },
+    _verDnBut(d) { return [d.layout && T('ver_dn_layout'), d.checks && T('ver_dn_checks')].filter(Boolean).join(T('cond_and')); },
+    // (0.39.0b10: with every piece the same, it said "The same as now" under a "Running now" that said "but for the layout")
+    _verDnText(label, v) {
+      const d = this._verDnOf(label, v), but = d ? this._verDnBut(d) : '';
+      return !d ? '' : d.n ? P('ver_dn', d.n) : this._verCache && this._verCache.active === v.id ? '' : but ? T('ver_dn_but', { what: but }) : T('ver_dn_same');
+    },
     // ... and of what runs now, from the version it came from
-    _verNowText(label, v) { const n = this._verDnOf(label, v); return n ? P('ver_now_dn', n, { name: this._verName(v) }) : ''; },
+    _verNowText(label, v) {
+      const d = this._verDnOf(label, v), but = d ? this._verDnBut(d) : '', name = this._verName(v);
+      return !d ? '' : d.n ? P('ver_now_dn', d.n, { name }) : but ? T('ver_now_but', { name, what: but }) : '';
+    },
     async _verDnFill(label, vs, now, active, prints) {
       const gen = this._verDnGen = ((prints && prints['2']) || canon(now.members || [])) + '|' + canon(snapOn(now) || {});
       this._verDn = this._verDn || new Map();
       for (const v of vs.slice().reverse().slice(0, 12)) {
         const key = label + '|' + v.id + '|' + v.at + '|' + gen;
         if (!this._verDn.has(key)) {
-          let n = null;
-          try { n = diffSnapshots(await this._verSnapOf(label, v), now, { name: (k) => this._boxName(k) }).items.length; } catch (e) { n = null; }
-          this._verDn.set(key, n);
+          let d = null;
+          try { d = diffSnapshots(await this._verSnapOf(label, v), now, { name: (k) => this._boxName(k) }); } catch (e) { d = null; }
+          this._verDn.set(key, d && { n: d.items.length, layout: d.layoutChanged, checks: d.checksChanged });
         }
         if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current || gen !== this._verDnGen) return;
         const put = (el, text) => { if (el && text && el.textContent !== text) el.textContent = text; }, d = this._$.drawer;

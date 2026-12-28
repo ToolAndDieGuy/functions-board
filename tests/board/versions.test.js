@@ -303,6 +303,13 @@ test('0.39.0 Versions: what runs now is said by how many pieces it differs, neve
   const gap = await el(page, (b) => { const vb = b._$.drawer.querySelectorAll('.vlist .vrow')[1].querySelector('.vb'), r = (x) => x.getBoundingClientRect(), a = r(vb.querySelector('[data-act="ver-restore"]')), l = vb.querySelector('.vlook'), k = [...l.children].map(r); return { apart: Math.round(k[0].top > a.bottom ? 99 : k[0].left - a.right), within: Math.round(k[1].top > k[0].bottom ? 0 : k[1].left - k[0].right) }; });
   check('0.39.0b10 ... and there is more room before that group than in it', gap.apart > gap.within, gap);
   const auto = await el(page, (b) => { const f = b._$.drawer.querySelector('.vset details[data-key="vset"]'); return f ? { shut: !f.open, says: f.querySelector('summary').textContent, in: !!f.querySelector('select[name="vextra-fn"]') } : null; });
+  // (only the layout another: "Running now" said so, and each version "The same as now")
+  edit(LEFT, { mode: 'single' }); await fresh();
+  await el(page, async (b) => { b._closeDrawer(); b._addNote({ x: 10, y: 10 }); b._save(); await b._reload(); });
+  await fake.idle(); await page.waitForTimeout(600);
+  await el(page, (b) => b._openVersions());
+  const lay = await until(async () => { const r = await rows(); return r.length === 3 && r.slice(1).every((x) => /same as now/.test(x.says)) ? r : null; }, 10000).catch(() => null) || await rows();
+  check('0.39.0b10 only the layout another: said of what is running now and of each version, in the same words', lay[0].says === 'The same as "Summer" but for the layout.' && lay.slice(1).every((r) => /The same as now but for the layout$/.test(r.says)), lay);
   check('0.39.0b10 what Home Assistant does with nobody there is under a fold of that name', !!auto && auto.shut && auto.says === 'What Home Assistant does with nobody there' && auto.in, auto);
   check('0.39.0b10 Versions: no errors', page.logs.length === 0, page.logs);
 });

@@ -106,7 +106,7 @@ read, it says so, never that there is nothing to bring.
 One **Undo** puts all of it back: both functions, their pieces, checks and layouts, and the versions with them. What you
 made since stays where it is: a check you added to the merged function is still there after Undo. If something that came with
 the merge was changed since, Undo asks first. Home Assistant restarted in between forgets how to undo a merge, and Undo says
-that.
+that. Another device with one of the functions open is taken to the one that stays, and says so.
 
 ## Importing
 
