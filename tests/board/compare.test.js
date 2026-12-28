@@ -514,11 +514,11 @@ test('0.39.0 Compare: another function it reaches is changed on another board wh
   await other(morning, 'm1', at(LATE, 'on'));
   await until(() => page.evaluate(() => (window.fbHeld ? true : null)), 8000).catch(() => null);
   await other(morning, 'm1', at(EARLY, 'on'));
-  // (both say "on": the second is told by its step)
-  await until(() => el(page, (b, m) => (b._checksOf(m).some((x) => x.id === 'm1' && x.steps[0].ms === 25 * 6e4) || null), morning), 8000);
+  // (both say "on": the second is told by its step; the one before both has that step too, and says "off")
+  await until(() => el(page, (b, m) => (b._checksOf(m).some((x) => x.id === 'm1' && x.steps[0].ms === 25 * 6e4 && x.expect[0].state === 'on') || null), morning), 8000);
   await page.evaluate(() => window.fbGo());
-  const f6 = await settled((f) => f.tag === 'Newly fixed' || f.tag === 'Fixed' || /broken/i.test(f.tag));
-  check('0.39.0b9 changed again while it was being tried: the answer is of the last one', f6.tag !== 'Still passes' && f6.phase === 'done', f6);
+  const f6 = await settled((f) => f.want === 'on' && (f.tag === 'Newly fixed' || f.tag === 'Fixed' || /broken/i.test(f.tag)));
+  check('0.39.0b9 changed again while it was being tried: the answer is of the last one', f6.want === 'on' && f6.tag !== 'Still passes' && f6.phase === 'done', f6);
   // something that has nothing to do with it: nothing is asked again
   const runs = await el(page, (b) => { const was = b._checksWith.bind(b); window.fbRuns = []; b._checksWith = (l, ...a) => { if (b._cmp && b._cmp.far && b._cmp.far.phase === 'run') window.fbRuns.push(l); return was(l, ...a); }; return b._cmp.seq; });
   await other('fb_attic', 'z1', Object.assign(at(EARLY, 'off'), { id: 'z1', name: 'Of another function' }));
