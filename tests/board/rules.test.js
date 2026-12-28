@@ -637,6 +637,8 @@ test('0.39.0 A conflict and a rule on a phone: everything fits', async ({ browse
   check('0.39.0 ... and so does a check\'s editor with its rules', !!two && two.length === 0, two);
   // (0.39.0b10: a field was as wide as the longest name in its list)
   await fake.setState(LAMP, 'off', Object.assign({}, fake.states.get(LAMP).attributes, { friendly_name: 'The lamp by the stairs that somebody gave a very long name in the spring' }));
+  // (a box has its name as the function is read: read again once the board has heard of the new one)
+  await until(() => el(page, (b, k) => (/very long name/.test(b._nameOf(k)) ? true : null), LAMP), 15000).catch(() => null);
   await el(page, (b) => { b._closeModal(); return b._reload(); });
   const named = await until(() => el(page, (b, k) => (/very long name/.test(b._boxName(k)) ? true : null), LAMP), 15000).catch(() => false);
   await el(page, (b) => b._checkEditDlg('hall'));
