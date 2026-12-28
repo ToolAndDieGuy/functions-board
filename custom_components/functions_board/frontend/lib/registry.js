@@ -231,7 +231,7 @@ export const PARTS = {
   },
   health: {
     owns: ['_hh', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'],
-    offers: ['_hhDraw', '_hhFailed', '_hhPrime', '_hhStale', '_hhSumDue', '_hhSummary', '_hhTruePrime',
+    offers: ['_hhDraw', '_hhFailed', '_hhPrime', '_hhReaders', '_hhStale', '_hhSumDue', '_hhSummary', '_hhTruePrime',
       '_hhTrueProbHtml', '_hhTrueTheirs', '_hhWhere'],
   },
   cause: {
@@ -848,11 +848,13 @@ export const USES = {
   tune: {
     compare: ['_cmpChanged', '_cmpDraw', '_cmpEnd', '_cmpLeft', '_cmpOn', '_cmpPreAsk', '_cmpPreHtml'],
     core: ['_boxName', '_closeDrawer', '_closeMenu', '_configChanged', '_ensureSelector', '_fitLitbar', '_fmtState',
-      '_keep', '_layout', '_menu', '_put', '_rec', '_says', '_svcName', '_svcWords', '_toast', '_undoLast', '_ws'],
+      '_keep', '_layout', '_menu', '_nameOf', '_put', '_rec', '_says', '_svcName', '_svcWords', '_toast', '_undoLast',
+      '_ws'],
     drawing: ['_applyWhy'],
     explain: ['_txOpen'],
     functions: ['_deleteItemDialog', '_label'],
     go: ['_goBackBtn'],
+    health: ['_hhReaders'],
     inspector: ['_inspAt', '_inspBarHtml', '_inspFnBarHtml', '_inspWidth'],
     items: ['_editItem', '_itemId', '_openItem', '_readStoredConfig'],
     layout: ['_flt', '_setFlt'],

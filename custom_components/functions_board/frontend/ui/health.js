@@ -121,6 +121,9 @@ export const healthPart = {
       const a = this._store.answer('home');
       return a ? Math.max(0, a.read + (this._store.movedOn('home') ? LOOK_AGAIN_MS : LOOK_KEEP_MS) - Date.now()) : 0;
     },
+    // the automations and scripts that go by a setting, as the last look at the home has it ([] for one only one goes by, and before
+    // there was a look)
+    _hhReaders(eid) { const a = this._store.answer('home'); return (a && a.value && a.value.readers && a.value.readers[eid]) || []; },
     // of these automations, those whose last run failed (none known before the first look)
     _hhFailed(ids) { const a = this._store.answer('home'), bad = new Set(a ? lastFailed(a.value) : []); return ids.filter((id) => bad.has(id)); },
     // ---- every function's saved checks as they stand (0.39.0b9: from what each came to when it was last run, on whichever board, kept
@@ -146,6 +149,8 @@ export const healthPart = {
       // references and template traps were listed
       const runs0 = read.logic.filter((x) => !x.dormant);
       const conflicts = findConflicts(runs0, (x) => this._reached(x));
+      // (0.39.0b11) who goes by each number and time kept in a helper: said beside it where Edit changes one live (_hhReaders)
+      const readers = Object.fromEntries(Object.keys(states).filter((k) => /^input_number\.|^input_datetime\./.test(k)).map((k) => [k, read.uses.of(k, ['logic']).map((u) => u.who)]).filter(([, l]) => l.length > 1));
       const helpers = Object.keys(states).filter((k) => ORPHAN_DOMAINS.has(k.split('.')[0]) && !(states[k].attributes && states[k].attributes.restored));
       // (0.36.4, B08) a helper is called unused only when everything that could use it was read
       const orphans = read.looked.complete ? findOrphans(helpers, read.uses) : [];
@@ -183,7 +188,7 @@ export const healthPart = {
       }
       if (!this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
       if (!live()) return;
-      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), earlyMissed: !!early && !!early.missed, logicIssues, gone, lost, blueprints, bpMissed, gen: this._cfgGen || 0, tpl: null, attr: null, truth: null, looked: read.looked };
+      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), earlyMissed: !!early && !!early.missed, logicIssues, gone, lost, readers, blueprints, bpMissed, gen: this._cfgGen || 0, tpl: null, attr: null, truth: null, looked: read.looked };
       // (what the slow reads found holds until they are read again, as long as no config was saved since)
       if (r.was && r.was.gen === r.res.gen) Object.assign(r.res, { tpl: r.was.tpl, attr: r.was.attr, truth: r.was.truth });
       this._hhMeant(r.res);

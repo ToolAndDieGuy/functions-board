@@ -599,7 +599,7 @@ export const tunePart = joinPart('tune', {
       const data = `data-eid="${esc(set.eid)}" data-k="${esc(t.key)}" data-p="${esc(pathKey(f.path))}"${o.link ? ` data-link="${esc(o.link)}"` : ''}`;
       const ctl = this._tuneLiveCtl(set.eid, word, data, dis);
       const why = t.ro === 'version' ? '' : this._tuneLiveWhy(set.eid);
-      return `<span class="tk tset" data-fp="${esc(t.key + '|' + pathKey(f.path))}">${ctl}${tag(T('set_live'), 'blue')}<span class="tctx">${esc(T('set_reads', { name: a.friendly_name || set.eid }))}${why ? ' · ' + why : ''}</span></span>`;
+      return `<span class="tk tset" data-fp="${esc(t.key + '|' + pathKey(f.path))}">${ctl}${tag(T('set_live'), 'blue')}<span class="tctx">${this._tuneSetSays(set.eid, a.friendly_name || set.eid, t.key)}${why ? ' · ' + why : ''}</span></span>`;
     },
     // a value in the function's Tune: a step's value as its sentence with that one control, any other as a labelled
     // field; with the name its pin was given and where it is, when that isn't the heading above it

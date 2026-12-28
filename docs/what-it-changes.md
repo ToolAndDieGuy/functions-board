@@ -35,6 +35,7 @@ the integration does on its own.
 - **Moving a piece out of YAML** (0.38.0): the integration keeps a copy of an automation or script set up in a YAML file and changes nothing. You take it out of your file and reload. Then **Make it again** saves it into Home Assistant's own storage from the copy, under the same ID. The integration never opens or writes your YAML files.
 
 Every change is shown before it happens, and **Undo** takes it back, except tests and deleting a helper that an integration set up.
+**Undo** puts back what the board changed. What your home did meanwhile stays done: a message an automation sent, a door it opened.
 
 **What only reads, and what the board keeps:**
 

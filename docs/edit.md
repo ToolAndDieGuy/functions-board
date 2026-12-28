@@ -336,8 +336,10 @@ yet), so the automation goes on as it did. A **linked value** becomes one helper
 ### A setting changes live
 
 A setting shows in Edit as its helper's value, marked **Live**, with "Setting: *its name*" beside it. Change it and let
-go (or leave the field), and it's set at once in your home with the helper's own action, as a dashboard would (Full
-manager). Each change is a step for the toolbar's **Undo**. A setting isn't part of **Save**, presets or Review: it has
+go (or leave the field), and it's set at once in your home with the helper's own action, as a dashboard would. Where other
+automations or scripts go by it too, that is said beside it ("also read by Porch light and 2 more"): the change is for all of
+them. Each change is a step for the toolbar's **Undo**, which puts the value back; what an automation did with it meanwhile
+stays done. A setting isn't part of **Save**, presets or Review: it has
 no unsaved state. In a version's tab it's shown, not changed.
 
 ### Make it fixed again

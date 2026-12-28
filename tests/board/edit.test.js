@@ -657,6 +657,9 @@ test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again
   await until(() => ((fake.states.get(eid) || {}).state === '5.0') || null, 6000);
   check('0.32.0 ... Undo sets it back', (fake.states.get(eid) || {}).state === '5.0', null);
   await holds(page, eid, '5.0'); await stepNamed(page, /Make Lights off after a setting/);
+  // (0.39.0b11) who else goes by it is said beside it, before it is changed for both (from the last look at the whole home)
+  const also = await el(page, async (bb) => { await bb._hhLoad({ res: null }, { light: true }); bb._tuneDraw(); const x = bb._$.drawer.querySelector('.tlink .tset'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
+  check('0.39.0b11 ... and which other automation goes by it is said beside it', /Setting: Lights off after, also read by Hall light off/.test(also), also);
   await el(page, (bb) => bb._undo());
   await until(() => (fake.autos[ua].triggers[0].for === '00:05:00' && !fake.states.has(eid)) || null, 8000);
   check('0.32.0 Undo of Make this a setting: both places have their values again, written as they were, and the helper is gone',

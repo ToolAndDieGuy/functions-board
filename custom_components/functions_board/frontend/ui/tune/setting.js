@@ -10,6 +10,11 @@ export const tunePartSetting = {
       return !/^(input_number|input_datetime)\./.test(eid) ? 'other' : !st ? 'gone' : ['unavailable', 'unknown'].includes(st.state) ? 'away' : 'yes';
     },
     _tuneLiveWhy(eid) { const can = this._tuneLiveCan(eid); return can === 'gone' ? T('set_missing') : can === 'away' ? T('set_unavail') : ''; },
+    // (0.39.0b11) which helper it is, and who else goes by it: a change here is a change for all of them, so it is said before one is made
+    _tuneSetSays(eid, name, key) {
+      const l = this._hhReaders(eid).filter((k) => k !== key).map((k) => this._nameOf(k));
+      return esc(T('set_reads', { name }) + (l.length ? ', ' + T('set_also', { list: l.length > 2 ? T('and_more_2', { names: l[0], n: l.length - 1 }) : l.join(', ') }) : ''));
+    },
     // a setting: the helper's value, changed live when let go, said Live; Make it fixed again beside it
     _tuneSetField(t, f, ctx, name, link) {
       const set = f.set, a = (this._hass.states[set.eid] || {}).attributes || {}, word = esc(name);
@@ -19,7 +24,7 @@ export const tunePartSetting = {
       const hname = (a.friendly_name || set.eid);
       const data = `data-eid="${esc(set.eid)}" data-k="${esc(t.key)}" data-p="${esc(pathKey(f.path))}"${link ? ` data-link="${esc(link)}"` : ''}`;
       const ctl = this._tuneLiveCtl(set.eid, word, data, dis);
-      const sub = `${ctx ? esc(ctx) + ' · ' : ''}${esc(T('set_reads', { name: hname }))}`;
+      const sub = `${ctx ? esc(ctx) + ' · ' : ''}${this._tuneSetSays(set.eid, hname, t.key)}`;
       const why = t.ro === 'version' ? '' : this._tuneLiveWhy(set.eid);
       const unset = t.ro ? '' : btn({ kind: 'text', act: 'tune-unset', data: { k: t.key, p: pathKey(f.path), link }, text: T('set_unset'), title: T('set_unset_t') });
       return `<div class="tfld tset" ${fp}><span class="tfl"><span class="fbl">${word} ${tag(T('set_live'), 'blue')}</span><span class="tctx">${sub}</span>${why ? `<span class="tctx">${why}</span>` : ''}</span>`

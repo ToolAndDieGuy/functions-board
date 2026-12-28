@@ -26130,5 +26130,14 @@
   "suite": "board-health",
   "only": "0.34.0 Home health",
   "expect": "0.39.0b11 ... Replace"
+ },
+ {
+  "name": "edit: who else goes by a setting isn't said (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/tune/setting.js",
+  "find": "this._hhReaders(eid).filter((k) => k !== key)",
+  "replace": "this._hhReaders(eid).filter((k) => k === '')",
+  "suite": "board-edit",
+  "only": "0.32.0",
+  "expect": "0.39.0b11 ... and which other automation goes by it is said beside it"
  }
 ]

@@ -111,6 +111,10 @@ What that step changed has been changed since, in Home Assistant's editor, on an
 you choose, and if another change has been made since the message came up, **Undo anyway** does nothing (it was for
 that step only).
 
+The board reads each thing again right before it writes it, and after. It takes no lock, because Home Assistant's own editor
+wouldn't know of one: so if two people save the same automation within the same second, the later save is the one that stays,
+as it is in Home Assistant itself. The other one is in a [snapshot](snapshots.md) if the board made it.
+
 ## "… was changed somewhere else since this opened"
 
 A dialog or the Edit panel read an automation, script or helper when it opened, and builds what it saves on that. If

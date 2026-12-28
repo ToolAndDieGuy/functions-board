@@ -3802,6 +3802,7 @@ export const STR = {
     set_err: 'Could not finish {name}: {e}. What was done can be undone.',
     set_live: 'Live',
     set_reads: 'Setting: {name}',
+    set_also: 'also read by {list}',
     set_missing: 'Its helper isn\'t there: the automation uses the value it falls back to.',
     set_unavail: 'Its helper can\'t be changed right now.',
     set_live_step: 'Set {name} to {v}',
