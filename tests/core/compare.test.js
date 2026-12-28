@@ -4,7 +4,8 @@
 // sequences.test.js.)
 const { test, suite } = require('./fixtures');
 const { same, diff } = require('./home');
-const { HOME, comparing } = require('./comparing');
+const { DAWN, HOME, comparing } = require('./comparing');
+const { Driver } = require('../judge/driver');
 const { check, done } = suite('core-compare');
 
 test('0.39.0 A comparison between a pause, a rename and a delete changes nothing, and each is undone after as if nobody had compared', async ({ start }) => {
@@ -28,5 +29,29 @@ test('0.39.0 A comparison between a pause, a rename and a delete changes nothing
   const wrong = [];
   for (let k = pics.length - 2; k >= 0 && !wrong.length; k--) { await board.undo(); const now = await home.picture(); if (!same(now, pics[k])) wrong.push(k, diff(pics[k], now), await board.said()); }
   check('0.39.0b4 the delete, the rename, the resume and the pause are then undone one by one, each as it was', !wrong.length, wrong);
+});
+
+// what Undo goes by, decided in 0.38.1 (#301) and asked about in a weekly audit since: how things are, not who touched them meanwhile. A
+// configuration that is another now is never written over unasked; one that is as the board left it is taken back, whatever was in between
+test('0.39.0b11 Undo goes by how things are now: a configuration another editor changed since is asked about, one changed and changed back is not', async ({ start }) => {
+  const { home, page, board } = await start(HOME()), d = new Driver({ home, page });
+  await board.open('Garage');
+  const was = await home.stored(DAWN), at = async () => (await home.stored(DAWN)).triggers[0].at, asks = async () => /changed since, somewhere else/.test((await board.said()) || '');
+  const saveAt = async (t) => { await d.openEdit(DAWN); await d.setTime(t); await d.save(); await d.closeEdit(); await home.settled(); };
+  await saveAt('06:20');
+  const mine = await home.stored(DAWN);
+  // another administrator, in Home Assistant's own editor: another time
+  await home.store(DAWN, { ...mine, triggers: [{ trigger: 'time', at: '07:45:00' }] });
+  await board.undo();
+  check('changed since in Home Assistant\'s editor: Undo asks, and what they saved is what runs', (await asks()) && (await at()) === '07:45:00', [await board.said(), await at()]);
+  // they put it back as this board left it, and turn it off and on: it is as the board left it, so Undo is of the board's own change
+  await home.store(DAWN, mine);
+  await home.act('automation', 'turn_off', DAWN); await home.act('automation', 'turn_on', DAWN);
+  await board.undo();
+  check('... changed back, and turned off and on again: as the board left it, so Undo takes the board\'s own change back without asking', !(await asks()) && same((await home.stored(DAWN)).triggers, was.triggers) && home.isOn(DAWN), [await board.said(), await at()]);
+  // the other way round for its Redo
+  await home.store(DAWN, { ...was, description: 'By hand' });
+  await board.redo();
+  check('... and Redo asks the same way', (await asks()) && (await home.stored(DAWN)).description === 'By hand', [await board.said(), await home.stored(DAWN)]);
 });
 test.afterAll(done);

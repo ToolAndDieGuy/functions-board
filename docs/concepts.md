@@ -149,8 +149,8 @@ Three ways back, for different jobs:
 
 - **Undo and Redo** (in the toolbar) take back what the board just did: moving boxes, making or deleting things,
   saving from Edit or the arrow editor, Pause, even saves made in Home Assistant's editor opened from the board. If
-  something changed somewhere else since, Undo says so instead of writing over it. It looks before each step, as every save does:
-  the board doesn't lock Home Assistant's own editor out while it works.
+  something changed somewhere else since, Undo says so instead of writing over it. It goes by how things are now: something
+  changed and changed back since counts as unchanged. [What it asks, and when](troubleshooting.md#undo-says-changed-since-somewhere-else).
 - **Snapshots** of everything the board can change are taken automatically before it changes anything, and you can
   take named ones. **Put back…** compares one with how things are now and changes only what you tick.
   [Snapshots and Undo](snapshots.md).

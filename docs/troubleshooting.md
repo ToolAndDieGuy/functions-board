@@ -111,6 +111,10 @@ What that step changed has been changed since, in Home Assistant's editor, on an
 you choose, and if another change has been made since the message came up, **Undo anyway** does nothing (it was for
 that step only).
 
+Undo goes by **how things are now**, not by who touched them meanwhile. If somebody changed an automation and changed it back, or
+turned it off and on again, it is as your step left it, so Undo takes your step back without asking. If anything about it is
+different, it asks.
+
 The board reads each thing again right before it writes it, and after. It takes no lock, because Home Assistant's own editor
 wouldn't know of one: so if two people save the same automation within the same second, the later save is the one that stays,
 as it is in Home Assistant itself. The other one is in a [snapshot](snapshots.md) if the board made it.
