@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b10 (2026-12-29)
 
 0.39.0b10 is about the screens: what needs you comes first, a line that names something leads to it, and there is one way back. It
 comes from an outside review of how the board looks and reads, at a phone's width and a wide one.
@@ -17,62 +17,6 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 - **Keep all asks first.** Before Explore's scenarios are kept as checks, each is listed by the name it will have, with what must run and
   what must be so at the end, and a tick to leave one out. **See the results** goes to them.
 - **An example on the first screen**: one function, drawn, with the two ways to start right under it.
-
-### Changed
-
-- **Home says which and why.** A function that needs a look says so in a line under its name, and the line opens it at that check, that
-  automation's runs or its problems. What Home health found is one line, **Across the home**, that says "Nothing found" when nothing was.
-  On a phone the list of functions starts in the top half of the screen. A function that hasn't run lately says that in place of
-  an empty chart.
-- **Checks answers first.** At the top: "1 of 2 failed", and when they ran. One that failed is open, with what was expected, what came
-  and **Replay**; one that passes is a line until you press it.
-- **Problems leads with what is wrong**: "Garage open timer should end idle; it ended active", then in which check. What fixes it is the
-  first button, and Dismiss stands apart. With nothing wrong it says what was looked at.
-- **Compare reads from the top**: your change, the answer with when it breaks and what the rule allows, both moments, the bars, then every
-  scenario tried. On a phone it has the whole height. What still passes but behaves differently says how: "Bed Light is on for 30 min
-  longer".
-- **The rules' dialog says whose rules they are** ("Rules for every check of Garage") and what a time comes to exactly ("Exactly 5 s
-  is still allowed", "0 s: not even for a moment"). Saved from a comparison, it says there that your change is still a draft, with an
-  Undo for the rules.
-- **A replay opens on what came of it**, on a wide screen too, with the controls one tab away.
-- **Home health has a tab for each section with something in it**, and one for the rest: "Nothing found in 6 more". A conflict says what
-  gets opposite commands and when, then each automation with what it does.
-- **Why? puts the answer first**, under the run you asked about, with how long before it was and what it rests on. The other changes are
-  listed after it.
-- **History**: a clock beside Following live, where a red dot looked like a fault, and **Looking at** says which moment the board shows.
-- **The Map says who uses a setting**: "Live setting · 3 functions" over its value, and under it each function with what its automations do
-  with it. What is only reached through something else is apart, and said to be what could follow.
-- **Versions**: **Running now**, with how many pieces differ from the version it came from. **Make active…** stands apart from the three
-  ways to look at a version. What Home Assistant does with nobody there is under a fold of that name.
-- **Turn off stands apart** at the end of a box's actions, as it changes your home now. A test's two ways say where they happen: **Try in
-  sandbox**, **Run at home**.
-- **Edit with nothing pinned** gives you one step of each part to pin when the function has no numbers or times. **Arrange** comes with the
-  first pin.
-- **Sort into functions says what it will write** beside its button: "11 pieces into 2 functions: each gets its function's label, and its
-  category if it has none".
-- **Snapshots says what each one holds**, by kind, where it said "60 items".
-- **On a phone's list**, what a piece is wired to is one line until you pick the piece.
-- **Messages keep clear** of a panel, of Save and of the bar at the bottom.
-- **What came of something looks the same everywhere**: a sign with a shape of its own for each outcome, so it can be told without its
-  color, what it rests on in one line under it, and its buttons.
-
-### Fixed
-
-- Closing a dialog put the keyboard on a box of the board when what it was opened from had been drawn again. It goes to that button as it is
-  now, or to where the dialog's own action put it.
-- A page stayed laid out for a phone, or for a wide screen, when the window was resized across the two, until something else changed.
-- On a phone, a check's editor laid a step's value over its words, and a list with a long name in it was wider than its dialog.
-- With a 12-hour clock, what Edit and Compare say of a time you changed was still in 24 hours.
-- On a phone, a panel's name was cut to a few letters by the buttons beside it in History.
-- A box picked while a run's trace was open from History did nothing. Its panel takes the trace's place.
-
-## 0.39.0b9 (2026-12-28)
-
-0.39.0b9 is about what you can rely on: that what you saved is kept, and that what the board says is of how things are now. It
-comes from an outside review of b8. Nothing looks very different yet; that is the next pre-release.
-
-### Added
-
 - **Undo for saved checks.** Saving a check, changing it, bringing one in, deleting one and changing a function's rules are each
   a step of Undo. It takes back that one thing, leaves alone what was saved on another device since, and asks first when the
   very thing it would take back was changed.
@@ -209,6 +153,41 @@ comes from an outside review of b8. Nothing looks very different yet; that is th
 
 ### Changed
 
+- **Home says which and why.** A function that needs a look says so in a line under its name, and the line opens it at that check, that
+  automation's runs or its problems. What Home health found is one line, **Across the home**, that says "Nothing found" when nothing was.
+  On a phone the list of functions starts in the top half of the screen. A function that hasn't run lately says that in place of
+  an empty chart.
+- **Checks answers first.** At the top: "1 of 2 failed", and when they ran. One that failed is open, with what was expected, what came
+  and **Replay**; one that passes is a line until you press it.
+- **Problems leads with what is wrong**: "Garage open timer should end idle; it ended active", then in which check. What fixes it is the
+  first button, and Dismiss stands apart. With nothing wrong it says what was looked at.
+- **Compare reads from the top**: your change, the answer with when it breaks and what the rule allows, both moments, the bars, then every
+  scenario tried. On a phone it has the whole height. What still passes but behaves differently says how: "Bed Light is on for 30 min
+  longer".
+- **The rules' dialog says whose rules they are** ("Rules for every check of Garage") and what a time comes to exactly ("Exactly 5 s
+  is still allowed", "0 s: not even for a moment"). Saved from a comparison, it says there that your change is still a draft, with an
+  Undo for the rules.
+- **A replay opens on what came of it**, on a wide screen too, with the controls one tab away.
+- **Home health has a tab for each section with something in it**, and one for the rest: "Nothing found in 6 more". A conflict says what
+  gets opposite commands and when, then each automation with what it does.
+- **Why? puts the answer first**, under the run you asked about, with how long before it was and what it rests on. The other changes are
+  listed after it.
+- **History**: a clock beside Following live, where a red dot looked like a fault, and **Looking at** says which moment the board shows.
+- **The Map says who uses a setting**: "Live setting · 3 functions" over its value, and under it each function with what its automations do
+  with it. What is only reached through something else is apart, and said to be what could follow.
+- **Versions**: **Running now**, with how many pieces differ from the version it came from. **Make active…** stands apart from the three
+  ways to look at a version. What Home Assistant does with nobody there is under a fold of that name.
+- **Turn off stands apart** at the end of a box's actions, as it changes your home now. A test's two ways say where they happen: **Try in
+  sandbox**, **Run at home**.
+- **Edit with nothing pinned** gives you one step of each part to pin when the function has no numbers or times. **Arrange** comes with the
+  first pin.
+- **Sort into functions says what it will write** beside its button: "11 pieces into 2 functions: each gets its function's label, and its
+  category if it has none".
+- **Snapshots says what each one holds**, by kind, where it said "60 items".
+- **On a phone's list**, what a piece is wired to is one line until you pick the piece.
+- **Messages keep clear** of a panel, of Save and of the bar at the bottom.
+- **What came of something looks the same everywhere**: a sign with a shape of its own for each outcome, so it can be told without its
+  color, what it rests on in one line under it, and its buttons.
 - **Nothing says "saved" before it is.** A check, a rule or a merge is there once the integration has answered. If it is
   refused, it says why, in numbers where there is too much ("51 saved checks, and a function can have 50"), and what you wrote
   stays in front of you. One edited somewhere else since you opened it is never written over without asking.
@@ -316,6 +295,13 @@ comes from an outside review of b8. Nothing looks very different yet; that is th
 
 ### Fixed
 
+- Closing a dialog put the keyboard on a box of the board when what it was opened from had been drawn again. It goes to that button as it is
+  now, or to where the dialog's own action put it.
+- A page stayed laid out for a phone, or for a wide screen, when the window was resized across the two, until something else changed.
+- On a phone, a check's editor laid a step's value over its words, and a list with a long name in it was wider than its dialog.
+- With a 12-hour clock, what Edit and Compare say of a time you changed was still in 24 hours.
+- On a phone, a panel's name was cut to a few letters by the buttons beside it in History.
+- A box picked while a run's trace was open from History did nothing. Its panel takes the trace's place.
 - Merging two functions with more than 50 saved checks between them lost the checks of one. A check made by a newer version
   came over without the part this one can't read, and Undo of a merge took away a check added since.
 - **Record it again** saved over what another device had saved meanwhile, without asking.
