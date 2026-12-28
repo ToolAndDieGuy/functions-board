@@ -3377,7 +3377,6 @@ export const STR = {
     tune_name_aria: 'Name shown for {what}',
     tune_name_step: 'Name a pinned value',
     tune_hold: 'Your changes aren\'t saved: save or discard them first. ✕ closes Edit and keeps them for later.',
-    tune_svc_on: '{svc} {ents}',
     tune_unreadable: 'Home Assistant didn\'t hand back its config, so there\'s nothing to edit here.',
     tune_ro_yaml: 'Set up in YAML: shown here, changed in its file. Home Assistant\'s editor can\'t save it either.',
     tune_ro_version: 'A saved version: shown as it was. Make it active in Versions to change it.',
@@ -4307,6 +4306,9 @@ export const STR = {
     sl_more: { one: '{n} more step', other: '{n} more steps' },
     vd_a_step: 'a step',
     vd_a_on: '{svc} on {ents}',
+    // (an action as Home Assistant names it: "Turn on light Bed Light"; a script is run)
+    vd_a_named: '{act} {ents}',
+    svc_run: 'Run {name}',
     vd_a_wait: 'wait {dur}',
     vd_a_wait_trig: 'wait for a trigger',
     vd_a_wait_tpl: 'wait for a template',

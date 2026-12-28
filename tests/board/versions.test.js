@@ -307,4 +307,33 @@ test('0.39.0 Versions: what runs now is said by how many pieces it differs, neve
   check('0.39.0b10 Versions: no errors', page.logs.length === 0, page.logs);
 });
 
+// 0.39.0b10 Edit said "Turn on Bed Light" and a comparison of the same step "light.turn_on on Bed Light": there is one naming (_says), and one
+// way to put a step in words
+test('0.39.0 One step, the same words: in Edit, in a comparison, and in what Make active would do', async ({ browser, fake }) => {
+  const { page, garage, LEFT, edit, fresh, saveVer } = await verSetup(browser, fake);
+  const lamp = (pct) => ({ action: 'light.turn_on', target: { entity_id: 'light.bed_light' }, data: { brightness_pct: pct } });
+  const be = async (actions) => { edit(LEFT, { actions }); delete fake.autos[Object.keys(fake.autos).find((k) => fake.autos[k].alias === 'Garage: left open')].action; await fresh(); await el(page, async (b) => { b._closeDrawer(); await b._reload(); }); };
+  await be([lamp(40)]);
+  const v = await saveVer('Winter');
+  await be([lamp(60), { action: 'script.filter_reset' }, { if: [{ condition: 'state', entity_id: 'cover.garage_door', state: 'open' }], then: [{ action: 'script.close_garage' }] }]);
+  await el(page, (b, k) => { b._select(k); b._inspShow(true); }, LEFT);
+  await fbq(page, '.drawer .itabs').waitFor({ timeout: 8000 });
+  await el(page, (b) => b._inspGo('tune'));
+  await fbq(page, '.drawer .tune .tline').first().waitFor({ timeout: 8000 });
+  const rows = await el(page, (b) => [...b._$.drawer.querySelectorAll('.tune .tline .tlt')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  check('0.39.0b10 in Edit an action is what Home Assistant calls it, and a script one that is run, by its own name', ['Run Furnace filter: reset', 'Run Close garage'].every((t) => rows.includes(t)) && rows.some((t) => /^Turn on Bed Light/.test(t)), rows);
+  const said = (sel) => el(page, (b, s) => [...b._$.modal.querySelectorAll(s + ' .vdiff-lines li')].map((x) => x.textContent.replace(/^[+~−]/, '')), sel);
+  await el(page, (b, id) => { b._closeDrawer(); return b._verCompareDlg(id); }, v.id);
+  await fbq(page, '.modal .vdiff-item').first().waitFor({ timeout: 8000 });
+  const cmp = await said('.vcdlg');
+  check('0.39.0b10 ... in a comparison too, with what of it changed by its field\'s name', JSON.stringify(cmp) === JSON.stringify(['Turn on Bed Light: Brightness pct is 60 instead of 40', 'Added action: Run Furnace filter: reset', 'Added action: If Garage Door is open: run Close garage']), cmp);
+  const plan = answer('version_plan');
+  fake.answers = { 'functions_board/version_plan': Object.assign(plan, { version: { id: v.id, name: 'Winter', at: v.at, fmt: 2, auto: false, n: null, before: null }, added: [], write: [LEFT], now: (await fake.ws({ type: 'functions_board/version_now', label: garage })).snapshot }) };
+  await el(page, (b, id) => { b._closeModal(); return b._verRestore(id); }, v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
+  const act = await said('.vrdlg');
+  check('0.39.0b10 ... and in what Make active would do, the other way', ['Turn on Bed Light: Brightness pct is 40 instead of 60', 'Removed action: Run Furnace filter: reset', 'Removed action: If Garage Door is open: run Close garage'].every((t) => act.includes(t)), act);
+  check('0.39.0b10 the same words: no errors', page.logs.length === 0, page.logs);
+});
+
 test.afterAll(() => done());

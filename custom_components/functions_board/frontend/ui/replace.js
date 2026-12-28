@@ -578,7 +578,7 @@ export const replacePart = {
       if (sec) {
         const list = c[path[0]], i = typeof path[1] === 'number' ? path[1] : 0, step = Array.isArray(list) ? list[i] : list;
         let say = '';
-        try { say = step && typeof step === 'object' ? sec[1](step, (x) => this._nameOf(x)) : ''; } catch (e) { say = ''; }
+        try { say = step && typeof step === 'object' ? sec[1](step, this._says()) : ''; } catch (e) { say = ''; }
         where = sec[0](i + 1) + (say ? ': ' + say : '');
       } else where = path.filter((x) => typeof x === 'string').join(' › ');
       const key = path.slice().reverse().find((x) => typeof x === 'string') || '';
@@ -645,7 +645,7 @@ export const replacePart = {
         const logicIds = r.scope === 'fn' && r.fn
           ? this._ents.filter((e) => (e.labels || []).includes(r.fn) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id)
           : this._logicIds();
-        const cfgs = await Promise.all(logicIds.map((id) => this._fetchConfig(id)));
+        const [cfgs] = await Promise.all([Promise.all(logicIds.map((id) => this._fetchConfig(id))), this._svcWords()]);
         if (!live()) return;
 
         const items = [], manual = [];

@@ -1,6 +1,8 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
+// what the script domain does itself: every other action of it is a script's own
+const SCRIPT_ACTS = new Set(['turn_on', 'turn_off', 'toggle', 'reload']);
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
 const START_WAIT_MS = 1500;
 
@@ -1349,6 +1351,18 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._svcW) this._svcW = h && h.loadBackendTranslation ? this._ha.quiet(h.loadBackendTranslation('services'), 'the names of actions: said from their ids then', null) : Promise.resolve();
       return this._svcW;
     }
+    // an action as Home Assistant names it, and its fields: by its translations, when the frontend has them; else by what came with it (a
+    // notifier's, a script's own name); else from its id: "Turn on". A script is run
+    _svcName(id) {
+      const [dom, svc] = String(id).split('.'), all = this._hass && this._hass.services, at = all && all[dom] && all[dom][svc];
+      if (!at) return null;
+      const loc = (k) => { try { return (this._hass.localize && this._hass.localize(`component.${dom}.services.${svc}.${k}`)) || ''; } catch (e) { return ''; } };
+      const name = loc('name') || at.name || humanize(svc), own = (f) => (at.fields && at.fields[f] && at.fields[f].name) || '';
+      return { name: dom === 'script' && !SCRIPT_ACTS.has(svc) ? T('svc_run', { name }) : name, field: (f) => loc(`fields.${f}.name`) || own(f) || humanize(f) };
+    }
+    // (0.39.0b10) who names things for whoever says a step in words (lib/ver_diff.js): an entity as its box does, an action as Home Assistant
+    // does. One for Edit, Overview, Versions, History and Replace, which said the same step in two ways; await _svcWords() first
+    _says() { return Object.assign((k) => this._boxName(k), { act: (id) => this._svcName(id) }); }
     // a function's own icon, in its color
     _fnIconHtml(label) { const l = this._labelMap.get(label) || {}; return `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon>`; }
     // when an automation or script last ran

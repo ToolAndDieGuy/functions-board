@@ -1,5 +1,5 @@
 // part: tune (ui/tune.js, which joins its files): a step opened in Home Assistant's own editor, a blueprint's inputs, a setup-flow helper's form; a step dragged, added, moved.
-import { inSight, btn, canon, dragPlace, errText, esc, humanize, pathKey, settingPlan, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tuneGet, tuneSteps, sigMoved } from '../../lib/index.js';
+import { actEnts, inSight, btn, canon, dragPlace, errText, esc, humanize, pathKey, settingPlan, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tuneGet, tuneSteps, sigMoved } from '../../lib/index.js';
 import { copy, BROKEN, SECS } from './words.js';
 
 // the translations Home Assistant's own step editor reads its words from (its pages load them when they open)
@@ -339,7 +339,7 @@ export const tunePartSteps = {
       const c = this._tune.cur, t = this._tuneItemOf(el.dataset.k), m = t && t.base ? this._tuneModel(t) : null, r = m && m.rows.find((x) => pathKey(x.path) === el.dataset.p);
       if (!r) return;
       const broken = new Set(((this._model && this._model.problems) || []).filter((p) => BROKEN.has(p.kind)).map((p) => p.ref));
-      this._menu(el, this._tuneStepItems(t, r, c.label, this._tuneEnts(r.node).filter((k) => broken.has(k))), this._tuneSentence(r));
+      this._menu(el, this._tuneStepItems(t, r, c.label, actEnts(r.node).filter((k) => broken.has(k))), this._tuneSentence(r));
     },
     // Add a value not listed: what the component has that Tune doesn't offer by itself (the state a trigger waits for,
     // a message's text, its name, description and run mode), each put where it belongs for this visit; pin it to keep it

@@ -2471,8 +2471,8 @@
  {
   "name": "versions: Compare reads from now back to the version",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) });",
-  "replace": "      const diff = diffSnapshots(otherSnap, c.v.snapshot, { name: (k) => this._boxName(k) });",
+  "find": "      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: this._says() });",
+  "replace": "      const diff = diffSnapshots(otherSnap, c.v.snapshot, { name: this._says() });",
   "suite": "board-problems",
   "only": "0.16.0 Board Intelligence",
   "expect": "Compare says what changed since the version"
@@ -25003,5 +25003,68 @@
   "replace": "      [].forEach(",
   "suite": "ver_diff",
   "expect": "0.39.0b10 in a choice: which option"
+ },
+ {
+  "name": "words: a script run by its own action is said as an action (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "name: dom === 'script' && !SCRIPT_ACTS.has(svc) ? T('svc_run', { name }) : name,",
+  "replace": "name,",
+  "suite": "board-versions",
+  "only": "One step, the same words",
+  "expect": "0.39.0b10 in Edit an action is what Home Assistant calls it"
+ },
+ {
+  "name": "words: a script is said by its id, not its own name (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "loc('name') || at.name || humanize(svc)",
+  "replace": "loc('name') || humanize(svc)",
+  "suite": "board-versions",
+  "only": "One step, the same words",
+  "expect": "0.39.0b10 in Edit an action is what Home Assistant calls it"
+ },
+ {
+  "name": "versions: a comparison says an action by its id (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "diffSnapshots(c.v.snapshot, otherSnap, { name: this._says() })",
+  "replace": "diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) })",
+  "suite": "board-versions",
+  "only": "One step, the same words",
+  "expect": "0.39.0b10 ... in a comparison too"
+ },
+ {
+  "name": "versions: Make active says an action by its id (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "{ name: Object.assign((k) => raw(k), { act: this._says().act }) }",
+  "replace": "{ name: raw }",
+  "suite": "board-versions",
+  "only": "One step, the same words",
+  "expect": "0.39.0b10 ... and in what Make active would do"
+ },
+ {
+  "name": "history: an edit says an action by its id (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/fnlog.js",
+  "find": "diffSnapshots(...logSides(c.items), { name: this._says() })",
+  "replace": "diffSnapshots(...logSides(c.items), { name: (k) => this._boxName(k) })",
+  "suite": "board-fnlog",
+  "only": "the edits and the checks",
+  "expect": "0.39.0b10 ... an action by the name Home Assistant has for it"
+ },
+ {
+  "name": "replace: a place says an action by its id (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "sec[1](step, this._says())",
+  "replace": "sec[1](step, (x) => this._nameOf(x))",
+  "suite": "board-replace",
+  "only": "Choose places lists every place",
+  "expect": "0.37.3 Choose places lists each place"
+ },
+ {
+  "name": "ver_diff: what of an action changed is said by its key (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "key: of ? of.field(k) : k,",
+  "replace": "key: k,",
+  "suite": "board-versions",
+  "only": "One step, the same words",
+  "expect": "0.39.0b10 ... in a comparison too"
  }
 ]

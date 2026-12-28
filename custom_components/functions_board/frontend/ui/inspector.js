@@ -454,7 +454,7 @@ export const inspectorPart = {
     },
     // a config's triggers, checks and steps, each as a few sentences. One that is switched off does nothing: it is counted, not said
     _ovLogic(cfg) {
-      const nm = (k) => this._boxName(k), say = (sec) => (node) => this._tuneSentence({ sec, node });
+      const nm = this._says(), say = (sec) => (node) => this._tuneSentence({ sec, node });
       const few = (xs, most, as) => {
         const all = toList(xs).filter(Boolean), on = all.filter(stepIsOn), lines = on.flatMap(as).filter(Boolean);
         return { n: on.length, off: all.length - on.length, lines: lines.slice(0, most), more: Math.max(0, lines.length - most) };

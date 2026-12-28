@@ -545,7 +545,7 @@ export const versionsPart = {
       const d = V && V.diff, n = d && !V.active ? [d.changed.size ? T('ver_diff_changed', { n: d.changed.size }) : '', d.only.size ? T('ver_diff_only', { n: d.only.size }) : '', d.added.length ? T('ver_diff_added', { n: d.added.length }) : ''].filter(Boolean).join(' ') : '';
       el.innerHTML = `<div class="vtrow"><button class="vtab${V ? '' : ' on'}" data-act="vtab" data-id=""><span class="vdot"></span>${T('ver_current_tab')}</button>`
         + tabs.map((t) => `<span class="vtab${V && V.id === t.id ? ' on' : ''}"><button data-act="vtab" data-id="${esc(t.id)}"><ha-icon icon="mdi:history"></ha-icon>${esc(t.name)}</button><button class="ib" data-act="vtab-win" data-id="${esc(t.id)}" title="${T('ver_new_window')}"><ha-icon icon="mdi:open-in-new"></ha-icon></button><button class="ib" data-act="vtab-x" data-id="${esc(t.id)}" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></span>`).join('') + '</div>'
-        + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${V.active ? T('ver_banner_on', { name: esc(V.name), when: esc(this._verWhen(V.at)) }) : T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${n ? ' ' + n : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"${V.active ? ` disabled title="${esc(T('ver_is_active'))}"` : ''}><ha-icon icon="mdi:backup-restore"></ha-icon>${T('ver_restore')}</button></div>` : '');
+        + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${V.active ? T('ver_banner_on', { name: esc(V.name), when: esc(this._verWhen(V.at)) }) : T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${n ? ' ' + n : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"${V.active ? ` disabled title="${esc(T('ver_is_active'))}"` : ''}><ha-icon icon="mdi:check-circle-outline"></ha-icon>${T('ver_restore_b')}</button></div>` : '');
       this._olTop();
     },
 
@@ -560,7 +560,7 @@ export const versionsPart = {
       let v, plan;
       try {
         await this._savedNow();
-        [v, plan] = await Promise.all([this._verGet(label, id), this._verPlanOf(label, id)]);
+        [v, plan] = await Promise.all([this._verGet(label, id), this._verPlanOf(label, id), this._svcWords()]);
         // (the version saved over between the two answers: the plan is of the newer one)
         if (plan.version && plan.version.at !== v.at) v = await this._verGet(label, id);
       } catch (e) {
@@ -594,7 +594,7 @@ export const versionsPart = {
       m.innerHTML = `${dialogOpen({ help: 'versions#comparing', cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_btn')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       const box = m.firstElementChild;
       try {
-        const [{ vs }, v, now] = await Promise.all([this._verListAll(label), this._verGet(label, id), this._verNow(label)]);
+        const [{ vs }, v, now] = await Promise.all([this._verListAll(label), this._verGet(label, id), this._verNow(label), this._svcWords()]);
         // (0.38.0rc13) closed, or another dialog open, before it was read
         if (m.hidden || m.firstElementChild !== box) return;
         this._verCmp = { label, v, vs: vs || [], live: now.snapshot || {}, otherId: '' };
@@ -616,7 +616,7 @@ export const versionsPart = {
       // (another picked, or the dialog closed or another one's, while it was read)
       if (this._verCmp !== c || c.otherId !== id || (id && (m.hidden || m.firstElementChild !== was))) return;
       // what changed from this version to the other (0.16.2: it read the other way, so a wait added since showed as removed)
-      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) });
+      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: this._says() });
       const opts = `<option value=""${!c.otherId ? ' selected' : ''}>${T('ver_cmp_live')}</option>`
         + c.vs.slice().reverse().filter((x) => x.id !== c.v.id).map((x) => `<option value="${esc(x.id)}"${c.otherId === x.id ? ' selected' : ''}>${esc(this._verName(x))} (${esc(this._verWhen(x.at))})</option>`).join('');
       m.hidden = false;
@@ -729,7 +729,7 @@ export const versionsPart = {
       const rejoin = plan.rejoin.filter((k) => !plan.unpark.includes(k));
       // what will change, in words: now against the version, but for what isn't written (a piece set up in YAML keeps
       // its config: only its on and off, and what the registry keeps of it, are the version's to set)
-      const plain = diffSnapshots(plan.now || {}, snap, { name: raw }), kept = new Set(plan.yaml.concat(plan.lost, plan.entry_gone, plan.ambiguous));
+      const plain = diffSnapshots(plan.now || {}, snap, { name: Object.assign((k) => raw(k), { act: this._says().act }) }), kept = new Set(plan.yaml.concat(plan.lost, plan.entry_gone, plan.ambiguous));
       plain.items = plain.items.map((it) => (kept.has(it.key) ? Object.assign({}, it, { lines: it.lines.filter((l) => l.area === 'on' || l.area === 'reg') }) : it)).filter((it) => it.lines.length);
       const nr = plan.warn && plan.warn.nodered, bps = (plan.warn && plan.warn.blueprints) || [];
       const notWhole = plan.taken.length || plan.held.length || plan.lost.length || plan.entry_gone.length;

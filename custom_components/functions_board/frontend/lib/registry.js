@@ -281,8 +281,8 @@ export const CORE = {
     '_lensOf', '_listen', '_liveLayout', '_liveOf', '_loadRegistries', '_menu', '_menuAt', '_mode', '_nameClash',
     '_nameOf', '_open', '_openDrawer', '_openHeight', '_openWidth', '_pageDraw', '_pageLeft', '_pageOf',
     '_pageRefresh', '_pageSync', '_pageTitle', '_placeMenu', '_placeNow', '_placeOf', '_promise', '_put', '_ranGot', '_ranText',
-    '_rec', '_regNow', '_renderRaw', '_saveFile', '_snapFresh', '_snapFreshNote', '_stLow', '_stOf', '_staleCheck', '_stepText',
-    '_svcWords', '_toast', '_toastPlace', '_twoStep', '_undoLast', '_undoThis', '_viewFor', '_viewKey', '_ws'],
+    '_rec', '_regNow', '_renderRaw', '_saveFile', '_says', '_snapFresh', '_snapFreshNote', '_stLow', '_stOf', '_staleCheck', '_stepText',
+    '_svcName', '_svcWords', '_toast', '_toastPlace', '_twoStep', '_undoLast', '_undoThis', '_viewFor', '_viewKey', '_ws'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -456,7 +456,8 @@ export const USES = {
     wizard: ['_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
   },
   fnlog: {
-    core: ['_boxName', '_client', '_closeMenu', '_keep', '_menu', '_rec', '_toast', '_undoLast', '_ws'],
+    core: ['_boxName', '_client', '_closeMenu', '_keep', '_menu', '_rec', '_says', '_svcWords', '_toast', '_undoLast',
+      '_ws'],
     debug: ['_dbgReload', '_renderDbg'],
     drawing: ['_applyWhy'],
     early: ['_earlyRuns'],
@@ -539,8 +540,8 @@ export const USES = {
   },
   inspector: {
     compare: ['_cmpOn'],
-    core: ['_boxName', '_closeDrawer', '_closeMenu', '_expText', '_fitLitbar', '_lensOf', '_menu', '_put',
-      '_svcWords', '_toastPlace'],
+    core: ['_closeDrawer', '_closeMenu', '_expText', '_fitLitbar', '_lensOf', '_menu', '_put', '_says', '_svcWords',
+      '_toastPlace'],
     debug: ['_dbgOnly', '_openDebug'],
     drawing: ['_status'],
     early: ['_earlyList'],
@@ -742,8 +743,8 @@ export const USES = {
   },
   replace: {
     core: ['_api', '_closeMenu', '_closeModal', '_ensureSelector', '_keep', '_known', '_liveLayout',
-      '_loadRegistries', '_nameOf', '_open', '_put', '_rec', '_snapFresh', '_snapFreshNote', '_toast', '_undoThis',
-      '_ws'],
+      '_loadRegistries', '_nameOf', '_open', '_put', '_rec', '_says', '_snapFresh', '_snapFreshNote', '_svcWords',
+      '_toast', '_undoThis', '_ws'],
     functions: ['_label'],
     list: ['_fnName'],
     model: ['_fetchConfig', '_logicIds'],
@@ -840,7 +841,7 @@ export const USES = {
   tune: {
     compare: ['_cmpChanged', '_cmpDraw', '_cmpEnd', '_cmpLeft', '_cmpOn', '_cmpPreAsk', '_cmpPreHtml'],
     core: ['_boxName', '_closeDrawer', '_closeMenu', '_configChanged', '_ensureSelector', '_fitLitbar', '_fmtState',
-      '_keep', '_layout', '_menu', '_put', '_rec', '_svcWords', '_toast', '_undoLast', '_ws'],
+      '_keep', '_layout', '_menu', '_put', '_rec', '_says', '_svcName', '_svcWords', '_toast', '_undoLast', '_ws'],
     drawing: ['_applyWhy'],
     explain: ['_txOpen'],
     functions: ['_deleteItemDialog', '_label'],
@@ -877,8 +878,8 @@ export const USES = {
     arrows: ['_yamlWarn'],
     compare: ['_cmpCounts', '_cmpOutTag', '_cmpRowHtml'],
     core: ['_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_identOf', '_keep',
-      '_layout', '_liveOf', '_loadRegistries', '_menu', '_nameOf', '_open', '_put', '_rec', '_regNow', '_snapFresh',
-      '_snapFreshNote', '_toast', '_ws'],
+      '_layout', '_liveOf', '_loadRegistries', '_menu', '_nameOf', '_open', '_put', '_rec', '_regNow', '_says',
+      '_snapFresh', '_snapFreshNote', '_svcWords', '_toast', '_ws'],
     drawing: ['_render'],
     functions: ['_deleteItems', '_takeOff'],
     groups: ['_tagOf'],

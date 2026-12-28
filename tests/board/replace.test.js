@@ -702,7 +702,7 @@ test('0.37.3 Replace: Choose places lists every place, a place left out keeps th
   const rows = () => el(page, (b, k) => [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].map((i) => { const r = i.closest('.fbrow'); return { at: i.dataset.at, on: i.checked, text: r.textContent.replace(/\s+/g, ' ').trim() }; }), K);
   const r0 = await rows();
   check('0.37.3 Choose places lists each place the item uses it, ticked, in words: the step and what of it',
-    r0.length === 3 && r0.every((x) => x.on) && /Its entity.*Trigger 1/.test(r0[0].text) && /Its entity.*Action 1/.test(r0[1].text) && /In message.*Action 2/.test(r0[2].text), r0);
+    r0.length === 3 && r0.every((x) => x.on) && /Its entity.*Trigger 1/.test(r0[0].text) && /Its entity.*Action 1: Close cover Garage Door/.test(r0[1].text) && /In message.*Action 2/.test(r0[2].text), r0);
   // the trigger and the message keep the old one
   await el(page, (b, k) => { [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].filter((i) => !/"target"/.test(i.dataset.at)).forEach((i) => i.click()); }, K);
   const said = await el(page, (b) => (b._$.modal.querySelector('.dval') || {}).textContent || '');

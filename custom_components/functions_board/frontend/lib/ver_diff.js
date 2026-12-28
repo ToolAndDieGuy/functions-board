@@ -140,7 +140,14 @@ function condKey(c, plain) {
   return [condKind(c), toList(c.entity_id).join(','), plain ? '' : c.alias || ''].join('|');
 }
 
-// what an action does, in words ("light.turn_on on Garage light", "wait 10 min")
+// what a step acts on, by entity: where it is written now, and where it used to be
+export function actEnts(a) {
+  if (!a || typeof a !== 'object') return [];
+  const tg = a.target && typeof a.target === 'object' ? a.target : {};
+  return [...new Set([...toList(a.entity_id), ...toList(tg.entity_id), ...toList(a.data && a.data.entity_id)])].filter((x) => typeof x === 'string');
+}
+// what an action does, in words ("Turn on light Bed Light", "wait 10 min"). nm names an entity, and nm.act(id) an action and its fields
+// (the board's _says()); without that it is its id: "light.turn_on on Bed Light"
 export function actSummary(a, nm) {
   // (a check written as the template alone)
   if (typeof a === 'string') return T('vd_a_check', { what: T('vd_c_template') });
@@ -148,8 +155,8 @@ export function actSummary(a, nm) {
   if (a.alias) return a.alias;
   const svc = a.action || a.service;
   if (typeof svc === 'string') {
-    const tgt = a.target || {};
-    const ents = toList(tgt.entity_id || a.entity_id || (a.data && a.data.entity_id)).map(nm).join(', ');
+    const ents = actEnts(a).map((k) => nm(k)).join(', '), said = nm.act && nm.act(svc);
+    if (said) return ents ? T('vd_a_named', { act: said.name, ents }) : said.name;
     return ents ? T('vd_a_on', { svc, ents }) : svc;
   }
   if (a.delay != null) return T('vd_a_wait', { dur: fmtDiffDur(a.delay) });
@@ -392,10 +399,10 @@ function diffActionPair(a, b, nm, out, inside) {
   // (a template in place of the data is one text, not a letter a line)
   const asData = (d) => (d && typeof d === 'object' && !Array.isArray(d) ? d : {}), da = asData(a.data), db = asData(b.data);
   if (canon(a.data) !== canon(b.data) && (typeof a.data === 'string' || typeof b.data === 'string')) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_act', { what: label }) });
-  const dataKeys = new Set([...Object.keys(da), ...Object.keys(db)]);
+  const dataKeys = new Set([...Object.keys(da), ...Object.keys(db)]), of = nm.act && nm.act(b.action || b.service);
   for (const k of dataKeys) {
     if (canon(da[k]) === canon(db[k])) continue;
-    out.push({ kind: 'changed', area: 'action', text: T('vd_act_param', { what: cap(label), key: k, old: shorten(valText(da[k]), 35), now: shorten(valText(db[k]), 35) }) });
+    out.push({ kind: 'changed', area: 'action', text: T('vd_act_param', { what: cap(label), key: of ? of.field(k) : k, old: shorten(valText(da[k]), 35), now: shorten(valText(db[k]), 35) }) });
   }
   if (canon(a.target) !== canon(b.target)) out.push({ kind: 'changed', area: 'action', text: T('vd_act_target', { what: cap(label) }) });
   if (a.value_template !== b.value_template && (a.value_template || b.value_template)) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_act', { what: label }) });

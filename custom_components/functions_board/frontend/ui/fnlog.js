@@ -78,7 +78,7 @@ export const fnlogPart = {
         else if (c.err) html = `<p class="hhbad">${esc(c.err)}</p>`;
         else if (!c.items) html = `<p class="muted">${T('fl_not_kept')}</p>`;
         else {
-          const big = Object.entries(c.items).filter(([, ab]) => !ab).map(([k]) => this._boxName(k)), d = diffSnapshots(...logSides(c.items), { name: (k) => this._boxName(k) }), can = logCanBack(c.items);
+          const big = Object.entries(c.items).filter(([, ab]) => !ab).map(([k]) => this._boxName(k)), d = diffSnapshots(...logSides(c.items), { name: this._says() }), can = logCanBack(c.items);
           // (0.39.0) a piece it deleted, still gone: made again as it was, by the integration
           const gone = logCanRemake(c.items).filter((k) => !this._hass.states[k] && !this._entMap.has(k)), was = (k) => (c.items[k][0].name || c.items[k][0].cfg.alias || c.items[k][0].cfg.name || k);
           html = this._verDiffHtml(Object.assign({}, d, { layoutChanged: false, checksChanged: false })) + (big.length ? `<p class="muted">${esc(T('fl_big', { list: big.join(', ') }))}</p>` : '')
@@ -99,7 +99,7 @@ export const fnlogPart = {
       const f = this._fl, c = { busy: true, items: null, err: '' };
       f.by.set(id, c);
       const job = async () => {
-        try { c.items = (await this._ws({ type: 'functions_board/log_change', label: f.label, row: id })).items; } catch (e) { c.err = errText(e); }
+        try { c.items = (await Promise.all([this._ws({ type: 'functions_board/log_change', label: f.label, row: id }), this._svcWords()]))[0].items; } catch (e) { c.err = errText(e); }
         c.busy = false;
         if (this._fl === f) this._renderDbg();
       };

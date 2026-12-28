@@ -30,7 +30,10 @@ them.
   the other; the Compare dialog and Make active in `ui/versions.js`). It looks into what holds other things (0.39.0b10): `diffInside`
   into an if-then, a choice, a repeat, steps side by side and a wait's triggers, `diffConds` into a group of conditions; a line from inside
   says the outermost step it is in, and where in it (`vd_in`, `vd_in_…`). One added or taken out is said by what is in it (`stepWhole`, of
-  `stepLines`, which a box's Overview uses too). A new kind of step that holds others is a branch in both. Which
+  `stepLines`, which a box's Overview uses too). A new kind of step that holds others is a branch in both. What names
+  things for these sentences is the board's `_says()` (core): an entity as its box, and with `.act` an action and its fields as Home
+  Assistant names them, a script as one that is run. Hand it to `diffConfigs`, `diffSnapshots`, `actSummary` and `stepLines`, after
+  `_svcWords()`; without `.act` an action is its id. Which
   condition one is, also in the short form (`{ or: [...] }`), is `condKind` and `condKids`, for `stopped.js` too. 0.16.0's Share as YAML package is the
   Diagnostics dialog's YAML choice now (`snapshotYaml`, through the integration's anonymiser); a package import was
   built and shelved (branch `shelved/package-import`): sharing for other homes is what Home Assistant's blueprints are

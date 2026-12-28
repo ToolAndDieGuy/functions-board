@@ -94,7 +94,8 @@ Earlier ones are with the thing they are about.
   whole under a page** (`.board.onpage .vp{visibility:hidden}`), so nothing new drawn over the canvas needs a rule of
   its own; **`.vp` is `overflow:clip`**, since the browser can scroll a hidden overflow to bring something into view;
   the function's panel's bar (`.ibar.ifn`) is refreshed by `_inspFnRefresh` only. An action in words is
-  `_tuneSentence` everywhere, after `_svcWords()` has asked Home Assistant's frontend for its actions' names. A click on
+  `_tuneSentence`, or `_says()` handed to `lib/ver_diff.js` (0.39.0b10: one naming, in core), after `_svcWords()` has asked
+  Home Assistant's frontend for its actions' names. A click on
   one of a box's points, not dragged, selects the box (`_linking.port`). On a narrow board a dialog's foot is at the
   right, and the words of its left buttons go only when there are two at the right. To look again: tour every view on
   the test Home Assistant (`tests/e2e`'s `session`, 412 and 1440 px wide, dark and light), with a pass over the page for

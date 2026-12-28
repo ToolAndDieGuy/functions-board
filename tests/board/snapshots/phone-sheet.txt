@@ -1,4 +1,4 @@
-style {197702 chars, #7149513c}
+style {197764 chars, #1645e852}
 div.board.compact.m-panel.nolist.pc.tracing style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -603,7 +603,7 @@ Related, not in this function. Select it to add it."
             dt | Then
             dd
               span.ovl | Create
-              span.ovl | An if-then
+              span.ovl | If Garage auto-close is on: run Close garage
             dt | Wired
             dd | Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage.
       button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" title="Make the panel the whole screen" type="button"

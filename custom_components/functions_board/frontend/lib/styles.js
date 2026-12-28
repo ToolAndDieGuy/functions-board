@@ -1235,10 +1235,11 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .itabs{flex:none;padding:0 var(--fb-s2)}
 .itabsh{flex:none}
 .ovw{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--fb-s4);padding:var(--fb-s3) var(--fb-s4)}
-.ovkv{display:grid;grid-template-columns:minmax(72px,max-content) minmax(0,1fr);gap:var(--fb-s2) var(--fb-s3);margin:0;font-size:var(--fb-t-md)}
+.ovkv{display:grid;align-items:baseline;grid-template-columns:minmax(72px,max-content) minmax(0,1fr);gap:var(--fb-s2) var(--fb-s3);margin:0;font-size:var(--fb-t-md)}
 .ovkv dt{color:var(--secondary-text-color)}
 .ovkv dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .ovkv .ovl{display:block}
+.ovkv .ovl+.ovl{margin-top:var(--fb-s1)}
 .ovprobs{margin:0 0 var(--fb-s2);padding-left:var(--fb-s5);font-size:var(--fb-t-md)}
 .ovprobs.p-error{color:var(--fb-red-ink)}.ovprobs.p-warn,.ovprobs.p-warning,.ovprobs.p-info{color:var(--fb-amber-ink)}
 .dflt{flex:none;padding:0 var(--fb-s2)}.dflt .fbtabs{gap:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.dflt .fbtabs button{flex:none;padding:var(--fb-s2)}

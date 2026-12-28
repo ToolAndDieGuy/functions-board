@@ -1,4 +1,4 @@
-import { actSummary, applyChanges, btn, canon, clockText, condIsGroup, condKind, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
+import { actEnts, actSummary, applyChanges, btn, canon, clockText, condIsGroup, condKind, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
 import { tunePartSteps } from './tune/steps.js';
 import { tunePartFn } from './tune/fn.js';
 import { tunePartSetting } from './tune/setting.js';
@@ -250,44 +250,24 @@ export const tunePart = joinPart('tune', {
       this._fitLitbar();
     },
     // ---- words
-    _tuneEnts(node) {
-      if (!node || typeof node !== 'object') return [];
-      const tg = node.target && typeof node.target === 'object' ? node.target : {};
-      return [...toList(node.entity_id), ...toList(tg.entity_id), ...toList(node.data && node.data.entity_id)].filter((x) => typeof x === 'string');
-    },
-    // a step in words (the version comparison's wording); a service by Home Assistant's own name for it ("Turn on
-    // Bed light"), and every sentence starting with a capital
+    // a step in words (the version comparison's wording), every sentence starting with a capital
     // heads: what it holds is listed right under it, so a group of conditions is only what it asks of them
     _tuneSentence(r, heads) {
-      const nm = (k) => this._boxName(k), a = r.node;
+      const nm = this._says(), a = r.node;
       let s;
       if (r.sec === 'trigger') s = trigSummary(a, nm);
       else if (r.sec === 'condition' && heads && condIsGroup(a)) s = condKind(a) === 'and' ? T('tune_g_and') : condKind(a) === 'or' ? T('tune_g_or') : T('tune_g_not');
       else if (r.sec === 'condition') s = condSummary(a, nm);
-      else {
-        const id = a && typeof a === 'object' && !a.alias && (a.action || a.service), svc = typeof id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id) && this._tuneSvc(id);
-        if (svc) {
-          const ents = this._tuneEnts(a).map(nm).join(', ');
-          s = ents ? T('tune_svc_on', { svc: svc.name, ents }) : svc.name;
-        } else s = actSummary(a, nm);
-      }
+      else s = actSummary(a, nm);
       // a setting's template (0.32.0) said as the helper it reads
       s = String(s).replace(/\{\{\s*states\(\s*'([a-z_]+\.[a-z0-9_]+)'\s*\)[^}]*\}\}/g, (all, eid) => this._boxName(eid));
       return /^[a-z_]+\.[a-z_]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);
-    },
-    // a service as Home Assistant names it (its translations, when the frontend has them; else from its id: "Turn on"),
-    // and its fields' names the same way
-    _tuneSvc(id) {
-      const [dom, svc] = String(id).split('.'), all = this._hass && this._hass.services;
-      if (!all || !all[dom] || !all[dom][svc]) return null;
-      const loc = (k) => { try { return (this._hass.localize && this._hass.localize(`component.${dom}.services.${svc}.${k}`)) || ''; } catch (e) { return ''; } };
-      return { name: loc('name') || humanize(svc), field: (f) => loc(`fields.${f}.name`) || humanize(f) };
     },
     _tuneWord(key) { return FIELD_WORDS[key] ? FIELD_WORDS[key]() : humanize(key); },
     _tuneLabel(t, f) {
       if (f.kind === 'bp' && f.name) return f.name;
       if (t.kind === 'helper') return HELPER_WORDS[f.key] ? HELPER_WORDS[f.key]() : humanize(f.key);
-      const svf = f.svc && this._tuneSvc(f.svc);
+      const svf = f.svc && this._svcName(f.svc);
       return (svf && svf.field(f.key)) || this._tuneWord(f.key);
     },
     // an item's steps and values: { st, rows, fields: [{ f, r, ctx, set, off }] } (r: the step a value is in, none for a
@@ -531,7 +511,7 @@ export const tunePart = joinPart('tune', {
       const pin = o.pins ? this._tuneLinePin(t, r, o.pin === 'step' ? [] : fs, o.label, plain, o.pin) : '';
       // (0.37.0rc3: every entity the step names; which of them is a box is settled when the line is pointed at, since
       // the board may not have drawn them all yet when the panel is)
-      const ents = this._tuneEnts(r.node), hk = ents.join(' ');
+      const ents = actEnts(r.node), hk = ents.join(' ');
       const bad = o.broken ? ents.filter((k) => o.broken.has(k)) : [];
       const tags = (r.on ? '' : tag(T('tune_off'), 'neutral')) + (bad.length ? tag(T('tune_missing'), 'red') : '');
       const more = !o.nomenu && this._tuneStepItems(t, r, o.label, bad).length ? btn({ kind: 'icon', act: 'tune-step', icon: 'mdi:dots-vertical', cls: 'tmore', data: { k: t.key, p: pathKey(r.path) }, label: T('tune_step_more', { step: plain }) }) : '';
@@ -702,7 +682,7 @@ export const tunePart = joinPart('tune', {
       // editor can do all of that): said step by step, in the words Versions compares with
       if (t.kind === 'entry') return diffConfigs(t.base, t.draft, 'helper', {}).map((x) => x.text);
       const bySteps = () => {
-        const said = diffConfigs(t.base, t.draft, t.dom, { name: (k) => this._boxName(k) }).map((x) => x.text);
+        const said = diffConfigs(t.base, t.draft, t.dom, { name: this._says() }).map((x) => x.text);
         return said.length === 1 && said[0] === T('vd_other_changed') ? [T('tune_rv_order')] : said;
       };
       let other = false;

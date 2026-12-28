@@ -171,6 +171,9 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 - **What changed inside a step is said.** A change in an if-then, a choice, a repeat or a group of conditions was "Changed action: a choice
   of 2 options", in Versions, History and Compare. It is now what it was and is, and where: "A choice of 2 options, option 2: Waits 3 min
   instead of 1 min". A step or an option added or taken out is said by what is in it: "Added action: If Door is open: turn on Lamp".
+- **One step, the same words everywhere.** Edit said "Turn on Bed Light" where a comparison, History and Replace said "light.turn_on on Bed
+  Light". All of them now have the name Home Assistant gives an action and its fields, and a script is run by its own name: "Run Close
+  garage".
 - **A box's Overview says what its steps hold**: "If Garage Door is open: turn on Bed Light, wait 5 min", "Otherwise: stop", "Wait for: Garage
   Door turns closed (at most 10 min)", where it said "An if-then" and "Wait for a trigger". A group of conditions is what is in it, too:
   "Not (Hvac is off)". What is switched off is counted, not listed as something it does.
