@@ -12,6 +12,9 @@ const ATTR_DAYS = 10, ATTR_AT_ONCE = 25, ATTR_MAX = 1000;
 const TRUE_AT_ONCE = 50, TRUE_LOG_AT_ONCE = 20, TRUE_KEEP_MS = 1800000;
 // how long a look at the whole home stands for Home, and how soon after it another is made when something it is of changed
 const LOOK_KEEP_MS = 600000, LOOK_AGAIN_MS = 60000;
+// (0.39.0b11) how long Edit waits before it asks for one: Home Assistant answers a save first and then sets what was saved up again,
+// and until it has, its config is the old one or not there
+const LOOK_SETTLE_MS = 1500;
 
 export const healthPart = {
     /* ======================================================================================================
@@ -124,10 +127,10 @@ export const healthPart = {
       return a ? Math.max(0, a.read + (this._store.movedOn('home') ? LOOK_AGAIN_MS : LOOK_KEEP_MS) - Date.now()) : 0;
     },
     // the automations and scripts that go by a setting, as the last look at the home has it ([] for one only one goes by). With none
-    // yet, or one from before a change, a look is asked for
+    // yet, or one from before a change, a look is asked for: when one is due, and never at the moment of a save
     _hhReaders(eid) {
       const a = this._store.answer('home');
-      if (!a || this._store.movedOn('home')) this._hhPrime(true);
+      if (!a || this._store.movedOn('home')) this._clock.once('hhedit', Math.max(LOOK_SETTLE_MS, this._hhSumDue()), () => { if (!this._dw.is('tune')) return; if (this._hhSumDue()) this._tuneDraw(); else this._hhPrime(true); });
       return (a && a.value && a.value.readers && a.value.readers[eid]) || [];
     },
     // of these automations, those whose last run failed (none known before the first look)

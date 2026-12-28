@@ -1,7 +1,8 @@
 // Pass or fail for a whole run, from the JUnit files the runners wrote, not from their screen output.
 //   node tests/lib/report.js <results dir> <expected suite> ...
 // A suite with no report, an empty one, or any failure fails the run. Prints one line per suite.
-//  - Flaky tests (failed, then passed when Playwright ran them again: <suite>.flaky.json) pass, and are listed.
+//  - Flaky tests (failed, then passed when Playwright ran them again: <suite>.flaky.json) pass, and are listed, with what the
+//    first try failed for; so is what an earlier try of a test that failed again had failed for (<suite>.tried.json).
 //  - Quarantined checks (tests/quarantine.json, or $FB_QUARANTINE) still run and are shown, but their failures
 //    don't fail the run. Each entry says which suite and check, why, and since when.
 //  - FB_STRICT=1 (the weekly run): a flaky test fails the run, and so does a quarantine entry older than 30 days
@@ -42,7 +43,7 @@ for (const name of want) {
   const held = r.failed.filter((f) => quarantined(name, f)), failed = r.failed.filter((f) => !quarantined(name, f));
   const layer = layers.find((l) => name.startsWith(l.of + '-'));
   if (layer) { layer.n++; layer.failed += failed.length; layer.held += held.length; }
-  const ff = path.join(dir, name + '.flaky.json'), flaky = fs.existsSync(ff) ? JSON.parse(fs.readFileSync(ff, 'utf8')) : [];
+  const [flaky, tried] = ['flaky', 'tried'].map((k) => { const f = path.join(dir, `${name}.${k}.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []; });
   if (failed.length) {
     bad++; out(name, `FAILED: ${failed.length} of ${r.tests}`); failed.slice(0, 15).forEach((f) => { note(f.slice(0, 300)); const y = r.why[f]; if (y) console.log('        ' + y.slice(0, 600).split('\n').join('\n        ')); });
   } else if (code && !held.length) {
@@ -53,7 +54,9 @@ for (const name of want) {
     out(name, `${r.tests - held.length}/${r.tests} passed` + (r.skipped ? ` (${r.skipped} skipped)` : '') + (held.length ? `, ${held.length} quarantined failing` : '') + (flaky.length ? `, ${flaky.length} flaky` : ''));
   }
   held.forEach((f) => { const q = quarantined(name, f); note(`quarantined, failed: ${f.slice(0, 200)} (${q.why}; since ${q.since})`); });
-  flaky.forEach((f) => note(`flaky: ${f.test}: failed first, passed again (${f.failed.slice(0, 3).join('; ').slice(0, 300)})`));
+  const saidThen = (f) => f.failed.slice(0, 3).forEach((n) => { const y = (f.why || {})[n]; if (y) console.log('        ' + y.slice(0, 600).split('\n').join('\n        ')); });
+  flaky.forEach((f) => { note(`flaky: ${f.test}: failed first, passed again (${f.failed.slice(0, 3).join('; ').slice(0, 300)})`); saidThen(f); });
+  tried.forEach((f) => { note(`an earlier try of ${f.test} failed for: ${f.failed.slice(0, 3).join('; ').slice(0, 300)}`); saidThen(f); });
   if (strict && flaky.length) { bad++; note('FAILED: the weekly run allows no flaky tests'); }
 }
 // a layer exited with an error while no suite of it reports a failure of its own: it crashed part way (a

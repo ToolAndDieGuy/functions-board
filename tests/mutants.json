@@ -26296,11 +26296,20 @@
  {
   "name": "edit: who else goes by a setting is known only after a look at Home (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "      if (!a || this._store.movedOn('home')) this._hhPrime(true);\n",
+  "find": "      if (!a || this._store.movedOn('home')) this._clock.once('hhedit', Math.max(LOOK_SETTLE_MS, this._hhSumDue()), () => { if (!this._dw.is('tune')) return; if (this._hhSumDue()) this._tuneDraw(); else this._hhPrime(true); });\n",
   "replace": "",
   "suite": "board-edit",
   "only": "0.32.0",
   "expect": "0.39.0b11 ... and which other automation goes by it is said beside it"
+ },
+ {
+  "name": "edit: the home is looked at in the middle of a save (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "Math.max(LOOK_SETTLE_MS, this._hhSumDue())",
+  "replace": "this._hhSumDue()",
+  "suite": "board-edit",
+  "only": "0.32.0",
+  "expect": "0.39.0b11 ... and the home is looked at for that a moment after a save, not in the middle of it"
  },
  {
   "name": "versions, board: a check that passes on both hides what is done differently (0.39.0b11)",
