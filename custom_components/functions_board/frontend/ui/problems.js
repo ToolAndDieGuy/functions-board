@@ -107,6 +107,9 @@ export const problemsPart = {
       return checkStart(of.states, { had: of.had, rec: of.rec, need, more: this._model ? [...this._model.nodes.keys()] : [] });
     },
     _checkName(k) { return this._model && this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k); },
+    // (0.39.0b11) the automations and scripts a function's saved checks run to the end between them, as they came out here (a Set): of
+    // those that could tell. null while one of them has no answer here
+    _checksRun(label) { const res = this._checkResOf(label), l = this._checksOf(label).map((c) => res.get(c.id)); return l.every((x) => x && !x.kept) ? new Set(l.flatMap((x) => (x.unsure ? [] : x.ran || []))) : null; },
     // (0.39.0b11) which of what a check starts from its run went by: what it read and no step sets, what stays as it is first (an
     // "away" that is on is what the check is about; a lamp it turns on is off to start with)
     _checkFrom(c, r) {
@@ -607,7 +610,7 @@ export const problemsPart = {
         let x;
         try {
           const held = this._checkHeld(label, c), o = await run.of(run.items[idx]), r = await runCheck(held, o);
-          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: Object.fromEntries(o.given), from: this._checkFrom(c, r), uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
+          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: Object.fromEntries(o.given), from: this._checkFrom(c, r), ran: [...new Set((r.log || []).filter((e) => e.kind === 'run' && e.outcome === 'finished').map((e) => e.key))], uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
         } catch (e) { x = { ok: false, unsure: errText(e), res: [] }; }
         Object.assign(x, { of: c, on, at: Date.now() });
         got.set(c.id, x); mine.set(c.id, x);

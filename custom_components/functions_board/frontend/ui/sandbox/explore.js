@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeExpect, P, reachNew, reachResult, result, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
+import { attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000;
 const asideKey = (id) => 'nostart|' + id;
@@ -49,6 +49,11 @@ export const sandboxPartExplore = {
       x.res = reachResult(x.ex);
       x.sug = this._ver ? [] : suggestRules(x.ex.runs, x.real, this._rulesOf(g.label));
       this._sbxFound = x;
+      // (0.39.0b11) what its saved checks run already, as the search ended: what they don't is listed first. (Kept so while it is
+      // looked at: a scenario kept stays where it is)
+      const had = () => (this._ver || x.only || !this._checksOf(g.label).length ? null : this._checksRun(g.label));
+      x.had = had();
+      if (!x.had && !this._ver && !x.only && this._checksOf(g.label).length) this._ha.quiet(this._runChecks(g.label).then(() => { x.had = had(); if (this._sbx === g && g.tab === 'ex' && !x.running) this._sbxExPane(); }), 'the scenarios are listed all the same', null);
       // a conflict made to happen here is what its own look would have found: said wherever it is listed
       x.res.goals.forEach((gl) => { if (gl.kind === 'conflict' && gl.found) this._ha.quiet(this._cflFound(gl.x, gl.found, gl.tried), 'the conflict still says what its own look found', null); });
     },
@@ -148,6 +153,8 @@ export const sandboxPartExplore = {
       const expect = s.goal ? (s.goal.kind === 'rule' ? [s.goal.x] : [{ k: 'state', id: s.goal.x.entity, state: String(s.goal.found.hit.left) }]) : outcomeExpect(s.out);
       return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, rec: x.start, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
     },
+    // the scenarios, those that run what no saved check runs first (adds: which; null: there are no saved checks to go by)
+    _sbxExLed(x) { return x.had ? reachFirst(x.res.scenarios, x.res.pieces.map((p) => p.id), x.had) : x.res.scenarios.map((s) => ({ s, adds: null })); },
     // is it one of the function's checks (asked of the function: one undone, or deleted since, can be kept again)
     _sbxExKept(key) { const x = this._sbx.ex, id = x.kept.get(key); return !!id && this._checksOf(x.label).some((c) => c.id === id); },
     async _sbxExKeep(key) {
@@ -172,7 +179,8 @@ export const sandboxPartExplore = {
     // (0.39.0b10) several kept at once: first what each is called, what it runs and what it will hold to, each with a tick
     _sbxExKeepDlg() {
       const g = this._sbx, x = g.ex;
-      g.exKeep = x.res.scenarios.filter((s) => !this._sbxExKept(s.key)).map((s) => { let why = ''; const c = this._sbxExCheck(s, (w) => { why = w; }); return { s, c, why, on: !!c, skip: new Set() }; });
+      // (one that adds nothing to the saved checks is there to be ticked, not ticked)
+      g.exKeep = this._sbxExLed(x).filter(({ s }) => !this._sbxExKept(s.key)).map(({ s, adds }) => { let why = ''; const c = this._sbxExCheck(s, (w) => { why = w; }); return { s, c, why, on: !!c && (!adds || adds.length > 0), skip: new Set() }; });
       this._$.modal.innerHTML = '';
       this._sbxExKeepDraw();
       const b = this._$.modal.querySelector('input[name="exkeep"]'); if (b) b.focus();
@@ -242,13 +250,14 @@ export const sandboxPartExplore = {
       const sets = [...A].filter(([id]) => !on.has(id)).map(([id, w]) => `${nm(id)} ${w}`).join(', ');
       return [ran.length ? T('sbx_ex_runs', { names: ran.map(nm).join(', ') }) : '', left ? T('sbx_ex_leaves', { what: left }) : '', sets ? T('sbx_ex_sets', { what: sets }) : ''].filter(Boolean).join(' ');
     },
-    // what came of a scenario, in labelled lines. only: the pieces that no other scenario listed runs
-    _sbxExOutHtml(out, only = []) {
+    // what came of a scenario, in labelled lines. only: the pieces that no other scenario listed runs; adds: those that no saved
+    // check runs (where the two are the same, that says it)
+    _sbxExOutHtml(out, only = [], adds = null) {
       const nm = (k) => `<span title="${esc(k)}">${esc(this._boxName(k))}</span>`, ran = out.ran.filter((k) => /^(automation|script)\./.test(k)), line = (k, v) => `<span class="sbxol"><span class="sbxk">${esc(k)}</span> ${v}</span>`;
       const A = new Map((out.attrs || []).map((a) => [a.id, esc(this._fmtAttrs(a.id, a.attrs))])), on = new Set(out.states.map((s) => s.id));
       const left = out.states.map((s) => `${nm(s.id)} → ${esc(String(this._fmtState(s.id, s.state)) || T('sbx_ex_empty'))}${A.has(s.id) ? ', ' + A.get(s.id) : ''}`), sets = [...A].filter(([id]) => !on.has(id)).map(([id, w]) => `${nm(id)}: ${w}`);
       return [ran.length ? line(T('sbx_ex_o_runs'), ran.map(nm).join(' · ')) : line(T('sbx_ex_o_runs_0'), ''), left.length ? line(T('sbx_ex_o_leaves'), left.join(' · ')) : '', sets.length ? line(T('sbx_ex_o_sets'), sets.join(' · ')) : '',
-        only.length ? line(T('sbx_ex_o_only'), only.map(nm).join(' · ')) : ''].join('');
+        adds && adds.length ? line(T('sbx_ex_o_new'), adds.map(nm).join(' · ')) : '', only.length && !(adds && adds.length && canon(adds.slice().sort()) === canon(only.slice().sort())) ? line(T('sbx_ex_o_only'), only.map(nm).join(' · ')) : ''].join('');
     },
     // (0.39.0b11) what a shake tried: each input with the values it was given, those nobody saw said apart; how much of all there was
     // that comes to; and what was left as it is
@@ -319,15 +328,17 @@ export const sandboxPartExplore = {
       const heldHtml = held.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
       const sinceHtml = since ? `<p class="sbxsince">${esc(P('sbx_ex_rules_since', since))} ${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}</p>` : '';
       // scenarios to keep
-      const toKeep = r.scenarios.filter((s) => !this._sbxExKept(s.key)).length;
+      // (0.39.0b11) first those that run what no saved check runs; the others, which add nothing to the checks, under a fold
+      const led = this._sbxExLed(x), news = led.filter((y) => !y.adds || y.adds.length), rest = led.filter((y) => y.adds && !y.adds.length), toKeep = (news.length ? news : led).filter((y) => !this._sbxExKept(y.s.key)).length;
       // (0.39.0b3) what a scenario is and what each of its two buttons is for, said once above them; each scenario in
       // labelled lines (what runs, what it leaves, what only it runs) in place of one run-on sentence
       const ranOf = (s) => s.out.ran.filter((k) => /^(automation|script)\./.test(k));
       const onlyOf = (s) => (r.scenarios.length < 2 ? [] : ranOf(s).filter((k) => !r.scenarios.some((o) => o !== s && o.out.ran.includes(k))));
+      const scRow = ({ s, adds }) => row({ key: 's-' + s.key, cls: 'sbxsc', lead: '<ha-icon icon="mdi:script-text-play-outline"></ha-icon>', title: this._sbxExStepsHtml(s.steps) + keptTag(s.key), sub: this._sbxExOutHtml(s.out, onlyOf(s), adds), actions: acts(show(s.key), keep(s.key)) });
       const does = (icon, what, says) => `<dt><ha-icon icon="${icon}" aria-hidden="true"></ha-icon>${esc(what)}</dt><dd>${esc(says)}</dd>`;
       const scWhat = `<div class="sbxwhat"><p>${esc(r.scenarios.length === 1 ? T('sbx_ex_sc_what_1') : T('sbx_ex_sc_what'))}</p><dl>${does('mdi:play-outline', T('sbx_ex_show'), T('sbx_ex_show_does'))}${can ? does('mdi:clipboard-check-outline', T('sbx_ex_keep'), T('sbx_ex_keep_does')) : ''}</dl></div>`;
       const scs = r.scenarios.length ? `<div class="sbxsec" data-key="scs"><div class="sbxsh"><h4 class="sbexh">${esc(started === r.pieces.length ? P('sbx_ex_sc_h', r.scenarios.length) : P('sbx_ex_sc_h_part', r.scenarios.length, { a: started, all: r.pieces.length }))}</h4>${can && toKeep ? btn({ act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-multiple-outline', text: P('sbx_ex_keep_all', toKeep), data: { k: 'all' } }) : ''}</div>${scWhat}`
-        + r.scenarios.map((s) => row({ key: 's-' + s.key, cls: 'sbxsc', lead: '<ha-icon icon="mdi:script-text-play-outline"></ha-icon>', title: this._sbxExStepsHtml(s.steps) + keptTag(s.key), sub: this._sbxExOutHtml(s.out, onlyOf(s)), actions: acts(show(s.key), keep(s.key)) })).join('') + '</div>' : '';
+        + (news.length ? '' : `<p class="sbxhad">${T('sbx_ex_had_all')}</p>`) + news.map(scRow).join('') + (rest.length ? fold({ key: 'ex-had', title: esc(news.length ? P('sbx_ex_had_h', rest.length) : P('sbx_ex_had_show', rest.length)), body: rest.map(scRow).join('') }) : '') + '</div>' : '';
       // each piece, with the least it takes
       const ways = r.pieces.filter((p) => p.level === 2 && p.key);
       const byPiece = ways.length ? fold({ key: 'ex-pieces', title: esc(P('sbx_ex_pieces_h', ways.length)), body: ways.map((p) => row({ key: 'w-' + p.id, title: `<b title="${esc(p.id)}">${nm(p.id)}</b>`, sub: this._sbxExStepsHtml(r.all.get(p.key).steps), actions: acts(show(p.key)) })).join('') }) : '';

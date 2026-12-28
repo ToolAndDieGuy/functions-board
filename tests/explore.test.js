@@ -55,6 +55,13 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   check('reach: one thing alone is enough where it is', did(stepsOf('light_on')) === `${MOTION}=on`, stepsOf('light_on'));
   check('reach: a scenario is listed once, with every piece it runs', res.scenarios.length <= 4 && res.scenarios.every((s) => s.covers.length >= 1) && res.scenarios.some((s) => s.covers.includes('automation.light_on')), res.scenarios.map((s) => s.covers));
   const sc = res.all.get(piece('guest').key);
+  // (0.39.0b11) beside saved checks: first the fewest that run what none of those runs, each with what it adds; the others add nothing
+  {
+    const sc = (key, ...ran) => ({ key, out: { ran } }), P1 = ['a.1', 'a.2', 'a.3', 'a.4'], l = [sc('w', 'a.1'), sc('x', 'a.1', 'a.2'), sc('y', 'a.2', 'a.3', 'a.4'), sc('z', 'a.4', 'b.other')];
+    const say = (had, pieces = P1) => L.reachFirst(l, pieces, new Set(had)).map((r) => r.s.key + ':' + r.adds.join('+')).join(' ');
+    check('reach: what no saved check runs comes first, by the fewest scenarios, each with the pieces it adds', say([]) === 'y:a.2+a.3+a.4 w:a.1 x: z:' && say(['a.3', 'a.4', 'a.1']) === 'x:a.2 w: y: z:', [say([]), say(['a.3', 'a.4', 'a.1'])]);
+    check('reach: ... with all of them run already none adds anything, and a piece of another function is no addition', say(P1) === 'w: x: y: z:' && say(['a.1', 'a.2', 'a.3', 'a.4', 'a.9'], P1.concat('a.9')) === 'w: x: y: z:', say(P1));
+  }
   check('reach: what a scenario came to is what a check of it expects', JSON.stringify(L.outcomeExpect(sc.out)) === JSON.stringify([{ k: 'state', id: FAN, state: 'on' }, { k: 'state', id: LAMP, state: 'on' }, { k: 'ran', id: 'automation.guest' }, { k: 'ran', id: 'automation.light_on' }]), L.outcomeExpect(sc.out));
   // one that can't run, and one that can only be started
   const ex2 = L.reachNew([never.id, washer.id]);

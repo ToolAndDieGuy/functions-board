@@ -226,6 +226,30 @@ test('0.39.0 Explore: a scenario shown, what was intended, and what was found is
   done();
 });
 
+test('0.39.0b11 Explore beside saved checks: what none of them runs comes first, and only that is ticked to be kept', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page, lid } = await ready(browser, fake);
+  // one there already: motion comes and goes, the light on and off again
+  const st = (state) => ({ state, attributes: {} });
+  await el(page, async (b, [l, c]) => { await fbSeed(b, l, [c]); }, [lid, { id: 'hall', name: 'Someone in the hall', at: Date.parse('2026-01-12T17:00:00Z'), items: [], answers: [], start: { [MOTION]: st('off'), [LAMP]: st('off'), [GUEST]: st('off'), [TEMP]: st('20') },
+    steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'set', id: MOTION, state: 'off' }, { op: 'advance', ms: 600000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }] }]);
+  await explore(page);
+  const seen1 = () => D(page, (b) => { const s = b._$.drawer.querySelector('.sbex [data-key="scs"]'), f = s && s.querySelector('[data-key="ex-had"]'), T1 = (x) => x.textContent.replace(/\s+/g, ' ').trim();
+    return s && f ? { lines: [...s.children].filter((x) => x.matches('.fbrow')).map((r) => [...r.querySelectorAll('.sbxol')].map(T1).filter((t) => /^No saved check runs/.test(t)).join()), had: T1(f.querySelector('summary')), open: f.open, rest: [...f.querySelectorAll('.fbrow')].map(T1), keep: T1(s.querySelector('.sbxsh [data-act="sbx-ex-keep"]')), n: b._sbx.ex.res.scenarios.length } : null; });
+  const s1 = await until(seen1, 15000).catch(() => null) || { lines: [], rest: [] };
+  check('0.39.0b11 the scenarios that run what no saved check runs are first, each saying which', s1.lines.length >= 2 && s1.lines.every((l) => /^No saved check runs \S/.test(l)) && s1.lines.some((l) => /Guest welcome/.test(l)) && !s1.lines.some((l) => /Hall light (on with|off after) motion/.test(l)), s1);
+  check('0.39.0b11 ... the others are under a fold, and can be kept from there', s1.rest.length === s1.n - s1.lines.length && s1.rest.length >= 1 && !s1.open && /run only what your saved checks run already|runs only what your saved checks run already/.test(s1.had) && s1.rest.every((t) => /Keep as a check/.test(t)), s1);
+  await fbq(page, '.drawer .sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]').click();
+  const dlg = await until(() => el(page, (b) => { const d = b._$.modal.querySelector('.exkdlg'); return d ? { on: [...d.querySelectorAll('input[name="exkeep"]')].map((x) => x.checked), go: d.querySelector('[data-act="sbx-ex-keep-go"]').textContent } : null; }), 8000).catch(() => null) || { on: [] };
+  check('0.39.0b11 ... kept together, all are offered and those that add something are ticked', s1.keep === `Keep all ${s1.lines.length} as checks` && dlg.on.length === s1.n && dlg.on.filter(Boolean).length === s1.lines.length && dlg.on.slice(0, s1.lines.length).every(Boolean) && dlg.go === `Keep ${s1.lines.length} checks`, { dlg, s1 });
+  await fbq(page, '.modal [data-act="sbx-ex-keep-go"]').click();
+  await until(() => el(page, (b, [l, m]) => (b._checksOf(l).length === m ? true : null), [lid, 1 + s1.lines.length]), 15000).catch(() => null);
+  const s2 = await seen1().catch(() => null), kept = await txt(page, '.sbex [data-key="scs"] > .fbrow');
+  check('0.39.0b11 ... kept, each stays where it is and says Kept', kept.length === s1.lines.length && kept.every((t) => /Kept/.test(t)), { kept, s2 });
+  check('0.39.0b11 Explore beside checks: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
 test('0.39.0 Shake it: every combination of what the function reads that changed in the past week, in more than one order', async ({ browser, fake }) => {
   test.setTimeout(240000);
   const { page } = await ready(browser, fake);

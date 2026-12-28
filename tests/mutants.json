@@ -19257,11 +19257,11 @@
  {
   "name": "explore: Keep all keeps what was kept already too",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "g.exKeep = x.res.scenarios.filter((s) => !this._sbxExKept(s.key)).map(",
-  "replace": "g.exKeep = x.res.scenarios.map(",
+  "find": "this._sbxExLed(x).filter(({ s }) => !this._sbxExKept(s.key)).map(",
+  "replace": "this._sbxExLed(x).map(",
   "suite": "board-explore",
-  "expect": "0.39.0b10 keeping several asks first",
-  "only": "finds a way to run each piece"
+  "only": "finds a way to run each piece",
+  "expect": "0.39.0b10 keeping several asks first"
  },
  {
   "name": "explore: pieces only started are listed with a way to run",
@@ -25895,5 +25895,94 @@
   "replace": "A[a] != null",
   "suite": "compare",
   "expect": "one that only says the state again is no value beside it"
+ },
+ {
+  "name": "explore: what the checks run already is ticked too (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "on: !!c && (!adds || adds.length > 0)",
+  "replace": "on: !!c",
+  "suite": "board-explore",
+  "only": "Explore beside saved checks",
+  "expect": "0.39.0b11 ... kept together, all are offered and those that add something are ticked"
+ },
+ {
+  "name": "explore: what no saved check runs isn't put first (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "_sbxExLed(x) { return x.had ?",
+  "replace": "_sbxExLed(x) { return x.hadX ?",
+  "suite": "board-explore",
+  "only": "Explore beside saved checks",
+  "expect": "0.39.0b11 the scenarios that run what no saved check runs are first"
+ },
+ {
+  "name": "explore: a scenario kept jumps to the others (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "_sbxExLed(x) { return x.had ? reachFirst(x.res.scenarios, x.res.pieces.map((p) => p.id), x.had)",
+  "replace": "_sbxExLed(x) { return x.had ? reachFirst(x.res.scenarios, x.res.pieces.map((p) => p.id), this._checksRun(x.label) || x.had)",
+  "suite": "board-explore",
+  "only": "Explore beside saved checks",
+  "expect": "0.39.0b11 ... kept, each stays where it is and says Kept"
+ },
+ {
+  "name": "reach: any scenario that adds something comes first, however little (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "reduce((a, b) => (b.adds.length > a.adds.length ? b : a));",
+  "replace": "find((x) => x.adds.length);",
+  "suite": "explore",
+  "expect": "reach: what no saved check runs comes first"
+ },
+ {
+  "name": "checks: what they run counts one that couldn't tell (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "(x.unsure ? [] : x.ran || [])",
+  "replace": "(x.ran ? [] : [])",
+  "suite": "board-explore",
+  "only": "Explore beside saved checks",
+  "expect": "0.39.0b11 the scenarios that run what no saved check runs are first"
+ },
+ {
+  "name": "checks: what one starts from isn't said (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "evid(esc(this._checkFromSays(c, r && r.from)), { cls: 'ckfrom1' }) + ",
+  "replace": "",
+  "suite": "board-rules",
+  "only": "each kind in the check",
+  "expect": "0.39.0b11 a check opened says what it starts from"
+ },
+ {
+  "name": "checks: what stays as it is isn't first (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "return l.filter((k) => !moved.has(k)).concat(l.filter((k) => moved.has(k)));",
+  "replace": "return l.filter((k) => moved.has(k)).concat(l.filter((k) => !moved.has(k)));",
+  "suite": "board-rules",
+  "only": "each kind in the check",
+  "expect": "0.39.0b11 a check opened says what it starts from"
+ },
+ {
+  "name": "checks: a new recording doesn't say what is new from the home (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "fresh = again ? Object.keys(cap.start)",
+  "replace": "fresh = !again ? Object.keys(cap.start)",
+  "suite": "core-saved",
+  "only": "can",
+  "expect": "0.39.0b11 it says what it starts from"
+ },
+ {
+  "name": "rules: the example is of another time (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "const s = x.secs || 0,",
+  "replace": "const s = (x.secs || 0) + 60,",
+  "suite": "board-rules",
+  "only": "each kind in the check",
+  "expect": "0.39.0b11 under each rule an example"
+ },
+ {
+  "name": "rules: how many times doesn't say what it counts (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/rules.js",
+  "find": "      if (x.k === 'times') return { run:",
+  "replace": "      if (x.k === 'times') return ''; if (x.k === 'timesX') return { run:",
+  "suite": "board-rules",
+  "only": "each kind in the check",
+  "expect": "0.39.0b11 under each rule an example"
  }
 ]

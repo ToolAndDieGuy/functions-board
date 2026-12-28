@@ -754,6 +754,11 @@ export const STR = {
     sbx_ex_o_runs_0: 'Runs nothing here.',
     sbx_ex_o_leaves: 'Leaves',
     sbx_ex_o_sets: 'Sets',
+    // (0.39.0b11: beside the saved checks there are)
+    sbx_ex_o_new: 'No saved check runs',
+    sbx_ex_had_all: 'Your saved checks run all of these pieces already.',
+    sbx_ex_had_h: { one: '1 more runs only what your saved checks run already', other: '{n} more run only what your saved checks run already' },
+    sbx_ex_had_show: { one: 'The scenario it found', other: 'The {n} scenarios it found' },
     sbx_ex_o_only: 'Only this one runs',
     sbx_ex_runs: 'Runs {names}.',
     sbx_ex_leaves: 'Leaves {what}.',

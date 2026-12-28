@@ -232,5 +232,18 @@ export function reachResult(ex) {
     ordersIn: ex.orders ? Math.max(0, ex.orders.of - ex.orders.list.length) : ord.length - least.length, inert: [...inert],
   };
 }
+// (0.39.0b11) the scenarios in the order they are worth keeping, where a function has saved checks already: first the fewest that
+// between them run what none of those checks runs, each with which pieces it adds; then the others, which add none. pieces: the
+// function's own; had: a Set of those its checks run. → [{ s, adds }]
+export function reachFirst(scenarios, pieces, had) {
+  const left = scenarios.slice(), out = [], open = new Set(pieces.filter((k) => !had.has(k) && scenarios.some((s) => s.out.ran.includes(k))));
+  while (open.size) {
+    const best = left.map((s) => ({ s, adds: [...open].filter((k) => s.out.ran.includes(k)) })).reduce((a, b) => (b.adds.length > a.adds.length ? b : a));
+    best.adds.forEach((k) => open.delete(k));
+    left.splice(left.indexOf(best.s), 1);
+    out.push(best);
+  }
+  return out.concat(left.map((s) => ({ s, adds: [] })));
+}
 // the things a search can do, by itself (what the screen says it will try)
 export const reachActs = (ins) => sbxTries(ins).slice(1).map((x) => x.step);
