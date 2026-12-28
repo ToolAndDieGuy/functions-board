@@ -259,7 +259,7 @@ export const PARTS = {
   },
   outline: {
     owns: ['_ol'],
-    offers: ['_olApply', '_olFit', '_olKey', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
+    offers: ['_olApply', '_olFit', '_olKey', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch', '_olTop'],
   },
   timeline: {
     owns: [],
@@ -378,7 +378,7 @@ export const USES = {
     model: ['_buildModel', '_cfgLate', '_loadDescriptions', '_readConfig'],
     nodered: ['_nrBack'],
     onoff: ['_offList', '_onDo', '_pause', '_pausesRead', '_renderPause'],
-    outline: ['_olFit'],
+    outline: ['_olFit', '_olTop'],
     pages: ['_followRoute', '_leavePage', '_pageBack', '_pushRoute', '_routeLabel', '_routeNow', '_showPage'],
     palette: ['_palSeen'],
     parked: ['_parkedFollow'],

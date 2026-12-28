@@ -24841,5 +24841,14 @@
   "suite": "board-home",
   "only": "Not in any function yet",
   "expect": "0.39.0b10 ... in one line of parts"
+ },
+ {
+  "name": "outline: the room over a list is asked only as it is drawn (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (all.some((x) => x.target !== this._$.board)) this._olTop(); });",
+  "replace": "});",
+  "suite": "board-versions",
+  "only": "a version's tab: Sandbox",
+  "expect": "0.39.0b10 a list starts under a version's strip"
  }
 ]

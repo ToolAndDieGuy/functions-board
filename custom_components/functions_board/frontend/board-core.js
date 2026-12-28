@@ -228,7 +228,7 @@ export class FunctionsBoard extends HTMLElement {
         // and what changed while it was away
         this._catchUp();
       }
-      if (this._ro && this._$) this._ro.observe(this._$.board);
+      if (this._ro && this._$) this._watchSizes();
       window.addEventListener('pagehide', this._flushNow);
       document.addEventListener('visibilitychange', this._flushNow);
       window.addEventListener('keydown', this._winKeyFn);
@@ -558,7 +558,15 @@ export class FunctionsBoard extends HTMLElement {
       this._applyMode();
       this._watchModal();
       this._watchDrawer();
-      if (window.ResizeObserver) { this._ro = new ResizeObserver(() => this._checkCompact()); this._ro.observe(this._$.board); }
+      this._watchSizes();
+    }
+    // the sizes something else goes by, asked again whenever they change, whoever changes them: the board's own (is it a phone's), and what
+    // lies over the top of a list, under which its rows start (0.39.0b10: a list drawn before them kept the room of another function's tabs)
+    _watchSizes() {
+      if (!window.ResizeObserver) return;
+      const { board, vtabs, secbar } = this._$;
+      if (!this._ro) this._ro = new ResizeObserver((all) => { if (all.some((x) => x.target === this._$.board)) this._checkCompact(); if (all.some((x) => x.target !== this._$.board)) this._olTop(); });
+      [board, vtabs, secbar].forEach((x) => this._ro.observe(x));
     }
 
     /* ---------- data loading ---------- */

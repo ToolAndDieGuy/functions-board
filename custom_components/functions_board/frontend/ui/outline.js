@@ -110,12 +110,16 @@ export const outlinePart = {
       else if (!rows.length) body = `<p class="olnone muted" role="status">${esc(T('ol_none', { q: S.q }))} ${btn({ kind: 'text', act: 'ol-clear', text: T('clear') })}</p>`;
       else if (S.sort === 'role') body = secs.map((s) => `<section class="olsec" data-key="g-${s.group}" aria-label="${esc(title[s.group][0])}"><h3 class="olh" tabindex="-1"><span>${title[s.group][0]}</span><span class="fbn">${s.rows.length}</span><small>${title[s.group][1]}</small></h3>${list(s.rows)}</section>`).join('');
       else body = list(rows);
-      // (the version tabs and a section's bar sit over the top of the board: the list starts under them)
-      const top = (this._$.vtabs.hidden ? 0 : this._$.vtabs.offsetHeight + 16) + (this._$.secbar.hidden ? 0 : this._$.secbar.offsetHeight + 12);
-      this._$.outline.style.paddingTop = top ? top + 'px' : '';
+      this._olTop();
       this._put(this._$.outline, head + jump + `<div class="olbody" aria-label="${T('ol_rows_a')}" role="group">${body}</div>`);
       this._olStates();
       this._olMark();
+    },
+    // the version tabs with their strip, and a section's bar, lie over the top of the board: the list starts under them (asked as they
+    // change too: core's _watchSizes)
+    _olTop() {
+      const room = (x, gap) => (x.hidden || !x.offsetHeight ? 0 : x.offsetHeight + gap), top = room(this._$.vtabs, 16) + room(this._$.secbar, 12), pad = top ? top + 'px' : '';
+      if (this._$.outline.style.paddingTop !== pad) this._$.outline.style.paddingTop = pad;
     },
     // what each row says of its piece now (its state line and marks), kept up with the states as the boxes are
     _olStates() {

@@ -73,8 +73,15 @@ test('0.38.1 a version\'s tab: Sandbox, Versions, the list, a panel\'s tabs and 
   await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   check('History: what the home did is on the Now tab, and it says so', await toastSaid(page, /History shows what your home did/) && await el(page, (b) => b._lensOf()) === 'now');
   await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  // the list under the version's strip, which is taller beside a panel
+  const under = () => el(page, async (b) => { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const x = b._$.vtabs, h = b._$.outline.querySelector('.olhead').getBoundingClientRect(); return { strip: x.hidden ? null : Math.round(x.getBoundingClientRect().bottom), list: Math.round(h.top), top: Math.round(b._$.vp.getBoundingClientRect().top) }; });
+  const wide = await under();
   await fbq(page, '.outline [data-act="ol-row"][data-key="automation.garage_left_open"]').click();
   await fbq(page, '.drawer .itabs').waitFor({ timeout: 8000 });
+  await page.setViewportSize({ width: 1060, height: 900 });
+  const beside = await until(async () => { const u = await under(); return u.strip > wide.strip ? u : null; }, 4000).catch(under);
+  check('0.39.0b10 a list starts under a version\'s strip, however tall it is just then', wide.list >= wide.strip && beside.strip > wide.strip && beside.list >= beside.strip, { wide, beside });
+  await page.setViewportSize({ width: 1400, height: 900 });
   const tabs = await fbq(page, '.drawer .itabs [data-act="insp-tab"]').allTextContents();
   await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="uses"]').click();
   const uses = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'impact') || null), 8000).catch(() => null);
@@ -106,6 +113,13 @@ test('0.38.1 a version\'s tab: Sandbox, Versions, the list, a panel\'s tabs and 
   check('... also while its tab is still being read: the page stays', await el(page, (b) => !!b._page && !b._ver && !b._$.page.hidden));
   await openFn(page, /garage/i);
   const back = await until(() => el(page, (b) => (!b._ver && b._model && b._$.vtabs.querySelectorAll('.vtab').length === 2) || null), 8000).catch(() => null);
+  // ... and a function with no such tabs has its list at the top
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  await openFn(page, /furnace/i);
+  const none = await until(async () => { const u = await under(); return u.strip === null && u.list - u.top < 20 ? u : null; }, 4000).catch(under);
+  check('0.39.0b10 another function\'s list doesn\'t keep the room of those tabs', none.strip === null && none.list - none.top < 20, none);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  await openFn(page, /garage/i);
   check('back on the function: what is there now, with the version\'s tab beside it', !!back && !/version=/.test(page.url()), [back, page.url()]);
   check('... with no errors', page.logs.length === 0, page.logs);
   await ctx.close();
