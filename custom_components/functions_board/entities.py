@@ -40,9 +40,9 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, Platform
+from homeassistant.const import ATTR_RESTORED, EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, Platform
 from homeassistant.core import CALLBACK_TYPE, Context, CoreState, Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     area_registry as ar,
     category_registry as cr,
@@ -61,6 +61,7 @@ from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATED
 from .gateway import Refused
 from .missing import SIGNAL_MISSING
 from .reader import Unread
+from .soon import Soon
 from .storage import Kept
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,6 +77,9 @@ SIGNAL_BOARD = "functions_board_board"
 QUICK_SECONDS = 1.0
 SLOW_SECONDS = 15.0
 SOON_SECONDS = 2.0
+# (0.39.0b11) entities set up again are told once they have come: so long after the last, and no later than that after the first. More than
+# so many are told as many, not by name
+ANEW_AFTER, ANEW_MOST, ANEW_NAMED = 1.0, 10.0, 200
 # (0.39.0) for this long after a switch, the function's fingerprint moving is the switch's doing, whichever look sees it. Home
 # Assistant loads a saved automation a moment after it says it is saved, so a look right after a switch can still read it as it
 # ran before: the look after that one sees it move, and it is no edit
@@ -223,6 +227,10 @@ class Hub:
         self._slow_due = 0.0
         self._slow_running = False
         self._slow_again = False
+        self._unlooked: set[str] = set()
+        # (0.39.0b11) entities set up again, or no more, since boards were last told
+        self._anew: set[str] = set()
+        self._anew_soon = Soon(hass, ANEW_AFTER, ANEW_MOST, self._tell_anew)
         # each function's fingerprint at the last slow look, and when each function was switched since (not an edit)
         self._prints: dict[str, str] = {}
         self._switched: dict[str, float] = {}
@@ -259,7 +267,7 @@ class Hub:
         self.refresh()
         for ev in _REGISTRIES:
             self._unsubs.append(hass.bus.async_listen(ev, self._registry_changed))
-        self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed, event_filter=_state_matters))
+        self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed, event_filter=self._state_matters))
         self._unsubs.append(hass.bus.async_listen(EVENT_CALL_SERVICE, self._reloaded, event_filter=_reload_matters))
         self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_UPDATED, self._board_changed))
         self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_MISSING, self.soon))
@@ -291,6 +299,7 @@ class Hub:
             if later:
                 later()
         self._quick = self._slow = None
+        self._anew_soon.cancel()
 
     @callback
     def register(self, add: Callable[[list[str]], None]) -> None:
@@ -307,10 +316,39 @@ class Hub:
         self.slow_soon()
 
     @callback
+    def _state_matters(self, data: Any) -> bool:
+        dom = data["entity_id"].split(".", 1)[0]
+        return dom in ("automation", "script") or dom in SLOW_DOMAINS or (_set_up(data) and self._gone_by(data["entity_id"]))
+
+    def _gone_by(self, entity_id: str) -> bool:
+        """(0.39.0b11) Whether something hangs on this entity's own settings: a board asked what it goes by, an answer of a check is of
+        its rule, or it is a piece of a function."""
+        board = self._board()
+        if entity_id in board.asked or (board.checks is not None and entity_id in board.checks.ruled()):
+            return True
+        entry = er.async_get(self.hass).async_get(entity_id)
+        return entry is not None and not entry.labels.isdisjoint(self.views)
+
+    @callback
     def _state_changed(self, event: Event) -> None:
-        self.soon()
-        if event.data["entity_id"].split(".", 1)[0] in SLOW_DOMAINS:
+        dom = (eid := event.data["entity_id"]).split(".", 1)[0]
+        if dom in ("automation", "script") or dom in SLOW_DOMAINS:
+            self.soon()
+        if dom in SLOW_DOMAINS:
             self.slow_soon()
+        elif dom not in ("automation", "script") and self.hass.state is CoreState.running:
+            self._anew.add(eid)
+            self._anew_soon.ask()
+
+    @callback
+    def _tell_anew(self) -> None:
+        """(0.39.0b11) Entities set up again (or just now, or no more): boards let go of what they held of them, and each function is
+        looked at. Changing the settings of a helper made in a form, reloading templates and MQTT's discovery show in nothing else:
+        Home Assistant takes the entity away and puts it back, and fires no other event. A board open meanwhile went on working such
+        a helper out by its old template."""
+        ids, self._anew = sorted(self._anew), set()
+        self._board().notify(self.hass, {"what": "sources", "ids": ids if len(ids) <= ANEW_NAMED else None, "client": ""})
+        self.slow_soon(SOON_SECONDS)
 
     @callback
     def _reloaded(self, _event: Event) -> None:
@@ -319,7 +357,7 @@ class Hub:
     @callback
     def _board_changed(self, change: dict[str, Any]) -> None:
         what, label = change.get("what"), change.get("label")
-        if what in ("changed", "results"):  # its own words (_note_changed, look_runs): nothing to look at again
+        if what in ("changed", "results", "sources"):  # its own words (_note_changed, look_runs, _tell_anew): nothing to look at again
             return
         if what in ("switch", "merged") and isinstance(label, str):
             self._switched[label] = self.hass.loop.time()
@@ -472,7 +510,13 @@ class Hub:
             # function (each function asking for itself read the whole automations file once per automation)
             reads = self.reader.reads()
             for label in list(self.views):
-                await self._look_slowly(label, reads)
+                try:
+                    await self._look_slowly(label, reads)
+                    self._unlooked.discard(label)
+                except Exception:  # noqa: BLE001 (0.39.0b11) one that can't be looked at, whatever the reason, doesn't keep the others from it
+                    if label not in self._unlooked:
+                        _LOGGER.exception("The function %s couldn't be looked at", label)
+                    self._unlooked.add(label)
                 if self._stopped:
                     return
             await self._last_snapshot()
@@ -699,10 +743,10 @@ def failed_text(res: dict[str, Any]) -> str:
     return f'"{name}" was only partly made active ({len(bad)} not done): {some}.{way}'
 
 
-@callback
-def _state_matters(data: Any) -> bool:
-    dom = data["entity_id"].split(".", 1)[0]
-    return dom in ("automation", "script") or dom in SLOW_DOMAINS
+def _set_up(data: Any) -> bool:
+    """Whether an entity was just set up, or taken away (Home Assistant keeps the place of one it knows: unavailable, `restored`)."""
+    old, new = data.get("old_state"), data.get("new_state")
+    return old is None or new is None or bool(old.attributes.get(ATTR_RESTORED) or new.attributes.get(ATTR_RESTORED))
 
 
 @callback

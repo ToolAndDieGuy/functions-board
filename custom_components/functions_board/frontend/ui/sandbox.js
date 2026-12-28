@@ -1,4 +1,4 @@
-import { dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -194,7 +194,7 @@ export const sandboxPart = joinPart('sandbox', {
       };
       // the engine's settings, kept: rewinding makes a new one from the same start, and so does the explorer (0.11.2)
       // the helpers that follow what they read: their rules, asked now if the board let go of them (a config changed)
-      const derived = this._model ? await this._followRules(this._model.nodes, states) : {};
+      const derived = await this._followRules(label, ids.map((id, i) => [id, cfgs[i]]), (check ? Object.keys(check.start).concat((check.expect || []).flatMap(expEnts)) : []).concat(this._fnRules(label).flatMap(expEnts)), states);
       extras.forEach((x) => { if (x.derived) derived[x.id] = x.derived; });
       // the triggers of the function's devices (0.13.0): every one the Press row can offer, and MQTT ones' topics
       const dt = await this._devTrigs(this._sbxDevIds(cfgs));

@@ -309,6 +309,73 @@ test('0.11.2 a saved check replays a helper that follows what it reads', async (
   check('0.11.2 a saved check replays a threshold helper following its sensor', res.ok && res.got[0] === 'on', res);
 });
 
+// 0.39.0b11 a run was given the rule of every helper the board had looked at so far: what came of a check hung on which functions had
+// been open before it (a helper of another one read something the check never captured), and its answer on all of the home's helpers
+test('0.39.0b11 What a check is given are its function\'s helpers and what those read in turn, whatever was open before', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  // the garage's own helper goes by another, which goes by a sensor; and a helper of nobody here goes by that sensor too, and by one more
+  const HOT = 'binary_sensor.fb_garage_hot', WARMEST = 'sensor.fb_warmest', T = 'sensor.fb_garage_temp', ELSE = 'sensor.fb_house_warmest', YARD = 'sensor.fb_yard_temp', RULED = 'binary_sensor.fb_too_warm';
+  for (const [id, platform, st] of [[HOT, 'threshold', 'off'], [WARMEST, 'min_max', '20.0'], [T, 'mqtt', '20'], [ELSE, 'min_max', '21.0'], [YARD, 'mqtt', '21'], [RULED, 'threshold', 'off']]) {
+    fake.entities.set(id, { entity_id: id, id: 'fbid' + id, platform, unique_id: id, labels: [], categories: {}, area_id: null, device_id: null, config_entry_id: null, disabled_by: null, hidden_by: null, name: null, original_name: id, icon: null, has_entity_name: false, entity_category: null, translation_key: null, options: {}, aliases: [], modified_at: 0, created_at: 0 });
+    await fake.setState(id, st, {});
+  }
+  const src = (entities, rule) => ({ entities, domains: [], all: false, how: 'options', rule });
+  fake.sources[HOT] = src([WARMEST], { kind: 'threshold', entity: WARMEST, lower: null, upper: 25, hysteresis: 1 });
+  fake.sources[WARMEST] = src([T], { kind: 'min_max', type: 'max', round: 1, entities: [T] });
+  fake.sources[ELSE] = src([T, YARD], { kind: 'min_max', type: 'max', round: 1, entities: [T, YARD] });
+  fake.sources[RULED] = src([T], { kind: 'threshold', entity: T, lower: null, upper: 25, hysteresis: 0 });
+  fake.sources[T] = Object.assign(src([], { kind: 'mqtt', domain: 'sensor', state: { topic: 'garage/temp', how: 'sensor', numeric: true, options: [] } }), { how: 'mqtt', topics: ['garage/temp'] });
+  const morning = await openFn(page, /morning/i);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: ELSE, labels: [morning] });
+  await openFn(page, /garage/i);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: HOT, labels: [garage] });
+  await fake.idle(400);
+  await until(() => el(page, (b, h) => (b._entMap.get(h) || { labels: [] }).labels.length || null, HOT), 10000);
+  const run = (step = { op: 'set', id: T, state: '26.5' }) => el(page, async (b, a) => {
+    const x = { k: 'state', id: a.HOT, state: 'on' }, at = Date.now();
+    const start = b._checkCapture(a.garage, { states: b._hass.states, reads: ['sun.sun', a.T], expect: [x] }).start;
+    delete start[a.WARMEST];
+    await fbSeed(b, a.garage, [{ id: 'fbhot2', name: 'Hot by the warmest', at, start, items: [], steps: [a.step], answers: [], expect: [x] }]);
+    await b._runChecks(a.garage, null, true);
+    const r = b._checkResOf(a.garage).get('fbhot2');
+    return { ok: r.ok, unsure: r.unsure || '', got: r.res.map((y) => y.got).join(), rules: Object.keys(r.given).filter((k) => k.startsWith('rule:')).map((k) => k.slice(5)).sort() };
+  }, { garage, T, HOT, WARMEST, step });
+  const alone = await run();
+  await openFn(page, /morning/i);
+  await until(() => el(page, (b, e) => (b._model && b._model.nodes.has(e) && b._src.has(e)) || null, ELSE), 10000);
+  await openFn(page, /garage/i);
+  await until(() => el(page, (b, h) => (b._model && b._model.nodes.has(h)) || null, HOT), 10000);
+  const after = await run();
+  check('0.39.0b11 a helper that goes by another helper is worked out through it', alone.ok && alone.got === 'on' && alone.rules.join() === [HOT, WARMEST].sort().join(), alone);
+  check('0.39.0b11 ... and a helper of another function, looked at before, is no part of it: the same answer, of the same things', JSON.stringify(after) === JSON.stringify(alone), { alone, after });
+  // an MQTT entity's rule says which messages it goes by: part of a run that sends one, and of no other (one found again after a start, or
+  // described otherwise by its hub, would have every check with it run again)
+  const sent = await run({ op: 'mqtt', topic: 'garage/temp', payload: '27' });
+  check('0.39.0b11 ... nor what an MQTT entity listens to, but where a message is sent', sent.ok && sent.rules.join() === [HOT, WARMEST, T].sort().join() && !alone.rules.includes(T), { sent, alone });
+  // a helper's settings changed in its form: Home Assistant says it went and came back, the integration that what it goes by is to be asked
+  // again. Of one this board holds nothing of, nothing is
+  const held = () => el(page, (b, h) => [b._src.has(h), b._cfgGen], HOT), was = await held();
+  await fake.notifyStore({ what: 'sources', ids: ['sensor.fb_nobodys'], client: '' });
+  await page.waitForTimeout(300);
+  const still = await held();
+  fake.sources[HOT] = src([WARMEST], { kind: 'threshold', entity: WARMEST, lower: null, upper: 30, hysteresis: 1 });
+  await fake.notifyStore({ what: 'sources', ids: [HOT, 'sensor.fb_nobodys'], client: '' });
+  await until(() => el(page, (b, h) => (((b._src.get(h) || {}).rule || {}).upper === 30) || null, HOT), 10000);
+  const higher = await run();
+  check('0.39.0b11 a helper\'s settings changed meanwhile: worked out by the new ones, and nothing is asked again for another\'s', was[0] && JSON.stringify(still) === JSON.stringify(was) && !higher.ok && higher.got === 'off', { was, still, higher });
+  // what a rule of the function's names is worked out too, for a check and in the sandbox: it stood still there, and the rule went by that
+  const ruled = await el(page, async (b, a) => {
+    await fbRules(b, a.garage, [{ k: 'apart', id: a.RULED, is: 'on', other: 'input_boolean.garage_auto_close', otherIs: 'on', secs: 0 }]);
+    b._src = new Map();
+    await b._runChecks(a.garage, null, true);
+    const r = b._checkResOf(a.garage).get('fbhot2');
+    b._src = new Map(); b._data.ui.sbxIntro = false;
+    await b._openSandbox();
+    return { check: Object.keys((r && r.given) || {}).filter((k) => k.startsWith('rule:')).map((k) => k.slice(5)).sort(), sandbox: Object.keys((b._sbx && b._sbx.opts && b._sbx.opts.derived) || {}).sort() };
+  }, { garage, RULED });
+  check('0.39.0b11 ... with what a rule of the function names, in a check as in the sandbox', ruled.check.join() === [HOT, RULED, WARMEST].sort().join() && ruled.sandbox.join() === [HOT, RULED, WARMEST, T].sort().join(), ruled);
+});
+
 test('0.11.2 the sandbox, whole home: the automations outside the function that its changes reach run too', async ({ browser, fake }) => {
   const { page } = await imported(browser);
   // outside the garage function: one the door reaches, one that reaches, and one nothing in it reaches

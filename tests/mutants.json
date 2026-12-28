@@ -1555,11 +1555,11 @@
  {
   "name": "board: the sandbox doesn't ask for the rules it's missing",
   "file": "custom_components/functions_board/frontend/ui/model.js",
-  "find": "    async _followRules(nodes, states) {\n      await this._askSources(nodes);",
-  "replace": "    async _followRules(nodes, states) {",
+  "find": "        ask.forEach((k) => seen.add(k));\n        await this._askSources(ask);\n",
+  "replace": "        ask.forEach((k) => seen.add(k));\n",
   "suite": "board-sandbox",
-  "expect": "which helpers follow what they read",
-  "only": "0.11.2 the sandbox: a helper follows"
+  "only": "0.11.2 the sandbox: a helper follows",
+  "expect": "which helpers follow what they read"
  },
  {
   "name": "backend: no rule for a threshold",
@@ -1572,11 +1572,11 @@
  {
   "name": "board: saved checks replay without the helpers' rules",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ", scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };",
-  "replace": ", scene: (id) => this._sceneCfg(id) };",
+  "find": "scene: (id) => this._sceneCfg(id), derived };",
+  "replace": "scene: (id) => this._sceneCfg(id), derived: {} };",
   "suite": "board-sandbox",
-  "expect": "a saved check replays a threshold helper",
-  "only": "0.11.2 a saved check replays a helper"
+  "only": "0.11.2 a saved check replays a helper",
+  "expect": "a saved check replays a threshold helper"
  },
  {
   "name": "sandbox: whole home starts only from what the function changes",
@@ -25817,7 +25817,7 @@
  {
   "name": "results, page: nor a helper's rule (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ".concat(Object.entries(o.derived).map(([k, d]) => ['rule:' + k, this._markOf(d.rule)]))",
+  "find": "        rules.filter((x) => !mq.includes(x)).forEach(ruled);\n",
   "replace": "",
   "suite": "core-saved",
   "only": "0.39.0b11 How a check came out",
@@ -26400,5 +26400,219 @@
   "suite": "backend",
   "only": "test_boarddata",
   "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "given: every helper the board looked at comes along again (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "      let ask = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat(",
+  "replace": "      let ask = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat([...this._src.keys()], ",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "... and a helper of another function, looked at before"
+ },
+ {
+  "name": "given: a helper that goes by another isn't followed through it (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "          return toList(x.entities);\n        });",
+  "replace": "          return [];\n        });",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "a helper that goes by another helper is worked out through it"
+ },
+ {
+  "name": "given: what a rule names stands still in a check (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": ".concat(label ? this._fnRules(label).flatMap(expEnts) : [])",
+  "replace": "",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "... with what a rule of the function names"
+ },
+ {
+  "name": "given: what a rule names stands still in the sandbox (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": ".concat(this._fnRules(label).flatMap(expEnts))",
+  "replace": "",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "... with what a rule of the function names"
+ },
+ {
+  "name": "given: an MQTT entity's rule is part of every run (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "mq = rules.filter(([, d]) => d.rule.kind === 'mqtt')",
+  "replace": "mq = []",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "... nor what an MQTT entity listens to"
+ },
+ {
+  "name": "given: ... and of none (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": "    if (this.o.onMqtt) this.o.onMqtt();\n",
+  "replace": "",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "... nor what an MQTT entity listens to"
+ },
+ {
+  "name": "anew, page: a helper's new settings aren't asked for (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
+  "find": "(this._model && this._model.nodes.has(id)))) this._configChanged(); return; }",
+  "replace": "(this._model && this._model.nodes.has(id)))) this._tuneRefresh(); return; }",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "a helper's settings changed meanwhile"
+ },
+ {
+  "name": "anew, page: everything is asked again for anything (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/saved.js",
+  "find": "if (!d.ids || d.ids.some((id) => this._src.has(id) || (this._model && this._model.nodes.has(id)))) this._configChanged();",
+  "replace": "this._configChanged();",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "a helper's settings changed meanwhile"
+ },
+ {
+  "name": "results, page: tried again on what it held (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "() => { this._heldOld(); left.forEach(",
+  "replace": "() => { left.forEach(",
+  "suite": "board-panel",
+  "only": "0.39.0b11 How a check came out here isn",
+  "expect": "... and at the first try again, everything read anew"
+ },
+ {
+  "name": "anew: a helper that went and came back isn't heard (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": " or (_set_up(data) and self._gone_by(data[\"entity_id\"]))",
+  "replace": "",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "anew: whatever comes and goes is told (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "(_set_up(data) and self._gone_by(data[\"entity_id\"]))",
+  "replace": "_set_up(data)",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "anew: any state of a helper is told (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "(_set_up(data) and self._gone_by(data[\"entity_id\"]))",
+  "replace": "self._gone_by(data[\"entity_id\"])",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "anew: one an answer is of isn't told before a board asked (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "if entity_id in board.asked or (board.checks is not None and entity_id in board.checks.ruled()):",
+  "replace": "if entity_id in board.asked:",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "anew: a function's own piece isn't told (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        return entry is not None and not entry.labels.isdisjoint(self.views)\n",
+  "replace": "        return False\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "anew: told while Home Assistant starts (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        elif dom not in (\"automation\", \"script\") and self.hass.state is CoreState.running:\n",
+  "replace": "        elif dom not in (\"automation\", \"script\"):\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "anew: told, and not looked at (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "\"client\": \"\"})\n        self.slow_soon(SOON_SECONDS)\n",
+  "replace": "\"client\": \"\"})\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "given: a helper that isn't set up has no rule (0.39.0b11)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": " is not None or not self._awaited(name[5:]):",
+  "replace": " is not None or True:",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "given: a rule that is gone can't be told (0.39.0b11)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": " is not None or not self._awaited(name[5:]):",
+  "replace": " is not None:",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "read: a number no browser can be sent ends the reading (0.39.0b11)",
+  "file": "custom_components/functions_board/prints.py",
+  "find": "        return json.loads(json.dumps(v, default=str))\n",
+  "replace": "        raise\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_at"
+ },
+ {
+  "name": "look: one function that can't be looked at keeps the others from it (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "                    self._unlooked.add(label)\n",
+  "replace": "                    self._unlooked.add(label)\n                    break\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_at"
+ },
+ {
+  "name": "look: said each time again (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "                    if label not in self._unlooked:\n",
+  "replace": "                    if True:\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_at"
+ },
+ {
+  "name": "look: said once and never again (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "                    self._unlooked.discard(label)\n",
+  "replace": "                    pass\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_at"
+ },
+ {
+  "name": "results, page: more than can be told is sent all the same (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": " && Object.keys(x.given || {}).length <= GIVEN_MAX",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "one that was given more than can be told"
+ },
+ {
+  "name": "limits: the page would send more than the integration takes (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/limits.js",
+  "find": "export const GIVEN_MAX = 2000;",
+  "replace": "export const GIVEN_MAX = 3000;",
+  "suite": "static",
+  "expect": "... and how much one run can have been given"
  }
 ]

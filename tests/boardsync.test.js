@@ -2,7 +2,7 @@
 // request, all of it or none), writing only what a person did on the board since, another board's newer one winning, and taking
 // in what another board saved. The integration here is tests/lib/boarddata.js, which answers as the real one does: the cases of
 // tests/shared/boarddata.json are played on both. Run: node --test tests/boardsync.test.js
-const { ANSWERS, BoardSync, overSaid, labelsGone } = require('./lib/board-lib');
+const { ANSWERS, BoardSync, GIVEN_MAX, overSaid, labelsGone } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const boarddata = require('./lib/boarddata');
 
@@ -254,6 +254,10 @@ const up = async (o) => { const x = pretend(o), r = await x.sync.load(); x.sync.
   check('results: what the runs were given is told with them, once for all that had the same, and which answers this sandbox gives', JSON.stringify(st.told.sets) === JSON.stringify([G]) && st.told.rows.every((r) => r.with === 0) && st.told.answers === ANSWERS, st.told);
   await sync.checksRan('garage', [{ id: 'k1', how: 'ok', given: G }, { id: 'k2', how: 'ok', given: { 'automation.a': 'm1', 'script.b': null } }]);
   check('results: ... each with its own where they differ', st.told.sets.length === 2 && st.told.rows.map((r) => r.with).join() === '0,1', st.told);
+  // more than the integration takes would be refused, with every other answer in the message, and an error in Home Assistant's log
+  const many = Object.fromEntries(Array.from({ length: GIVEN_MAX + 1 }, (_, i) => ['rule:sensor.s' + i, 'm']));
+  await sync.checksRan('garage', [{ id: 'k1', how: 'ok', given: many }, { id: 'k2', how: 'ok', given: G }]);
+  check('results: one that was given more than can be told isn\'t, and the others are', st.told.rows.map((r) => r.id).join() === 'k2' && st.told.sets.length === 1, { rows: st.told.rows, n: st.told.sets.map((s) => Object.keys(s).length) });
   await sync.checksRan('garage', [{ id: 'k1', how: 'failed', why: 'x'.repeat(3000) }, { id: 'gone', how: 'ok' }]);
   check('results: told with the marks this board has the checks by, one it no longer has left out', st.told.rows.length === 1 && st.told.rows[0].of === mark(chk('k1')) && st.told.rows[0].why.length === 2000 && st.told.rules === null, st.told);
   st.results = { garage: { k1: res(mark(chk('k1'))) } };

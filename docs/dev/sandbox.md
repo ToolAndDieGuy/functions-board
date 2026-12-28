@@ -292,13 +292,28 @@ be given now and wasn't then counts too (`needs`). `ANSWERS` (`lib/sandbox/check
 reads* goes into `given`, on both sides, or an answer outlives it. What a run is given is one thing from its start to its end
 (`held` in `of()`), the second run of `runCheck` too.
 
+**A run is given its function's helpers, and what those go by in turn** (`_followRules(label, cfgs, more, states)`, the sandbox's and
+a check's alike): the members, what the configurations name, `more` (what a check starts from, what an expectation or a rule of the
+function names), and from there on through each helper's own inputs. It was every helper this page had looked at so far: the same
+check came out as "can't tell" on a page that had shown another function before (a helper there read something the check hadn't
+captured), and its answer hung on every helper of the home. Nothing that a run is given may depend on what the page did before. An MQTT
+entity's rule is part of `given` only where the run sent a message (`onMqtt`): nothing else can reach it, and a device hub describes its
+devices again after every start.
+
 **Who tells whom** (found on a real Home Assistant, where the fake and the core had said it was fine). The integration remembers how
 each answer stood when boards were last told (`BoardData.stands`, `note_stands`): its hub's look at a change (`look_runs`, seconds after
 it) and a board that ran them both write it, and what stands otherwise is told as `results`; the first look after a start always. A page
 tells in one place, `_checksTell(label, ran, force)`: what it just ran, unless the integration has the same already, and, with nothing to
 run, what it has no answer for: a page runs its checks again half a second after a change, when the old answer still seems to
 count, so the telling waits for the look. What the integration doesn't take (`took`, `known`) was run on something this page hasn't heard
-of yet: it is no answer here either, and is run again a little later (`LEFT_MS`, `LEFT_MAX`).
+of yet: it is no answer here either, and is run again a little later (`LEFT_MS`, `LEFT_MAX`), everything it held read anew (`_heldOld`).
+
+**What Home Assistant says nothing of: a helper set up again.** A helper's settings changed in its form, templates reloaded and MQTT's
+discovery show only in the entity going (unavailable, `restored`) and coming back: no registry event, no reload of a configuration. A
+page left open worked it out by its old template for as long as it was open. The hub hears that (`_set_up`), for what a board asked
+about (`BoardData.asked`), what a kept answer is of (`Checks.ruled`) and the pieces of functions; it tells boards once they have come
+(`{ what: 'sources', ids }`, ids null for many: `_tell_anew`) and looks at each function. An entity Home Assistant knows and hasn't set
+up has no rule *that can be told*: left out by `given_now`, so the answer is "not known", and looked at when it comes.
 
 **What a run did has one teller**, `lib/sandbox/outcome.js`. `effectOf(entry)`: the state and the values that changed with it, without
 those that say nothing of it (`IDLE`, `again`: a closed cover's position of 0, how much of a timer is left). `effectSig` is that as

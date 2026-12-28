@@ -3,19 +3,23 @@ read as, how much there can be, and the way back. And how checks came out, kept 
 
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 import os
 from pathlib import Path
 from typing import Any
 
 import pytest
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.helpers import entity_registry as er, label_registry as lr
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.functions_board import DATA_KEY
 from custom_components.functions_board.boarddata import change, change_now, layout_mark
 from custom_components.functions_board.prints import mark
+from custom_components.functions_board.sources import rule_of
 from custom_components.functions_board.storage import WriteFailed
 
 from fb_home import edit_auto
@@ -489,3 +493,125 @@ async def test_each_time_an_answer_stops_counting_boards_are_told(hass: HomeAssi
     # a board that was there before anybody had looked (Home Assistant was starting: nothing was known then) is told how it stands
     board.stands.clear()
     assert await looked() == 1 and await looked() == 0
+
+
+async def test_a_helper_set_up_again_is_told_and_looked_at(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any) -> None:
+    """0.39.0b11: of a helper's settings changed in its form Home Assistant says only that the helper went and came back. An answer of its
+    rule stood until something else moved, and a board open meanwhile went on with the old template."""
+    home = await _home(hass, tmp_path)
+    ws, board, label, warm, rule = await hass_ws_client(hass), home.board, home.label, "binary_sensor.warm", "rule:binary_sensor.warm"
+    entry = MockConfigEntry(domain="template", title="Warm", options={"template_type": "binary_sensor", "name": "Warm", "state": "{{ states('input_number.minutes') | float(0) > 3 }}"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    add(hass, board, label, ck("a", "Comes on"))
+    m, own = board.checks.marks(label), sorted(board.reader.pieces(label))
+    told: list[Any] = []
+    board.notify = lambda h, c: told.append(c)
+
+    async def settle() -> list[Any]:
+        """What boards are told, once what came and went has settled (and before the look at each function)."""
+        await hass.async_block_till_done()
+        out = [t for t in told if t["what"] == "sources"]
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=1.5))
+        await hass.async_block_till_done()
+        assert not out, "told once it has settled"
+        out = [t for t in told if t["what"] == "sources"]
+        told.clear()
+        return out
+
+    def names() -> dict[str, str | None]:
+        return {**_set(hass, *own), rule: board.reader._mark_of(rule_of(hass, warm))}
+
+    # one nobody asked about, and that nothing goes by, comes and goes: nobody is told
+    hass.states.async_set("geo_location.somewhere", "12")
+    hass.states.async_remove("geo_location.somewhere")
+    assert await settle() == []
+    assert (await _ask(ws, "sources", entity_ids=[warm]))["sources"][warm]["rule"]["kind"] == "template"
+    got = await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[names()], answers=1)
+    assert got["took"] == ["a"] and got["results"]["a"]["current"] is True
+    await board.hub.async_look()
+    told.clear()
+    # its state alone says nothing of its rule
+    assert hass.states.get(warm).state == "on"
+    hass.states.async_set("input_number.minutes", "1")
+    assert await settle() == [] and hass.states.get(warm).state == "off"
+    # its template changed: told by name, once, and looked at then
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "state": "{{ states('input_number.minutes') | float(0) > 5 }}"})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert await settle() == [{"what": "sources", "ids": [warm], "client": ""}]
+    assert board.hub._slow is not None and board.hub._slow_due - hass.loop.time() <= 2.0
+    await board.hub.async_look()
+    assert [t["what"] for t in told].count("results") == 1 and (await _ask(ws, "checks", label=label))["results"]["a"]["current"] is False
+    assert (await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[names()], answers=1))["took"] == ["a"]
+    # not set up (its integration waits for something, MQTT's before it is discovered): that isn't "it has no rule"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert rule not in (await board.reader.given_now([rule])) and (await _ask(ws, "checks", label=label))["results"]["a"]["current"] is None
+    assert [t["ids"] for t in await settle()] == [[warm]]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert [t["ids"] for t in await settle()] == [[warm]] and (await _ask(ws, "checks", label=label))["results"]["a"]["current"] is True
+    # ... after a start too, when no board has asked yet: the answer kept is of its rule
+    board.asked.clear()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert [t["ids"] for t in await settle()] == [[warm]]
+    # a piece of a function, of which neither is so: its settings are part of a version
+    hass.states.async_set("sensor.other", "1")
+    hass.states.async_remove("sensor.other")
+    assert await settle() == []
+    er.async_get(hass).async_get_or_create("sensor", "demo", "other", suggested_object_id="other")
+    er.async_get(hass).async_update_entity("sensor.other", labels={label})
+    await hass.async_block_till_done()
+    told.clear()
+    hass.states.async_set("sensor.other", "1")
+    assert [t["ids"] for t in await settle()] == [["sensor.other"]]
+    # while Home Assistant starts, everything comes: boards read all of it again by themselves then
+    hass.set_state(CoreState.starting)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert await settle() == []
+    hass.set_state(CoreState.running)
+    # taken away for good: there is no rule any more
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (await board.reader.given_now([rule])) == {rule: None} and (await _ask(ws, "checks", label=label))["results"]["a"]["current"] is False
+
+
+async def test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_at(hass: HomeAssistant, tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """0.39.0b11: a number longer than 64 bits in one automation (Home Assistant can't send such a configuration to its own editor either)
+    ended the look at every function, at that one: those after it had no status and no telling until it was gone."""
+    home = await _home(hass, tmp_path)
+    board, label = home.board, home.label
+    ent = board.reader._running("automation", "automation.porch_on")
+    ent.raw_config = {**ent.raw_config, "variables": {"card": 123456789012345678901234567890}}
+    now = await board.reader.given_now(["automation.porch_on", "automation.porch_off"])
+    assert all(isinstance(now[k], str) for k in ("automation.porch_on", "automation.porch_off"))
+    lr.async_get(hass).async_create("Attic")
+    board.data = {**board.data, "functions": [label, "attic"]}
+    board.hub.refresh()
+    assert list(board.hub.views) == [label, "attic"]
+    seen: list[str] = []
+    real = board.hub._look_slowly
+
+    async def watched(lab: str, reads: Any = None) -> None:
+        await real(lab, reads)
+        seen.append(lab)
+
+    board.hub._look_slowly = watched
+    await board.hub.async_look()
+    assert seen == [label, "attic"] and "couldn't be looked at" not in caplog.text
+
+    # whatever else goes wrong with one is said once, and the others are looked at
+    async def wrong(lab: str, reads: Any = None) -> None:
+        if lab == label:
+            raise RuntimeError("something nobody thought of")
+        await watched(lab, reads)
+
+    board.hub._look_slowly = wrong
+    seen.clear()
+    await board.hub.async_look()
+    await board.hub.async_look()
+    assert seen == ["attic", "attic"] and caplog.text.count(f"The function {label} couldn't be looked at") == 1
+    board.hub._look_slowly = watched
+    await board.hub.async_look()
+    board.hub._look_slowly = wrong
+    await board.hub.async_look()
+    assert caplog.text.count("couldn't be looked at") == 2, "said again once it had been looked at"

@@ -732,8 +732,7 @@ export class FunctionsBoard extends HTMLElement {
       this._flushSave();
       // (0.36.10, S2) and the next change takes a snapshot of how things are now
       this._snaps.rearm();
-      this._store.changed('cfg:'); this._store.changed('reg');
-      this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
+      this._store.changed('reg'); this._heldOld();
       this._regWarm = false;
       this._clock.once('probscan2', 3000, () => this._scanProblems());
       this._clock.after('reg', 300, async () => {
@@ -747,10 +746,13 @@ export class FunctionsBoard extends HTMLElement {
       try { return await c.subscribeMessage((m) => this._onShared(m), { type: 'functions_board/subscribe' }, { optional: 'an integration before 0.4 tells boards of changes with an event instead' }); }
       catch (e) { return c.subscribeEvents((ev) => this._onShared(Object.assign({ what: 'all' }, (ev && ev.data) || {})), 'functions_board_updated'); }
     }
+    // what the board holds of configurations, and of what helpers go by, may be of before: asked for anew when it is next needed, and
+    // no answer worked out on it counts any more
+    _heldOld() { this._store.changed('cfg:'); this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1; }
     // configs changed: forget the cached ones and redraw the open function, at most once a second
     _configChanged() {
       this._snaps.heard();
-      this._store.changed('cfg:'); this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
+      this._heldOld();
       this._tuneRefresh();
       this._answersMoved();
       this._clock.once('probscan2', 3000, () => this._scanProblems());

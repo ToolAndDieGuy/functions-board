@@ -32,7 +32,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
-from . import changes, joined, services, websocket
+from . import joined, services, websocket
 from .entities import BOARD_DEVICE, PLATFORMS, Hub
 from .checks import Checks
 from .gateway import Gateway, Refused
@@ -118,6 +118,8 @@ class BoardData:
     # (0.39.0b11) how each function's kept answers stood (each check: still of how things are) when open boards were last told: by its
     # hub's look, or by a board that ran them (note_stands). What isn't as it was told then is told
     stands: dict[str, dict[str, bool | None]] = field(default_factory=dict)
+    # (0.39.0b11) the entities boards asked about, what they go by (functions_board/sources): a board is told when one is set up again
+    asked: set[str] = field(default_factory=set)
     # (0.39.0) what people set aside across the home (setaside.py): the one list of it
     aside: SetAside | None = None
     # (0.39.0) what was changed about each function, and what its checks said (fnlog.py)

@@ -247,7 +247,6 @@ class Applying:
         items = {k: it for k, it in (snap.get("items") or {}).items() if isinstance(it, dict) and item_kind(k, it)}
         ver_members = [k for k in snap.get("members") or [] if isinstance(k, str)]
         names, read, who = plan["names"], plan["_read"], plan["_who"]
-        entries = await self.reader.helper_entries()
         rows: list[dict[str, Any]] = []
         notes: list[dict[str, Any]] = []
 

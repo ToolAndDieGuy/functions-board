@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Iterable
-import json
 import logging
 from typing import Any
 
@@ -42,7 +41,6 @@ from homeassistant.helpers import (
     label_registry as lr,
 )
 from homeassistant.helpers.entity_component import DATA_INSTANCES
-from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
 from homeassistant.loader import async_get_integration
 
@@ -51,7 +49,7 @@ from .const import HELPER_COLLECTIONS, LAYOUT_ASIDE, PAUSE_KEYS
 from .devices import all_devices
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
-from .prints import canon, device_ids_in, short_hash
+from .prints import canon, device_ids_in, plain, short_hash
 from .sources import rule_of
 from .uses import Uses, read_uses
 
@@ -68,11 +66,6 @@ class Unread(HomeAssistantError):
     """Something couldn't be read. Never taken for "not there"."""
 
     code = "unreadable"
-
-
-def plain(v: Any) -> Any:
-    """What a browser would have been sent: plain data, a copy."""
-    return json.loads(json_bytes(v))
 
 
 def entry_dict(e: er.RegistryEntry) -> dict[str, Any]:
@@ -611,7 +604,8 @@ class Reader:
         """(0.39.0b11) The fingerprint of each thing a check's run is given, as Home Assistant has it now, made as the board makes it
         of what it handed its sandbox (canon, short_hash): the steps an automation or script runs, what a scene of the editor sets,
         the rule a helper is worked out by ("rule:<entity>"), and what an area, a floor, a label or a device holds
-        ("target:area:<id>"). None for one that isn't there. None altogether while Home Assistant starts: nothing can be compared yet."""
+        ("target:area:<id>"). None for one that isn't there; left out, one that can't be told: scenes that couldn't be read, a helper
+        Home Assistant knows and hasn't set up (MQTT's right after a start). None altogether while Home Assistant starts."""
         if self.hass.state is not CoreState.running:
             return None
         out: dict[str, str | None] = {}
@@ -619,7 +613,8 @@ class Reader:
         for name in set(names):
             dom = name.split(".", 1)[0]
             if name.startswith("rule:"):
-                out[name] = self._mark_of(rule_of(self.hass, name[5:]))
+                if (rule := rule_of(self.hass, name[5:])) is not None or not self._awaited(name[5:]):
+                    out[name] = self._mark_of(rule)
             elif name.startswith("target:"):
                 out[name] = self._mark_of(self._held_by(*name.split(":", 2)[1:]))
             elif dom in ("automation", "script"):
@@ -643,6 +638,11 @@ class Reader:
                 for name in scenes:
                     out.pop(name)
         return out
+
+    def _awaited(self, entity_id: str) -> bool:
+        """Whether Home Assistant knows this entity and hasn't set it up: what it goes by can't be told."""
+        entry, comp = er.async_get(self.hass).async_get(entity_id), self.hass.data.get(DATA_INSTANCES, {}).get(entity_id.split(".", 1)[0])
+        return entry is not None and entry.disabled_by is None and (comp is None or comp.get_entity(entity_id) is None)
 
     def _held_by(self, kind: str, ref: str = "") -> list[str] | None:
         """The entities an area, a floor, a label or a device stands for in a target, as Home Assistant tells the board."""

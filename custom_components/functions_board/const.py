@@ -39,6 +39,8 @@ MAX_CHECKS_BYTES: Final = 10_000_000
 # written, with the numbers, where it was stored whole and cut short at the next read
 CHECK_PARTS_MAX: Final = {"start": 300, "steps": 100, "answers": 50, "expect": 100, "items": 300}
 LAYOUT_PARTS_MAX: Final = {"pins": 200, "panel.groups": 50, "panel.presets": 30, "dismissed": 500, "tools": 100}
+# (0.39.0b11) the things one run of a check was given, that its answer can come with (GIVEN_MAX there)
+MAX_GIVEN: Final = 2000
 # saved versions of functions (versions.py): one snapshot, how many per function, all of them together
 # (0.38.0) 2.5 MB: a version keeps the function's saved checks too (themselves up to 1 MB)
 MAX_VERSION_BYTES: Final = 2_500_000

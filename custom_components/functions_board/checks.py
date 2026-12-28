@@ -177,6 +177,7 @@ class Checks:
         # (0.39.0b11) and what they were given, each such set once: {label: {runs: {what: its fingerprint, or None: there was none}}}
         self.results: dict[str, dict[str, dict[str, Any]]] = {}
         self.given: dict[str, dict[str, dict[str, str | None]]] = {}
+        self._ruled: frozenset[str] | None = None
         self._marks: dict[str, tuple[Any, dict[str, str]]] = {}
 
     async def async_load(self) -> None:
@@ -206,7 +207,7 @@ class Checks:
         revs = raw.get("revs") if isinstance(raw, dict) else None
         self.revs = {k: v for k, v in (revs if isinstance(revs, dict) else {}).items() if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
         self.results = _clean_results(raw.get("results") if isinstance(raw, dict) else None, out)
-        self.given = _clean_ran(raw.get("given") if isinstance(raw, dict) else None, self.results)
+        self.given, self._ruled = _clean_ran(raw.get("given") if isinstance(raw, dict) else None, self.results), None
 
     def _data(self, by_label: dict[str, list[dict[str, Any]]] | None = None, revs: dict[str, int] | None = None, invalid: dict[str, list[Any]] | None = None) -> dict[str, Any]:
         """The whole store as it is written (what is given: that instead of what is held)."""
@@ -262,7 +263,14 @@ class Checks:
 
     # ---------- how they came out
 
+    def ruled(self) -> frozenset[str]:
+        """The entities whose rule an answer kept is of (a helper worked out by its settings)."""
+        if self._ruled is None:
+            self._ruled = frozenset(k[5:] for own in self.given.values() for one in own.values() for k in one if k.startswith("rule:"))
+        return self._ruled
+
     def _keep_given(self, label: str) -> None:
+        self._ruled = None
         used = {r["runs"] for r in self.results.get(label, {}).values()}
         if left := {k: v for k, v in self.given.get(label, {}).items() if k in used}:
             self.given[label] = left

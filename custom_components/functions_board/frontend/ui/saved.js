@@ -178,6 +178,9 @@ export const savedPart = {
       // (0.37.0) another board dismissed a template that hasn't been true, or brought one back
       // (0.39.0) ... or something else set aside across the home
       if (d.what === 'aside') { this._ha.quiet(this._sync.asideRead().then(() => this._asideHeard()), 'what was set aside stays as it was read', null); return; }
+      // (0.39.0b11) entities set up again: a helper's settings changed in its form, templates reloaded, MQTT's discovery. What one goes by
+      // may be another now, and Home Assistant itself says nothing of it (ids: null for many)
+      if (d.what === 'sources') { if (!d.ids || d.ids.some((id) => this._src.has(id) || (this._model && this._model.nodes.has(id)))) this._configChanged(); return; }
       // a function's saved checks or rules, or (0.39.0b9) how its checks came out on another board
       if ((d.what === 'checks' || d.what === 'results') && d.label) { if (await this._sync.takeRemoteChecks(this._data, d.label)) this._boardMoved([d.label]); return; }
       const act = this.shadowRoot.activeElement;

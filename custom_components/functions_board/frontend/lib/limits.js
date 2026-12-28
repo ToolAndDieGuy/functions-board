@@ -6,6 +6,9 @@ import { T } from './i18n.js';
 export const CHECK_MAX = { start: 300, steps: 100, answers: 50, expect: 100, items: 300 };
 // one function's layout: the lists in it, by where they are
 export const LAYOUT_MAX = { pins: 200, 'panel.groups': 50, 'panel.presets': 30, dismissed: 500, tools: 100 };
+// (0.39.0b11) the things one run of a check can have been given and still be told to the integration (one that acts on a whole big home
+// by its label could have more): its answer stays this page's own
+export const GIVEN_MAX = 2000;
 
 // what a check holds too much of: [{ what, n, most }]
 export function checkOver(c) {

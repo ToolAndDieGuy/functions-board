@@ -16,6 +16,7 @@
 // the write gateway is for that.
 import { canon } from './constants.js';
 import { ANSWERS, cleanCheck, expKnown } from './sandbox/checks.js';
+import { GIVEN_MAX } from './limits.js';
 import { FN_RULES_ID } from './sandbox/rules.js';
 import { cleanLayout } from './clean.js';
 import { cleanHomeView } from './home.js';
@@ -425,7 +426,7 @@ export class BoardSync {
   // taken, and whether it could tell (known), or null when it wasn't asked or didn't answer
   async checksRan(label, rows) {
     const marks = this.marks[label] || {}, sets = [], at = new Map(), setOf = (g) => { const k = canon(g || {}); if (!at.has(k)) { at.set(k, sets.length); sets.push(g || {}); } return at.get(k); };
-    const sent = rows.filter((x) => marks[x.id]).map((x) => Object.assign({ id: x.id, of: marks[x.id], how: x.how, with: setOf(x.given) }, x.why ? { why: String(x.why).slice(0, 2000) } : {}));
+    const sent = rows.filter((x) => marks[x.id] && Object.keys(x.given || {}).length <= GIVEN_MAX).map((x) => Object.assign({ id: x.id, of: marks[x.id], how: x.how, with: setOf(x.given) }, x.why ? { why: String(x.why).slice(0, 2000) } : {}));
     if (this.mode !== 'shared' || !sent.length) return null;
     const r = await this.link.ask({ type: 'functions_board/check_results', label, rows: sent, sets, answers: ANSWERS, rules: marks[FN_RULES_ID] || null, client: this.client() }, { optional: 'the answer shows here all the same; other boards don\'t have it', fallback: null });
     if (r && r.results) this._resultsTake(label, r.results, this._ms(r));

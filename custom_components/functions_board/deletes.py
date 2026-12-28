@@ -183,7 +183,6 @@ class Deletes:
         if rec is None:
             raise Refused("not_found", "No such copy")
         kind, key, item = rec["kind"], rec["key"], rec["item"]
-        labels = lr.async_get(self.hass)
         # (rc4) who each entity holding the label or category was (a copy from before has only their entity ids)
         held_by = rec.get("holders_who") if isinstance(rec.get("holders_who"), dict) else {}
 

@@ -643,7 +643,8 @@ export const problemsPart = {
       this._pageRefresh();
       const got = this._checkRes.get(label) || new Map(), left = r && r.known ? list.filter((c) => !r.took.includes(c.id) && got.get(c.id) === now.get(c.id)) : [], n = left.length ? (this._chkLeft.get(label) || 0) + 1 : 0;
       this._chkLeft.set(label, n);
-      if (n && n <= LEFT_MAX) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (n - 1), () => { left.forEach((c) => got.delete(c.id)); return this._runChecks(label); });
+      // (something it was given is another in Home Assistant, and this board hadn't heard: all of it is read anew)
+      if (n && n <= LEFT_MAX) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (n - 1), () => { this._heldOld(); left.forEach((c) => got.delete(c.id)); return this._runChecks(label); });
     },
     // why a check didn't pass, in plain words ('' when it did)
     _checkWhy(c, x) {
@@ -675,27 +676,21 @@ export const problemsPart = {
         return ids.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg);
       };
       const itemsList = await Promise.all(list.map((c) => itemsFor(c)));
-      const seenItems = new Map();
-      itemsList.forEach((items) => items.forEach((x) => { if (!seenItems.has(x.id)) seenItems.set(x.id, x.cfg); }));
-      const known = (x) => this._known(x);
-      const allRefs = [...seenItems.entries(), ...also.filter((x) => x.cfg).map((x) => [x.id, x.cfg])].flatMap(([id, cfg]) => analyze(cfg, id.startsWith('script.'), known).refs);
-      await this._reachPrep(allRefs);
+      const derived = await this._followRules(label, [...new Map(itemsList.flat().map((x) => [x.id, x.cfg])), ...also.map((x) => [x.id, x.cfg])],
+        list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))).concat(label ? this._fnRules(label).flatMap(expEnts) : []), this._hass.states);
       const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
-      const candIds = new Set(this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id));
-      allRefs.forEach((r) => { if (EXACT_RE.test(r.ref)) candIds.add(r.ref); this._reached(r).forEach((x) => candIds.add(x)); });
-      list.forEach((c) => {
-        Object.keys(c.start || {}).forEach((k) => { if (EXACT_RE.test(k)) candIds.add(k); });
-        (c.expect || []).forEach((x) => { if (x) [x.id, x.other].forEach((id) => { if (EXACT_RE.test(id || '')) candIds.add(id); }); });
-      });
       const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()),
-        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };
+        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived };
       const of = async (items) => {
-        const cfgs = items.map((x) => x.cfg), given = new Map(items.map((x) => [x.id, this._markOf(x.cfg)]).concat(Object.entries(o.derived).map(([k, d]) => ['rule:' + k, this._markOf(d.rule)])));
+        const cfgs = items.map((x) => x.cfg), given = new Map(items.map((x) => [x.id, this._markOf(x.cfg)])), rules = Object.entries(derived), mq = rules.filter(([, d]) => d.rule.kind === 'mqtt'), ruled = ([k, d]) => given.set('rule:' + k, this._markOf(d.rule));
+        rules.filter((x) => !mq.includes(x)).forEach(ruled);
         // (what a run is given is one thing from its start to its end, and for the second run of the same check too (runCheck): an area
         // that got a light in between made the check "can't tell", and its answer was of neither)
         const held = new Map(), note = async (id, read) => { if (!held.has(id)) held.set(id, read()); const v = await held.get(id); if (!given.has(id)) given.set(id, this._markOf(v)); return v; };
         return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o, { given, fetch: (id) => note(id, () => o.fetch(id)), scene: (id) => note(id, () => o.scene(id)),
+          // (an MQTT entity's rule says which messages it goes by: it is part of a run that sent one, and of no other)
+          onMqtt: () => { mq.splice(0).forEach(ruled); },
           resolve: (ref) => { const k = 'target:' + ref; if (!held.has(k)) { const l = o.resolve(ref); held.set(k, l); given.set(k, textMark(canon([...l].sort()))); } return held.get(k); } });
       };
       return { items: itemsList, of };

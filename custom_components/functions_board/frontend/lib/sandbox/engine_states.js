@@ -138,6 +138,7 @@ export const engineStates = {
     await this.setState(id, on ? m.st : 'unavailable', A, lid, false, lid ? 'mqtt:' + f.topic : null, { whole: true, now: !!lid });
   },
   async _mqttEnts(msg, lid) {
+    if (this.o.onMqtt) this.o.onMqtt();
     // each entity that wants its state written, in the order they asked; Home Assistant writes them last first
     // (its write requests are a dict it pops), each handed out as it's written (found by the differential test).
     // Of two entities on one topic, which asks first changes from one start of Home Assistant to the next (its

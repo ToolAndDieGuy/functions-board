@@ -20,6 +20,7 @@ from .checks import HOW, RULES_ID
 from .const import (
     MAX_CLIENT_LEN,
     MAX_DATA_BYTES,
+    MAX_GIVEN,
     MAX_LABEL_LEN,
     MAX_LAYOUT_BYTES,
     MAX_SNAP_KEEP,
@@ -356,6 +357,8 @@ async def ws_sources(
     """What each derived helper reads: template entities and helpers set up in the UI."""
     # (0.37.1, N51) with the entities that couldn't be looked into, so "nothing found" isn't taken for "reads nothing"
     unread: set[str] = set()
+    if (board := _board(hass)) is not None:
+        board.asked.update(msg["entity_ids"])
     sources = await async_sources(
         hass, msg["entity_ids"], include_templates=bool(msg.get("include_templates")), unread=unread
     )
@@ -922,7 +925,7 @@ _CHECK_ROWS = vol.All(
     vol.Length(min=1, max=100),
 )
 # (0.39.0b11) what those runs were given: each thing by name, with its fingerprint (None: there was none)
-_GIVEN = vol.All([vol.All({vol.All(str, vol.Length(max=300)): vol.Any(None, vol.All(str, vol.Length(max=64)))}, vol.Length(max=2000))], vol.Length(max=100))
+_GIVEN = vol.All([vol.All({vol.All(str, vol.Length(max=300)): vol.Any(None, vol.All(str, vol.Length(max=64)))}, vol.Length(max=MAX_GIVEN))], vol.Length(max=100))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log", vol.Required("label"): _LABEL})

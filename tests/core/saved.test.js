@@ -139,6 +139,11 @@ test('0.39.0b11 A configuration changed with a board open: how the check comes o
   // what an area holds is known to the integration alone: this page hears of it, and runs the check again
   await home.edit('light.sink', { area_id: 'kitchen' }); await home.later(15);
   check('... and when only what an area holds changed', same([(await answer(home)).how, (await answer(home)).current], ['ok', true]), await answer(home));
+  // of a helper's other template Home Assistant says only that the helper went and came back: the check was run with the old one, for as
+  // long as the page was open
+  const conf = home.spec.files['configuration.yaml'], template = async (text) => { await home.rewrite('configuration.yaml', text, 'template'); await home.later(15); const a = await answer(home); return [a.how, a.current]; };
+  const less = await template(conf.replace('< 50', '< 15')), back = await template(conf);
+  check('... and when only a helper\'s template did: run again by the new one, by which it fails, and again with the old one put back', same([less, back], [['failed', true], ['ok', true]]), { less, back });
   const two = await another();
   check('... which a second board says, without the function having been opened there', /1 of 1 checks pass|1\/1/.test(await two.board.words()) || !/to run again/.test(await two.board.words()), await two.board.words());
 });

@@ -843,6 +843,14 @@ test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little
   const taken = await until(() => { const l = sent(); return l[l.length - 1].took.includes('k1') ? l.length : null; }, 12000);
   await page.waitForTimeout(2500);
   check('0.39.0b11 ... until it is of how things are; then it rests', taken != null && sent().length === taken, { taken, now: sent().length, took: sent().map((r) => r.took.length) });
+  // ... read anew: what this page held of it was of before (a configuration is held for a minute, what a helper goes by for as long as
+  // nothing says that it changed)
+  const cfg = fake.autoByEntity && fake.autoByEntity[A] ? fake.autoByEntity[A] : fake.autos[(fake.states.get(A) || { attributes: {} }).attributes.id];
+  cfg.description = 'changed where this page doesn\'t hear it';
+  const to = sent().length;
+  await el(page, (b, l) => b._runChecks(l, null, true), lid);
+  await until(() => { const l = sent().slice(to); return l.length >= 2 && l[l.length - 1].took.includes('k1') ? true : null; }, 6000);
+  check('0.39.0b11 ... and at the first try again, everything read anew', sent().slice(to).map((r) => r.took.length).join() === '0,1', sent().slice(to).map((r) => r.took.length));
   // (what a run is given stays one thing to its end, whatever the page hears meanwhile)
   const one = await el(page, async (b, l) => { b._tgt.set('area:garage', { entities: ['light.bed_light'] }); const run = await b._checksWith(l, b._checksOf(l), null), o = await run.of(run.items[0]), x = o.resolve('area:garage'); b._tgt.set('area:garage', { entities: [] }); return [x.join(), o.resolve('area:garage').join(), o.given.get('target:area:garage') != null]; }, lid);
   check('0.39.0b11 a run goes by one answer of what an area holds, from its start to its end', JSON.stringify(one) === '["light.bed_light","light.bed_light",true]', one);

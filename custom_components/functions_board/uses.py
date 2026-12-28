@@ -18,7 +18,6 @@ build_uses(data) is pure: everything comes in. read_uses(hass, board) gathers `d
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable
-import json
 import re
 from typing import Any
 
@@ -26,10 +25,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.entity import entity_sources
 from homeassistant.helpers.entity_component import DATA_INSTANCES
-from homeassistant.helpers.json import json_bytes
 from homeassistant.loader import async_get_integration
 
 from .devices import all_devices
+from .prints import plain
 from .sources import async_sources
 
 # something that could be an entity id, wherever it is written (a known one counts)
@@ -292,11 +291,6 @@ def build_uses(data: dict[str, Any]) -> Uses:
         idx.complete = False
         idx.unread.extend(str(x) for x in data["unread"])
     return idx
-
-
-def plain(v: Any) -> Any:
-    """A config as the board would be sent it: plain data, a copy."""
-    return json.loads(json_bytes(v))
 
 
 def registry_data(hass: HomeAssistant) -> dict[str, Any]:

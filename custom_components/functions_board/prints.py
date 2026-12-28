@@ -23,6 +23,8 @@ import json
 import math
 from typing import Any
 
+from homeassistant.helpers.json import json_bytes
+
 from .const import HELPER_COLLECTIONS
 
 # the kinds of items a version held before 0.38.0 (fmt 1): what its fingerprint was made over
@@ -95,6 +97,16 @@ def canon(v: Any) -> str:
         by = {str(k): x for k, x in v.items()}
         return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + canon(by[k]) for k in js_keys(by)) + "}"
     return json.dumps(str(v), ensure_ascii=False)
+
+
+def plain(v: Any) -> Any:
+    """What a browser would have been sent: plain data, a copy. (0.39.0b11) What none can be sent (a number longer than 64 bits, whose
+    automation Home Assistant's own editor can't open either) is as Python writes it: one of those kept every function after its own
+    from being looked at."""
+    try:
+        return json.loads(json_bytes(v))
+    except (TypeError, ValueError):
+        return json.loads(json.dumps(v, default=str))
 
 
 def same(a: Any, b: Any) -> bool:

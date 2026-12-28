@@ -1094,6 +1094,8 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const lim = readFront('lib/limits.js'), ofJs = (name) => new Function('return ' + ((lim.match(new RegExp(`^export const ${name} = (\\{.*\\});`, 'm')) || [])[1] || 'null'))();
   const L = { js: [ofJs('CHECK_MAX'), ofJs('LAYOUT_MAX')], py: [ofPy('CHECK_PARTS_MAX'), ofPy('LAYOUT_PARTS_MAX')] };
   check('0.39.0b9 how much a check and a layout may hold is the same in the page (lib/limits.js) and in the integration (const.py)', !!L.js[0] && !!L.js[1] && JSON.stringify(L.js) === JSON.stringify(L.py), L);
+  const giv = { js: +((lim.match(/^export const GIVEN_MAX = (\d+);/m) || [])[1] || 0), py: ofPy('MAX_GIVEN') };
+  check('0.39.0b11 ... and how much one run can have been given and still be told', giv.js > 0 && giv.js === giv.py, giv);
 
   // (0.39.0b11, U01) which answers the sandbox gives: one number on both sides, or no answer of a check is kept at all
   const ans = { js: (readFront('lib/sandbox/checks.js').match(/^export const ANSWERS = (\d+);/m) || [])[1], py: (py('const.py').match(/^CHECK_ANSWERS = (\d+)$/m) || [])[1] };
