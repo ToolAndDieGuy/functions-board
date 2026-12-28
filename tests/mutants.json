@@ -26181,5 +26181,13 @@
   "suite": "board-compare",
   "only": "A morning light changes",
   "expect": "0.39.0b11 ... and today's check says it held in the version from before"
+ },
+ {
+  "name": "rule: moments paired by a loop of its own (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "export const conflictSeen = (c, rows, tz) => conflictPast(c, rows, tz).seen;",
+  "replace": "export const conflictSeen = (c, rows, tz) => conflictPast(c, rows, tz).seen.filter((x, i, l) => !l.some((y) => y !== x && Math.abs(y.t - x.t) < 5));",
+  "suite": "static",
+  "expect": "0.39.0b11 moments are paired by lib/pairs.js and pairs.py alone"
  }
 ]

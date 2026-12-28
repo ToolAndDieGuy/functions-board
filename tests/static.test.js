@@ -1099,6 +1099,14 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const ans = { js: (readFront('lib/sandbox/checks.js').match(/^export const ANSWERS = (\d+);/m) || [])[1], py: (py('const.py').match(/^CHECK_ANSWERS = (\d+)$/m) || [])[1] };
   check('0.39.0b11 the number of the sandbox\'s answers is the same in the page (ANSWERS) and in the integration (CHECK_ANSWERS)', !!ans.js && ans.js === ans.py, ans);
 
+  // (0.39.0b11, U06 U08 U10) two lists of moments are paired in one place on each side (lib/pairs.js, pairs.py; one set of cases,
+  // tests/shared/pairs.json): by what both name first, then the nearest one to one. Four places did it with a loop of their own, each
+  // taking whatever was near enough, and a run got another's ending. What holds one moment against one other is named here, with why
+  const NEAR = { 'ui/debug.js': 1 /* a test heard back from the logbook, against the tests done here */, 'heard.py': 1 /* the very same message, heard for a second automation */ };
+  const nearJs = mainFiles.map((f) => [f.rel, (f.text.replace(/^\s*\/\/.*$/gm, '').match(/Math\.abs\([^;\n]*?\.(?:t|at|when)\b[^;\n]*?\)\s*<=?/g) || []).length]).filter(([f, n]) => n && f !== 'lib/pairs.js' && NEAR[f] !== n);
+  const nearPy = fs.readdirSync(CP).filter((f) => f.endsWith('.py') && f !== 'pairs.py').map((f) => [f, (py(f).replace(/^\s*#.*$/gm, '').match(/\babs\([^\n]*?(?:\["t"\]|\bt\b|when)[^\n]*?\)\s*<=?/g) || []).length]).filter(([f, n]) => n && NEAR[f] !== n);
+  check('0.39.0b11 moments are paired by lib/pairs.js and pairs.py alone', nearJs.length === 0 && nearPy.length === 0, { nearJs, nearPy });
+
   // the board's own data (its functions, their layouts, saved checks and rules): one door on each side
   const oldSends = mainFiles.filter((f) => /functions_board\/(?:set_checks|set_layout|set_functions)\b/.test(f.text)).map((f) => f.rel);
   const doors = mainFiles.filter((f) => /type: 'functions_board\/change'/.test(f.text)).map((f) => f.rel);
