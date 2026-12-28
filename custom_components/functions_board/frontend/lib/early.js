@@ -3,6 +3,7 @@
 // took far longer than its own do) is judged in the integration (early.py), so it is known with no board open and a
 // function's entity says it; the board reads that answer (functions_board/early). Here is only what a page adds to it: one
 // run of History's beside that automation's others, and which finding a word ("that's intended") is about. Pure.
+import { pairUp } from './pairs.js';
 
 // slower: so many earlier runs to go by, so many times their middle one, and so much longer at least (early.py's)
 const SLOW_RUNS = 8, SLOW_TIMES = 3, SLOW_MIN = 30;
@@ -11,7 +12,7 @@ const middle = (xs) => { const s = xs.slice().sort((a, b) => a - b), i = s.lengt
 // one run beside the others of the same automation ([{ t (ms), secs }]): { usual (seconds) } when it took far longer than
 // they do, else null
 export function slowRun(runs, t, secs) {
-  const others = (runs || []).filter((r) => Math.abs(r.t - t) >= 1000 && r.secs != null && r.secs >= 0).map((r) => r.secs);
+  const one = { t }, own = pairUp([one], runs || [], 1000).get(one), others = (runs || []).filter((r) => r !== own && r.secs != null && r.secs >= 0).map((r) => r.secs);
   if (secs == null || others.length < SLOW_RUNS) return null;
   const usual = middle(others);
   return secs > SLOW_TIMES * Math.max(usual, 1) && secs > 1.5 * Math.max(...others) && secs - usual >= SLOW_MIN ? { usual } : null;

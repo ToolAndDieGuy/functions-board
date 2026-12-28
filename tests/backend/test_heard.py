@@ -78,7 +78,8 @@ async def test_a_webhook_once_for_all_it_starts_and_when_conditions_stop_it(hass
     want = {"k": "webhook", "id": "hook-a", "data": {"n": [1, 2]}, "query": {"who": "me"}}
     for who in ("hook", "shut"):
         got = _ask(h, who)["items"]
-        assert [{k: v for k, v in x.items() if k != "t"} for x in got] == [want], who
+        # (0.39.0b11) and whose run brought it, of those asked about: a neighbour's isn't taken for one's own
+        assert [{k: v for k, v in x.items() if k != "t"} for x in got] == [{**want, "who": [f"automation.{who}"]}], who
     await client.post("/api/webhook/hook-a", data={"a": "b"})
     await hass.async_block_till_done()
     assert [x["data"] for x in _ask(h, "hook", "shut")["items"]] == [{"n": [1, 2]}, {"a": "b"}]

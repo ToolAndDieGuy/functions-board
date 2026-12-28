@@ -64,18 +64,6 @@ def _after(edited: float | None, since: float | None, to: float) -> float | None
     return edited if edited is not None and (since or 0) <= edited <= to else None
 
 
-def merge_runs(*lists: list[list[Any]]) -> list[list[Any]]:
-    """The runs of one automation as told by several, in order, each once (two within a second are one: told twice)."""
-    out: list[list[Any]] = []
-    for t, secs in sorted((r[0], r[1]) for runs in lists for r in runs if isinstance(r[0], int | float)):
-        if out and t - out[-1][0] < 1:
-            if out[-1][1] is None and secs is not None:
-                out[-1][1] = secs
-        else:
-            out.append([t, secs])
-    return out
-
-
 def _busier(x: dict[str, Any], now: float) -> dict[str, Any] | None:
     """A day (today, else yesterday) on which it ran far more often than on any of the days before it, or None.
 

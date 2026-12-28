@@ -2,6 +2,7 @@
 // finds them, by reading the configs) may never do both at once: a condition may keep them apart. What says more than reading:
 // whether it can be made to happen in the sandbox, and whether it has happened here. Pure: what is read comes in.
 import { originOf } from './cause.js';
+import { pairUp } from './pairs.js';
 import { cmpBy } from './sandbox/compare.js';
 import { seekLanes } from './sandbox/seek.js';
 import { tplSig } from './tpltrue.js';
@@ -83,7 +84,8 @@ const saidBy = (source, k, at, tz) => {
   const src = String(source || '').toLowerCase(), key = String(k.key || '');
   if (!src) return false;
   if (key.startsWith('time@')) return /^time\b/.test(src) && !/pattern/.test(src) && (at == null || !tz || Math.abs(secsOf(hms(at, tz)) - secsOf(key.slice(5))) <= CONF_SAME / 1000);
-  if (key.startsWith('event:')) return src.includes('event') && src.includes(key.slice(6).toLowerCase());
+  // (its whole name: a "door_bell_test" is no "door_bell")
+  if (key.startsWith('event:')) return src === `event '${key.slice(6).toLowerCase()}'`;
   return new RegExp('(^|[^a-z0-9_.])' + key.toLowerCase().replace(/[.]/g, '\\.') + '($|[^a-z0-9_.])').test(src);
 };
 const secsOf = (t) => { const [h, m, s] = t.split(':').map(Number); return h * 3600 + m * 60 + s; };
@@ -92,21 +94,25 @@ const secsOf = (t) => { const [h, m, s] = t.split(':').map(Number); return h * 3
 // newest first. seen (0.39.0b3): from what they share: the logbook says a shared cause set each of the two off (the
 // automation's own row, or what the change's row says of it), or both were set off within CONF_SAME by the same thing.
 // near: the rest, which is one after the other and proves nothing shared; where the logbook doesn't say what set one off,
-// nothing can be said of it
+// nothing can be said of it. (0.39.0b11) What a change's own row says set its run off is that run's (they share a context): it goes
+// before any start of that automation from earlier on, which may have been another run. first and then say what set each off, as
+// the logbook has it (by: '' where it doesn't say)
 export function conflictPast(c, rows, tz) {
   const by = (r) => { const o = originOf(r); return o.kind === 'run' && (o.key === c.a.who || o.key === c.b.who) ? { who: o.key, source: o.source || '' } : null; };
   const all = (rows || []).filter(Boolean), ms = (r) => Math.round(+r.when * 1000);
   // when each automation was set off, and by what, oldest first
   const starts = new Map([c.a.who, c.b.who].map((w) => [w, all.filter((r) => r.entity_id === w && r.state == null && r.source != null).map((r) => ({ t: ms(r), source: String(r.source) })).sort((x, y) => x.t - y.t)]));
-  const startOf = (x) => (starts.get(x.who) || []).filter((s) => s.t <= x.t + 500).pop() || (x.source ? { t: null, source: x.source } : null);
+  const startOf = (x) => { const l = (starts.get(x.who) || []).filter((s) => s.t <= x.t + 500 && (!x.source || s.source === x.source)); return l.pop() || (x.source ? { t: null, source: x.source } : null); };
+  // the starts of the two that one occurrence set off: by the same thing at the same time, one of the one's for one of the other's
+  const ones = pairUp(starts.get(c.a.who), starts.get(c.b.who), CONF_SAME, { same: (p, q) => p.source === q.source }), oneOf = (p, q) => !!p && !!q && (ones.get(p) === q || ones.get(q) === p);
   const list = all.filter((r) => r.state != null && (r.entity_id == null || r.entity_id === c.entity)).map((r) => { const o = by(r); return { t: ms(r), who: o && o.who, source: o && o.source, state: String(r.state) }; }).sort((x, y) => x.t - y.t);
   const shared = (s) => !!s && causesIn(c).some((k) => saidBy(s.source, k, s.t, tz));
   const seen = [], near = [];
   for (let i = 1; i < list.length; i++) {
     const y = list[i], x = list[i - 1];
     if (!(y.who && x.who && x.who !== y.who && x.state !== y.state && y.t - x.t <= CONF_NEAR)) continue;
-    const sx = startOf(x), sy = startOf(y), one = !!sx && !!sy && sx.t != null && sy.t != null && Math.abs(sx.t - sy.t) <= CONF_SAME && sx.source === sy.source;
-    (one || (shared(sx) && shared(sy)) ? seen : near).push({ t: x.t, first: { who: x.who, state: x.state }, then: { who: y.who, state: y.state }, gap: y.t - x.t, same: one });
+    const sx = startOf(x), sy = startOf(y), one = oneOf(sx, sy), side = (z, s) => ({ who: z.who, state: z.state, by: s ? s.source : '' });
+    (one || (shared(sx) && shared(sy)) ? seen : near).push({ t: x.t, first: side(x, sx), then: side(y, sy), gap: y.t - x.t, same: one });
     i++;
   }
   return { seen: seen.reverse(), near: near.reverse() };

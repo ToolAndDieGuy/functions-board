@@ -565,13 +565,14 @@ async def test_each_automations_days(hass: HomeAssistant, freezer) -> None:
     hass.states.async_set(eid, "on", {**st.attributes, "current": 1})
     await hass.async_block_till_done()
     assert rec()["days"] == {day: [1, 0, 0.0, 0, 0]}
+    began = time.time()
     freezer.tick(30)
-    w._how = lambda _e, _t: "error"
+    w._traces = lambda _e: [{"start": began, "end": time.time(), "exec": "error", "step": "action/0", "error": "x"}]
     hass.states.async_set(eid, "on", {**st.attributes, "current": 0})
     await hass.async_block_till_done()
     assert rec()["days"] == {day: [1, 1, 30.0, 0, 0]}
-    # one that went well
-    w._how = lambda _e, _t: "finished"
+    # one that went well, with no trace of it (yet): by when it was over
+    w._traces = lambda _e: []
     hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"})
     hass.states.async_set(eid, "on", {**st.attributes, "current": 1})
     await hass.async_block_till_done()
@@ -581,7 +582,7 @@ async def test_each_automations_days(hass: HomeAssistant, freezer) -> None:
     assert rec()["days"] == {day: [2, 1, 32.0, 0, 0]}
     # stops by a condition: nothing tells of them, so they are counted from the traces when those are looked at, each once
     now = time.time()
-    w._traces = lambda _e: [{"start": now - 5, "end": now - 5, "exec": "failed_conditions", "step": "condition/0", "error": None}, {"start": now - 9, "end": now - 9, "exec": "failed_conditions", "step": "condition/0", "error": None}, {"start": now - 20, "end": now - 18, "exec": "finished", "step": "action/0", "error": None}]
+    w._traces = lambda _e: [{"start": now - 5, "end": now - 5, "exec": "failed_conditions", "step": "condition/0", "error": None}, {"start": now - 9, "end": now - 9, "exec": "failed_conditions", "step": "condition/0", "error": None}, {"start": now - 2, "end": now, "exec": "finished", "step": "action/0", "error": None}]
     w._count_stops(eid, rec())
     w._count_stops(eid, rec())
     assert rec()["days"][day] == [2, 1, 32.0, 2, 0] and rec()["stop_seen"] == now - 5
@@ -608,6 +609,96 @@ async def test_each_automations_days(hass: HomeAssistant, freezer) -> None:
     # read back as stored; what's damaged is left out
     back = _clean({"autos": {eid: {**rec(), "days": {**rec()["days"], "bad": [1, 0, 0, 0, 0]}, "stop_seen": "x", "stops": [*rec()["stops"], ["x", 1]]}}}, time.time())["autos"][eid]
     assert back["days"] == rec()["days"] and "stop_seen" not in back and back["stops"] == rec()["stops"]
+
+
+async def test_two_runs_close_together_keep_their_own_ends(hass: HomeAssistant, freezer) -> None:
+    """0.39.0b11 (U10): a trace is of one run. Two runs a moment apart, one of them failed, are one failure: whichever trace comes
+    first, however often they are looked at, after a restart (nothing names the runs then), and on the day each began. Before,
+    both were given how the first trace within two seconds ended."""
+    from homeassistant.core import Context  # noqa: PLC0415
+
+    await _home(hass)
+    w, eid = _watch(hass), "automation.on_the_door"
+    st = hass.states.get(eid)
+
+    async def two(apart: float, *, late: bool, named: bool, turned: bool) -> tuple[list, dict]:
+        rec = w.data["autos"][eid]
+        for k in ("runs", "days", "stops"):
+            rec.pop(k, None)
+        w._names.clear()
+        w._early = None
+        kept: list[dict] = []
+        w._traces = lambda _e: list(kept)
+        ended = []
+        for how in ("finished", "error"):
+            ctx = Context()
+            hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"}, context=ctx)
+            hass.states.async_set(eid, "on", {**st.attributes, "mode": "single", "current": 1})
+            await hass.async_block_till_done()
+            ended.append({"start": time.time() - 0.004, "end": time.time() + 0.246, "exec": how, "step": "action/0", "error": None, "name": ctx.id if named else None})
+            if not late:
+                kept[:] = sorted(ended, key=lambda t: t["start"] if turned else -t["start"])
+            freezer.tick(0.25)
+            hass.states.async_set(eid, "on", {**st.attributes, "mode": "single", "current": 0})
+            await hass.async_block_till_done()
+            freezer.tick(apart - 0.25)
+        if not named:
+            w._names.clear()
+        kept[:] = sorted(ended, key=lambda t: t["start"] if turned else -t["start"])
+        for _look in (1, 2):
+            w._early = None
+            got = w.early()
+        assert [r[2] for r in got["runs"][eid]] == [r[2] for r in rec["runs"]]
+        return [r[2] for r in rec["runs"]], w.today([eid])
+
+    for apart in (0.4, 1.5, 1.95, 2.6):
+        for late in (False, True):
+            for named in (True, False):
+                for turned in (False, True):
+                    hows, today = await two(apart, late=late, named=named, turned=turned)
+                    assert hows == ["finished", "error"], (apart, late, named, turned)
+                    assert (today["ran"], today["failed"], today["secs"]) == (2, 1, 0.4 if not late else today["secs"]), (apart, late, named, turned, today)
+    # over midnight: each on the day it began
+    freezer.move_to("2026-06-02 06:59:59+00:00")  # (23:59:59 the day before in the test home's Los Angeles)
+    hows, today = await two(1.5, late=True, named=True, turned=False)
+    days = w.data["autos"][eid]["days"]
+    assert hows == ["finished", "error"] and [d[:2] for d in days.values()] == [[1, 0], [1, 1]] and list(days) == ["2026-06-01", "2026-06-02"]
+    # a trace nobody heard a run of (from before anybody listened) is a run of its own, and one still going has no end yet
+    freezer.tick(10)
+    now = time.time()
+    w._traces = lambda _e: [{"start": now, "end": None, "exec": None, "step": "action/0", "error": None}, {"start": now - 900, "end": now - 890, "exec": "finished", "step": "action/0", "error": None}]
+    w._early = None
+    assert w.early()["runs"][eid][0] == [now - 900, 10.0, "finished"] and w.early()["runs"][eid][-1] == [now, None]
+
+
+async def test_one_its_mode_does_not_let_start_is_no_run(hass: HomeAssistant) -> None:
+    """0.39.0b11: Home Assistant says "triggered" of an automation in single mode that is running already, and starts nothing:
+    counted as a run it made a light with a wait in it run "forty times today"."""
+    await _home(hass)
+    w, eid = _watch(hass), "automation.on_the_door"
+    st = hass.states.get(eid)
+    for mode, going, counts in (({"mode": "single"}, 0, True), ({"mode": "single"}, 1, False), ({"mode": "restart"}, 1, True), ({"mode": "queued", "max": 10}, 3, True), ({"mode": "parallel", "max": 2}, 2, False)):
+        w.data["autos"][eid].pop("runs", None)
+        w.data["autos"][eid].pop("days", None)
+        hass.states.async_set(eid, "on", {**{k: v for k, v in st.attributes.items() if k != "max"}, **mode, "current": going})
+        await hass.async_block_till_done()
+        w.data["autos"][eid].pop("runs", None)
+        hass.bus.async_fire("automation_triggered", {"entity_id": eid, "name": "x", "source": "x"})
+        await hass.async_block_till_done()
+        assert (len(w.data["autos"][eid].get("runs", [])), w.today([eid])["ran"]) == ((1, 1) if counts else (0, 0)), (mode, going)
+
+
+def test_two_tellings_are_paired_one_to_one() -> None:
+    """0.39.0b11 (pairs.py; the page's twin is held to the same cases in tests/pairs.test.js)."""
+    import json  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    from custom_components.functions_board.pairs import pair_up  # noqa: PLC0415
+
+    cases = json.loads((Path(__file__).parents[1] / "shared" / "pairs.json").read_text(encoding="utf-8"))
+    assert len(cases) >= 8
+    for c in cases:
+        assert {str(k): v for k, v in pair_up([tuple(x) for x in c["these"]], [tuple(x) for x in c["those"]], c["near"]).items()} == c["pairs"], c["what"]
 
 
 async def test_what_is_not_as_usual_is_judged_here(hass: HomeAssistant) -> None:

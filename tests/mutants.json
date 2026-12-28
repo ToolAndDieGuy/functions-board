@@ -18673,8 +18673,8 @@
  {
   "name": "heard: the start is played beside what set it off",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
-  "find": "    if (heard.items.some((h) => !h.big &&",
-  "replace": "    if (false && heard.items.some((h) => !h.big &&",
+  "find": "mineOf.set(id, l.filter((y) => !of.has(y))); });",
+  "replace": "mineOf.set(id, l); });",
   "suite": "compare",
   "expect": "heard: messages are played themselves, once"
  },
@@ -19534,8 +19534,8 @@
  {
   "name": "days: a run that failed isn't counted as failed",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "secs=going[0][1], failed=1 if how == \"error\" else 0)",
-  "replace": "secs=going[0][1], failed=0)",
+  "find": "secs=secs or 0.0, failed=1 if how == \"error\" else 0)",
+  "replace": "secs=secs or 0.0)",
   "suite": "backend",
   "expect": "test_each_automations_days"
  },
@@ -20347,8 +20347,8 @@
  {
   "name": "conflict, logbook: the automations' own rows aren't read",
   "file": "custom_components/functions_board/frontend/lib/conflict.js",
-  "find": "(starts.get(x.who) || []).filter((s) => s.t <= x.t + 500).pop() || (x.source",
-  "replace": "null || (x.source",
+  "find": "const l = (starts.get(x.who) || []).filter(",
+  "replace": "const l = [].filter(",
   "suite": "rules",
   "expect": "the automations' own rows say when and by what each was set off"
  },
@@ -20371,8 +20371,8 @@
  {
   "name": "conflict, logbook: any event is the shared event",
   "file": "custom_components/functions_board/frontend/lib/conflict.js",
-  "find": "return src.includes('event') && src.includes(key.slice(6).toLowerCase());",
-  "replace": "return src.includes('event');",
+  "find": "return src === `event '${key.slice(6).toLowerCase()}'`;",
+  "replace": "return src.startsWith('event');",
   "suite": "rules",
   "expect": "an event they share is told by its name"
  },
@@ -22705,8 +22705,8 @@
  {
   "name": "history: a stop its trace says is said twice",
   "file": "custom_components/functions_board/frontend/lib/timeline.js",
-  "find": ".filter((x) => !(runTimes || []).some((t) => Math.abs(t - x.t) < 1500))",
-  "replace": "",
+  "find": "  return all.filter((x) => !said.has(x)).sort(",
+  "replace": "  return all.sort(",
   "suite": "timeline",
   "expect": "0.39.0b7 the stops nobody else says"
  },
@@ -25350,5 +25350,117 @@
   "replace": "",
   "suite": "static",
   "expect": "the board's suites run on the joined page once a week"
+ },
+ {
+  "name": "pairs: the first within reach, not the nearest (0.39.0b11)",
+  "file": "custom_components/functions_board/pairs.py",
+  "find": "    left = sorted((abs(t - u), i, j)",
+  "replace": "    left = list((abs(t - u), i, j)",
+  "suite": "backend",
+  "expect": "test_two_tellings_are_paired_one_to_one"
+ },
+ {
+  "name": "pairs: two with names that differ can be one (0.39.0b11)",
+  "file": "custom_components/functions_board/pairs.py",
+  "find": " and not (name and other))",
+  "replace": ")",
+  "suite": "backend",
+  "expect": "test_two_tellings_are_paired_one_to_one"
+ },
+ {
+  "name": "pairs: on the page, the first within reach, not the nearest (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/pairs.js",
+  "find": "  left.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]).forEach(",
+  "replace": "  left.forEach(",
+  "suite": "pairs",
+  "expect": "each with the nearest"
+ },
+ {
+  "name": "pairs: on the page, one telling stands for several (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/pairs.js",
+  "find": "if (!out.has(a) && !taken.has(b)) {",
+  "replace": "if (!out.has(a)) {",
+  "suite": "pairs",
+  "expect": "one telling of one thing"
+ },
+ {
+  "name": "tplwatch: how a run ended is counted again at each look (0.39.0b11, U10)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "how = t[\"exec\"] if len(r) == 2 and isinstance",
+  "replace": "how = t[\"exec\"] if isinstance",
+  "suite": "backend",
+  "expect": "test_two_runs_close_together_keep_their_own_ends"
+ },
+ {
+  "name": "tplwatch: one its mode doesn't let start counts as a run (0.39.0b11)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        if eid in kept and not self._full(eid):",
+  "replace": "        if eid in kept:",
+  "suite": "backend",
+  "expect": "test_one_its_mode_does_not_let_start_is_no_run"
+ },
+ {
+  "name": "history: a stop hides behind the run that got past its conditions a moment later (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "{ same: (x, e) => !e.exec || e.exec === 'failed_conditions' }",
+  "replace": "{}",
+  "suite": "timeline",
+  "expect": "a run that got past its conditions doesn't hide a stop"
+ },
+ {
+  "name": "heard: a neighbour's webhook stands for a start (0.39.0b11, U08)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "(h.who ? h.who.includes(id) : x.plat === 'mqtt' ? sbxTopic(String(x.t.topic), h.topic) : x.plat === 'webhook' ? String(x.t.webhook_id) === h.id : ",
+  "replace": "(x.plat === 'mqtt' ? sbxTopic(String(x.t.topic), h.topic) : ",
+  "suite": "compare",
+  "expect": "another automation's webhook a second later"
+ },
+ {
+  "name": "heard: one call stands for two starts of an automation (0.39.0b11, U08)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "mineOf.set(id, l.filter((y) => !of.has(y))); });",
+  "replace": "mineOf.set(id, of.size ? [] : l); });",
+  "suite": "compare",
+  "expect": "two quick calls are two starts"
+ },
+ {
+  "name": "heard: a method nobody recorded is made up for an edit (0.39.0b11, U08)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "    if (!by.sure) say(h.id, 'method');\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "how a webhook was called isn't kept"
+ },
+ {
+  "name": "heard: whose run brought it isn't handed on (0.39.0b11, U08)",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "for k, v in x.items() if k != \"at\"} for x in self.items",
+  "replace": "for k, v in x.items() if k not in (\"at\", \"who\")} for x in self.items",
+  "suite": "backend",
+  "expect": "test_a_webhook_once_for_all_it_starts_and_when_conditions_stop_it"
+ },
+ {
+  "name": "conflict: an event named alike is the one they share (0.39.0b11, U06)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "return src === `event '${key.slice(6).toLowerCase()}'`;",
+  "replace": "return src.includes('event') && src.includes(key.slice(6).toLowerCase());",
+  "suite": "rules",
+  "expect": "an event whose name only begins like"
+ },
+ {
+  "name": "conflict: an earlier start goes before what the change's own row says (0.39.0b11, U06)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "s.t <= x.t + 500 && (!x.source || s.source === x.source))",
+  "replace": "s.t <= x.t + 500)",
+  "suite": "rules",
+  "expect": "goes before an earlier start by what they share"
+ },
+ {
+  "name": "conflict: two occurrences close together are told as one (0.39.0b11, U06)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "oneOf = (p, q) => !!p && !!q && (ones.get(p) === q || ones.get(q) === p);",
+  "replace": "oneOf = (p, q) => !!p && !!q && p.t != null && q.t != null && Math.abs(p.t - q.t) <= CONF_SAME && p.source === q.source;",
+  "suite": "rules",
+  "expect": "of two occurrences close together"
  }
 ]

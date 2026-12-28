@@ -4,6 +4,7 @@
 // integration listens for those itself (heard.py). From before it did, there is only that the automation started, and when, so its
 // start is played.
 import { TPL_RE, canon, toList, trigList } from '../constants.js';
+import { pairUp } from '../pairs.js';
 import { sbxDevZwave } from './devices.js';
 import { sbxTopic } from './feeds.js';
 
@@ -55,22 +56,35 @@ export function startedBy(list, source, own) {
 
 // which record of the integration's own a trigger's are in (heard.py): its topics, or the runs' traces; null: neither
 const heardIn = (x) => (x.plat === 'mqtt' ? 'mqtt' : x.plat === 'webhook' || x.plat === 'conversation' || (x.plat === 'device' && x.t.domain === 'mqtt') ? 'trace' : null);
-// one thing heard as a step. A webhook's method isn't kept: one its trigger takes
-function heardStep(h, lists) {
+// how a webhook was called isn't in what Home Assistant hands on, so it isn't kept. It was a way the automations it set off took
+// then (Home Assistant's own when a trigger names none). → { method: one of those, sure: whether an edit takes all of them, or
+// none: it would have been started, or not, whichever it was }
+const METHODS = ['POST', 'PUT'];
+const takes = (items, id, who) => items.filter((x) => !who || who.includes(x.id)).flatMap((x) => trigsOf(x.cfg).filter((t) => t.enabled !== false && platOf(t) === 'webhook' && String(t.webhook_id) === id)
+  .map((t) => { const m = toList(t.allowed_methods).map((y) => String(y).toUpperCase()); return m.length ? m : METHODS; }));
+function calledBy(h, items, others) {
+  const all = takes(items, h.id, h.who), was = all.length ? all.reduce((a, b) => { const both = a.filter((m) => b.includes(m)); return both.length ? both : a; }) : METHODS;
+  const sure = takes(others, h.id).every((m) => was.every((x) => m.includes(x)) || !was.some((x) => m.includes(x)));
+  return { method: was.includes('POST') ? 'POST' : was[0], sure };
+}
+// one thing heard as a step
+function heardStep(h, method) {
   if (h.k === 'mqtt') return { op: 'mqtt', topic: h.topic, payload: h.payload };
   if (h.k === 'say') return { op: 'say', text: h.text };
-  const t = lists.flat().find((x) => x.plat === 'webhook' && String(x.t.webhook_id) === h.id), m = t && toList(t.t.allowed_methods).map((x) => String(x).toUpperCase());
-  return Object.assign({ op: 'webhook', id: h.id, method: m && m.length && !m.includes('POST') ? m[0] : 'POST', data: h.data || {} }, h.query && Object.keys(h.query).length ? { query: h.query } : {});
+  return Object.assign({ op: 'webhook', id: h.id, method, data: h.data || {} }, h.query && Object.keys(h.query).length ? { query: h.query } : {});
 }
-// whether what was heard is what a trigger (one of an automation's blind ones) was started by
-const HEARD_NEAR = 3;
-const isHeard = (h, x) => (x.plat === 'mqtt' ? h.k === 'mqtt' && sbxTopic(String(x.t.topic), h.topic) : x.plat === 'webhook' ? h.k === 'webhook' : x.plat === 'conversation' ? h.k === 'say' : x.plat === 'device' && x.t.domain === 'mqtt' && h.k === 'mqtt');
+// whether what was heard can be what set an automation off, by one of its triggers (x). The integration knows whose run brought it
+// (h.who: from that run's own trace); a message it listened for itself is known by its topic
+const HEARD_NEAR = 3000;
+const KIND = { mqtt: 'mqtt', webhook: 'webhook', conversation: 'say', device: 'mqtt' };
+const isHeard = (id, x, h) => !h.big && h.k === KIND[x.plat] && (h.who ? h.who.includes(id) : x.plat === 'mqtt' ? sbxTopic(String(x.t.topic), h.topic) : x.plat === 'webhook' ? String(x.t.webhook_id) === h.id : x.plat !== 'device' || x.t.domain === 'mqtt');
 
 // past: what the integration read ({ events, starts, cut, left_out, from, heard: { items, since } }; times in seconds), or null for nothing read. items: those
 // played; others: their edited versions, when two are compared → { events: [{ t, type, data } or { t, step }], starts: [{ t, id, ti }], unknown }
 // unknown: [{ id, why }] what the replay can't say, and why:
 //   unread (nobody could ask the recorder), left (the recorder leaves that kind out: id is the kind), loose, big,
 //   carried (what the start brought with it wasn't kept), which (one of several, it isn't said which),
+//   method (0.39.0b11: how a webhook was called isn't kept, and the edit takes only some of the ways it could have been),
 //   stopped (a start its conditions stopped wasn't kept, and the edit changes what starts it or what it asks)
 export function sbxPast(past, hears, items, others = []) {
   const unknown = [], say = (id, why) => { if (!unknown.some((x) => x.id === id && x.why === why)) unknown.push({ id, why }); };
@@ -88,21 +102,27 @@ export function sbxPast(past, hears, items, others = []) {
     if (e.big) { say(e.type, 'big'); return; }
     events.push({ t: Math.round(e.t * 1000), type: e.type, data: e.data || {} });
   });
-  const heard = past.heard || { items: [], since: {} }, lists = [...hears.blind.values()];
+  const heard = past.heard || { items: [], since: {} };
   heard.items.forEach((h) => {
     if (h.by && mine.has(h.by)) return;
     if (h.big) { say(h.topic || h.id, 'big'); return; }
-    events.push({ t: Math.round(h.t * 1000), step: heardStep(h, lists) });
+    const by = h.k === 'webhook' ? calledBy(h, items, others) : { sure: true };
+    if (!by.sure) say(h.id, 'method');
+    events.push({ t: Math.round(h.t * 1000), step: heardStep(h, by.method) });
   });
+  const mineOf = new Map();
   (past.starts || []).forEach((s) => {
-    const list = hears.blind.get(s.id), cfg = cfgOf.get(s.id);
-    if (!list || !cfg) return;
-    const by = startedBy(list, s.source, new Set(sbxHears([{ id: s.id, cfg }]).types));
+    const cfg = cfgOf.get(s.id), own = cfg && sbxHears([{ id: s.id, cfg }]), list = own && own.blind.get(s.id);
+    const by = list && startedBy(list, s.source, new Set(own.types));
     if (!by) return;
-    // (what set it off was heard: that is played, and starts it)
-    if (heard.items.some((h) => !h.big && Math.abs(h.t - s.t) <= HEARD_NEAR && isHeard(h, list.find((x) => x.ti === by.ti)))) return;
+    if (!mineOf.has(s.id)) mineOf.set(s.id, []);
+    mineOf.get(s.id).push({ s, by, x: list.find((y) => y.ti === by.ti), text: JSON.stringify(cfg) });
+  });
+  // (what set it off was heard: that is played, and starts it. One thing heard is one start of an automation, and may be one of
+  // another's too: pairs.js. A start nothing heard stands for is played as a start)
+  mineOf.forEach((l, id) => { const of = pairUp(l, heard.items, HEARD_NEAR, { t: (y) => (y.s || y).t * 1000, same: (y, h) => isHeard(id, y.x, h) }); mineOf.set(id, l.filter((y) => !of.has(y))); });
+  [...mineOf.values()].flat().sort((a, b) => a.s.t - b.s.t).forEach(({ s, by, text }) => {
     starts.push({ t: Math.round(s.t * 1000), id: s.id, ti: by.ti });
-    const text = JSON.stringify(cfg);
     if (CARRIED.test(text)) say(s.id, 'carried');
     if (!by.sure && (/"condition": ?"trigger"/.test(text) || /trigger\.(id|idx|platform)\b/.test(text))) say(s.id, 'which');
   });

@@ -545,6 +545,7 @@ export const STR = {
     past_loose: '{name} listens for an event whose name a template works out, so it isn\'t in it.',
     past_big: 'One {name} event was too large to read.',
     past_carried: '{name} uses what a message or webhook brought with it, and that wasn\'t kept for these days.',
+    past_method: 'How {name} was called (POST, PUT and so on) isn\'t kept, and your change takes only some of the ways it could have been.',
     past_which: '{name} has several things of a kind that can start it, and Home Assistant doesn\'t say which it was.',
     past_stopped: '{name}: the times its conditions stopped it after an MQTT button, webhook or sentence weren\'t all kept for these days, and your change is to what starts it or what it asks.',
     sbx_hist_unrec: { one: 'Not recorded: {list} (it starts unknown, and isn\'t compared).', other: 'Not recorded, {n}: {list} (they start unknown, and aren\'t compared).' },

@@ -22,8 +22,8 @@ in a week" from it on day one; this keeps the same two facts for good, so it can
 - a dismissal goes with its entity: removed, it goes; renamed, it moves (kept in `setaside.py`, the home's one list of them).
 
 0.39.0: and each automation's own rhythm, so the board can say one stopped or is slower than its own usual (`lib/early.js`):
-its last RUNS runs (when each began and how long it took, -1 when several went on at once: from Home Assistant's event and from the automation's `current` going
-back to 0), a fingerprint of its configuration as it runs, and when that was last another (`edited`).
+its last RUNS runs (when each began, how long it took and how it ended: from Home Assistant's event, then the trace of that run, or
+from the automation's `current` going back to 0 where there is no trace; -1 when several went on at once and nobody can tell), a fingerprint of its configuration as it runs, and when that was last another (`edited`).
 
 It only listens. It changes nothing in Home Assistant, keeps nothing of an automation's config but that fingerprint, and renders no
 template; it keeps entity IDs and times in `.storage/functions_board.tplwatch` (through `Kept`) and nothing else. What's worth a look is
@@ -48,10 +48,11 @@ from homeassistant.helpers.event import async_track_time_change, async_track_tim
 from homeassistant.util import dt as dt_util
 
 from . import days as days_of, early
+from .pairs import pair_up
 from .setaside import SetAside
-from .traces import runs_of
 from .soon import Soon
 from .storage import Kept
+from .traces import runs_of
 
 STORAGE_VERSION = 1
 
@@ -71,6 +72,8 @@ SAVE_AFTER = 30.0
 SAVE_RUNS = 900.0
 # the runs kept of each automation
 RUNS = 100
+# how far apart (seconds) Home Assistant's event of a run and its trace can say it began
+NEAR = 2.0
 # how a run ended, as Home Assistant's trace says it (finished, error, aborted…): kept short
 HOW = re.compile(r"^[a-z_]{1,24}\Z")
 # what is not as usual, worked out at most this often
@@ -175,6 +178,8 @@ class TemplateWatch:
         self.on_look: Any = None
         # (0.39.0) whoever else goes by an automation's start is told here: one listener for it in the integration
         self.on_run: list[Any] = []
+        # (0.39.0b11) what names each of the runs kept, as Home Assistant's event did: its trace has the same (since it started)
+        self._names: dict[str, list[tuple[float, str]]] = {}
 
     async def async_load(self) -> None:
         """Read what's kept (once)."""
@@ -408,16 +413,14 @@ class TemplateWatch:
             rec = self.data["autos"][eid]
             if self._off_now(rec, new.state == "off", now):
                 self._save()
-            # (one run was going: how long it took. Several at once can't be told apart)
-            going = [r for r in rec.get("runs", []) if r[1] is None]
-            if old.attributes.get("current") and new.attributes.get("current") == 0 and going:
-                if old.attributes["current"] == 1 and len(going) == 1:
+            # (nothing of it is running any more: how long each run took and how it ended, as its trace says; else by when it was
+            # over, for one alone. Of several at once with no trace, nobody can tell)
+            if old.attributes.get("current") and new.attributes.get("current") == 0 and any(r[1] is None for r in rec.get("runs", [])):
+                self._settle(eid, rec, self._traces(eid))
+                going = [r for r in rec["runs"] if r[1] is None]
+                if len(going) == 1 and old.attributes["current"] == 1:
                     going[0][1] = round(now - going[0][0], 1)
-                    # (0.39.0) and how it ended, as its trace says
-                    if (how := self._how(eid, going[0][0])) is not None:
-                        going[0][2:] = [how]
-                    # ... on the day it began: how long it took, and whether it failed
-                    days_of.add(rec.setdefault("days", {}), self._day(going[0][0]), secs=going[0][1], failed=1 if how == "error" else 0)
+                    days_of.add(rec.setdefault("days", {}), self._day(going[0][0]), secs=going[0][1])
                 else:
                     for r in going:
                         r[1] = -1
@@ -445,9 +448,10 @@ class TemplateWatch:
         for told in self.on_run:
             told(event)
         kept, now = self.data["autos"], time.time()
-        # (0.39.0) when it ran
-        if eid in kept:
+        # (0.39.0) when it ran. (0.39.0b11) Home Assistant says "triggered" of one its mode doesn't let start too: that is no run
+        if eid in kept and not self._full(eid):
             kept[eid]["runs"] = [*kept[eid].get("runs", []), [round(now, 1), None]][-RUNS:]
+            self._names[eid] = [*self._names.get(eid, []), (round(now, 1), event.context.id)][-RUNS:]
             days_of.add(kept[eid].setdefault("days", {}), self._day(now), ran=1)
             self._count_stops(eid, kept[eid])
             self._save(SAVE_RUNS)
@@ -516,14 +520,40 @@ class TemplateWatch:
             if not hasattr(start, "timestamp"):
                 continue
             out.append({"start": start.timestamp(), "end": finish.timestamp() if hasattr(finish, "timestamp") else None,
-                        "exec": short.get("script_execution"), "step": short.get("last_step"), "error": short.get("error")})
+                        "exec": short.get("script_execution"), "step": short.get("last_step"), "error": short.get("error"),
+                        "name": getattr(getattr(trace, "context", None), "id", None)})
         return sorted(out, key=lambda t: -t["start"])
 
-    def _how(self, entity_id: str, began: float) -> str | None:
-        """How the run that began then ended, when its trace is there to say."""
-        one = next((t for t in self._traces(entity_id) if abs(t["start"] - began) < 2), None)
-        how = one and one.get("exec")
-        return how if isinstance(how, str) and HOW.match(how) else None
+    def _full(self, entity_id: str) -> bool:
+        """Whether its mode lets no other run of it start now (Home Assistant's own rule: helpers/script.py)."""
+        a = getattr(self.hass.states.get(entity_id), "attributes", {})
+        going, most = a.get("current") or 0, 1 if a.get("mode") == "single" else a.get("max")
+        return a.get("mode") in ("single", "queued", "parallel") and isinstance(most, int) and going >= most
+
+    def _settle(self, entity_id: str, rec: dict[str, Any], traces: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """(0.39.0b11) How long the runs kept of it took and how they ended, as the traces of them say: each trace is of one run
+        (pairs.py), and what a run is once said to have come to is counted on its day once. → the traces of runs not among those
+        kept (from before anybody listened). A trace may be finished only after the end of its run was heard: it is asked again."""
+        rows, told = rec.get("runs", []), [t for t in traces if t["exec"] not in early.NO_RUN]
+        names: dict[float, list[str]] = {}
+        for t, name in self._names.get(entity_id, []):
+            names.setdefault(t, []).append(name)
+        of = pair_up([(r[0], names[r[0]].pop(0) if names.get(r[0]) else None) for r in rows], [(t["start"], t.get("name")) for t in told], NEAR)
+        for i, j in of.items():
+            r, t = rows[i], told[j]
+            if t["end"] is None:
+                continue
+            how = t["exec"] if len(r) == 2 and isinstance(t["exec"], str) and HOW.match(t["exec"]) else None
+            secs = max(0.0, round(t["end"] - t["start"], 1)) if r[1] is None or r[1] < 0 else None
+            if how is None and secs is None:
+                continue
+            days_of.add(rec.setdefault("days", {}), self._day(r[0]), secs=secs or 0.0, failed=1 if how == "error" else 0)
+            if secs is not None:
+                r[1] = secs
+            if how is not None:
+                r.append(how)
+            self._save(SAVE_RUNS)
+        return [t for j, t in enumerate(told) if j not in set(of.values())]
 
     def early(self) -> dict[str, Any]:
         """What is not as usual, for every automation: { now, since, found: [finding, with `sig` (what a word about it is
@@ -543,8 +573,10 @@ class TemplateWatch:
                 continue
             traces = self._traces(eid)
             self._count_stops(eid, rec, traces)
-            ran = [[t["start"], t["end"] - t["start"] if t["end"] is not None else None] for t in traces if t["exec"] not in early.NO_RUN]
-            runs = early.merge_runs([r[:2] for r in rec.get("runs", [])], ran)
+            more = [[t["start"], t["end"] - t["start"] if t["end"] is not None else None, *([t["exec"]] if t["end"] is not None and isinstance(t["exec"], str) and HOW.match(t["exec"]) else [])]
+                    for t in self._settle(eid, rec, traces)]
+            all_runs = sorted([*rec.get("runs", []), *more], key=lambda r: r[0])
+            runs = [r[:2] for r in all_runs]
             last, entry = state.attributes.get("last_triggered"), reg.async_get(eid)
             made = getattr(entry, "created_at", None)
             item = {
@@ -556,18 +588,7 @@ class TemplateWatch:
                 # (0.39.0b4) how often it ran each day, for a day far busier than its own (early.py: busier)
                 "days": {day: row[0] for day, row in (rec.get("days") or {}).items() if row}, "daykeys": daykeys, "watched": self.data.get("since"),
             }
-            # how each ended: as kept, or as its trace says now (a trace may be finished only after the run's end was heard:
-            # then it is kept from here on, for when the trace is gone)
-            said = [(t["start"], t["exec"]) for t in traces if isinstance(t["exec"], str) and HOW.match(t["exec"]) and t["exec"] not in early.NO_RUN]
-            for r in rec.get("runs", []):
-                if len(r) == 2 and r[1] is not None and (how := next((h for at, h in said if abs(at - r[0]) < 2), None)) is not None:
-                    r.append(how)
-                    # (its day didn't know it had failed: the trace wasn't finished when the run's end was heard)
-                    if how == "error":
-                        days_of.add(rec.setdefault("days", {}), self._day(r[0]), failed=1)
-                    self._save(SAVE_RUNS)
-            known = [(r[0], r[2]) for r in rec.get("runs", []) if len(r) == 3] + said
-            runs_of[eid] = [[t, secs, *([h] if (h := next((h for at, h in known if abs(at - t) < 2), None)) is not None else [])] for t, secs in runs]
+            runs_of[eid] = [list(r) for r in all_runs]
             if (one := early.early_of(item, now)) is not None:
                 found.append({**one, "cfg": rec.get("cfg") or "", "sig": early.sig_of(one, rec.get("cfg"))})
             if (bad := early.failed_since(item)) is not None:

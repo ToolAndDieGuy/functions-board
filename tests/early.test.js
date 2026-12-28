@@ -14,7 +14,7 @@ check('... and nothing answered is nothing found', L.earlyIn(null, NOW).found.le
 
 // ---- one run beside its own
 const runs = Array.from({ length: 9 }, (_, i) => ({ t: NOW - (10 - i) * D, secs: 4 + (i % 3) }));
-check('a run of History\'s far longer than that automation\'s own is said, with what is usual', JSON.stringify(L.slowRun(runs, NOW - H, 120)) === '{"usual":5}' && L.slowRun(runs, NOW - H, 12) === null && L.slowRun(runs.slice(0, 5), NOW - H, 120) === null);
+check('a run of History\'s far longer than that automation\'s own is said, with what is usual', JSON.stringify(L.slowRun(runs, NOW - H, 120)) === '{"usual":5}' && JSON.stringify(L.slowRun(runs.slice(-8).concat([{ t: NOW - H + 700, secs: 5 }, { t: NOW - H, secs: 120 }]), NOW - H, 120)) === '{"usual":5}' && L.slowRun(runs, NOW - H, 12) === null && L.slowRun(runs.slice(0, 5), NOW - H, 120) === null);
 
 // ---- intended
 const f = e.found[0], aside = (sig) => ({ 'stopped|automation.a': { level: 'meant', sig } });

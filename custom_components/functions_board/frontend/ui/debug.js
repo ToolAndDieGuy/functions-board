@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, inLogbook, OUTCOME, runEnded, runPath, stopAsk, stopAt, stopCond, stopOf, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, VER_DOMAINS, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, inLogbook, OUTCOME, runPath, runsEnded, stopAsk, stopAt, stopCond, stopOf, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, VER_DOMAINS, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -329,11 +329,13 @@ export const debugPart = {
         });
         // (0.39.0b7) the logbook goes back further than the traces: a run they no longer have isn't still running. How it
         // ended is what the integration kept of it, where it did
-        const kept = this._earlyRuns(), read = new Set(doms.filter((x, i) => lists[i]));
+        const kept = this._earlyRuns(), read = new Set(doms.filter((x, i) => lists[i])), ends = new Map();
+        // (each kept run is one of the list's, whether or not that one's trace is there: runsEnded)
+        const endOf = (e) => { if (!ends.has(e.key)) ends.set(e.key, runsEnded(g.entries.filter((x) => x.kind === 'run' && x.key === e.key), kept && kept.get(e.key))); return ends.get(e.key).get(e); };
         g.entries.forEach((e) => {
           if (e.kind !== 'run' || !e.run || !e.run.run_id || !read.has(e.run.domain) || listed.has(e.run.run_id) || e.t > Date.now() - 10000) return;
           if (!(e.state === 'running' && !e.exec) && !(e.exec === 'gone' && kept)) return;
-          const was = e.exec, r = runEnded(kept && kept.get(e.key), e.t);
+          const was = e.exec, r = endOf(e);
           Object.assign(e, { state: 'stopped', exec: r.exec, secs: r.secs, gone: true });
           if (e.exec !== was) this._renderDbgSoon();
         });
@@ -397,7 +399,7 @@ export const debugPart = {
       const r = await this._ws({ type: 'functions_board/activity', ids }, { optional: 'an integration from before 0.39.0 keeps none', fallback: null });
       if (this._dbg !== g || !r || !r.stops) return;
       g.stops = [];
-      Object.entries(r.stops).forEach(([key, list]) => stopsUnsaid(list, g.entries.filter((e) => e.kind === 'run' && e.key === key).map((e) => e.t), (r.edited || {})[key]).forEach((x) => g.stops.push(Object.assign({ key }, x))));
+      Object.entries(r.stops).forEach(([key, list]) => stopsUnsaid(list, g.entries.filter((e) => e.kind === 'run' && e.key === key), (r.edited || {})[key]).forEach((x) => g.stops.push(Object.assign({ key }, x))));
       this._dbgStopsIn();
     },
     _dbgStopsIn() {

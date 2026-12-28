@@ -8,6 +8,7 @@
 //          'muted' (didn't fire, was skipped, stopped)
 //   cause  the id of the row that led to it, when its source says so (the sandbox does), else null
 //   from   the source's own entry, for the words (each view writes its own sentences)
+import { pairUp } from './pairs.js';
 import { srcKey } from './wiring.js';
 
 export const TL_KINDS = ['state', 'run', 'call', 'event', 'test', 'cond', 'wait', 'note', 'user', 'edit', 'check', 'other'];
@@ -161,15 +162,18 @@ export function histOlder(now, from) {
   const at = HIST_SPANS.map((h) => now - h * 36e5).find((t) => t < from - 60000);
   return at == null ? null : at;
 }
-// how a run ended whose trace Home Assistant no longer keeps (five an automation), from the runs the integration keeps:
-// { exec, secs }; 'gone' when nobody knows
-export function runEnded(runs, t) {
-  const r = (runs || []).find((x) => Math.abs(x.t - t) < 2000);
-  return { exec: (r && r.how) || 'gone', secs: r && r.secs != null ? r.secs : null };
+// how the runs of one automation ended whose traces Home Assistant no longer keeps (five an automation), from the runs the
+// integration keeps. entries: every run of it in the list ([{ t }], those with a trace too: each stands for one of the kept) →
+// Map(entry → { exec, secs }); 'gone' when nobody knows
+export function runsEnded(entries, kept) {
+  const of = pairUp(entries || [], kept || [], 2000);
+  return new Map((entries || []).map((e) => { const r = of.get(e); return [e, { exec: (r && r.how) || 'gone', secs: r && r.secs != null ? r.secs : null }]; }));
 }
 // the times a condition stopped an automation, as the integration keeps them ([[when, step]]), that no run of the list
-// (its traces) says already: [{ t, step }], oldest first. Those from before it was last changed are of other conditions.
-export function stopsUnsaid(stops, runTimes, edited) {
-  return (Array.isArray(stops) ? stops : []).filter((x) => Array.isArray(x) && typeof x[0] === 'number').map(([at, step]) => ({ t: Math.round(at * 1000), step: edited && at < edited ? null : step }))
-    .filter((x) => !(runTimes || []).some((t) => Math.abs(t - x.t) < 1500)).sort((a, b) => a.t - b.t);
+// ([{ t, exec }]: its traces) says already: [{ t, step }], oldest first. A run that got past its conditions says nothing of a stop
+// just before it. Those from before it was last changed are of other conditions.
+export function stopsUnsaid(stops, entries, edited) {
+  const all = (Array.isArray(stops) ? stops : []).filter((x) => Array.isArray(x) && typeof x[0] === 'number').map(([at, step]) => ({ t: Math.round(at * 1000), step: edited && at < edited ? null : step }));
+  const said = pairUp(all, entries || [], 1500, { same: (x, e) => !e.exec || e.exec === 'failed_conditions' });
+  return all.filter((x) => !said.has(x)).sort((a, b) => a.t - b.t);
 }

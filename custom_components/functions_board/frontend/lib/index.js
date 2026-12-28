@@ -15,6 +15,7 @@ export * from './home.js';
 export * from './loose.js';
 export * from './outline.js';
 export * from './looked.js';
+export * from './pairs.js';
 export * from './timeline.js';
 export * from './inspector.js';
 export * from './tpltrue.js';

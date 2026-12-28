@@ -284,6 +284,15 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     check('conflict, logbook: the automations\' own rows say when and by what each was set off: together, by the same thing, it is seen, as one occurrence', p3.seen.length === 1 && p3.seen[0].same === true && p3.near.length === 0, p3);
     const p4 = L.conflictPast(cf, [began(40, ni, mot), began(99, ev, mot), st2(100, 'on', ev, mot), st2(103, 'off', ni, mot)]);
     check('conflict, logbook: each set off by what they share, a minute apart: seen, as two occurrences of it', p4.seen.length === 1 && p4.seen[0].same === false, p4);
+    // (0.39.0b11, U06) what a change's own row says of its run goes before an earlier start of that automation
+    const p5 = L.conflictPast(cf, [began(1, ev, mot), began(2, ni, mot), st2(100, 'on', ev, 'state of binary_sensor.a'), st2(101, 'off', ni, 'state of binary_sensor.b')]);
+    check('conflict, logbook: what each change\'s own row says set it off goes before an earlier start by what they share, and is told', p5.seen.length === 0 && p5.near.length === 1 && p5.near[0].first.by === 'state of binary_sensor.a' && p5.near[0].then.by === 'state of binary_sensor.b', p5);
+    const p6 = L.conflictPast(cf, [began(10, ev, mot), began(50, ev, 'state of binary_sensor.door'), began(10.1, ni, mot), st2(100, 'on', ev, mot), st2(101, 'off', ni, mot)]);
+    check('conflict, logbook: a real one long after what set it off (a wait in both) is still that one, whatever else set one of them off since', p6.seen.length === 1 && p6.seen[0].same === true, p6);
+    const p7 = L.conflictPast(cf, [began(10, ev, mot), began(11.5, ev, mot), began(11.6, ni, mot), st2(12, 'on', ev, mot), st2(13, 'off', ni, mot)]), p8 = L.conflictPast(cf, [began(10, ev, mot), began(11.5, ev, mot), began(11.6, ni, mot), st2(10.2, 'on', ev, mot), st2(13, 'off', ni, mot)]);
+    check('conflict, logbook: of two occurrences close together, one start stands for one', p7.seen[0].same === true && p8.seen[0].same === false, [p7, p8]);
+    const bell = Object.assign({}, cf, { cause: 'event:door_bell', to: [] });
+    check('conflict, logbook: an event whose name only begins like what they share isn\'t it', L.conflictPast(bell, [st2(100, 'on', ev, "event 'door_bell_test'"), st2(101, 'off', ni, "event 'door_bell'")]).seen.length === 0);
     const sim = Object.assign({}, cf, { cause: 'sensor.temp', to: [] });
     check('conflict, logbook: a source that only begins like what they share isn\'t it', L.conflictPast(sim, [st2(100, 'on', ev, 'state of sensor.temp_outside'), st2(101, 'off', ni, 'state of sensor.temp_outside')]).seen.length === 0 && L.conflictPast(sim, [st2(100, 'on', ev, 'numeric state of sensor.temp'), st2(101, 'off', ni, 'state of sensor.temp')]).seen.length === 1);
     const tc = Object.assign({}, cf, { cause: 'time@22:00:00', to: [] }), at10 = Date.parse('2026-01-13T03:00:00Z') / 1000;

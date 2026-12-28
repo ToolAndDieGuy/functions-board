@@ -130,12 +130,11 @@ def test_failing_since_a_change() -> None:
     assert early.failed_since({"edited": None, "traces": [tr(1, "error")]}) is None
 
 
-def test_runs_told_by_several_and_what_a_word_is_about() -> None:
-    # each once, with how long where someone knew
-    assert early.merge_runs([[5.0, None], [90.0, 3]], [[5.4, 7]], [[60.0, None]]) == [[5.0, 7], [60.0, None], [90.0, 3]]
+def test_what_a_word_is_about() -> None:
     # "that's intended" is about this quiet (another is another question); the others, about the configuration
     one = at(runs=daily(8, 4 * D))
     assert one is not None and early.sig_of(one, "c1") == str(round(NOW - 4 * D)) and early.sig_of({"kind": "blocked"}, "c1") == "c1"
+
 
 
 def test_quiet_with_no_rhythm_to_go_by() -> None:

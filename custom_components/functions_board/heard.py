@@ -432,7 +432,8 @@ class Heard:
                 one["trace"] = at
             if one:
                 since[eid] = one
-        items = [{k: v for k, v in x.items() if k not in ("who", "at")} for x in self.items
+        # (0.39.0b11) who: whose runs brought it, as their traces said (of those asked about): what is one thing and what another is known
+        items = [{k: [e for e in v if e in want] if k == "who" else v for k, v in x.items() if k != "at"} for x in self.items
                  if x["k"] != "event" and start <= x["t"] <= end and (want & set(x["who"]) if "who" in x else any(_matches(t, x["topic"]) for t in mine))]
         return {"items": items, "since": since}
 
