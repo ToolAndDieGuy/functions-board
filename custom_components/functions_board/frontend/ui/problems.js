@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -586,8 +586,8 @@ export const problemsPart = {
         const c = todo[idx];
         let x;
         try {
-          const held = this._checkHeld(label, c), r = await runCheck(held, await run.of(run.items[idx]));
-          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
+          const held = this._checkHeld(label, c), o = await run.of(run.items[idx]), r = await runCheck(held, o);
+          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: Object.fromEntries(o.given), uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
         } catch (e) { x = { ok: false, unsure: errText(e), res: [] }; }
         Object.assign(x, { of: c, on, at: Date.now() });
         got.set(c.id, x); mine.set(c.id, x);
@@ -595,7 +595,7 @@ export const problemsPart = {
       this._checkRes.set(label, got);
       // (0.39.0b9) told to the integration, which keeps it for every board and for the function's history: what is still of how things
       // are now, unless it has the same already from a moment ago
-      const now = this._checkResOf(label), told = this._checksOf(label).filter((c) => now.get(c.id) && now.get(c.id) === mine.get(c.id)).map((c) => { const x = mine.get(c.id); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x) }; });
+      const now = this._checkResOf(label), told = this._checksOf(label).filter((c) => now.get(c.id) && now.get(c.id) === mine.get(c.id)).map((c) => { const x = mine.get(c.id); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x), given: x.given }; }).filter((x) => x.given);
       const same = (x) => { const k = this._sync.resultOf(label, x.id); return !!k && k.how === x.how && (k.why || '') === x.why.slice(0, 300) && k.ha === (this._hass.config && this._hass.config.version) && Date.now() - k.at < TOLD_MS; };
       if (force ? told.length : !told.every(same)) this._ha.quiet(this._sync.checksRan(label, told).then(() => this._pageRefresh()), 'the answer shows here all the same', null);
       this._applyCheckProblems(label);
@@ -610,9 +610,20 @@ export const problemsPart = {
       const i = (x.res || []).findIndex((y) => !y.ok);
       return i < 0 ? x.why || '' : unhtml(this._expText((x.exp || c.expect)[i], x.res[i].got, x.res[i]));
     },
+    // (0.39.0b11) a configuration as its mark, worked out once for each as it is held
+    _markOf(v) {
+      if (v == null) return null;
+      const m = this._cfgMarks || (this._cfgMarks = new WeakMap());
+      if (!m.has(v)) m.set(v, textMark(canon(v)));
+      return m.get(v);
+    },
     // what a function's checks run with (runCheck's o), read once for all of them: { items: each check's automations and
     // scripts [{ id, cfg }], of(items) → o for those }. (Apart since the comparison of an edit runs them too, on two versions)
     // also: configs that run besides ([{ id, cfg }]: an edit's)
+    // (0.39.0b11) o.given: Map(what → its mark, null: there was none) of all a run is handed: its automations and scripts, a script one
+    // of them calls on the way, a scene it turns on, the rule of each helper it works out ("rule:<entity>"), what an area, a floor,
+    // a label or a device it asks for holds ("target:area:<id>"). An answer is of just these; the integration holds them against
+    // what Home Assistant has (reader.given_now, checks.py)
     async _checksWith(label, list, given, also = []) {
       const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).filter((e) => /^(automation|script)\./.test(e));
       const cfgOf = new Map((given || []).map((x) => [x.id, x.cfg]));
@@ -637,7 +648,12 @@ export const problemsPart = {
       const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()),
         entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };
-      const of = async (items) => { const cfgs = items.map((x) => x.cfg); return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o); };
+      const of = async (items) => {
+        const cfgs = items.map((x) => x.cfg), given = new Map(items.map((x) => [x.id, this._markOf(x.cfg)]).concat(Object.entries(o.derived).map(([k, d]) => ['rule:' + k, this._markOf(d.rule)])));
+        const note = async (id, read) => { const v = await read; if (!given.has(id)) given.set(id, this._markOf(v)); return v; };
+        return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o, { given, fetch: (id) => note(id, o.fetch(id)), scene: (id) => note(id, o.scene(id)),
+          resolve: (ref) => { const l = o.resolve(ref), k = 'target:' + ref; if (!given.has(k)) given.set(k, textMark(canon([...l].sort()))); return l; } });
+      };
       return { items: itemsList, of };
     },
     _checkProblems(label) {

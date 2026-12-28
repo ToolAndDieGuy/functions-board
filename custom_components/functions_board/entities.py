@@ -44,6 +44,7 @@ from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED,
 from homeassistant.core import CALLBACK_TYPE, Context, CoreState, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import (
+    area_registry as ar,
     category_registry as cr,
     device_registry as dr,
     entity_registry as er,
@@ -89,6 +90,7 @@ _REGISTRIES = (
     dr.EVENT_DEVICE_REGISTRY_UPDATED,
     lr.EVENT_LABEL_REGISTRY_UPDATED,
     cr.EVENT_CATEGORY_REGISTRY_UPDATED,
+    ar.EVENT_AREA_REGISTRY_UPDATED,  # (what a floor holds)
 )
 
 
@@ -223,8 +225,8 @@ class Hub:
         self._slow_again = False
         # each function's fingerprint at the last slow look, and when each function was switched since (not an edit)
         self._prints: dict[str, str] = {}
-        # (0.39.0b9) the mark of the configs each function's saved checks run on (reader.runs)
-        self.runs: dict[str, str] = {}
+        # (0.39.0b9) whether each function's kept answers are of how things are now, as last looked at ({check: true | false | None})
+        self.runs: dict[str, dict[str, bool | None]] = {}
         self._switched: dict[str, float] = {}
         # (0.38.0) when each function last changed (an edit, or a version made active), for Home's order by it: kept
         # with the fingerprint it had then, so what changed while Home Assistant was off counts too. {label: {print, at}}
@@ -502,7 +504,7 @@ class Hub:
         v.ref, v.ref_on = ref, ref_on
         print_ = st["prints"]["2"]
         self._note_changed(label, print_)
-        await self.look_runs(label, st["now"].get("items") or {}, reads)
+        await self.look_runs(label)
         was = self._prints.get(label)
         moved, since = was is not None and was != print_, self._switched.get(label)
         mine = since is not None and self.hass.loop.time() - since < SWITCH_SETTLES
@@ -522,25 +524,17 @@ class Hub:
         if (log := self._board().log) is not None:
             await log.look(label, st["now"].get("items") or {}, edited)
 
-    @callback
-    async def look_runs(self, label: str, items: dict[str, Any] | None = None, reads: Any = None) -> str | None:
-        """(0.39.0b9) What the function's saved checks run on, looked at: another than before, and how they came out is of
-        what was there then, which open boards are told. None when it couldn't be read."""
-        ch = self._board().checks
-        rows = ch.get(label) if ch is not None else []
-        if not rows:
+    async def look_runs(self, label: str) -> None:
+        """(0.39.0b9) Whether how the function's checks came out still is of what there is now, looked at: another answer than before,
+        and open boards are told. (0.39.0b11) Each is held against everything its run was given: a script called on the way too."""
+        said = (await self._board().check_results([label])).get(label)
+        if not said:
             self.runs.pop(label, None)
-            return None
-        named = {k for r in rows for k in (r.get("items") or []) if isinstance(k, str)}
-        try:
-            now = await self.reader.runs(label, named, items, reads)
-        except (Refused, Unread) as err:
-            _LOGGER.debug("What the checks of %s run on wasn't read: %s", label, err)
-            return None
-        was, self.runs[label] = self.runs.get(label), now
-        if was != now and ch is not None and ch.results.get(label):
+            return
+        was, now = self.runs.get(label), {cid: r["current"] for cid, r in said.items()}
+        self.runs[label] = now
+        if was is not None and any(now[cid] != was[cid] for cid in now if cid in was):
             self._board().notify(self.hass, {"what": "results", "label": label, "client": ""})
-        return now
 
     def _note_changed(self, label: str, print_: str) -> None:
         """When this function last changed: now, if its fingerprint isn't the one kept. One never looked at before is

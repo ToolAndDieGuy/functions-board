@@ -10628,8 +10628,8 @@
  {
   "name": "Python: checks' revisions aren't written with the checks (0.37.1)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "        out: dict[str, Any] = {\"functions\": self.by_label if by_label is None else by_label, \"revs\": self.revs}",
-  "replace": "        out: dict[str, Any] = {\"functions\": self.by_label if by_label is None else by_label}",
+  "find": ", \"revs\": self.revs if revs is None else revs}",
+  "replace": "}",
   "suite": "backend",
   "expect": "test_revisions_are_kept_with_what_they_count"
  },
@@ -23312,24 +23312,24 @@
  {
   "name": "board data: an answer stays the answer of a check that is another now (0.39.0b9)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "{\"current\": r[\"of\"] == marks.get(cid) and ",
-  "replace": "{\"current\": ",
+  "find": "            stands: bool | None = r[\"of\"] == marks[cid] and r.get(\"rules\") == marks.get(RULES_ID)",
+  "replace": "            stands: bool | None = r.get(\"rules\") == marks.get(RULES_ID)",
   "suite": "backend",
   "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
  },
  {
   "name": "board data: ... whatever became of the rules (0.39.0b9)",
   "file": "custom_components/functions_board/checks.py",
-  "find": " and r.get(\"rules\") == marks.get(RULES_ID) and (runs is None",
-  "replace": " and (runs is None",
+  "find": "            stands: bool | None = r[\"of\"] == marks[cid] and r.get(\"rules\") == marks.get(RULES_ID)",
+  "replace": "            stands: bool | None = r[\"of\"] == marks[cid]",
   "suite": "backend",
   "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
  },
  {
   "name": "board data: how a check came out is taken of another (0.39.0b9)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "r[\"how\"] in HOW and marks.get(r[\"id\"]) == r[\"of\"]]",
-  "replace": "r[\"how\"] in HOW]",
+  "find": "r[\"how\"] in HOW and marks.get(r[\"id\"]) == r[\"of\"] and r[\"with\"]",
+  "replace": "r[\"how\"] in HOW and r[\"id\"] in marks and r[\"with\"]",
   "suite": "backend",
   "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
  },
@@ -23472,8 +23472,8 @@
  {
   "name": "one change: ... or when the check does (0.39.0b9)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "return r && r.current && r.of === m[id] && ",
-  "replace": "return r && r.current && ",
+  "find": "return r && r.current === true && r.of === m[id] && ",
+  "replace": "return r && r.current === true && ",
   "suite": "boardsync",
   "expect": "results: a check saved since is another check"
  },
@@ -25730,5 +25730,137 @@
   "replace": "  if (one) return null;",
   "suite": "compare",
   "expect": "a time moved whose conditions stop it either way"
+ },
+ {
+  "name": "results: an answer is taken whatever was run (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": " and r[\"with\"] < len(sets) and self._same(sets[r[\"with\"]], members | items[r[\"id\"]], now)]",
+  "replace": " and r[\"with\"] < len(sets)]",
+  "suite": "backend",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "results: ... by a sandbox that answers otherwise (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "if rules != marks.get(RULES_ID) or answers != CHECK_ANSWERS:",
+  "replace": "if rules != marks.get(RULES_ID):",
+  "suite": "backend",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "results: not known is taken for still so (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        if given is None or now is None or any(k not in now for k in ids):\n            return None",
+  "replace": "        if given is None or now is None or any(k not in now for k in ids):\n            return True",
+  "suite": "backend",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "results: a piece the function got since isn't minded (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        ids = {*(given or {}), *needs}",
+  "replace": "        ids = {*(given or {})}",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_everything_its_run_was_given"
+ },
+ {
+  "name": "results: what a run called on the way isn't minded (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        ids = {*(given or {}), *needs}",
+  "replace": "        ids = {*needs}",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_everything_its_run_was_given"
+ },
+ {
+  "name": "results: what was given isn't kept over a restart (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        if self.given:\n            out[\"given\"] = self.given\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "results: a script changed elsewhere goes unsaid (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "                if held is None or held[0] is not raw:",
+  "replace": "                if held is None:",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_everything_its_run_was_given"
+ },
+ {
+  "name": "results, page: a called script isn't told with the answer (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "fetch: (id) => note(id, o.fetch(id)), scene:",
+  "replace": "scene:",
+  "suite": "core-saved",
+  "only": "0.39.0b11 How a check came out",
+  "expect": "only the script it calls is changed"
+ },
+ {
+  "name": "results, page: nor a scene (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": " scene: (id) => note(id, o.scene(id)),\n",
+  "replace": "\n",
+  "suite": "core-saved",
+  "only": "0.39.0b11 How a check came out",
+  "expect": "... only the scene"
+ },
+ {
+  "name": "results, page: nor what an area holds (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (!given.has(k)) given.set(k, textMark(canon([...l].sort())));",
+  "replace": "",
+  "suite": "core-saved",
+  "only": "0.39.0b11 How a check came out",
+  "expect": "... only what the area holds"
+ },
+ {
+  "name": "results, page: nor a helper's rule (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": ".concat(Object.entries(o.derived).map(([k, d]) => ['rule:' + k, this._markOf(d.rule)]))",
+  "replace": "",
+  "suite": "core-saved",
+  "only": "0.39.0b11 How a check came out",
+  "expect": "... only the rule of the helper"
+ },
+ {
+  "name": "results, page: one nobody can vouch for is an answer (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "return r && r.current === true && r.of === m[id]",
+  "replace": "return r && r.current !== false && r.of === m[id]",
+  "suite": "boardsync",
+  "expect": "one nobody can vouch for"
+ },
+ {
+  "name": "results, page: each check is told with the first one's (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "if (!at.has(k)) { at.set(k, sets.length); sets.push(g || {}); } return at.get(k);",
+  "replace": "if (!at.has(k)) { at.set(k, sets.length); sets.push(g || {}); } return 0;",
+  "suite": "boardsync",
+  "expect": "each with its own where they differ"
+ },
+ {
+  "name": "prints: the page counts a text's mark otherwise (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "b = Math.imul(b ^ c, 2246822519) >>> 0;",
+  "replace": "b = Math.imul(b ^ c, 2246822507) >>> 0;",
+  "suite": "home",
+  "expect": "and the short mark of a text"
+ },
+ {
+  "name": "results: the boards aren't told that an answer is old now (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if was is not None and any(now[cid] != was[cid] for cid in now if cid in was):",
+  "replace": "        if was is not None and any(now[cid] and not was[cid] for cid in now if cid in was):",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_everything_its_run_was_given"
+ },
+ {
+  "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "export const ANSWERS = 1;",
+  "replace": "export const ANSWERS = 2;",
+  "suite": "static",
+  "expect": "the number of the sandbox's answers is the same"
  }
 ]

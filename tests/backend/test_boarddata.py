@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
 from custom_components.functions_board import DATA_KEY
@@ -275,28 +276,42 @@ async def _ask(ws: Any, kind: str, **data: Any) -> Any:
     return r["result"]
 
 
+def _set(hass: HomeAssistant, *names: str) -> dict[str, str | None]:
+    """What a board's run was given, as it marks it: the configs Home Assistant hands out, each by its fingerprint."""
+    from homeassistant.helpers.entity_component import DATA_INSTANCES  # noqa: PLC0415
+
+    from custom_components.functions_board.prints import canon, short_hash  # noqa: PLC0415
+
+    ents = {n: hass.data[DATA_INSTANCES][n.split(".", 1)[0]].get_entity(n) for n in names}
+    return {n: short_hash(canon(json.loads(json.dumps(e.raw_config, default=str)))) if e is not None else None for n, e in ents.items()}
+
+
 async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any, hass_storage: dict[str, Any]) -> None:
     """A16, N1: one place for every board, and never the answer of a check, a rule or a config that is another now."""
     home = await _home(hass, tmp_path)
     ws, board, label = await hass_ws_client(hass), home.board, home.label
     add(hass, board, label, ck("a", "Comes on"), ck("b", "Goes off"))
     m = board.checks.marks(label)
-    rows = [{"id": "a", "of": m["a"], "how": "ok"}, {"id": "b", "of": m["b"], "how": "failed", "why": "it stays on"}]
-    got = await _ask(ws, "check_results", label=label, rows=rows)
+    own = sorted(board.reader.pieces(label))
+    assert len(own) >= 2
+    given = {"sets": [_set(hass, *own)], "answers": 1}
+    rows = [{"id": "a", "of": m["a"], "how": "ok", "with": 0}, {"id": "b", "of": m["b"], "how": "failed", "why": "it stays on", "with": 0}]
+    got = await _ask(ws, "check_results", label=label, rows=rows, **given)
     assert got["took"] == ["a", "b"] and {k: (r["how"], r["current"]) for k, r in got["results"].items()} == {"a": ("ok", True), "b": ("failed", True)} and got["results"]["b"]["why"] == "it stays on"
     assert (await _ask(ws, "checks"))["results"][label]["a"]["current"] is True
     # a check that is another now: told as one from before, and an answer about it as it was isn't taken
     assert change(hass, board, [{"op": "check", "label": label, "id": "a", "on": m["a"], "to": ck("a", "Comes on", at=2)}])["done"]
     now = await _ask(ws, "checks", label=label)
     assert now["results"]["a"]["current"] is False and now["results"]["b"]["current"] is True
-    assert (await _ask(ws, "check_results", label=label, rows=[rows[0]]))["took"] == []
+    assert (await _ask(ws, "check_results", label=label, rows=[rows[0]], **given))["took"] == []
     # a rule more, and what each was held to is another
     assert change(hass, board, [{"op": "check", "label": label, "id": "fn-rules", "on": None, "to": rules(1)}])["done"]
     assert (await _ask(ws, "checks", label=label))["results"]["b"]["current"] is False
     m = board.checks.marks(label)
-    rows = [{"id": k, "of": m[k], "how": "ok"} for k in ("a", "b")]
-    assert (await _ask(ws, "check_results", label=label, rows=rows))["took"] == [], "run without the rule there is now"
-    assert (await _ask(ws, "check_results", label=label, rows=rows, rules=m["fn-rules"]))["took"] == ["a", "b"]
+    rows = [{"id": k, "of": m[k], "how": "ok", "with": 0} for k in ("a", "b")]
+    assert (await _ask(ws, "check_results", label=label, rows=rows, **given))["took"] == [], "run without the rule there is now"
+    assert (await _ask(ws, "check_results", label=label, rows=rows, rules=m["fn-rules"], **{**given, "answers": 0}))["took"] == [], "by a sandbox that answers otherwise"
+    assert (await _ask(ws, "check_results", label=label, rows=rows, rules=m["fn-rules"], **given))["took"] == ["a", "b"]
     # an automation edited: what they ran on is another, once it is looked at
     told: list[Any] = []
     real, board.notify = board.notify, lambda h, c: told.append(c)
@@ -306,9 +321,14 @@ async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistan
     await board.hub.async_look()
     assert [t for t in told if t["what"] == "results"] == [{"what": "results", "label": label, "client": ""}]
     assert not any(r["current"] for r in (await _ask(ws, "checks", label=label))["results"].values())
-    # a setting's value is no part of it: a check has its own
     board.notify = real
-    assert (await _ask(ws, "check_results", label=label, rows=rows, rules=m["fn-rules"]))["took"] == ["a", "b"]
+    # (0.39.0b11, U01) an answer worked out on what ran before, heard now, is no answer to what runs now, however late it comes: it
+    # was kept as one, with the configuration of the moment it was heard
+    late = await _ask(ws, "check_results", label=label, rows=rows, rules=m["fn-rules"], **given)
+    assert late["took"] == [] and not any(r["current"] for r in late["results"].values())
+    # a setting's value is no part of it: a check has its own
+    given = {**given, "sets": [_set(hass, *own)]}
+    assert (await _ask(ws, "check_results", label=label, rows=rows, rules=m["fn-rules"], **given))["took"] == ["a", "b"]
     await home.gw.set_value("input_number.minutes", 9)
     await hass.async_block_till_done()
     await board.hub.async_look()
@@ -322,7 +342,56 @@ async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistan
     again = Checks(hass)
     hass_storage["functions_board.checks"]["data"]["results"][label]["ghost"] = {"of": "x", "how": "ok", "at": 1}
     await again.async_load()
-    assert list(again.results[label]) == ["b"] and again.said(label, None)["b"]["current"] is True
+    now = await board.reader.given_now({k for s in given["sets"] for k in s})
+    assert list(again.results[label]) == ["b"] and again.said(label, now, set(own))["b"]["current"] is True
+    # not known yet (Home Assistant starting) isn't "still so", and neither is an answer from before what it was given was kept
+    assert again.said(label, None, set(own))["b"]["current"] is None and again.said(label, {}, set(own))["b"]["current"] is None
+    old = Checks(hass)
+    del hass_storage["functions_board.checks"]["data"]["given"]
+    await old.async_load()
+    assert old.said(label, now, set(own))["b"]["current"] is None
+
+
+async def test_an_answer_is_of_everything_its_run_was_given(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any) -> None:
+    """0.39.0b11 (U01): of a script of another function that was called on the way, of a piece the function got since, of a helper's
+    rule; and each of them put back as it was makes it an answer again. Nothing else in the home is any part of it."""
+    home = await _home(hass, tmp_path)
+    ws, board, label = await hass_ws_client(hass), home.board, home.label
+    add(hass, board, label, ck("a", "Comes on"))
+    for sid in ("elsewhere", "third"):
+        await home.gw.config_save("script", sid, {"alias": sid, "sequence": []})
+    await hass.async_block_till_done()
+    m, own, other, third = board.checks.marks(label), sorted(board.reader.pieces(label)), "script.elsewhere", "script.third"
+    rows = [{"id": "a", "of": m["a"], "how": "ok", "with": 0}]
+    full = {**_set(hass, *own, other), "rule:binary_sensor.none": None, "script.not_there": None}
+    how = lambda: _ask(ws, "checks", label=label)  # noqa: E731
+    assert (await _ask(ws, "check_results", label=label, rows=rows, sets=[full], answers=1))["took"] == ["a"]
+    assert (await how())["results"]["a"]["current"] is True
+    # short of a piece of the function, or of another one's configuration: no answer about this function
+    for wrong in ({k: v for k, v in full.items() if k != own[0]}, {**full, own[0]: "0" * 16}, {**full, other: "0" * 16}, {**full, "rule:binary_sensor.none": "1" * 16}, {**full, "script.not_there": "1" * 16}):
+        assert (await _ask(ws, "check_results", label=label, rows=rows, sets=[wrong], answers=1))["took"] == [], wrong
+    assert (await _ask(ws, "check_results", label=label, rows=[{**rows[0], "with": 3}], sets=[full], answers=1))["took"] == []
+    # only the called one changes: it is no answer any more
+    told: list[Any] = []
+    real, board.notify = board.notify, lambda h, c: told.append(c)
+    await board.hub.async_look()
+    uid = er.async_get(hass).async_get(other).unique_id
+    was = await home.gw.config_stored(other.split(".", 1)[0], uid)
+    await home.gw.config_save(other.split(".", 1)[0], uid, {**was, "description": "another"})
+    await hass.async_block_till_done()
+    assert (await how())["results"]["a"]["current"] is False
+    await board.hub.async_look()
+    assert {"what": "results", "label": label, "client": ""} in told
+    board.notify = real
+    # as it was, and it is one again
+    await home.gw.config_save(other.split(".", 1)[0], uid, was)
+    await hass.async_block_till_done()
+    assert (await how())["results"]["a"]["current"] is True
+    # a piece the function gets since: the check hasn't been run with it
+    er.async_get(hass).async_update_entity(other, labels={label})
+    assert (await how())["results"]["a"]["current"] is True, "with the same configuration it was run with"
+    er.async_get(hass).async_update_entity(third, labels={label})
+    assert (await how())["results"]["a"]["current"] is False
 
 
 async def test_a_check_an_older_board_put_aside_is_back_while_there_is_room(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:

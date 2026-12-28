@@ -14,7 +14,8 @@
 // Where it's kept: with the integration (shared by every administrator: functions_board/*), else in this person's
 // own frontend data (frontend/set_user_data). This is the integration's data, not Home Assistant's configuration:
 // the write gateway is for that.
-import { cleanCheck, expKnown } from './sandbox/checks.js';
+import { canon } from './constants.js';
+import { ANSWERS, cleanCheck, expKnown } from './sandbox/checks.js';
 import { FN_RULES_ID } from './sandbox/rules.js';
 import { cleanLayout } from './clean.js';
 import { cleanHomeView } from './home.js';
@@ -415,15 +416,17 @@ export class BoardSync {
     this._resultsTake(label, r.results, this._ms(r));
     return true;
   }
-  // how a check came out when it was last run, on whichever board, while that is still of the check, the rules and the configs
-  // there are now; else null
-  resultOf(label, id) { const r = (this.results[label] || {})[id], m = this.marks[label] || {}; return r && r.current && r.of === m[id] && (r.rules || null) === (m[FN_RULES_ID] || null) ? r : null; }
+  // how a check came out when it was last run, on whichever board, while that is still of the check, the rules and everything its run
+  // was given (0.39.0b11: the integration says so, `current`; not known is no yes); else null
+  resultOf(label, id) { const r = (this.results[label] || {})[id], m = this.marks[label] || {}; return r && r.current === true && r.of === m[id] && (r.rules || null) === (m[FN_RULES_ID] || null) ? r : null; }
   // how a function's checks came out here, kept for every board. rows: [{ id, how, why }], of the checks and the rules as
-  // this board has them. (A check another board changed meanwhile isn't taken: this was of another)
+  // this board has them; given: what its run was handed ({ what: its mark }: _checksWith), sent once for all that had the same. (A
+  // check another board changed meanwhile isn't taken, nor one run on what isn't there any more: this was of another)
   async checksRan(label, rows) {
-    const marks = this.marks[label] || {}, sent = rows.filter((x) => marks[x.id]).map((x) => Object.assign({ id: x.id, of: marks[x.id], how: x.how }, x.why ? { why: String(x.why).slice(0, 2000) } : {}));
+    const marks = this.marks[label] || {}, sets = [], at = new Map(), setOf = (g) => { const k = canon(g || {}); if (!at.has(k)) { at.set(k, sets.length); sets.push(g || {}); } return at.get(k); };
+    const sent = rows.filter((x) => marks[x.id]).map((x) => Object.assign({ id: x.id, of: marks[x.id], how: x.how, with: setOf(x.given) }, x.why ? { why: String(x.why).slice(0, 2000) } : {}));
     if (this.mode !== 'shared' || !sent.length) return;
-    const r = await this.link.ask({ type: 'functions_board/check_results', label, rows: sent, rules: marks[FN_RULES_ID] || null, client: this.client() }, { optional: 'the answer shows here all the same; other boards don\'t have it', fallback: null });
+    const r = await this.link.ask({ type: 'functions_board/check_results', label, rows: sent, sets, answers: ANSWERS, rules: marks[FN_RULES_ID] || null, client: this.client() }, { optional: 'the answer shows here all the same; other boards don\'t have it', fallback: null });
     if (r && r.results) this._resultsTake(label, r.results, this._ms(r));
   }
 }

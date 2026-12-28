@@ -1095,6 +1095,10 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const L = { js: [ofJs('CHECK_MAX'), ofJs('LAYOUT_MAX')], py: [ofPy('CHECK_PARTS_MAX'), ofPy('LAYOUT_PARTS_MAX')] };
   check('0.39.0b9 how much a check and a layout may hold is the same in the page (lib/limits.js) and in the integration (const.py)', !!L.js[0] && !!L.js[1] && JSON.stringify(L.js) === JSON.stringify(L.py), L);
 
+  // (0.39.0b11, U01) which answers the sandbox gives: one number on both sides, or no answer of a check is kept at all
+  const ans = { js: (readFront('lib/sandbox/checks.js').match(/^export const ANSWERS = (\d+);/m) || [])[1], py: (py('const.py').match(/^CHECK_ANSWERS = (\d+)$/m) || [])[1] };
+  check('0.39.0b11 the number of the sandbox\'s answers is the same in the page (ANSWERS) and in the integration (CHECK_ANSWERS)', !!ans.js && ans.js === ans.py, ans);
+
   // the board's own data (its functions, their layouts, saved checks and rules): one door on each side
   const oldSends = mainFiles.filter((f) => /functions_board\/(?:set_checks|set_layout|set_functions)\b/.test(f.text)).map((f) => f.rel);
   const doors = mainFiles.filter((f) => /type: 'functions_board\/change'/.test(f.text)).map((f) => f.rel);

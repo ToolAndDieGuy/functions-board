@@ -29,7 +29,7 @@ const trigKey = (t) => JSON.stringify(t, (k, v) => (v && typeof v === 'object' &
 const TPL_OPT_FIELDS = new Set(['state', 'unit_of_measurement', 'device_class', 'state_class', 'device_id', 'additional_options']);
 
 // (0.36.9) the integration's version functions_board/get gives: the board's own unless a test says otherwise (intVersion)
-const BOARD_VERSION = require('../lib/board-lib').VERSION;
+const { VERSION: BOARD_VERSION, ANSWERS, canon, textMark } = require('../lib/board-lib');
 
 let SNAPSHOT = null;
 const snapshot = () => (SNAPSHOT || (SNAPSHOT = JSON.parse(fs.readFileSync(SNAP, 'utf8'))));
@@ -253,13 +253,25 @@ class FakeHA {
     for (const t of r.told || []) await this.notifyStore(t);
     return clone(r);
   }
-  // what the checks run on (every config of the home here; the integration: the function's own and the checks'), and how each came out
-  _runs() { return boarddata.mark([this.autos, this.scripts]); }
+  // (0.39.0b11) each thing a check's run is given, as it is now: its mark, as the integration makes it (reader.given_now); a scene's and
+  // a helper's rule are taken for what they were (a test that changes one says so: fake.givenNow = { name: mark })
+  _givenNow(name, was) {
+    if (this.givenNow && name in this.givenNow) return this.givenNow[name];
+    const [dom, oid] = name.split('.'), st = this.states.get(name);
+    const cfg = dom === 'automation' ? this.autoByEntity[name] || (st && this.autos[st.attributes.id]) : dom === 'script' ? this.scripts[oid] || (this.scriptByEntity && this.scriptByEntity[name]) : undefined;
+    return cfg === undefined && !/^(automation|script)$/.test(dom) ? was : cfg && st ? textMark(canon(cfg)) : null;
+  }
+  // whether what a run was given is what there is now, the function's own pieces and the check's among it (checks.py: _same)
+  _givenSame(label, check, given) {
+    if (!given) return null;
+    const own = [...this.entities.values()].filter((e) => (e.labels || []).includes(label) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id), named = ((check || {}).items || []).filter((k) => /^(automation|script)\./.test(k));
+    return [...new Set([...Object.keys(given), ...own, ...named])].every((k) => this._givenNow(k, given[k]) === (k in given ? given[k] : null));
+  }
   // the marks a board would name to change them (what another board has read)
   marksOf(label) { return boarddata.marksOf(this.checks[label]); }
   _checkSaid(label) {
-    const marks = boarddata.marksOf(this.checks[label]), runs = this._runs();
-    return Object.fromEntries(Object.entries((this.checkResults || {})[label] || {}).filter(([id]) => marks[id]).map(([id, r]) => { const o = Object.assign({}, r, { current: r.of === marks[id] && r.rules === (marks['fn-rules'] || null) && r.runs === runs }); delete o.runs; return [id, o]; }));
+    const marks = boarddata.marksOf(this.checks[label]), of = (id) => (this.checks[label] || []).find((c) => c.id === id);
+    return Object.fromEntries(Object.entries((this.checkResults || {})[label] || {}).filter(([id]) => marks[id]).map(([id, r]) => { const o = Object.assign({}, r, { current: r.of === marks[id] && r.rules === (marks['fn-rules'] || null) ? this._givenSame(label, of(id), r.given) : false }); delete o.given; return [id, o]; }));
   }
   async notifyStore(change) { await this._deliver((m) => m.type === 'functions_board/subscribe', change); }
 
@@ -609,10 +621,13 @@ class FakeHA {
       // and in the function's list, when it says something new and each of them stands
       case 'functions_board/check_results': {
         this._admin();
-        const label = m.label, marks = boarddata.marksOf(this.checks[label]), runs = this._runs(), rules = marks['fn-rules'] || null;
-        const took = (m.rules || null) !== rules ? [] : m.rows.filter((r) => r.id !== 'fn-rules' && marks[r.id] === r.of);
+        // (fake.holdResults: a promise it waits for first, as an answer held up on its way)
+        if (this.holdResults) await this.holdResults;
+        const label = m.label, marks = boarddata.marksOf(this.checks[label]), rules = marks['fn-rules'] || null;
+        const took = (m.rules || null) !== rules || m.answers !== ANSWERS ? [] : m.rows.filter((r) => r.id !== 'fn-rules' && marks[r.id] === r.of && m.sets[r.with] && this._givenSame(label, this.checks[label].find((c) => c.id === r.id), m.sets[r.with]));
+        (this.resultsSent = this.resultsSent || []).push({ label, ids: m.rows.map((r) => r.id), took: took.map((r) => r.id), sets: clone(m.sets) });
         this.checkResults = this.checkResults || {};
-        if (took.length) this.checkResults[label] = Object.assign({}, this.checkResults[label], Object.fromEntries(took.map((r) => [r.id, Object.assign({ of: r.of, rules, runs, how: r.how, at: Date.now() / 1000, ha: this.config.version }, r.why ? { why: r.why.slice(0, 300) } : {})])));
+        if (took.length) this.checkResults[label] = Object.assign({}, this.checkResults[label], Object.fromEntries(took.map((r) => [r.id, Object.assign({ of: r.of, rules, given: m.sets[r.with], how: r.how, at: Date.now() / 1000, ha: this.config.version }, r.why ? { why: r.why.slice(0, 300) } : {})])));
         const said = this._checkSaid(label), names = Object.fromEntries((this.checks[label] || []).filter((c) => c.id !== 'fn-rules').map((c) => [c.id, c.name]));
         if (took.length && this.logDays !== 0 && Object.keys(names).every((id) => said[id] && said[id].current)) {
           const row = Object.fromEntries(['ok', 'failed', 'unsure'].map((h) => [h, Object.entries(said).filter(([, r]) => r.how === h).map(([id, r]) => Object.assign({ id, name: names[id] }, r.why ? { why: r.why } : {}))]));

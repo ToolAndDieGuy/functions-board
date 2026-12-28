@@ -148,7 +148,7 @@ class Core extends FakeHA {
   ws(m) { return this.conn.ask(m); }
   service(domain, service, data, target) { return this.conn.ask({ type: 'call_service', domain, service, service_data: data || {}, ...(target ? { target } : {}) }); }
   async api(method, p, body) {
-    const r = await fetch(`${this.url}/api/${p}`, { method, headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const r = await fetch(`${this.url}/api/${p}`, { method, headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }, body: body == null ? undefined : JSON.stringify(body) });
     const text = await r.text(); let out = text;
     try { out = JSON.parse(text); } catch (e) { /* an answer that is only words */ }
     if (!r.ok) throw new HAError(r.status === 404 ? 'not_found' : 'api_' + r.status, (out && out.message) || text || String(r.status));

@@ -111,7 +111,7 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/activity"},
         {"type": "functions_board/log", "label": "x"},
         {"type": "functions_board/log_change", "label": "x", "row": "y"},
-        {"type": "functions_board/check_results", "label": "x", "rows": [{"id": "c", "of": "m", "how": "ok"}]},
+        {"type": "functions_board/check_results", "label": "x", "rows": [{"id": "c", "of": "m", "how": "ok", "with": 0}], "sets": [{}], "answers": 1},
         {"type": "functions_board/change", "parts": [{"op": "function", "label": "x", "to": "in"}]},
         {"type": "functions_board/log_keep", "days": 30},
         {"type": "functions_board/past_events", "start": 0, "end": 1},

@@ -432,8 +432,8 @@ def _checks_or_error(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+@websocket_api.async_response
+async def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Saved sandbox checks: one function's list (with label) or every function's map. (0.39.0b9) Each with its mark, which a
     change to it names, and how it came out when it was last run."""
     if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
@@ -441,9 +441,9 @@ def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
     board = _board(hass)
     if "label" in msg:
         label = msg["label"]
-        connection.send_result(msg["id"], {"now": time.time(), "checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": ch.said(label, board.runs(label))})
+        connection.send_result(msg["id"], {"now": time.time(), "checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": (await board.check_results([label])).get(label, {})})
     else:
-        connection.send_result(msg["id"], {"now": time.time(), "checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": {lab: ch.said(lab, board.runs(lab)) for lab in ch.results}})
+        connection.send_result(msg["id"], {"now": time.time(), "checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": await board.check_results(ch.results)})
 
 
 @websocket_api.websocket_command(
@@ -918,9 +918,11 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
 
 _LABEL = vol.All(str, vol.Length(min=1, max=255))
 _CHECK_ROWS = vol.All(
-    [{vol.Required("id"): vol.All(str, vol.Length(max=64)), vol.Required("of"): vol.All(str, vol.Length(max=64)), vol.Required("how"): vol.In(HOW), vol.Optional("why"): vol.All(str, vol.Length(max=2000))}],
+    [{vol.Required("id"): vol.All(str, vol.Length(max=64)), vol.Required("of"): vol.All(str, vol.Length(max=64)), vol.Required("how"): vol.In(HOW), vol.Optional("why"): vol.All(str, vol.Length(max=2000)), vol.Required("with"): vol.All(int, vol.Range(min=0))}],
     vol.Length(min=1, max=100),
 )
+# (0.39.0b11) what those runs were given: each thing by name, with its fingerprint (None: there was none)
+_GIVEN = vol.All([vol.All({vol.All(str, vol.Length(max=300)): vol.Any(None, vol.All(str, vol.Length(max=64)))}, vol.Length(max=2000))], vol.Length(min=1, max=100))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log", vol.Required("label"): _LABEL})
@@ -946,6 +948,8 @@ async def ws_log_change(hass: HomeAssistant, connection: websocket_api.ActiveCon
         vol.Required("type"): "functions_board/check_results",
         vol.Required("label"): _LABEL,
         vol.Required("rows"): _CHECK_ROWS,
+        vol.Required("sets"): _GIVEN,
+        vol.Required("answers"): int,
         vol.Optional("rules"): vol.Any(None, vol.All(str, vol.Length(max=64))),
         vol.Optional("client"): CLIENT,
     }
@@ -954,21 +958,23 @@ async def ws_log_change(hass: HomeAssistant, connection: websocket_api.ActiveCon
 @websocket_api.async_response
 async def ws_check_results(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """How a function's checks came out in a board's sandbox (0.39.0b9): kept beside the checks, for every board, each with
-    what it was run on (`of` and `rules`: the marks the board had them by); and in the function's list of changes when it says
-    something new. One changed since it was run is left out."""
+    what it was run on (`of` and `rules`: the marks the board had them by; `sets`, 0.39.0b11: what each run was given, row by row by
+    its place, `with`); and in the function's list of changes when it says something new. One of anything that is another now is
+    left out, however late it comes: what was kept meanwhile stays."""
     if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
         return
     board, label = _board(hass), msg["label"]
-    runs = await board.runs_now(label)
-    took = ch.ran(label, msg["rows"], msg.get("rules"), runs, HA_VERSION)
+    members = board.reader.pieces(label) if board.reader else set()
+    now = await board.reader.given_now({k for one in msg["sets"] for k in one} | members | ch.names(label)) if board.reader else None
+    took = ch.ran(label, msg["rows"], msg.get("rules"), msg["sets"], msg["answers"], now, members, HA_VERSION)
+    said = ch.said(label, now, members)
     if took:
         names = {r["id"]: str(r.get("name") or "")[:200] for r in ch.get(label)}
-        said = ch.said(label, runs)
         # (the list says how all of them stand, once each has been run as it is now)
         if board.log is not None and all(cid in said and said[cid]["current"] for cid in names if cid != RULES_ID):
             board.log.checks(label, {how: [{"id": cid, "name": names[cid], **({"why": r["why"]} if r.get("why") else {})} for cid, r in said.items() if r["how"] == how] for how in HOW})
         board.notify(hass, {"what": "results", "label": label, "client": msg.get("client", "")})
-    connection.send_result(msg["id"], {"now": time.time(), "took": [r["id"] for r in took], "results": ch.said(label, runs)})
+    connection.send_result(msg["id"], {"now": time.time(), "took": [r["id"] for r in took], "results": said})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log_keep", vol.Required("days"): vol.In(LOG_DAYS)})

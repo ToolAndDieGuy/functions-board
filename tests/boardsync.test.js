@@ -2,7 +2,7 @@
 // request, all of it or none), writing only what a person did on the board since, another board's newer one winning, and taking
 // in what another board saved. The integration here is tests/lib/boarddata.js, which answers as the real one does: the cases of
 // tests/shared/boarddata.json are played on both. Run: node --test tests/boardsync.test.js
-const { BoardSync, overSaid, labelsGone } = require('./lib/board-lib');
+const { ANSWERS, BoardSync, overSaid, labelsGone } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const boarddata = require('./lib/boarddata');
 
@@ -245,6 +245,15 @@ const up = async (o) => { const x = pretend(o), r = await x.sync.load(); x.sync.
   const { st, sync, d } = await up({ checks: { garage: [chk('k1'), chk('k2')] }, results: { garage: { k1: res(mark(chk('k1'))), k2: res(mark(chk('k2')), { how: 'failed', why: 'it ended on', current: false }) } } });
   const at = sync.resultOf('garage', 'k1');
   check('results: one that is of how things are now is the answer, with when in this browser\'s time; one from before a config changed is none', at && at.how === 'ok' && Math.abs(Date.now() - 100000 - at.at) < 2000 && sync.resultOf('garage', 'k2') === null, { at, k2: sync.resultOf('garage', 'k2') });
+  // (0.39.0b11) an answer nobody can vouch for yet (Home Assistant starting, one from an older version) is none either
+  st.results = { garage: { k1: res(mark(chk('k1')), { current: null }) } };
+  await sync.takeRemoteChecks(d, 'garage');
+  check('results: one nobody can vouch for (not known whether it still is of what runs) is no answer', sync.resultOf('garage', 'k1') === null);
+  const G = { 'automation.a': 'm1' };
+  await sync.checksRan('garage', [{ id: 'k1', how: 'ok', given: G }, { id: 'k2', how: 'ok', given: { 'automation.a': 'm1' } }]);
+  check('results: what the runs were given is told with them, once for all that had the same, and which answers this sandbox gives', JSON.stringify(st.told.sets) === JSON.stringify([G]) && st.told.rows.every((r) => r.with === 0) && st.told.answers === ANSWERS, st.told);
+  await sync.checksRan('garage', [{ id: 'k1', how: 'ok', given: G }, { id: 'k2', how: 'ok', given: { 'automation.a': 'm1', 'script.b': null } }]);
+  check('results: ... each with its own where they differ', st.told.sets.length === 2 && st.told.rows.map((r) => r.with).join() === '0,1', st.told);
   await sync.checksRan('garage', [{ id: 'k1', how: 'failed', why: 'x'.repeat(3000) }, { id: 'gone', how: 'ok' }]);
   check('results: told with the marks this board has the checks by, one it no longer has left out', st.told.rows.length === 1 && st.told.rows[0].of === mark(chk('k1')) && st.told.rows[0].why.length === 2000 && st.told.rules === null, st.told);
   await sync.change(d, [{ op: 'check', label: 'garage', id: 'k1', to: chk('k1', 'Another') }]);

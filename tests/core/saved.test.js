@@ -1,7 +1,7 @@
 // What is saved with a function (its checks, its rules, how they came out) with a second board writing in between: nothing is written
 // over what somebody else saved without asking, nothing is called saved that isn't, and every board says the same.
 const { test, suite } = require('./fixtures');
-const { garage, same, diff } = require('./home');
+const { garage, home: plain, same, diff } = require('./home');
 const { check, done } = suite('core-saved');
 const LAMP = 'light.porch', AWAY = 'input_boolean.away', DOOR = 'cover.garage_door';
 const HOME = (more = {}) => garage({ entities: { [LAMP]: { state: 'off', name: 'Porch lamp' } }, helpers: { [AWAY]: { name: 'Away' } }, ...more });
@@ -68,6 +68,88 @@ test('How a check stands is of what it says now, on every board', async ({ start
   const ok = (await board.checksShown())[0].how;
   await home.saveCheck('Garage', RULES([{ k: 'atmost', id: 'timer.garage_open', is: 'active', secs: 0 }]));
   check('a rule added on another board: the same check is held to it', ok === 'passes' && (await board.checksShown())[0].how === 'fails' && (await board.rules()).length === 1, [ok, await board.checksShown(), await board.rules()]);
+});
+
+// (0.39.0b11, U01) a kitchen's morning: a blueprint's automation on an area, which calls a script of another function, turns a scene
+// on, and goes by a helper worked out from a rule
+const MORNING = () => {
+  const h = plain({
+    automations: { dawn: { alias: 'Dawn light', use_blueprint: { path: 'test/dawn.yaml', input: { bright: 40 } } } },
+    scripts: { warm_up: { alias: 'Warm up', sequence: [{ action: 'input_boolean.turn_on', target: { entity_id: AWAY } }] } },
+    scenes: [{ id: 'breakfast', name: 'Breakfast', entities: { 'light.table': { state: 'on', brightness: 90 } } }],
+    helpers: { [AWAY]: { name: 'Away' } },
+    entities: { 'sensor.lux': { state: '5', name: 'Lux' }, 'light.den': { state: 'off', name: 'Den' }, 'light.table': { state: 'off', name: 'Table' }, 'light.sink': { state: 'off', name: 'Sink' } },
+    yaml: ['template:', '  - binary_sensor:', '      - name: Dark', '        unique_id: dark', '        state: "{{ states(\'sensor.lux\') | float(0) < 50 }}"', 'group:', '  lamps:', '    name: Lamps', '    entities: [light.den, light.table]'],
+    functions: { Morning: ['automation.dawn_light'], Heating: ['script.warm_up'] },
+  });
+  h.files['blueprints/automation/test/dawn.yaml'] = JSON.stringify({
+    blueprint: { name: 'Dawn', domain: 'automation', input: { bright: { name: 'How bright', default: 100 } } }, mode: 'single',
+    triggers: [{ trigger: 'numeric_state', entity_id: 'sensor.lux', above: 10 }], conditions: [{ condition: 'state', entity_id: 'binary_sensor.dark', state: 'on' }],
+    actions: [{ action: 'light.turn_on', target: { area_id: 'kitchen' }, data: { brightness: 'BRIGHT' } }, { action: 'script.warm_up' }, { action: 'scene.turn_on', target: { entity_id: 'scene.breakfast' } }],
+  }).replace('"BRIGHT"', '!input bright');
+  return h;
+};
+const LIT = (id, name, secs = 60) => CK(id, name, { start: { 'sensor.lux': st('5'), 'binary_sensor.dark': st('on'), 'light.den': st('off'), 'light.table': st('off'), 'light.sink': st('off'), [AWAY]: st('off') }, steps: [{ op: 'set', id: 'sensor.lux', state: '20' }, { op: 'advance', ms: secs * 1000 }], expect: [{ k: 'state', id: 'light.den', state: 'on' }] });
+const kitchen = async (home) => { await home.conn.ask({ type: 'config/area_registry/create', name: 'Kitchen' }); await home.edit('light.den', { area_id: 'kitchen' }); };
+const answer = async (home, id = 'c1') => ((await home.conn.ask({ type: 'functions_board/checks', label: home.labelOf.Morning })).results || {})[id] || null;
+
+test('0.39.0b11 How a check came out is of just what its run was given, as Home Assistant has it', async ({ start }) => {
+  const { home, board } = await start(MORNING());
+  await kitchen(home);
+  await home.saveCheck('Morning', LIT('c1', 'Den is lit'));
+  await board.open('Morning');
+  const one = (await board.checks())[0], a = await answer(home);
+  check('it passes, and the integration, comparing for itself what the run was given (a blueprint\'s automation, a script of another function, a scene, a helper\'s rule, what an area holds), says it is of how things are', one.how === 'passes' && a && a.how === 'ok' && a.current === true, { one, a });
+  await board.now();
+  const was = async () => (await answer(home)).current;
+  // each of them changed on its own, away from the board, and put back
+  const both = async (change, back) => { await change(); const other = await was(); await back(); return [other, await was()]; };
+  const script = await home.stored('script.warm_up');
+  const S = await both(() => home.store('script.warm_up', { ...script, sequence: [] }), () => home.store('script.warm_up', script));
+  check('only the script it calls is changed: it is no answer any more; put back, it is one again', same(S, [false, true]), S);
+  const scene = await home.stored('scene.breakfast');
+  const C = await both(() => home.store('scene.breakfast', { ...scene, entities: { 'light.table': { state: 'off' } } }), () => home.store('scene.breakfast', scene));
+  check('... only the scene', same(C, [false, true]), C);
+  const A = await both(() => home.edit('light.sink', { area_id: 'kitchen' }), () => home.edit('light.sink', { area_id: null }));
+  check('... only what the area holds', same(A, [false, true]), A);
+  const conf = home.spec.files['configuration.yaml'];
+  const R = await both(() => home.rewrite('configuration.yaml', conf.replace('< 50', '< 60'), 'template'), () => home.rewrite('configuration.yaml', conf, 'template'));
+  check('... only the rule of the helper it goes by', same(R, [false, true]), R);
+  const auto = await home.stored('automation.dawn_light');
+  const I = await both(() => home.store('automation.dawn_light', { ...auto, use_blueprint: { ...auto.use_blueprint, input: { bright: 41 } } }), () => home.store('automation.dawn_light', auto));
+  check('... only an input of its blueprint', same(I, [false, true]), I);
+  await home.report('light.den', 'on'); await home.edit('light.den', { name: 'The den' });
+  check('a state or a name is no part of it', (await was()) === true);
+  await home.restart();
+  check('Home Assistant started again: still an answer', (await was()) === true, await answer(home));
+});
+
+test('0.39.0b11 An answer that comes after the configuration changed is none, and one there is by then stays', async ({ start }) => {
+  const { home, board, another } = await start(MORNING());
+  await kitchen(home);
+  await home.saveCheck('Morning', LIT('c1', 'Den is lit'));
+  await board.open('Morning');
+  // the answer is worked out, and held up on its way
+  const slow = home.slow('functions_board/check_results');
+  check('this board has it: it passes', (await board.checks())[0].how === 'passes', await board.checksShown());
+  await board.now();
+  const auto = await home.stored('automation.dawn_light');
+  await home.store('automation.dawn_light', { alias: 'Dawn light', triggers: [{ trigger: 'time', at: '10:30:00' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.den' } }] });
+  await slow.go();
+  // (the board looks again by itself, the configuration being another: what it says of that one is an answer)
+  const late = await answer(home);
+  check('changed meanwhile: "Passes" isn\'t kept as how the check stands', !late || late.how === 'failed', late);
+  // a second board runs it on what there is now; then the first one's old answer again
+  const two = await another();
+  await two.board.open('Morning');
+  const there = (await two.board.checks())[0].how, kept = await answer(home);
+  check('a second board runs it on what there is now: it fails, which is kept', there === 'fails' && kept.how === 'failed' && kept.current === true, { there, kept });
+  const three = await another();
+  await three.board.open('Morning');
+  check('... on the Checks tab, too, where the page is loaded anew', (await three.board.checks())[0].how === 'fails', await three.board.checksShown());
+  await home.store('automation.dawn_light', auto);
+  const last = await answer(home);
+  check('put back: what is kept from before that is no answer now (looked at again since, it passes)', last.current === false || last.how === 'ok', last);
 });
 
 test('A check that can\'t say, recorded again, captures what it needs, keeps what it had, and is asked for once', async ({ start }) => {

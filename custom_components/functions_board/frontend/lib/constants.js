@@ -191,6 +191,13 @@ export const verBehaves = (cfg) => {
   return canon(o);
 };
 export const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => { o[kk] = x[kk]; return o; }, {}) : x));
+// a text as one short mark (0.39.0b11): the integration makes the same of the same text, character for character (prints.py:
+// short_hash; tests/shared/prints.json holds the two), so what one side worked something out with can be held against what the other has
+export function textMark(text) {
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822519) >>> 0; }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0') + text.length.toString(16);
+}
 // an id such as garage_door.opened as words: "Garage door opened"
 export const humanize = (s) => { const x = String(s).replace('.', ' ').replace(/_/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };
 // a copy of a config without the given references (from refsTo on the same config)

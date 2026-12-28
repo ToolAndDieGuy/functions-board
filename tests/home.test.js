@@ -93,9 +93,10 @@ const names = (cards, by, order) => homeOrder(cards, by, order).map((x) => x.nam
 // fingerprint is the integration's alone now: its cases in that file are what the board wrote when it made them,
 // so a version saved before still reads as unchanged.)
 {
-  const { canon, verBehaves } = require('./lib/board-lib');
+  const { canon, textMark, verBehaves } = require('./lib/board-lib');
   const shared = require('./shared/prints.json');
   const wrong = shared.canon.filter((c) => canon(c.v) !== c.expect).concat(shared.behaves.filter((c) => verBehaves(c.cfg) !== c.expect));
+  check('0.39.0b11 ... and the short mark of a text, which says what a check was run on', shared.marks.length >= 6 && shared.marks.every((c) => textMark(c.text) === c.expect), shared.marks.filter((c) => textMark(c.text) !== c.expect));
   check('0.38.0 the cases shared with the engine: one text for a value, what makes a config behave', wrong.length === 0 && shared.canon.length > 25 && shared.behaves.length >= 5, wrong);
 }
 

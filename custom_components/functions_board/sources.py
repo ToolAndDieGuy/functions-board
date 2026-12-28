@@ -82,6 +82,14 @@ async def async_sources(
     return out
 
 
+def rule_of(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
+    """(0.39.0b11) The rule one entity is worked out by, as `async_sources` hands it over (None: there is none): what the board's
+    sandbox works a helper out with, so an answer of it can be held against the rule there is now."""
+    comps = hass.data.get(DATA_INSTANCES, {})
+    mqtt = _mqtt(comps, entity_id)
+    return mqtt.get("rule") if mqtt is not None else _rule(comps, entity_id)
+
+
 def _fill(  # noqa: PLR0913
     hass: HomeAssistant,
     reg: er.EntityRegistry,

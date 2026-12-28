@@ -12,6 +12,7 @@ own APIs, after showing what changes, with a snapshot taken first and Undo.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 import gzip
 import hashlib
@@ -149,13 +150,15 @@ class BoardData:
         """Why nothing may be changed now (deleted, or turned off), or None: the one place every way in asks."""
         return "Functions Board isn't set up" if self.removed else "Functions Board is turned off in Home Assistant: nothing was changed" if self.off else None
 
-    def runs(self, label: str) -> str | None:
-        """The mark of the configs a function's saved checks run on, as last looked at (None: not yet)."""
-        return self.hub.runs.get(label) if self.hub is not None else None
-
-    async def runs_now(self, label: str) -> str | None:
-        """The same, read now (None: it couldn't be)."""
-        return await self.hub.look_runs(label) if self.hub is not None else None
+    async def check_results(self, labels: Iterable[str]) -> dict[str, dict[str, dict[str, Any]]]:
+        """(0.39.0b11) How each of these functions' saved checks came out when it was last run, each held against what Home Assistant
+        runs now (checks.said): one place for whoever tells it."""
+        ch, reader, labels = self.checks, self.reader, list(labels)
+        if ch is None or reader is None:
+            return {}
+        members = {lab: reader.pieces(lab) for lab in labels if ch.results.get(lab)}
+        now = await reader.given_now({k for lab, own in members.items() for k in own | ch.names(lab)}) if members else {}
+        return {lab: ch.said(lab, now, own) for lab, own in members.items()}
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""

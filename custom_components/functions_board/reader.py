@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Iterable
 import json
+import logging
 from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -42,6 +43,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.json import json_bytes
+from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
 from homeassistant.loader import async_get_integration
 
 from . import unfinished
@@ -49,7 +51,8 @@ from .const import HELPER_COLLECTIONS, LAYOUT_ASIDE, PAUSE_KEYS
 from .devices import all_devices
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
-from .prints import canon, device_ids_in, mark, short_hash
+from .prints import canon, device_ids_in, short_hash
+from .sources import rule_of
 from .uses import Uses, read_uses
 
 CONFIG_DOMAINS = ("automation", "script", "scene")
@@ -57,6 +60,8 @@ CONFIG_DOMAINS = ("automation", "script", "scene")
 # how long a reading waits for one Home Assistant is loading again just now (it does so a moment after each save)
 RELOAD_SECONDS, RELOAD_STEP = 2.0, 0.05
 REG_FIELDS = ("name", "icon", "area_id", "categories", "labels", "hidden_by", "disabled_by", "aliases")
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class Unread(HomeAssistantError):
@@ -146,6 +151,8 @@ class Reader:
         self.hass = hass
         self._board = board
         self.gateway = gateway
+        # (0.39.0b11) the fingerprint of each configuration as it runs, by the very object Home Assistant holds (given_now)
+        self._given: dict[str, tuple[Any, str | None]] = {}
 
     # ---- the registries
 
@@ -596,21 +603,59 @@ class Reader:
 
     # ---- the home, as a snapshot keeps it
 
-    async def runs(self, label: str, named: Iterable[str] = (), items: dict[str, Any] | None = None, reads: Reads | None = None) -> str:
-        """(0.39.0b9) A mark of what the function's saved checks run on: the config of each of its pieces, and of the
-        automations and scripts a check names besides (`named`). A setting's value and a piece's name aren't in it: a check
-        has its own. items: the function as it was just read. Unread when any of it couldn't be read."""
-        reads = reads or self.reads()
-        if items is None:
-            # (who uses what isn't asked: it only says whose values a version keeps)
-            unasked = Uses()
-            unasked.complete = False
-            items = (await self.function(label, unasked, reads))["items"]
-        out = [[k, it["cfg"], it.get("bp")] for k, it in items.items() if isinstance(it, dict) and it.get("cfg") is not None]
-        for k in sorted(set(named) - set(items)):
-            if (dom := k.split(".", 1)[0]) in ("automation", "script"):
-                out.append([k, await self.config_now(dom, k, reads), None])
-        return mark(sorted(out, key=lambda x: str(x[0])))
+    def pieces(self, label: str) -> set[str]:
+        """A function's automations and scripts, by its label."""
+        return {e.entity_id for e in er.async_entries_for_label(er.async_get(self.hass), label) if e.domain in ("automation", "script")}
+
+    async def given_now(self, names: Iterable[str]) -> dict[str, str | None] | None:
+        """(0.39.0b11) The fingerprint of each thing a check's run is given, as Home Assistant has it now, made as the board makes it
+        of what it handed its sandbox (canon, short_hash): the steps an automation or script runs, what a scene of the editor sets,
+        the rule a helper is worked out by ("rule:<entity>"), and what an area, a floor, a label or a device holds
+        ("target:area:<id>"). None for one that isn't there. None altogether while Home Assistant starts: nothing can be compared yet."""
+        if self.hass.state is not CoreState.running:
+            return None
+        out: dict[str, str | None] = {}
+        scenes: dict[str, str] = {}
+        for name in set(names):
+            dom = name.split(".", 1)[0]
+            if name.startswith("rule:"):
+                out[name] = self._mark_of(rule_of(self.hass, name[5:]))
+            elif name.startswith("target:"):
+                out[name] = self._mark_of(self._held_by(*name.split(":", 2)[1:]))
+            elif dom in ("automation", "script"):
+                ent = self._running(dom, name)
+                raw = getattr(ent, "raw_config", None) if ent is not None else None
+                held = self._given.get(name)
+                if held is None or held[0] is not raw:  # (a config is another object once it was reloaded)
+                    held = self._given[name] = (raw, self._mark_of(plain(raw)) if isinstance(raw, dict) else None)
+                out[name] = held[1]
+            else:
+                sid = getattr(self.hass.states.get(name), "attributes", {}).get("id") if dom == "scene" else None
+                out[name] = None
+                if sid is not None:
+                    scenes[name] = str(sid)
+        if scenes:
+            try:
+                found = await self.gateway.config_stored_many("scene", list(scenes.values()))
+                out.update({name: self._mark_of(found.get(sid)) for name, sid in scenes.items()})
+            except Refused as err:  # (not read: not known, which isn't "none")
+                _LOGGER.debug("Scenes weren't read: %s", err)
+                for name in scenes:
+                    out.pop(name)
+        return out
+
+    def _held_by(self, kind: str, ref: str = "") -> list[str] | None:
+        """The entities an area, a floor, a label or a device stands for in a target, as Home Assistant tells the board."""
+        if kind == "device":
+            return sorted(e.entity_id for e in er.async_entries_for_device(er.async_get(self.hass), ref, include_disabled_entities=True))
+        if kind not in ("area", "floor", "label"):
+            return None
+        found = async_extract_referenced_entity_ids(self.hass, TargetSelection({f"{kind}_id": [ref]}), expand_group=False)
+        return sorted(found.referenced | found.indirectly_referenced)
+
+    @staticmethod
+    def _mark_of(value: Any) -> str | None:
+        return None if value is None else short_hash(canon(value))
 
     async def home(self) -> tuple[dict[str, Any], list[str]]:
         """Everything the board can change, read now, keyed as snapshots key it; and what couldn't be read (a

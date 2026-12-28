@@ -7,9 +7,12 @@ budget and avoids re-serialising every check whenever boxes are moved on the whi
 What is kept here is changed by `boarddata.change` alone. A function's own rules are one record of its list (`RULES_ID`).
 
 How a check came out (0.39.0b9) is kept beside it, with what it was run on: the check as it was (its mark), the function's
-rules, and the configs it ran (`runs`). A board runs checks, in its sandbox, and says so here; every board shows the same. When
-any of the three is another now, the result is still told, as one from before the change (`current` false), never as how the
-check stands.
+rules, and (0.39.0b11) the fingerprint of everything the run was given: the configuration of each of the function's automations
+and scripts, of a script one of them calls, of a scene, and the rule of each helper it worked out. A board runs checks, in its
+sandbox, and says so here with those; every board shows the same. The integration compares them with what Home Assistant runs, as the
+answer comes in and whenever it is asked. One of anything else isn't taken, and one kept from before a change is still told, as
+that (`current` false), never as how the check stands. Where it can't be compared (an answer from before this was kept, Home
+Assistant still starting) that is a third answer (`current` None), never the first.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
 
-from .const import DOMAIN, MAX_CHECKS_BYTES, MAX_CHECKS_FN_BYTES, MAX_CHECKS_PER_FN
+from .const import CHECK_ANSWERS, DOMAIN, MAX_CHECKS_BYTES, MAX_CHECKS_FN_BYTES, MAX_CHECKS_PER_FN
 from .prints import mark
 from .storage import Kept, WriteFailed
 
@@ -135,8 +138,24 @@ def _clean_results(raw: Any, by_label: dict[str, list[dict[str, Any]]]) -> dict[
         for cid, r in (rows if isinstance(rows, dict) else {}).items():
             if cid not in ids or not isinstance(r, dict) or r.get("how") not in HOW or not isinstance(r.get("of"), str) or not isinstance(r.get("at"), int | float) or isinstance(r["at"], bool):
                 continue
-            out.setdefault(label, {})[cid] = {"of": r["of"], "how": r["how"], "at": float(r["at"]), "ha": str(r.get("ha") or ""), **{k: r[k] if isinstance(r.get(k), str) else None for k in ("rules", "runs")}, **({"why": r["why"][:300]} if isinstance(r.get("why"), str) else {})}
+            out.setdefault(label, {})[cid] = {"of": r["of"], "how": r["how"], "at": float(r["at"]), "ha": str(r.get("ha") or ""), **{k: r[k] if isinstance(r.get(k), str) else None for k in ("rules", "runs")}, "as": r["as"] if isinstance(r.get("as"), int) else 0, **({"why": r["why"][:300]} if isinstance(r.get("why"), str) else {})}
     return out
+
+
+def _clean_ran(raw: Any, results: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, dict[str, str | None]]]:
+    out: dict[str, dict[str, dict[str, str | None]]] = {}
+    for label, rows in results.items():
+        sets = raw.get(label) if isinstance(raw, dict) else None
+        for r in rows.values():
+            one = sets.get(r["runs"]) if isinstance(sets, dict) and r["runs"] is not None else None
+            if isinstance(one, dict) and all(isinstance(k, str) and (v is None or isinstance(v, str)) for k, v in one.items()):
+                out.setdefault(label, {})[r["runs"]] = one
+    return out
+
+
+def runs_in(check: dict[str, Any]) -> set[str]:
+    """The automations and scripts a check names besides those of its function."""
+    return {k for k in check.get("items") or [] if isinstance(k, str) and k.split(".", 1)[0] in ("automation", "script")}
 
 
 class Checks:
@@ -154,8 +173,10 @@ class Checks:
         self.revs: dict[str, int] = {}
         # (0.37.1, a third review: 21) rows that aren't checks, kept as they were for a diagnostics file to show, not used
         self.invalid: dict[str, list[Any]] = {}
-        # (0.39.0b9) how each check came out when it was last run: {label: {check id: {of, rules, runs, how, why, at, ha}}}
+        # (0.39.0b9) how each check came out when it was last run: {label: {check id: {of, rules, runs, as, how, why, at, ha}}};
+        # (0.39.0b11) and what they were given, each such set once: {label: {runs: {what: its fingerprint, or None: there was none}}}
         self.results: dict[str, dict[str, dict[str, Any]]] = {}
+        self.given: dict[str, dict[str, dict[str, str | None]]] = {}
         self._marks: dict[str, tuple[Any, dict[str, str]]] = {}
 
     async def async_load(self) -> None:
@@ -185,13 +206,17 @@ class Checks:
         revs = raw.get("revs") if isinstance(raw, dict) else None
         self.revs = {k: v for k, v in (revs if isinstance(revs, dict) else {}).items() if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
         self.results = _clean_results(raw.get("results") if isinstance(raw, dict) else None, out)
+        self.given = _clean_ran(raw.get("given") if isinstance(raw, dict) else None, self.results)
 
-    def _data(self, by_label: dict[str, list[dict[str, Any]]] | None = None) -> dict[str, Any]:
-        out: dict[str, Any] = {"functions": self.by_label if by_label is None else by_label, "revs": self.revs}
-        if self.invalid:
-            out["invalid"] = self.invalid
+    def _data(self, by_label: dict[str, list[dict[str, Any]]] | None = None, revs: dict[str, int] | None = None, invalid: dict[str, list[Any]] | None = None) -> dict[str, Any]:
+        """The whole store as it is written (what is given: that instead of what is held)."""
+        out: dict[str, Any] = {"functions": self.by_label if by_label is None else by_label, "revs": self.revs if revs is None else revs}
+        if odd := self.invalid if invalid is None else invalid:
+            out["invalid"] = odd
         if self.results:
             out["results"] = self.results
+        if self.given:
+            out["given"] = self.given
         return out
 
     def _save(self) -> None:
@@ -231,33 +256,62 @@ class Checks:
                     self.results[lab] = left
                 else:
                     self.results.pop(lab, None)
+                self._keep_given(lab)
             self._save()
         return moved
 
     # ---------- how they came out
 
-    def ran(self, label: str, rows: list[dict[str, Any]], rules: str | None, runs: str | None, ha: str) -> list[dict[str, Any]]:
-        """How a board's run of these checks came out, kept with what it was of. Only of a check that is still as it was run:
-        one saved since is another. The rows taken."""
-        marks = self.marks(label)
-        if rules != marks.get(RULES_ID):
+    def _keep_given(self, label: str) -> None:
+        used = {r["runs"] for r in self.results.get(label, {}).values()}
+        if left := {k: v for k, v in self.given.get(label, {}).items() if k in used}:
+            self.given[label] = left
+        else:
+            self.given.pop(label, None)
+
+    def names(self, label: str) -> set[str]:
+        """Everything the answers kept of a function's checks are of, and the pieces its checks name."""
+        return {k for one in self.given.get(label, {}).values() for k in one} | {k for r in self.by_label.get(label, []) for k in runs_in(r)}
+
+    @staticmethod
+    def _same(given: dict[str, str | None] | None, needs: set[str], now: dict[str, str | None] | None) -> bool | None:
+        """Whether what a run was given is what there is now: each thing it was given, and each it would be given now (needs: the
+        function's pieces and the check's). None: not known."""
+        ids = {*(given or {}), *needs}
+        if given is None or now is None or any(k not in now for k in ids):
+            return None
+        return all(now[k] == given.get(k) for k in ids)
+
+    def ran(self, label: str, rows: list[dict[str, Any]], rules: str | None, sets: list[dict[str, str | None]], answers: int, now: dict[str, str | None] | None, members: set[str], ha: str) -> list[dict[str, Any]]:
+        """How a board's run of these checks came out, kept with what it was of. Only of a check that is still as it was run, and of
+        what Home Assistant runs now (rows: each `with` its place in sets, what it was given): any other is an answer to another
+        question, however late it comes, and what is kept stays. The rows taken."""
+        marks, items = self.marks(label), {r["id"]: runs_in(r) for r in self.by_label.get(label, [])}
+        if rules != marks.get(RULES_ID) or answers != CHECK_ANSWERS:
             return []
-        took = [r for r in rows if r["id"] != RULES_ID and r["how"] in HOW and marks.get(r["id"]) == r["of"]]
+        took = [r for r in rows if r["id"] != RULES_ID and r["how"] in HOW and marks.get(r["id"]) == r["of"] and r["with"] < len(sets) and self._same(sets[r["with"]], members | items[r["id"]], now)]
         if took:
-            now = time.time()
-            self.results[label] = {**self.results.get(label, {}), **{r["id"]: {"of": r["of"], "rules": rules, "runs": runs, "how": r["how"], "at": now, "ha": ha, **({"why": r["why"][:300]} if r.get("why") else {})} for r in took}}
+            at, by = time.time(), {i: mark(sets[i]) for i in {r["with"] for r in took}}
+            self.results[label] = {**self.results.get(label, {}), **{r["id"]: {"of": r["of"], "rules": rules, "runs": by[r["with"]], "as": answers, "how": r["how"], "at": at, "ha": ha, **({"why": r["why"][:300]} if r.get("why") else {})} for r in took}}
+            self.given[label] = {**self.given.get(label, {}), **{k: sets[i] for i, k in by.items()}}
+            self._keep_given(label)
             self._save()
         return took
 
-    def said(self, label: str, runs: str | None) -> dict[str, dict[str, Any]]:
+    def said(self, label: str, now: dict[str, str | None] | None, members: set[str]) -> dict[str, dict[str, Any]]:
         """How each check came out when it was last run: {id: {of, rules, how, why?, at, ha, current}}. current: it is still of the
-        check, the rules and the configs there are now (runs: those, None when they haven't been looked at yet)."""
-        marks = self.marks(label)
-        return {
-            cid: {k: r[k] for k in ("of", "rules", "how", "why", "at", "ha") if k in r} | {"current": r["of"] == marks.get(cid) and r.get("rules") == marks.get(RULES_ID) and (runs is None or r.get("runs") is None or r["runs"] == runs)}
-            for cid, r in self.results.get(label, {}).items()
-            if cid in marks
-        }
+        check, the rules and everything it was given, as they are now (now: the fingerprint of each, None while Home Assistant
+        starts; members: the function's automations and scripts). None: that can't be told."""
+        marks, items = self.marks(label), {r["id"]: runs_in(r) for r in self.by_label.get(label, [])}
+        out: dict[str, dict[str, Any]] = {}
+        for cid, r in self.results.get(label, {}).items():
+            if cid not in marks:
+                continue
+            stands: bool | None = r["of"] == marks[cid] and r.get("rules") == marks.get(RULES_ID)
+            if stands:
+                stands = None if r.get("as") != CHECK_ANSWERS else self._same(self.given.get(label, {}).get(r["runs"] or ""), members | items[cid], now)
+            out[cid] = {k: r[k] for k in ("of", "rules", "how", "why", "at", "ha") if k in r} | {"current": stands}
+        return out
 
     async def async_migrate_from_layouts(self, layouts: Any) -> bool:
         """Move any legacy layout.checks into this store and strip them from layouts.
@@ -305,13 +359,8 @@ class Checks:
         if not moved:
             return False
         revs = {**self.revs, **{label: self.rev(label) + 1 for label in changed}}
-        data: dict[str, Any] = {"functions": by_label, "revs": revs}
-        if invalid:
-            data["invalid"] = invalid
-        if self.results:
-            data["results"] = self.results
         try:
-            await self.store.save_now(data)
+            await self.store.save_now(self._data(by_label, revs, invalid))
         except WriteFailed:
             return False
         # (0.37.1b5) a function's checks saved by a board while this was written (set() changes them at once, under no
