@@ -233,6 +233,10 @@ Groups, scenes, helpers that follow others (template, min/max, threshold) and da
 Assistant doesn't have any more: a group's member, a scene's entity, a helper's source, a dashboard's card. Automations
 and scripts that do are under [Configuration](#configuration), or in their function's [Problems](problems.md).
 
+An entity that is gone and that several things still name is **one thing to put right**, so it is first, once, with all of
+them: automations and scripts in any function too ("light.hall is gone, and 5 still name it"). **Replace…** beside it opens the
+[replacer](replace.md) on it for the whole home.
+
 ## Nothing uses
 
 Helpers and blueprints. **Helpers nothing uses** are the toggles, numbers, texts, dropdowns, dates, buttons,

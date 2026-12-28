@@ -31,7 +31,7 @@ export const replacePart = {
           'rep-pl-all': () => { this._repPlacesAll(true); },
           'rep-pl-none': () => { this._repPlacesAll(false); },
           'rep-pl-done': () => { this._repPlacesDone(); },
-          'prob-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
+          'prob-replace': (el) => { this._repOpen({ from: el.dataset.ref, scope: el.dataset.scope }); },
           'imp-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
         },
         change: (t) => this._repChange(t),

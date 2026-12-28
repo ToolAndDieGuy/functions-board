@@ -26096,5 +26096,39 @@
   "replace": "  return e.ent ? { key: e.ent, to: null } : null;",
   "suite": "rules",
   "expect": "conflict: each of the two commands says what set it off"
+ },
+ {
+  "name": "health: what one thing misses is put right for several (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "filter((x) => x.by.length > 1)",
+  "replace": "filter((x) => x.by.length > 0)",
+  "suite": "health",
+  "expect": "each entity that is gone and that two or more name"
+ },
+ {
+  "name": "health: an entity turned off is said to be gone (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "filter((p) => p.kind === 'e_missing').forEach((p) => p.by",
+  "replace": "forEach((p) => p.by",
+  "suite": "health",
+  "expect": "each entity that is gone and that two or more name"
+ },
+ {
+  "name": "health, board: what several miss isn't put first (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "(many.length ? `<div class=\"hhmany\">",
+  "replace": "(many.length > 99 ? `<div class=\"hhmany\">",
+  "suite": "board-health",
+  "only": "0.34.0 Home health",
+  "expect": "0.39.0b11 one that is gone and that two things name is said once"
+ },
+ {
+  "name": "health, board: Replace is over the function that was open (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "this._repOpen({ from: el.dataset.ref, scope: el.dataset.scope }); },",
+  "replace": "this._repOpen({ from: el.dataset.ref }); },",
+  "suite": "board-health",
+  "only": "0.34.0 Home health",
+  "expect": "0.39.0b11 ... Replace"
  }
 ]

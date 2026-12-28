@@ -137,6 +137,11 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const states = { 'group.g': S('group.g', 'on', { entity_id: ['light.a', 'light.gone'] }), 'scene.s': S('scene.s', 'x', { entity_id: ['light.a'] }), 'light.a': S('light.a', 'on') };
   const gone = findGoneReads({ states, sources: { 'sensor.m': { entities: ['sensor.x', 'light.a'] } }, dashboards: [{ id: 'd', path: 'dash-d', title: 'D', cfg: {} }], dashIds: () => ['light.a', 'sensor.old'] }, (x) => !!states[x]);
   check('what reads something that\'s gone: a helper\'s source, a group\'s member, a dashboard\'s card; a scene with all its members there isn\'t', gone.map((x) => x.kind + ':' + x.gone.join()).join('|') === 'helper:sensor.x|group:light.gone|dashboard:sensor.old', gone);
+  // (0.39.0b11) the same thing missed by several, as one to put right
+  {
+    const by = lib.goneBy([{ kind: 'e_missing', ref: 'light.gone', by: ['automation.a', 'script.b'] }, { kind: 'e_missing', ref: 'sensor.once', by: ['automation.a'] }, { kind: 'e_disabled', ref: 'sensor.x', by: ['automation.a', 'automation.c'] }], gone.concat([{ kind: 'dashboard', who: 'dash:d', title: 'D', gone: ['sensor.x'] }]));
+    check('each entity that is gone and that two or more name, once, with all of them, the most first; one only turned off, or named by one thing, isn\'t', by.map((x) => x.id + ':' + x.by.map((y) => y.who).join('+')).join(' ') === 'light.gone:automation.a+script.b+group.g sensor.x:sensor.m+dash:d', by);
+  }
   const bp = findUnusedBlueprints({ automation: { 'a.yaml': { metadata: { name: 'A' } }, 'b.yaml': { metadata: { name: 'B' } }, 'bad.yaml': { error: 'x' } }, script: { 's.yaml': { metadata: { name: 'S' } } } }, [{ id: 'automation.x', cfg: { use_blueprint: { path: 'a.yaml' } } }, null]);
   check('blueprints nothing uses (one that can\'t be read left out)', bp.map((x) => x.dom + ':' + x.path).join() === 'automation:b.yaml,script:s.yaml', bp);
 }

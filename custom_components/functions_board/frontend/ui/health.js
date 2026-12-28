@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, healthMissed, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, evid, fold, inputsOnly, looked, result, row, section, sign, tplFields, tplPlace, tplTraps, ended } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, healthMissed, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, goneBy, probKey, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, evid, fold, inputsOnly, looked, result, row, section, sign, tplFields, tplPlace, tplTraps, ended } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -156,6 +156,8 @@ export const healthPart = {
       // broken references in automations and scripts that aren't in any function (those in one are its Problems)
       const loose = runs0.filter((x) => !this._hhFns(x.id).length && x.cfg && (states[x.id] || {}).state !== 'unavailable');
       const broken = findProblems(loose.map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null)).filter((p) => p.sev === 'error');
+      // (0.39.0b11) ... and what of those in functions names an entity that is gone: told beside whatever else does (goneBy)
+      const lost = findProblems(runs0.filter((x) => x.cfg && (states[x.id] || {}).state !== 'unavailable').map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null)).filter((p) => p.kind === 'e_missing').map((p) => ({ kind: p.kind, ref: p.ref, by: p.by }));
       const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'traces that can\'t be read are said, not taken as no errors', fallback: null });
       if (!live()) return;
       const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
@@ -181,7 +183,7 @@ export const healthPart = {
       }
       if (!this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
       if (!live()) return;
-      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), earlyMissed: !!early && !!early.missed, logicIssues, gone, blueprints, bpMissed, gen: this._cfgGen || 0, tpl: null, attr: null, truth: null, looked: read.looked };
+      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), earlyMissed: !!early && !!early.missed, logicIssues, gone, lost, blueprints, bpMissed, gen: this._cfgGen || 0, tpl: null, attr: null, truth: null, looked: read.looked };
       // (what the slow reads found holds until they are read again, as long as no config was saved since)
       if (r.was && r.was.gen === r.res.gen) Object.assign(r.res, { tpl: r.was.tpl, attr: r.was.attr, truth: r.was.truth });
       this._hhMeant(r.res);
@@ -677,8 +679,16 @@ export const healthPart = {
             : btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: x.who } });
         return row({ key: 'gone-' + i + '-' + x.who, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-off"></ha-icon>', title, sub: esc(ids) + (x.kind === 'dashboard' ? '' : ' · ' + esc(this._hhWhere(x.who))), actions: [act, ...this._hhDisBtn('gone', x, title, was)] });
       };
+      // (0.39.0b11) one that several miss: first, as one thing to put right, with all that name it. (What was dismissed is no part of
+      // it: a row here is out of `list`, a function's problem is in that function's own dismissals)
+      const off = (p, who) => { const fns = this._hhFns(who); return fns.length > 0 && fns.every((l) => ((this._data.layouts[l] || {}).dismissed || []).some((d) => d && d.k === probKey(p))); };
+      const many = goneBy((this._hh.res.lost || []).map((p) => Object.assign({}, p, { by: p.by.filter((who) => !off(p, who)) })), list).map((x) => {
+        const names = x.by.map((y) => (y.kind === 'dashboard' ? T('hh_gone_by_dash', { name: y.title }) : `${this._nameOf(y.who)}${this._hhFns(y.who).length ? ` (${this._hhFns(y.who).map((l) => this._fnName(l)).join(', ')})` : ''}`));
+        return row({ key: 'goneby-' + x.id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: P('hh_gone_many', x.by.length, { id: esc(x.id) }), sub: esc(names.slice(0, 6).join(' \u00b7 ')) + (names.length > 6 ? T('and_more', { n: names.length - 6 }) : ''),
+          actions: [btn({ kind: 'secondary', act: 'prob-replace', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn'), data: { ref: x.id, scope: 'home' }, label: T('hh_gone_rep_a', { id: x.id }) })] });
+      });
       const missed = this._lookedMissed(Object.assign({}, this._hh.res.looked, { read: this._hh.res.looked.logic, nrMissed: false }));
-      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + this._hhRows(list.map((x, i) => line(x, i)), T('hh_gone_none'), missed ? T('hh_part', { what: missed }) : '') + this._hhDisFold(['gone', line]);
+      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + (many.length ? `<div class="hhmany"><h5>${esc(P('hh_gone_many_h', many.length))}</h5>${many.join('')}</div>` : '') + this._hhRows(list.map((x, i) => line(x, i)), T('hh_gone_none'), missed ? T('hh_part', { what: missed }) : '') + this._hhDisFold(['gone', line]);
       return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), list.length, 'gone'), body });
     },
     // ---- helpers nothing uses

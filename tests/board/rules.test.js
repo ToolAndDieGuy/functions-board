@@ -274,11 +274,11 @@ test('0.39.0 Variations of a saved check: what makes it come out differently, sh
   check('0.39.0b4 ... and back from there, what was found is still there', again === 'done', again);
   check('0.39.0b10 ... by its ←, which says so, with the function\'s checks under it', way === 'Back to its variations' && (await el(page, (b) => b._dw.state && b._dw.state.mode)) === 'checks', way);
   // (0.39.0b11) a rule of the function's holds whatever happens: broken by a variation, it is a fault, and that one is shortened
-  await el(page, async (b, [l, r]) => { await fbRules(b, l, [r]); }, [lid, { k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }]);
+  await el(page, async (b, [l, r]) => { await fbRules(b, l, [r]); await b._varyOpen('base'); }, [lid, { k: 'apart', id: LAMP, is: 'on', other: AWAY, otherIs: 'on', secs: 1 }]);
   const ruled = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.varysay'), r = [...b._$.modal.querySelectorAll('.varyr')].find((y) => /Away starts on/.test(y.textContent)), t = (q) => ((r && r.querySelector(q)) || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim();
     return x && x.dataset.phase === 'done' && x.dataset.out === 'rule' ? { say: x.textContent, tag: t('.varyw') && r.querySelector('.fbtag').textContent, sub: t('.cmprows'), short: t('.varyshort') } : null; }), 20000).catch(() => null);
-  check('0.39.0b11 a rule broken with one thing changed is said as that, the rule first counted, and is shortened to the steps it needs', !!ruled && /\d+ breaks? a rule, \d+ changes? what comes of it, /.test(ruled.say) && ruled.tag === 'Breaks a rule' && /Newly broken.*Bed Light must be on within 10 s/.test(ruled.sub) && /^2 steps of 3 are enough for it: Set Hall motion to on → Clock \+0:05$/.test(ruled.short), ruled);
-  await el(page, async (b, l) => { await fbRules(b, l, []); }, lid);
+  check('0.39.0b11 a rule broken with one thing changed is said as that, the rule first counted, and is shortened to the steps it needs', !!ruled && /\d+ breaks? a rule, \d+ changes? what comes of it, /.test(ruled.say) && ruled.tag === 'Breaks a rule' && /Newly broken.*Bed Light must not be on while Away is on, for longer than 1 s/.test(ruled.sub) && /^2 steps of 3 are enough for it: Set Hall motion to on → Clock \+0:05$/.test(ruled.short), ruled);
+  await el(page, async (b, l) => { await fbRules(b, l, []); await b._varyOpen('base'); }, lid);
   await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.varysay'); return x && x.dataset.phase === 'done' && x.dataset.out === 'hangs' ? true : null; }), 20000).catch(() => null);
   // (0.39.0b9) the check changed on another board while its variations show: tried again, of what it is now; deleted there: closed
   const own = Object.assign({}, base, { expect: [{ k: 'state', id: LAMP, state: 'off' }] }), says0 = await el(page, (b) => b._vary.sig);

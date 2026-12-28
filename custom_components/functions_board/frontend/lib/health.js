@@ -294,6 +294,16 @@ export function findGoneReads(o, exists) {
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.who < b.who ? -1 : 1));
 }
 
+// (0.39.0b11) one thing to put right for all that miss it: each entity that is gone and that two or more still name, with those, the
+// most first. (One named by a single thing is that thing's own row.) problems: findProblems' of the home's automations and scripts;
+// reads: findGoneReads' → [{ id, by: [{ who, kind: logic | helper | group | scene | dashboard, title }] }]
+export function goneBy(problems, reads) {
+  const by = new Map(), add = (id, x) => { const l = by.get(id) || []; if (!l.some((y) => y.who === x.who)) l.push(x); by.set(id, l); };
+  (problems || []).filter((p) => p.kind === 'e_missing').forEach((p) => p.by.forEach((who) => add(p.ref, { who, kind: 'logic', title: '' })));
+  (reads || []).forEach((r) => r.gone.forEach((id) => add(id, { who: r.who, kind: r.kind, title: r.title || '' })));
+  return [...by].map(([id, l]) => ({ id, by: l })).filter((x) => x.by.length > 1).sort((a, b) => b.by.length - a.by.length || (a.id < b.id ? -1 : 1));
+}
+
 // ---- (0.34.0) blueprints nothing uses: each one's path, against the automations' and scripts' use_blueprint
 // (0.38.0rc13) which only a config as it was written has: Home Assistant answers automation/config with the blueprint
 // filled in, so those left here are asked of Home Assistant itself (search/related, ui/health.js)

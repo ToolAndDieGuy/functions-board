@@ -4937,6 +4937,11 @@ export const STR = {
     hh_tpl_explain: 'Explain',
     hh_gone_title: 'Reading what\'s gone',
     hh_gone_note: 'Groups, scenes, helpers and dashboards that name entities Home Assistant doesn\'t have any more. (Automations and scripts that do are under Configuration, or in their function\'s Problems.)',
+    // (0.39.0b11: one that several name is one thing to put right)
+    hh_gone_many_h: { one: 'One thing to put right for several', other: '{n} things, each to put right for several' },
+    hh_gone_many: { one: '<b>{id}</b> is gone, and {n} still names it', other: '<b>{id}</b> is gone, and {n} still name it' },
+    hh_gone_by_dash: 'the dashboard {name}',
+    hh_gone_rep_a: 'Replace {id} everywhere',
     hh_gone_none: 'Nothing reads anything that\'s gone.',
     hh_gone_dash: { one: 'The dashboard {name} shows an entity that\'s gone', other: 'The dashboard {name} shows {n} entities that are gone' },
     hh_gone_scene: { one: 'The scene {name} sets an entity that\'s gone', other: 'The scene {name} sets {n} entities that are gone' },
