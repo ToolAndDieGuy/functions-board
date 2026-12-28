@@ -812,12 +812,14 @@ export class Recorder {
       if (!a.done) throw why(a);
       next = a.undo;
     };
-    this._push({ undo: go, redo: go, check: async () => {
-      if (!next.length) return true;
+    // (taken back already, by an Undo that stopped at a later part: Undo again leaves it, whatever became of it since)
+    const me = { undo: go, redo: go, check: async (dir) => {
+      if (!next.length || !!me.back === (dir === 'undo')) return true;
       const a = await ask(on(), { raw: true, dry: true });
       if (!a.done && !a.changed) throw why(a);
       return a.done;
-    } });
+    } };
+    this._push(me);
     if (at != null) this.steps.splice(at, 0, this.steps.pop());
     return r;
   }

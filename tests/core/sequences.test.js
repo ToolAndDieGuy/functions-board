@@ -1,6 +1,7 @@
 // Random work on one home, held to a few rules instead of examples: what a person does on the board, in any order, with
 // Home Assistant changing things and refusing things in between.
 //   FB_SEQ_N=<how many> FB_SEQ_SEED=<seed>   (a failed one says its seed, and the steps it took)
+//   FB_SEQ_SAY=1: those with saved work say what they did, passed or not
 const { test, suite } = require('./fixtures');
 const { garage, same, diff } = require('./home');
 const { HOME: HOME2, comparing } = require('./comparing');
@@ -162,6 +163,7 @@ for (let i = 0; i < N; i++) {
       did.push(w);
       await look();
     }
+    if (process.env.FB_SEQ_SAY) console.log('DID ' + seed + ': ' + did.join(' / ') + ' => ' + alive.size + ' alive, ' + (await fns()).join('+'));
     check('every check anybody saved, and nobody deleted, is in one function that there is, once', !wrong.length, { did, wrong });
     // ... and both boards show that
     const f = pick(await fns()), names = own(await home.checks(f)).map((c) => c.name).join();

@@ -809,6 +809,23 @@ function homeB() {
     check('0.37.2 (R5) a step that stopped with carryOn: the rest is done, the board\'s own part too, and the error says so after', log.join('') === 'cba' && board === 1 && !!threw && threw.carryOn && r.steps[1].back !== true && r.steps[0].back === true, { log, board, threw });
   }
   {
+    // (0.39.0b9) the board's own data in a step (Recorder.board), taken back by an Undo that stopped at a later part: what another
+    // board made of it since is no reason to ask as Undo is pressed again, and Undo leaves it. Redo, which would take it, asks
+    const h = homeB(), r = h.rec(), D = require('./lib/boarddata'), ck = (n) => ({ id: 'k', name: n, steps: [{ op: 'next' }], expect: [{ k: 'ran', id: 'automation.a' }] });
+    const st = { functions: ['g'], layouts: {}, checks: { g: [ck('Mine')] }, revs: {}, checkRevs: {}, fnRev: 0 }, ask = async (parts, o = {}) => D.change(st, parts, o), names = () => (st.checks.g || []).map((c) => c.name).join();
+    let stop = true;
+    r.note({ undo: async () => { if (stop) throw Object.assign(new Error('one item not back'), { carryOn: true }); }, redo: async () => {} });
+    await r.board(ask, [{ op: 'check', label: 'g', id: 'k', on: D.mark(ck('Mine')), to: null }]);
+    const step = r.step({ label: null, text: 'x' });
+    await step.undo().catch(() => null);
+    const back = names();
+    D.change(st, [{ op: 'check', label: 'g', id: 'k', on: D.mark(ck('Mine')), to: ck('Theirs') }], {});
+    const free = await step.check('undo');
+    stop = false; await step.undo();
+    check('0.39.0b9 taken back by an Undo that stopped, and changed elsewhere since: Undo again carries on and leaves it', back === 'Mine' && free === true && names() === 'Theirs', { back, free, now: names() });
+    check('0.39.0b9 ... and Redo, which would take it away, asks', (await step.check('redo')) === false, names());
+  }
+  {
     const h = homeB(), r = h.rec();
     h.states['input_number.delay'] = { state: '5.0' };
     await r.setValue('input_number.delay', 9);
