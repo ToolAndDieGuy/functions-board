@@ -71,8 +71,8 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   `_sbx.rec`; `_runChecks()` replays them on the current configs, and
   failing ones join the problems (`c_failed`, `c_unsure`). **How each stands** (0.39.0b9) is one thing, `_checkResOf(label)`:
   this page's own result while it is of the check, the rules, the pieces and the configs there are now (`_checkWith`), else what
-  another board found on just that, which the integration keeps with the marks it was of (`check_results`, `Checks.ran`,
-  `said`). A check with neither has no answer, and nothing may call it passed. The engine passes itself to `tpl(template, vars, engine)`,
+  another board found on just that, which the integration keeps with what it was of (`check_results`, `Checks.ran`,
+  `said`; below, "A check's answer and what it was given"). A check with neither has no answer, and nothing may call it passed. The engine passes itself to `tpl(template, vars, engine)`,
   so templates read the states of the engine that asked. **Never simulate in a second engine** (0.16.1 removed one): a
   check is only as good as the sandbox that runs it, and the sandbox is held to Home Assistant's core by `tests/diff`.
   Where they show (0.37.0): the function's **Checks** tab (`_openChecks`) and the sandbox's own **Checks** tab
@@ -191,7 +191,7 @@ changed). Readers: `attrOnly(e)` and `attrsText(hass, st, attrs)` (`lib/sandbox/
 (Home Assistant's own names and values for attributes); `reachLook`'s `out.attrs` beside `out.states` (a state left as it
 was is no longer "left changed", so `outcomeExpect` makes no vacuous expectation of it) and `sigOf`, which tells two
 endings apart by them; `suggestRules` reads only entries whose state moved (`moved`) and whose states aren't numbers
-(`exact`); `cmpEffects` takes an attribute-only entry as an effect, told by `canon(attrs)`.
+(`exact`). What is an effect at all is `lib/sandbox/outcome.js`'s to say (0.39.0b11, below).
 
 **Rules and checks speak of an attribute** (0.39.0b3, asked for after the above: a function that only sets a fan mode had
 no rule that could be made of it). One idea carries it: *what a rule speaks of is a lane, and a lane is of a state or of an
@@ -274,3 +274,54 @@ Decided without the maintainer, cheap to change: at most three other values a th
 **A conflict's mark and names** (0.39.0b4): `conflictSig(c, idOf)` tells what the two start from by the registry's id
 (`_cflId`: `_entMap.get(e).id`, the entity ID where the registry has none), so a rename of it is no other question; the
 key's three entities follow a rename in `setaside.py`. `conflictMeant` also takes a mark signed by entity IDs (b1 to b3).
+
+## 0.39.0b11: what an answer rests on
+
+From an outside review of how useful the tools are, thirteen findings, all of them real. Most were one of two things: an answer that
+didn't say what it was of, and "nobody saw it" read as "it didn't happen".
+
+**A check's answer and what it was given.** A run hands back a mark of every configuration it really read: `_checksWith(...).of()`
+gives `o.given`, a Map from what (an automation, script or scene by its entity; `rule:<entity>`, a helper's rule;
+`target:<area|floor|label|device>:<id>`, what that held) to its mark (`_markOf`; `textMark` in `lib/constants.js` is the twin of
+`prints.short_hash`, held together by the `marks` cases of `tests/shared/prints.json`) or null (not there). `checksRan` sends them, one
+set for all the checks that had the same. The integration (`checks.py`: `ran`, `said`, `_same`) holds them to what is there *now*
+(`Reader.given_now`), as the answer arrives and each time it is asked for: `current` is true, false or **null, not known** (Home
+Assistant still starting, a file that couldn't be read), and only true is an answer (`BoardSync.resultOf`). Something the run would
+be given now and wasn't then counts too (`needs`). `ANSWERS` (`lib/sandbox/checks.js`) and `CHECK_ANSWERS` (`const.py`) are one number:
+**raise both when the sandbox gives another answer to the same check**, and every kept one is run again. *Something new that a run
+reads* goes into `given`, on both sides, or an answer outlives it.
+
+**What a run did has one teller**, `lib/sandbox/outcome.js`. `effectOf(entry)`: the state and the values that changed with it, without
+those that say nothing of it (`IDLE`, `again`: a closed cover's position of 0, how much of a timer is left). `effectSig` is that as
+one text; `leftBy(entries, get)` what is left at the end. Compare, Explore's outcomes and Keep, Shake it and Save as a check all ask
+it: three of them each had an idea of their own, and a light turned on at 40 and at 220 were both "on" to all three. A new attribute
+that says nothing is a word in that file.
+
+**What Compare says when all passes** (`ui/compare.js`): `cmpValued(one)` (the values that differ, the first of each), `cmpStart1`
+(a start that moved with nothing coming of it), `_cmpDiffSays` for both in words, wherever an answer says no more than a verdict:
+the head, Edit's foot, each scenario that isn't shown (`.cmpdif`). `cmpFirst(ones)` picks the scenario to show: one the change
+breaks, can't be told of or fixes, else one it does something in, before one that was broken already. `reachOf` gives `{ list, cut
+}` and walks like the Map (`follow` in `lib/fnmap.js`: one walk, from an entity that changes or a piece that was edited, into the scripts
+it calls).
+
+**Not known can hide any number of things** (`lib/sandbox/rules.js`). `stretches` in which what a rule reads was unavailable or unknown
+make it `unsure`, with what and from when to when, for every kind that could have been broken in them; what was *seen* broken is
+broken all the same. `times` counts runs begun however they ended (`rr_cancelled`, `rr_waiting`: said). `cantSay(may, o)`
+(`checks.js`) has the words for one that can't be told, beside a failure too (`rr_cant`); `firstBad(res)` picks what a failed check
+says first: something known to be wrong, before what can't be told. **A shortened scenario is no surer than the whole**:
+`shrinkCheck` and `shrinkVariation` take `base`, and a cut that turns "can't tell" into a verdict isn't taken (`noSurer`).
+
+**Two tellings of one thing are paired by `lib/pairs.js` and `pairs.py`, and nowhere else** (a static rule; cases in
+`tests/shared/pairs.json`): by what names it where both know that (a run's context, a trace's), then one to one, nearest first, and
+what is left over stays by itself. Used for a recorded start and the message that explains it (`past.js`), a run in the logbook and
+its trace (`timeline.js`), a conflict's change and the run it came from (`conflict.js`), a run heard and its trace (`tplwatch.py`).
+Never "the first within two seconds". Who a logbook row speaks of is told by its entity (`sourceEntity`), never by its name.
+
+**Variations** tell what the check is about from a fault: `varyOutcome(one)` gives `rule` (a rule breaks), `hangs` (its own
+expectations come out otherwise), or Compare's; `VARY_ORDER`; only a `rule` is shortened; one kept expects what came of it
+(`varyExpect`). **Explore beside saved checks**: `_checksRun(label)` is which pieces the saved checks run (a check that can't tell runs
+nothing), `reachFirst(scenarios, pieces, had)` puts what none of them runs first; `x.had` is fixed as the search ends, so the list
+doesn't move under a hand that keeps some. **A conflict kept as a check**: `conflictEnds(c, hit)` (none where both end the same),
+`_cflKeep`. **What the record covers**: `sbxHistory` returns `cover` and `startsOf`, drawn by `_sbxCovFold` in a replay and in Compare.
+**Shake it** shakes attributes too (`setKey`), marks the values nobody saw (`made`), and counts sequences, inputs and combinations
+apart. **An example under a rule** is `_ruleEdge` (`ui/rules.js`): a new kind of rule needs its `chk_eg_*`.

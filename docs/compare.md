@@ -2,7 +2,7 @@
 
 You change a value in **Edit**. Before you save it: will what you rely on still work, and if not, when does it first go wrong?
 
-As soon as you change something in Edit, a line above **Save** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. What happens is different.*), with **See what changes** beside it. That opens Compare, which tries your change and what is saved on the same days, in the sandbox, and puts the two side by side. With no saved checks the button is **See what it would have done**, on recorded history. **Try in sandbox**, beside it, opens the [sandbox](sandbox.md) with your change instead, to play with by hand. Nothing is written, and nothing in your home is changed. Your unsaved change stays as it is.
+As soon as you change something in Edit, a line above **Save** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. Bed Light has brightness 220 instead of 40.*), with **See what changes** beside it. That opens Compare, which tries your change and what is saved on the same days, in the sandbox, and puts the two side by side. With no saved checks the button is **See what it would have done**, on recorded history. **Try in sandbox**, beside it, opens the [sandbox](sandbox.md) with your change instead, to play with by hand. Nothing is written, and nothing in your home is changed. Your unsaved change stays as it is.
 
 ## What it tries
 
@@ -29,20 +29,25 @@ The answer at the top is never better than the worst one under it.
 is **Already broken**, though nothing changed in those days; one that has been off all week, with a rule about when it is on,
 didn't come up. A line under the answer says that nothing changed in the time looked at, with a longer one to pick.
 
-An attribute set on something whose state stays as it was counts as something it does: a thermostat's fan set to another
-mode, a light to another brightness, is a difference.
+**Values count, not only states.** A light that comes on at brightness 220 instead of 40 is a difference, though it comes on
+either way; so is a thermostat's fan set to another mode while it stays at *heat*. An attribute that only says the state again
+(how far a cover is open, once it is closed) isn't told apart from it.
 
 The answer says when it breaks, and what the rule allows: *Newly broken at 05:10. Bed Light and Away are on together for 10 min. The rule allows 5 s.* On a phone Compare has the whole height of the screen, so the answer, both moments and the bars are seen together; drag the handle, or tap it, for less.
 
-**What happens differently** shows even when everything passes (*Still passes. Bed Light is on for 30 min longer.*):
+**What happens differently** shows even when everything passes. The answer says the first of it, and **See it** leads to the rest:
+*Still passes. Bed Light has brightness 220 instead of 40.* When a check was broken already, the answer says that, and then what your
+change does all the same, in the scenario it does it in. A start that moved with nothing coming of it is said too: *Dawn light is set
+off at 05:00 instead of 05:30, and its conditions stop it both times.* Under the answer:
 
 - **The moments that matter, each with Show.** *The first difference*: when it is, what is different and which automation does it, with how much earlier or later than as saved. And, when something breaks, *where the rule is broken from*. They can be minutes apart.
-- For how long things are on, before and after, in words.
+- For how long things are on, and the values they are given, before and after, in words.
 - What each thing did, as bars, as saved and with your change. The part that breaks is striped.
 
 **Show** opens the sandbox at that moment, with your change running, and the timeline in front of you. Over it is where you are: which check this is, **With your change** or **As saved**, and both moments to go between. **Back to comparison** brings you back to where you were.
 
-Under that is every scenario that was tried (*2 scenarios tried*), each with what it came to for everything it expects.
+Under that is every scenario that was tried (*2 scenarios tried*), each with what your change does in it and what it came to for
+everything it expects. **Show what happens** puts one of them above.
 
 Your change is at the top of the page with its control. Change it again there and the answer follows. An answer for an older value is taken away at once, so what you see is always for the value you see.
 
@@ -62,7 +67,10 @@ the answer is held to them at once. Discarding your change afterwards leaves the
 What you change here can be something another function goes by: an automation that is part of two functions, a script
 another function's automation runs, a timer whose length another function starts. Under the answer, **Other functions**
 lists every function your change reaches, read from the whole home the way the [Map](map.md) reads it, with how: *Dawn
-light is part of it too*, or *Goes by it: Dawn light → Bed Light → Wake coffee*.
+light is part of it too*, or *Goes by it: Dawn light → Bed Light → Wake coffee*. A script it calls is followed into, and what
+that one changes or calls in its turn, up to 12 in a row; where it stopped there, it says that there may be more.
+
+The answer above says how many there are that nothing was tried in: *It reaches 2 other functions, and nothing was tried there.*
 
 Their checks aren't tried until you ask (**Try their saved checks too**): it can be a lot of them. Once asked, they are
 tried with every further change, like the function's own. Each function then says one of:
@@ -102,4 +110,5 @@ that isn't reached.
   carried, or on the times its conditions stopped it, it says it can't tell.
 - On history, how other automations would have answered a different result isn't worked out: what they did is played as it was.
 - A change to a helper made of settings pages (a template or a group helper) isn't part of it.
-- History stops at 2,000 changes, and it says where.
+- It plays 2,000 recorded changes at most, what the integration heard among them. With more than that the answer is of the part
+  before, and says up to when, with a shorter time to pick that it can play whole.

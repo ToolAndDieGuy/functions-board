@@ -100,6 +100,10 @@ them.
   `tplFields`, each parsed by `functions_board/template_parse` `TPL_AT_ONCE` at a time, `tplTraps` kept to `HH_TRAPS`;
   Explain on a row), `findGoneReads` (groups, scenes, helpers' sources, dashboards naming what's gone) and
   `findUnusedBlueprints` (`blueprint/list`). Template Studio's `text_math` trap (a state in arithmetic) came with it.
+  **An entity that is gone is one row** (0.39.0b11, `goneOnce` in `lib/health.js`, worked out in `_hhMeant` with the dismissals): named in two
+  places or more it is in `res.lost`, with all that name it, and out of `res.gone` (by reader) and `res.broken` (Configuration). A place is
+  a function, the automations and scripts in none, and each helper, group, scene and dashboard. What the replacer can put right is
+  `canReplace(p)` (`lib/wiring.js`), for Problems and here alike.
   0.35.0: an attribute an entity hasn't had (`attrRefs`: a trigger's or condition's `attribute`, `state_attr`,
   `is_state_attr`, `states.x.attributes.y`; `_hhAttrs` reads `ATTR_DAYS` (10) of history with attributes,
   `ATTR_AT_ONCE` entities a call; `attrSeen`, `findAttrIssues`), never one in `lib/attrs.js` (`COMMON_ATTRS`,
@@ -112,7 +116,10 @@ them.
   (`cmpBy` → `from`, `trig`) and that trigger held against the shared causes (`firedBy`); in the logbook what set each
   automation off is its own row's `source`, or the change's `context_source` (`saidBy`). Anything else within a minute is
   `conflictNear` / `near`: shown as "Close together", never a level. A pair's every shared start is in `causes`
-  (`findConflicts`), all of them in `conflictSig`, so a word said of a pair is asked again when they come to share another.
+  (`findConflicts`), all of them in `conflictSig`, so a word said of a pair is asked again when they come to share another. **What a
+  logbook row speaks of is told by its entity** (0.39.0b11, `sourceEntity`): "state of binary_sensor.door_bell_test" was taken for
+  `door_bell`. The two commands are drawn a line each (`two` in `_cflDraw`), and `_cflKeep` keeps the scenario as a check with the ending
+  wanted (`conflictEnds`).
   What came of it is kept by the conflict, what it is about (`conflictSig`) and the configs' generation. Problems and Home health draw its buttons with `_cflActs(c)`.
 - **What is set aside across the home** (0.39.0, `setaside.py`, `BoardSync.aside`): the one list of findings a person said are as
   they should be, by key (`<kind>|<entity>|…`), with a level, the mark (`sig`) of what it was said of, and a note. Templates not true
@@ -155,7 +162,8 @@ them.
   held against it. The cases are `tests/backend/test_early.py`.
   **Busier** (0.39.0b4, `_busier`): a day (today, else yesterday) with at least `BUSY_TIMES` its busiest of the `BUSY_DAYS`
   before and `BUSY_MORE` more runs, from the day rows `days.py` already keeps (`item["days"]`, `daykeys` from the home's own
-  clock, `watched`: none collected for it). Held to the busiest earlier day, not the middle one, so a weekly rhythm is as
+  calendar, each with when it began and ended; `watched`: none collected for it). A day before counts only when it was watched with the
+  automation on (all but `BUSY_UNSEEN` of it; 0.39.0b11), with `BUSY_KNOWN` of them at least, and the answer says how many there were. Held to the busiest earlier day, not the middle one, so a weekly rhythm is as
   usual; `sig` is the day. The thresholds are starting values, to be held up to the reference home's weeks before they are
   moved. **One thing behind several** (0.39.0b4, the page's own: `lib/early.js` `earlyDead`, `sharedCauses`): `_earlyRead`
   reads each found automation's config and keeps what it starts from or asks about that is unavailable or has no state
@@ -166,6 +174,9 @@ them.
   for longer, as the person chose): it replaced `findQuietAutomations` and the Quiet automations list, so there is one
   detector, one list (`ui/early.js`) and one way to set aside (`setaside.py`, kind `quiet`; a `q|` dismissal in a layout from
   before is still read as intended).
+- **How a run ended, once** (0.39.0b11, `tplwatch.py` `_settle`): the runs kept and the traces there are, paired by `pairs.py` (the
+  run's context is its name in both), each trace of one run, and what a run is said to have come to counted on its day once. A start
+  the mode doesn't let through is no run (`_full`: Home Assistant says "triggered" of it all the same).
 - **One listener for runs** (0.39.0): `tplwatch.py` hears `automation_triggered` and tells whoever else goes by it
   (`on_run`: `heard.py`); `traces.py` is the one way to the traces Home Assistant holds. `heard.py` also keeps the events
   automations name (`event|<type>` in `since`), and `functions_board/past_events` asks the recorder's tables

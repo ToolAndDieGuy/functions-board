@@ -61,8 +61,8 @@ sent to your devices. It is at the top of the page once a function has a saved c
   among the function's [Checks](testing.md#saved-checks); the arrow there comes back.
 - Between runs it says how every function's checks **stand**: what each came to when it was last run, wherever that was (the
   function opened on your phone counts), with when the oldest of those answers is from. A check that was made or changed since
-  it was last run, or whose function's rules or automations were, has no answer: it is counted apart, as not run since, and
-  "every check passed" is never said over it.
+  it was last run, or for which something its run went through was (a rule, an automation, a script it calls), has no answer: it
+  is counted apart, as one **to run again**, and "every check passed" is never said over it.
 
 **Do it after Home Assistant updates.** When one of those answers was given on another version of Home Assistant than
 yours is now, **Home health** in the left column gets a dot, and the page says "Home Assistant was updated from 2026.12.1
@@ -99,8 +99,8 @@ Starting from the same thing doesn't mean both ever act: a condition may keep th
   logbook can only show it when the state itself changes (a thermostat's target temperature is kept beside its state, so that
   can't be seen).
 - **It can happen**: the [sandbox](sandbox.md) made it happen, from your home as it is now, with what they share setting off
-  both. It says what that takes, who does it first, how much later the other does, and how it is left. **Show it** plays it on
-  the board, where **←** leads back to the row you came from.
+  both. It says what that takes, then each of the two commands on a line with when it came and what set it off, and how the thing is
+  left. **Show it** plays it on the board, where **←** leads back to the row you came from.
 - **Possible**: neither. That isn't proof it can't happen.
 
 **Close together** is said apart, and is never "it has happened" or "it can happen": one of the two told it and the other told
@@ -111,6 +111,13 @@ Two automations that share more than one start (both at 22:00, and both when the
 one of them.
 
 Looking changes nothing.
+
+### Which one should win?
+
+Take a hall light that goes off when the hall has been still for ten minutes, and a second automation that keeps it on while guests
+are here. When the hall goes still both act on the light, and which of them has the last word is chance. Where the sandbox made such a
+thing happen, the dialog offers to keep that scenario as a [saved check](testing.md#saved-checks) with the ending you want: **Guests stay
+over (on)**, say. The check fails until that one wins, which is how you know the fix worked, and tells you if it ever stops winning.
 
 ### When it's meant
 
@@ -229,13 +236,19 @@ A function's own are also in its [Problems](problems.md#templates-not-true-in-a-
 
 ## Reading what's gone
 
-Groups, scenes, helpers that follow others (template, min/max, threshold) and dashboards that name an entity Home
-Assistant doesn't have any more: a group's member, a scene's entity, a helper's source, a dashboard's card. Automations
-and scripts that do are under [Configuration](#configuration), or in their function's [Problems](problems.md).
+What still names an entity Home Assistant doesn't have any more: a group's member, a scene's entity, the source of a helper that
+follows others (template, min/max, threshold), a dashboard's card, a step of an automation or a script.
 
-An entity that is gone and that several things still name is **one thing to put right**, so it is first, once, with all of
-them: automations and scripts in any function too ("light.hall is gone, and 5 still name it"). **Replace…** beside it opens the
-[replacer](replace.md) on it for the whole home.
+**An entity that is gone is one row**, however many still name it, since it is one thing to put right:
+
+- **Named in several places**, it is at the top, with all of them: "light.hall is gone, and 5 still name it", and under that the
+  automations and scripts (with their function), helpers, groups, scenes and dashboards. **Replace…** opens the
+  [replacer](replace.md) on it for the whole home, **Dismiss** says it is fine as it is, and the **⋮** has the way to each of them.
+- **Named by one** helper, group, scene or dashboard alone, it is in that one's row.
+- **Named only by automations and scripts of one function**, it is in that function's [Problems](problems.md); by those in no
+  function, under [Configuration](#configuration).
+
+A function where you dismissed it doesn't count among those that name it.
 
 ## Nothing uses
 
@@ -264,7 +277,8 @@ Assistant's own search has it.
 - **No id**: an automation set up in YAML without an `id`. Home Assistant keeps no record of its runs, and it can't be
   edited in the UI. Add `id:` with any unique text to change that. It is no fault, so Home doesn't count it.
 - **Shared names**: automations and scripts with the same name, which are hard to tell apart in logs and runs.
-- **References that are gone** in automations and scripts that aren't in any function (those in one are its Problems).
+- **References that are gone** in automations and scripts that aren't in any function (those in one are its Problems), with
+  **Replace…** where the replacer can put it right, and the way to each automation in the **⋮**.
 
 ## Runs
 
@@ -282,8 +296,9 @@ at a time; see [the function's entities](home-assistant.md) to chart them in Hom
   them. One that always takes an hour is as usual. One still going far past its usual is listed while it goes.
 - **It ran far more often than it does.** Today (or yesterday) it ran at least three times as often as on its busiest day
   of the two weeks before, and at least twenty times more. It says how often, and the most it ran on a day before. It is
-  held to its *busiest* earlier day, so a routine that is busy every Saturday is as usual on a Saturday, and one counted
-  for under a week has no usual yet. A sensor that flaps, or two automations setting each other off, usually shows up
+  held to its *busiest* earlier day, so a routine that is busy every Saturday is as usual on a Saturday. Only days on which the
+  automation was on and the integration was there to count are days before: where that isn't all of them it says how many (*Of the
+  14 days before, it was on and watched on 9*), and with under a week of them there is no usual yet. A sensor that flaps, or two automations setting each other off, usually shows up
   here first. Nothing more is recorded for this: it comes from the count of runs a day the integration already keeps.
 
 **One thing behind several.** Where an automation that isn't as usual starts from, or asks about, something that is

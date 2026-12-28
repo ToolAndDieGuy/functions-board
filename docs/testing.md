@@ -31,10 +31,10 @@ a renamed entity) breaks it.
 1. Open the [sandbox](sandbox.md) and do what the check is about: open the door, move the clock 15 minutes.
 2. **Save as a check**. Give it a name ("Door left open closes it after 15 min").
 3. Tick what it expects. The board offers what came of your run: the door ends **closed**, "Close garage" **runs to the
-   end**, an automation **is stopped by its conditions**, another **doesn't run**. Where an automation changed an
-   attribute and left the state as it was, it offers that: the thermostat's *fan mode* ends **on** (that it "ends heat"
-   would pass whatever the automation did). Tick only what matters, so the check doesn't fail for something you don't
-   care about.
+   end**, an automation **is stopped by its conditions**, another **doesn't run**. The values an automation gives are
+   offered too: the light ends **on**, and its *brightness* ends **220**; the thermostat's *fan mode* ends **on** (that it
+   "ends heat" would pass whatever the automation did). Tick only what matters, so the check doesn't fail for something
+   you don't care about.
 
 In a check's editor, **ends with its** adds an expectation of an attribute: pick the thing, which attribute of it, and
 type the value it should end with.
@@ -45,8 +45,12 @@ The check keeps the steps you took, the states and time they started from, and w
 scripts or helpers changes, and when you open the function. It runs in the sandbox, so it never touches your devices.
 
 **What it came to is kept with the check**, for every board and everyone who opens one: whether it passed, when, and on what.
-That answer is of the check, the function's rules and its automations as they were then. Change any of them, here or
-somewhere else, and it is no answer any more: the check counts as not run, never as passed, until it is run again.
+
+That answer is of everything the run was given: the check, the function's rules, its automations, and every script, scene, helper
+and area it went through on the way, in this function or another. Change any of them, here or somewhere else, and it is no answer
+any more: the check counts as one **to run again**, never as passed. The board does that by itself where the function is open. An
+answer that arrives after such a change is turned away for the same reason. (After an update of the board that looks at more
+than the one before, every check is to be run again once.)
 
 **When one fails**, it becomes a red [problem](problems.md) on the function ("Garage Door should end closed; it ended
 open"), the list's count goes up, and [Home](home.md) says so under the function's name. **Replay** plays it in the sandbox, step by step, so you can see
@@ -91,16 +95,19 @@ with no steps or no expectations isn't stored at all.
 then **Checks**.
 
 At its top is what the checks came to together, and when they ran: **1 of 2 failed**, **All 5 pass**, or how many couldn't tell or
-weren't run since they changed. Press it to go to the first that failed. **Run all** is beside it.
+are to be run again. Press it to go to the first that failed. **Run all** is beside it.
 
 Under that is each check, on the configs as they are now. One that failed or couldn't tell is open: what it expected and what
-came ("Garage open timer should end idle; it ended active"), its steps, the rules it is held to, and:
+came ("Garage open timer should end idle; it ended active"), what it starts from ("Starts Mon, Jan 12, 12:00 with Away: off"), its
+steps, the rules it is held to, and the buttons below. What it says first is something known to be wrong; anything that couldn't be
+told is said beside it.
 
 - **Replay**: play it in the sandbox, step by step. The way back at the top of the sandbox comes back to the check.
 - **Run again**: run it now.
 - **Record it again**, first of the three, on a check that can't say because your automations, or a rule, now go by
   something it didn't capture: the same steps are played and saved over the check, with that in it, as it is in your home
-  now. What the check started from already stays as it was.
+  now. What the check started from already stays as it was. Under **Starts from**, before you save, the dialog says how many states
+  are kept that way, and names the new ones with what they are today.
 
 One that passes is a line; press its name to open it. If its pass rests on less than it seems (a rule that didn't come up, something
 still running when it ended), the line says that too. A check's **⋮** has **Edit** (its name, the order and values of its steps, and

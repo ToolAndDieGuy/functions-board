@@ -103,6 +103,9 @@ middle (Home Assistant refuses one step, say), it puts back what it had done and
 changed between the list and your **Merge**, nothing is merged, and the dialog shows how it is now. If the list couldn't be
 read, it says so, never that there is nothing to bring.
 
+When it is done, the message says how many saved checks run on all of it now, with **See its checks**: what came together can pull
+two ways, and they are the quickest way to know.
+
 One **Undo** puts all of it back: both functions, their pieces, checks and layouts, and the versions with them. What you
 made since stays where it is: a check you added to the merged function is still there after Undo. If something that came with
 the merge was changed since, Undo asks first. Home Assistant restarted in between forgets how to undo a merge, and Undo says

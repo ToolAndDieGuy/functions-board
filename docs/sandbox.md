@@ -186,7 +186,12 @@ shows:
 - Each change is the whole state as it was recorded: an attribute that went away is gone here too.
 - Something the recorder has nothing on is **not known**: it isn't compared, and the result says so rather than "the
   same".
-- If more than 2,000 changes are replayed, what it did is compared only up to where the replay stopped.
+- It plays 2,000 changes at most, what the integration heard among them. With more than that, what it did is compared only up to
+  where the replay stopped, and it says when that was.
+
+**What the record covers, one by one**, under the result, lists each thing it went by with what the record has of it: *recorded from
+5:33 AM on (17 changes); before that it isn't known*, *no change*, or *not recorded*. It also says how many starts were taken as
+recorded, with nothing known of what set them off.
 
 A replay needs the recorder and history integrations (Home Assistant has them by default). It looks at up to 300 of
 what the function reads and changes. A replay can be saved as a check like anything else.
@@ -304,9 +309,13 @@ It then says, most important first (**No trouble found** when there is nothing w
   brightness), and what **only this one runs**. **Show** plays it in the sandbox, step by step on the board, so you can watch
   what happens and why. **Keep as a check** saves one as a [saved check](testing.md) expecting what came of it: it is played
   again whenever the function changes, and you are told when it no longer ends that way. **Keep all** asks first: each by the name
-  it will have, with what must run and what must be so then, and a tick to leave one out. So a function with no checks has a
+  it will have, with what must run and what must be so then, and a tick to leave one out. A check holds what happens now, right or
+  wrong, so untick what isn't as you want it. So a function with no checks has a
   set to hold every later change to, and **See the results** goes to them. The function's **Checks** tab offers this when it is empty
   (**Find scenarios with Explore**).
+
+  With saved checks there already, what **no saved check runs** comes first, and each scenario says which pieces those are. The ones
+  that run only what your checks run already are under a fold, and are ticked out of **Keep the new ones**.
 - **What it takes to run each piece**, by piece.
 - **Rules it seems to keep**: what answered what in every scenario ("When Hall motion becomes on, Hall light must be on within
   10 s"), offered only when at least two scenarios show it and none breaks it. **Add** makes one a rule of the function;
@@ -329,11 +338,14 @@ was found stays until a config changes, also after the sandbox is closed.
 ### Shake it
 
 **Shake it**, under **Keep looking**, takes everything the function reads in a trigger or a condition that changed in the past week, with the
-states each was in, and plays the combinations: every one when there are few enough for the time, otherwise enough that every
-two states of every two of them meet, and more at random. Each combination is come to from the home as it is now, in more
+values each had: a state, or the attribute that is read, and of a number its least and its most, with the values your automations
+name in between. It plays the combinations: every one when there are few enough for the time, otherwise enough that every
+two values of every two of them meet, and more at random. Each combination is come to from the home as it is now, in more
 than one order and with different waits between, the same ones every time. It never sets what the function only changes. It says:
 
-- how many of how many combinations it played, and in how many orders;
+- how many sequences it tried, across how many inputs, and how many of all the combinations of their values that is, with how things
+  are now counted as one of them. **What was tried** lists each input with its values, and marks those that weren't seen and are only
+  named by what runs here;
 - the ways they ended, the most common first, each with a scenario to **Show**;
 - **what the order, or the time between, decided**: the same things set that ended two ways, as the smallest such set, with
   both scenarios ("guest mode on, then motion: the welcome runs. Motion, then guest mode: it doesn't");

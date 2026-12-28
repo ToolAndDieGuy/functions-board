@@ -82,7 +82,7 @@ what the function's automations and scripts point at, its saved checks, and whet
 A problem you know about (a device unplugged for the winter) can be **dismissed**. It leaves the count, the list's
 badge and the marks on the board, and goes under **Dismissed** in the header, where **Bring back** returns it.
 
-- Dismissals are kept with the function and shared between administrators.
+- Dismissals are kept with the function and shared between administrators: it is dismissed in this function, on every board.
 - A dismissal is forgotten once its problem has been gone for a day, so if the problem comes back later, it shows
   again.
 - A trigger that starts both ways is also pointed out in the sandbox's timeline when it happens, with **Dismiss**

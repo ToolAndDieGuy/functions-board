@@ -46,6 +46,9 @@ for what each check is now; the page hears of it as it would. What a home could 
 rules as the board does, and `seen(page, sel, re)` answers '' when a person can see and press it, else why not. `boardChange`
 is `tests/lib/boarddata.js`, the change command once more in JavaScript, held to the integration's own by
 `tests/shared/boarddata.json` (recorded there: `FB_RECORD=1`).
+**What a check's answer is of** (0.39.0b11): the fake holds an answer to what its run was given as the integration does (`_givenSame`), with
+`fake.givenNow = { '<what>': mark }` for what is there now and isn't in the fake, `fake.holdResults` (a promise) to keep an answer on its
+way while something is saved, and `fake.resultsSent` for what the page told.
 `tests/e2e/contract.test.js` compares the fake's answers with the real Home Assistant's, so the fake can't drift.
 `tests/board/helpers.js` has the same API as `tests/e2e/lib.js`. A box's action is clicked with `barAct(page, act)`
 (in the panel: its buttons, a tab, or its More menu) and looked at with `barItem(page, act)` (`{ count, disabled }`);
@@ -171,7 +174,8 @@ library section defines.
 | `tests/e2e/reference.test.js` | the reference home (0.39.0; `tests/reference/README.md`): a whole invented household on a Home Assistant of its own (17 functions, 269 automations, every kind of trigger, condition and action, planted faults), every function opened and tried, with what each took kept (`--ref`; weekly) |
 
 - **One rule on both sides** (`tests/shared/*.json`): where the integration and the board each need the same answer (who a
-  saved thing is, a fingerprint, whether two layouts are the same, how a function's automations stand, who uses what),
+  saved thing is, a fingerprint, whether two layouts are the same, how a function's automations stand, who uses what,
+  which of two tellings of a thing are one: `pairs.json`),
   one table of cases is read by a Node test and a Python one. Change such a rule in both, with a case.
 - **Checkers** used by the suites: `tests/e2e/routecheck.js` (arrow spacing, arrows through boxes) and
   `tests/e2e/hopcheck.js` (every crossing hops). They read `board._ortho`, the router's last output.

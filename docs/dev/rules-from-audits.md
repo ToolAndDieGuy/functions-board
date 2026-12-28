@@ -154,3 +154,18 @@ Earlier ones are with the thing they are about.
   Two smaller things it left. A name that two modules of the library export is passed on from neither by `lib/index.js`, without
   a word: a static rule. And a limit is refused as something is written, with the numbers, never cut as it is read: what is
   cut later was called saved.
+- **Nineteen findings, five causes** (0.39.0b11: a review of how useful the tools are in everyday use, and the weekly one of the whole
+  repository). All but one of the review's were told by tools that *worked*: the answer was wrong, or said more than was known.
+  1. *An answer didn't say what it was of* → a check's run hands back a mark of everything it was given, and whoever keeps the answer
+     holds it to that, as it arrives and each time it is asked for. "Not known yet" is a third answer, never yes.
+  2. *Several descriptions of one thing* (what a run did, had four) → one module (`lib/sandbox/outcome.js`). **When two tools
+     disagree about a run, look for the second description before looking for the fault.**
+  3. *Two walks over one graph* (the Map's, and Compare's own) → one walk (`follow` in `lib/fnmap.js`), which says where it stopped.
+  4. *"Nobody saw it" read as "it didn't happen"* → every count and every "never" goes with the stretch it is known for. A stretch
+     nobody saw can hide any number of things; what was seen stands whatever else wasn't. Ask of a new number: since when, watched by
+     whom, and what would it say if nobody had been looking?
+  5. *Two records taken for one because they were close in time* → one matcher on each side (`lib/pairs.js`, `pairs.py`), by name first,
+     then one to one, nearest first. A static rule keeps a loop of its own out.
+  What the looks at the real screens then found is the same again: a scenario that was broken already took the verdict for itself and hid
+  what the change did; an entity that was gone had a row in each place that names it. **One thing to put right is one row, and an
+  answer says what it was asked first.**

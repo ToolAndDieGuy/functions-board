@@ -146,9 +146,11 @@ It reads from the version to the other, so "instead of" is always the newer valu
 **On your saved checks.** Below what differs, **Try the saved checks on both** runs today's saved checks (and the
 function's rules) on the version and on what it is held up to, in the sandbox, and says what came of it in the same words
 as [Compare](compare.md): **Newly broken** (it held in the version and doesn't now), **Fixed** (it broke in the version and
-holds now, so going back to the version would break it again), **Still passes**, **Already broken**, **Can't tell**. Each
+holds now, so going back to the version would break it again), **Still passes**, **Already broken**, **Can't tell**. A check that
+passes on both says what is done differently all the same: *Bed Light has brightness 220 instead of 40*. Each
 side has the version's automations and scripts as it kept them, and its automations on or off as it had them; a piece only
-one of the two has is only on that side. The starting values are each check's own. Both are judged by the same checks,
+one of the two has is only on that side. So it is the old automations with today's rules, today's helpers and everything outside the
+function as it is now. The starting values are each check's own. Both are judged by the same checks,
 today's: a version can't look better for having had fewer. Nothing is changed, and it is worth a look before **Make
 active**.
 

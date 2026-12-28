@@ -1,5 +1,73 @@
 # Changelog
 
+## Unreleased
+
+This pre-release is about answers you can lean on: an answer says exactly what it is of, what you changed is told even when every
+check passes, and what nobody could have seen is never read as "didn't happen". It comes from two outside reviews, one of how useful
+the tools are in everyday use and one of the whole repository.
+
+### Added
+
+- **One problem, start to finish**: a [worked example](docs/worked-example.md) in the documentation. A light that blinded somebody,
+  through History, Edit, Compare, a saved check and the ways back.
+- **Explore starts with what no saved check runs.** Those scenarios come first and say which pieces they are about. The ones that
+  run only what your checks run already are under a fold, and aren't ticked when you keep the new ones.
+- **Which one should win?**, on two automations that pull one thing two ways. Where the sandbox made it happen, keep that scenario
+  as a check with the ending you want: it fails until that one wins, and tells you if it ever stops winning. Each of the two
+  commands now has a line of its own, with its time and what set it off.
+- **What the record covers, one by one**, under a replay and under a comparison on recorded history: for each thing it went by, since
+  when it is recorded, with how many changes, and what isn't recorded at all.
+- **An example under a rule you are making**, with the things you picked: "For example, Den light is on and Away is on from 12:00 on:
+  one of them has to change by 12:00:05."
+- **What a check starts from** is said when you open it. **Record it again** says which states stay as they were first recorded, and
+  names the ones that are new, as your home is now.
+- **An entity that is gone is one row** in Home health when several places still name it: with all of them, **Replace…** for the whole
+  home, **Dismiss**, and the way to each. It was in each of their rows, and the ones in functions weren't there at all. **Replace…**
+  is now also under Configuration.
+- **Who else goes by a setting** is said beside it in Edit ("also read by Porch light"), before you change it for all of them.
+- **After a merge**, the message says how many saved checks run on all of it now, and leads to them.
+
+### Changed
+
+- **What changed is said even when every check passes.** Edit's foot and Compare used to say "What happens is different". Now they say
+  what: *Still passes. Bed Light has brightness 220 instead of 40.* **See it** leads to where. A start that moved with nothing
+  coming of it is said too, and so is how many other functions it reaches where nothing was tried. A check that was broken already
+  no longer hides what your change does in the others, and each scenario in the list says what is different in it.
+- **Values are part of what an automation does**, everywhere: a brightness, a temperature, a fan mode. Compare tells two of them
+  apart, Explore's scenarios list them, and **Save as a check** offers them to expect.
+- **How a check came out is of everything its run was given**: the function's automations and rules, and also every script, scene,
+  helper and area it went through. If any of them changes, wherever that is done, the check is **to run again** and never counts as
+  passed. Because of this, each check has to run once more after this update; the board does it by itself where a function is open.
+- **Variations tell two things apart.** **Breaks a rule** is a fault found. **Depends on it** isn't: it is what the check is about (with
+  the door never opened, there is no reminder). Only a broken rule is cut down to its fewest steps. One you keep expects what came
+  of it there.
+- **Shake it says exactly what it tried**: how many sequences across how many inputs, each input with its values, which of those were
+  never seen but are named by your automations, and how many of all combinations that is. It now also shakes attributes.
+- **What wasn't known can't pass.** A rule that could have been broken while something was unavailable can't be told, and the check
+  says what wasn't known, and from when to when. What was seen to go wrong still counts, and is said first.
+- **Runs today** and the numbers in Home health no longer count a start that an automation's mode didn't let through.
+- **Dismiss** says how far it reaches: in this function or everywhere, and always on every board.
+- What **Undo** goes by is [written down](docs/troubleshooting.md#undo-says-changed-since-somewhere-else): how things are now,
+  not who touched them in between.
+
+### Fixed
+
+- A check's result could be kept as the answer for a configuration it had never run with, when something was saved while it ran, or
+  when a script it calls was changed later.
+- Compare followed a change into the first script it calls, and no further. It now goes the way the Map does.
+- "Exactly once" passed after two runs when a second start had cut the first one short (*restart* mode).
+- In History, and in what Home health and the function's entities count, two runs within two seconds of each other both got the end of
+  the first: one failure could show as none, or as two.
+- Two automations were said to be set off by the same thing when their sensors' names only began alike (`door_bell` and
+  `door_bell_test`), or when two different things happened in the same second.
+- A replay lost an automation's start when another automation's webhook or message came within a second of it.
+- A replay with more recorded than it can play stopped early without saying so. It now says up to when, and offers a shorter time.
+- "What the past week shows" in Edit counted changes the step wouldn't start on, and took time when a sensor was unavailable as time
+  the condition wasn't true.
+- "Ran far more often than it does" compared with days on which nobody was counting, and skipped a day when the clocks changed.
+- "This condition stopped the automation 300 times" was said of a week of which only the last part was kept. It now says since when.
+- If a file of the board is missing after an update that was cut off, Home Assistant's log now says which.
+
 ## 0.39.0b10 (2026-12-29)
 
 0.39.0b10 is about the screens: what needs you comes first, a line that names something leads to it, and there is one way back. It

@@ -16,7 +16,8 @@ and Undo puts it all back. [All the documentation](README.md).
 
 - **Replace entity / device** in the left column;
 - **More → Replace…** on a box (that entity or device is filled in);
-- **Replace…** on a [problem](problems.md#the-problems-list) about something broken or gone (filled in too).
+- **Replace…** on a [problem](problems.md#the-problems-list) about something broken or gone (filled in too), and on a row of
+  [Home health](home-health.md#reading-whats-gone) about it (over the whole home).
 
 Replace is a page (its address ends `/-/replace`). It reads in the order of the job, top to bottom. It only reads until
 you press **Replace**. What you've picked stays while the page shows; leaving the page

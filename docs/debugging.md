@@ -44,7 +44,8 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
 - **Narrowed to one piece**, it reads back until it has enough of that piece.
 - **What Home Assistant doesn't record** comes from the integration, which counts it: the times a condition stopped an
   automation (Home Assistant logs nothing for those), and how a run ended whose trace is gone (it keeps the last five of
-  each). A run nobody knows the end of says **ran**. What your recorder leaves out isn't there.
+  each). A run nobody knows the end of says **ran**, and of two runs close together each has its own end. What your recorder leaves
+  out isn't there.
 - **Following live** (the clock beside it): while it's open it adds what happens as it happens: state changes of the function's pieces, runs,
   actions called and tests. **Pause** (beside it; on a phone it alone is there, and **Paused** once it is) stops adding, so the list holds still while you read; **Follow live
   again** reads what happened meanwhile and carries on. Closing History stops it.

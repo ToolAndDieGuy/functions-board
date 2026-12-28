@@ -16,8 +16,12 @@ On the function's **Checks** tab, **Rules** are listed under the checks: choose 
 rule is missed: in [Compare](compare.md) when there is none to hold a change to, and in the sandbox's Explore. The dialog, **Rules for
 every check of** your function, says where they are held. The rule is a sentence with a control where each part of it is. The first
 control picks the kind, under what you want of it: something that must never be, or something that must happen, and by when.
-**Edit rules** changes or removes them. Under a time is what it comes to exactly: *Exactly 5 s is still allowed*, or, with 0, *not even
-for a moment*.
+**Edit rules** changes or removes them.
+
+Under the rule is an example with the things you picked: *For example, Heating is on and Cooling is on from 12:00 on: one of them
+has to change by 12:00:05. Exactly 5 s is still allowed.* It follows what you pick, so you can see whether the rule says what you
+mean before you save it. **How many times** says what it counts instead: each change to a state, each run that gets past its
+conditions, or each message sent.
 
 A time is whole seconds, minutes or hours (half a minute is fine: 0.5 min is 30 s), a count a whole number. A number that
 can't be taken as typed (nothing, less than 0, 0.4 s) is said under the rule as you type it, and nothing is saved until it is

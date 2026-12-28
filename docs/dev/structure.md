@@ -15,7 +15,10 @@ The parts of the board's class and their registry, the actions, drawing, and the
   `export async function`, `export class`. No two modules import each other (`CYCLES` is empty), and `import.meta` is only
   used beside a way in. `tests/joined.test.js` fails for anything else, and compares the class made both ways. In a home, a
   file that can't be joined means the modules are served one by one, with a warning in the log. The fake serves the modules
-  as they are on the disk; `tests/core` and the real Home Assistant suites open what is sent.
+  as they are on the disk; `tests/core` and the real Home Assistant suites open what is sent, and with `FB_JOINED=1` so does the
+  fake (0.39.0b11; the weekly strict job runs the board suites that way). A module that isn't there is another matter
+  (`MissingFile`: an update that was cut off, and the log says which file), and an exported `let` is taken only from the module that
+  exports it: a name spelled right and imported from the wrong one was accepted.
 - **Parts and the registry** (0.10.0; the registry 0.37.0, `lib/registry.js`): the board's class is in blocks, one per
   part, each under a `part: <name>:` heading in its own `ui/<part>.js` (core in `board-core.js`). In `PARTS`, a part
   has what it `owns` (its state: used only by its own code) and what it `offers`: the methods another part or core may
@@ -130,7 +133,9 @@ The parts of the board's class and their registry, the actions, drawing, and the
   Assistant); when that was *read* (never `Date.now()` in something that draws: a static rule); and what couldn't be read, said
   (`lib/looked.js`: `looked({ of, found, failed })` → found, nothing, cant, none). It is dropped where changes are heard,
   `_answersMoved()` in `ui/saved.js`, which every reload, config change and other board's save goes through: add it there, and
-  nowhere else.
+  nowhere else. **What it is of is told by whoever worked it out, from what it was really given** (0.39.0b11): the integration
+  used to work out what a check "ran on" when its result arrived, so a config saved while it ran was taken for the one it had run on
+  (sandbox.md, "A check's answer and what it was given").
 - **The drawer** (0.24.0, `lib/drawer.js`, `this._dw`): one thing open in the side drawer at a time. Every opener
   calls `this._dw.open(mode, data)` (the state is `this._dw.state`, `{ mode, ...data }`; `_dw.current(st)` tells an
   async renderer its drawer was replaced) and `_closeDrawer()` calls `close()`; a mode's leaving is its hook in

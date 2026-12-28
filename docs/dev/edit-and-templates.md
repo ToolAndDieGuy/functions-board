@@ -73,6 +73,12 @@
   `.tev` in the step's `.tline` (after `.tlt`, never in it; the pin stays the last child); `_tuneFoot` says it again
   (`_tuneEvFill`) so a typed value doesn't draw the panel again. A new kind of step goes into `evSpec` only when the rows can
   count it honestly: a state trigger naming no state also starts on attribute changes, so it is left alone.
+  **What starts a trigger is asked of the sandbox's own rules** (0.39.0b11: `stateWanted`, `stateAnswers`, `numWhole` in
+  `lib/sandbox/values.js`; this had its own, and counted changes `not_from` and `not_to` leave out). `blind` is how long what it was isn't
+  known: a count over it is "at least". `stopsBy(stops, from, edited, cut)`: `cut` is when the last stop let go was (`stops_cut`, kept by
+  the integration), and a count begins after it.
+- **A live setting says who else goes by it** (0.39.0b11): `_tuneSetSays` from `_hhReaders(eid)` (part `health`: `readers` in the look at
+  the whole home). With no look yet, or one from before a change, it asks for one, and Edit is drawn again when it is there.
 - **Tune panel** (0.24.0, `ui/tune.js` and `ui/tune/`: a function's own settings, one setting, steps; part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items
   (`_tune.cur = { mode: one | fn, label, items }`; an item `{ key, kind: logic | helper, dom, id, base, draft, ro,
   meta, stale, bp }`). A box's **Tune** tab (`_openTune(n)`, there when `_canTune(n)`): an automation or script (its
