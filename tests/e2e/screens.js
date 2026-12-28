@@ -88,7 +88,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => b._sideSet(w), w);
   await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const gi = await el(page, (b) => b._mgr.cands.findIndex((c) => /garage/i.test(c.name)));
   await fbq(page, `.page [data-act="mgr-expand"][data-ci="${gi}"]`).click();
-  await shot(page, 'import', await rect(page, '.page .mgr'));
+  await shot(page, 'import', pad(await rect(page, '.page .mgr'), 16));
   await fbq(page, '.page [data-act="mgr-selall"]').click();
   await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(async () => (await el(page, (b) => !(b._mgr && b._mgr.busy) && (b._data.functions || []).length)), 15000);
@@ -309,8 +309,10 @@ const drawerWidth = (page, w) => el(page, (b, w) => b._sideSet(w), w);
     // otherwise move the view to each step)
     const frames = [], gifOn = !!sharp && (!only || only.test('sandbox.gif'));
     // a wider window and a slim drawer, so the function fills the frame from side to side; the frame runs from the
-    // sandbox's pill down to the bar of steps under the board, with the function between them
-    if (gifOn) { await page.setViewportSize({ width: 1760, height: H }); await drawerWidth(page, 360); await page.waitForTimeout(1200); }
+    // sandbox's pill down to the bar of steps under the board, with the function between them (a low window: the function is wide, and a
+    // tall one was mostly empty)
+    const GH = 640;
+    if (gifOn) { await page.setViewportSize({ width: 1760, height: GH }); await drawerWidth(page, 360); await page.waitForTimeout(1200); }
     await frame(page, await allBoxes(page), 1.6, 60);
     if (gifOn) {
       await el(page, (b, keys) => {
@@ -331,7 +333,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => b._sideSet(w), w);
       return { x: r.x, y: top, width: d.x - r.x, height: r.bottom - top };
     });
     const hold = () => el(page, (b, v) => { b._clock.cancel('follow'); b._view = { ...v }; b._applyView(); }, view);
-    const grab = async (ms) => { if (gifOn) { await hold(); await page.waitForTimeout(500); frames.push({ buf: await page.screenshot({ clip: inView(clip, 1760, H) }), ms }); } };
+    const grab = async (ms) => { if (gifOn) { await hold(); await page.waitForTimeout(500); frames.push({ buf: await page.screenshot({ clip: inView(clip, 1760, GH) }), ms }); } };
     // every step of what the last thing done set off, one frame each, as ▶ in the bar under the board steps them
     const steps = async () => {
       const n = await el(page, (b) => (b._flow ? b._flow.steps.length : 0));
