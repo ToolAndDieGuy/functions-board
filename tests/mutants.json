@@ -20414,8 +20414,8 @@
  {
   "name": "dialog: a check saved elsewhere since it was opened is saved over",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "_checkEditOn(d, c) { return Object.assign(d, { on: this._checkMark(d.label, d.id), c:",
-  "replace": "_checkEditOn(d, c) { return Object.assign(d, { get on() { return this._m(); }, _m: () => this._checkMark(d.label, d.id), c:",
+  "find": "this._boardChange([{ op: 'check', label: d.label, id: d.id, on: d.on, to: c }]",
+  "replace": "this._boardChange([{ op: 'check', label: d.label, id: d.id, on: this._checkMark(d.label, d.id), to: c }]",
   "suite": "board-rules",
   "only": "0.39.0 A check or the rules changed elsewhere",
   "expect": "0.39.0 saved elsewhere since it was opened: Save doesn't save over it, says so, and what was written is still there"
@@ -21450,8 +21450,8 @@
  {
   "name": "far, board: nothing is read of other functions",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "        await this._cmpFar(c, true);\n        if (!mine()) return;\n",
-  "replace": "",
+  "find": "        if (read) {\n          Object.assign(far, { phase: 'read',",
+  "replace": "        if (read && !read) {\n          Object.assign(far, { phase: 'read',",
   "suite": "board-compare",
   "only": "other functions a change reaches",
   "expect": "0.39.0b4 Compare says which other functions a change reaches"
