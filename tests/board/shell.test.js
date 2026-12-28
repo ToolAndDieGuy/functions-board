@@ -483,7 +483,8 @@ test('0.18.1 phone: the bottom bar\'s menus open above it, and a panel ends abov
   await openFn(page, /garage/i);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(800);
-  const box = (sel) => page.evaluate((s) => { const e = document.querySelector('functions-board').shadowRoot.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; }, sel);
+  // (as it is painted: the frame's own measuring done)
+  const box = (sel) => page.evaluate(async (s) => { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const e = document.querySelector('functions-board').shadowRoot.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; }, sel);
   for (const act of ['layout-menu', 'add-menu']) {
     await fbq(page, `.tools [data-act="${act}"]`).click();
     const [m, t, b] = [await box('.menu'), await box('.tools'), await box('.board')];
@@ -494,6 +495,14 @@ test('0.18.1 phone: the bottom bar\'s menus open above it, and a panel ends abov
   await fbq(page, '.menu [data-act="hl"]').click();
   check('0.18.1 ... and so does a menu it opens (Arrows…)', !!(await box('.menu')) && (await box('.menu')).bottom <= (await box('.tools')).top);
   await page.keyboard.press('Escape');
+  // the narrowest phone: a line too long for it wraps, and the menu keeps off both edges
+  await page.setViewportSize({ width: 360, height: 800 });
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await el(page, (b) => { b._menuEl.querySelector('.mi span').textContent = 'Draw the arrows of a lookup table only when the box they belong to is selected'; });
+  const at = await until(async () => { const [m, t, b] = [await box('.menu'), await box('.tools'), await box('.board')]; return m && m.bottom <= t.top && m.left - b.left >= 6 && b.right - m.right >= 6 ? { m, t, b } : null; }, 2000).catch(() => null);
+  check('0.39.0b10 a menu that grows as it stands there stays over the bar, clear of both edges of the screen', !!at, [await box('.menu'), await box('.tools')]);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
   // a phone's gesture bar makes the bar taller (its safe area): the board makes room for all of it
   await el(page, (b) => { b._$.tools.style.paddingBottom = '40px'; b._barRoom(); });
   await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();

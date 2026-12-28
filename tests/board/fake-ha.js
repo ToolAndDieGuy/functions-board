@@ -998,7 +998,8 @@ const PAGE_SIDE = `(() => {
       connectedCallback() {
         if (this.shadowRoot) return;
         const r = this.attachShadow({ mode: 'open' });
-        r.innerHTML = '<style>:host{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;fill:currentColor;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}svg{width:100%;height:100%}</style><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>';
+        // (0.39.0b10) drawn a moment after it is put in, as Home Assistant's own is: what the board measures at once, it measures without it
+        Promise.resolve().then(() => { r.innerHTML = '<style>:host{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;fill:currentColor;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}svg{width:100%;height:100%}</style><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'; });
       }
     });
   }

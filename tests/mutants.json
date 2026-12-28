@@ -24713,5 +24713,23 @@
   "suite": "board-shell",
   "only": "0.23.2",
   "expect": "0.39.0b10 ... its second line begins as a sentence does"
+ },
+ {
+  "name": "menu: it is where it was before its icons were drawn (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      grows.observe(m);\n",
+  "replace": "",
+  "suite": "board-shell",
+  "only": "0.18.1 phone",
+  "expect": "0.39.0b10 a menu that grows as it stands there stays over the bar"
+ },
+ {
+  "name": "menu: as wide as its longest line, past the screen's edge (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "max-width:calc(100% - 12px);max-height:70%;",
+  "replace": "max-height:70%;",
+  "suite": "board-shell",
+  "only": "0.18.1 phone",
+  "expect": "0.39.0b10 a menu that grows as it stands there stays over the bar"
  }
 ]

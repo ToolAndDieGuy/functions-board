@@ -1068,6 +1068,10 @@ export class FunctionsBoard extends HTMLElement {
       this._$.board.appendChild(m);
       this._menuEl = m;
       this._placeMenu(m, anchor);
+      // (0.39.0b10) Home Assistant's icons draw themselves a moment after they are put in, and the menu grows with them: over a phone's bar
+      // it came down on the bar, and at the right it ran to the screen's edge. It is placed again as its size changes
+      const grows = new ResizeObserver(() => { if (this._menuEl !== m) grows.disconnect(); else if (anchor.isConnected) this._placeMenu(m, anchor); });
+      grows.observe(m);
     }
     _placeMenu(m, anchor) {
       const br = this._$.board.getBoundingClientRect(), ar = anchor.getBoundingClientRect();

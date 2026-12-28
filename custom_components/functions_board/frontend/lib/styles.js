@@ -916,7 +916,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .mbody .picks~.hint{flex:none}
 .dlg label.pick.infn,.fbpage label.pick.infn{opacity:.6}
 .dlg label.mrow.nolab,.fbpage label.mrow.nolab{opacity:.6;cursor:default}
-.menu{position:absolute;z-index:25;min-width:200px;max-height:70%;overflow:auto;padding:var(--fb-s1);border-radius:var(--fb-r2);background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:var(--fb-e2)}
+.menu{position:absolute;z-index:25;width:max-content;min-width:200px;max-width:calc(100% - 12px);max-height:70%;overflow:auto;padding:var(--fb-s1);border-radius:var(--fb-r2);background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:var(--fb-e2)}
 .menu.overmodal{z-index:35}
 .mtitle{font-size:var(--fb-t-sm);color:var(--secondary-text-color);padding:var(--fb-s2) var(--fb-s3) var(--fb-s1)}
 .mi{display:flex;align-items:center;gap:var(--fb-s3);width:100%;padding:var(--fb-s2) var(--fb-s3);border:0;border-radius:var(--fb-r1);background:none;cursor:pointer;font-size:var(--fb-t-md);text-align:left;color:var(--primary-text-color)}
