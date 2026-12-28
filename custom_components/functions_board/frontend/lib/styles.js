@@ -577,7 +577,7 @@ label.fbrow{cursor:pointer}
 .fbtag-green{background:color-mix(in srgb,var(--fb-green) 14%,transparent);color:var(--primary-text-color)}
 /* what came of something, as a line of a flat list, what it rests on, and its buttons (0.39.0b10; lib/kit.js) */
 .sg{--mdc-icon-size:20px;flex:none}
-.sg-ok{color:var(--fb-green)}.sg-bad,.sg-broken{color:var(--fb-red-ink)}.sg-unsure,.sg-look{color:var(--fb-amber-ink)}.sg-was,.sg-idle,.sg-none{color:var(--secondary-text-color)}
+.sg-ok{color:var(--fb-green)}.sg-bad,.sg-broken{color:var(--fb-red-ink)}.sg-unsure,.sg-look{color:var(--fb-amber-ink)}.sg-was,.sg-idle,.sg-differs,.sg-none{color:var(--secondary-text-color)}
 .rsr{position:relative;display:flex;align-items:flex-start;gap:var(--fb-s3);padding:var(--fb-s2) 0 var(--fb-s2) var(--fb-s3);border-bottom:1px solid var(--fb-line)}
 .rsr>.sg{margin-top:var(--fb-s1)}
 .rsr.rs-bad.open{background:color-mix(in srgb,var(--fb-red) 9%,transparent)}
@@ -760,6 +760,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .cflm{display:block}
 .dlg.cfldlg .cflsay{margin:0 0 var(--fb-s3)}
 .dlg.cfldlg .fbrs>span{display:block}
+.dlg.cfldlg .fbrm{flex-basis:min(16em,calc(100% - 3em))}
 /* (the two commands, a line each: when, who, what, and what set it off) */
 .cfltwo .cflone{display:flex;gap:var(--fb-s2)}
 .cfltwo .cflt{flex:none;min-width:6em;color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
@@ -1542,7 +1543,8 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .tk .tdc input{width:52px}
 .tk .ttxt{max-width:100%}
 .tk .tu{color:var(--secondary-text-color)}
-.tk.tset .tctx{font-size:var(--fb-t-sm);color:var(--secondary-text-color);white-space:normal}
+.tk.tset{flex-wrap:wrap;max-width:100%}
+.tk.tset .tctx{flex:1 1 20em;font-size:var(--fb-t-sm);line-height:var(--fb-lh);color:var(--secondary-text-color);white-space:normal}
 .tkp{display:inline-flex;align-items:center;white-space:nowrap;vertical-align:middle;margin:0 2px}
 .tpin{flex:none;width:28px;height:28px}
 .tpin ha-icon{--mdc-icon-size:16px}
@@ -1720,6 +1722,7 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .cmp .cmpno{color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
 .cmp .cmpsaid{display:flex;align-items:center;gap:var(--fb-s2);margin:0;font-size:var(--fb-t-md)}
 .cmp .cmpsaid>span{flex:1 1 auto}
+.cmp .cmpdif{display:flex;align-items:center;gap:var(--fb-s2);margin:0 0 var(--fb-s1);font-size:var(--fb-t-md)}
 .cmp .cmpwhat:focus{outline:none}
 /* the moments worth going to: when, what, and there */
 .cmp .cmpms{list-style:none;margin:0;padding:0}
@@ -1779,6 +1782,7 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .varydlg .varyr{align-items:flex-start}
 .varydlg .varyshort{display:block;margin-top:var(--fb-s1);color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
 .varydlg .varysame,.sbxcov{margin:0;padding-inline-start:var(--fb-s4)}
+.sbxcov{margin-bottom:var(--fb-s4)}
 .sbcmp{flex:none;display:flex;flex-direction:column;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s4);border-bottom:1px solid var(--divider-color);background:color-mix(in srgb,var(--fb-blue) 8%,transparent);font-size:var(--fb-t-md);line-height:var(--fb-lh)}
 .sbcmp[hidden]{display:none}
 .sbcmp p{margin:0}

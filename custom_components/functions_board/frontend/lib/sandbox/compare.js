@@ -12,6 +12,12 @@ import { localAt } from './values.js';
 export const CMP_ORDER = ['broken', 'cant', 'already', 'fixed', 'same', 'idle'];
 export const cmpOutcome = (saved, edited) => (saved == null || edited == null ? 'cant' : saved && edited ? 'same' : saved ? 'broken' : edited ? 'fixed' : 'already');
 export const cmpWorst = (outs) => CMP_ORDER.find((o) => outs.includes(o)) || null;
+// (0.39.0b11) the scenario to look at first: where the change breaks something, can't be told, or fixes something; else one in which it
+// does something differently, whatever another says that isn't its doing (broken as saved too): that hid what the change does
+export function cmpFirst(ones) {
+  const at = (o) => (o.outcome ? CMP_ORDER.indexOf(o.outcome) : 9), by = ones.slice().sort((a, b) => at(a) - at(b) || !!b.first - !!a.first);
+  return by.find((o) => ['broken', 'cant', 'fixed'].includes(o.outcome)) || by.find((o) => o.first) || by[0] || null;
+}
 
 /* ---------- what a function did in a run */
 // everything it did that someone would notice, in order: a state it changed (not one the scenario set), a message sent, an

@@ -187,7 +187,9 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
     conditions: [{ condition: 'trigger', id: 'gate' }], actions: [{ action: 'input_number.set_value', target: { entity_id: 'number.hg_level' }, data: { value: 3 } }, { action: 'light.turn_on', target: { entity_id: 'light.hg_gone' } }] };
   fake.autos.hg_t = { alias: 'HG warm', triggers: [{ trigger: 'template', value_template: "{{ states('sensor.t') > 20 }}" }], actions: [] };
   for (const id of ['hg_a', 'hg_t']) await fake._automationSaved(id);
-  await fake.setState('group.hg_lights', 'on', { friendly_name: 'HG lights', entity_id: ['light.bed_light', 'light.hg_gone'] });
+  fake.autos.hg_l1 = { alias: 'HG lone', triggers: [{ trigger: 'state', entity_id: 'sensor.hg_nowhere' }], actions: [] };
+  await fake._automationSaved('hg_l1');
+  await fake.setState('group.hg_lights', 'on', { friendly_name: 'HG lights', entity_id: ['light.bed_light', 'light.hg_gone', 'light.hg_lone'] });
   fake.dashCfgs = { '': { views: [{ cards: [{ type: 'tile', entity: 'sensor.hg_old_sensor' }, { type: 'tile', entity: 'light.bed_light' }] }] } };
   await until(() => el(page, (b) => (b._hass.states['automation.hg_door'] && b._hass.states['automation.hg_warm'] && b._hass.states['group.hg_lights']) || null), 20000);
 
@@ -201,10 +203,13 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   const tpl = await until(async () => { const x = await text('tpl'); return /HG warm/.test(x) ? x : null; }, 20000);
   check('0.34.0 every template read by Home Assistant\'s Jinja: a state compared with a number is found', /HG warm/.test(tpl) && /text/.test(tpl), tpl);
   const gone = await text('gone');
-  check('0.34.0 what reads something that\'s gone: a group\'s member, a dashboard\'s card', /The group HG lights has a member that's gone/.test(gone) && /light\.hg_gone/.test(gone) && /shows an entity that's gone/.test(gone) && /sensor\.hg_old_sensor/.test(gone) && !/light\.bed_light/.test(gone), gone);
-  // (0.39.0b11) one that several name is one thing to put right: first, with all of them, and the replacer on it for the whole home
-  const many = await el(page, (b) => { const l = [...b._$.page.querySelectorAll('.fbsec[data-key="gone"] .hhmany .fbrow')]; return l.map((r) => r.textContent.replace(/\s+/g, ' ').trim()); });
-  check('0.39.0b11 one that is gone and that two things name is said once, first, with both; one named once isn\'t among them', many.length === 1 && /^light\.hg_gone is gone, and 2 still name it ?(HG door · HG lights|HG lights · HG door) ?Replace…$/.test(many[0]) && gone.indexOf('light.hg_gone is gone') < gone.indexOf('The group HG lights'), { many, gone });
+  check('0.34.0 what reads something that\'s gone: a group\'s member, a dashboard\'s card', /The group HG lights has a member that's gone ?light\.hg_lone/.test(gone) && /light\.hg_gone/.test(gone) && /shows an entity that's gone/.test(gone) && /sensor\.hg_old_sensor/.test(gone) && !/light\.bed_light/.test(gone), gone);
+  // (0.39.0b11) one that is named in several places is one row, first, with all of them; and it is out of their own rows
+  const LOST = '.page .fbsec[data-key="gone"] .fbrow[data-key^="lost-"]', rowsOf = () => el(page, (b) => [...b._$.page.querySelectorAll('.fbsec[data-key="gone"] .fbrow')].map((r) => ({ in: r.closest('details') ? 'fold' : 'list', text: r.textContent.replace(/\s+/g, ' ').trim() })));
+  const rows = await rowsOf(), cfg = await text('cfg'), many = rows.filter((r) => /still name/.test(r.text));
+  check('0.39.0b11 one that is gone and that two places name is one row, first, with both; it is in neither\'s own row, nor under Configuration', many.length === 1 && rows.indexOf(many[0]) === 0 && /^light\.hg_gone is gone, and 2 still name it ?(HG door · HG lights|HG lights · HG door) ?Replace… ?Dismiss$/.test(many[0].text) && rows.filter((r) => /light\.hg_gone/.test(r.text)).length === 1 && !/light\.hg_gone/.test(cfg), { rows, cfg });
+  const CFG = '.page .fbsec[data-key="cfg"] .fbrow[data-key="brk-e_missing-sensor.hg_nowhere"]', brk = await fbq(page, CFG).evaluate((r) => ({ acts: [...r.querySelectorAll('.fbra button')].map((x) => x.dataset.act), rep: Object.assign({}, r.querySelector('[data-act="prob-replace"]') && r.querySelector('[data-act="prob-replace"]').dataset) })).catch((e) => String(e));
+  check('0.39.0b11 what automations of no function alone name that is gone is under Configuration, with Replace… first (over the whole home), as in a function\'s Problems', !!brk && !!brk.acts && brk.acts.join() === 'prob-replace,hh-dis,hh-more' && brk.rep.ref === 'sensor.hg_nowhere' && brk.rep.scope === 'home', brk);
   const orph = await text('orph');
   check('0.34.0 a blueprint nothing uses is listed with the helpers nothing uses', /blueprint nothing uses/.test(orph) && /HG unused/.test(orph), orph);
   check('0.38.0rc13 ... and one an automation is made from isn\'t: Home Assistant is asked, since the configs it answers with don\'t name their blueprint', !/Motion-activated Light/.test(orph), orph);
@@ -214,7 +219,18 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   const ex = await until(() => el(page, (b) => (b._tx && b._tx.traps && b._tx.traps.length && b._tx.traps.map((t) => t.id)) || null), 15000).catch(() => null);
   check('0.34.0 Explain opens on the template, with its trap', !!ex && ex.includes('text_vs_number'), ex);
   await el(page, (b) => { if (b._txClosed) { b._closeModal(); } b._showPage({ page: 'health', parts: ['gone'] }, { replace: true }); });
-  await fbq(page, '.page .fbsec[data-key="gone"] .hhmany [data-act="prob-replace"]').click();
+  const headN = () => el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="gone"] .hhn'); return x ? +x.textContent : null; });
+  const n0 = await headN();
+  await fbq(page, LOST + ' [data-act="hh-more"]').click();
+  const ways = await until(() => el(page, (b) => { const l = [...b.shadowRoot.querySelectorAll('.menu button')].map((x) => x.textContent.trim()); return l.length ? l : null; }), 5000).catch(() => null);
+  check('0.39.0b11 ... with the way to each that names it in its menu', !!ways && ways.sort().join('|') === 'Edit HG door|Open HG lights', ways);
+  await page.keyboard.press('Escape');
+  await fbq(page, LOST + ' [data-act="hh-dis"]').click();
+  const off = await until(async () => { const r = (await rowsOf()).filter((x) => /light\.hg_gone/.test(x.text)); return r.length === 1 && r[0].in === 'fold' ? { r, n: await headN() } : null; }, 8000).catch(() => null);
+  check('0.39.0b11 ... Dismiss takes it out of the list and the count, under a fold, and the group\'s row doesn\'t bring it back', !!off && off.n === n0 - 1, { off, n0, rows: await rowsOf() });
+  await fbq(page, LOST + ' [data-act="hh-undis"]').evaluate((x) => x.click());
+  await until(async () => { const r = (await rowsOf()).filter((x) => /light\.hg_gone/.test(x.text)); return r.length === 1 && r[0].in === 'list' ? true : null; }, 8000).catch(() => null);
+  await fbq(page, LOST + ' [data-act="prob-replace"]').click();
   const rep = await until(() => el(page, (b) => (b._page && b._page.page === 'replace' && b._rep ? { from: b._rep.fromEnt, scope: b._rep.scope } : null)), 8000).catch(() => null);
   check('0.39.0b11 ... Replace… opens the replacer on it, over the whole home', !!rep && rep.from === 'light.hg_gone' && rep.scope === 'home', rep);
   check('0.34.0 Home health: no errors', page.logs.length === 0, page.logs);

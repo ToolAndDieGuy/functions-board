@@ -319,14 +319,15 @@ test('0.39.0 Versions: today\'s saved checks tried on a version and on now, besi
   await el(page, (b) => b._store.changed('cfg:'));
   const mark = fake.calls.length;
   const openDlg = async () => { await fbq(page, '.drawer [data-act="ver-compare"]').first().click(); await fbq(page, '.modal .vcchk').waitFor({ timeout: 8000 }); };
-  const sec = () => el(page, (b) => { const x = b._$.modal.querySelector('.vcchk'); return x ? { phase: x.dataset.phase, say: (x.querySelector('.vcsay') || x.querySelector('p') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), out: (x.querySelector('.vcsay') || { dataset: {} }).dataset.out || '', btn: (x.querySelector('[data-act="ver-cmp-checks"]') || { textContent: '' }).textContent.trim(),
+  const sec = () => el(page, (b) => { const x = b._$.modal.querySelector('.vcchk'); return x ? { all: x.textContent.replace(/\s+/g, ' '), phase: x.dataset.phase, say: (x.querySelector('.vcsay') || x.querySelector('p') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), out: (x.querySelector('.vcsay') || { dataset: {} }).dataset.out || '', btn: (x.querySelector('[data-act="ver-cmp-checks"]') || { textContent: '' }).textContent.trim(),
     cards: [...x.querySelectorAll('.vcone')].map((y) => y.textContent.replace(/\s+/g, ' ').trim()), counts: (x.querySelector('.cmpcounts') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim() } : null; });
   const run = async () => { await fbq(page, '.modal [data-act="ver-cmp-checks"]').click(); return until(async () => { const x = await sec(); return x && (x.phase === 'done' || x.phase === 'err') ? x : null; }, 15000).catch(() => sec()); };
   await openDlg();
   const ask = await sec();
-  check('0.39.0b4 a version\'s Compare offers to try today\'s saved checks on it and on now, and tries nothing until asked', !!ask && ask.phase === 'ask' && /^Today.s 2 saved checks, tried on .Half past five. and on the function as it is now/.test(ask.say) && ask.btn === 'Try the 2 saved checks on both', ask);
+  check('0.39.0b4 a version\'s Compare offers to try today\'s saved checks on it and on now, tries nothing until asked, and says what is of each side and what is today\'s', !!ask && ask.phase === 'ask' && /The checks, the rules, the helpers and everything outside this function are today.s/.test(ask.all) && /^Today.s 2 saved checks, tried on .Half past five. and on the function as it is now/.test(ask.say) && ask.btn === 'Try the 2 saved checks on both', ask);
   const r1 = await run();
-  check('0.39.0b4 ... what held in the version and doesn\'t now is newly broken, said by both names', !!r1 && r1.phase === 'done' && r1.out === 'broken' && /Newly broken Something that held in .Half past five. doesn.t hold in the function as it is now/.test(r1.say) && r1.cards.length === 1 && /^Dark until a quarter past five\s*Newly broken Bed Light ends off\s*Half past five: holds Now: ends on$/.test(r1.cards[0]), r1);
+  check('0.39.0b4 ... what held in the version and doesn\'t now is newly broken, said by both names', !!r1 && r1.phase === 'done' && r1.out === 'broken' && /Newly broken Something that held in .Half past five. doesn.t hold in the function as it is now/.test(r1.say) && /^Dark until a quarter past five\s*Newly broken Bed Light ends off\s*Half past five: holds Now: ends on$/.test(r1.cards[0]), r1);
+  check('0.39.0b11 ... and one that passes on both says what is done differently all the same', !!r1 && r1.cards.length === 2 && /^Quiet morning\s*Still passes\s*Bed Light is on 30 min longer\.$/.test(r1.cards[1]), r1.cards);
   check('0.39.0b4 ... each expectation is counted by what came of it, and nothing was written', /Newly broken: 1/.test(r1.counts) && /Still passes: 1/.test(r1.counts) && wrote(fake, mark).filter((t) => !/version_(get|now)$/.test(t)).length === 0, { c: r1.counts, w: wrote(fake, mark) });
   // (0.39.0b9) one of the checks changed on another board while the answer shows: tried again, of what it is now
   const lab = await el(page, (b) => b._data.ui.current), light = Object.assign({}, dark, { expect: [{ k: 'state', id: LIGHT, state: 'on' }] });
@@ -402,6 +403,29 @@ test('0.39.0b11 A morning light changes without failing: said all the same, then
   const vc = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.vcchk'); return x && (x.dataset.phase === 'done' || x.dataset.phase === 'err') ? { out: (x.querySelector('.vcsay') || { dataset: {} }).dataset.out || '', cards: [...x.querySelectorAll('.vcone')].map((y) => y.textContent.replace(/\s+/g, ' ').trim()) } : null; }), 15000).catch(() => null);
   check('0.39.0b11 ... and today\'s check says it held in the version from before, and doesn\'t now', !!vc && vc.out === 'broken' && /Quiet morning.*Newly broken.*brightness ends 40.*Soft: holds Now: ends 220/.test(vc.cards.join()), vc);
   check('0.39.0b11 the morning light: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// 0.39.0b11 seen on a real Home Assistant: one check that was broken already took the head for itself, and "Nothing. The same things happen"
+// stood under it, while the light came on brighter in the next check
+test('0.39.0b11 Compare: a check that was broken already doesn\'t hide what the change does in another', async ({ browser, fake }) => {
+  const own = cfg('05:30:00', { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { brightness: 40 } }] });
+  const old = Object.assign(checkOf('old', 'Away all night', false, [{ k: 'ran', id: K }]), { start: { 'sun.sun': SUN, [LIGHT]: { state: 'off', attributes: {} }, [AWAY]: { state: 'on', attributes: {} } } });
+  const { page } = await ready(browser, fake, [old, checkOf('quiet', 'Quiet morning', false, [{ k: 'ran', id: K }])], undefined, own);
+  await el(page, (b) => { const i = [...b._$.drawer.querySelectorAll('input[type="number"]')].find((x) => x.value === '40'); if (!i) return; i.value = '220'; ['input', 'change'].forEach((t) => i.dispatchEvent(new Event(t, { bubbles: true, composed: true }))); });
+  const foot = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.tfoot .tpre[data-phase="done"]'); return x ? x.querySelector('.tprew').textContent.replace(/\s+/g, ' ').trim() : null; }), 8000).catch(() => null);
+  check('0.39.0b11 Edit\'s foot says that a check was broken already, and what the change does', /Already broken\. Bed Light has brightness 220 instead of 40\.$/.test(foot || ''), foot);
+  await open(page); await over(page);
+  const head = (await say(page, '.cmpv'))[0] || '', what = (await say(page, '.cmpw1'))[0] || '', shown = await say(page, '.cmpone.on h5');
+  check('0.39.0b11 Compare says both in its head, and shows the scenario the change does something in', /^Already broken/.test(head) && /It breaks as saved too/.test(head) && /In "Away all night"/.test(head) && /Bed Light has brightness 220 instead of 40\./.test(head) && /^What happens differently in "Quiet morning"/.test(what) && shown.join() === 'Quiet morning', { head, what, shown });
+  // the other one shown: what differs is said beside the scenario it is in, and its way there from the head
+  await fbq(page, '.drawer .cmpone[data-check="old"] [data-act="cmp-sel"]').click();
+  const card = (await say(page, '.cmpone[data-check="quiet"] .cmpdif'))[0] || '', none = await say(page, '.cmpone[data-check="old"] .cmpdif');
+  check('0.39.0b11 ... a scenario that isn\'t the one shown says what the change does in it, one in which it does nothing doesn\'t', card === 'Bed Light has brightness 220 instead of 40.' && none.length === 0, { card, none });
+  await fbq(page, '.drawer .cmpv [data-act="cmp-sel"]').click();
+  const back = (await say(page, '.cmpone.on h5')).join();
+  check('0.39.0b11 ... and the head leads to it', back === 'Quiet morning', back);
+  check('0.39.0b11 Compare, broken already: no errors', page.logs.length === 0, page.logs);
   done();
 });
 

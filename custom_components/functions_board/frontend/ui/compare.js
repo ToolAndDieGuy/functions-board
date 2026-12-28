@@ -1,4 +1,4 @@
-import { analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpFirst, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -94,8 +94,7 @@ export const comparePart = {
         if (!mine()) return;
         c.ones = ones || [];
         c.phase = ones ? 'done' : 'none';
-        const order = (o) => (o.outcome ? CMP_ORDER.indexOf(o.outcome) : 9);
-        const top = c.ones.slice().sort((a, b) => order(a) - order(b) || !!b.first - !!a.first)[0];
+        const top = cmpFirst(c.ones);
         c.sel = top ? top.id : null;
         c.work = { seq, of, attrs, edit, items0 };
         c.far = { on: !!c.far && c.far.on, turn: 0, phase: 'read', list: [], ones: new Map(), marks: new Map(), ps: c.far ? c.far.ps : new Map(), missed: '', err: '' };
@@ -246,7 +245,7 @@ export const comparePart = {
       if (p.phase === 'run') return line('', 'mdi:progress-clock', T('cmp_pre_run'), T('cmp_btn'));
       if (p.phase === 'err') return line('', 'mdi:help-circle-outline', T('cmp_pre_err'), T('cmp_btn'));
       if (p.phase === 'none') return line('', 'mdi:clipboard-off-outline', this._cmpHist() ? T('cmp_pre_none_hist') : T('cmp_pre_none'), this._cmpHist() ? T('cmp_pre_try_hist') : T('cmp_btn'));
-      return line('v-' + p.worst, OUT[p.worst][2], `${P('cmp_pre_on', p.n)} <b>${OUT[p.worst][0]()}</b>${p.worst === 'same' || p.worst === 'idle' ? '. ' + (p.diff ? this._cmpDiffSays(p.diff) : T('cmp_pre_nodiff')) : '.'}`, T('cmp_pre_see'));
+      return line('v-' + p.worst, OUT[p.worst][2], `${P('cmp_pre_on', p.n)} <b>${OUT[p.worst][0]()}</b>${['same', 'idle', 'already'].includes(p.worst) ? '. ' + (p.diff ? this._cmpDiffSays(p.diff) : T('cmp_pre_nodiff')) : '.'}`, T('cmp_pre_see'));
     },
     // the function's saved checks, on both
     async _cmpChecks(c, mine, edit, attrs, items0) {
@@ -391,7 +390,7 @@ export const comparePart = {
       // (can't be told, though what one version did is known: that is said)
       const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v]))), one.sides) : '';
       const sub = r.outcome === 'cant' ? half + esc(unk ? (going ? T('cmp_cant_going', { what: unk }) : T('cmp_cant_of', { what: unk })) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited), one.sides) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited), one.sides);
-      return result({ key: `${one.id}|${r.i}`, how: calm ? 'look' : HOW[r.outcome], cls: `cmpr cmpr-${calm ? 'calm' : r.outcome}`, title: `${calm ? '' : tag(word(), tone) + ' '}<span class="cmpx">${this._expText(x)}</span>`, say: sub });
+      return result({ key: `${one.id}|${r.i}`, how: calm ? 'differs' : HOW[r.outcome], cls: `cmpr cmpr-${calm ? 'calm' : r.outcome}`, title: `${calm ? '' : tag(word(), tone) + ' '}<span class="cmpx">${this._expText(x)}</span>`, say: sub });
     },
 
     // an outcome as its tag, and the outcomes of many counted (for whoever lists comparisons: a version's dialog)
@@ -447,14 +446,17 @@ export const comparePart = {
       const wOne = ones.find((x) => x.outcome === worst), wRow = wOne && (wOne.rows.find((r) => r.outcome === worst && r.told && r.told[1] === false) || wOne.rows.find((r) => r.outcome === worst)), wAt = wRow && (worst === 'fixed' ? wRow.saved : wRow.edited);
       const inCheck = (x) => (many && x && !x.history ? `<p class="cmpvin">${T('cmp_in', { name: esc(x.name) })}</p>` : ''), line = (t) => (t ? `<p class="cmpvs">${t}</p>` : '');
       // (0.39.0b11) a line that leads to what it goes by, further down
-      const link = (id, t, label) => `<p class="cmpvs">${t} <button class="lnk cmplk" data-act="cmp-to" data-id="${id}" aria-label="${esc(label)}">${T('cmp_to')}</button></p>`;
+      const to = (t, at, label) => `<p class="cmpvs">${t} <button class="lnk cmplk" ${at} aria-label="${esc(label)}">${T('cmp_to')}</button></p>`, link = (id, t, label) => to(t, `data-act="cmp-to" data-id="${id}"`, label);
       // (can't be told, and nothing by name to say: why, as the sandbox says it)
       const sure = worst === 'cant' && wRow && isRule(wRow.x) && wRow.told && wRow.told[1] === false ? `<p class="cmpvs cmpabout">${T('cmp_cant_but', { t: `<span class="cmpt">${esc(this._cmpWhen(wRow.edited.at, wOne))}</span>` })} ${this._cmpAbout(wOne, wRow, wRow.edited)}</p>${inCheck(wOne)}` : '';
       const why = worst === 'cant' && !wOne.unknown.length && wOne.unsure ? line(esc(cap(wOne.unsure))) : '';
       // (nothing broken, and something happens differently all the same: how much, where that can be said, before the bars)
       const dOne = one.first ? one : ones.find((x) => x.first) || one, moved = diff ? '' : this._cmpStartSays(one);
-      const tail = diff ? link('what', this._cmpDiffSays(dOne), T('cmp_to_what')) : line(T('cmp_s_nodiff')) + line(moved);
-      const about = !wRow || worst === 'cant' ? '' : worst === 'same' ? tail : worst === 'idle' ? line(T('cmp_s_idle')) + tail : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt)}</p>${worst === 'already' ? line(T('cmp_s_already')) : ''}${inCheck(wOne)}`;
+      const way = (x) => (x === one ? link('what', this._cmpDiffSays(x), T('cmp_to_what')) : to(this._cmpDiffSays(x), `data-act="cmp-sel" data-id="${esc(x.id)}"`, T('cmp_look_a', { name: x.name })));
+      const tail = diff ? way(dOne) : line(T('cmp_s_nodiff')) + line(moved);
+      // (one that can't be told, and another in which what the change does is known: that is said too)
+      const known = worst === 'cant' ? ones.find((x) => x.first && x.outcome !== 'cant') : null;
+      const about = known ? way(known) : !wRow || worst === 'cant' ? '' : worst === 'same' ? tail : worst === 'idle' ? line(T('cmp_s_idle')) + tail : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt)}</p>${worst === 'already' ? line(T('cmp_s_already')) : ''}${inCheck(wOne)}${worst === 'already' ? tail : ''}`;
       // (0.39.0b11) the functions it reaches that nothing was tried in: beside the answer, which says nothing of them
       const nFar = c.far ? c.far.list.length : 0, bare = this._cmpFarBare(c), farLine = bare && worst !== 'broken' ? link('far', bare === nFar ? P('cmp_sum_far', nFar) : P('cmp_sum_far_some', bare, { of: nFar }), T('cmp_to_far')) : '';
       const t = wAt && wAt.at != null && (worst === 'broken' || worst === 'already') ? `<span class="cmpt">${esc(this._cmpWhen(wAt.at, wOne))}</span>` : '', word = worst ? `<b class="cmpw">${OUT[worst][0]()}</b>` : '';
@@ -466,7 +468,7 @@ export const comparePart = {
       const calm = ones.filter((x) => !x.history).length > 3 ? ones.filter((x) => (x.outcome === 'same' || x.outcome === 'idle') && x !== one && !x.history && !x.first) : [], card = (x) => {
         const rules = x.rows.length ? `<div class="cmprows">${x.rows.map((r) => this._cmpRowHtml(x, r)).join('')}</div>` : '', on = x === one;
         if (x.history) return rules;
-        return `<div class="cmpone${on && many ? ' on' : ''}" data-key="${esc(x.id)}" data-check="${esc(x.id)}"><div class="cmponeh"><h5>${esc(x.name)}</h5>${many ? btn({ kind: 'text', act: 'cmp-sel', icon: 'mdi:chart-gantt', data: { id: x.id }, text: on ? T('cmp_shown') : T('cmp_look'), disabled: on, label: on ? T('cmp_shown_a', { name: x.name }) : T('cmp_look_a', { name: x.name }) }) : ''}</div>${rules}</div>`;
+        return `<div class="cmpone${on && many ? ' on' : ''}" data-key="${esc(x.id)}" data-check="${esc(x.id)}"><div class="cmponeh"><h5>${esc(x.name)}</h5>${many ? btn({ kind: 'text', act: 'cmp-sel', icon: 'mdi:chart-gantt', data: { id: x.id }, text: on ? T('cmp_shown') : T('cmp_look'), disabled: on, label: on ? T('cmp_shown_a', { name: x.name }) : T('cmp_look_a', { name: x.name }) }) : ''}</div>${many && !on && x.first ? `<p class="cmpdif">${sign('differs')}<span>${this._cmpDiffSays(x)}</span></p>` : ''}${rules}</div>`;
       };
       const sorted = ones.slice().sort((a, b) => at(a) - at(b)), cards = sorted.filter((x) => !calm.includes(x)).map(card).join('') + (calm.length > 1 ? fold({ key: 'cmp-calm', title: P('cmp_more_same', calm.length), body: sorted.filter((x) => calm.includes(x)).map(card).join('') }) : calm.map(card).join(''));
       // (0.39.0b10) what it was tried on, by its number, each with its own results under its name; the rules are the function's, so the

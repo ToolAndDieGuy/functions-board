@@ -20725,7 +20725,7 @@
   "find": "  return moved || (e.from != null && Object.keys(attrs).length) ?",
   "replace": "  return moved ?",
   "suite": "compare",
-  "expect": "and the same one set in both is none"
+  "expect": "values: a light turned on at another brightness passes"
  },
  {
   "name": "compare: whatever an attribute is set to is the same effect",
@@ -21401,10 +21401,10 @@
  {
   "name": "reach: the farthest way wins",
   "file": "custom_components/functions_board/frontend/lib/fnmap.js",
-  "find": "if (!had || had.steps > q.n || (",
-  "replace": "if (!had || had.steps < q.n || (",
+  "find": "if (!had || (had.steps === q.n && had.path.length > q.path.length)) at.set(",
+  "replace": "if (!had || had.path.length < q.path.length) at.set(",
   "suite": "fnmap",
-  "expect": "reach: each function once, by its nearest way"
+  "expect": "reach: ... and whoever goes by what it changes or runs, through that"
  },
  {
   "name": "side: what a run fetches is what is saved",
@@ -26041,9 +26041,9 @@
   "name": "replay: every change is counted, played or not (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  changes.slice(0, max).forEach((x) => { if (x.id) played",
-  "replace": "  changes.slice(1, max).forEach((x) => { if (x.id) played",
+  "replace": "  changes.forEach((x) => { if (x.id) played",
   "suite": "compare",
-  "expect": "history: what the record has of each input is told"
+  "expect": "history: ... of one cut short, how many were played of each"
  },
  {
   "name": "conflict: what set each off isn't said (0.39.0b11)",
@@ -26100,27 +26100,27 @@
  {
   "name": "health: what one thing misses is put right for several (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/lib/health.js",
-  "find": "filter((x) => x.by.length > 1)",
-  "replace": "filter((x) => x.by.length > 0)",
+  "find": "filter(([, e]) => e.at.size > 1)",
+  "replace": "filter(([, e]) => e.at.size > 0)",
   "suite": "health",
-  "expect": "each entity that is gone and that two or more name"
+  "expect": "0.39.0b11 an entity that is gone and that is named in two places or more is one row"
  },
  {
   "name": "health: an entity turned off is said to be gone (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/lib/health.js",
-  "find": "filter((p) => p.kind === 'e_missing').forEach((p) => p.by",
-  "replace": "forEach((p) => p.by",
+  "find": "  missing.filter((p) => p.kind === 'e_missing').forEach(",
+  "replace": "  missing.forEach(",
   "suite": "health",
-  "expect": "each entity that is gone and that two or more name"
+  "expect": "0.39.0b11 an entity that is gone and that is named in two places or more is one row"
  },
  {
   "name": "health, board: what several miss isn't put first (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "(many.length ? `<div class=\"hhmany\">",
-  "replace": "(many.length > 99 ? `<div class=\"hhmany\">",
+  "find": "this._hhRows(lost.map((x, i) => one(x, i)).concat(list.map((x, i) => line(x, i))),",
+  "replace": "this._hhRows(list.map((x, i) => line(x, i)).concat(lost.map((x, i) => one(x, i))),",
   "suite": "board-health",
   "only": "0.34.0 Home health",
-  "expect": "0.39.0b11 one that is gone and that two things name is said once"
+  "expect": "0.39.0b11 one that is gone and that two places name is one row, first"
  },
  {
   "name": "health, board: Replace is over the function that was open (0.39.0b11)",
@@ -26154,7 +26154,7 @@
   "find": "const noSurer = (base, r) => !base || base.blind ||",
   "replace": "const noSurer = (base, r) => !!r || !base || base.blind ||",
   "suite": "rules",
-  "expect": "... shortened, both are as they were: two starts"
+  "expect": "shrink: a step that makes something unknown stays"
  },
  {
   "name": "checks: a failed one says the first that isn't kept, known or not (0.39.0b11)",
@@ -26189,5 +26189,135 @@
   "replace": "export const conflictSeen = (c, rows, tz) => conflictPast(c, rows, tz).seen.filter((x, i, l) => !l.some((y) => y !== x && Math.abs(y.t - x.t) < 5));",
   "suite": "static",
   "expect": "0.39.0b11 moments are paired by lib/pairs.js and pairs.py alone"
+ },
+ {
+  "name": "health: what one function names twice is several places (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "add(p.ref, { who, kind: 'logic' }, at); }));",
+  "replace": "add(p.ref, { who, kind: 'logic' }, [who]); }));",
+  "suite": "health",
+  "expect": "0.39.0b11 an entity that is gone and that is named in two places or more is one row"
+ },
+ {
+  "name": "health: what is told as one row stays in each's own too (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "gone: r.gone.filter((id) => !told.has(id))",
+  "replace": "gone: r.gone.slice()",
+  "suite": "health",
+  "expect": "0.39.0b11 ... and it is taken out of theirs"
+ },
+ {
+  "name": "health: ... under Configuration too (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "p.kind !== 'e_missing' || !told.has(p.ref)",
+  "replace": "true",
+  "suite": "health",
+  "expect": "0.39.0b11 ... and it is taken out of theirs"
+ },
+ {
+  "name": "health: one that several miss isn't counted (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "len(r.gone) + len(r.lost)",
+  "replace": "len(r.gone)",
+  "suite": "health",
+  "expect": "0.39.0b11 counts: an entity that is gone and that several name"
+ },
+ {
+  "name": "health, board: one that several miss can't be dismissed (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "this._hhDisFold(['lost', one], ['gone', line])",
+  "replace": "this._hhDisFold(['gone', line])",
+  "suite": "board-health",
+  "only": "0.34.0 Home health",
+  "expect": "0.39.0b11 ... Dismiss takes it out of the list and the count"
+ },
+ {
+  "name": "health, board: the way to each that misses it isn't given (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "this._hhMoreBtn('lost-' + x.id, x.by.map(toOf), x.id)",
+  "replace": "this._hhMoreBtn('lost-' + x.id, x.by.slice(0, 1).map(toOf), x.id)",
+  "suite": "board-health",
+  "only": "0.34.0 Home health",
+  "expect": "0.39.0b11 ... with the way to each that names it in its menu"
+ },
+ {
+  "name": "health, board: what is gone isn't offered to Replace under Configuration (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "const all = (canReplace(p) ? [",
+  "replace": "const all = (!canReplace(p) ? [",
+  "suite": "board-health",
+  "only": "0.34.0 Home health",
+  "expect": "0.39.0b11 what automations of no function alone name that is gone"
+ },
+ {
+  "name": "compare: one that was broken already is shown before what the change does (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "|| by.find((o) => o.first) || by[0] || null;",
+  "replace": "|| by[0] || null;",
+  "suite": "compare",
+  "expect": "0.39.0b11 the scenario to look at first"
+ },
+ {
+  "name": "compare, board: Edit's foot says only that a check was broken already (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "['same', 'idle', 'already'].includes(p.worst)",
+  "replace": "['same', 'idle'].includes(p.worst)",
+  "suite": "board-compare",
+  "only": "0.39.0b11 Compare: a check that was broken already",
+  "expect": "0.39.0b11 Edit's foot says that a check was broken already"
+ },
+ {
+  "name": "compare, board: the head says only what was broken already (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "${worst === 'already' ? tail : ''}`;",
+  "replace": "`;",
+  "suite": "board-compare",
+  "only": "0.39.0b11 Compare: a check that was broken already",
+  "expect": "0.39.0b11 Compare says both in its head"
+ },
+ {
+  "name": "compare, board: a scenario doesn't say what the change does in it (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "${many && !on && x.first ? `<p",
+  "replace": "${many && !on && x.first && on ? `<p",
+  "suite": "board-compare",
+  "only": "0.39.0b11 Compare: a check that was broken already",
+  "expect": "0.39.0b11 ... a scenario that isn't the one shown says what the change does in it"
+ },
+ {
+  "name": "compare, board: the head leads to the scenario shown, not to the one it speaks of (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "to(this._cmpDiffSays(x), `data-act=\"cmp-sel\" data-id",
+  "replace": "to(this._cmpDiffSays(x), `data-act=\"cmp-to\" data-id",
+  "suite": "board-compare",
+  "only": "0.39.0b11 Compare: a check that was broken already",
+  "expect": "0.39.0b11 ... and the head leads to it"
+ },
+ {
+  "name": "edit: who else goes by a setting is known only after a look at Home (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      if (!a || this._store.movedOn('home')) this._hhPrime(true);\n",
+  "replace": "",
+  "suite": "board-edit",
+  "only": "0.32.0",
+  "expect": "0.39.0b11 ... and which other automation goes by it is said beside it"
+ },
+ {
+  "name": "versions, board: a check that passes on both hides what is done differently (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": ".concat(differs.map((x) =>",
+  "replace": ".concat(differs.slice(0, 0).map((x) =>",
+  "suite": "board-compare",
+  "only": "0.39.0 Versions",
+  "expect": "0.39.0b11 ... and one that passes on both says what is done differently"
+ },
+ {
+  "name": "versions, board: what is of each side isn't said (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "<p class=\"muted\">${T('ver_chk_of')}</p>",
+  "replace": "",
+  "suite": "board-compare",
+  "only": "0.39.0 Versions",
+  "expect": "0.39.0b4 a version's Compare offers to try today's saved checks"
  }
 ]

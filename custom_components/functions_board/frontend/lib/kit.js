@@ -137,7 +137,7 @@ export function toggle({ on, act, label, data, disabled = false, cls = '' }) {
 // What came of something (0.39.0b10): one sign for each outcome wherever one is shown (Home, Checks, Compare, Home health), a shape as
 // well as a color, so it is told without the color too. broken: something is wrong; bad: it was run, and failed; unsure: it can't be
 // told; look: worth a look; ok: run, and as it should be; was: wrong before this too; idle: it didn't come up; none: not run
-export const SIGNS = { broken: 'mdi:alert-circle', was: 'mdi:alert-circle-outline', bad: 'mdi:close-circle', unsure: 'mdi:help-circle-outline', look: 'mdi:alert-outline', ok: 'mdi:check-circle', idle: 'mdi:minus-circle-outline', none: 'mdi:circle-outline' };
+export const SIGNS = { broken: 'mdi:alert-circle', was: 'mdi:alert-circle-outline', bad: 'mdi:close-circle', unsure: 'mdi:help-circle-outline', look: 'mdi:alert-outline', ok: 'mdi:check-circle', idle: 'mdi:minus-circle-outline', differs: 'mdi:swap-horizontal', none: 'mdi:circle-outline' };
 export const sign = (how) => `<ha-icon class="sg sg-${esc(how)}" icon="${SIGNS[how]}" aria-hidden="true"></ha-icon>`;
 
 // A result, as a line of a flat list (no box of its own: a line between them, and a tint on one that failed): its sign, what it is

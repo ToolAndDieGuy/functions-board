@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -940,7 +940,6 @@ export const problemsPart = {
       const d = this._$.drawer, ps = (dismissed ? this._model.dismissed : this._model.problems) || [], ds = this._model.dismissed || [];
       d.hidden = false;
       const plain = (k) => (this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k)), nm = (k) => esc(plain(k));
-      const canReplace = (p) => ['e_missing', 'e_notloaded', 'e_disabled', 'e_unavail', 'm_broken', 'd_missing', 'd_disabled'].includes(p.kind);
       // each problem a row (lib/kit.js): what's wrong and where; two actions in sight (its fix, or Show, and Dismiss or
       // Restore), the rest in its ⋯ menu (0.21.0: up to five chips on two lines before)
       this._probMore = new Map();

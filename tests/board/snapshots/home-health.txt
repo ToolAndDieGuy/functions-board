@@ -1,4 +1,4 @@
-style {198120 chars, #cb263f58}
+style {199143 chars, #293f42a}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -461,7 +461,7 @@ Related, not in this function. Select it to add it."
                   section.fbsec data-key="gone"
                     h4 | Reading what's gone
                       span.hhn | 0
-                    p.vnote | Groups, scenes, helpers and dashboards that name entities Home Assistant doesn't have any more. (Automations and scripts that do are under Configuration, or in their function's Problems.)
+                    p.vnote | What still names an entity Home Assistant doesn't have any more. One that several places name is one row, with all of them. (What only automations and scripts of one function name is in its Problems; of those in no function, under Configuration.)
                     p.hhnone.muted | Nothing reads anything that's gone.
                 details.fbfold.hhempty data-key="e-orph"
                   summary | Nothing uses

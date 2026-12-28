@@ -137,10 +137,18 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const states = { 'group.g': S('group.g', 'on', { entity_id: ['light.a', 'light.gone'] }), 'scene.s': S('scene.s', 'x', { entity_id: ['light.a'] }), 'light.a': S('light.a', 'on') };
   const gone = findGoneReads({ states, sources: { 'sensor.m': { entities: ['sensor.x', 'light.a'] } }, dashboards: [{ id: 'd', path: 'dash-d', title: 'D', cfg: {} }], dashIds: () => ['light.a', 'sensor.old'] }, (x) => !!states[x]);
   check('what reads something that\'s gone: a helper\'s source, a group\'s member, a dashboard\'s card; a scene with all its members there isn\'t', gone.map((x) => x.kind + ':' + x.gone.join()).join('|') === 'helper:sensor.x|group:light.gone|dashboard:sensor.old', gone);
-  // (0.39.0b11) the same thing missed by several, as one to put right
+  // (0.39.0b11) an entity that's gone is one row, however many name it
   {
-    const by = lib.goneBy([{ kind: 'e_missing', ref: 'light.gone', by: ['automation.a', 'script.b'] }, { kind: 'e_missing', ref: 'sensor.once', by: ['automation.a'] }, { kind: 'e_disabled', ref: 'sensor.x', by: ['automation.a', 'automation.c'] }], gone.concat([{ kind: 'dashboard', who: 'dash:d', title: 'D', gone: ['sensor.x'] }]));
-    check('each entity that is gone and that two or more name, once, with all of them, the most first; one only turned off, or named by one thing, isn\'t', by.map((x) => x.id + ':' + x.by.map((y) => y.who).join('+')).join(' ') === 'light.gone:automation.a+script.b+group.g sensor.x:sensor.m+dash:d', by);
+    const miss = (ref, ...by) => ({ kind: 'e_missing', ref, by }), at = { 'automation.a': ['f1'], 'automation.c': ['f1'], 'automation.d': ['f2'] };
+    const once = lib.goneOnce({
+      missing: [miss('light.gone', 'automation.a', 'script.b'), miss('sensor.once', 'automation.a'), miss('sensor.same', 'automation.a', 'automation.c'), miss('sensor.fine', 'automation.a', 'automation.d'), miss('sensor.loose', 'script.b', 'script.e'), { kind: 'e_disabled', ref: 'sensor.off', by: ['automation.a', 'automation.d'] }],
+      gone: gone.concat([{ kind: 'dashboard', who: 'dash:d2', title: 'D2', path: 'd-2', gone: ['sensor.x', 'sensor.lone'] }]),
+      broken: [miss('light.gone', 'script.b'), miss('sensor.loose', 'script.b', 'script.e'), { kind: 's_missing', ref: 'light.gone', by: ['script.b'] }],
+    }, (who, p) => (p.ref === 'sensor.fine' && who === 'automation.d' ? [] : at[who] || ['']));
+    check('0.39.0b11 an entity that is gone and that is named in two places or more is one row with all that name it, the most first; one named in one place alone, in one function by two, only turned off, or said to be fine in all but one, isn\'t',
+      once.lost.map((x) => x.id + ':' + x.by.map((y) => y.who).join('+')).join(' ') === 'light.gone:automation.a+script.b+group.g sensor.x:sensor.m+dash:d2', once.lost);
+    check('0.39.0b11 ... and it is taken out of theirs: a group that misses only that has no row, a dashboard keeps what it alone misses, Configuration what those in no function alone name', once.gone.map((x) => x.who + ':' + x.gone.join()).join(' ') === 'dash:d:sensor.old dash:d2:sensor.lone' && once.broken.map((p) => p.kind + ':' + p.ref).join(' ') === 'e_missing:sensor.loose s_missing:light.gone', once);
+    check('0.39.0b11 ... the way to each is kept: a dashboard with its path', JSON.stringify(once.lost[1].by[1]) === JSON.stringify({ who: 'dash:d2', kind: 'dashboard', title: 'D2', path: 'd-2' }), once.lost[1]);
   }
   const bp = findUnusedBlueprints({ automation: { 'a.yaml': { metadata: { name: 'A' } }, 'b.yaml': { metadata: { name: 'B' } }, 'bad.yaml': { error: 'x' } }, script: { 's.yaml': { metadata: { name: 'S' } } } }, [{ id: 'automation.x', cfg: { use_blueprint: { path: 'a.yaml' } } }, null]);
   check('blueprints nothing uses (one that can\'t be read left out)', bp.map((x) => x.dom + ':' + x.path).join() === 'automation:b.yaml,script:s.yaml', bp);
@@ -203,6 +211,7 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
     && healthCounts(Object.assign({}, res, { tpl: { list: [1] }, truth: { list: [1, 2] } })).tpl === 3, n);
   check('0.37.0 counts: conflicts, what\'s gone, runs as listed; helpers with blueprints; configuration with broken references', n.conf === 2 && n.gone === 3 && n.runs === 0 && n.orph === 3 && n.cfg === 3, n);
   check('0.37.0 counts: templates not read yet are not counted (null, never 0)', n.tpl === null && healthCounts(Object.assign({}, res, { tpl: { list: [] } })).tpl === 0 && healthCounts(Object.assign({}, res, { tpl: { list: [1, 2] } })).tpl === 2, n);
+  check('0.39.0b11 counts: an entity that is gone and that several name counts once, beside what one alone misses', healthCounts({ gone: [1], lost: [1, 2] }).gone === 3, null);
   check('0.37.0 counts: the attribute findings join what can\'t work as written once the history is read', n.logic === 1 && healthCounts(Object.assign({}, res, { attr: { list: [1, 2] } })).logic === 3, n);
   check('0.37.0 addresses: every section has a word of its own, read back to its section; a word no section has is none (the first with something to say shows)',
     HEALTH_TABS.every((k) => /^[a-z]+$/.test(HEALTH_ADDR[k]) && healthTabOf(HEALTH_ADDR[k]) === k) && new Set(HEALTH_TABS.map((k) => HEALTH_ADDR[k])).size === 8

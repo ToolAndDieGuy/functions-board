@@ -778,6 +778,8 @@ export const STR = {
     chk_explore_t: 'Opens the sandbox and looks for a way to run each automation and script here. Keep what it finds as checks.',
     sbx_ex_keep: 'Keep as a check',
     sbx_ex_keep_all: { one: 'Keep it as a check', other: 'Keep all {n} as checks' },
+    // (some of them run only what the saved checks run already)
+    sbx_ex_keep_new: { one: 'Keep the new one as a check', other: 'Keep the {n} new ones as checks' },
     sbx_ex_kept: 'Kept',
     sbx_ex_kept_n: { one: 'Kept 1 check.', other: 'Kept {n} checks.' },
     sbx_ex_kept_see: 'See the results',
@@ -4941,9 +4943,9 @@ export const STR = {
     hh_tpl_row: '{name} · {place}',
     hh_tpl_explain: 'Explain',
     hh_gone_title: 'Reading what\'s gone',
-    hh_gone_note: 'Groups, scenes, helpers and dashboards that name entities Home Assistant doesn\'t have any more. (Automations and scripts that do are under Configuration, or in their function\'s Problems.)',
-    // (0.39.0b11: one that several name is one thing to put right)
-    hh_gone_many_h: { one: 'One thing to put right for several', other: '{n} things, each to put right for several' },
+    hh_gone_note: 'What still names an entity Home Assistant doesn\'t have any more. One that several places name is one row, with all of them. (What only automations and scripts of one function name is in its Problems; of those in no function, under Configuration.)',
+    // (0.39.0b11: one that several places name is one thing to put right)
+    hh_open_it: 'Open {name}',
     hh_gone_many: { one: '<b>{id}</b> is gone, and {n} still names it', other: '<b>{id}</b> is gone, and {n} still name it' },
     hh_gone_by_dash: 'the dashboard {name}',
     hh_gone_rep_a: 'Replace {id} everywhere',
@@ -5064,7 +5066,7 @@ export const STR = {
     chk_explore_from: 'Explore from here',
     chk_vary: 'Try variations',
     vary_title: 'Variations of \u201c{name}\u201d',
-    vary_lead: 'The same check with one thing changed each time: something it starts from, a value a step sets, how long a wait is, or a step left out. Where what the check expects depends on that, it says so: that is what the check is about. A rule is to hold whatever happens, so one broken is a fault. Tried in the sandbox: nothing is sent to your home, and this check stays as it is.',
+    vary_lead: 'The same check, tried in the sandbox with one thing changed each time. What it depends on is what it is about, and no fault. A rule is to hold whatever happens, so one that breaks is.',
     vary_run: 'Trying the check as it is…',
     vary_run_n: 'Trying variations… {i} of {n}',
     vary_err: 'The variations couldn\u2019t be tried: {e}',
@@ -5163,6 +5165,7 @@ export const STR = {
     ver_chk_h: 'On your saved checks',
     ver_chk_none: 'This function has no saved checks, so there is nothing to try a version on.',
     ver_chk_lead: { one: 'Today\u2019s saved check, tried on \u201c{name}\u201d and on {other}: what it says has broken or mended between the two. Nothing is changed.', other: 'Today\u2019s {n} saved checks, tried on \u201c{name}\u201d and on {other}: what they say has broken or mended between the two. Nothing is changed.' },
+    ver_chk_of: 'Each side has its own automations and scripts, on or off as they were. The checks, the rules, the helpers and everything outside this function are today\u2019s, the same on both.',
     ver_chk_go: { one: 'Try the saved check on both', other: 'Try the {n} saved checks on both' },
     ver_chk_run: 'Trying them on both… {i} of {n}',
     ver_chk_err: 'They couldn\u2019t be tried: {e}',

@@ -695,14 +695,15 @@ export const versionsPart = {
       const ov = c.otherId ? c.vs.find((x) => x.id === c.otherId) : null, other = ov ? this._verName(ov) : T('ver_chk_now_l'), name = c.v.name;
       const sec = (phase, body) => `<section class="fbsec vcchk cmp" data-key="vcchk" data-phase="${phase}"><h4>${T('ver_chk_h')}</h4>${body}</section>`;
       if (!n) return sec('none', `<p class="muted">${T('ver_chk_none')}</p>`);
-      if (!k) return sec('ask', `<p class="muted">${esc(P('ver_chk_lead', n, { name, other }))}</p><p>${btn({ act: 'ver-cmp-checks', icon: 'mdi:play-box-multiple-outline', text: P('ver_chk_go', n) })}</p>`);
+      if (!k) return sec('ask', `<p class="muted">${esc(P('ver_chk_lead', n, { name, other }))}</p><p class="muted">${T('ver_chk_of')}</p><p>${btn({ act: 'ver-cmp-checks', icon: 'mdi:play-box-multiple-outline', text: P('ver_chk_go', n) })}</p>`);
       if (k.phase === 'run') return sec('run', `<p role="status">${esc(T('ver_chk_run', { i: k.i, n: k.n }))}</p><progress max="${k.n}" value="${k.i}" aria-label="${esc(T('ver_chk_h'))}"></progress>`);
       if (k.phase === 'err') return sec('err', `<p role="status">${esc(T('ver_chk_err', { e: k.err }))}</p>`);
       const rows = k.ones.flatMap((x) => x.rows), worst = cmpWorst(k.ones.map((x) => x.outcome).filter(Boolean));
       const SAYS = { broken: T('ver_chk_s_broken', { name: esc(name), other: esc(other) }), fixed: T('ver_chk_s_fixed', { name: esc(name), other: esc(other) }), already: T('ver_chk_s_already'), cant: T('ver_chk_s_cant'), same: T('ver_chk_s_same'), idle: T('ver_chk_s_idle') };
-      const told = k.ones.filter((x) => x.outcome && x.outcome !== 'same' && x.outcome !== 'idle'), calm = k.ones.length - told.length;
-      const cards = told.map((x) => `<div class="vcone" data-check="${esc(x.id)}"><p class="cmpfck"><b>${esc(x.name)}</b></p><div class="cmprows">${x.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'idle').map((r) => this._cmpRowHtml(x, r)).join('')}</div></div>`).join('');
-      return sec('done', `<p class="vcsay" role="status" data-out="${esc(worst || '')}">${worst ? this._cmpOutTag(worst) + ' ' + SAYS[worst] : esc(T('ver_chk_s_same'))}</p>${rows.length > 1 ? `<p class="cmpcounts">${this._cmpCounts(rows)}</p>` : ''}${cards}${calm && told.length ? `<p class="muted">${esc(P('cmp_far_calm_more', calm))}</p>` : ''}`);
+      // (0.39.0b11) differs: comes out the same in both, and something is done differently all the same: said, as Compare does
+      const told = k.ones.filter((x) => x.outcome && x.outcome !== 'same' && x.outcome !== 'idle'), differs = k.ones.filter((x) => !told.includes(x) && x.first), calm = k.ones.length - told.length - differs.length;
+      const cards = told.map((x) => `<div class="vcone" data-check="${esc(x.id)}"><p class="cmpfck"><b>${esc(x.name)}</b></p><div class="cmprows">${x.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'idle').map((r) => this._cmpRowHtml(x, r)).join('')}</div></div>`).concat(differs.map((x) => `<div class="vcone" data-check="${esc(x.id)}"><p class="cmpfck"><b>${esc(x.name)}</b></p><p class="cmpdif">${this._cmpOutTag(x.outcome)}<span>${this._cmpDiffSays(x)}</span></p></div>`)).join('');
+      return sec('done', `<p class="vcsay" role="status" data-out="${esc(worst || '')}">${worst ? this._cmpOutTag(worst) + ' ' + SAYS[worst] : esc(T('ver_chk_s_same'))}${(worst === 'same' || worst === 'idle') && !differs.length ? ' ' + T('cmp_s_nodiff') : ''}</p>${rows.length > 1 ? `<p class="cmpcounts">${this._cmpCounts(rows)}</p>` : ''}${cards}${calm && cards ? `<p class="muted">${esc(P('cmp_far_calm_more', calm))}</p>` : ''}`);
     },
     // why something only leaves the function, as the plan says it ({ code, fns | names })
     _verWhy(why) {

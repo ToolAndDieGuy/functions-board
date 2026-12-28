@@ -198,7 +198,7 @@ export const PARTS = {
   },
   compare: {
     owns: ['_cmp', '_cmpPre'],
-    offers: ['_cmpChanged', '_cmpClose', '_cmpCounts', '_cmpDraw', '_cmpEnd', '_cmpFor', '_cmpLeft', '_cmpOn',
+    offers: ['_cmpChanged', '_cmpClose', '_cmpCounts', '_cmpDiffSays', '_cmpDraw', '_cmpEnd', '_cmpFor', '_cmpLeft', '_cmpOn',
       '_cmpOutTag', '_cmpPreAsk', '_cmpPreHtml', '_cmpRowHtml', '_cmpRulesSaved', '_cmpStrip', '_cmpWhen'],
   },
   vary: {
@@ -230,7 +230,7 @@ export const PARTS = {
       '_subjName', '_subjVal'],
   },
   health: {
-    owns: ['_hh', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'],
+    owns: ['_hh', '_hhForEdit', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'],
     offers: ['_hhDraw', '_hhFailed', '_hhPrime', '_hhReaders', '_hhStale', '_hhSumDue', '_hhSummary', '_hhTruePrime',
       '_hhTrueProbHtml', '_hhTrueTheirs', '_hhWhere'],
   },
@@ -528,6 +528,7 @@ export const USES = {
     removal: ['_fnsOfKey', '_lookedMissed', '_usesRead'],
     saved: ['_checksOf'],
     snaps: ['_snapWhen'],
+    tune: ['_tuneDraw'],
   },
   home: {
     core: ['_closeMenu', '_loadRegistries', '_menu', '_nameOf', '_open', '_pageRefresh', '_put', '_toast', '_undoLast'],
@@ -886,7 +887,7 @@ export const USES = {
   },
   versions: {
     arrows: ['_yamlWarn'],
-    compare: ['_cmpCounts', '_cmpOutTag', '_cmpRowHtml'],
+    compare: ['_cmpCounts', '_cmpDiffSays', '_cmpOutTag', '_cmpRowHtml'],
     core: ['_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_identOf', '_keep',
       '_layout', '_liveOf', '_loadRegistries', '_menu', '_nameOf', '_open', '_put', '_rec', '_regNow', '_says',
       '_snapFresh', '_snapFreshNote', '_svcWords', '_toast', '_ws'],

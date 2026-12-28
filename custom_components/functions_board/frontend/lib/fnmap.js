@@ -124,8 +124,9 @@ function follow(starts, W, of) {
   starts.filter((s) => s.piece).forEach((s) => push(s.piece, 0, [s.piece], s.piece));
   starts.forEach((s) => { const e = s.ent || s.piece; changed(e, [e], 0, e, false); });
   while (queue.length) {
+    // (they come nearest first: the first way to a function is its nearest)
     const q = queue.shift(), does = [...(W.does.get(q.id) || new Map()).keys()];
-    of(q.id).forEach((l) => { const had = at.get(l); if (!had || had.steps > q.n || (had.steps === q.n && had.path.length > q.path.length)) at.set(l, { label: l, steps: q.n, path: q.path, from: q.from }); });
+    of(q.id).forEach((l) => { const had = at.get(l); if (!had || (had.steps === q.n && had.path.length > q.path.length)) at.set(l, { label: l, steps: q.n, path: q.path, from: q.from }); });
     if (q.n < STEPS) does.forEach((e) => changed(e, q.path.concat(e), q.n, q.from, true));
     else if (does.some((e) => W.after(e).some((y) => (readers.get(y.ent) || []).concat(isLogic(y.ent) ? [y.ent] : []).some((id) => !seen.has(id))))) cut = true;
   }

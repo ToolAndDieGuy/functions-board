@@ -158,6 +158,11 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     const whole = await go(c4), short = await L.shrinkCheck(c4, 1, go, 30, whole), again = await go(short.check), W = told(whole), G = told(again);
     check('a pump that restarts while a sensor drops out fails on its two starts, though the rule before it can\'t be told', !W.ok && !W.unsure && W.on === 1 && W.flow === FLOW && W.starts === 2 && W.stopped === 1, W);
     check('... why the other can\'t be told is said, from when to when', L.cantSay(whole.res[0].unsure, { name: () => 'the flow', tz: TZ }) === 'what the flow was isn\'t known from 07:00:06 to 07:02:11, and a rule could have been broken then.', L.cantSay(whole.res[0].unsure, { name: () => 'the flow', tz: TZ }));
+    // (the wait is needed for this one to break, so what is left goes on long enough for the other rule: without the step where the sensor
+    // drops out, that one would be known to break)
+    const c5 = L.cleanCheck({ id: 'c5', name: 'Pump', at: T0, items: [RP], start: st, steps: [set(FLOW, 'unavailable'), set(DRY, 'on'), wait(60000)], answers: [], expect: [{ k: 'within', id: FLOW, is: 'on', other: SW, otherIs: 'on', secs: 10 }, { k: 'atmost', id: SW, is: 'on', secs: 30 }] });
+    const w5 = await go(c5), s5 = await L.shrinkCheck(c5, 1, go, 30, w5), free = await L.shrinkCheck(c5, 1, go, 30);
+    check('shrink: a step that makes something unknown stays, though the rule breaks without it: the shortened one is no surer than the whole', s5.check.steps.length === 3 && !!(w5.res[0].unsure || []).length && free.check.steps.length === 2, { s5: s5.check.steps, free: free.check.steps });
     check('... shortened, both are as they were: two starts, and what the flow did not known', short.cut >= 4 && !G.ok && !G.unsure && G.on === 1 && G.flow === FLOW && G.starts === 2, { cut: short.cut, steps: short.check.steps, G });
   }
   const lone = await L.runCheck(L.cleanCheck({ id: 'c2', name: 'c', at: T0, items: ['automation.pump'], start: { [WATER]: S('off') }, steps: [set(WATER, 'on'), wait(60000)], answers: [], expect: [most] }), opts(Object.assign(autoOn(pump), dry), pump));

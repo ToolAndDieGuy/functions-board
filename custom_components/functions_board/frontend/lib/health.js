@@ -294,14 +294,21 @@ export function findGoneReads(o, exists) {
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.who < b.who ? -1 : 1));
 }
 
-// (0.39.0b11) one thing to put right for all that miss it: each entity that is gone and that two or more still name, with those, the
-// most first. (One named by a single thing is that thing's own row.) problems: findProblems' of the home's automations and scripts;
-// reads: findGoneReads' → [{ id, by: [{ who, kind: logic | helper | group | scene | dashboard, title }] }]
-export function goneBy(problems, reads) {
-  const by = new Map(), add = (id, x) => { const l = by.get(id) || []; if (!l.some((y) => y.who === x.who)) l.push(x); by.set(id, l); };
-  (problems || []).filter((p) => p.kind === 'e_missing').forEach((p) => p.by.forEach((who) => add(p.ref, { who, kind: 'logic', title: '' })));
-  (reads || []).forEach((r) => r.gone.forEach((id) => add(id, { who: r.who, kind: r.kind, title: r.title || '' })));
-  return [...by].map(([id, l]) => ({ id, by: l })).filter((x) => x.by.length > 1).sort((a, b) => b.by.length - a.by.length || (a.id < b.id ? -1 : 1));
+// (0.39.0b11) An entity that is gone is one row, however many name it: it is one thing to put right for all of them. One named in two
+// places or more is a row of its own, with all that name it, the most first (lost), and is taken out of theirs (gone, broken). A place
+// is a function, the automations and scripts in none, and each helper, group, scene and dashboard by itself; what one place alone
+// names is told there: in that function's Problems, under Configuration (broken), or beside the group or dashboard (gone).
+// missing: findProblems' of every automation and script; gone: findGoneReads'; broken: findProblems' of those in no function.
+// placesOf(who, p) → the places one of them is in; none: said there to be fine, and it isn't among those that name it
+// → { lost: [{ id, by: [{ who, kind: logic | helper | group | scene | dashboard, title, path }] }], gone, broken }
+export function goneOnce({ missing = [], gone = [], broken = [] }, placesOf) {
+  const by = new Map(), add = (id, x, places) => { const e = by.get(id) || { l: [], at: new Set() }; if (!e.l.some((y) => y.who === x.who)) e.l.push(x); places.forEach((p) => e.at.add(p)); by.set(id, e); };
+  missing.filter((p) => p.kind === 'e_missing').forEach((p) => p.by.forEach((who) => { const at = placesOf(who, p); if (at.length) add(p.ref, { who, kind: 'logic' }, at); }));
+  gone.forEach((r) => r.gone.forEach((id) => add(id, { who: r.who, kind: r.kind, title: r.title || '', path: r.path }, [r.who])));
+  const lost = [...by].filter(([, e]) => e.at.size > 1).map(([id, e]) => ({ id, by: e.l })).sort((a, b) => b.by.length - a.by.length || (a.id < b.id ? -1 : 1));
+  const told = new Set(lost.map((x) => x.id));
+  return { lost, broken: broken.filter((p) => p.kind !== 'e_missing' || !told.has(p.ref)),
+    gone: gone.map((r) => Object.assign({}, r, { gone: r.gone.filter((id) => !told.has(id)) })).filter((r) => r.gone.length) };
 }
 
 // ---- (0.34.0) blueprints nothing uses: each one's path, against the automations' and scripts' use_blueprint
@@ -428,7 +435,7 @@ export function healthCounts(res) {
     conf: len(r.conflicts),
     logic: len(r.logicIssues) + (r.attr ? len(r.attr.list) : 0),
     tpl: r.tpl ? len(r.tpl.list) + (r.truth ? len(r.truth.list) : 0) : null,
-    gone: len(r.gone),
+    gone: len(r.gone) + len(r.lost),
     orph: len(r.orphans) + len(r.blueprints),
     cfg: len(r.config) + len(r.broken),
     runs: len(r.runs) + len(r.early),
@@ -476,6 +483,7 @@ const FOUND = {
   attr: (x) => [x.id, [x.kind, x.at, x.ent, x.attr]],
   tpl: (x) => [x.id, ['trap', x.path], [x.template, x.traps.map((t) => t.id)]],
   gone: (x) => [x.kind === 'dashboard' ? named('dashboard', x.path || x.title) : x.who, ['gone', x.kind, x.kind === 'dashboard' ? x.path || x.title : ''], x.gone.slice().sort()],
+  lost: (x) => [x.id, ['lost'], x.by.map((y) => y.who).sort()],
   orphans: (id) => [id, ['unused']],
   blueprints: (b) => [named('blueprint', b.path), ['unused', b.dom, b.path]],
   config: (x) => [x.id, [x.kind], x.ids || ''],

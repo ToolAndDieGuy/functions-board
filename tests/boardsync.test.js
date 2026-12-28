@@ -256,8 +256,11 @@ const up = async (o) => { const x = pretend(o), r = await x.sync.load(); x.sync.
   check('results: ... each with its own where they differ', st.told.sets.length === 2 && st.told.rows.map((r) => r.with).join() === '0,1', st.told);
   await sync.checksRan('garage', [{ id: 'k1', how: 'failed', why: 'x'.repeat(3000) }, { id: 'gone', how: 'ok' }]);
   check('results: told with the marks this board has the checks by, one it no longer has left out', st.told.rows.length === 1 && st.told.rows[0].of === mark(chk('k1')) && st.told.rows[0].why.length === 2000 && st.told.rules === null, st.told);
+  st.results = { garage: { k1: res(mark(chk('k1'))) } };
+  await sync.takeRemoteChecks(d, 'garage');
+  const had = !!sync.resultOf('garage', 'k1');
   await sync.change(d, [{ op: 'check', label: 'garage', id: 'k1', to: chk('k1', 'Another') }]);
-  check('results: a check saved since is another check: what it came to before isn\'t its answer', sync.resultOf('garage', 'k1') === null);
+  check('results: a check saved since is another check: what it came to before isn\'t its answer', had && sync.resultOf('garage', 'k1') === null, had);
   st.results = { garage: { k1: res(mark(chk('k1', 'Another'))) } };
   await sync.takeRemoteChecks(d, 'garage');
   const was = !!sync.resultOf('garage', 'k1');

@@ -221,6 +221,9 @@ export function analyze(cfg, isScript, known) {
 // among the dismissed.
 export const PROB_FORGET_MS = 24 * 3600 * 1000;
 export const probKey = (p) => p.kind + '|' + p.ref;
+// what of them the replacer can put right: something named that is gone, or that can't be used as it is
+const REPLACEABLE = new Set(['e_missing', 'e_notloaded', 'e_disabled', 'e_unavail', 'm_broken', 'd_missing', 'd_disabled']);
+export const canReplace = (p) => REPLACEABLE.has(p.kind);
 export function splitDismissed(problems, dismissed, now, covers) {
   const list = Array.isArray(dismissed) ? dismissed : [], have = new Set(problems.map(probKey)), out = [];
   let changed = false;

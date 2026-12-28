@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_ADDR, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, healthMissed, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, goneBy, probKey, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, evid, fold, inputsOnly, looked, result, row, section, sign, tplFields, tplPlace, tplTraps, ended } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, healthOrder, healthTabOf, foundDismissed, foundKey, lastFailed, setFound, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, conflictKey, unhtml, healthCounts, healthMissed, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, goneOnce, probKey, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, evid, canReplace, fold, inputsOnly, looked, result, row, section, sign, tplFields, tplPlace, tplTraps, ended } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -99,8 +99,9 @@ export const healthPart = {
       this._hhMeant(res);
       return res;
     },
-    // a look asked for by Home, once it is due
-    _hhPrime() {
+    // a look asked for by Home, once it is due (0.39.0b11: or by Edit, for who else goes by a setting: drawn again with it then)
+    _hhPrime(edit) {
+      if (edit) this._hhForEdit = true;
       if (this._hhSumBusy || this._hhSumDue()) return;
       this._hhSumBusy = true;
       const look = async () => {
@@ -112,6 +113,7 @@ export const healthPart = {
           if (was && was.tpl && was.attr && was.gen === gen && gen === (this._cfgGen || 0)) Object.assign(r.res, { tpl: was.tpl, attr: was.attr });
         } finally { this._hhSumBusy = false; }
         this._pageRefresh();
+        if (this._hhForEdit) { this._hhForEdit = false; this._tuneDraw(); }
       };
       this._ha.soft(look(), 'Home\'s look at the whole home', null);
     },
@@ -121,9 +123,13 @@ export const healthPart = {
       const a = this._store.answer('home');
       return a ? Math.max(0, a.read + (this._store.movedOn('home') ? LOOK_AGAIN_MS : LOOK_KEEP_MS) - Date.now()) : 0;
     },
-    // the automations and scripts that go by a setting, as the last look at the home has it ([] for one only one goes by, and before
-    // there was a look)
-    _hhReaders(eid) { const a = this._store.answer('home'); return (a && a.value && a.value.readers && a.value.readers[eid]) || []; },
+    // the automations and scripts that go by a setting, as the last look at the home has it ([] for one only one goes by). With none
+    // yet, or one from before a change, a look is asked for
+    _hhReaders(eid) {
+      const a = this._store.answer('home');
+      if (!a || this._store.movedOn('home')) this._hhPrime(true);
+      return (a && a.value && a.value.readers && a.value.readers[eid]) || [];
+    },
     // of these automations, those whose last run failed (none known before the first look)
     _hhFailed(ids) { const a = this._store.answer('home'), bad = new Set(a ? lastFailed(a.value) : []); return ids.filter((id) => bad.has(id)); },
     // ---- every function's saved checks as they stand (0.39.0b9: from what each came to when it was last run, on whichever board, kept
@@ -161,8 +167,8 @@ export const healthPart = {
       // broken references in automations and scripts that aren't in any function (those in one are its Problems)
       const loose = runs0.filter((x) => !this._hhFns(x.id).length && x.cfg && (states[x.id] || {}).state !== 'unavailable');
       const broken = findProblems(loose.map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null)).filter((p) => p.sev === 'error');
-      // (0.39.0b11) ... and what of those in functions names an entity that is gone: told beside whatever else does (goneBy)
-      const lost = findProblems(runs0.filter((x) => x.cfg && (states[x.id] || {}).state !== 'unavailable').map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null)).filter((p) => p.kind === 'e_missing').map((p) => ({ kind: p.kind, ref: p.ref, by: p.by }));
+      // (0.39.0b11) ... and what any of them names that is gone: one row with whatever else does (goneOnce)
+      const missing = findProblems(runs0.filter((x) => x.cfg && (states[x.id] || {}).state !== 'unavailable').map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null));
       const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'traces that can\'t be read are said, not taken as no errors', fallback: null });
       if (!live()) return;
       const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
@@ -188,7 +194,7 @@ export const healthPart = {
       }
       if (!this._sync.aside && this._storeMode === 'shared') await this._ha.quiet(this._sync.asideRead(), 'without it, what is meant is listed with the rest', null);
       if (!live()) return;
-      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), earlyMissed: !!early && !!early.missed, logicIssues, gone, lost, readers, blueprints, bpMissed, gen: this._cfgGen || 0, tpl: null, attr: null, truth: null, looked: read.looked };
+      r.res = { conflicts, orphans, config, broken, runs, early: this._earlyList(), runsMissed: !Array.isArray(traces), earlyMissed: !!early && !!early.missed, logicIssues, gone, missing: { missing, gone, broken }, readers, blueprints, bpMissed, gen: this._cfgGen || 0, tpl: null, attr: null, truth: null, looked: read.looked };
       // (what the slow reads found holds until they are read again, as long as no config was saved since)
       if (r.was && r.was.gen === r.res.gen) Object.assign(r.res, { tpl: r.was.tpl, attr: r.was.attr, truth: r.was.truth });
       this._hhMeant(r.res);
@@ -381,6 +387,10 @@ export const healthPart = {
     // ---- conflicts
     // those said to be meant, apart (0.39.0), and (0.39.0b8) every other row that was dismissed: they count nowhere
     _hhMeant(res) {
+      // (0.39.0b11) an entity that's gone is one row (lib/health.js: goneOnce); a function where it was dismissed isn't among those that
+      // name it
+      const at = (who, p) => { const fns = this._hhFns(who); return fns.length ? fns.filter((l) => !((this._data.layouts[l] || {}).dismissed || []).some((d) => d && d.k === probKey(p))) : ['']; };
+      if (res.missing) Object.assign(res, goneOnce(res.missing, at));
       setFound(res, this._sync.aside);
       const all = res.conflicts.concat(res.meant || []), by = (x, y) => (x.entity < y.entity ? -1 : x.entity > y.entity ? 1 : 0);
       res.meant = all.filter((c) => this._cflMeant(c)).sort(by);
@@ -684,17 +694,18 @@ export const healthPart = {
             : btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: x.who } });
         return row({ key: 'gone-' + i + '-' + x.who, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-off"></ha-icon>', title, sub: esc(ids) + (x.kind === 'dashboard' ? '' : ' · ' + esc(this._hhWhere(x.who))), actions: [act, ...this._hhDisBtn('gone', x, title, was)] });
       };
-      // (0.39.0b11) one that several miss: first, as one thing to put right, with all that name it. (What was dismissed is no part of
-      // it: a row here is out of `list`, a function's problem is in that function's own dismissals)
-      const off = (p, who) => { const fns = this._hhFns(who); return fns.length > 0 && fns.every((l) => ((this._data.layouts[l] || {}).dismissed || []).some((d) => d && d.k === probKey(p))); };
-      const many = goneBy((this._hh.res.lost || []).map((p) => Object.assign({}, p, { by: p.by.filter((who) => !off(p, who)) })), list).map((x) => {
-        const names = x.by.map((y) => (y.kind === 'dashboard' ? T('hh_gone_by_dash', { name: y.title }) : `${this._nameOf(y.who)}${this._hhFns(y.who).length ? ` (${this._hhFns(y.who).map((l) => this._fnName(l)).join(', ')})` : ''}`));
-        return row({ key: 'goneby-' + x.id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: P('hh_gone_many', x.by.length, { id: esc(x.id) }), sub: esc(names.slice(0, 6).join(' \u00b7 ')) + (names.length > 6 ? T('and_more', { n: names.length - 6 }) : ''),
-          actions: [btn({ kind: 'secondary', act: 'prob-replace', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn'), data: { ref: x.id, scope: 'home' }, label: T('hh_gone_rep_a', { id: x.id }) })] });
-      });
+      // (0.39.0b11) one that is named in several places: first, as one thing to put right, with all that name it; the way to each is in
+      // its menu
+      const names = (y) => (y.kind === 'dashboard' ? T('hh_gone_by_dash', { name: y.title }) : `${this._nameOf(y.who)}${this._hhFns(y.who).length ? ` (${this._hhFns(y.who).map((l) => this._fnName(l)).join(', ')})` : ''}`);
+      const toOf = (y) => (y.kind === 'dashboard' ? { act: 'hh-dash', icon: 'mdi:view-dashboard-outline', text: T('hh_open_it', { name: y.title }), data: { path: y.path } }
+        : y.kind === 'logic' || y.kind === 'scene' ? { act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(y.who) }), data: { key: y.who } } : { act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_open_it', { name: this._nameOf(y.who) }), data: { key: y.who } });
+      const one = (x, i, was) => { const l = x.by.map(names), title = P('hh_gone_many', l.length, { id: esc(x.id) });
+        return row({ key: 'lost-' + x.id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title, sub: esc(l.slice(0, 6).join(' \u00b7 ')) + (l.length > 6 ? T('and_more', { n: l.length - 6 }) : ''),
+          actions: [btn({ kind: 'text', act: 'prob-replace', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn'), data: { ref: x.id, scope: 'home' }, label: T('hh_gone_rep_a', { id: x.id }) }), ...this._hhDisBtn('lost', x, title, was)], more: this._hhMoreBtn('lost-' + x.id, x.by.map(toOf), x.id) }); };
+      const lost = this._hh.res.lost || [];
       const missed = this._lookedMissed(Object.assign({}, this._hh.res.looked, { read: this._hh.res.looked.logic, nrMissed: false }));
-      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + (many.length ? `<div class="hhmany"><h5>${esc(P('hh_gone_many_h', many.length))}</h5>${many.join('')}</div>` : '') + this._hhRows(list.map((x, i) => line(x, i)), T('hh_gone_none'), missed ? T('hh_part', { what: missed }) : '') + this._hhDisFold(['gone', line]);
-      return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), list.length, 'gone'), body });
+      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + this._hhRows(lost.map((x, i) => one(x, i)).concat(list.map((x, i) => line(x, i))), T('hh_gone_none'), missed ? T('hh_part', { what: missed }) : '') + this._hhDisFold(['lost', one], ['gone', line]);
+      return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), lost.length + list.length, 'gone'), body });
     },
     // ---- helpers nothing uses
     _hhOrphanSec() {
@@ -728,12 +739,16 @@ export const healthPart = {
         const acts = x.kind === 'same_name' ? [] : [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } })];
         return row({ key: 'cfg-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'not_loaded' ? 'mdi:alert-circle' : 'mdi:file-cog-outline'}"></ha-icon>`, title: text, sub, actions: acts.concat(this._hhDisBtn('config', x, text, was)) });
       };
-      const brk = (p, i, was) => row({
-        key: 'brk-' + p.kind + '-' + p.ref, cls: 'hhrow', lead: '<ha-icon icon="mdi:alert-circle"></ha-icon>', title: this._probText(p),
-        sub: esc(T('hh_in_logic', { names: p.by.map((b) => this._nameOf(b)).join(', ') })),
-        actions: p.by.slice(0, 1).map((k) => btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })).concat(this._hhDisBtn('broken', p, this._probText(p), was)),
-        more: this._hhMoreBtn('brk-' + p.kind + '-' + p.ref, p.by.slice(1).map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })), unhtml(this._probText(p))),
-      });
+      // (0.39.0b11) as in a function's Problems: Replace… first where that puts it right, the way to each that names it in the menu
+      const brk = (p, i, was) => { const what = this._probText(p), edits = p.by.map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } }));
+        const all = (canReplace(p) ? [{ act: 'prob-replace', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn'), data: { ref: p.ref, scope: 'home' }, label: T('hh_gone_rep_a', { id: p.ref }) }] : []).concat(edits);
+        return row({
+          key: 'brk-' + p.kind + '-' + p.ref, cls: 'hhrow', lead: '<ha-icon icon="mdi:alert-circle"></ha-icon>', title: what,
+          sub: esc(T('hh_in_logic', { names: p.by.map((b) => this._nameOf(b)).join(', ') })),
+          actions: all.slice(0, 1).map((x) => btn(Object.assign({ kind: 'text' }, x))).concat(this._hhDisBtn('broken', p, what, was)),
+          more: this._hhMoreBtn('brk-' + p.kind + '-' + p.ref, all.slice(1), unhtml(what)),
+        });
+      };
       const n = config.length + broken.length, rows = config.map((x, i) => line(x, i)).concat(broken.map((p, i) => brk(p, i)));
       return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n, 'cfg'), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + this._hhRows(rows, T('hh_cfg_none'), this._hhMissLogic()) + this._hhDisFold(['config', line], ['broken', brk]) });
     },
