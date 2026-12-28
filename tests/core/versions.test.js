@@ -35,14 +35,14 @@ test('Save as a new version, Save over and Make active: a version is written ove
   check('a place left over from a box that is gone isn\'t a change', names(l) === 'Throwaway*, Good', l);
 
   const said = await board.review('Good');
-  check('making Good active says how to go back, by the version that is what\'s there', /To go back afterwards, press Undo, or make "Throwaway" active: it is what's there now\./.test(said) && !/snapshot/i.test(said), said);
+  check('making Good active says how to go back, by the version that is what\'s there', /To go back afterwards, press Undo in the message that says it is done, or make "Throwaway" active: it is what's there now\./.test(said) && !/snapshot/i.test(said), said);
   await board.go();
   l = await board.versions();
   check('Good is active and in Home Assistant; the throwaway is as it was saved', names(l) === 'Good*, Throwaway' && (await home.stored(LEFT)).alias === 'Garage: left open' && (await kept('Throwaway')).items[LEFT].cfg.alias === 'Garage: left open (broken)', l);
 
   await alias(home, LEFT, 'Garage: left open (unsaved)');
   const saves = await board.review('Throwaway');
-  check('with something changed since it says that is saved first, and how to go back to it', /To go back afterwards, press Undo, or make "Auto-save 1" active: what's there now is saved as that first\./.test(saves), saves);
+  check('with something changed since it says that is saved first, and how to go back to it', /To go back afterwards, press Undo in the message that says it is done, or make "Auto-save 1" active: what's there now is saved as that first\./.test(saves), saves);
   await board.go();
   l = await board.versions();
   check('... and they are', names(l).startsWith('Throwaway*') && (await kept('Auto-save 1, before "Throwaway"')).items[LEFT].cfg.alias === 'Garage: left open (unsaved)', l);
@@ -152,6 +152,23 @@ test('A version\'s tab and its sandbox have the automations on and off as it was
   check('its tab shows the automation off, though it is on now', /^Off/.test(await board.stateOf(START)) && home.isOn(START), await board.stateOf(START));
   const notes = await board.sandbox();
   check('its sandbox starts with it off, and says so', /This version has 1 automation off/.test(notes) && /^Off/.test(await board.stateOf(START)), [notes, await board.stateOf(START)]);
+});
+
+// (0.39.0b10: "The saved checks come back too." was all it said, and those saved since the version went)
+test('Make active says which saved checks come back, which change and which go, by name, and what becomes of the rules', async ({ start }) => {
+  const { home, board } = await start(garage()), DOOR = 'cover.garage_door';
+  const ck = (id, name, state = 'closed') => ({ id, name, at: 0, items: [], steps: [{ op: 'next' }], answers: [], start: { [DOOR]: { state: 'closed', attributes: {} } }, expect: [{ k: 'state', id: DOOR, state }] }), ids = async () => (await home.checks('Garage')).map((c) => c.id).sort().join();
+  await home.saveCheck('Garage', ck('c1', 'Closes')); await home.saveCheck('Garage', ck('c2', 'Opens'));
+  await board.open('Garage'); await board.saveAs('Winter');
+  await home.dropCheck('Garage', 'c2'); await home.saveCheck('Garage', ck('c1', 'Closes', 'open')); await home.saveCheck('Garage', ck('c3', 'Added since'));
+  await home.saveCheck('Garage', { ...ck('fn-rules', 'Rules'), start: {}, expect: [{ k: 'atmost', id: DOOR, is: 'open', secs: 300 }] });
+  await alias(home, LEFT, 'Garage: left open, changed');
+  const says = await board.review('Winter');
+  check('each by name, and the rules', [/1 saved check comes back: Opens/, /1 saved check is put back as the version has it: Closes/, /1 saved check goes, as the version doesn't have it: Added since/, /The function's rules go: the version has none\./].every((re) => re.test(says)), says);
+  await board.go();
+  check('... and that is what is done', (await ids()) === 'c1,c2', await ids());
+  await board.press('Undo'); await board.go();
+  check('its Undo gives back what was there', (await ids()) === 'c1,c3,fn-rules', await ids());
 });
 
 test('A version\'s tab says whether it is what is there now, and follows a change', async ({ start }) => {

@@ -158,7 +158,7 @@ test('0.38.0 Make active: the integration\'s plan in the board\'s words', async 
   const text = (await fbq(page, '.modal .vrdlg').innerText()).replace(/\s+/g, ' ');
   check('0.38.0 the review lists what the plan says: a config written back, a setting\'s value, a name or labels put back, a piece out of parking, the saved checks',
     /1 gets its saved config or settings back: Garage: left open/.test(text) && /1 setting gets the value the version has: Minutes/.test(text) && /1 gets its name, icon, area or labels back:/.test(text)
-    && /1 comes out of parking, back into the function: Parked script/.test(text) && /The saved checks come back too\./.test(text), text.slice(0, 900));
+    && /1 comes out of parking, back into the function: Parked script/.test(text) && /The saved checks are put back as the version has them\./.test(text), text.slice(0, 900));
   check('0.38.0 ... and what it won\'t do, with why: YAML is never edited, a value something changes now is left, Node-RED flows aren\'t switched (and changed since), a blueprint changed since',
     /Set up in YAML and not as the version has it\. The board never edits YAML, so it stays as it is now: YAML script\./.test(text) && /Its value is left as it is, since an automation, script or flow changes it now[^:]*: Flag\./.test(text)
     && /Part of this function is in Node-RED \(Night flow\)\. A version doesn\'t keep or change flows/.test(text) && /Those flows have changed since this version was saved\./.test(text)

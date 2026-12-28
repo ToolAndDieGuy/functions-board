@@ -902,6 +902,11 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   await el(page, (b) => b._hhOpen());
   const row = await until(() => el(page, (b) => { const r = b._$.page.querySelector('.fbsec[data-key="conf"] .fbrow'); if (!r) return null; const m = r.querySelector('.fbrm').getBoundingClientRect(), a = r.querySelector('.fbra').getBoundingClientRect(), bx = r.getBoundingClientRect(); return { words: Math.round(m.width), h: Math.round(bx.height), under: a.top >= m.bottom - 1, inside: a.right <= bx.right + 1 && a.left >= bx.left - 1 }; }), 30000);
   check('0.37.0 Home health on a phone: a conflict\'s words keep their room, its buttons on a line of their own under them', !!row && row.words >= 200 && row.h < 600 && row.under && row.inside, row);
+  // (0.39.0b10) a row made of a name, what it has and two buttons, as Labels has: its words keep their room too, and the rest is behind a ⋮
+  await el(page, (b) => b._showPage({ page: 'labels', parts: [] }));
+  const lm = await until(() => el(page, (b) => { const l = [...b._$.page.querySelectorAll('.lmrow')]; return l.length ? l.map((r) => [Math.round(r.querySelector('.fbrm').getBoundingClientRect().width), !!r.querySelector('[data-act="lm-more"]')]) : null; }), 8000).catch(() => []);
+  check('0.39.0b10 Labels on a phone: a row\'s words keep their room beside its buttons', lm.length > 1 && lm.every(([w]) => w >= 200), lm);
+  check('0.39.0b10 ... and each has its ⋮', lm.length > 1 && lm.every(([, m]) => m), lm);
   await el(page, (b) => b._open(b._data.ui.current));
   await fbq(page, '.outline .olrow').first().waitFor({ timeout: 15000 });
   // the left column has the import again

@@ -345,6 +345,20 @@ test('0.39.0 Versions: today\'s saved checks tried on a version and on now, besi
   done();
 });
 
+// 0.39.0b10 a longer wait keeps a run going past its check's end. That was "What Dawn light was isn't known from 05:30 on", as if something
+// hadn't been recorded: it is only waiting, and what helps is a longer check
+test('0.39.0 Compare: a run still going when its check ends is said as that', async ({ browser, fake }) => {
+  const own = cfg('05:30:00', { actions: [{ delay: { minutes: 5 } }, { action: 'light.turn_on', target: { entity_id: LIGHT } }] });
+  const { page } = await ready(browser, fake, [checkOf('hour', 'The hour', false, [{ k: 'ran', id: K }])], undefined, own);
+  await fbq(page, '.drawer input[aria-label^="Wait"]').first().fill('50');
+  await open(page); await over(page);
+  const at = { v: await say(page, '.cmpv'), unk: await say(page, '.cmpunk li'), row: await say(page, '.cmpr-cant .rsub, .cmpr-cant .rsy, .cmpr-cant') };
+  check('0.39.0b10 the answer says that the check ended before the run did, not that something it depends on isn\'t known', /^Can’t tell A run wasn’t over when its check ended\.$/.test(at.v[0] || ''), at);
+  check('0.39.0b10 ... which run, since when, and what to do', at.unk.length === 1 && at.unk[0] === 'Dawn light began at 05:30 and was still running when "The hour" ended, so how that run ends isn’t known. Let the check run on for longer.', at.unk);
+  check('0.39.0b10 ... and so does the line of what should come of it', at.row.some((t) => /Not known: how the run of Dawn light ends\.$/.test(t)), at.row);
+  check('0.39.0b10 a run still going: no errors', page.logs.length === 0, page.logs);
+});
+
 test('0.39.0 Compare on a phone: everything fits, and Save is in sight', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [checkOf('trip', 'Short trip', true, [{ k: 'state', id: LIGHT, state: 'on' }, RULE])], { viewport: { width: 390, height: 780 } });
   await time(page, '05:00'); await open(page); await over(page);

@@ -372,10 +372,10 @@ export const comparePart = {
       const [word, tone] = OUT[r.outcome], x = r.x, rule = isRule(x);
       const at = (v) => (v && v.at != null ? esc(this._ruleBroke(x, v, one)) : T('cmp_holds'));
       const got = (v) => (v && v.got != null ? (x.k === 'state' ? T('cmp_ends', { state: esc(this._fmtState(x.id, v.got).toLowerCase()) }) : this._ranGot(v.got)) : '');
-      const unk = one.unknown.slice(0, 3).map((u) => this._boxName(u.id)).join(', ');
+      const un = one.unknown.slice(0, 3), unk = un.map((u) => this._boxName(u.id)).join(', '), going = un.length > 0 && un.every((u) => u.going);
       // (can't be told, though what one version did is known: that is said)
       const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v]))), one.sides) : '';
-      const sub = r.outcome === 'cant' ? half + esc(unk ? T('cmp_cant_of', { what: unk }) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited), one.sides) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited), one.sides);
+      const sub = r.outcome === 'cant' ? half + esc(unk ? (going ? T('cmp_cant_going', { what: unk }) : T('cmp_cant_of', { what: unk })) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited), one.sides) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited), one.sides);
       return result({ key: `${one.id}|${r.i}`, how: HOW[r.outcome], cls: `cmpr cmpr-${r.outcome}`, title: `${tag(word(), tone)} <span class="cmpx">${this._expText(x)}</span>`, say: sub });
     },
 
@@ -435,7 +435,7 @@ export const comparePart = {
       const tail = diff ? this._cmpLonger(one) || T('cmp_s_diff') : T('cmp_s_nodiff');
       const about = !wRow || worst === 'cant' ? '' : worst === 'same' ? line(tail) : worst === 'idle' ? line(`${T('cmp_s_idle')} ${tail}`) : `<p class="cmpvs cmpabout">${this._cmpAbout(wOne, wRow, wAt)}</p>${worst === 'already' ? line(T('cmp_s_already')) : ''}${inCheck(wOne)}`;
       const t = wAt && wAt.at != null && (worst === 'broken' || worst === 'already') ? `<span class="cmpt">${esc(this._cmpWhen(wAt.at, wOne))}</span>` : '', word = worst ? `<b class="cmpw">${OUT[worst][0]()}</b>` : '';
-      const head = worst ? say('v-' + worst, SIGNS[HOW[worst]], (t ? (wOne.end - wOne.at < 25 * 36e5 ? T('cmp_v_at', { what: word, t }) : `${word}: ${t}`) : word) + (worst === 'cant' ? ` ${T('cmp_s_cant')}` : ''), sure + why + about)
+      const head = worst ? say('v-' + worst, SIGNS[HOW[worst]], (t ? (wOne.end - wOne.at < 25 * 36e5 ? T('cmp_v_at', { what: word, t }) : `${word}: ${t}`) : word) + (worst === 'cant' ? ` ${wOne.unknown.length && wOne.unknown.every((u) => u.going) ? T('cmp_s_cant_going') : T('cmp_s_cant')}` : ''), sure + why + about)
         : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'), diff ? line(this._cmpLonger(one)) : '');
       if (empty) return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_hs_nothing')}</b> ${P('cmp_hs_quiet', c.days)}`, `<p class="cmpvs">${more || T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
       const at = (x) => (x.outcome ? CMP_ORDER.indexOf(x.outcome) : 9);
@@ -480,6 +480,8 @@ export const comparePart = {
       ones.forEach((x) => x.unknown.forEach((u) => { const k = u.past ? `${u.past.why}|${u.id}` : u.id; if (!by.has(k)) by.set(k, { u, x, n: 0 }); by.get(k).n++; }));
       if (!by.size) return '';
       const li = [...by.values()].slice(0, 8).map(({ u, x }) => { const nm = `<b title="${esc(u.id)}">${esc(this._boxName(u.id))}</b>`; return `<li data-key="${esc(u.id)}">${u.past ? this._sbxPastSays(u.past) : u.first ? (u.never ? T('cmp_u_never', { name: nm }) : T('cmp_u_until', { name: nm, t: esc(this._cmpWhen(u.until, x)) }))
+        // (0.39.0b10) a run that wasn't over: "What X was isn't known from 8:53 on" said that something was missing, where it was only waiting
+        : u.going ? (x.history ? T('cmp_u_going_h', { name: nm, a: esc(this._cmpWhen(u.from, x)) }) : T('cmp_u_going', { name: nm, a: esc(this._cmpWhen(u.from, x)), check: esc(x.name) }))
         : u.from != null ? (u.until != null ? T('cmp_u_part', { name: nm, a: esc(this._cmpWhen(u.from, x)), b: esc(this._cmpWhen(u.until, x)) }) : T('cmp_u_from', { name: nm, a: esc(this._cmpWhen(u.from, x)) })) + (x.history ? '' : ` (${esc(x.name)})`)
           : x.history ? T('cmp_u_never', { name: nm }) : T('cmp_u_check', { name: nm, check: esc(x.name) })}</li>`; }).join('');
       return `<section class="fbsec cmpunk" data-key="unk"><h4>${T('cmp_h_unknown')}</h4><ul>${li}${by.size > 8 ? `<li>${esc(T('and_more', { n: by.size - 8 }))}</li>` : ''}</ul></section>`;

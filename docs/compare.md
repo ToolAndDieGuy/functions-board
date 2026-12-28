@@ -89,6 +89,7 @@ that isn't reached.
 
 - The check doesn't have something your automations read. Record the check again to have it in it.
 - Home Assistant has no history of something, or only from a certain time on. Before that, it isn't known.
+- A run wasn't over when its check ended, so how it ends isn't known. Let the check run on for longer.
 - Your automations do something the sandbox can't follow (see [what the sandbox can't do](sandbox.md#what-it-is-and-what-it-isnt)).
 
 ## What it doesn't do

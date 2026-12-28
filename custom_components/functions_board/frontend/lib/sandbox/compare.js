@@ -100,7 +100,7 @@ export function cmpPut(c, saved, edited) {
   const unknown = new Map();
   [saved, edited].forEach((r) => {
     r.gaps.forEach((g) => (g.ids || []).forEach((id) => { if (!unknown.has(id)) unknown.set(id, {}); }));
-    r.res.forEach((x) => (x.unsure || []).forEach((u) => { if (!unknown.has(u.id)) unknown.set(u.id, { from: u.from, until: u.until }); }));
+    r.res.forEach((x) => (x.unsure || []).forEach((u) => { if (!unknown.has(u.id)) unknown.set(u.id, { from: u.from, until: u.until, going: !!u.going }); }));
   });
   // (a run where nothing came up says so in each row: that isn't something it couldn't tell)
   const us = (r) => (r.idle ? null : r.unsure);

@@ -2023,7 +2023,7 @@
   "replace": "_verRefresh() { this._verStandSoon(); }",
   "suite": "core-versions",
   "only": "Save as a new version, Save over and Make active: a version",
-  "expect": "a change made in Home Assistant shows in the open list: Changed since it was saved first"
+  "expect": "a change made in Home Assistant shows in the open list: Running now first"
  },
  {
   "name": "versions: deleting one offers to delete what a function still has",
@@ -3448,8 +3448,8 @@
  {
   "name": "problems: a row with no ⋯ for the rest (0.21.0)",
   "file": "custom_components/functions_board/frontend/lib/kit.js",
-  "find": "${actions.join('')}${more}</span>",
-  "replace": "${actions.join('')}</span>",
+  "find": "${more ? `<span class=\"rsx\">${more}</span>` : ''}</div>`;",
+  "replace": "</div>`;",
   "suite": "board-problems",
   "only": "0.21.0 Problems",
   "expect": "a named ⋯"
@@ -8655,7 +8655,7 @@
   "find": ".fbrm{flex:1 1 12em;min-width:0;",
   "replace": ".fbrm{flex:1;min-width:0;",
   "suite": "board-shell",
-  "expect": "0.37.0 ... a check's words keep their room on a phone",
+  "expect": "0.39.0b10 Labels on a phone: a row's words keep their room",
   "only": "0.37.0 On a phone"
  },
  {
@@ -9092,7 +9092,7 @@
   "name": "registry: a new use not logged (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/timeline.js",
   "find": "this._causeGo(",
-  "replace": "this._causeGo( this._causeBack && ",
+  "replace": "this._causeGo( this._causeAt && ",
   "suite": "static",
   "expect": "USES in lib/registry.js is what the code does"
  },
@@ -13595,7 +13595,7 @@
   "replace": "const base = active || from || wiring || null;",
   "suite": "core-versions",
   "only": "The version it was made from deleted: Save over go",
-  "expect": "Changed since it was saved, with Save over for Old"
+  "expect": "Running now is no version, with Save over for Old"
  },
  {
   "name": "versions: only the layout differing isn't said (0.38.0)",
@@ -19910,7 +19910,7 @@
   "find": "E.filter((e) => ls.has(e.link) || e.hub === s.id)",
   "replace": "E.filter((e) => ls.has(e.link))",
   "suite": "board-map",
-  "expect": "its arrows are lit, and the functions that feel it",
+  "expect": "its arrows are lit, and the functions that read it are listed under it",
   "only": "a setting several"
  },
  {
@@ -22565,7 +22565,7 @@
   "find": "if (this._storeMode !== 'shared' || (this._act && !this._act.days)) return null;",
   "replace": "if (this._storeMode !== 'shared') return null;",
   "suite": "board-home",
-  "expect": "0.39.0b7 ... where nothing keeps them",
+  "expect": "0.39.0b10 ... nor a place kept for bars",
   "only": "what it did in two weeks"
  },
  {
@@ -25129,5 +25129,59 @@
   "suite": "board-shell",
   "only": "0.37.0 On a phone",
   "expect": "0.39.0b10 ... and with something to undo its icon"
+ },
+ {
+  "name": "compare: a run still going is said as something not known (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": ", going: !!u.going });",
+  "replace": " });",
+  "suite": "board-compare",
+  "only": "a run still going when its check ends",
+  "expect": "0.39.0b10 ... which run, since when, and what to do"
+ },
+ {
+  "name": "compare: the answer doesn't say that the check ended before the run (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "wOne.unknown.length && wOne.unknown.every((u) => u.going) ? T('cmp_s_cant_going')",
+  "replace": "false ? T('cmp_s_cant_going')",
+  "suite": "board-compare",
+  "only": "a run still going when its check ends",
+  "expect": "0.39.0b10 the answer says that the check ended"
+ },
+ {
+  "name": "compare: a line says a run that isn't over is not known (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "going = un.length > 0 && un.every((u) => u.going);",
+  "replace": "going = false;",
+  "suite": "board-compare",
+  "only": "a run still going when its check ends",
+  "expect": "0.39.0b10 ... and so does the line of what should come"
+ },
+ {
+  "name": "versions: Make active doesn't say which saved checks go (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": " + li(gone, (n) => P('ver_p_chk_gone', n)) + rl",
+  "replace": " + rl",
+  "suite": "core-versions",
+  "only": "Make active says which saved checks",
+  "expect": "each by name, and the rules"
+ },
+ {
+  "name": "versions: Make active doesn't say that the rules go (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": " + li(gone, (n) => P('ver_p_chk_gone', n)) + rl",
+  "replace": " + li(gone, (n) => P('ver_p_chk_gone', n))",
+  "suite": "core-versions",
+  "only": "Make active says which saved checks",
+  "expect": "each by name, and the rules"
+ },
+ {
+  "name": "labels: a row with no ⋮ (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "${actions.join('')}${more}</span>",
+  "replace": "${actions.join('')}</span>",
+  "suite": "board-shell",
+  "only": "0.37.0 On a phone",
+  "expect": "0.39.0b10 ... and each has its ⋮"
  }
 ]

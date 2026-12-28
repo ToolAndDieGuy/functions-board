@@ -180,17 +180,18 @@ A dialog lists every change first (**What will change**):
 - what gets its name, icon, area or labels back;
 - what's the same already;
 - what's set up in YAML, which stays as it is;
-- the saved checks and the board's layout come back too (saved checks changed by someone while it runs are left
-  as they are, and the result says so);
+- the saved checks become the version's, by name: which come back, which change, which go (saved since the version), and what
+  becomes of the function's rules (saved checks changed by someone while it runs are left as they are, and the result says so);
+- the board's layout comes back too;
 - an automation or script switched off in Home Assistant's settings that the version has switched on is switched
   back on first and loaded (Home Assistant reloads automations, or scripts, to do it), then turned on or off as the
   version has it.
 
 Before anything is written:
 
-- **What's there now is saved.** If it's already a saved version, the dialog names it: to go back afterwards, press Undo or
-  make that one active. If it isn't, it is saved first by itself, as an automatic save, and the dialog says under which number. There
-  is nothing to tick, so nothing to forget. Which automations are on, and the saved checks, count here: one turned
+- **What's there now is saved.** If it's already a saved version, the dialog names it: to go back afterwards, press Undo in the
+  message that says it is done, or make that one active. If it isn't, it is saved first by itself, as an automatic save, and the
+  dialog says under which number. There is nothing to tick, so nothing to forget. Which automations are on, and the saved checks, count here: one turned
   off by hand since the last switch, or a check changed, means what's there is saved first.
 - **What the version doesn't have** (added since it was saved). For each automation, script, scene or helper you
   choose:

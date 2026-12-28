@@ -1,4 +1,4 @@
-import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, fold, helpBtn, P, platformOf, snapOn, T, tag, dateText } from '../lib/index.js';
+import { VER_DOMAINS, btn, canon, cleanLayout, cmpPut, cmpRun, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, FN_RULES_ID, fold, helpBtn, P, platformOf, snapOn, T, tag, dateText } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -712,6 +712,15 @@ export const versionsPart = {
       if (why.code === 'used_by') return T('shared_used_by', { names: some(why.names || why.users) });
       return T('stays_unread');
     },
+    // (0.39.0b10) the saved checks become the version's: which come back, which change and which go, by name, and the rules. "The saved
+    // checks come back too" was all it said, of a version from before there were any as well: then they all went
+    _verChecksSay(now, then) {
+      const own = (l) => new Map((l || []).filter((c) => c.id !== FN_RULES_ID).map((c) => [c.id, c])), a = own(now), b = own(then), rules = (l) => (l || []).find((c) => c.id === FN_RULES_ID);
+      const li = (l, text) => (l.length ? `<li>${text(l.length)} <span class="muted">${l.slice(0, 8).map((c) => esc(c.name)).join(', ')}${l.length > 8 ? ' …' : ''}</span></li>` : '');
+      const back = [...b.values()].filter((c) => !a.has(c.id)), as = [...b.values()].filter((c) => a.has(c.id) && canon(a.get(c.id)) !== canon(c)), gone = [...a.values()].filter((c) => !b.has(c.id));
+      const r0 = rules(now), r1 = rules(then), rl = canon((r0 && r0.expect) || []) === canon((r1 && r1.expect) || []) ? '' : `<li>${r1 && r1.expect.length ? T('ver_p_rules_as') : T('ver_p_rules_gone')}</li>`;
+      return li(back, (n) => P('ver_p_chk_back', n)) + li(as, (n) => P('ver_p_chk_as', n)) + li(gone, (n) => P('ver_p_chk_gone', n)) + rl || `<li>${T('ver_p_checks')}</li>`;
+    },
     _verRestoreDlg() {
       const p = this._verPending, { v, plan } = p, snap = v.snapshot || {}, m = this._$.modal;
       const raw = (k) => (plan.names && plan.names[k]) || (snap.items && snap.items[k] && snap.items[k].name) || this._boxName(k), nm = (k) => esc(raw(k));
@@ -745,7 +754,7 @@ export const versionsPart = {
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', cls: 'vrdlg', icon: 'mdi:restore', wide: true, title: `${T('ver_restore_h', { name: esc(this._verName(v)) })}` })}<p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>${p.moved ? `<div class="dwarn vmoved" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_replanned')}</span></div>` : ''}`
         + warn('vambig', [plan.ambiguous.length ? T('ver_p_ambiguous', { list: names(plan.ambiguous) }) : ''])
-        + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(rejoin, P('ver_p_rejoin', rejoin.length))}${line(plan.unpark, P('ver_p_unpark', plan.unpark.length))}${line(plan.on, P('ver_p_on', plan.on.length))}${line(plan.off, P('ver_p_off', plan.off.length))}${line(plan.values, P('ver_p_values', plan.values.length))}${line(plan.reg, P('ver_p_reg', plan.reg.length))}${line(sameCfg, P('ver_p_same', sameCfg.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${plan.checks ? `<li>${T('ver_p_checks')}</li>` : ''}${plan.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
+        + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(rejoin, P('ver_p_rejoin', rejoin.length))}${line(plan.unpark, P('ver_p_unpark', plan.unpark.length))}${line(plan.on, P('ver_p_on', plan.on.length))}${line(plan.off, P('ver_p_off', plan.off.length))}${line(plan.values, P('ver_p_values', plan.values.length))}${line(plan.reg, P('ver_p_reg', plan.reg.length))}${line(sameCfg, P('ver_p_same', sameCfg.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${plan.checks ? this._verChecksSay((plan.now || {}).checks, snap.checks) : ''}${plan.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
         + warn('vtaken', [
           plan.taken.length ? P('ver_p_taken', plan.taken.length, { list: plan.taken.map((k) => `${nm(k)} (${esc(k)})`).join(', ') }) : '',
           movedNamed.length ? P('ver_p_moved', movedNamed.length, { list: movedNamed.map((k) => `${nm(k)} (${esc(k)} → ${esc(plan.moved[k])})`).join(', ') }) : '',

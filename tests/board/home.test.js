@@ -484,6 +484,10 @@ test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars an
   await el(page, (b) => { b._act = Object.assign({}, b._act, { days: null }); b._pageRefresh(); });
   const old = await until(async () => { const v = (await figs()).Garage; return v && !v.figs ? v : null; }, 5000).catch(() => null);
   check('0.39.0b7 ... where nothing keeps them, a card has no figures and says its checks in words', !!old && /1 saved check/.test(old.foot), old);
+  // (one whose automation has run, by what Home Assistant says of it: no place is kept for bars that won't come)
+  await fake.setState('automation.garage_start_open_timer', 'on', Object.assign({}, fake.states.get('automation.garage_start_open_timer').attributes, { last_triggered: new Date(Date.now() - 36e5).toISOString() }));
+  const ran = await until(() => el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"]`); return c && /Ran /.test(c.textContent) ? { room: !!c.querySelector('.hstat') } : null; }, garage), 8000).catch(() => null);
+  check('0.39.0b10 ... nor a place kept for bars that won\'t come', !!ran && !ran.room, ran);
   // the whole home, in Home health's Runs
   await el(page, (b) => { b._act = null; });
   await el(page, (b) => b._hhOpen('runs'));

@@ -311,7 +311,11 @@ comes from an outside review of how the board looks and reads, at a phone's widt
   over the first rows beside a panel. On a phone, the list's find row stayed open, and empty, in the next function.
 - **The function you have open goes, somewhere else.** Merged into another or taken off the list on another device, it left you in the
   first function of the list without a word. You are now taken to where its pieces went, or to Home, and told why.
+- **Make active** said "The saved checks come back too" of a version from before there were any, and those you had saved since went. It now
+  lists which come back, which change and which go, by name, and what becomes of the rules.
 - Under Versions, a version that differs only in the layout was "The same as now". It says "but for the layout", as **Running now** does.
+- Compare said "What Garage: left open was isn't known" of a run that was only still waiting as its check ended. It says that, and to let
+  the check run on for longer.
 - What you drag, and the line for where it would land, lost their marks when the list was drawn again under your finger.
 - On a phone narrower than 416 px, a function's icon went from the header as soon as there was something to undo.
 - The strip over a saved version counted what doesn't differ too ("Only in this version: 0"), and its sign stood on a line of its own.

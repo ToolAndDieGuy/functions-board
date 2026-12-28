@@ -64,7 +64,8 @@ class Board {
   async look(seconds) { await this.home.settled({ looks: seconds }); }
 
   // ---- Home health, one of its sections; its parked pieces and kept copies, and a button on one
-  async health(section) { await this.goTo('Home health'); await this._click(`.page [role="tab"]:has-text("${section}")`); }
+  // (a section with nothing in it has no tab of its own: what is looked for in it then isn't there)
+  async health(section) { await this.goTo('Home health'); const t = this.$(`.page [role="tab"]:has-text("${section}")`).first(); if (await t.count()) await this._done(t.click()); }
   pieces() { return this.$('.page .hhpanel:not([hidden]) .pkrow').evaluateAll((l) => l.map((r) => ({ name: r.querySelector('.fbrt').textContent, says: (r.querySelector('.fbrs') || {}).textContent || '', marked: r.classList.contains('flag') }))); }
   async piece(name, button) { await this._done(this.$('.page .hhpanel:not([hidden]) .pkrow').filter({ hasText: name }).locator(`button:has-text("${button}")`).first().click()); }
 
