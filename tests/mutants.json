@@ -25702,8 +25702,8 @@
  {
   "name": "outcome: a name changed is something done (0.39.0b11, U02)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "!IDLE.has(k)",
-  "replace": "k",
+  "find": "says(String(e.to), k, v) && !(moved && v == null)",
+  "replace": "!(moved && v == null)",
   "suite": "compare",
   "expect": "what an effect is: not its name or picture"
  },
@@ -25871,5 +25871,29 @@
   "suite": "board-explore",
   "only": "finds a way to run each piece",
   "expect": "0.39.0b11 ... a value unticked isn't held to"
+ },
+ {
+  "name": "outcome: a closed cover's position of 0 is told beside it (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "const says = (state, k, v) => !IDLE.has(k) && !again(state, k, v);",
+  "replace": "const says = (state, k) => !IDLE.has(k);",
+  "suite": "compare",
+  "expect": "one that only says the state again is no value beside it"
+ },
+ {
+  "name": "outcome: how much of a timer is left is told (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "'next_event', 'is_closed', 'remaining', 'last_transition']",
+  "replace": "'next_event', 'is_closed', 'last_transition']",
+  "suite": "compare",
+  "expect": "one that only says the state again is no value beside it"
+ },
+ {
+  "name": "explore, board: a check kept holds the position beside closed (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "A[a] != null && says(String(v.state), a, A[a])",
+  "replace": "A[a] != null",
+  "suite": "compare",
+  "expect": "one that only says the state again is no value beside it"
  }
 ]

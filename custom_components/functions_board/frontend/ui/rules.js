@@ -1,4 +1,4 @@
-import { attrName, attrsOffered, attrValText, attrValues, CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, looked, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
+import { attrName, clockText, attrsOffered, attrValText, attrValues, CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, looked, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
 
 // how long, as a number and its unit: the largest one it is whole in (0: seconds)
 const UNITS = [3600, 60, 1];
@@ -199,12 +199,19 @@ export const rulesPart = {
       if (why === 'max') return kind === 'n' ? T('num_bad_max_n', { n: ruleMax('n').toLocaleString('en-US') }) : T('num_bad_max', { dur: fmtDiffDur(kind === 'wait' ? CHECK_WAIT_MAX / 1000 : ruleMax('secs')) });
       return kind === 'n' ? T('num_bad_part_n') : kind === 'wait' ? T('num_bad_part_wait') : T('num_bad_part');
     },
-    // (0.39.0b10) what its time comes to exactly at the edge, under its sentence: is five seconds allowed, or already too long?
+    // (0.39.0b11) under its sentence, an example with the things picked: from when to when, whether exactly its time is allowed
+    // (0.39.0b10), and what is counted: a change of a state, a run or a message. '' until it is said whole
     _ruleEdge(x) {
-      if (x.secs == null || this._ruleUnsaid(x)) return '';
-      const dur = fmtDiffDur(x.secs);
-      return x.k === 'within' ? (x.secs ? T('chk_edge_within', { dur }) : T('chk_edge_within_0')) : x.secs ? T('chk_edge', { dur }) : T('chk_edge_0');
+      if (this._ruleUnsaid(x)) return '';
+      const name = this._subjName(x.id, x.attr), is = x.is == null ? '' : this._ruleVal(x.id, x.attr, x.is), other = x.other ? this._subjName(x.other, x.otherAttr) : '', otherIs = x.other ? this._ruleVal(x.other, x.otherAttr, x.otherIs) : '';
+      if (x.k === 'times') return { run: () => T('chk_eg_run', { name }), sent: () => T('chk_eg_sent'), state: () => T('chk_eg_state', { name, is }) }[ruleCounts(x.id)]();
+      const s = x.secs || 0, p = (n) => String(n).padStart(2, '0'), at = (n) => clockText(`${p(12 + Math.floor(n / 3600))}:${p(Math.floor(n / 60) % 60)}${n % 60 ? ':' + p(n % 60) : ''}`), t0 = at(0), dur = fmtDiffDur(s), by = s < 43200 ? T('chk_eg_by', { t: at(s) }) : T('chk_eg_later', { dur });
+      if (x.k === 'hold') return T('chk_eg_hold', { name, other, otherIs });
+      if (x.k === 'atmost') return s ? T('chk_eg_atmost', { name, is, t0, by, dur }) : T('chk_eg_atmost_0', { name, is });
+      if (x.k === 'within') return s ? T('chk_eg_within', { name, is, other, otherIs, t0, by, dur }) : T('chk_eg_within_0', { name, is, other, otherIs, t0 });
+      return s ? T('chk_eg_apart', { name, is, other, otherIs, t0, by, dur }) : T('chk_eg_apart_0', { name, is, other, otherIs });
     },
+    _ruleVal(k, attr, v) { return attr ? String(this._subjVal(k, attr, v)).toLowerCase() : this._stLow(k, v); },
     _ruleBadText(bad) { const p = bad && (bad.secs ? 'secs' : bad.n ? 'n' : null); return p ? this._numBadText(bad[p].why, p) : ''; },
     // one of its controls changed: what goes with it follows (another entity: its own states, the likeliest first; another
     // kind: that sentence). x: the rule as it was. → the rule, or null when nothing but that control changed

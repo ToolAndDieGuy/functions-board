@@ -161,6 +161,8 @@ test('A check that can\'t say, recorded again, captures what it needs, keeps wha
   const one = (await board.checks())[0];
   check('it can\'t say: what the rule names wasn\'t captured, and Record it again is offered', one.how === 'can\'t say' && /Porch lamp/.test(one.says) && await board.offersRecordAgain('Opens'), one);
   await board.recordAgain('Opens');
+  const from = await board.recordsFrom();
+  check('0.39.0b11 it says what it starts from: what it had as first recorded, and what is new as the home is now', /4 states as they were first recorded, not as they are today\./.test(from || '') && /New, as your home is now: .*Porch lamp: off/.test(from) && /Away: off/.test(from) && !/New.*Garage door/.test(from), from);
   check('saved over itself', (await board.saveCheck()) === null && names((await home.checks('Garage')).filter((c) => c.id !== 'fn-rules')) === 'Opens', await board.dialogSays());
   const kept = (await home.checks('Garage')).find((c) => c.id === 'c1');
   check('what the rule names is captured, and what it had from the first recording is as it was', !!kept.start[LAMP] && !!kept.start[AWAY] && same(kept.start['sensor.no_longer_here'], { state: '21', attributes: { unit: 'C' } }) && kept.start[DOOR].state === 'closed', Object.keys(kept.start));

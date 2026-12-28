@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -107,6 +107,20 @@ export const problemsPart = {
       return checkStart(of.states, { had: of.had, rec: of.rec, need, more: this._model ? [...this._model.nodes.keys()] : [] });
     },
     _checkName(k) { return this._model && this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k); },
+    // (0.39.0b11) which of what a check starts from its run went by: what it read and no step sets, what stays as it is first (an
+    // "away" that is on is what the check is about; a lamp it turns on is off to start with)
+    _checkFrom(c, r) {
+      const eng = r.eng, set = new Set(c.steps.filter((s) => s.op === 'set').map((s) => s.id)), moved = new Set((r.log || []).filter((e) => e.kind === 'state').map((e) => e.key));
+      const l = eng ? Object.keys(c.start).filter((k) => eng.reads.has(k) && !set.has(k) && !/^(automation|script)\./.test(k)) : [];
+      return l.filter((k) => !moved.has(k)).concat(l.filter((k) => moved.has(k)));
+    },
+    // ... in words, with when it starts: "Starts Mon, Jan 12, 12:00 with Away: on". ids: _checkFrom's, or none known
+    _checkFromSays(c, ids) {
+      const o = { tz: this._hass.config && this._hass.config.time_zone }, when = `${dayText(c.at, Object.assign({ weekday: true, year: !sameYear(c.at, Date.now(), o) }, o))}, ${timeText(c.at, Object.assign({ secs: 'if' }, o))}`;
+      const l = (ids || []).filter((k) => c.start[k]).map((k) => this._checkStSays(k, c.start[k].state));
+      return l.length ? T('chk_from_with', { when, what: l.length > 5 ? T('and_more_2', { names: l.slice(0, 4).join(' \u00b7 '), n: l.length - 4 }) : l.join(' \u00b7 ') }) : T('chk_from', { when });
+    },
+    _checkStSays(k, state) { return `${this._checkName(k)}: ${this._stLow(k, state)}`; },
     _chkStepText(s) {
       const nm = (k) => esc(this._checkName(k));
       if (s.op === 'set' && s.attrs && s.state == null) return T('chk_s_attr', { name: nm(s.id), what: esc(Object.entries(s.attrs).map(([k, v]) => `${k} ${v}`).join(', ')) });
@@ -178,12 +192,18 @@ export const problemsPart = {
       // (0.39.0b9) the check was changed or deleted while this was recorded: said, with what can be done; the recording is kept
       const newer = !d.newer ? '' : `<div class="cknewer" role="alert"><ha-icon icon="mdi:account-alert-outline" aria-hidden="true"></ha-icon><div><p>${d.newer === 'gone' ? T('chk_newer_gone') : T('chk_again_newer')}</p><div class="cknewb">`
         + `${d.newer === 'gone' ? '' : btn({ act: 'chk-save-over', icon: 'mdi:content-save-alert-outline', text: T('chk_newer_mine') })}${btn({ kind: d.newer === 'gone' ? 'secondary' : 'text', act: 'chk-save-new', icon: 'mdi:clipboard-plus-outline', text: T('chk_newer_new') })}</div></div></div>`;
-      const unknown = this._checkCapture(d.label, { states: d.real, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect: d.sug.filter((s) => s.on).map((s) => s.x) }).unknown;
+      const cap = this._checkCapture(d.label, { states: d.real, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect: d.sug.filter((s) => s.on).map((s) => s.x) }), unknown = cap.unknown;
+      // (0.39.0b11) recorded again: what it starts from stays as it was first recorded, and what it needs besides is as the home is now.
+      // Both are said: a check of a day with Away on isn't quietly one of an ordinary day
+      const had = again ? d.of.c.start : {}, set = new Set(d.rec.steps.filter((s) => s.op === 'set').map((s) => s.id)), need = new Set(d.reads.concat(d.sug.flatMap((s) => expEnts(s.x)), this._fnRules(d.label).flatMap(expEnts)));
+      const kept = Object.keys(cap.start).filter((k) => had[k]).length, fresh = again ? Object.keys(cap.start).filter((k) => !had[k] && need.has(k) && !set.has(k)) : [];
+      const starts = !again ? '' : section({ title: T('chk_again_from_h'), body: `<p class="muted">${esc(P('chk_again_kept', kept))}${fresh.length ? ' ' + esc(T('chk_again_fresh', { what: fresh.map((k) => this._checkStSays(k, cap.start[k].state)).join(' \u00b7 ') })) : ''}</p>`, key: 'ckfrom' });
       m.hidden = false;
       m.innerHTML = dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:clipboard-check-outline', title: again ? T('chk_again_h') : T('chk_save_h'), lead: again ? T('chk_again_lead') : T('chk_save_lead'),
         body: ''
           + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(d.name)}">` })
+          + starts
           + section({ title: T('chk_steps_h'), body: `<ol class="cksteps">${d.rec.steps.map((x) => `<li>${this._chkStepText(x)}</li>`).join('')}</ol>` })
           + section({ title: T('chk_expect_h'), body: d.sug.length ? d.sug.map((s, i) => `<label class="chk"><input type="checkbox" name="ckx" value="${i}"${s.on ? ' checked' : ''}><span>${this._expText(s.x)}</span></label>`).join('') : `<p class="muted">${T('chk_expect_none')}</p>` })
           + (d.going.length ? `<p class="muted ckgoing">${esc(T('chk_save_going', { what: d.going.map((k) => this._checkName(k)).join(', ') }))}</p>` : '')
@@ -587,7 +607,7 @@ export const problemsPart = {
         let x;
         try {
           const held = this._checkHeld(label, c), o = await run.of(run.items[idx]), r = await runCheck(held, o);
-          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: Object.fromEntries(o.given), uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
+          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: Object.fromEntries(o.given), from: this._checkFrom(c, r), uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
         } catch (e) { x = { ok: false, unsure: errText(e), res: [] }; }
         Object.assign(x, { of: c, on, at: Date.now() });
         got.set(c.id, x); mine.set(c.id, x);

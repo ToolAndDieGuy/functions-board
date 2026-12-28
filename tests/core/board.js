@@ -192,6 +192,8 @@ class Board {
   dialogSays() { return this._text('.modal .dval'); }
   // Record it again, from the check's row: its steps are played, and the dialog to save it is open
   async recordAgain(name) { await this._done(this._check(name).locator('[data-act="chk-again"]').click()); }
+  // what the recording being saved says it starts from
+  recordsFrom() { return this._text('.modal [data-key="ckfrom"]'); }
   offersRecordAgain(name) { return this._check(name).locator('[data-act="chk-again"]').count().then(Boolean); }
 
   // the boxes on the board, by entity id; one's name and the line under it

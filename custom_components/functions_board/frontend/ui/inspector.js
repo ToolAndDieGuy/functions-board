@@ -180,7 +180,7 @@ export const inspectorPart = {
       const first = this._checkFirstBad(label) === c.id, again = how === 'unsure' && r.uncap ? btn({ kind: first ? 'primary' : 'secondary', act: 'chk-again', icon: 'mdi:record-circle-outline', text: T('chk_again'), data: { id: c.id }, title: T('chk_again_t'), label: T('chk_again_a', { name: c.name }) }) : '';
       return result({
         key: 'ck-' + c.id, how, cls: `ckr ck-${how}`, act: 'chk-fold', data: { id: c.id }, open, title: `<span class="ckn">${esc(c.name)}</span>`, say,
-        body: evid(esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → ')), { cls: 'cksteps1' }) + (going ? evid(esc(T('chk_going_note', { what: going })), { icon: 'mdi:timer-sand', cls: 'ckgo' }) : '') + ruleLines,
+        body: evid(esc(this._checkFromSays(c, r && r.from)), { cls: 'ckfrom1' }) + evid(esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → ')), { cls: 'cksteps1' }) + (going ? evid(esc(T('chk_going_note', { what: going })), { icon: 'mdi:timer-sand', cls: 'ckgo' }) : '') + ruleLines,
         // (the next step for one that failed is to see it happen)
         actions: [again, btn({ kind: how === 'bad' && first ? 'primary' : again ? 'text' : 'secondary', act: 'chk-replay', icon: 'mdi:movie-open-play-outline', text: T('replay'), data: { id: c.id }, title: T('chk_replay_t'), label: T('chk_replay_a', { name: c.name }) }),
           btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-circle-outline', text: r ? T('chk_run_again') : T('run_2'), data: { id: c.id }, title: T('chk_run_t'), label: r ? T('chk_run_again_a', { name: c.name }) : T('chk_run_a', { name: c.name }) })],

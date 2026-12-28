@@ -97,11 +97,11 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   const kd = () => el(page, (b) => { const m = b._$.modal, d = m.querySelector('.exkdlg'); return d && !m.hidden ? { title: d.querySelector('.dtt').textContent, rows: [...d.querySelectorAll('.fbrow')].map((r) => ({ on: r.querySelector('input').checked, says: r.textContent.replace(/\s+/g, ' ').trim() })), ends: [...d.querySelectorAll('.exkx')].map((x) => ({ k: x.querySelector('.sbxk').textContent, l: [...x.querySelectorAll('label')].map((y) => [y.textContent.replace(/\s+/g, ' ').trim(), y.querySelector('input').checked, y.querySelector('input').value]) })), go: d.querySelector('[data-act="sbx-ex-keep-go"]').textContent, off: d.querySelector('[data-act="sbx-ex-keep-go"]').disabled, focus: (b.shadowRoot.activeElement || {}).name || '' } : null; });
   const k0 = await until(kd, 5000).catch(() => null) || { rows: [] };
   check('0.39.0b10 keeping several asks first: each by its name, with what it runs and must end as, all ticked, the focus on the first', k0.rows.length === n - 1 && k0.rows.every((x) => x.on) && k0.rows.some((x) => /^Set .*Must run to the end: /.test(x.says)) && k0.go === `Keep ${n - 1} checks` && k0.focus === 'exkeep' && (await el(page, (b, l) => b._checksOf(l).length, lid)) === 1, k0);
-  // (0.39.0b11) what must be so then has a tick each, the values among them (a light left on, and how bright)
-  const vals = (k0.ends || []).flatMap((x) => x.l), bright = vals.find(([t]) => /brightness/i.test(t));
-  check('0.39.0b11 ... and what must be so then, a tick each, its value among them', (k0.ends || []).length > 0 && k0.ends.every((x) => x.k === 'Must be so then') && vals.every(([, on]) => on) && !!bright, k0.ends);
-  if (bright) await fbq(page, `.modal .exkdlg input[name="exkx"][value="${bright[2]}"]`).uncheck();
-  const held = bright ? await D(page, (b, v) => { const [i, j] = v.split(':').map(Number), y = b._sbx.exKeep[i]; return { name: y.c.name, x: y.c.expect[j] }; }, bright[2]) : null;
+  // (0.39.0b11) what must be so then has a tick each
+  const vals = (k0.ends || []).flatMap((x) => x.l), door = vals.find(([t]) => /^Garage Door ends/.test(t));
+  check('0.39.0b11 ... and what must be so then, a tick each: what it ends as once, not its position and "is closed" beside it', (k0.ends || []).length > 0 && k0.ends.every((x) => /^Must be so then:?$/.test(x.k)) && vals.every(([, on]) => on) && !!door && !vals.some(([t]) => /is closed|position|remaining|last transition/i.test(t)), k0.ends);
+  if (door) await fbq(page, `.modal .exkdlg input[name="exkx"][value="${door[2]}"]`).uncheck();
+  const held = door ? await D(page, (b, v) => { const [i, j] = v.split(':').map(Number), y = b._sbx.exKeep[i]; return { name: y.c.name, x: y.c.expect[j] }; }, door[2]) : null;
   await fbq(page, '.modal .exkdlg input[name="exkeep"]').first().uncheck();
   const k1 = await kd() || { rows: [] };
   await fbq(page, '.modal .exkdlg input[name="exkeep"]').first().check();

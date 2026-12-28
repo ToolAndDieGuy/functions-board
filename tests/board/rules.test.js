@@ -56,11 +56,19 @@ test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', a
   check('0.39.0 ... of an automation it counts its runs, and asks for no state', /must run/.test(tm) && await fbq(page, '.modal .ckrl >> nth=-1 >> [data-f="is"]').count() === 0, tm);
   await fbq(page, '.modal [data-act="chk-r-add"]').click();
   await pick(page, 'k', 'hold'); await pick(page, 'id', LAMP); await pick(page, 'other', MOTION); await pick(page, 'otherIs', 'on');
+  // (0.39.0b11) under each an example with the things picked: by when, whether exactly then is in time, what is counted
+  const eg = await saw(page, 'modal', '.ckrl .ckedge');
+  check('0.39.0b11 under each rule an example of it with what was picked, and what is counted', eg.length === 4 && eg[0] === 'For example, Bed Light becomes on at 12:00: it has to change by 12:30. Exactly 30 min is still allowed.'
+    && eg[1] === 'For example, Hall motion becomes on at 12:00: Bed Light has to be on by 12:00:10, or be so already. Exactly 10 s is still in time.' && eg[2] === 'Counts each run of Evening light that gets past its conditions, however it ends.'
+    && /^For example, an automation here changes Bed Light while Hall motion is on: that breaks it\./.test(eg[3]), eg);
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
   await until(() => el(page, (b) => { const r = b._$.drawer.querySelector('.ckr'); return r && r.classList.contains('ck-bad') ? true : null; }), 10000);
   const kept = await el(page, (b, l) => b._checksOf(l)[0].expect.slice(1), lid);
   check('0.39.0 ... kept with the check, each as it was made', JSON.stringify(kept) === JSON.stringify([{ k: 'atmost', id: LAMP, is: 'on', secs: 1800 }, { k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, { k: 'times', id: EV, how: 'eq', n: 1 }, { k: 'hold', id: LAMP, other: MOTION, otherIs: 'on' }]), kept);
   const row = (await saw(page, 'drawer', '.ckr'))[0], lines = await saw(page, 'drawer', '.ckrule');
+  // (0.39.0b11) what it starts from: when, and the states its run went by, what stays as it is first
+  const from = (await saw(page, 'drawer', '.ckr .ckfrom1'))[0] || '';
+  check('0.39.0b11 a check opened says what it starts from: when, and what its run went by', /^Starts \w{3}, \w{3} \d+(, \d{4})?, \d\d:\d\d with Away: off · Bed Light: off$/.test(from), from);
   check('0.39.0 ... each is said under its check, in words', lines.length === 4 && lines[0] === 'Bed Light must not stay on for longer than 30 min' && /^When Hall motion becomes .+, Bed Light must be on within 10 s/.test(lines[1]) && /^Evening light must run exactly once/.test(lines[2]) && /^Nothing here may change Bed Light while Hall motion is/.test(lines[3]), lines);
   // (0.39.0b3) ... and each that isn't broken says what its answer rests on: how often it came up, what was counted
   check('0.39.0 ... one that held says how often it came up; a count says what was counted; a broken one says only how', lines[0] === 'Bed Light must not stay on for longer than 30 min' && / within 10 s Came up once, and held\.$/.test(lines[1]) && lines[2] === 'Evening light must run exactly once It happened once.', lines);

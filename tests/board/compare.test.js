@@ -59,11 +59,11 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   const sel = await line.locator('select').evaluateAll((l) => l.map((x) => x.value)), secs = await line.locator('input').inputValue();
   check('0.39.0 a rule added from a comparison is the function\'s: two things, five seconds allowed, and only what has a state offered', sel.join() === ['apart', LIGHT, 'on', AWAY, 'on', '1'].join() && secs === '5', { sel, secs });
   const dlg = await el(page, (b) => ({ title: b._$.modal.querySelector('.dtt').textContent, go: b._$.modal.querySelector('[data-act="chk-edit-go"]').textContent, edge: b._$.modal.querySelector('.ckrl:last-of-type .ckedge').textContent, kinds: [...b._$.modal.querySelectorAll('.ckrl:last-of-type select[data-f="k"] optgroup')].map((g) => [g.label, g.children.length]) }));
-  check('0.39.0b10 the dialog says whose rules these are, what five seconds come to exactly, and has the kinds under what one wants of them', dlg.title.startsWith('Rules for every check of Garage') && dlg.go === 'Save rules for Garage' && dlg.edge === 'Exactly 5 s is still allowed.' && JSON.stringify(dlg.kinds) === JSON.stringify([['What must never be', 3], ['What must happen, and by when', 1]]), dlg);
+  check('0.39.0b10 the dialog says whose rules these are, what five seconds come to exactly, and has the kinds under what one wants of them', dlg.title.startsWith('Rules for every check of Garage') && dlg.go === 'Save rules for Garage' && dlg.edge === 'For example, Bed Light is on and Away is on from 12:00 on: one of them has to change by 12:00:05. Exactly 5 s is still allowed.' && JSON.stringify(dlg.kinds) === JSON.stringify([['What must never be', 3], ['What must happen, and by when', 1]]), dlg);
   await line.locator('input').fill('0');
   const edge0 = await el(page, (b) => b._$.modal.querySelector('.ckrl:last-of-type .ckedge').textContent);
   await line.locator('input').fill('5');
-  check('0.39.0b10 ... as it is typed: nought is not even for a moment', edge0 === '0 s: not even for a moment.', edge0);
+  check('0.39.0b10 ... as it is typed: nought is not even for a moment', edge0 === 'For example, Bed Light is on as Away becomes on: that breaks it, even for a moment.', edge0);
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
   await until(async () => /Newly broken/.test((await say(page, '.cmpv')).join()) || null, 8000).catch(() => null); await over(page);
   const broke = { v: (await say(page, '.cmpv'))[0], one: (await say(page, '.cmpone[data-check="trip"]'))[0], order: await say(page, '.cmpone h5') };
