@@ -26614,5 +26614,23 @@
   "replace": "export const GIVEN_MAX = 3000;",
   "suite": "static",
   "expect": "... and how much one run can have been given"
+ },
+ {
+  "name": "asked: a name that is no entity's is asked about too (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": " && (this._hass.states[k] || this._entMap.has(k)));",
+  "replace": ");",
+  "suite": "board-sandbox",
+  "only": "0.39.0b11 What a check is given",
+  "expect": "only what there is is asked about"
+ },
+ {
+  "name": "asked: one name that is no entity's, and nothing is said of the others (0.39.0b11)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "vol.Required(\"entity_ids\"): vol.All(cv.ensure_list, [str], vol.Length(max=MAX_SOURCES)),",
+  "replace": "vol.Required(\"entity_ids\"): vol.All(cv.ensure_list, [cv.entity_id], vol.Length(max=MAX_SOURCES)),",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
  }
 ]

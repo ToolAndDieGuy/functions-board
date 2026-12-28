@@ -315,10 +315,11 @@ export const modelPart = {
       });
       return held;
     },
-    // what these entities read, and the rule each follows it by (functions_board/sources), asked for those not known yet
+    // what these entities read, and the rule each follows it by (functions_board/sources), asked for those not known yet. (Of those there
+    // are: a name in a template that is no entity's, sensor.a__b, had the integration refuse the question for all of them)
     async _askSources(ids) {
       if (this._storeMode !== 'shared') return;
-      const ask = [...new Set(ids)].filter((k) => EXACT_RE.test(k) && !/^(automation|script|scene|group)\./.test(k) && !this._src.has(k));
+      const ask = [...new Set(ids)].filter((k) => EXACT_RE.test(k) && !/^(automation|script|scene|group)\./.test(k) && !this._src.has(k) && (this._hass.states[k] || this._entMap.has(k)));
       for (let i = 0; i < ask.length; i += ASK_MAX) {
         const part = ask.slice(i, i + ASK_MAX);
         try {

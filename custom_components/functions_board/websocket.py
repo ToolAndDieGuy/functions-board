@@ -10,7 +10,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.const import __version__ as HA_VERSION
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, callback, valid_entity_id
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 
@@ -341,9 +341,8 @@ def ws_subscribe(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "functions_board/sources",
-        vol.Required("entity_ids"): vol.All(
-            cv.ensure_list, [cv.entity_id], vol.Length(max=MAX_SOURCES)
-        ),
+        # (0.39.0b11) names, checked one by one: one that is no entity's isn't a reason to say nothing of the others
+        vol.Required("entity_ids"): vol.All(cv.ensure_list, [str], vol.Length(max=MAX_SOURCES)),
         vol.Optional("include_templates", default=False): bool,
     }
 )
@@ -357,10 +356,11 @@ async def ws_sources(
     """What each derived helper reads: template entities and helpers set up in the UI."""
     # (0.37.1, N51) with the entities that couldn't be looked into, so "nothing found" isn't taken for "reads nothing"
     unread: set[str] = set()
+    ids = [e for e in msg["entity_ids"] if valid_entity_id(e)]
     if (board := _board(hass)) is not None:
-        board.asked.update(msg["entity_ids"])
+        board.asked.update(ids)
     sources = await async_sources(
-        hass, msg["entity_ids"], include_templates=bool(msg.get("include_templates")), unread=unread
+        hass, ids, include_templates=bool(msg.get("include_templates")), unread=unread
     )
     connection.send_result(msg["id"], {"sources": sources, "unread": sorted(unread)})
 

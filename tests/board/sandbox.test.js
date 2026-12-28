@@ -325,6 +325,8 @@ test('0.39.0b11 What a check is given are its function\'s helpers and what those
   fake.sources[ELSE] = src([T, YARD], { kind: 'min_max', type: 'max', round: 1, entities: [T, YARD] });
   fake.sources[RULED] = src([T], { kind: 'threshold', entity: T, lower: null, upper: 25, hysteresis: 0 });
   fake.sources[T] = Object.assign(src([], { kind: 'mqtt', domain: 'sensor', state: { topic: 'garage/temp', how: 'sensor', numeric: true, options: [] } }), { how: 'mqtt', topics: ['garage/temp'] });
+  // (and an automation of the garage names what looks like an entity and is none)
+  await addPiece(page, fake, 'automation.fb_garage_note', { alias: 'Garage note', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'sun.sun' }], conditions: [{ condition: 'state', entity_id: 'binary_sensor.fb_a__b', state: 'on' }], actions: [{ action: 'notify.notify', data: { message: 'x' } }] }, [garage]);
   const morning = await openFn(page, /morning/i);
   await ws(page, { type: 'config/entity_registry/update', entity_id: ELSE, labels: [morning] });
   await openFn(page, /garage/i);
@@ -363,6 +365,8 @@ test('0.39.0b11 What a check is given are its function\'s helpers and what those
   await until(() => el(page, (b, h) => (((b._src.get(h) || {}).rule || {}).upper === 30) || null, HOT), 10000);
   const higher = await run();
   check('0.39.0b11 a helper\'s settings changed meanwhile: worked out by the new ones, and nothing is asked again for another\'s', was[0] && JSON.stringify(still) === JSON.stringify(was) && !higher.ok && higher.got === 'off', { was, still, higher });
+  const asked = [...new Set(fake.calls.filter((c) => c.type === 'functions_board/sources').flatMap((c) => c.msg.entity_ids))], names = await el(page, (b) => JSON.stringify([...b._model.nodes.keys()].concat(b._model.problems.map((p) => p.ref))));
+  check('0.39.0b11 only what there is is asked about (one name that is no entity\'s, and Home Assistant refused the question for all)', asked.includes(HOT) && asked.every((k) => fake.states.has(k) || fake.entities.has(k)) && /fb_a__b/.test(names), { odd: asked.filter((k) => !fake.states.has(k) && !fake.entities.has(k)), names: names.slice(0, 600) });
   // what a rule of the function's names is worked out too, for a check and in the sandbox: it stood still there, and the rule went by that
   const ruled = await el(page, async (b, a) => {
     await fbRules(b, a.garage, [{ k: 'apart', id: a.RULED, is: 'on', other: 'input_boolean.garage_auto_close', otherIs: 'on', secs: 0 }]);

@@ -527,7 +527,9 @@ async def test_a_helper_set_up_again_is_told_and_looked_at(hass: HomeAssistant, 
     hass.states.async_set("geo_location.somewhere", "12")
     hass.states.async_remove("geo_location.somewhere")
     assert await settle() == []
-    assert (await _ask(ws, "sources", entity_ids=[warm]))["sources"][warm]["rule"]["kind"] == "template"
+    # (with a name out of some template that is no entity's: that was refused for all of them, and an error in the log)
+    assert (await _ask(ws, "sources", entity_ids=[warm, "sensor.a__b", "nothing"]))["sources"][warm]["rule"]["kind"] == "template"
+    assert board.asked == {warm} and await board.reader.given_now(["rule:nothing", "rule:sensor.a__b"]) == {"rule:nothing": None, "rule:sensor.a__b": None}
     got = await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[names()], answers=1)
     assert got["took"] == ["a"] and got["results"]["a"]["current"] is True
     await board.hub.async_look()
