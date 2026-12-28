@@ -60,7 +60,8 @@ you type it lists the functions you opened last, what you can do with the one th
 
 - **A function**: opens it.
 - **An automation, script, helper, device or entity**, by its name, its ID, its area or its device. Each says which function it is in,
-  one row for each: opens that function with the box selected and in view.
+  one row for each: opens that function with the box selected and in view. What the board makes for a function (its device, its version,
+  its pause) isn't listed, unless you put it in one: the function is.
 - **One in no function yet**: asks which function it goes to, and puts it there (one Undo takes it out again).
 - **Something to do**: Edit, History, Sandbox, Versions, run the saved checks, Problems, Pause, show on the map, board or list, a new
   function, compact rows. It does what its button does, and asks what its button asks.

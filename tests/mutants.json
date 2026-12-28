@@ -24731,5 +24731,23 @@
   "suite": "board-shell",
   "only": "0.18.1 phone",
   "expect": "0.39.0b10 a menu that grows as it stands there stays over the bar"
+ },
+ {
+  "name": "palette: a dozen things the board makes for each function are offered to be put in one (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/palette.js",
+  "find": "filter((r) => !r.diag && !own(r))",
+  "replace": "filter((r) => !r.diag)",
+  "suite": "board-palette",
+  "only": "functions, pages, what can be done here",
+  "expect": "0.39.0b10 what the board makes for a function isn't listed"
+ },
+ {
+  "name": "palette: one of the board's own that is in a function isn't found (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/palette.js",
+  "find": "r.ints.every((x) => x === STORE) && !r.labels.some((l) => fset.has(l));",
+  "replace": "r.ints.every((x) => x === STORE);",
+  "suite": "board-palette",
+  "only": "functions, pages, what can be done here",
+  "expect": "0.39.0b10 what the board makes for a function isn't listed"
  }
 ]

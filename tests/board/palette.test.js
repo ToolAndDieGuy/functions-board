@@ -7,7 +7,7 @@ const { check, done } = suite('board-palette');
 const rowsOf = (page) => el(page, (b) => [...b._$.modal.querySelectorAll('.palrow')].map((r) => [r.dataset.tid, r.querySelector('b').textContent, (r.querySelector('small') || {}).textContent || '']));
 const marked = (page) => el(page, (b) => { const m = b._$.modal, i = m.querySelector('.palin'), on = m.querySelector('.palrow.on'); return on && i.getAttribute('aria-activedescendant') === on.id ? on.querySelector('b').textContent : null; });
 
-test('0.39.0 The / key finds and does anything: functions, pages, what can be done here, and the home', async ({ browser }) => {
+test('0.39.0 The / key finds and does anything: functions, pages, what can be done here, and the home', async ({ browser, fake }) => {
   const { page } = await imported(browser); await openFn(page, /morning/i); const g = await openFn(page, /garage/i);
   await fbq(page, '.vp').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('/');
@@ -32,8 +32,18 @@ test('0.39.0 The / key finds and does anything: functions, pages, what can be do
   check('0.39.0 a thing says which function it is in', many.some((r) => /^thing:/.test(r[0]) && /in Garage$/.test(r[2])), many.slice(0, 6));
   await page.keyboard.press('Escape');
   check('0.39.0 Esc closes it, and leaves the board as it was', await el(page, (b, l) => b._$.modal.hidden && b._data.ui.current === l && !b._pal, g));
+  // what the integration makes for the function: its device, and what is on it. One of them somebody put in a function
+  const made = (id, name, labels) => { fake.entities.set(id, { entity_id: id, id: 'own_' + id, platform: 'functions_board', unique_id: 'own_' + id, labels, categories: {}, area_id: null, device_id: 'fbowndev', config_entry_id: null, disabled_by: null, hidden_by: null, name: null, original_name: name, icon: null, has_entity_name: false, entity_category: null, options: {} }); return fake.setState(id, 'off', { friendly_name: name }); };
+  fake.devices.push({ id: 'fbowndev', name: 'Garage own device', name_by_user: null, manufacturer: null, model: 'Function', labels: [], area_id: null, identifiers: [['functions_board', 'fn_x']], connections: [], config_entries: [], disabled_by: null, via_device_id: null, entry_type: 'service' });
+  await made('switch.garage_own_pause', 'Garage own pause', []); await made('sensor.garage_own_version', 'Garage own version', [g]);
+  await fake.emit('entity_registry_updated', { action: 'create', entity_id: 'switch.garage_own_pause' });
+  await until(() => el(page, (b) => b._entMap.has('switch.garage_own_pause') || null), 8000).catch(() => null);
+  await fbq(page, '.lfind').click(); await page.keyboard.type('garage own');
+  const own = await rowsOf(page), idx = await el(page, (b) => b._pickIndex().filter((r) => /garage own/.test(r.hay)).length);
+  check('0.39.0b10 what the board makes for a function isn\'t listed as a thing in no function, unless it was put in one', idx === 3 && own.length === 1 && own[0][1] === 'Garage own version' && /in Garage$/.test(own[0][2]), { idx, own });
+  await page.keyboard.press('Escape');
   // something in no function: which one, then it is in it
-  const free = await el(page, (b) => { const f = new Set(b._data.functions), r = b._pickIndex().find((x) => !x.diag && x.type === 'entities' && !x.labels.some((l) => f.has(l))); return r && [r.key, r.name]; });
+  const free = await el(page, (b) => { const f = new Set(b._data.functions), r = b._pickIndex().find((x) => !x.diag && x.type === 'entities' && !x.ints.includes('functions_board') && !x.labels.some((l) => f.has(l))); return r && [r.key, r.name]; });
   await fbq(page, '.lfind').click(); await page.keyboard.type(free[0]); await page.keyboard.press('Enter');
   const ask = await el(page, (b) => [b._$.modal.querySelector('.pal').getAttribute('aria-label'), [...b._$.modal.querySelectorAll('.palrow b')].map((x) => x.textContent)]);
   check('0.39.0 something in no function: it asks which one it goes to', ask[0] === `Add ${free[1]} to which function?` && ask[1].includes('Garage'), ask);

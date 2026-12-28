@@ -1,4 +1,4 @@
-import { btn, cssColor, esc, palFind, palRecent, T, VER_OK_ACTS } from '../lib/index.js';
+import { btn, cssColor, esc, palFind, palRecent, STORE, T, VER_OK_ACTS } from '../lib/index.js';
 
 export const palettePart = {
     /* ======================================================================================================
@@ -72,7 +72,10 @@ export const palettePart = {
     // everything in the home, a row for each function it is in: the function it goes to is said, not guessed
     _palThings() {
       const fset = new Set(this._data.functions), rank = { automation: 0, script: 1, helpers: 2, devices: 3, entities: 4 }, cur = this._data.ui.current;
-      return this._pickIndex().filter((r) => !r.diag).flatMap((r) => {
+      // (0.39.0b10) what the board itself makes for a function (its device, its version, its pause: a dozen of each) isn't one more thing to
+      // put in a function; the function is in the list. One somebody did put in a function is there like anything else
+      const own = (r) => r.ints.length > 0 && r.ints.every((x) => x === STORE) && !r.labels.some((l) => fset.has(l));
+      return this._pickIndex().filter((r) => !r.diag && !own(r)).flatMap((r) => {
         const fns = r.labels.filter((l) => fset.has(l)).sort((x, y) => (y === cur) - (x === cur)), id = r.key.startsWith('device:') ? r.sub : r.key;
         const one = (l) => ({ kind: 'thing', key: r.key, label: l, name: r.name, more: r.hay, rank: rank[r.type] + (l ? 0 : 5), tag: r.tag, sub: [id, l ? T('pal_in', { fn: this._fnName(l) }) : T('in_no_function_yet')].filter(Boolean).join(' · ') });
         return fns.length ? fns.map(one) : [one(null)];
