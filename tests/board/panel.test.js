@@ -308,6 +308,8 @@ test('0.39.0 Jump to a section: over the list with how many each has, and over a
   await el(page, (b) => b._closeDrawer());
   await openFn(page, /furnace/i);
   await el(page, (b, k) => { b._select(k); b._inspShow(true); }, 'automation.furnace_filter_count_down_daily');
+  await fbq(page, '.drawer .itabs').waitFor({ timeout: 8000 });
+  await el(page, (b) => b._inspGo('overview'));
   const only = () => el(page, (b) => { const t = [...b._$.drawer.querySelectorAll('dt')].find((x) => x.textContent === 'Only if'); return (t && t.nextElementSibling.textContent) || null; });
   const says = await until(only, 8000).catch(() => null);
   check('0.39.0b10 a box\'s Overview says what is in a group of conditions, not how many there are', says === 'Not (Hvac is off)', says);

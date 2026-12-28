@@ -93,6 +93,7 @@ test('0.37.0 Home: Not in any function yet, a function suggested only by wiring,
   check('0.37.0 one wired to a piece of a function says which piece and how, offers that function, and comes first',
     rows[0] && rows[0].id === 'automation.fb37_follows_the_garage' && row('automation.fb37_follows_the_garage').text.includes('Starts from ' + pieceName + ', in Garage') && row('automation.fb37_follows_the_garage').acts.join() === 'home-add-to:' + garage + ',home-add', rows[0]);
   check('0.37.0 ... and says what goes along with it: the helper only it uses', /with 1 helper or scene only it uses/.test(row('automation.fb37_follows_the_garage').text), row('automation.fb37_follows_the_garage').text);
+  check('0.39.0b10 ... in one line of parts, with no full stop inside it', /, in Garage · with 1 helper/.test(row('automation.fb37_follows_the_garage').text), row('automation.fb37_follows_the_garage').text);
   check('0.37.0 one wired to no function is offered none: only Add to…', /Not wired to a piece of any function/.test(row('automation.fb37_on_its_own').text) && row('automation.fb37_on_its_own').acts.join() === 'home-add', row('automation.fb37_on_its_own'));
   check('0.37.0 a name like a function\'s suggests nothing', /Not wired/.test(row('automation.garage_fb37_only_the_name').text) && row('automation.garage_fb37_only_the_name').acts.join() === 'home-add', row('automation.garage_fb37_only_the_name'));
   // Add to <the function>: its label on it and on the helper only it uses, one Undo step

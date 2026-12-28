@@ -31,6 +31,13 @@ test('0.18.3 phone Pause confirm stays visible; saved version allows Layout (Arr
   const shown = await until(() => el(page, (b) => (b._ver && !b._dw.state && getComputedStyle(b._$.vtabs).display !== 'none' && !!b._$.vtabs.querySelector('.vban')) || null), 8000).catch(() => null);
   check('0.37.0 on a phone, Show on the board closes the Versions panel: the version\'s board and its banner are what\'s shown', shown === true, await el(page, (b) => ({ ver: !!b._ver, dw: b._dw.state && b._dw.state.mode, vt: getComputedStyle(b._$.vtabs).display })));
   if (!shown) await el(page, (b) => b._closeDrawer());
+  const strip = await el(page, (b) => {
+    const V = b._ver, was = [V.active, V.diff]; V.active = false; V.diff = { changed: new Set(['a', 'b']), only: new Set(), added: [] }; b._renderVtabs();
+    const x = b._$.vtabs.querySelector('.vban'), i = x.querySelector(':scope>ha-icon').getBoundingClientRect(), s = x.querySelector(':scope>span'), r = s.getBoundingClientRect(), t = s.textContent;
+    [V.active, V.diff] = was; b._renderVtabs();
+    return { t, beside: i.right <= r.left && i.top < r.bottom && i.bottom > r.top };
+  });
+  check('0.39.0b10 the strip over a saved version: its words are beside its sign, and it counts only what differs', strip.beside && /Changed since: 2\.$/.test(strip.t) && !/Only in|Added/.test(strip.t), strip);
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   await fbq(page, '.menu [data-act="hl"]').waitFor({ timeout: 2000 }).catch(() => {});
   const layItems = await el(page, (b) => b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : []);

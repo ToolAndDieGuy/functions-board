@@ -112,7 +112,7 @@ health shows again, and 0.39.0b7 and earlier forget the rows dismissed since.
 **Show on the board** on a version opens it in a tab beside **Now** (what's there now, always marked):
 
 - Its board is drawn from the saved configs. Boxes that have changed since, or are only in that version, are marked,
-  and a banner counts what changed ("Changed since: 2. Only in this version: 1. Added since: 1."). When the version is
+  and a banner counts what differs ("Changed since: 2. Only in this version: 1. Added since: 1."). When the version is
   what's there now, the banner says it's active.
 - **Sandbox** in the toolbar runs the version, as **Try in sandbox** does. **History** is about what your home did, so
   it's on the **Now** tab. Opening Home or another page goes back to what's there now, and the version's tab stays.

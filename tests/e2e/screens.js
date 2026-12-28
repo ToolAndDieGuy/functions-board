@@ -66,7 +66,8 @@ const members = (page) => el(page, (b) => [...b._model.nodes.values()].filter((n
 const chain = (page) => el(page, (b, ks) => ks.concat([...b._model.nodes.keys()].filter((k) => k.startsWith('event:timer.finished'))), [TIMER, LEFT, AUTO, CLOSE]);
 const allBoxes = (page) => el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind !== 'tool').map((n) => n.key));
 // a narrower drawer, so the board beside it stays big enough to read (null: back to its own width)
-const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = w ? w + 'px' : ''; b._fitLitbar(); }, w);
+// (as a person drags its edge: the edge's grip and the zoom's buttons go by that width too)
+const drawerWidth = (page, w) => el(page, (b, w) => b._sideSet(w), w);
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

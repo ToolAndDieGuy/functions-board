@@ -24814,5 +24814,32 @@
   "suite": "board-panel",
   "only": "Jump to a section",
   "expect": "0.39.0b10 ... in Edit, over what it holds"
+ },
+ {
+  "name": "versions: the strip's sign stands on a line alone (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".vtabs .vban>span{flex:1 1 calc(100% - 40px);min-width:0}\n",
+  "replace": "",
+  "suite": "board-versions",
+  "only": "0.18.3",
+  "expect": "0.39.0b10 the strip over a saved version"
+ },
+ {
+  "name": "versions: the strip counts what doesn't differ (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "d.only.size ? T('ver_diff_only', { n: d.only.size }) : ''",
+  "replace": "T('ver_diff_only', { n: d.only.size })",
+  "suite": "board-versions",
+  "only": "0.18.3",
+  "expect": "0.39.0b10 the strip over a saved version"
+ },
+ {
+  "name": "home: a full stop in the middle of a line of parts (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "more.length ? line.replace(/\\.$/, '') : line",
+  "replace": "line",
+  "suite": "board-home",
+  "only": "Not in any function yet",
+  "expect": "0.39.0b10 ... in one line of parts"
  }
 ]

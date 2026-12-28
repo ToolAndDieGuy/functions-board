@@ -301,6 +301,7 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 
 ### Fixed
 
+- The strip over a saved version counted what doesn't differ too ("Only in this version: 0"), and its sign stood on a line of its own.
 - Find or do anything listed a dozen entities the board itself makes for every function, as things "in no function yet".
 - On a phone, a menu of the bar at the bottom came down over the bar, and at the right it touched the screen's edge.
 - History said an automation or a timer was changed "by its device or integration". Neither has a device: it says "by Home Assistant".

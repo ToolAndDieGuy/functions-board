@@ -1006,6 +1006,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vtabs .vtab.on{background:color-mix(in srgb,var(--primary-color) 16%,transparent);color:var(--primary-text-color);font-weight:var(--fb-w-strong)}
 .vtabs .vdot{width:8px;height:8px;border-radius:50%;background:var(--success-color,#43a047)}
 .vtabs .vban{align-self:flex-start;max-width:min(860px,100%);display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2) var(--fb-s3);padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--card-background-color) 85%,var(--primary-color));border:1px solid var(--primary-color);font-size:var(--fb-t-md)}
+/* (0.39.0b10) its words beside its sign: too long for the line, they went under it, and the sign stood alone */
+.vtabs .vban>span{flex:1 1 calc(100% - 40px);min-width:0}
 .vtabs .vban button{border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:var(--fb-r1);padding:var(--fb-s1) var(--fb-s2);cursor:pointer;display:inline-flex;align-items:center;gap:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--primary-text-color)}
 .vtabs .vban button:disabled{opacity:.45;cursor:default}
 .vtabs .vban ha-icon{--mdc-icon-size:16px}
