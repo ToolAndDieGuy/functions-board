@@ -618,7 +618,8 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
   fake.saveGate = new Promise((r) => { open = r; });
   await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
   await until(() => (fake.calls.some((c) => c.kind === 'api' && c.method === 'POST' && /config\/(automation|script)\/config\//.test(c.path)) ? true : null), 15000).catch(() => {});
-  await el(page, async (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 99, y: 99 }; await fbSeed(b, l, b._checksOf(l).concat([c])); }, [lid, chk('k2', 'Second')]);
+  // (each saved as a box moved is: put in memory alone, whether it was there to keep hung on something else waiting to be written)
+  await el(page, async (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 99, y: 99 }; b._save(); await fbSeed(b, l, b._checksOf(l).concat([c])); }, [lid, chk('k2', 'Second')]);
   open(); fake.saveGate = null;
   await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 20000).catch(() => {});
   await fake.idle(400);
@@ -626,7 +627,7 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
   const s1 = await state();
   check('0.37.1 Replace written while another board moved the box and added a check: both kept, with the new one in them (the scan\'s copies were written over them)', JSON.stringify(s1.nodes) === JSON.stringify({ 'cover.garage_door_new': { x: 99, y: 99 } }) && s1.checks.join() === 'k1:cover.garage_door_new,k2:cover.garage_door_new', s1);
   // another board adds a third check; then Undo: what Replace did is taken back, the third check stays
-  await el(page, async (b, [l, c]) => { b._layout(l).nodes['automation.garage_left_open'] = { x: 7, y: 7 }; await fbSeed(b, l, b._checksOf(l).concat([Object.assign(c, { start: { 'light.bed_light': { state: 'on', attributes: {} } }, expect: [{ k: 'state', id: 'light.bed_light', state: 'on' }] })])); }, [lid, chk('k3', 'Third')]);
+  await el(page, async (b, [l, c]) => { b._layout(l).nodes['automation.garage_left_open'] = { x: 7, y: 7 }; b._save(); await fbSeed(b, l, b._checksOf(l).concat([Object.assign(c, { start: { 'light.bed_light': { state: 'on', attributes: {} } }, expect: [{ k: 'state', id: 'light.bed_light', state: 'on' }] })])); }, [lid, chk('k3', 'Third')]);
   await el(page, (b) => b._undo());
   await until(async () => ((await state()).nodes['cover.garage_door'] ? true : null), 10000).catch(() => {});
   const s2 = await state();
