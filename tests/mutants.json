@@ -24749,5 +24749,13 @@
   "suite": "board-palette",
   "only": "functions, pages, what can be done here",
   "expect": "0.39.0b10 what the board makes for a function isn't listed"
+ },
+ {
+  "name": "styles: one is changed and the recorded views aren't recorded again (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".menu{position:absolute;z-index:25;",
+  "replace": ".menu{position:absolute;z-index:26;",
+  "suite": "static",
+  "expect": "0.39.0b10 the recorded views have the styles as they are now"
  }
 ]

@@ -1112,3 +1112,14 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const saves = mainFiles.filter((f) => /createObjectURL|\.download = /.test(f.text)).map((f) => f.rel);
   check('0.39.0b10 a file is saved on this device in one way, core\'s _saveFile', saves.join() === 'board-core.js', saves);
 }
+
+// a view recorded in tests/board/snapshots begins with its styles, as a hash (snapshots.test.js): a style changed and the views not recorded
+// again failed all of them, eleven minutes into the board's suites
+{
+  const { STYLE } = require('./lib/board-lib'), dir = path.join(__dirname, 'board', 'snapshots');
+  let h = 2166136261;
+  for (let i = 0; i < STYLE.length; i++) { h ^= STYLE.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const now = `style {${STYLE.length} chars, #${(h >>> 0).toString(16)}}`, views = fs.readdirSync(dir).filter((f) => f.endsWith('.txt'));
+  const old = views.filter((f) => fs.readFileSync(path.join(dir, f), 'utf8').split('\n')[0] !== now);
+  check('0.39.0b10 the recorded views have the styles as they are now (else: FB_SNAP_UPDATE=1 FB_SUITE=snapshots, and read the diff)', views.length > 30 && old.length === 0, { views: views.length, old: old.slice(0, 5) });
+}
