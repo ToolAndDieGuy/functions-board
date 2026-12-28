@@ -673,6 +673,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .mgmdlg .mgmlist{margin:0;padding-inline-start:var(--fb-s4);display:flex;flex-direction:column;gap:var(--fb-s2)}
 .mgmdlg .mgmlost{display:block;color:var(--secondary-text-color)}
 .mgmdlg .mgmused{color:var(--fb-amber-ink)}
+.mgmdlg .mgmwhy{margin-top:var(--fb-s3);display:flex;flex-direction:column;gap:var(--fb-s2)}
+.mgmdlg .mgmwhy .dwarn{margin:0}
 .earlyg{margin:0 0 var(--fb-s2);padding:var(--fb-s2);border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
 .earlyg .earlygh{display:flex;align-items:flex-start;gap:var(--fb-s2);margin:0 0 var(--fb-s2)}
 .earlyg .earlygh ha-icon{flex:none;color:var(--fb-amber-ink)}

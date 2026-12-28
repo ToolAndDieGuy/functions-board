@@ -41,7 +41,7 @@ export const mergePart = {
       const of = (k) => plan.from.filter((x) => (Array.isArray(x[k]) ? x[k].length : x[k])), names = (l) => l.map((x) => x.name).join(', ');
       return [of('paused').length ? T('mgm_no_paused', { names: names(of('paused')) }) : '',
         ...of('parked').map((x) => P('mgm_no_parked', x.parked.length, { name: x.name, list: this._mergeList(x.parked) })),
-        ...of('named').map((x) => T('mgm_no_named', { list: this._mergeList(x.named), name: x.name, into: plan.into.name })),
+        ...of('named').map((x) => P('mgm_no_named', x.named.length, { list: this._mergeList(x.named), name: x.name, into: plan.into.name })),
         plan.over.length ? T('mgm_no_room', { what: overSaid(plan.over) }) : '',
         plan.bad.length ? T('bd_bad', { why: plan.bad[0].why }) : ''].filter(Boolean);
     },
@@ -55,14 +55,16 @@ export const mergePart = {
         const not = bits([l.frames ? P('mgm_frames', l.frames) : '', l.notes ? P('mgm_notes', l.notes) : '', l.presets ? P('mgm_presets', l.presets) : '', l.buttons ? P('mgm_buttons', l.buttons) : '']);
         const lost = (text, cls = '') => ` <span class="mgmlost${cls}">${esc(text)}</span>`;
         return `<li data-fn="${esc(x.label)}"><b>${esc(x.name)}</b>: ${esc(T('mgm_moves', { count: P('n_pieces', x.pieces), into: plan.into.name }))}${come ? ' ' + esc(T('mgm_with', { list: come })) : ''}`
-          + (l.versions ? lost(P('mgm_vers_left', l.versions)) : '') + (not ? lost(T('mgm_left', { list: not })) : '') + (x.used.length ? lost(T('mgm_used', { list: this._mergeList(x.used), name: x.name, into: plan.into.name }), ' mgmused') : '') + '</li>';
+          + (l.versions ? lost(P('mgm_vers_left', l.versions)) : '') + (not ? lost(T('mgm_left', { list: not })) : '') + (x.used.length ? lost(P('mgm_used', x.used.length, { list: this._mergeList(x.used), name: x.name, into: plan.into.name }), ' mgmused') : '') + '</li>';
       }).join('');
       const more = M.groups.length ? `<li data-groups="1">${esc(T('mgm_groups', { count: P('n_pieces', M.groups.reduce((n, x) => n + x.ids.length, 0)), names: M.groups.map((x) => x.name).join(', ') }))}</li>` : '';
       const why = (M.why ? [M.why] : []).concat(plan ? this._mergeBlocks(plan) : []);
       const what = M.phase === 'read' ? `<p class="muted" role="status">${T('mgm_reading')}</p>` : M.phase === 'err' ? '' : `<ul class="mgmlist">${each}${more}</ul>${plan && plan.unread.length ? `<p class="muted mgmunread">${esc(T('mgm_uses_unread', { list: this._mergeList(plan.unread) }))}</p>` : ''}<p class="hint mgmundo">${T('mgm_undo')}</p>${this._snapFreshNote()}`;
       m.innerHTML = dialog({ help: 'import#merging', cls: 'mgmdlg', icon: 'mdi:call-merge', title: esc(P('mgm_title', M.fns.length)), lead: T('mgm_lead'),
-        body: `<h4 class="mgmh">${T('mgm_stay')}</h4><div class="mgmpick" role="radiogroup" aria-label="${esc(T('mgm_stay'))}">${pick}</div><h4 class="mgmh">${T('mgm_what')}</h4>${what}`
-          + (why.length ? `<div class="mgmwhy" role="alert">${why.map((w) => `<p class="dwarn">${esc(w)}</p>`).join('')}${M.phase === 'err' ? btn({ kind: 'text', act: 'merge-read', icon: 'mdi:refresh', text: T('try_again') }) : ''}</div>` : ''),
+        // (what stands in the way first, under the choice that can end it: on a phone it was under the fold, and the button just off)
+        body: `<h4 class="mgmh">${T('mgm_stay')}</h4><div class="mgmpick" role="radiogroup" aria-label="${esc(T('mgm_stay'))}">${pick}</div>`
+          + (why.length ? `<div class="mgmwhy" role="alert">${why.map((w) => `<p class="dwarn">${esc(w)}</p>`).join('')}${M.phase === 'err' ? btn({ kind: 'text', act: 'merge-read', icon: 'mdi:refresh', text: T('try_again') }) : ''}</div>` : '')
+          + (M.phase === 'err' ? '' : `<h4 class="mgmh">${T('mgm_what')}</h4>${what}`),
         foot: dialogFoot({ cancel: busy ? false : 'cancel', primary: { act: 'merge-go', text: busy ? T('mgm_going') : T('mgm_go', { name: into }), disabled: busy || !plan || !plan.can } }) });
       m.hidden = false;
       const f = m.querySelector('input[name="mgmstay"]:checked'); if (f && !busy) f.focus();

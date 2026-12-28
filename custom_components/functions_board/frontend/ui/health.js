@@ -292,7 +292,8 @@ export const healthPart = {
       };
       if (await say(back)) this._toast(back ? T('hh_undis_done') : /^n\d/.test(sig) ? T('hh_dis_done_worse') : T('hh_dis_done'), [{ text: T('undo'), fn: () => { this._ha.quiet(say(!back), 'it says so if it can\'t', null); } }]);
     },
-    _hhHead(text, n) { return `${text} <span class="hhn">${n}</span>`; },
+    // (0.39.0b9: k, the section: a ? where nothing was found and not all of it could be read, as its tab has)
+    _hhHead(text, n, k) { return `${text} <span class="hhn">${n === 0 && k && healthMissed(this._hh.res)[k] ? '?' : n}</span>`; },
     _hhNone(text) { return `<p class="muted hhnone">${text}</p>`; },
     // (0.39.0b9) a section's rows under what it couldn't read of what it looks at (missed: said in words, '' when all was). With no
     // rows, none is what it says when all was read; when not, that there was none in what was (lib/looked.js)
@@ -381,7 +382,7 @@ export const healthPart = {
       });
       const body = `<p class="vnote">${T('hh_conf_note')}</p>` + this._hhRows(list.map((c, i) => line(c, i)), meant.length ? T('hh_conf_only_meant') : T('hh_conf_none'), this._hhMissLogic())
         + (meant.length ? fold({ key: 'meant', title: P('cfl_meant_n', meant.length), body: meant.map((c, i) => line(c, i, true)).join('') }) : '');
-      return section({ key: 'conf', title: this._hhHead(T('hh_conf_title'), list.length), body });
+      return section({ key: 'conf', title: this._hhHead(T('hh_conf_title'), list.length, 'conf'), body });
     },
     // ---- (0.34.0) what can't work as written
     // (0.35.0) the attributes automations and scripts read, against what the recorder's history shows each entity had
@@ -427,7 +428,7 @@ export const healthPart = {
       const missed = [this._hhMissLogic(), attr && attr.missed ? P('hh_attr_missed', attr.missed) : '', attr && attr.capped ? P('hh_attr_capped', attr.capped) : ''].filter(Boolean).join(' ');
       const body = `<p class="vnote">${T('hh_logic_note')}</p>` + this._hhRows(list.map((x, i) => line(x, i)), attr ? T('hh_logic_none') : '', missed) + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`)
         + this._hhDisFold(['logicIssues', line], ['attr', line]);
-      return section({ key: 'logic', title: this._hhHead(T('hh_logic_title'), list.length), body });
+      return section({ key: 'logic', title: this._hhHead(T('hh_logic_title'), list.length, 'logic'), body });
     },
     // ---- (0.34.0) every template's traps (Template Studio's own), each read by Home Assistant's Jinja
     async _hhTemplates(logic, live) {
@@ -646,7 +647,7 @@ export const healthPart = {
       const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + this._hhRows(t.list.map((x, i) => line(x, i)), T('hh_tpl_none'), missed)
         + this._hhDisFold(['tpl', line]);
       // (0.37.0) and, under them, the templates that haven't been true in a while
-      return section({ key: 'tpl', title: this._hhHead(T('hh_tpl_title'), t.list.length), body: body + this._hhTrueSec() });
+      return section({ key: 'tpl', title: this._hhHead(T('hh_tpl_title'), t.list.length, 'tpl'), body: body + this._hhTrueSec() });
     },
     // Explain, on the template as it is in its automation (its traps there, with their fixes)
     _hhExplain(i) {
@@ -670,7 +671,7 @@ export const healthPart = {
       };
       const missed = this._lookedMissed(Object.assign({}, this._hh.res.looked, { read: this._hh.res.looked.logic, nrMissed: false }));
       const body = `<p class="vnote">${T('hh_gone_note')}</p>` + this._hhRows(list.map((x, i) => line(x, i)), T('hh_gone_none'), missed ? T('hh_part', { what: missed }) : '') + this._hhDisFold(['gone', line]);
-      return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), list.length), body });
+      return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), list.length, 'gone'), body });
     },
     // ---- helpers nothing uses
     _hhOrphanSec() {
@@ -691,7 +692,7 @@ export const healthPart = {
         actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') }), ...this._hhDisBtn('blueprints', b, esc(b.name), was)],
       });
       const bpBody = (this._hh.res.bpMissed ? `<p class="hhbad" role="status">${T('hh_bp_missed')}</p>` : '') + (bp.length ? `<h4 class="hhsub">${P('hh_bp_title', bp.length)}</h4>` + bp.map((b, i) => bpLine(b, i)).join('') : '');
-      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length), body: body + bpBody + this._hhDisFold(['orphans', line], ['blueprints', bpLine]) });
+      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length, 'orph'), body: body + bpBody + this._hhDisFold(['orphans', line], ['blueprints', bpLine]) });
     },
     // ---- configuration
     _hhConfigSec() {
@@ -711,7 +712,7 @@ export const healthPart = {
         more: this._hhMoreBtn('brk-' + p.kind + '-' + p.ref, p.by.slice(1).map((k) => ({ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(k) }), data: { key: k } })), unhtml(this._probText(p))),
       });
       const n = config.length + broken.length, rows = config.map((x, i) => line(x, i)).concat(broken.map((p, i) => brk(p, i)));
-      return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + this._hhRows(rows, T('hh_cfg_none'), this._hhMissLogic()) + this._hhDisFold(['config', line], ['broken', brk]) });
+      return section({ key: 'cfg', title: this._hhHead(T('hh_cfg_title'), n, 'cfg'), body: `<p class="vnote">${T('hh_cfg_note')}</p>` + this._hhRows(rows, T('hh_cfg_none'), this._hhMissLogic()) + this._hhDisFold(['config', line], ['broken', brk]) });
     },
     // ---- runs
     // (0.39.0) what the whole home's automations did in the past two weeks (the integration's days: days.py), and the
@@ -737,7 +738,7 @@ export const healthPart = {
       };
       const { runsMissed, earlyMissed } = this._hh.res, missed = [runsMissed ? T('hh_runs_missed') : '', earlyMissed ? T('hh_early_missed') : ''].filter(Boolean).join(' ');
       const body = `<p class="vnote">${T('hh_runs_note')}</p>${this._hhActHtml()}` + this._hhRows((early ? [early] : []).concat(list.map((x, i) => line(x, i))), T('hh_runs_none'), missed) + this._hhDisFold(['runs', line]);
-      return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length + nE), body });
+      return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length + nE, 'runs'), body });
     },
     // ---- actions: Home Assistant's own pages, or the function (the page gives way first)
     _hhEdit(key, traces) {

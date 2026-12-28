@@ -654,8 +654,9 @@ test('0.39.0 Home health: what couldn\'t be read is said where it matters, and i
   await page.setViewportSize({ width: 412, height: 900 });
   await until(() => el(page, (b) => b._compact || null), 5000);
   await open();
-  const ph = await el(page, (b) => { const box = b._$.page.querySelector('.hhbody'), f = box.querySelector('.hhclear'), r = box.querySelector('.fbsec[data-key=runs]'), w = r && r.querySelector('.hhbad'); return { inFold: !!f && f.contains(r), h: w ? w.offsetHeight : 0, none: f ? f.querySelector('summary').textContent : '' }; });
+  const ph = await el(page, (b) => { const box = b._$.page.querySelector('.hhbody'), f = box.querySelector('.hhclear'), r = box.querySelector('.fbsec[data-key=runs]'), w = r && r.querySelector('.hhbad'); return { inFold: !!f && f.contains(r), h: w ? w.offsetHeight : 0, n: r && r.querySelector('.hhn') ? r.querySelector('.hhn').textContent : null, none: f ? f.querySelector('summary').textContent : '' }; });
   check('0.39.0b9 on a phone its warning is in sight, and its section isn\'t among those with nothing to look at', !ph.inFold && ph.h > 0 && !/Runs/.test(ph.none), ph);
+  check('0.39.0b9 ... with a ? in its heading, not a 0', ph.n === '?', ph);
   await el(page, (b) => { b._showPage({ page: 'home', parts: [] }); });
   const home = await until(() => el(page, (b) => { const x = b._$.page.querySelector('.hlook .hlpart'); return x ? { h: x.offsetHeight, t: x.textContent } : null; }), 8000).catch(() => null);
   check('0.39.0b9 ... and Home says not everything could be read', !!home && home.h > 0 && /Not everything could be read/.test(home.t), home);

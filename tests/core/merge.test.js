@@ -101,7 +101,7 @@ test('What stands in the way is said by name: a pause, and what acts on the labe
   const { home, board } = await start(TWO({ scripts: { night: { alias: 'Good night', sequence: [{ action: 'light.turn_off', target: { label_id: 'porch' } }] } } }));
   await home.act('functions_board', 'pause', null, { function: home.labelOf.Porch, hold: 'maintenance' });
   const says = await board.askMerge('Garage', 'Porch');
-  check('both are said, the button is off', !says.can && says.why.length === 2 && /^Porch is paused\. Resume it first/.test(says.why[0]) && /^Good night act on everything with the label Porch/.test(says.why[1]), says);
+  check('both are said, the button is off', !says.can && says.why.length === 2 && /^Porch is paused\. Resume it first/.test(says.why[0]) && /^Good night acts on everything with the label Porch/.test(says.why[1]), says);
   const other = await board.letStay('Porch');
   check('the other way round neither stands in the way', other.can && !other.why.length && other.stays === 'Porch', other);
 });

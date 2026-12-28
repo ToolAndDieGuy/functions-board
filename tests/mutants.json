@@ -12864,8 +12864,8 @@
  {
   "name": "board: Redo of a function's delete doesn't look at its own data (0.37.2, R4)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "      return a.done;\n    } });",
-  "replace": "      return true;\n    } });",
+  "find": "      return a.done;\n    } };\n    this._push(me);",
+  "replace": "      return true;\n    } };\n    this._push(me);",
   "suite": "board-functions",
   "only": "0\\.37\\.2 a function deleted and undone",
   "expect": "0.37.2 \\(R4\\)"
@@ -23913,5 +23913,23 @@
   "replace": "    back = []",
   "suite": "backend",
   "expect": "test_a_check_an_older_board_put_aside_is_back_while_there_is_room"
+ },
+ {
+  "name": "merge, board: what stands in the way is under everything else (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/merge.js",
+  "find": "P('mgm_no_named', x.named.length, {",
+  "replace": "T('mgm_go', {",
+  "suite": "board-import",
+  "only": "tick any rows",
+  "expect": "one with parked pieces, or whose label something acts on"
+ },
+ {
+  "name": "health: on a phone the heading says 0 of what wasn't read (0.39.0b9)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "${n === 0 && k && healthMissed(this._hh.res)[k] ? '?' : n}</span>`; },",
+  "replace": "${n}</span>`; },",
+  "suite": "board-health",
+  "only": "what couldn't be read is said where it matters",
+  "expect": "with a \\? in its heading, not a 0"
  }
 ]

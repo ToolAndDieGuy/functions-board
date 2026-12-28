@@ -1,4 +1,4 @@
-style {189907 chars, #3c39e19f}
+style {190033 chars, #3df1332d}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -753,7 +753,7 @@ Related, not in this function. Select it to add it."
           div.dtl.sbpane.sbst hidden role="tabpanel"
           div.dtl.sbex.sbpane hidden role="tabpanel"
           div.dtl.sbcov.sbpane hidden role="tabpanel"
-          div.dtl.fchk.sbchk.sbpane data-sig="|true|0" hidden role="tabpanel"
+          div.dtl.fchk.sbchk.sbpane data-sig="|true" hidden role="tabpanel"
             div.fchead
               p.fclead | This function's saved checks. Do something in the sandbox, then to keep it and what came of it.
                 b | Save as a check
