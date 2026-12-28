@@ -3495,6 +3495,7 @@ export const STR = {
     cmp_far_h: 'Other functions',
     cmp_far_read: 'Looking at what else depends on what you changed…',
     cmp_far_err: 'What else this reaches couldn\u2019t be read.',
+    cmp_far_cut: 'It was followed through 12 automations and scripts in a row. There may be more beyond them.',
     cmp_far_none: 'Nothing in another function depends on what you changed.',
     cmp_far_part: '{name} is part of it too.',
     cmp_far_way: 'Goes by it: {way}',

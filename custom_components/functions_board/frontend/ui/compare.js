@@ -147,8 +147,9 @@ export const comparePart = {
       if (!mine()) return false;
       const extra = new Map(more), logic = read.logic.filter((x) => !x.dormant).map((x) => (extra.has(x.id) ? { id: x.id, refs: (x.refs || []).concat(extra.get(x.id)) } : x));
       const o = { logic, fnsOf: (id) => this._fnsOfKey(id), reached: (r) => this._reached(r), sources: read.sources, states: this._hass.states, functions: this._data.functions.slice() };
-      far.list = reachOf([...of.keys(), ...Object.keys(attrs)], o, c.label);
-      far.missed = read.looked.complete ? '' : this._lookedMissed(read.looked);
+      const reach = reachOf([...of.keys(), ...Object.keys(attrs)], o, c.label);
+      far.list = reach.list;
+      far.missed = [reach.cut ? T('cmp_far_cut') : '', read.looked.complete ? '' : this._lookedMissed(read.looked)].filter(Boolean).join(' ');
       return true;
     },
     // (0.39.0b9) what another function's checks said is an answer while they, its rules and its pieces are what they were: changed,

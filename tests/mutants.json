@@ -21393,40 +21393,24 @@
  {
   "name": "reach: the function being edited is among them",
   "file": "custom_components/functions_board/frontend/lib/fnmap.js",
-  "find": "if (x.label === but || !fns.has(x.label)) return;",
-  "replace": "if (!fns.has(x.label)) return;",
+  "find": ".filter((x) => x.label !== but)",
+  "replace": "",
   "suite": "fnmap",
   "expect": "reach: the function being edited is never among them"
  },
  {
   "name": "reach: a shared automation's other functions aren't reached",
   "file": "custom_components/functions_board/frontend/lib/fnmap.js",
-  "find": "    if (isLogic(id)) (o.fnsOf(id) || []).forEach((l) => put({ label: l, steps: 0, path: [id] }, id));\n",
-  "replace": "",
+  "find": "    of(q.id).forEach((l) => { const had",
+  "replace": "    if (q.n) of(q.id).forEach((l) => { const had",
   "suite": "fnmap",
   "expect": "reach: an automation changed reaches the functions it is also part of"
  },
  {
-  "name": "reach: what an automation changes isn't followed",
-  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
-  "find": "      feltBy(e, o).all.forEach((y) => put({ label: y.label, steps: y.steps + 1, path: [id].concat(y.path) }, id));\n",
-  "replace": "",
-  "suite": "fnmap",
-  "expect": "reach: ... and whoever goes by what it changes or runs"
- },
- {
-  "name": "reach: a script it runs isn't of a function",
-  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
-  "find": "      if (isLogic(e)) (o.fnsOf(e) || []).forEach((l) => put({ label: l, steps: 1, path: [id, e] }, id));\n",
-  "replace": "",
-  "suite": "fnmap",
-  "expect": "reach: ... and whoever goes by what it changes or runs"
- },
- {
   "name": "reach: the farthest way wins",
   "file": "custom_components/functions_board/frontend/lib/fnmap.js",
-  "find": "if (!had || had.steps > x.steps)",
-  "replace": "if (!had || had.steps < x.steps)",
+  "find": "if (!had || had.steps > q.n || (",
+  "replace": "if (!had || had.steps < q.n || (",
   "suite": "fnmap",
   "expect": "reach: each function once, by its nearest way"
  },
@@ -25666,5 +25650,45 @@
   "replace": "[s.id, String(s.state)]",
   "suite": "explore",
   "expect": "two values of an attribute are two combinations"
+ },
+ {
+  "name": "reach: it stops at a script the edited automation calls (0.39.0b11, U03)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": ".concat(isLogic(y.ent) && told ? [y.ent] : [])",
+  "replace": ".concat(isLogic(y.ent) && n ? [y.ent] : [])",
+  "suite": "fnmap",
+  "expect": "through a script it calls, to what that sets going"
+ },
+ {
+  "name": "reach: a script's state changing runs it (0.39.0b11, U03)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "changed(e, [e], 0, e, false); });",
+  "replace": "changed(e, [e], 0, e, true); });",
+  "suite": "fnmap",
+  "expect": "from the state alone the script isn't run"
+ },
+ {
+  "name": "reach: where it stops isn't said (0.39.0b11, U03)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": ".some((id) => !seen.has(id))))) cut = true;",
+  "replace": ".some((id) => !seen.has(id))))) cut = false;",
+  "suite": "fnmap",
+  "expect": "a long way is followed for twelve pieces"
+ },
+ {
+  "name": "reach: the longer of two ways as near is told (0.39.0b11, U03)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": " || (had.steps === q.n && had.path.length > q.path.length)) at.set(",
+  "replace": ") at.set(",
+  "suite": "fnmap",
+  "expect": "whoever goes by what it changes or runs, through that"
+ },
+ {
+  "name": "reach: what a piece changes isn't followed",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "    if (q.n < STEPS) does.forEach(",
+  "replace": "    if (q.n && q.n < STEPS) does.forEach(",
+  "suite": "fnmap",
+  "expect": "reach: ... and whoever goes by what it changes or runs"
  }
 ]

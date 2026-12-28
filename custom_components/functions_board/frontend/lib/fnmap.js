@@ -104,44 +104,53 @@ export function functionMap(o) {
   return { nodes, settings, links: out, both: [...both.values()].map((x) => Object.assign(x, { ents: x.ents.sort((p, q) => (p.ent < q.ent ? -1 : 1)) })).sort((x, y) => (x.a + x.b < y.a + y.b ? -1 : 1)) };
 }
 
+// ---- following it (0.39.0b11: one walk, for the Map's "what feels it" and for what an edit reaches; Compare had one of its own, which
+// stopped at a script the edited automation calls). Two edges, one after the other: what an entity does by changing (whoever goes
+// by it, itself or by way of a helper or group made of it) and what a piece does by running (what it sets, and what it runs: a
+// script called runs too, which is another thing than its state changing, that whoever goes by it feels).
+// starts: [{ ent }] an entity that changes, or [{ piece }] an automation or script that may do otherwise than before
+// → { at: Map(function → { label, steps: how many pieces away, path: [each thing on the way], from: the start }), its nearest way, of two
+// as near the one with less on it; cut:
+// it was followed for STEPS pieces and there was more }
+const STEPS = 12;
+function follow(starts, W, of) {
+  const readers = new Map(), at = new Map(), seen = new Set(), queue = [];
+  W.goes.forEach((r, id) => r.forEach((how, e) => { if (!readers.has(e)) readers.set(e, []); readers.get(e).push(id); }));
+  const push = (id, n, path, from) => { if (seen.has(id)) return; seen.add(id); queue.push({ id, n, path: path[path.length - 1] === id ? path : path.concat(id), from }); };
+  // (told: a piece set or ran it: one that is a piece itself runs)
+  const changed = (e, path, n, from, told) => W.after(e).forEach((y) => (readers.get(y.ent) || []).concat(isLogic(y.ent) && told ? [y.ent] : []).forEach((id) => push(id, n + 1, path.concat(y.via.filter((v) => v !== e), y.ent === e ? [] : [y.ent]), from)));
+  let cut = false;
+  // (the pieces an edit is of come first: what they reach is reached from them, not by way of one another)
+  starts.filter((s) => s.piece).forEach((s) => push(s.piece, 0, [s.piece], s.piece));
+  starts.forEach((s) => { const e = s.ent || s.piece; changed(e, [e], 0, e, false); });
+  while (queue.length) {
+    const q = queue.shift(), does = [...(W.does.get(q.id) || new Map()).keys()];
+    of(q.id).forEach((l) => { const had = at.get(l); if (!had || had.steps > q.n || (had.steps === q.n && had.path.length > q.path.length)) at.set(l, { label: l, steps: q.n, path: q.path, from: q.from }); });
+    if (q.n < STEPS) does.forEach((e) => changed(e, q.path.concat(e), q.n, q.from, true));
+    else if (does.some((e) => W.after(e).some((y) => (readers.get(y.ent) || []).concat(isLogic(y.ent) ? [y.ent] : []).some((id) => !seen.has(id))))) cut = true;
+  }
+  return { at, cut };
+}
+
 // what feels it when an entity changes, fails or goes: the automations that go by it, what those change, those that go by that,
 // and so on → [{ label, steps: how many automations away, path: [entity, automation, entity, …, the automation in this function] }],
-// nearest first; and direct: [{ id, how: starts | asks | sets, labels }] everything that names it
+// nearest first; cut: there is more than was followed; and direct: [{ id, how: starts | asks | sets, labels }] everything that names it
 export function feltBy(ent, o) {
-  const W = wires(o), fns = new Set(o.functions || []), of = (id) => (o.fnsOf(id) || []).filter((l) => fns.has(l));
-  const readers = new Map();
-  W.goes.forEach((r, id) => r.forEach((how, e) => { if (!readers.has(e)) readers.set(e, []); readers.get(e).push(id); }));
-  const direct = [];
+  const W = wires(o), fns = new Set(o.functions || []), of = (id) => (o.fnsOf(id) || []).filter((l) => fns.has(l)), direct = [];
   W.goes.forEach((r, id) => { if (r.has(ent)) direct.push({ id, how: r.get(ent), labels: of(id) }); });
   W.does.forEach((w, id) => { if (w.has(ent) && !direct.some((d) => d.id === id)) direct.push({ id, how: 'sets', labels: of(id) }); });
-  const at = new Map(), seen = new Set(), queue = [];
-  const from = (e, path, n) => W.after(e).forEach((y) => (readers.get(y.ent) || []).concat(isLogic(y.ent) && n ? [y.ent] : []).forEach((id) => { if (!seen.has(id)) { seen.add(id); queue.push({ id, n: n + 1, path: path.concat(y.via.filter((v) => v !== e), y.ent === e ? [] : [y.ent], id) }); } }));
-  from(ent, [ent], 0);
-  while (queue.length) {
-    const q = queue.shift();
-    of(q.id).forEach((l) => { if (!at.has(l)) at.set(l, { label: l, steps: q.n, path: q.path }); });
-    if (q.n < 12) (W.does.get(q.id) || new Map()).forEach((x, e) => from(e, q.path.concat(e), q.n));
-  }
-  return { all: [...at.values()], direct: direct.sort((a, b) => (a.id < b.id ? -1 : 1)) };
+  const { at, cut } = follow([{ ent }], W, of);
+  return { all: [...at.values()].map(({ label, steps, path }) => ({ label, steps, path })), cut, direct: direct.sort((a, b) => (a.id < b.id ? -1 : 1)) };
 }
 // (0.39.0b4) what a change reaches: the other functions that could behave differently when these are changed (ids: helpers whose
-// settings change, automations and scripts whose configs do; but: the function being edited) → [{ label, steps, path, from }],
-// nearest first. A helper: whoever goes by it. An automation or script: the functions it is also part of (steps 0), whoever
-// starts from it or runs it, and whoever goes by what it changes. Give o.logic the changed ones with what they name as edited
-// too: what an edit starts to change is reached as well
+// settings change, automations and scripts whose configs do; but: the function being edited) → { list: [{ label, steps, path, from }],
+// nearest first, cut: there is more than was followed }. A helper: whoever goes by it. An automation or script: the functions it is
+// also part of (steps 0), whoever starts from it, and whoever goes by what it changes or runs. Give o.logic the changed ones with
+// what they name as edited too: what an edit starts to change is reached as well
 export function reachOf(ids, o, but) {
-  const W = wires(o), fns = new Set(o.functions || []), at = new Map();
-  const put = (x, from) => { if (x.label === but || !fns.has(x.label)) return; const had = at.get(x.label); if (!had || had.steps > x.steps) at.set(x.label, { label: x.label, steps: x.steps, path: x.path, from }); };
-  (ids || []).forEach((id) => {
-    if (isLogic(id)) (o.fnsOf(id) || []).forEach((l) => put({ label: l, steps: 0, path: [id] }, id));
-    feltBy(id, o).all.forEach((x) => put(x, id));
-    if (isLogic(id)) (W.does.get(id) || new Map()).forEach((x, e) => {
-      // (what it runs or turns on and off is of a function itself; what it changes is what others go by)
-      if (isLogic(e)) (o.fnsOf(e) || []).forEach((l) => put({ label: l, steps: 1, path: [id, e] }, id));
-      feltBy(e, o).all.forEach((y) => put({ label: y.label, steps: y.steps + 1, path: [id].concat(y.path) }, id));
-    });
-  });
-  return [...at.values()].sort((a, b) => a.steps - b.steps || (a.label < b.label ? -1 : 1));
+  const fns = new Set(o.functions || []), of = (id) => (o.fnsOf(id) || []).filter((l) => fns.has(l));
+  const { at, cut } = follow((ids || []).map((id) => (isLogic(id) ? { piece: id } : { ent: id })), wires(o), of);
+  return { list: [...at.values()].filter((x) => x.label !== but).sort((a, b) => a.steps - b.steps || (a.label < b.label ? -1 : 1)), cut };
 }
 // every entity that makes a connection, for the picker
 export const mapEnts = (m) => [...new Set(m.links.flatMap((l) => l.why.flatMap((y) => [y.ent, ...(y.as ? [y.as] : [])])).concat(m.both.flatMap((b) => b.ents.map((e) => e.ent)), (m.settings || []).map((s) => s.ent)))].filter((e) => EID.test(e)).sort();

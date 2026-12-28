@@ -251,7 +251,7 @@ export const mapPart = {
           + (loose.length ? `<div class="fmuse" data-key="u-"><span class="muted">${T('fm_no_fn')}</span><ul class="fmdir">${loose.map(use).join('')}</ul></div>` : '');
         const far = felt.all.filter((x) => x.steps > 1 || !goes.has(x.label));
         return back + this._fmLive(m, s.id) + section({ key: 'direct', title: T('fm_h_direct'), body: uses || `<p class="muted">${this._fmNone(f, T('fm_felt_none'))}</p>` })
-          + (far.length ? section({ key: 'felt', title: T('fm_h_felt'), body: `<p class="muted">${T('fm_felt_lead')}</p>` + far.map((x) => row({ key: 'ft-' + x.label, act: 'fm-fn', data: { id: x.label }, title: esc(this._fnName(x.label)), sub: `${x.steps > 1 ? P('fm_far', x.steps - 1) + ' ' : ''}${way(x)}` })).join('') }) : '');
+          + (far.length ? section({ key: 'felt', title: T('fm_h_felt'), body: `<p class="muted">${T('fm_felt_lead')}</p>` + far.map((x) => row({ key: 'ft-' + x.label, act: 'fm-fn', data: { id: x.label }, title: esc(this._fnName(x.label)), sub: `${x.steps > 1 ? P('fm_far', x.steps - 1) + ' ' : ''}${way(x)}` })).join('') + (felt.cut ? `<p class="muted">${T('cmp_far_cut')}</p>` : '') }) : '');
       }
       const ents = mapEnts(m), names = ents.map((k) => [k, this._boxName(k)]).sort((a, b) => a[1].localeCompare(b[1]));
       const pick = ents.length ? `<label class="fmpick"><span>${T('fm_pick')}</span><select class="fment"><option value="">${T('fm_pick_none')}</option>${names.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select></label>` : '';
