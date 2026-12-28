@@ -820,7 +820,7 @@ export class FunctionsBoard extends HTMLElement {
         this._model = null;
         this._clearWorld();
         // what was watched, listened to or lit belongs to the function that was open (Phase 9)
-        this._stopWatches(label); this._stopMonitors(); this._clearLit(true); this._edgeHoverEnd();
+        this._stopWatches(label); this._stopMonitors(); this._clearLit(true); this._edgeHoverEnd(); this._setTrace(null, true);
         this._cond = new Map(); this._condKeys = null;
       }
       this._renderList();

@@ -885,6 +885,7 @@ export const USES = {
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],
     onoff: ['_onDo', '_onNow', '_onRefDrop'],
+    outline: ['_olTop'],
     parked: ['_parkedStale'],
     problems: ['_checksMark', '_checksWith'],
     removal: ['_howDelete', '_impactFor', '_impactRead', '_itemsStep'],

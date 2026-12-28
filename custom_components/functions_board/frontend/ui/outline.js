@@ -92,7 +92,7 @@ export const outlinePart = {
       if (!this._olOn()) return;
       const S = this._ol || (this._ol = { q: '', sort: 'role', rove: null, sel: null, label: null });
       // another function: its own search (the order chosen stays)
-      if (S.label !== this._model.label) { S.label = this._model.label; S.q = ''; S.rove = null; }
+      if (S.label !== this._model.label) { S.label = this._model.label; S.q = ''; S.find = false; S.rove = null; }
       const all = this._olRows(), rows = outlineSort(outlineFind(all, S.q), S.sort);
       if (!rows.some((r) => r.key === S.rove)) S.rove = (rows.find((r) => r.key === this._sel) || rows[0] || {}).key || null;
       // (0.39.0b6) with the pieces under what each is to the function: a button per section, with how many, that goes there

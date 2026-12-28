@@ -539,13 +539,14 @@ export const versionsPart = {
       const el = this._$.vtabs, label = this._data && this._data.ui.current, tabs = (label && this._vtabs && this._vtabs.get(label)) || [];
       if (!el) return;
       const V = this._ver && this._ver.label === label ? this._ver : null;
-      if (!tabs.length && !V) { el.hidden = true; el.innerHTML = ''; return; }
+      if (!tabs.length && !V) { el.hidden = true; el.innerHTML = ''; this._olTop(); return; }
       el.hidden = false;
       this._fitLitbar();
       const d = V && V.diff, n = d && !V.active ? [d.changed.size ? T('ver_diff_changed', { n: d.changed.size }) : '', d.only.size ? T('ver_diff_only', { n: d.only.size }) : '', d.added.length ? T('ver_diff_added', { n: d.added.length }) : ''].filter(Boolean).join(' ') : '';
       el.innerHTML = `<div class="vtrow"><button class="vtab${V ? '' : ' on'}" data-act="vtab" data-id=""><span class="vdot"></span>${T('ver_current_tab')}</button>`
         + tabs.map((t) => `<span class="vtab${V && V.id === t.id ? ' on' : ''}"><button data-act="vtab" data-id="${esc(t.id)}"><ha-icon icon="mdi:history"></ha-icon>${esc(t.name)}</button><button class="ib" data-act="vtab-win" data-id="${esc(t.id)}" title="${T('ver_new_window')}"><ha-icon icon="mdi:open-in-new"></ha-icon></button><button class="ib" data-act="vtab-x" data-id="${esc(t.id)}" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></span>`).join('') + '</div>'
         + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${V.active ? T('ver_banner_on', { name: esc(V.name), when: esc(this._verWhen(V.at)) }) : T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${n ? ' ' + n : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"${V.active ? ` disabled title="${esc(T('ver_is_active'))}"` : ''}><ha-icon icon="mdi:backup-restore"></ha-icon>${T('ver_restore')}</button></div>` : '');
+      this._olTop();
     },
 
     // ---- making a version active (0.38.0): the integration plans it from what is there now, a person
