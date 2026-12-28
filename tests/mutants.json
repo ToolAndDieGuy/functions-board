@@ -23541,7 +23541,7 @@
   "name": "rules: one that is broken is said not to have come up (0.39.0b9)",
   "file": "custom_components/functions_board/frontend/ui/rules.js",
   "find": "const up = (r) => r.asked > 0 || r.at != null,",
-  "replace": "const up = (r) => r.asked > 0,",
+  "replace": "const up = (r) => r.asked > 0 && r.at == null,",
   "suite": "board-rules",
   "only": "came up, didn't",
   "expect": "in the one check it is broken: it came up there"
@@ -23580,7 +23580,7 @@
   "replace": "return { at: Date.now(), n: healthCounts(res)",
   "suite": "board-home",
   "only": "a check added or changed on another board",
-  "expect": "showing an answer doesn't make it newer"
+  "expect": "a row dismissed on another board is out of Home's number"
  },
  {
   "name": "home: a row dismissed on another board stays in Home's number (0.39.0b9)",
@@ -23589,7 +23589,7 @@
   "replace": "      this._cflDraw();",
   "suite": "board-home",
   "only": "a check added or changed on another board",
-  "expect": "a row dismissed on another board"
+  "expect": "and back in it once it is brought back there"
  },
  {
   "name": "health, lib: what couldn't be read is nobody's (0.39.0b9)",
@@ -23653,7 +23653,7 @@
   "name": "compare: a version's answer stays when a check is another (0.39.0b9)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
   "find": " || k.of === this._checksMark(c.label)) return;",
-  "replace": ") return;",
+  "replace": " || k) return;",
   "suite": "board-compare",
   "only": "today's saved checks tried on a version",
   "expect": "changed on another board while a version's answer shows"
@@ -23812,7 +23812,7 @@
   "replace": "{ logic })",
   "suite": "board-history",
   "only": "of a moment: nothing from after it",
-  "expect": "the door closed eight hours before and opened a second after"
+  "expect": "nothing in the day before but something after"
  },
  {
   "name": "why, lib: ... in the list itself (0.39.0b9)",

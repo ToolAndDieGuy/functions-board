@@ -219,8 +219,8 @@ test('0.39.0 Sort into functions: tick any rows and merge them, and two headings
   // changed between the look and the yes: nothing merged, and the plan as it is now is shown
   fake.mergeAnswer = { replanned: plan({ sig: 'sig-2' }, {}, { checks: 3 }) };
   await fbq(page, '.modal [data-act="merge-go"]').click();
-  const p6 = await until(async () => { const d = await dlg(); return d.why.length ? d : null; }, 8000);
-  check('0.39.0b9 changed since it was looked at: nothing is merged, it says so, and shows what it comes to now', /Something in them changed since this was read\. Nothing was merged/.test(p6.why[0]) && /3 saved checks/.test(p6.list[0]) && !p6.off && (await el(page, (b) => b._data.functions.length)) === 2, p6);
+  const p6 = await until(async () => { const d = await dlg(); return d.why.length ? d : null; }, 8000).catch(() => null);
+  check('0.39.0b9 changed since it was looked at: nothing is merged, it says so, and shows what it comes to now', !!p6 && /Something in them changed since this was read\. Nothing was merged/.test(p6.why[0]) && /3 saved checks/.test(p6.list[0]) && !p6.off && (await el(page, (b) => b._data.functions.length)) === 2, p6);
   // the yes: what was reviewed is handed back, and the step it makes is the integration's to undo
   fake.mergeAnswer = async (m) => { await fake.boardChange([{ op: 'function', label: furn, to: 'out' }]); return { op: 'op-1', pieces: 7, plan: plan(), of: m.sig }; };
   await fbq(page, '.modal [data-act="merge-go"]').click();
