@@ -25258,5 +25258,23 @@
   "replace": "for entry_id in dev.config_entries:",
   "suite": "static",
   "expect": "are read in devices.py only"
+ },
+ {
+  "name": "rules: the editor's list is of the function as it was when it opened (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      this._checkEditLists();\n",
+  "replace": "",
+  "suite": "board-rules",
+  "only": "made with no saved check",
+  "expect": "0.39.0b10 ... a thing the function has since is in the list"
+ },
+ {
+  "name": "rules: a list that takes in a piece loses what was picked in it (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "s.innerHTML = now[i].innerHTML; s.value = v; }",
+  "replace": "s.innerHTML = now[i].innerHTML; s.value = ''; }",
+  "suite": "board-rules",
+  "only": "made with no saved check",
+  "expect": "0.39.0b10 ... a thing the function has since is in the list"
  }
 ]

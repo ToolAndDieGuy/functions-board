@@ -80,6 +80,8 @@ test('0.39.0 Map on a phone: the picture scrolls in its own frame, the words fit
   check('0.39.0b8 on a phone the Map opens on its List: every connection in words', !!first && first.sheet && first.title === 'Every connection' && first.links >= 1 && first.on === 'true', first);
   await fbq(page, '.page .fmbar [data-act="fm-list"]').click();
   await until(() => el(page, (b) => b._$.drawer.hidden || null), 5000).catch(() => null);
+  // (0.39.0b10: and it stays shut: looked at at once, one opened again right after wasn't seen)
+  await page.waitForTimeout(500);
   const pic = await el(page, (b) => { const pg = b._$.page.getBoundingClientRect(), sc = b._$.page.querySelector('.fmscroll').getBoundingClientRect(); return { top: Math.round(sc.top - pg.top), share: Math.round(100 * sc.height / pg.height), drawer: !b._$.drawer.hidden }; });
   check('0.39.0 ... and List let go, the picture is nearly all of the page', pic.top < 70 && pic.share > 85 && !pic.drawer, pic);
   await fbq(page, '.page .fmn').filter({ hasText: 'Morning' }).first().click();

@@ -78,6 +78,15 @@ test('0.39.0 Rules are the function\'s own: made with no saved check, and held o
   check('0.39.0 fn rules: its kinds, how many times left to a check to say', kinds.join() === 'Never together,Not for too long,Left alone,Answered in time', kinds);
   await pick(page, 'k', 'atmost'); await pick(page, 'id', LAMP); await pick(page, 'is', 'on'); await pick(page, 'unit', '60');
   await fbq(page, '.modal .ckrl input[data-f="secs"]').fill('30');
+  // (0.39.0b10) the function gets a piece more while the editor is open (another device, a config that came in late): the thing it goes by is
+  // in the list, and what was picked and typed is as it was. The list was the one it opened with
+  const lists = () => el(page, (b) => { const m = b._$.modal, s = m.querySelector('.ckrl select[data-f="id"]'), n = m.querySelector('.ckrl input[data-f="secs"]'); return s && n ? { ids: [...s.options].map((x) => x.value), id: s.value, secs: n.value, held: b.shadowRoot.activeElement === n } : null; });
+  const l0 = await lists();
+  await addPiece(page, fake, NI, cfg('Night light off', 'turn_off', ifAway), [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(async () => { const x = await lists(); return x && x.ids.includes(AWAY); }, 8000);
+  const l1 = await lists();
+  check('0.39.0b10 ... a thing the function has since is in the list, with what was picked and typed as it was', !!l0 && !l0.ids.includes(AWAY) && !!l1 && l1.ids.includes(AWAY) && l1.id === LAMP && l1.secs === '30' && l1.held, { l0, l1 });
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
   const kept = await until(() => el(page, (b, l) => (b._fnRules(l).length ? { rules: b._fnRules(l), checks: b._checksOf(l).length, all: b._checksAll(l).map((c) => c.id), lines: [...b._$.drawer.querySelectorAll('.fnrl .ckrule')].map((x) => x.textContent.trim()) } : null), lid), 8000);
   check('0.39.0 fn rules: kept as the function\'s, never one of its checks, and said on the tab', kept && JSON.stringify(kept.rules) === JSON.stringify([{ k: 'atmost', id: LAMP, is: 'on', secs: 1800 }]) && kept.checks === 0 && kept.all.join() === 'fn-rules' && kept.lines.join() === 'Bed Light must not stay on for longer than 30 min', kept);

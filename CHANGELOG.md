@@ -315,6 +315,7 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 - **Two devices, and a function deleted or merged on one while you were typing on the other** (a name, a time in Edit): the other said
   "Could not save the layout: Cannot read properties of undefined", tried again every minute, and it could say that a function that was
   gone "was rearranged on another board".
+- **What a rule can be about** was the list as the editor opened. A piece the function got while it was open wasn't in it.
 - **Home Assistant's log** said, as a function was taken off (Home Assistant 2026.12), that the integration uses something that goes away in
   2027.10. It no longer does.
 - **Make active** said "The saved checks come back too" of a version from before there were any, and those you had saved since went. It now

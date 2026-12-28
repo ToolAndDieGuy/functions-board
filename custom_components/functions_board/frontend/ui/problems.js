@@ -397,8 +397,19 @@ export const problemsPart = {
       const r = typedNumber(t.value, { unit: +(u && u.value) || 1 });
       el.textContent = r.bad ? '' : this._ruleEdge(Object.assign({}, x, { secs: r.v }));
     },
-    _checkEditDraw() {
-      const d = this._chkEdit, m = this._$.modal, c = d.c, unsaid = c.expect.some((x) => this._ruleUnsaid(x));
+    _checkEditDraw() { const m = this._$.modal; m.hidden = false; m.innerHTML = this._checkEditHtml(); },
+    // (0.39.0b10) the function was read again while the editor is open (a piece added to it, a config that came in late): what a rule or an
+    // expectation can be about takes that in, and what is picked, typed and in hand stays. It was the list as it opened
+    _checkEditLists() {
+      const LISTS = 'select[data-f="id"],select[data-f="other"],select[name="ckxid"]', m = this._$.modal, was = this._chkEdit && !m.hidden && m.querySelector('.ckdlg') ? [...m.querySelectorAll(LISTS)] : [];
+      if (!was.length) return;
+      const t = document.createElement('template');
+      t.innerHTML = this._checkEditHtml();
+      const now = [...t.content.querySelectorAll(LISTS)];
+      if (now.length === was.length) was.forEach((s, i) => { const v = s.value; if (s.innerHTML !== now[i].innerHTML) { s.innerHTML = now[i].innerHTML; s.value = v; } });
+    },
+    _checkEditHtml() {
+      const d = this._chkEdit, c = d.c, unsaid = c.expect.some((x) => this._ruleUnsaid(x));
       // (0.39.0b3) it was saved elsewhere since this was opened (another tab, another person): said, with what can be done.
       // What is written here stays as it is until one of the two is picked
       const newer = !d.newer ? '' : `<div class="cknewer" role="alert"><ha-icon icon="mdi:account-alert-outline" aria-hidden="true"></ha-icon><div><p>${d.newer === 'gone' ? T('chk_newer_gone') : d.fn ? T('chk_newer_rules') : T('chk_newer')}</p><div class="cknewb">`
@@ -414,21 +425,18 @@ export const problemsPart = {
       const rules = c.expect.map((x, i) => (isRule(x) ? this._ruleHtml(c, x, i, !d.fn && c.expect.length < 2, d.fn, d.bad.get(x)) : '')).join(''), later = this._sync.later(d.label, d.id);
       if (d.fn) {
         const held = this._checkRules(d.label).filter((x) => x.k !== 'times').length;
-        m.hidden = false;
-        m.innerHTML = dialog({ help: 'testing#rules',
+        return dialog({ help: 'testing#rules',
           cls: 'ckdlg ckfn', icon: 'mdi:ruler', title: T('rules_h', { fnName: esc(this._fnName(d.label)) }), lead: T('rules_lead'), wide: true,
           body: `${rules ? `<ul class="cksteps cked">${rules}</ul>` : `<p class="muted">${T('rules_none')}</p>`}${btn({ kind: 'text', act: 'chk-r-add', icon: 'mdi:plus', text: T('chk_rule_add') })}${held ? `<p class="muted">${P('rules_in_checks', held)}</p>` : ''}${newer}<div class="dval" role="status"></div>`,
           foot: dialogFoot({ cancel: 'cancel', primary: { act: 'chk-edit-go', cls: 'named', text: T('rules_save', { fnName: this._fnName(d.label) }), title: T('rules_save', { fnName: this._fnName(d.label) }), disabled: unsaid }, reason: unsaid ? T('chk_rule_unsaid') : '' }),
         });
-        return;
       }
       const exps = c.expect.map((x, i) => (isRule(x) ? '' : `<li class="ckeo" data-key="x${i}"><span class="cket">${x.k === 'state' ? T('chk_x_state', { name: esc(this._checkName(x.id)), state: '' }) : x.k === 'attr' ? T('chk_x_state', { name: esc(this._subjName(x.id, x.attr)), state: '' }) : this._expText(x)}</span>${x.k === 'state' || x.k === 'attr' ? `<input data-ckx="${i}" aria-label="${esc(T('chk_e_state'))}" value="${esc(x.state)}">` : ''}`
         + `<button class="ib" data-act="chk-x-del" data-i="${i}" title="${esc(T('chk_e_drop_x'))}"${off(c.expect.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`)).join('');
       // what an expectation can be about: what it starts from, what took part, and what's on the board
       const ids = [...new Set(Object.keys(c.start).concat(c.items, this._model ? [...this._model.nodes.keys()].filter((k) => !k.includes(':')) : []))].sort((a, b) => this._checkName(a).localeCompare(this._checkName(b)));
       const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
-      m.hidden = false;
-      m.innerHTML = dialog({ help: 'testing#saved-checks',
+      return dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:clipboard-edit-outline', title: T('chk_edit_h'), lead: T('chk_edit_lead'), wide: true,
         body: ''
           + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(c.name)}">` })
@@ -656,6 +664,7 @@ export const problemsPart = {
       m.problems = sp.shown; m.dismissed = sp.hidden; m.ignored = sp.ignored || [];
       this._noteProblems(label, m.problems);
       this._renderHeader();
+      this._checkEditLists();
       if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
       // (0.37.0) the count on the function's Problems tab follows, whichever of its tabs shows
       else this._inspFnRefresh();

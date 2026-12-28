@@ -919,6 +919,8 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
   const moved = (await draftOf(K)).actions.map((a) => a.action || 'delay');
   check('0.37.0 (b10) dragged by its grip to the end of its list (where it will go marked as it moves), the step is there in the unsaved changes; the trigger is no place to drop it', moved.join() === 'delay,light.turn_off,light.turn_on' && mark === '-,-,-,drag,-,after' && /change/.test(await foot()), { moved, mark });
   // ... and only among the steps of its own list: over a trigger (which has a grip of its own), nothing is marked and nothing moves
+  // (0.39.0b10: both in sight, clear of the pane's edges. Held near one it scrolls, and what is under the pointer is something else a moment later)
+  await el(page, (bb) => { const p = bb._$.drawer.querySelector('.tune'), t = p.querySelector('.tgrp[data-key="triggers"] .tline'); if (t) p.scrollTop += t.getBoundingClientRect().top - p.getBoundingClientRect().top - 90; });
   const g2 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, mid: w.top + w.height / 2 }; }));
   const from = g2.find((g) => /^\["actions",1\]/.test(g.key)), trig = g2.find((g) => /^\["triggers",0/.test(g.key));
   await page.mouse.move(from.x, from.y);
