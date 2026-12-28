@@ -26305,7 +26305,7 @@
  {
   "name": "edit: who else goes by a setting is known only after a look at Home (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "      if (!a || this._store.movedOn('home')) this._clock.once('hhedit', Math.max(LOOK_SETTLE_MS, this._hhSumDue()), () => { if (!this._dw.is('tune')) return; if (this._hhSumDue()) this._tuneDraw(); else this._hhPrime(true); });\n",
+  "find": "      if (!a || this._store.movedOn('home')) this._clock.after('hhedit', Math.max(LOOK_SETTLE_MS, this._hhSumDue()), () => { if (!this._dw.is('tune')) return; if (this._hhSumDue()) this._tuneDraw(); else this._hhPrime(true); });\n",
   "replace": "",
   "suite": "board-edit",
   "only": "0.32.0",

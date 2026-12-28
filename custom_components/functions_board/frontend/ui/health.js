@@ -130,7 +130,7 @@ export const healthPart = {
     // yet, or one from before a change, a look is asked for: when one is due, and never at the moment of a save
     _hhReaders(eid) {
       const a = this._store.answer('home');
-      if (!a || this._store.movedOn('home')) this._clock.once('hhedit', Math.max(LOOK_SETTLE_MS, this._hhSumDue()), () => { if (!this._dw.is('tune')) return; if (this._hhSumDue()) this._tuneDraw(); else this._hhPrime(true); });
+      if (!a || this._store.movedOn('home')) this._clock.after('hhedit', Math.max(LOOK_SETTLE_MS, this._hhSumDue()), () => { if (!this._dw.is('tune')) return; if (this._hhSumDue()) this._tuneDraw(); else this._hhPrime(true); });
       return (a && a.value && a.value.readers && a.value.readers[eid]) || [];
     },
     // of these automations, those whose last run failed (none known before the first look)
