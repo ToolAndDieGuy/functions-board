@@ -617,3 +617,14 @@ async def test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_a
     board.hub._look_slowly = wrong
     await board.hub.async_look()
     assert caplog.text.count("couldn't be looked at") == 2, "said again once it had been looked at"
+
+    # and between two of them Home Assistant gets its turn
+    order: list[str] = []
+
+    async def quick(lab: str, reads: Any = None) -> None:
+        order.append(lab)
+        hass.loop.call_soon(order.append, "a turn")
+
+    board.hub._look_slowly = quick
+    await board.hub.async_look()
+    assert order == [label, "a turn", "attic", "a turn"]

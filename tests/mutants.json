@@ -26632,5 +26632,14 @@
   "suite": "backend",
   "only": "test_boarddata",
   "expect": "test_a_helper_set_up_again_is_told_and_looked_at"
+ },
+ {
+  "name": "look: Home Assistant gets no turn between two functions (0.39.0b11)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "                await asyncio.sleep(0)\n                if self._stopped:\n",
+  "replace": "                if self._stopped:\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_at"
  }
 ]

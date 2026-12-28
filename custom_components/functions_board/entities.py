@@ -33,6 +33,7 @@ signed in may pause and resume. From Home Assistant a switch is whole or refused
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -517,6 +518,9 @@ class Hub:
                     if label not in self._unlooked:
                         _LOGGER.exception("The function %s couldn't be looked at", label)
                     self._unlooked.add(label)
+                # (0.39.0b11) Home Assistant's own work in between: nothing in the look waits for anything, and with 44 functions of ten
+                # automations each it stood still for half a second
+                await asyncio.sleep(0)
                 if self._stopped:
                     return
             await self._last_snapshot()
