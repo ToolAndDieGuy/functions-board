@@ -24677,5 +24677,23 @@
   "replace": "      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b.text])); a.download = b.file; a.click();",
   "suite": "static",
   "expect": "0.39.0b10 a file is saved on this device in one way"
+ },
+ {
+  "name": "history: an automation was changed by its device (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "text: VER_DOMAINS.has(d) || d === 'sun' ? T('ha_itself') : T('its_device_or_integration') };",
+  "replace": "text: T('its_device_or_integration') };",
+  "suite": "board-history",
+  "only": "no choice of how far back",
+  "expect": "0.39.0b10 with nobody named, an automation was changed by Home Assistant"
+ },
+ {
+  "name": "history: why a check can't tell begins in the middle of a sentence (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/fnlog.js",
+  "find": "sub: cap(r.unsure[0].why || '')",
+  "replace": "sub: r.unsure[0].why || ''",
+  "suite": "board-fnlog",
+  "only": "the edits and the checks among the runs",
+  "expect": "0.39.0b10 ... and one that can't tell why, as a sentence of its own"
  }
 ]

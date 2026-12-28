@@ -121,11 +121,15 @@ test('0.39.0b8 History has no choice of how far back it goes: it reads the last 
   await openFn(page, /garage/i);
   // (what an older board kept of the choice says nothing now)
   await el(page, (b) => { b._data.ui.dbgBack = 1440; });
+  const auto = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  fake.logbook = [{ when: Date.now() / 1000 - 90, entity_id: auto, state: 'on' }, { when: Date.now() / 1000 - 60, entity_id: 'cover.garage_door', state: 'open' }];
   await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await until(() => el(page, (b) => (b._dbg && b._dbg.rec && !b._dbg.filling) || null), 10000).catch(() => null);
   const backAsked = () => { const xs = [...fake.subs.values()].filter((v) => v.msg.type === 'logbook/event_stream'); const x = xs[xs.length - 1]; return x ? Math.round((Date.now() - Date.parse(x.msg.start_time)) / 60000) : null; };
   const r = await el(page, (b) => ({ range: b._$.drawer.querySelectorAll('.dback, [data-act="dbg-back"]').length, older: b._$.drawer.querySelectorAll('.dbold').length }));
   check('0.39.0b8 the logbook is followed from 15 minutes back, with nothing to pick and no line across the list', r.range === 0 && r.older === 0 && Math.abs(backAsked() - 15) <= 1, { r, back: backAsked() });
+  const by = await until(() => el(page, (b, k) => { const says = (key) => { const e = b._dbg.entries.find((x) => x.kind === 'state' && x.key === key), x = e && b._$.drawer.querySelector(`.dtl [data-id="${e.id}"]`); return x && x.textContent.replace(/\s+/g, ' '); }; const r = [says(k), says('cover.garage_door')]; return r[0] && r[1] ? r : null; }, auto), 6000).catch(() => null) || [];
+  check('0.39.0b10 with nobody named, an automation was changed by Home Assistant, which has no device; a door by its device or integration', /by Home Assistant/.test(by[0]) && !/device/.test(by[0]) && /by its device or integration/.test(by[1]), by);
   check('0.39.0b8 History\'s reach: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

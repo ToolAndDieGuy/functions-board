@@ -202,8 +202,8 @@ function pairLists(listA, listB, keyFn) {
 
 // a trigger, condition or action that's still there, changed: what it was and what it is, how long it must last,
 // and its template
-// (a sentence that starts with what changed starts with a capital, unless that's an id)
-const cap = (x) => (/^[a-z_]+\.[a-z0-9_]/.test(String(x)) ? String(x) : String(x).replace(/^./, (c) => c.toUpperCase()));
+// a sentence starts with a capital, unless what it starts with is an id
+export const cap = (x) => (/^[a-z_]+\.[a-z0-9_]/.test(String(x)) ? String(x) : String(x).replace(/^./, (c) => c.toUpperCase()));
 const durLines = (a, b, what, area, out, K) => {
   if (canon(a.for) === canon(b.for)) return;
   const da = fmtDiffDur(a.for), db = fmtDiffDur(b.for);

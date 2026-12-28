@@ -1,4 +1,4 @@
-import { applyChanges, btn, canon, diffConfigs, diffSnapshots, errText, esc, followed, followedKept, isChange, logCanBack, logCanRemake, logEntries, logIsHelper, logSides, P, T } from '../lib/index.js';
+import { applyChanges, btn, canon, cap, diffConfigs, diffSnapshots, errText, esc, followed, followedKept, isChange, logCanBack, logCanRemake, logEntries, logIsHelper, logSides, P, T } from '../lib/index.js';
 
 const KEEP = [30, 90, 365, 0];
 
@@ -42,7 +42,7 @@ export const fnlogPart = {
       const r = e.row, by = r.by ? T('by', { text: r.by }) : '', names = e.ents.map((k) => this._boxName(k)), list = names.slice(0, 3).join(', ') + (names.length > 3 ? T('and_more', { n: names.length - 3 }) : '');
       if (e.kind === 'check') {
         const nm = (l) => l.map((x) => x.name).join(', ');
-        return r.failed.length ? { main: P('fl_checks_failed', r.failed.length, { names: nm(r.failed) }), sub: r.failed[0].why || '' } : r.unsure.length ? { main: P('fl_checks_unsure', r.unsure.length, { names: nm(r.unsure) }), sub: r.unsure[0].why || '' } : { main: P('fl_checks_ok', r.ok.length), sub: nm(r.ok) };
+        return r.failed.length ? { main: P('fl_checks_failed', r.failed.length, { names: nm(r.failed) }), sub: r.failed[0].why || '' } : r.unsure.length ? { main: P('fl_checks_unsure', r.unsure.length, { names: nm(r.unsure) }), sub: cap(r.unsure[0].why || '') } : { main: P('fl_checks_ok', r.ok.length), sub: nm(r.ok) };
       }
       const v = r.version || '';
       switch (r.kind) {

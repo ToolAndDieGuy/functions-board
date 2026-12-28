@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, inLogbook, OUTCOME, runEnded, runPath, stopAsk, stopAt, stopCond, stopOf, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, inLogbook, OUTCOME, runEnded, runPath, stopAsk, stopAt, stopCond, stopOf, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, VER_DOMAINS, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -220,7 +220,13 @@ export const debugPart = {
       if (et === 'call_service') return { kind: 'user', text: (ev.context_user_id ? this._userName(ev.context_user_id) : T('an_action')) + (ev.context_domain ? ` (${ev.context_domain}.${ev.context_service})` : '') };
       if (ev.context_user_id) return { kind: 'user', text: this._userName(ev.context_user_id) };
       if (et) return { kind: 'event', text: et };
-      return { kind: 'self', text: T('its_device_or_integration') };
+      return this._dbgSelf(ev.entity_id);
+    },
+    // nobody and nothing is named with it: its device, or what Home Assistant runs itself (a timer that ran out, an automation loaded
+    // again after an edit), which has none
+    _dbgSelf(key) {
+      const d = String(key || '').split('.')[0];
+      return { kind: 'self', text: VER_DOMAINS.has(d) || d === 'sun' ? T('ha_itself') : T('its_device_or_integration') };
     },
     _dbgLogbook(msg) {
       const g = this._dbg;
@@ -433,7 +439,7 @@ export const debugPart = {
         if (d === 'script') return;
         const cx = s.context || {}, run = this._dbgRunByCtx(cx.id), t = Date.parse(s.last_changed) || Date.now();
         const by = run ? { kind: run.run.domain === 'script' ? 'script' : 'auto', key: run.key, text: this._nameOf(run.key) }
-          : this._sim.get(k) === cx.id ? { kind: 'user', text: T('a_test_simulated') } : cx.user_id ? { kind: 'user', text: this._userName(cx.user_id) } : { kind: 'self', text: T('its_device_or_integration') };
+          : this._sim.get(k) === cx.id ? { kind: 'user', text: T('a_test_simulated') } : cx.user_id ? { kind: 'user', text: this._userName(cx.user_id) } : this._dbgSelf(k);
         this._dbgAdd({ id: 'st:' + k + ':' + t, kind: 'state', t, key: k, state: s.state, by });
       });
     },

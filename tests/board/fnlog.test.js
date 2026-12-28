@@ -52,6 +52,8 @@ test('0.39.0 History has the edits and the checks among the runs, says what an e
   const all = await rows();
   check('0.39.0 all of it is one list, newest first: the edits, what the checks said, and the runs between them', all.filter(([k]) => k !== 'state' && k !== 'call').map(([k]) => k).join() === 'run,run,run,check,edit,check,edit,edit', all);
   check('0.39.0 ... each in words: what was edited, which version by whom, which check fails', all.some(([k, t]) => k === 'edit' && /^Edited: Dawn light/.test(t)) && all.some(([, t]) => /Version saved: Summer.*Pat/.test(t)) && all.some(([k, t]) => k === 'check' && /A check fails: Check 2.*must not stay on/.test(t)) && all.some(([k, t]) => k === 'check' && /All 2 checks pass/.test(t)), all);
+  const cant = await el(page, (b) => b._flWords({ kind: 'check', ents: [], row: { ok: [], failed: [], unsure: [{ id: 'c2', name: 'Check 2', why: 'it reads Sun, which the check didn\'t capture.' }] } }));
+  check('0.39.0b10 ... and one that can\'t tell why, as a sentence of its own', cant.main === 'A check can\'t tell: Check 2' && /^It reads Sun/.test(cant.sub), cant);
   await until(async () => ((await rows()).some(([k, t]) => k === 'run' && /usually about/.test(t)) ? true : null), 12000).catch(() => null);
   const slow = (await rows()).find(([k, t]) => k === 'run' && /usually about/.test(t));
   check('0.39.0 a run far longer than that automation\'s own says so where it is', !!slow && /took 5 min, usually about 4 s/.test(slow[1]), slow || (await rows()));

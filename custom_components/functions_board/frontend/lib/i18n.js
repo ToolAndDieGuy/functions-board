@@ -1494,6 +1494,7 @@ export const STR = {
     an_automation_or_script: 'an automation or script',
     an_action: 'an action',
     its_device_or_integration: 'its device or integration',
+    ha_itself: 'Home Assistant',
     test: 'Test: {message}',
     another_board: 'another board',
     a_test_simulated: 'a test (simulated)',

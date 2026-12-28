@@ -1,4 +1,4 @@
-import { analyze, attrOnly, btn, canon, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpLane, cmpMoved, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { analyze, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpLane, cmpMoved, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -11,7 +11,6 @@ const HOW = { broken: 'bad', cant: 'unsure', already: 'was', fixed: 'ok', same: 
 const DAYS = [1, 3, 7];
 // how many entities' bars are shown
 const SHOWN = 4;
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const comparePart = {
     /* ======================================================================================================

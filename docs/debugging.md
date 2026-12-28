@@ -49,7 +49,8 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
   actions called and tests. **Pause** (beside it; on a phone it alone is there, and **Paused** once it is) stops adding, so the list holds still while you read; **Follow live
   again** reads what happened meanwhile and carries on. Closing History stops it.
 - **Each row** says when, what happened and what caused it: "Garage: left open · finished", "triggered by Garage Door
-  changing to open", "started by you", "by a test (simulated)", "by another board", "by its device or integration". A
+  changing to open", "started by you", "by a test (simulated)", "by another board", "by its device or integration", "by Home
+  Assistant" (its own pieces, with nobody named: a timer that ran out, an automation loaded again after an edit). A
   run that failed is red, one still going blue and one that timed out amber. One its conditions stopped says which, and
   what it needed.
 - **The tabs** filter the list: **All**, **Changes**, **Runs**, **Edits**, **Calls** and **Tests**, each with a count.
