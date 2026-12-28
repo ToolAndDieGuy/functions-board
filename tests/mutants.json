@@ -18230,9 +18230,9 @@
  },
  {
   "name": "compare: a config changed elsewhere leaves the answer up",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      this._cmpChanged();\n",
-  "replace": "",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._tuneRefresh();\n      this._answersMoved();\n",
+  "replace": "      this._tuneRefresh();\n",
   "suite": "board-compare",
   "only": "0.39.0 Compare: the first difference",
   "expect": "a config changed elsewhere: the answer goes"
