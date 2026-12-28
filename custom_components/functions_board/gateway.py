@@ -59,6 +59,7 @@ from homeassistant.util import slugify
 
 from . import unfinished
 from .const import DOMAIN, HELPER_COLLECTIONS
+from .devices import entries_of
 from .prints import same
 
 # what has a config Home Assistant keeps in a file of its own, written through its config view
@@ -836,7 +837,7 @@ class Gateway:
             reg = dr.async_get(self.hass)
             for did in device_ids:
                 dev = reg.async_get(did)
-                if dev is not None and set(dev.config_entries) <= {entry_id}:
+                if dev is not None and set(entries_of(dev)) <= {entry_id}:
                     reg.async_remove_device(did)
 
         self._own("device.drop", run)

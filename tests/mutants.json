@@ -25242,5 +25242,21 @@
   "replace": ": true);",
   "suite": "boardsync",
   "expect": "but a box moved here"
+ },
+ {
+  "name": "devices: what Home Assistant is about to drop is used, and it says so in its log (0.39.0b10)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "set(entries_of(dev)) <= {entry_id}",
+  "replace": "set(dev.config_entries) <= {entry_id}",
+  "suite": "backend",
+  "expect": "test_a_hybrid_is_named_so_and_its_ids_stay_plain"
+ },
+ {
+  "name": "devices: the entries a device belongs to are read past devices.py (0.39.0b10)",
+  "file": "custom_components/functions_board/zwave.py",
+  "find": "for entry_id in entries_of(dev):",
+  "replace": "for entry_id in dev.config_entries:",
+  "suite": "static",
+  "expect": "are read in devices.py only"
  }
 ]

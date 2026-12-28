@@ -15,6 +15,8 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
+from .devices import entries_of
+
 # a node's device identifier is "<home id>-<node id>"; a child device Home Assistant makes for one of its endpoints is
 # "<home id>-<node id>-<endpoint>", and one for a group of endpoints its device config names "<home id>-<node id>-g<group>"
 # (zwave_js/helpers.py, get_endpoint_device_id)
@@ -67,10 +69,7 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
     if node_id is None:
         return None
     try:
-        # (a device belongs to one config entry from Home Assistant 2026.12, `config_entry_id`; to several before, and
-        # reading those there is deprecated)
-        own = getattr(dev, "config_entry_id", None)
-        for entry_id in [own] if own else list(getattr(dev, "config_entries", ()) or ()):
+        for entry_id in entries_of(dev):
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is None or entry.domain != "zwave_js":
                 continue

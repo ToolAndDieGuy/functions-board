@@ -46,6 +46,7 @@ from homeassistant.loader import async_get_integration
 
 from . import unfinished
 from .const import HELPER_COLLECTIONS, LAYOUT_ASIDE, PAUSE_KEYS
+from .devices import all_devices
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
 from .prints import canon, device_ids_in, mark, short_hash
@@ -88,13 +89,6 @@ def entry_dict(e: er.RegistryEntry) -> dict[str, Any]:
         "disabled_by": e.disabled_by.value if e.disabled_by else None,
         "aliases": sorted(a for a in e.aliases if isinstance(a, str)),
     }
-
-
-def all_devices(hass: HomeAssistant) -> list[dr.DeviceEntry]:
-    """Every device (Home Assistant hands its device registry out as entries from 2026.12, as ids before)."""
-    reg = dr.async_get(hass)
-    found = [reg.async_get(d) if isinstance(d, str) else d for d in reg.devices]
-    return [d for d in found if d is not None]
 
 
 def _whole_inputs(cfg: Any) -> Any:

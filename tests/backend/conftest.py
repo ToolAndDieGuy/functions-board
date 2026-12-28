@@ -22,6 +22,16 @@ def auto_enable_custom_integrations(enable_custom_integrations):
     return
 
 
+@pytest.fixture(autouse=True)
+def nothing_of_ours_going_away(caplog: pytest.LogCaptureFixture):
+    """(0.39.0b10) What an integration uses that Home Assistant is about to drop it says in its log, once for each place, with the
+    integration's name on it and where to report it. Nobody looked: a function taken off had it in people's logs since 2026.12. A
+    test in which it says so of ours fails."""
+    yield
+    said = [r.getMessage() for when in ("setup", "call") for r in caplog.get_records(when) if "custom integration 'functions_board'" in r.getMessage()]
+    assert not said, said[0]
+
+
 # the suites about the engine's own commands: they get the commands as they are
 OWN_READS = {"test_ws_engine", "test_switching"}
 

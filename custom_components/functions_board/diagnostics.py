@@ -35,9 +35,9 @@ from homeassistant.helpers import (
 )
 from homeassistant.loader import async_get_integration
 
-from .reader import all_devices
-from .setaside import KINDS
 from .const import DOMAIN
+from .devices import all_devices
+from .setaside import KINDS
 
 # values under these keys are someone's words: anonymised, only their length is kept
 # a recipe's spec (0.16.1): the keys whose strings are a choice the recipe offers, not words

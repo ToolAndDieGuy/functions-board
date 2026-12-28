@@ -24,9 +24,9 @@ from homeassistant.helpers import area_registry as ar, entity_registry as er, la
 
 from .boarddata import blank, change, change_now, layout_mark, why_not
 from .checks import RULES_ID
+from .devices import all_devices
 from .gateway import Refused
 from .prints import canon, mark
-from .reader import all_devices
 from .storage import WriteFailed
 
 _GONE: Any = object()

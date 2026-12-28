@@ -486,6 +486,9 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   }
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
   check('Python: no service called, state set, or registry, config or helper changed outside the write gateway', acts.length > 0 && acts.every((a) => a.startsWith('gateway.py ')), acts.filter((a) => !a.startsWith('gateway.py ')));
+  // (0.39.0b10) what differs between Home Assistants about its devices is known in one module
+  const devs = py.filter(({ f, t }) => f !== 'devices.py' && /\.devices\b(?!\s*import)|\bdev\w*\.config_entries\b|"config_entries"/.test(t.replace(/"devices"/g, ''))).map(({ f }) => f);
+  check('Python: every device, and the config entries one belongs to, are read in devices.py only', !devs.length, devs);
   check('Python: Home Assistant\'s own routes and collections are reached for in the write gateway only', reach.length > 0 && reach.every((a) => a.startsWith('gateway.py ')), reach.filter((a) => !a.startsWith('gateway.py ')));
   // (0.38.0rc13) An automation is turned on or off in one place, pause.py's reconcile(), from the facts it keeps (who
   // pauses what, and what should be on): a version, Turn on, Undo and a copy made again hand it what they decided. The

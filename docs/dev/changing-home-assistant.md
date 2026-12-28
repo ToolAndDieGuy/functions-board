@@ -334,3 +334,13 @@ function:
 And for any look whose answer an entity shows: **not looked yet, and a look that failed, are `None`, never "nothing".**
 `MissingRefs.found` is `None` until a look has finished, and the entities are unknown then. A look that crashes and leaves
 its start value standing reads as good news.
+
+## What Home Assistant is about to drop (0.39.0b10)
+
+It says so in its log, once for each place, with the integration's name on it and a link to report it ("Detected that custom integration
+'functions_board' accesses …"). A function taken off had one in people's logs, and no test looked. Now every backend test
+(`nothing_of_ours_going_away`, `tests/backend/conftest.py`) and every test on the core (`tests/core/fixtures.js`) fails where it is said of
+ours, so the weekly run on the beta finds the next one.
+
+What differs between the Home Assistants supported is known in one place each: **its devices in `devices.py`** (`all_devices`, `entries_of`:
+entries or ids, one config entry or several; a static rule keeps them there), its form fields in the gateway's `_fields`.

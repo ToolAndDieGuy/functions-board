@@ -1,6 +1,7 @@
 // A test on a real core (tests/core/README.md): `start(home)` gives it a Home Assistant of its own on that home, and the
 // board open on it, as { home, board, page }. After it, whatever went wrong and wasn't asked for fails it: an error on the
-// page, a call that failed (page.allowFail names the ones a test means to), or an error of ours in Home Assistant's log.
+// page, a call that failed (page.allowFail names the ones a test means to), an error of ours in Home Assistant's log, or its word
+// that we use what it is about to drop.
 const base = require('@playwright/test');
 const lib = require('../e2e/lib');
 const { FakeHA } = require('../board/fake-ha');
@@ -8,7 +9,7 @@ const { Core, Host } = require('./core');
 const { Board } = require('./board');
 
 lib.hooks.soft = (ok, msg) => base.expect.soft(ok, msg).toBe(true);
-const OURS = /functions_board|Error doing job/;
+const OURS = /functions_board|Error doing job/, GOING = /custom integration 'functions_board'/;
 
 const test = base.test.extend({
   host: [async ({}, use) => { const h = new Host(); await use(h); h.stop(); }, { scope: 'worker' }],
@@ -36,7 +37,7 @@ const test = base.test.extend({
       }
       await info.attach('home-assistant-log', { body: host.log.join('\n'), contentType: 'text/plain' });
     } else {
-      const wrong = open.flatMap(([, page]) => page.logs).concat(host.log.filter((l) => /^(ERROR|CRITICAL)/.test(l) && OURS.test(l)));
+      const wrong = open.flatMap(([, page]) => page.logs).concat(host.log.filter((l) => (/^(ERROR|CRITICAL)/.test(l) && OURS.test(l)) || GOING.test(l)));
       if (wrong.length) own.check('nothing went wrong on the page or in Home Assistant\'s log', false, wrong);
     }
     for (const [home] of open) if (home) await home.stop();

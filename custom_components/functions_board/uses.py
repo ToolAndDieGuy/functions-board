@@ -23,12 +23,13 @@ import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.entity import entity_sources
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.json import json_bytes
 from homeassistant.loader import async_get_integration
 
+from .devices import all_devices
 from .sources import async_sources
 
 # something that could be an entity id, wherever it is written (a known one counts)
@@ -298,13 +299,6 @@ def plain(v: Any) -> Any:
     return json.loads(json_bytes(v))
 
 
-def _devices(hass: HomeAssistant) -> list[Any]:
-    """Every device (Home Assistant hands its device registry out as entries from 2026.12, as ids before)."""
-    reg = dr.async_get(hass)
-    found = [reg.async_get(d) if isinstance(d, str) else d for d in reg.devices]
-    return [d for d in found if d is not None]
-
-
 def registry_data(hass: HomeAssistant) -> dict[str, Any]:
     """The registries as build_uses reads them."""
     return {
@@ -312,7 +306,7 @@ def registry_data(hass: HomeAssistant) -> dict[str, Any]:
             {"entity_id": e.entity_id, "id": e.id, "area_id": e.area_id, "device_id": e.device_id, "labels": sorted(e.labels)}
             for e in er.async_get(hass).entities.values()
         ],
-        "devices": [{"id": d.id, "area_id": d.area_id, "labels": sorted(d.labels)} for d in _devices(hass)],
+        "devices": [{"id": d.id, "area_id": d.area_id, "labels": sorted(d.labels)} for d in all_devices(hass)],
         "areas": [{"area_id": a.id, "floor_id": a.floor_id, "labels": sorted(a.labels)} for a in ar.async_get(hass).async_list_areas()],
     }
 
