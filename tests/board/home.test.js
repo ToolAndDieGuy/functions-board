@@ -616,7 +616,7 @@ test('0.39.0 Home: a check added or changed on another board, a row dismissed th
   await el(page, (b) => { b._fbRun = b._runChecks; b._runChecks = async () => ({ n: 0, done: 0, failed: 0, unsure: 0 }); });
   await fake.boardChange([{ op: 'check', label: garage, id: 'hz2', on: null, to: door('hz2', 'Expects the wrong thing', 'idle') }]);
   const h2 = await until(async () => { const v = await see(); return /not run/.test(v.says || '') ? v : null; }, 8000).catch(() => null) || await see();
-  check('0.39.0b9 a second one added on another board isn\'t called passed: it hasn\'t been run', h2.says === '1 of 2 checks passed, 1 not run since it changed' && !h2.red, h2);
+  check('0.39.0b9 a second one added on another board isn\'t called passed: it hasn\'t been run', h2.says === '1 of 2 checks passed, 1 to run again' && !h2.red, h2);
   await el(page, (b, l) => { b._runChecks = b._fbRun; return b._runChecks(l, null, true); }, garage);
   const h3 = await until(async () => { const v = await see(); return /failed/.test(v.says || '') ? v : null; }, 8000).catch(() => null) || await see();
   check('0.39.0b9 ... once it is run, wherever that was asked for, its card says it failed', h3.says === '1 of 2 checks failed' && h3.need && h3.red, h3);

@@ -25862,5 +25862,14 @@
   "replace": "export const ANSWERS = 2;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
+ },
+ {
+  "name": "explore: a value unticked is held to all the same (0.39.0b11, U02)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "if (t.checked) y.skip.delete(j); else y.skip.add(j); return;",
+  "replace": "return;",
+  "suite": "board-explore",
+  "only": "finds a way to run each piece",
+  "expect": "0.39.0b11 ... a value unticked isn't held to"
  }
 ]

@@ -1622,7 +1622,9 @@ export const STR = {
     home_checks_some: { one: '{k} of {n} check passed', other: '{k} of {n} checks passed' },
     home_checks_failed: { one: 'Its check failed', other: '{k} of {n} checks failed' },
     home_checks_unsure: { one: 'Its check couldn\'t tell', other: '{k} of {n} checks couldn\'t tell' },
-    home_checks_old: { one: '{n} not run since it changed', other: '{n} not run since they changed' },
+    // (0.39.0b11) with no answer for how things are now: never run, or what it was run on has changed since (itself, a rule, an
+    // automation, a script it called), or the board has been updated to one that tells more
+    home_checks_old: { one: '{n} to run again', other: '{n} to run again' },
     help_this_page: 'this page',
     home_nav_t: 'Every function in this home, and what\'s worth a look',
     home_lead: 'Every function in this home, and what\'s worth a look across all of it.',
@@ -4679,7 +4681,7 @@ export const STR = {
     hh_run_last: 'Last checked {when}:',
     hh_run_all_ok: 'every check passed.',
     hh_run_rest_ok: 'every check that was run passed.',
-    hh_run_old_n: { one: '{n} check hasn\'t been run since it changed.', other: '{n} checks haven\'t been run since they changed.' },
+    hh_run_old_n: { one: '{n} check needs to be run again: it, or something it runs, changed since.', other: '{n} checks need to be run again: they, or something they run, changed since.' },
     hh_run_failed_n: { one: '{n} function had a check fail.', other: '{n} functions had checks fail.' },
     hh_run_cancelled: 'Canceled after {done} of {n}. What was checked is on each function\'s Problems.',
     hh_run_fn_failed: { one: '{n} check failed', other: '{n} checks failed' },

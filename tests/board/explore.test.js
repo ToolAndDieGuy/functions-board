@@ -78,7 +78,7 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   // one kept
   await press(page, /Runs Guest welcome/, 'sbx-ex-keep');
   const one = await until(() => el(page, (b, l) => { const c = b._checksOf(l)[0], r = c && b._checkResOf(l).get(c.id); return r ? { name: c.name, steps: c.steps.filter((s) => s.op !== 'advance').map((s) => s.id + '=' + s.state), expect: c.expect, ok: r.ok, n: b._checksOf(l).length } : null; }, lid), 15000).catch(() => null);
-  check('0.39.0 a scenario kept is a saved check of it: its steps, what it left changed, what ran and what its conditions stopped, and it passes as things are', !!one && one.n === 1 && one.steps.join() === `${GUEST}=on,${MOTION}=on` && JSON.stringify(one.expect) === JSON.stringify([{ k: 'state', id: LAMP, state: 'on' }, { k: 'ran', id: 'automation.fb_guest' }, { k: 'ran', id: 'automation.fb_on' }, { k: 'stopped', id: 'automation.fb_never' }]) && one.ok === true && /Set Guest mode to on, Set Hall motion to on/.test(one.name), one);
+  check('0.39.0 a scenario kept is a saved check of it: its steps, what it left changed, what ran and what its conditions stopped, and it passes as things are', !!one && one.n === 1 && one.steps.join() === `${GUEST}=on,${MOTION}=on` && JSON.stringify(one.expect) === JSON.stringify([{ k: 'state', id: LAMP, state: 'on' }, { k: 'attr', id: LAMP, attr: 'brightness', state: '77' }, { k: 'ran', id: 'automation.fb_guest' }, { k: 'ran', id: 'automation.fb_on' }, { k: 'stopped', id: 'automation.fb_never' }]) && one.ok === true && /Set Guest mode to on, Set Hall motion to on/.test(one.name), one);
   const kept = await rowOf(page, /Runs Guest welcome/);
   check('0.39.0 ... it says Kept, and can\'t be kept twice', /Kept/.test(kept.text) && kept.acts.join() === 'sbx-ex-show:Show' && /Kept 1 check\./.test(await toastSaid(page, /Kept/) || ''), kept);
   // (0.39.0b8) deleted under Checks, it can be kept again
@@ -94,15 +94,22 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   const n = await D(page, (b) => b._sbx.ex.res.scenarios.length), all = (await txt(page, '.sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]'))[0];
   await fbq(page, '.drawer .sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]').click();
   // (0.39.0b10) first what each will be called and hold to, with a tick each; one left out isn't kept
-  const kd = () => el(page, (b) => { const m = b._$.modal, d = m.querySelector('.exkdlg'); return d && !m.hidden ? { title: d.querySelector('.dtt').textContent, rows: [...d.querySelectorAll('.fbrow')].map((r) => ({ on: r.querySelector('input').checked, says: r.textContent.replace(/\s+/g, ' ').trim() })), go: d.querySelector('[data-act="sbx-ex-keep-go"]').textContent, off: d.querySelector('[data-act="sbx-ex-keep-go"]').disabled, focus: (b.shadowRoot.activeElement || {}).name || '' } : null; });
+  const kd = () => el(page, (b) => { const m = b._$.modal, d = m.querySelector('.exkdlg'); return d && !m.hidden ? { title: d.querySelector('.dtt').textContent, rows: [...d.querySelectorAll('.fbrow')].map((r) => ({ on: r.querySelector('input').checked, says: r.textContent.replace(/\s+/g, ' ').trim() })), ends: [...d.querySelectorAll('.exkx')].map((x) => ({ k: x.querySelector('.sbxk').textContent, l: [...x.querySelectorAll('label')].map((y) => [y.textContent.replace(/\s+/g, ' ').trim(), y.querySelector('input').checked, y.querySelector('input').value]) })), go: d.querySelector('[data-act="sbx-ex-keep-go"]').textContent, off: d.querySelector('[data-act="sbx-ex-keep-go"]').disabled, focus: (b.shadowRoot.activeElement || {}).name || '' } : null; });
   const k0 = await until(kd, 5000).catch(() => null) || { rows: [] };
-  check('0.39.0b10 keeping several asks first: each by its name, with what it runs and must end as, all ticked, the focus on the first', k0.rows.length === n - 1 && k0.rows.every((x) => x.on) && k0.rows.some((x) => /^Set .*Must run to the end: .*Must be so then: /.test(x.says)) && k0.go === `Keep ${n - 1} checks` && k0.focus === 'exkeep' && (await el(page, (b, l) => b._checksOf(l).length, lid)) === 1, k0);
+  check('0.39.0b10 keeping several asks first: each by its name, with what it runs and must end as, all ticked, the focus on the first', k0.rows.length === n - 1 && k0.rows.every((x) => x.on) && k0.rows.some((x) => /^Set .*Must run to the end: /.test(x.says)) && k0.go === `Keep ${n - 1} checks` && k0.focus === 'exkeep' && (await el(page, (b, l) => b._checksOf(l).length, lid)) === 1, k0);
+  // (0.39.0b11) what must be so then has a tick each, the values among them (a light left on, and how bright)
+  const vals = (k0.ends || []).flatMap((x) => x.l), bright = vals.find(([t]) => /brightness/i.test(t));
+  check('0.39.0b11 ... and what must be so then, a tick each, its value among them', (k0.ends || []).length > 0 && k0.ends.every((x) => x.k === 'Must be so then') && vals.every(([, on]) => on) && !!bright, k0.ends);
+  if (bright) await fbq(page, `.modal .exkdlg input[name="exkx"][value="${bright[2]}"]`).uncheck();
+  const held = bright ? await D(page, (b, v) => { const [i, j] = v.split(':').map(Number), y = b._sbx.exKeep[i]; return { name: y.c.name, x: y.c.expect[j] }; }, bright[2]) : null;
   await fbq(page, '.modal .exkdlg input[name="exkeep"]').first().uncheck();
   const k1 = await kd() || { rows: [] };
   await fbq(page, '.modal .exkdlg input[name="exkeep"]').first().check();
   check('0.39.0b10 ... one unticked is left out, and the button says how many are kept', k1.rows.length === n - 1 && !k1.rows[0].on && k1.go === `Keep ${n - 2} checks`, k1);
   await fbq(page, '.modal [data-act="sbx-ex-keep-go"]').click();
   const every = await until(() => el(page, (b, [l, m]) => { const cs = b._checksOf(l), rs = cs.map((c) => b._checkResOf(l).get(c.id)); return cs.length === m && rs.every(Boolean) ? rs.map((r) => r.ok) : null; }, [lid, n]), 20000).catch(() => null);
+  const left = held ? await el(page, (b, [l, name]) => { const c = b._checksOf(l).find((x) => x.name === name); return c ? c.expect : null; }, [lid, held.name]) : null;
+  check('0.39.0b11 ... a value unticked isn\'t held to, and the rest of that check is', !!held && !!left && left.length > 0 && !left.some((x) => x.k === held.x.k && x.id === held.x.id && x.attr === held.x.attr), { held, left });
   check('0.39.0 all at once: every scenario not kept yet becomes a check, each passes, and the button is gone', all === `Keep all ${n - 1} as checks` && !!every && every.every((x) => x === true) && (await fbq(page, '.drawer .sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]').count()) === 0, { all, every });
   // rules it seems to keep
   const rules = await txt(page, '.sbex [data-key="sug"] .fbrow');
