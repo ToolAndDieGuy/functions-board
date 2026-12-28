@@ -6,7 +6,7 @@ back, and what the integration does is what it does, not a copy of it.
 
 | File | What it is |
 |---|---|
-| `host.py` | one process a worker; starts and stops the cores, and does what no page can: a device reporting a state, time passing, Home Assistant refusing something |
+| `host.py` | one process a worker (a new one after 40 cores: Home Assistant's own caches keep each, about 15 MB); starts and stops the cores, and does what no page can: a device reporting a state, time passing, Home Assistant refusing something |
 | `core.js` | the bridge: the page is the one `tests/board/fake-ha.js` serves (its faults, gates and jitter too), and every question it asks goes to the core. What a test does to the home apart from the page is here |
 | `home.js` | homes as data: `home({ automations, scripts, helpers, entities, functions })`, and `garage(more)` |
 | `board.js` | **the driver**: the board as a person uses it. The only file here that knows how the board is built |

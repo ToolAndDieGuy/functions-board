@@ -9,16 +9,23 @@ const { FakeHA, HAError } = require('../board/fake-ha');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-// one process a test worker, kept between tests: only its first core is slow
+// one process a test worker, kept between tests (only its first core is slow), and a new one after so many cores: Home Assistant's own
+// caches keep every core there was, about 15 MB each. Four hundred in a row (the random sequences of the weekly jitter job) come to 6 GB
+// of old cores beside the browsers, and GitHub's machine shut down under them twice
+const CORES = 40;
 class Host {
-  constructor() {
-    this.p = spawn(path.join(ROOT, 'venv314', 'bin', 'python'), [path.join(__dirname, 'host.py')], { cwd: ROOT });
-    this.n = 0; this.waiting = new Map(); this.log = [];
-    readline.createInterface({ input: this.p.stdout }).on('line', (l) => { const r = JSON.parse(l), w = this.waiting.get(r.id); this.waiting.delete(r.id); if (r.ok) w.ok(r.result); else w.no(new Error('core: ' + r.error)); });
-    readline.createInterface({ input: this.p.stderr }).on('line', (l) => { this.log.push(l); if (this.log.length > 2000) this.log.shift(); });
-    this.p.on('exit', (c) => { for (const w of this.waiting.values()) w.no(new Error(`the core's process ended (${c}): ${this.log.slice(-8).join(' | ')}`)); });
+  constructor() { this.log = []; this.cores = 0; this.begin(); }
+  begin() {
+    const p = this.p = spawn(path.join(ROOT, 'venv314', 'bin', 'python'), [path.join(__dirname, 'host.py')], { cwd: ROOT }), waiting = this.waiting = new Map();
+    this.n = 0;
+    readline.createInterface({ input: p.stdout }).on('line', (l) => { const r = JSON.parse(l), w = waiting.get(r.id); waiting.delete(r.id); if (r.ok) w.ok(r.result); else w.no(new Error('core: ' + r.error)); });
+    readline.createInterface({ input: p.stderr }).on('line', (l) => { this.log.push(l); if (this.log.length > 2000) this.log.shift(); });
+    p.on('exit', (c) => { for (const w of waiting.values()) w.no(new Error(`the core's process ended (${c}): ${this.log.slice(-8).join(' | ')}`)); });
   }
-  ask(what, args = {}) { return new Promise((ok, no) => { const id = ++this.n; this.waiting.set(id, { ok, no }); this.p.stdin.write(JSON.stringify({ id, do: what, with: args }) + '\n'); }); }
+  ask(what, args = {}) {
+    if (what === 'open' && this.cores++ && (this.cores - 1) % CORES === 0) { this.stop(); this.begin(); }
+    return new Promise((ok, no) => { const id = ++this.n; this.waiting.set(id, { ok, no }); this.p.stdin.write(JSON.stringify({ id, do: what, with: args }) + '\n'); });
+  }
   stop() { this.p.stdin.end(); }
 }
 
