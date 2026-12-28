@@ -441,8 +441,8 @@ const drawerWidth = (page, w) => el(page, (b, w) => b._sideSet(w), w);
     await fbq(page, '.drawer .iacts').waitFor({ timeout: 8000 });
     await el(page, (b) => b._inspGo('tune'));
     await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
-    // (the whole function in the room beside the panel)
-    await el(page, (b) => b._fit({ all: true }));
+    // (the automation and what it is joined to, in the room beside the panel, at a size to read)
+    await el(page, (b) => b._fitSel());
     await page.waitForTimeout(900);
     await shot(page, 'edit', await rect(page, '.main'));
     await el(page, (b, l) => { b._closeDrawer(); b._select(null); return b._open(l); }, garage);
