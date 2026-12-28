@@ -12952,9 +12952,8 @@
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
   "find": "const a = await ask(on(), { raw: true, force: !!(o && o.anyway) });",
   "replace": "const a = await ask(on(), { raw: true, force: true });",
-  "suite": "board-functions",
-  "only": "0\\.37\\.2 a check saved on another board while Redo",
-  "expect": "0.37.2 \\(F3\\) Redo done"
+  "suite": "recorder",
+  "expect": "0.37.2 \\(F3\\) changed elsewhere after it was asked"
  },
  {
   "name": "recorder: Redo's delete with no answer isn't read back (0.37.2, F4)",
@@ -18205,8 +18204,8 @@
  {
   "name": "compare: an old answer stays while the new one is worked out",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "      c.sig = sig; c.ones = []; c.i = 0;",
-  "replace": "      c.sig = sig; if (0) c.ones = []; c.i = 0;",
+  "find": "      c.sig = sig; c.ones = []; c.i = 0; c.n = 0; c.note = null; c.err = '';\n      c.phase = this._tuneNow().dirty.length ? 'run' : 'clean';\n",
+  "replace": "      c.sig = sig; c.note = null; c.err = '';\n      if (!this._tuneNow().dirty.length) c.phase = 'clean';\n",
   "suite": "board-compare",
   "only": "0.39.0 Compare: what breaks",
   "expect": "the old one goes at once"

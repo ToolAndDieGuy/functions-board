@@ -367,7 +367,7 @@ test('0.37.2 a function deleted and undone, a check saved on another board, then
   await el(page, (b) => b._redo());
   await new Promise((ok) => setTimeout(ok, 2200));
   const told = await toastOf(page), st = await tops(page);
-  check('0.37.2 (R4) Redo asks (changed since), and the function and the other board\'s check stay', /changed since|somewhere else/i.test(told) && st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor'), { told, st, checks: fake.checks[back] });
+  check('0.37.2 (R4) Redo asks (changed since), and the function and the other board\'s check stay', /changed since|somewhere else/i.test(told) && /Redo anyway/.test(told) && st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor'), { told, st, checks: fake.checks[back] });
   await ctx.close();
 });
 

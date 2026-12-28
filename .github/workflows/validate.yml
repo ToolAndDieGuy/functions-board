@@ -30,23 +30,29 @@ jobs:
     name: Marketplace (HACS) checks
     runs-on: ubuntu-latest
     steps:
-      # The check downloads hacs.json from GitHub's file server, and calls it invalid when that gives it nothing, with no reason
-      # logged. It did on three commits; the third time (27 December 2026) what came back was shown here: "503 Backend.max_conn
-      # reached", the server too busy. So it is asked for first, until it is served, for up to five minutes
+      - uses: actions/checkout@v4
+      # The check downloads hacs.json from GitHub's file server, and calls it invalid when that gives it nothing: why, and since
+      # when, is in served.sh. So it is asked for first, until it is served six times in a row
       - name: hacs.json, once GitHub serves it
         env:
           RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref }}/hacs.json
-        run: |
-          for i in $(seq 1 20); do
-            s=$(curl -sS -o body.txt -w '%{http_code}' "$RAW" || true)
-            if [ "$s" = 200 ] && cmp -s body.txt <(curl -sS "$RAW"); then echo "served"; exit 0; fi
-            echo "$i: status $s"; head -c 200 body.txt || true; echo; sleep 15
-          done
-          echo "::warning::GitHub isn't serving hacs.json: if the check below calls it invalid, that is why"
+        run: sh tests/served.sh "$RAW" hacs.json
+      # no ignores: the default list requires a clean pass. The brand check finds the icon inside the
+      # integration (custom_components/functions_board/brand/icon.png)
       - uses: hacs/action@main
+        id: hacs
+        continue-on-error: true
         with:
-          # no ignores: the default list requires a clean pass. The brand check finds the icon inside the
-          # integration (custom_components/functions_board/brand/icon.png)
+          category: integration
+      # (the server can still be too busy for the check's own download. One that is really wrong fails here too)
+      - name: Failed, so the file server is asked again
+        if: steps.hacs.outcome == 'failure'
+        env:
+          RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref }}/hacs.json
+        run: sh tests/served.sh "$RAW" hacs.json
+      - uses: hacs/action@main
+        if: steps.hacs.outcome == 'failure'
+        with:
           category: integration
 
   hassfest:

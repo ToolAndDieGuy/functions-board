@@ -61,6 +61,9 @@ then look at what was published: the tag first in the list, the latest release, 
   flaky test, no check quarantined for more than 30 days). Each weekly job opens its issue under a label of its own
   (`ha-beta`, `ha-minimum`, `mutants`, `flaky`, `jitter`, `sandbox-diff`, `docs`), and the mutants run in eight parts
   (`node tests/mutants.js --shard=i/8`).
+- **HACS's check calls a good `hacs.json` invalid** when GitHub's file server is too busy to give it (`503 Backend.max_conn
+  reached`; nothing in the action's own log says so). `tests/served.sh` waits until it is served six times in a row, and when the
+  check fails all the same, waits again and asks once more: one that is really wrong fails both times (0.39.0b9).
 - **Mutants** (`tests/mutants.json`, `node tests/mutants.js [--ha] [--changed=<base>] [pattern]`): each entry breaks the code in one
   exact place and names the check that must catch it. When you fix a bug or add a check, add a mutant for it (the
   break you made by hand to see the check fail, written down). When code a mutant breaks changes, the mutant goes

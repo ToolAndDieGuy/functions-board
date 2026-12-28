@@ -824,6 +824,10 @@ function homeB() {
     stop = false; await step.undo();
     check('0.39.0b9 taken back by an Undo that stopped, and changed elsewhere since: Undo again carries on and leaves it', back === 'Mine' && free === true && names() === 'Theirs', { back, free, now: names() });
     check('0.39.0b9 ... and Redo, which would take it away, asks', (await step.check('redo')) === false, names());
+    // (0.37.2, F3) changed between the question and its answer: nothing is written over it, unless that was said
+    const late = await step.redo().then(() => '', (e) => String(e.message)), kept = names();
+    await step.redo({ anyway: true });
+    check('0.37.2 (F3) changed elsewhere after it was asked: Redo leaves it, and says why; told to go on anyway, it does', /changed somewhere else/.test(late) && kept === 'Theirs' && names() === '', { late, kept, now: names() });
   }
   {
     const h = homeB(), r = h.rec();
