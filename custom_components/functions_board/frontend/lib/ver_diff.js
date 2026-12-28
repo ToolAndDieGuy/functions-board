@@ -309,11 +309,16 @@ function diffTrigs(A, B, nm, out) {
 }
 // (rc21) the same steps in another order is a change of its own (on then off, made off then on, leaves the light on): matched wherever
 // they were, a reorder was said only as "other settings changed", and not at all beside a rename
+// a step added or taken out is said whole: one that holds others by what is in it, three lines at most (0.39.0b10)
+function stepWhole(a, nm) {
+  const plain = actSummary(a, nm), l = stepLines(a, nm, (s) => cap(actSummary(s, nm)));
+  return l.length === 1 && l[0] === cap(plain) ? plain : l.slice(0, 3).concat(l.length > 3 ? [cap(P('ov_more', l.length - 3))] : []).join('. ');
+}
 function diffSteps(A, B, nm, out, inside) {
   const p = pairLists(A, B, actKey);
   p.pairs.forEach(([i, j]) => diffActionPair(A[i], B[j], nm, out, inside));
-  p.added.forEach(({ item }) => out.push({ kind: 'added', area: 'action', text: T('vd_act_added', { what: actSummary(item, nm) }) }));
-  p.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'action', text: T('vd_act_removed', { what: actSummary(item, nm) }) }));
+  p.added.forEach(({ item }) => out.push({ kind: 'added', area: 'action', text: T('vd_act_added', { what: stepWhole(item, nm) }) }));
+  p.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'action', text: T('vd_act_removed', { what: stepWhole(item, nm) }) }));
   if (p.moved) out.push({ kind: 'changed', area: 'action', text: T('vd_act_order') });
 }
 // (0.39.0b10) what changed inside a step that holds others (an if-then, a choice, a repeat, steps side by side, a wait's triggers), a line for
@@ -341,8 +346,8 @@ function diffInside(a, b, nm, out, step, inside) {
       if (o.length === n0) o.push({ kind: 'changed', area: 'action', text: T('vd_opt_changed') });
     }));
     part(step, (o) => {
-      if (p.added.length > left) o.push({ kind: 'added', area: 'action', text: P('vd_opts_added', p.added.length - left) });
-      if (p.removed.length > left) o.push({ kind: 'removed', area: 'action', text: P('vd_opts_removed', p.removed.length - left) });
+      p.added.slice(left).forEach(({ item }) => o.push({ kind: 'added', area: 'action', text: T('vd_ch_added', { what: stepWhole({ choose: [item] }, nm) }) }));
+      p.removed.slice(left).forEach(({ item }) => o.push({ kind: 'removed', area: 'action', text: T('vd_ch_removed', { what: stepWhole({ choose: [item] }, nm) }) }));
       if (p.moved) o.push({ kind: 'changed', area: 'action', text: T('vd_opts_order') });
     });
     part(T('vd_in_default', { step }), (o) => diffSteps(toList(a.default), toList(b.default), nm, o, true));

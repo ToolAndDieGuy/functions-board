@@ -133,6 +133,8 @@ words:
 - a trigger, condition or action added, removed or turned off
 - "A choice of 2 options, option 2: Waits 3 min instead of 1 min": a change inside another step (an if-then, a choice, a repeat,
   steps side by side) is said with the step it is in
+- "Added action: If Garage Door is open: light.turn_on on Porch light. Otherwise: wait 1 min": a step that holds others, added or taken
+  out, by what is in it
 - "Added to a group of conditions (one is enough): Lamp is on"
 - "Its steps are in another order", when the same steps run in a different order
 - an automation **Turned on** or **Turned off**

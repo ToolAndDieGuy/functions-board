@@ -24979,5 +24979,29 @@
   "replace": "",
   "suite": "ver_diff",
   "expect": "0.39.0b10 ... a repeat, steps side by side"
+ },
+ {
+  "name": "ver_diff: a step added that holds others is only counted (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "text: T('vd_act_added', { what: stepWhole(item, nm) })",
+  "replace": "text: T('vd_act_added', { what: actSummary(item, nm) })",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 a step added or taken out is said"
+ },
+ {
+  "name": "ver_diff: a step taken out that holds others is only counted (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "text: T('vd_act_removed', { what: stepWhole(item, nm) })",
+  "replace": "text: T('vd_act_removed', { what: actSummary(item, nm) })",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 a step added or taken out is said"
+ },
+ {
+  "name": "ver_diff: an option taken out isn't said (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "      p.removed.slice(left).forEach(",
+  "replace": "      [].forEach(",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 in a choice: which option"
  }
 ]
