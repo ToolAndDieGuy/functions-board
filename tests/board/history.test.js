@@ -393,6 +393,56 @@ test('0.39.0 Why? from a run its conditions stopped asks about what stopped it, 
   check('0.39.0b8 Why? from a stopped run: no errors', page.logs.length === 0, page.logs);
 });
 
+// 0.39.0b9 asked of a moment, the logbook answers up to it: never with what came a second later, and never with how it is now
+// (Astra's review of b8: A13, A15)
+test('0.39.0 Why? of a moment: nothing from after it, how far back it looked, and what doesn\'t agree is said', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const A = 'automation.garage_left_open', DOOR = 'cover.garage_door', H = 36e5, iso = (t) => new Date(t).toISOString(), id = await el(page, (b, a) => b._hass.states[a].attributes.id, A);
+  await fake.setState(DOOR, 'open', { friendly_name: 'Garage Door' });
+  // one stopped run at t0, the condition looked at 40 ms into it; cond: the condition, saw: what the trace has of it
+  let nth = 0;
+  const stopped = async (t0, saw, cond, log) => {
+    const cfg = Object.assign(JSON.parse(JSON.stringify(fake.autos[id])), { conditions: [cond || { condition: 'state', entity_id: DOOR, state: 'open' }] });
+    fake.autos[id] = cfg; await fake._automationSaved(id);
+    const run = 'moment' + ++nth, tr = { domain: 'automation', item_id: id, run_id: run, state: 'stopped', script_execution: 'failed_conditions', timestamp: { start: iso(t0), finish: iso(t0 + 41) }, trigger: 'event timer.finished', config: cfg,
+      trace: { 'trigger/0': [{ path: 'trigger/0', timestamp: iso(t0) }], 'condition/0': [{ path: 'condition/0', timestamp: iso(t0 + 40), result: { result: false } }], 'condition/0/entity_id/0': [{ path: 'condition/0/entity_id/0', timestamp: iso(t0 + 40), result: Object.assign({ result: false }, saw) }] } };
+    fake.traces = [tr]; fake.traceDetails = { [run]: tr }; fake.logbook = log.map(([t, state]) => ({ when: t / 1000, entity_id: DOOR, state, name: 'Garage Door' }));
+    await el(page, (b) => { b._closeDrawer(); b._openDebug(); });
+    await until(() => el(page, (b, r) => { const e = b._dbg && b._dbg.byId.get('run:' + r); return e && e.why && !b._dbg.filling ? true : null; }, run), 15000).catch(() => null);
+    await fbq(page, `.drawer .dtl .dbrow[data-id="run:${run}"]`).click();
+    await page.waitForTimeout(150);
+    const row = await el(page, (b, r) => { const x = b._$.drawer.querySelector(`.dtl .dbrow[data-id="run:${r}"]`), w = b._$.drawer.querySelector('.dstep [data-act="dbg-why"]'); return { t: x ? x.textContent.replace(/\s+/g, ' ') : '', why: w ? w.textContent.trim() : null }; }, run);
+    if (!row.why) return row;
+    await fbq(page, '.drawer .dstep [data-act="dbg-why"]').click();
+    const see = () => el(page, (b) => { const z = b._cz, d = b._$.drawer, t = (q) => (d.querySelector(q) || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(); return z && z.list ? { title: t('.dtitle'), lead: t('.cause .vnote'), rows: [...d.querySelectorAll('.czpick')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), picked: z.list[z.at] ? z.list[z.at].state : null, days: z.days, differs: t('.czdiff'), body: t('.cause'), busy: z.busy } : null; });
+    return Object.assign(row, await until(async () => { const v = await see(); return v && !v.busy ? v : null; }, 10000).catch(see));
+  };
+  const old = Date.now() - 30 * H, closed = { state: 'closed', wanted_state: 'open' };
+  const a = await stopped(old, closed, null, [[old - 8 * H, 'closed'], [old + 1200, 'open']]);
+  check('0.39.0b9 the door closed eight hours before and opened a second after: it is the closing that answers', a.why === 'Why was Garage Door closed?' && a.title === 'Why Garage Door was closed' && a.picked === 'closed' && a.rows.length === 1 && !a.differs, a);
+  check('0.39.0b9 ... and it says how far back it looked, up to when', /in the 24 hours before /.test(a.lead), a.lead);
+  const now = Date.now() - 30000, b = await stopped(now, closed, null, [[now - 2 * H, 'closed'], [now + 15000, 'open']]);
+  check('0.39.0b9 stopped half a minute ago and opened since: the same, and not as it is now', b.title === 'Why Garage Door was closed' && b.picked === 'closed' && b.rows.length === 1, b);
+  const c = await stopped(old, closed, null, [[old - 200 * H, 'closed'], [old + 500, 'open']]);
+  check('0.39.0b9 nothing in the day before but something after: it looks further back, and says so', c.picked === 'closed' && c.days > 7 && new RegExp(`in the ${c.days} days before `).test(c.lead), c);
+  const d = await stopped(old, closed, null, [[old - 3 * H, 'open']]);
+  check('0.39.0b9 the logbook\'s last change isn\'t what the run saw: both are said, and that something is missing between', d.title === 'Why Garage Door was closed' && /The run saw it closed, and the logbook.s last change before that is to open/.test(d.differs), d);
+  const e = await stopped(old, closed, null, [[old + 900, 'open']]);
+  check('0.39.0b9 only a change from after it: none, over the days it looked', !e.rows.length && e.title === 'Why Garage Door was closed' && new RegExp(`has no change of it in the ${e.days} days before `).test(e.body), e);
+  fake.faults = [{ on: (k, m) => k === 'ws' && m.type === 'logbook/get_events' && (m.entity_ids || []).join() === DOOR, how: 'refuse', code: 'unknown_error', message: 'Busy' }];
+  page.allowFail = [/logbook/];
+  const f = await stopped(old, closed, null, []);
+  check('0.39.0b9 a logbook that can\'t be read is said, and isn\'t "no change"', /couldn.t be read/.test(f.body || '') && !/has no change/.test(f.body || ''), f);
+  fake.faults = [];
+  // held for ten minutes: it was open, and not for long enough; an attribute: said by its name, with nothing to ask the logbook
+  const g = await stopped(old, { state: 'open', duration: iso(old - 6e5) }, { condition: 'state', entity_id: DOOR, state: 'open', for: { minutes: 10 } }, [[old - 6e4, 'open']]);
+  check('0.39.0b9 open, but not for ten minutes yet: never "needs open; it was open"', /needs Garage Door to be open for 10 min; it was open, but not yet for that long/.test(g.t) && g.why === 'Why was Garage Door open?', g);
+  const h = await stopped(old, { state: 40, wanted_state: 100 }, { condition: 'state', entity_id: DOOR, attribute: 'current_position', state: 100 }, []);
+  check('0.39.0b9 an attribute is said by its name, and the logbook isn\'t offered for it: it has none of those', /needs Garage Door current position to be 100; it was 40/i.test(h.t) && h.why === null, h);
+  check('0.39.0b9 Why? of a moment: no errors', page.logs.length === 0, page.logs);
+});
+
 // 0.39.0b8 a time is written as the Home Assistant profile says, by every part of the board
 test('0.39.0 Every part of the board writes a time the way the Home Assistant profile says', async ({ browser, fake }) => {
   const { page } = await imported(browser);

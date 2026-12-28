@@ -1,4 +1,4 @@
-import { activityBars, activityCounted, activityOf, activityTrend, analyze, btn, condText, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, T, dateText, dayText } from '../lib/index.js';
+import { activityBars, activityCounted, activityOf, activityTrend, analyze, btn, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, stopAt, stopCond, T, dateText, dayText } from '../lib/index.js';
 
 const KEEP_MS = 600000;
 
@@ -35,10 +35,10 @@ export const earlyPart = {
       }
       return (this._early = { at: now, found, failed: e.failed, runs: e.runs, missed: this._storeMode === 'shared' && !got });
     },
-    // the condition that stopped it, in words ("condition/1" is its second)
+    // the condition that stopped it, in words: the very one, inside an "and" or an "or" too (lib/stopped.js)
     _earlyCond(cfg, step) {
-      const m = /^condition\/(\d+)/.exec(step || ''), list = [].concat(cfg.conditions || cfg.condition || []);
-      return m && list[+m[1]] ? condText(list[+m[1]], (k) => this._nameOf(k), (k, s) => this._stLow(k, s)) : '';
+      const x = stopAt(cfg, step);
+      return x ? stopCond(x, ...this._condWords()) : '';
     },
     // one run of History's, against that automation's own: { usual } or null
     _earlySlow(id, t, secs) { return this._early && this._early.runs ? slowRun(this._early.runs.get(id), t, secs) : null; },

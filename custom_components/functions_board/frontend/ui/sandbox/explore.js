@@ -244,7 +244,7 @@ export const sandboxPartExplore = {
       });
       r.pieces.filter((p) => p.level < 2).forEach((p) => {
         const meant = this._sbxExMeant(p.id), live = (this._hass.states[p.id] || {}).attributes || {}, ran = p.level === 0 && live.last_triggered ? Date.parse(live.last_triggered) : NaN;
-        const never = p.never.map((i) => toList(cfgOf(p.id).conditions != null ? cfgOf(p.id).conditions : cfgOf(p.id).condition)[i]).filter(Boolean).map((c) => esc(condText(c, (k) => this._boxName(k), (k, s) => this._fmtState(k, s))));
+        const never = p.never.map((i) => toList(cfgOf(p.id).conditions != null ? cfgOf(p.id).conditions : cfgOf(p.id).condition)[i]).filter(Boolean).map((c) => esc(condText(c, ...this._condWords())));
         const title = p.level ? T('sbx_ex_blocked', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` }) : T('sbx_ex_nostart', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` });
         const sub = p.level ? (never.length ? T('sbx_ex_blocked_c', { c: never.map((c) => `<i>${c}</i>`).join('; ') }) : T('sbx_ex_blocked_n')) + ' ' + esc(P('sbx_ex_in_n', r.tried))
           : isFinite(ran) ? T('sbx_ex_nostart_ran', { t: esc(dayText(ran, { year: true })) }) : esc(P('sbx_ex_in_n', r.tried));

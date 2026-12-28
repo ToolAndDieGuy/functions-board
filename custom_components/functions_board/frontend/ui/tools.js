@@ -522,7 +522,7 @@ export const toolsPart = {
       const rows = await Promise.all(recent.map(async (r) => {
         if (!(r.not_triggered || r.script_execution === 'failed_conditions' || r.error || r.script_execution === 'error')) return { r, why: '' };
         const tr = await this._ws({ type: 'trace/get', domain: 'automation', item_id: id, run_id: r.run_id }, { optional: 'a trace can be gone: Home Assistant keeps only the last few runs', fallback: null });
-        return { r, why: tr ? whyStopped(tr, (x) => this._nameOf(x), (e, s) => this._stLow(e, s)) : '' };
+        return { r, why: tr ? whyStopped(tr, ...this._condWords()) : '' };
       }));
       if (tok !== this._whyTok) return;
       const st = this._hass.states[k];

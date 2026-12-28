@@ -36,6 +36,7 @@ export * from './constants.js';
 export * from './builders.js';
 export * from './geometry.js';
 export * from './wiring.js';
+export * from './stopped.js';
 export * from './laywork.js';
 export * from './offload.js';
 export * from './ver_diff.js';

@@ -1,4 +1,4 @@
-import { btn, causeChain, clock, esc, helpBtn, HIST_SPANS, isRunRow, looked, P, section, T, tlFromCause, tlLit, tlLitAt, tlStep } from '../lib/index.js';
+import { btn, causeChain, causeRows, clock, esc, helpBtn, HIST_SPANS, looked, P, sameValue, section, T, tlFromCause, tlLit, tlLitAt, tlStep } from '../lib/index.js';
 
 // how many of a box's changes or runs are listed, and how far back they are looked for: a day, and only with none in it a week,
 // then as far as History goes
@@ -14,8 +14,9 @@ export const causePart = {
        only. The chain is a timeline (0.37.0): stepping back goes to what caused the step picked, and the board lights
        what led to it where its steps are boxes; the step picked opens its function or its trace.
        It is part of the History lens: its ← goes back to History. Owns _cz (PARTS): { key, logic, list, at, chain,
-       step (the chain's step picked), lit (this chain lit the board), back (History as it was left), when (ms: the moment
-       asked about, null for now), days (how far back was read), none (nothing at that moment: said over what there is),
+       step (the chain's step picked), lit (this chain lit the board), back (History as it was left), asked (of a moment, not of
+       now), when (ms: that moment, where what is listed ends there; null: up to now), saw (what it was then, as the one who asks
+       has it from a run's trace), days (how far back was read), none (nothing at that moment: said over what there is),
        failed (the logbook couldn't be read),
        busy, err, users, rows (a read's answers, by entity and window) }.
        ====================================================================================================== */
@@ -40,27 +41,27 @@ export const causePart = {
     },
     // o.at (ms): asked of a moment (a row of History): what is listed ends there, and the change or run of that moment is the
     // one picked; else the newest. o.so: asked why it was as it was then: the newest change up to that moment, however long
-    // before. o.back: History is as it was left, to go back to.
+    // before (never one after it: 0.39.0b9), and o.state is what a run saw it as. o.back: History is as it was left, to go back to.
     async _openCause(key, o = {}) {
       const n = key && this._model && this._model.nodes.get(key);
       if (!n || !this._hass.states[key]) return;
       this._capture = null;
-      const logic = n.domain === 'automation' || n.domain === 'script', now = Date.now(), when = o.at && now - o.at > 60000 ? o.at : null;
-      const z = this._cz = { key, logic, list: null, at: 0, chain: null, step: 0, lit: false, busy: true, err: '', back: !!o.back, when, days: CZ_DAYS[0], none: false, failed: false, users: (this._cz && this._cz.users) || null, rows: new Map() };
+      const logic = n.domain === 'automation' || n.domain === 'script', now = Date.now(), when = o.at && (o.so || now - o.at > 60000) ? o.at : null;
+      const z = this._cz = { key, logic, list: null, at: 0, chain: null, step: 0, lit: false, busy: true, err: '', back: !!o.back, asked: !!o.at, when, saw: o.so && o.state != null ? String(o.state) : null, days: CZ_DAYS[0], none: false, failed: false, users: (this._cz && this._cz.users) || null, rows: new Map() };
       this._dw.open('cause', { key });
       this._$.drawer.hidden = false;
       this._causeDraw();
       this._fitLitbar();
       // (0.39.0b8: up to the moment asked about, not only the 24 hours before now: a row of last week had nothing here)
-      const to = when ? when + 2500 : now, mine = (rows) => rows.filter((r) => (logic ? isRunRow(r) : r.state != null && !isRunRow(r)));
+      const to = when ? when + (o.so ? 1000 : 2500) : now;
       let list = [];
       for (const d of CZ_DAYS) {
         z.days = d;
-        list = mine(await this._causeRows(key, to - d * DAY, to));
+        list = causeRows(await this._causeRows(key, to - d * DAY, to), { logic, at: o.so ? when : null });
         if (this._cz !== z) return;
         if (list.length || z.failed) break;
       }
-      z.list = list.sort((a, b) => b.when - a.when).slice(0, CZ_FEW);
+      z.list = list.slice(0, CZ_FEW);
       if (!z.users) this._ws({ type: 'config/auth/list' }, { optional: 'names of people are a nicety', fallback: [] }).then((us) => { if (this._cz === z) { z.users = new Map((us || []).map((u) => [u.id, u.name])); this._causeDraw(); } });
       // asked of a moment: the row nearest it, when one is within two seconds; else that there is none of it is said, and
       // none is picked for it
@@ -210,15 +211,18 @@ export const causePart = {
       const z = this._cz, d = this._$.drawer;
       if (!z || !this._dw.state || this._dw.state.mode !== 'cause') return;
       const name = esc(this._causeName(z.key)), st = this._hass.states[z.key];
-      // (asked about a moment: as it was then, which the change picked says)
-      const was = z.when && !z.logic && z.list && z.list[z.at] ? z.list[z.at].state : null;
-      const title = z.logic ? T('cz_title_run', { name }) : was != null ? T('cz_title_was', { name, state: esc(this._stLow(z.key, was)) }) : T('cz_title', { name, state: esc(st ? this._fmtState(z.key, st.state) : '') });
-      const span = z.when ? T('cz_span_to', { t: esc(clock(new Date(z.when).toISOString())) }) : z.days === 1 ? T('cz_span_day') : P('cz_span', z.days);
+      // (asked about a moment: as it was then, by the run that asked or by the change picked; (0.39.0b9) not known, that isn't said, and
+      // never as it is now)
+      const row0 = z.list && z.list[z.at], was = z.logic ? null : z.saw != null && z.at === 0 ? z.saw : row0 ? row0.state : null;
+      const title = z.logic ? T('cz_title_run', { name }) : was != null && (z.asked || z.at !== 0) ? T('cz_title_was', { name, state: esc(this._stLow(z.key, was)) }) : z.asked ? T('cz_title_when', { name }) : T('cz_title', { name, state: esc(st ? this._fmtState(z.key, st.state) : '') });
+      const span = z.when ? P('cz_span_to', z.days, { t: esc(clock(new Date(z.when).toISOString())) }) : P('cz_span', z.days);
+      // (what the run saw isn't what the logbook's last change before it says: something in between isn't there)
+      const differs = z.saw != null && z.at === 0 && row0 && !sameValue(z.saw, row0.state) ? `<p class="muted czat czdiff" role="status">${T('cz_differs', { saw: esc(this._stLow(z.key, z.saw)), was: esc(this._stLow(z.key, row0.state)) })}</p>` : '';
       let list = '', chain = '';
       if (!z.list) list = `<p class="muted">${T('cz_reading')}</p>`;
       else if (!z.list.length) {
-        const how = looked({ of: 1, found: 0, failed: z.failed }), back = P('cz_span', z.days);
-        list = `<p class="muted">${how === 'cant' ? T('cz_cant') : z.logic ? T('cz_no_runs', { span: back }) : T('cz_no_changes', { span: back })}</p>`;
+        const how = looked({ of: 1, found: 0, failed: z.failed });
+        list = `<p class="muted">${how === 'cant' ? T('cz_cant') : z.logic ? T('cz_no_runs', { span }) : T('cz_no_changes', { span })}</p>`;
       } else {
         list = `<div class="czlist" role="group" aria-label="${z.logic ? T('cz_runs_h') : T('cz_changes_h')}">${z.list.map((r, i) => this._tlRowHtml(
           { kind: z.logic ? 'run' : 'state', tone: '' },
@@ -232,7 +236,7 @@ export const causePart = {
             + (z.chain.some((s) => s.key && this._model && this._model.nodes.has(s.key)) ? btn({ kind: 'secondary', act: 'cause-light', icon: 'mdi:lightbulb-on-outline', text: T('cz_light') }) : '') });
         }
       }
-      const listSec = z.list && z.list.length ? section({ key: 'list', title: z.logic ? P('cz_runs_n', z.list.length) : P('cz_changes_n', z.list.length), body: list }) : list;
+      const listSec = z.list && z.list.length ? section({ key: 'list', title: z.logic ? P('cz_runs_n', z.list.length) : P('cz_changes_n', z.list.length), body: list + differs }) : list;
       this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'cause-back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}<span class="dtitle">${title}</span>${helpBtn('debugging#why-is-it-on', T('cz_help'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="cause"><p class="vnote">${z.logic ? T('cz_lead_run', { span }) : T('cz_lead', { span })}</p>${listSec}${chain}</div>`);
     },

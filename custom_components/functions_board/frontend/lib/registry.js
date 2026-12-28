@@ -207,8 +207,8 @@ export const PARTS = {
   },
   early: {
     owns: ['_early', '_earlyBusy', '_act', '_actBusy'],
-    offers: ['_actCard', '_actOf', '_actPrime', '_actSpark', '_actWords', '_earlyCond', '_earlyFailed', '_earlyHtml', '_earlyList', '_earlyPrime', '_earlyRead',
-      '_earlyRuns', '_earlySlow'],
+    offers: ['_actCard', '_actOf', '_actPrime', '_actSpark', '_actWords', '_earlyFailed', '_earlyHtml',
+      '_earlyList', '_earlyPrime', '_earlyRead', '_earlyRuns', '_earlySlow'],
   },
   map: {
     owns: ['_fm'],
@@ -216,10 +216,9 @@ export const PARTS = {
   },
   rules: {
     owns: [],
-    offers: ['_checkHeld', '_checkRules', '_fnRules', '_fnRulesDraft', '_numBadText', '_ruleAttrs',
-      '_ruleBadText', '_ruleBlank', '_ruleBroke', '_ruleCover', '_ruleCoverSays', '_ruleHtml', '_ruleNew',
-      '_rulePicked', '_ruleRead', '_ruleRests', '_ruleSays', '_ruleText', '_ruleUnsaid', '_rulesOf',
-      '_subjName'],
+    offers: ['_checkHeld', '_checkRules', '_fnRules', '_fnRulesDraft', '_numBadText', '_ruleAttrs', '_ruleBadText',
+      '_ruleBlank', '_ruleBroke', '_ruleCover', '_ruleCoverSays', '_ruleHtml', '_ruleNew', '_rulePicked',
+      '_ruleRead', '_ruleRests', '_ruleSays', '_ruleText', '_ruleUnsaid', '_rulesOf', '_subjName', '_subjVal'],
   },
   health: {
     owns: ['_hh', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'],
@@ -268,13 +267,13 @@ export const PARTS = {
 // core: the board's shared state and its kernel (the store, the model, the canvas, the page). What the parts use of it
 export const CORE = {
   offers: ['_api', '_boxName', '_categories', '_clickAway', '_client', '_closeDrawer', '_closeMenu', '_closeModal',
-      '_configChanged', '_doAct', '_ensureSelector', '_expText', '_fitLitbar', '_fmtState', '_fnIconHtml',
-      '_frameKeys', '_goTo', '_haRunning', '_identOf', '_keep', '_known', '_layout', '_lensDraw', '_lensOf',
-      '_listen', '_liveLayout', '_liveOf', '_loadRegistries', '_menu', '_menuAt', '_mode', '_nameClash', '_nameOf',
-      '_open', '_openDrawer', '_openHeight', '_openWidth', '_pageDraw', '_pageLeft', '_pageRefresh', '_pageSync',
-      '_pageTitle', '_placeMenu', '_promise', '_put', '_ranText', '_rec', '_regNow', '_renderRaw', '_snapFresh',
-      '_snapFreshNote', '_stLow', '_stOf', '_staleCheck', '_stepText', '_svcWords', '_toast', '_twoStep', '_undoLast',
-      '_undoThis', '_viewFor', '_viewKey', '_ws'],
+    '_condWords', '_configChanged', '_doAct', '_ensureSelector', '_expText', '_fitLitbar', '_fmtState',
+    '_fnIconHtml', '_frameKeys', '_goTo', '_haRunning', '_identOf', '_keep', '_known', '_layout', '_lensDraw',
+    '_lensOf', '_listen', '_liveLayout', '_liveOf', '_loadRegistries', '_menu', '_menuAt', '_mode', '_nameClash',
+    '_nameOf', '_open', '_openDrawer', '_openHeight', '_openWidth', '_pageDraw', '_pageLeft', '_pageRefresh',
+    '_pageSync', '_pageTitle', '_placeMenu', '_promise', '_put', '_ranText', '_rec', '_regNow', '_renderRaw',
+    '_snapFresh', '_snapFreshNote', '_stLow', '_stOf', '_staleCheck', '_stepText', '_svcWords', '_toast',
+    '_twoStep', '_undoLast', '_undoThis', '_viewFor', '_viewKey', '_ws'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -371,7 +370,7 @@ export const USES = {
     parked: ['_parkedFollow'],
     problems: ['_applyCheckProblems', '_checkCompact', '_checkName', '_checksSoon', '_openProblems', '_probSig',
       '_scanProblems'],
-    rules: ['_ruleBroke', '_ruleText', '_subjName'],
+    rules: ['_ruleBroke', '_ruleText', '_subjName', '_subjVal'],
     sandbox: ['_clearLit', '_openSandbox', '_readDevTrig', '_readZw', '_sbxIntro', '_sbxOn'],
     saved: ['_answersMoved', '_boardForget', '_flushSave', '_onShared', '_save'],
     tools: ['_startMonitors', '_stopMonitors', '_stopWatches', '_testConds', '_testCondsSoon', '_testDialog',
@@ -386,9 +385,10 @@ export const USES = {
   debug: {
     cause: ['_openCause'],
     compare: ['_cmpFor'],
-    core: ['_boxName', '_fitLitbar', '_fmtState', '_lensDraw', '_nameOf', '_put', '_stLow', '_toast', '_ws'],
+    core: ['_boxName', '_condWords', '_fitLitbar', '_fmtState', '_lensDraw', '_nameOf', '_put', '_stLow', '_toast',
+      '_ws'],
     drawing: ['_refreshStates'],
-    early: ['_earlyCond', '_earlyPrime', '_earlyRuns', '_earlySlow'],
+    early: ['_earlyPrime', '_earlyRuns', '_earlySlow'],
     fnlog: ['_flDetail', '_flEntries', '_flIcon', '_flKeepHtml', '_flWords'],
     inspector: ['_inspAt', '_inspBarHtml', '_inspBarRefresh', '_inspWidth'],
     items: ['_itemId'],
@@ -425,7 +425,7 @@ export const USES = {
   },
   early: {
     conflict: ['_asideHeard'],
-    core: ['_known', '_nameOf', '_pageRefresh', '_stLow', '_toast', '_ws'],
+    core: ['_condWords', '_known', '_nameOf', '_pageRefresh', '_toast', '_ws'],
     debug: ['_dbgSlow'],
     drawing: ['_renderHeader'],
     health: ['_hhWhere'],
@@ -679,9 +679,9 @@ export const USES = {
   },
   problems: {
     conflict: ['_cflActs', '_cflMeant', '_cflMeantText', '_cflTag'],
-    core: ['_boxName', '_closeDrawer', '_closeModal', '_expText', '_fitLitbar', '_fmtState', '_haRunning', '_keep',
-      '_known', '_layout', '_liveLayout', '_menu', '_nameOf', '_pageRefresh', '_put', '_rec', '_toast', '_undoLast',
-      '_viewFor'],
+    core: ['_boxName', '_closeDrawer', '_closeModal', '_condWords', '_expText', '_fitLitbar', '_fmtState',
+      '_haRunning', '_keep', '_known', '_layout', '_liveLayout', '_menu', '_nameOf', '_pageRefresh', '_put', '_rec',
+      '_toast', '_undoLast', '_viewFor'],
     drawing: ['_drawEdges', '_render', '_renderHeader', '_renderLegend', '_select'],
     early: ['_earlyHtml', '_earlyList', '_earlyPrime'],
     health: ['_hhTruePrime', '_hhTrueProbHtml'],
@@ -733,8 +733,9 @@ export const USES = {
   sandbox: {
     compare: ['_cmpFor', '_cmpStrip'],
     conflict: ['_cflActs', '_cflFound', '_cflMeant'],
-    core: ['_api', '_boxName', '_closeModal', '_fitLitbar', '_fmtState', '_frameKeys', '_known', '_layout', '_menu',
-      '_openDrawer', '_openHeight', '_openWidth', '_put', '_renderRaw', '_stepText', '_toast', '_undoLast', '_ws'],
+    core: ['_api', '_boxName', '_closeModal', '_condWords', '_fitLitbar', '_fmtState', '_frameKeys', '_known',
+      '_layout', '_menu', '_openDrawer', '_openHeight', '_openWidth', '_put', '_renderRaw', '_stepText', '_toast',
+      '_undoLast', '_ws'],
     drawing: ['_applyFocus', '_drawEdges', '_refreshStates', '_renderLegend', '_renderNodebar'],
     layout: ['_visEdges', '_visibleKeys'],
     list: ['_fnName'],
@@ -790,8 +791,8 @@ export const USES = {
   },
   tools: {
     arrows: ['_linkPreview'],
-    core: ['_api', '_boxName', '_closeModal', '_ensureSelector', '_fitLitbar', '_fnIconHtml', '_goTo', '_layout',
-      '_menu', '_nameOf', '_put', '_stLow', '_toast', '_ws'],
+    core: ['_api', '_boxName', '_closeModal', '_condWords', '_ensureSelector', '_fitLitbar', '_fnIconHtml', '_goTo',
+      '_layout', '_menu', '_nameOf', '_put', '_toast', '_ws'],
     debug: ['_dbgNote', '_openDebug', '_showRun'],
     drawing: ['_drawEdges', '_refreshStates', '_render', '_renderNodebar'],
     groups: ['_tagOf'],
@@ -928,9 +929,9 @@ export const LIBS = {
     'replace', 'router', 'runtime', 'sandbox/checks', 'sandbox/compare', 'sandbox/devices', 'sandbox/effects',
     'sandbox/engine', 'sandbox/explore', 'sandbox/feeds', 'sandbox/past', 'sandbox/reach', 'sandbox/replay',
     'sandbox/rules', 'sandbox/seek', 'sandbox/shake', 'sandbox/suggest', 'sandbox/templates', 'sandbox/values',
-    'sandbox/vary', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'store', 'styles', 'timeline', 'times',
-    'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint', 'tpl/probe', 'tpl/words',
-    'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
+    'sandbox/vary', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'stopped', 'store', 'styles',
+    'timeline', 'times', 'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint',
+    'tpl/probe', 'tpl/words', 'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
   'inspector': [],
   'kit': ['constants', 'i18n'],
   'labels': ['constants'],
@@ -978,6 +979,7 @@ export const LIBS = {
   'snapshot_yaml': ['health', 'i18n', 'wiring'],
   'states': [],
   'steps': ['constants', 'tune'],
+  'stopped': ['constants', 'i18n', 'times', 'ver_diff'],
   'store': [],
   'styles': [],
   'timeline': ['wiring'],
@@ -994,7 +996,7 @@ export const LIBS = {
   'tune': ['constants', 'i18n', 'limits', 'setting'],
   'uses': ['constants'],
   'ver_diff': ['constants', 'i18n', 'times'],
-  'wiring': ['constants', 'geometry', 'i18n', 'times'],
+  'wiring': ['constants', 'geometry', 'i18n'],
   'writer': [],
 };
 // </generated>

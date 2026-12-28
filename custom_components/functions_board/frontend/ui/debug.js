@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, condAt, DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, OUTCOME, P, runEnded, runPath, stoppedAt, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, HIST_LATEST, histOlder, HIST_SPANS, inLogbook, OUTCOME, runEnded, runPath, stopAsk, stopAt, stopCond, stopOf, stopsUnsaid, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -396,8 +396,8 @@ export const debugPart = {
       const g = this._dbg, from = this._dbgFrom();
       (g.stops || []).forEach((x) => {
         if (x.t < from || (from < g.from && x.t < g.from && x.key !== g.only)) return;
-        const n = this._model && this._model.nodes.get(x.key), cond = n && n.config && x.step ? this._earlyCond(n.config, x.step) : '', at = n && condAt(n.config, x.step);
-        this._dbgAdd({ id: `stop:${x.key}:${x.t}`, kind: 'run', t: x.t, key: x.key, run: { domain: 'automation' }, src: '', state: 'stopped', exec: 'failed_conditions', why: cond ? T('hist_stopped_at', { cond }) : '', gone: true, secs: null, old: x.t < g.from, stop: at && at.ent ? { ent: at.ent, state: null } : null });
+        const n = this._model && this._model.nodes.get(x.key), at = n && n.config && x.step ? stopAt(n.config, x.step) : null, cond = at ? stopCond(at, ...this._condWords()) : '';
+        this._dbgAdd({ id: `stop:${x.key}:${x.t}`, kind: 'run', t: x.t, key: x.key, run: { domain: 'automation' }, src: '', state: 'stopped', exec: 'failed_conditions', why: cond ? T('hist_stopped_at', { cond }) : '', gone: true, secs: null, old: x.t < g.from, stop: stopAsk(at) });
       });
     },
     // the foot of the list: how far back it goes, and the way further
@@ -413,9 +413,8 @@ export const debugPart = {
       const tr = await this._ws({ type: 'trace/get', domain: e.run.domain, item_id: e.run.item_id, run_id: e.run.run_id }, { optional: 'a trace can be gone: Home Assistant keeps only the last few runs', fallback: null });
       e.explaining = false;
       if (!tr) return;
-      e.why = whyStopped(tr, (x) => this._nameOf(x), (k, s) => this._stLow(k, s));
-      const at = tr.script_execution === 'failed_conditions' || e.exec === 'failed_conditions' ? stoppedAt(tr) : null;
-      if (at && at.ent) e.stop = { ent: at.ent, state: at.state };
+      e.why = whyStopped(tr, ...this._condWords());
+      e.stop = tr.script_execution === 'failed_conditions' || e.exec === 'failed_conditions' ? stopAsk(stopOf(tr)) : null;
       if (!e.ctx && tr.context) e.ctx = tr.context.id;
       this._renderDbgSoon();
     },
@@ -428,7 +427,7 @@ export const debugPart = {
         if (!s || s.last_changed === was) return;
         g.seen.set(k, s.last_changed);
         const d = k.split('.')[0];
-        if (g.logbook && !(d === 'counter' || d === 'proximity' || (d === 'sensor' && (s.attributes.unit_of_measurement || s.attributes.state_class)))) return;
+        if (g.logbook && inLogbook(k, s.attributes)) return;
         if (d === 'script') return;
         const cx = s.context || {}, run = this._dbgRunByCtx(cx.id), t = Date.parse(s.last_changed) || Date.now();
         const by = run ? { kind: run.run.domain === 'script' ? 'script' : 'auto', key: run.key, text: this._nameOf(run.key) }
@@ -491,10 +490,11 @@ export const debugPart = {
     },
     // what Why? is asked about for a row: the change or the run itself; for a run a condition stopped, what that condition went
     // by, as it was then. (0.39.0b8) Home Assistant's logbook has no entry for a run that didn't get past its conditions, so
-    // asked about the run itself it said there was none, under the row that said there was. null: nothing to ask
+    // asked about the run itself it said there was none, under the row that said there was. null: nothing to ask, or nothing the
+    // logbook could say (0.39.0b9: a measurement, an attribute). at: when the condition was looked at (else when the run began)
     _dbgAsk(e) {
       const here = (k) => !!k && !!this._hass.states[k] && !!this._model && this._model.nodes.has(k);
-      if (e.kind === 'run' && (e.nt || e.exec === 'failed_conditions')) return e.stop && here(e.stop.ent) ? { key: e.stop.ent, state: e.stop.state, so: true } : null;
+      if (e.kind === 'run' && (e.nt || e.exec === 'failed_conditions')) return e.stop && here(e.stop.ent) && inLogbook(e.stop.ent, this._hass.states[e.stop.ent].attributes) ? { key: e.stop.ent, state: e.stop.state, so: true, at: e.stop.at || e.t } : null;
       return (e.kind === 'state' || e.kind === 'run') && here(e.key) ? { key: e.key } : null;
     },
     // a step of the bar: the chain in time order, so back is to what led to the row picked
@@ -515,7 +515,7 @@ export const debugPart = {
     _dbgWhy() {
       const g = this._dbg, e = g && this._dbgSel && g.byId.get(this._dbgSel);
       const ask = e && this._dbgAsk(e);
-      if (ask) this._openCause(ask.key, { at: e.t, back: true, so: ask.so });
+      if (ask) this._openCause(ask.key, { at: ask.at || e.t, back: true, so: ask.so, state: ask.state });
     },
     // an entry in words
     _dbgWords(e) {

@@ -301,8 +301,8 @@ test('0.39.0 Versions: today\'s saved checks tried on a version and on now, besi
   // (0.39.0b9) one of the checks changed on another board while the answer shows: tried again, of what it is now
   const lab = await el(page, (b) => b._data.ui.current), light = Object.assign({}, dark, { expect: [{ k: 'state', id: LIGHT, state: 'on' }] });
   await fake.boardChange([{ op: 'check', label: lab, id: 'dark', on: fake.marksOf(lab).dark, to: light }]);
-  const r2 = await until(async () => { const x = await sec(); return x && x.phase === 'done' && x.out !== 'broken' ? x : null; }, 15000).catch(() => sec());
-  check('0.39.0b9 a check changed on another board while a version\'s answer shows: it is tried again', !!r2 && r2.out === 'fixed' && /Fixed/.test(r2.cards.join()), r2);
+  const rb = await until(async () => { const x = await sec(); return x && x.phase === 'done' && x.out !== 'broken' ? x : null; }, 15000).catch(() => sec());
+  check('0.39.0b9 a check changed on another board while a version\'s answer shows: it is tried again', !!rb && rb.out === 'fixed' && /Fixed/.test(rb.cards.join()), rb);
   await fake.boardChange([{ op: 'check', label: lab, id: 'dark', on: fake.marksOf(lab).dark, to: dark }]);
   await until(async () => { const x = await sec(); return x && x.phase === 'done' && x.out === 'broken' ? x : null; }, 15000).catch(() => null);
   await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();

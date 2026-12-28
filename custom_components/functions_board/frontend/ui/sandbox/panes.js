@@ -176,7 +176,7 @@ export const sandboxPartPanes = {
       const g = this._sbx;
       if (!g || !g.cov || g.cov.running) return null;
       const engs = g.cov.engs.concat(g.covMine ? [g.eng] : []);
-      return sbxCoverage(engs, g.opts.items.filter((x) => !x.outside), (k, x) => (k === 'trigger' ? this._trigWords(x) : k === 'cond' ? condText(x, (y) => this._boxName(y)) : k === 'option' ? T('sbx_cov_option') : k === 'branch' ? '' : this._actText(x)));
+      return sbxCoverage(engs, g.opts.items.filter((x) => !x.outside), (k, x) => (k === 'trigger' ? this._trigWords(x) : k === 'cond' ? condText(x, ...this._condWords()) : k === 'option' ? T('sbx_cov_option') : k === 'branch' ? '' : this._actText(x)));
     },
     _trigWords(t) {
       const p = t.trigger || t.platform || '';
