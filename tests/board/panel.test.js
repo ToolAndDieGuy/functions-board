@@ -751,6 +751,36 @@ test('0.39.0b7 A phone: the header is one line, the list starts under it, and a 
   await ctx.close();
 });
 
+// Overview said "An if-then" and "Wait for a trigger": the two things somebody wants to know of them. It says what is in them, a line for each
+// way it can go, and one that is switched off is counted rather than said as something it does (0.39.0b10)
+test('0.39.0 A box\'s Overview says what its steps hold', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const K = 'automation.garage_left_open', gid = await el(page, (b, k) => b._hass.states[k].attributes.id, K), DOOR = 'cover.garage_door';
+  const lamp = { action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }, off = (x) => Object.assign({ enabled: false }, x), is = (s) => ({ condition: 'state', entity_id: DOOR, state: s }), goes = (s) => ({ trigger: 'state', entity_id: DOOR, to: s });
+  const read = async (cfg) => {
+    fake.autos[gid] = Object.assign({ id: gid, alias: fake.autos[gid].alias, mode: 'single' }, cfg);
+    await fake._automationSaved(gid);
+    await el(page, (b) => { b._closeDrawer(); b._store.changed('cfg:'); return b._reload(); });
+    await el(page, (b, k) => { b._select(k); b._inspShow(true); }, K);
+    await fbq(page, '.drawer .itabs').waitFor({ timeout: 8000 });
+    await el(page, (b) => b._inspGo('overview'));
+    const all = () => el(page, (b) => { const o = Object.fromEntries([...b._$.drawer.querySelectorAll('.ovkv dt')].map((t) => [t.textContent, [...t.nextElementSibling.querySelectorAll('.ovl')].map((x) => x.textContent)])); return o.Then && o.Then.length ? o : null; });
+    return (await until(all, 8000).catch(() => null)) || {};
+  };
+  const a = await read({
+    triggers: [goes('open'), off(goes('closed'))], conditions: ['{{ 1 }}', off(is('open'))],
+    actions: [{ if: [is('open')], then: [lamp, { delay: { minutes: 5 } }], else: [{ stop: '' }] }, { wait_for_trigger: [goes('closed')], timeout: { minutes: 10 } }, off(lamp)],
+  });
+  const eq = (got, want) => JSON.stringify(got) === JSON.stringify(want);
+  check('0.39.0b10 an if-then says when it does what, and what otherwise; a wait, what it waits for and how long at most', eq((a.Then || []).slice(0, 3), ['If Garage Door is open: turn on Bed Light, wait 5 min', 'Otherwise: stop', 'Wait for: Garage Door turns closed (at most 10 min)']), a.Then);
+  check('0.39.0b10 ... what is switched off is counted, not said as something it does; a condition written as its template alone is one', eq([(a.Then || [])[3], a['Starts when'], a['Only if']], ['1 is switched off', ['Garage Door turns open', '1 is switched off'], ['A template is true', '1 is switched off']]), a);
+  const b = await read({ triggers: [off(goes('open'))], conditions: [], actions: [off(lamp), off(lamp)] });
+  check('0.39.0b10 ... with all of them switched off, it says that nothing starts it and that it does nothing', eq([b['Starts when'], b.Then, b['Only if']], [['Nothing starts it: its trigger is switched off.'], ['It does nothing: its 2 steps are switched off.'], undefined]), b);
+  check('0.39.0b10 a box\'s Overview: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 // What one function had open, lit or put over it is its own: opened after it, another is as it is opened by itself. The room of one function's
 // version tabs stayed over the next one's list, its find row stayed open, and the arrows it traced stayed traced (0.39.0b10)
 const SHAPE = (b) => {

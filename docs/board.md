@@ -190,8 +190,9 @@ With the keyboard, **Tab** from the selected box goes to these actions.
 Under them are the box's tabs, so you can go from one to another without going back to the box:
 
 - **Overview**: what the box is and does, in words. For an automation: what starts it, what it checks and what it
-  then does (the first few of each), its last run with its trace a click away, what it's wired to on this board, how
-  many of its values are pinned, and its problems. Read only.
+  then does (the first few of each: an if-then, a choice or a wait by what is in it, and how many are switched off),
+  its last run with its trace a click away, what it's wired to on this board, how many of its values are pinned, and
+  its problems. Read only.
 - **Edit**: what it does, step by step, to change: a value in place, or a step in Home Assistant's own editor
   ([Edit](edit.md)).
 - **History**: [History](debugging.md#history) on that one piece: its runs, what it changed and what changed it.

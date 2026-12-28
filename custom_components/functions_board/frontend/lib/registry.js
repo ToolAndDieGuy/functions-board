@@ -539,8 +539,8 @@ export const USES = {
   },
   inspector: {
     compare: ['_cmpOn'],
-    core: ['_closeDrawer', '_closeMenu', '_expText', '_fitLitbar', '_lensOf', '_menu', '_put', '_svcWords',
-      '_toastPlace'],
+    core: ['_boxName', '_closeDrawer', '_closeMenu', '_expText', '_fitLitbar', '_lensOf', '_menu', '_put',
+      '_svcWords', '_toastPlace'],
     debug: ['_dbgOnly', '_openDebug'],
     drawing: ['_status'],
     early: ['_earlyList'],

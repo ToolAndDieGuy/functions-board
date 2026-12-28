@@ -1,7 +1,7 @@
-import { acts, ago, btn, canon, clock, errText, esc, evid, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, result, section, sign, T, tabs, tag, toList, unhtml, ended } from '../lib/index.js';
+import { acts, ago, btn, canon, clock, errText, esc, evid, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, result, section, sign, stepIsOn, stepLines, T, tabs, tag, toList, unhtml, ended } from '../lib/index.js';
 
-// how many triggers, checks or steps Overview says in words before "and N more"
-const OV_FEW = 4;
+// how many triggers or checks Overview says in words before "and N more", and how many lines of what it does (an if-then has two)
+const OV_FEW = 4, OV_STEPS = 6;
 // what of a box's More may be a button beside Edit at the panel's head, most wanted first; the rest stay in its More
 const INSP_MORE = ['toggle', 'test'];
 
@@ -452,13 +452,18 @@ export const inspectorPart = {
       if (!this._dw.current(st) || seq !== S.seq) return;
       this._ovDraw();
     },
-    // a config's triggers, checks and steps, each as a few sentences
+    // a config's triggers, checks and steps, each as a few sentences. One that is switched off does nothing: it is counted, not said
     _ovLogic(cfg) {
-      const few = (xs, sec) => {
-        const all = toList(xs).filter((x) => x && typeof x === 'object');
-        return { n: all.length, lines: all.slice(0, OV_FEW).map((node) => this._tuneSentence({ sec, node })).filter(Boolean), more: Math.max(0, all.length - OV_FEW) };
+      const nm = (k) => this._boxName(k), say = (sec) => (node) => this._tuneSentence({ sec, node });
+      const few = (xs, most, as) => {
+        const all = toList(xs).filter(Boolean), on = all.filter(stepIsOn), lines = on.flatMap(as).filter(Boolean);
+        return { n: on.length, off: all.length - on.length, lines: lines.slice(0, most), more: Math.max(0, lines.length - most) };
       };
-      return { trig: few(cfg.triggers || cfg.trigger, 'trigger'), cond: few(cfg.conditions || cfg.condition, 'condition'), act: few(cfg.actions || cfg.action || cfg.sequence, 'action') };
+      return {
+        trig: few(cfg.triggers || cfg.trigger, OV_FEW, say('trigger')),
+        cond: few(cfg.conditions || cfg.condition, OV_FEW, say('condition')),
+        act: few(cfg.actions || cfg.action || cfg.sequence, OV_STEPS, (a) => stepLines(a, nm, say('action'))),
+      };
     },
     _ovDraw() {
       const S = this._inspState(), o = S.ov, d = this._$.drawer;
@@ -467,7 +472,8 @@ export const inspectorPart = {
       if (!n) return;
       const key = n.key, kind = inspKind(n), s = this._status(n), label = this._model.label;
       const rows = [], kv = (k, v) => rows.push(`<dt>${esc(k)}</dt><dd>${v}</dd>`);
-      const lines = (x) => x.lines.map((l) => `<span class="ovl">${esc(l)}</span>`).join('') + (x.more ? `<span class="ovl muted">${esc(P('ov_more', x.more))}</span>` : '');
+      const note = (t) => `<span class="ovl muted">${esc(t)}</span>`;
+      const lines = (x) => x.lines.map((l) => `<span class="ovl">${esc(l)}</span>`).join('') + (x.more ? note(P('ov_more', x.more)) : '') + (x.off ? note(P('ov_off', x.off)) : '');
       kv(T('ov_state'), `${esc(s.text)}${n.kind === 'outside' ? ' ' + tag(T('ol_outside')) : ''}`);
       // (0.39.0b4) what this function uses without having it, or what uses its pieces from elsewhere: whose it is
       if (n.kind === 'outside' || n.kind === 'suggest') {
@@ -481,9 +487,9 @@ export const inspectorPart = {
         else if (o.cfg.use_blueprint) kv(T('ov_does'), esc(T('ov_blueprint', { path: (o.cfg.use_blueprint && o.cfg.use_blueprint.path) || '' })));
         else {
           const L = this._ovLogic(o.cfg);
-          if (n.domain === 'automation') kv(T('ov_starts'), L.trig.n ? lines(L.trig) : `<span class="muted">${T('ov_no_trig')}</span>`);
-          if (L.cond.n) kv(T('ov_checks'), lines(L.cond));
-          kv(T('ov_then'), L.act.n ? lines(L.act) : `<span class="muted">${T('ov_no_act')}</span>`);
+          if (n.domain === 'automation') kv(T('ov_starts'), L.trig.n ? lines(L.trig) : note(L.trig.off ? P('ov_trig_off', L.trig.off) : T('ov_no_trig')));
+          if (L.cond.n || L.cond.off) kv(T('ov_checks'), lines(L.cond));
+          kv(T('ov_then'), L.act.n ? lines(L.act) : note(L.act.off ? P('ov_act_off', L.act.off) : T('ov_no_act')));
         }
         // its newest stored run, with its trace a click away
         const r = (this._runs || []).find((x) => x.key === key);

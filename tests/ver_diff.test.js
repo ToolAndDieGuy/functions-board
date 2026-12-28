@@ -201,7 +201,20 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   check('0.39.0b10 ... one group in another is in brackets, and more than three are counted', deep === '(Hvac is off or Lamp is on) and Door is open' && many === 'any of 4 conditions', [deep, many]);
   const named = [steps([on], [Object.assign({ alias: 'Lamp on' }, on)]), steps([Object.assign({ alias: 'Lamp on' }, on)], [on]), steps([is('off'), on], [is('heat'), on]), conds(['{{ 1 }}'], ['{{ 2 }}'])];
   check('0.39.0b10 a step given a name is the same step; a condition among the steps is a condition; a template in its short form is one that changed', eq(named, [['light.turn_on on Lamp is now called "Lamp on"'], ['light.turn_on on Lamp is no longer called "Lamp on"'], ['A condition is now: Hvac is heat (it was: Hvac is off)'], ['The template of a condition changed: a template is true']]), named);
+  // (a step said by what is in it, for a box's Overview)
+  const { stepLines, actSummary } = require('./lib/board-lib');
+  const say = (x) => { const s = actSummary(x, name); return s.charAt(0).toUpperCase() + s.slice(1); }, lines = (x) => stepLines(x, name, say), Off = (x) => Object.assign({ enabled: false }, x);
+  const held = [lines({ if: [is('off'), { or: [is('on', 'light.a'), is('open', 'cover.door')] }], then: [wait(1), wait(2), wait(3)], else: [wait(4)] }), lines({ if: ['off', 'heat', 'cool', 'dry'].map((s) => is(s)), then: [] }), lines({ if: [is('off'), Off(is('heat'))], then: [Off(wait(1)), wait(2)] }),
+    lines({ choose: [opt('off', wait(1)), opt('heat', wait(2)), Object.assign(opt('dry', wait(3)), { alias: 'Damp' }), Off(opt('cool', wait(4)))], default: [wait(5)] })];
+  check('0.39.0b10 an if-then and a choice in lines: when, what, and what otherwise; an option by its name; what is switched off is left out', eq(held, [['If Hvac is off and (Lamp is on or Door is open): wait 1 min, wait 2 min, 1 more step', 'Otherwise: wait 4 min'], ['If Hvac is off, Hvac is heat and 2 more: nothing'], ['If Hvac is off: wait 2 min'],
+    ['If Hvac is off: wait 1 min', 'Otherwise, if Hvac is heat: wait 2 min', 'Damp: wait 3 min', 'Otherwise: wait 5 min']]), held);
+  const open = { trigger: 'state', entity_id: 'cover.door', to: 'open' }, more = [{ repeat: { count: 3, sequence: [wait(1)] } }, { repeat: { for_each: ['a', 'b'], sequence: [wait(1)] } }, { repeat: { while: [is('off')], sequence: [wait(1)] } }, { repeat: { until: [is('off')], sequence: [wait(1)] } }, { parallel: [wait(1), { sequence: [wait(2)] }] },
+    { sequence: [wait(1), wait(2)] }, { wait_for_trigger: [open, Off(open)], timeout: '00:05:00' }, { wait_for_trigger: open }, '{{ 1 }}', { alias: 'When dark', if: [is('off')], then: [wait(1)] }, { if: [is('off')], then: [Object.assign({ alias: 'Alice\'s lamp' }, on)] }].map(lines);
+  check('0.39.0b10 ... a repeat, steps side by side, a wait, a template alone; a step somebody named is its name, as they wrote it', eq(more, [['3 times: wait 1 min'], ['For each of a, b: wait 1 min'], ['While Hvac is off: wait 1 min'], ['Until Hvac is off: wait 1 min'], ['At once: wait 1 min, wait 2 min'],
+    ['Wait 1 min', 'Wait 2 min'], ['Wait for: Door turns open (at most 5 min)'], ['Wait for: Door turns open'], ['Check that a template is true'], ['When dark'], ['If Hvac is off: Alice\'s lamp']]), more);
   let odd = null;
+  try { odd = [null, 5, { choose: null }, { choose: [null, {}] }, { repeat: null }, { repeat: {} }, { if: 'x' }, { parallel: [null, [null]] }, { sequence: 'y' }, { wait_for_trigger: [null] }].map(lines).filter((l) => l.length && l.every((t) => typeof t === 'string' && t)).length; } catch (e) { odd = String(e); }
+  check('0.39.0b10 ... and one written wrongly still has its line', odd === 10, odd);
   try { odd = steps([{ choose: 'x' }, { repeat: null }, { if: 'x', then: null }, null, 5], [{ choose: null }, { repeat: { sequence: 'y' } }, { if: 'y', then: 'z' }, undefined, 6]).length; } catch (e) { odd = String(e); }
   check('0.39.0b10 ... and steps written wrongly stop nothing', typeof odd === 'number' && odd > 0, odd);
 }

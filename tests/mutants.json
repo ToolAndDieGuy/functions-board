@@ -24877,5 +24877,107 @@
   "suite": "board-panel",
   "only": "Nothing of one function is left",
   "expect": "0.39.0b10 a list on a phone: opened after a function"
+ },
+ {
+  "name": "words: a step that holds others is only counted in a box's Overview (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "OV_STEPS, (a) => stepLines(a, nm, say('action')))",
+  "replace": "OV_STEPS, say('action'))",
+  "suite": "board-panel",
+  "only": "0.39.0 A box",
+  "expect": "0.39.0b10 an if-then says when it does what"
+ },
+ {
+  "name": "panel: Overview says a step that is switched off as something it does (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "on = all.filter(stepIsOn), lines",
+  "replace": "on = all, lines",
+  "suite": "board-panel",
+  "only": "0.39.0 A box",
+  "expect": "0.39.0b10 ... what is switched off is counted"
+ },
+ {
+  "name": "panel: Overview leaves out what is switched off without a word (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": " + (x.off ? note(P('ov_off', x.off)) : '');",
+  "replace": ";",
+  "suite": "board-panel",
+  "only": "0.39.0 A box",
+  "expect": "0.39.0b10 ... what is switched off is counted"
+ },
+ {
+  "name": "panel: Overview leaves out a condition written as its template alone (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const all = toList(xs).filter(Boolean), on",
+  "replace": "const all = toList(xs).filter((x) => x && typeof x === 'object'), on",
+  "suite": "board-panel",
+  "only": "0.39.0 A box",
+  "expect": "0.39.0b10 ... what is switched off is counted"
+ },
+ {
+  "name": "panel: Overview says an automation has no triggers when they are switched off (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "note(L.trig.off ? P('ov_trig_off', L.trig.off) : T('ov_no_trig'))",
+  "replace": "note(T('ov_no_trig'))",
+  "suite": "board-panel",
+  "only": "0.39.0 A box",
+  "expect": "0.39.0b10 ... with all of them switched off"
+ },
+ {
+  "name": "panel: Overview says an automation has no steps when they are switched off (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "note(L.act.off ? P('ov_act_off', L.act.off) : T('ov_no_act'))",
+  "replace": "note(T('ov_no_act'))",
+  "suite": "board-panel",
+  "only": "0.39.0 A box",
+  "expect": "0.39.0b10 ... with all of them switched off"
+ },
+ {
+  "name": "words: a choice says every option as the first one (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": ": i ? T('sl_elif',",
+  "replace": ": false ? T('sl_elif',",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 an if-then and a choice in lines"
+ },
+ {
+  "name": "words: a choice leaves out the name of an option (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "return o.alias ? T('sl_named',",
+  "replace": "return false ? T('sl_named',",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 an if-then and a choice in lines"
+ },
+ {
+  "name": "words: a step says nothing of what it does otherwise (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "const rest = (l) => (on(l).length ?",
+  "replace": "const rest = (l) => (false ?",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 an if-then and a choice in lines"
+ },
+ {
+  "name": "words: a wait doesn't say how long at most (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "most = a.timeout != null ? fmtDiffDur(a.timeout) : '';",
+  "replace": "most = '';",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 ... a repeat, steps side by side"
+ },
+ {
+  "name": "words: a step's own name loses its capital (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "(s.alias ? String(s.alias) : inLine(say(s)))",
+  "replace": "inLine(say(s))",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 ... a repeat, steps side by side"
+ },
+ {
+  "name": "words: a check written as its template alone is \"a step\" (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "  if (typeof a === 'string') return T('vd_a_check', { what: T('vd_c_template') });\n",
+  "replace": "",
+  "suite": "ver_diff",
+  "expect": "0.39.0b10 ... a repeat, steps side by side"
  }
 ]

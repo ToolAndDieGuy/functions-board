@@ -154,7 +154,8 @@ What the page shows and where it is: addresses and Home, a function as a list, t
   `_insp`, `_chkMore`): nothing floats over the board. The rules are pure (`inspKind`, `inspTabs`, `inspTab`,
   `inspRemember`, `inspHolds`, `inspActions`). Underneath it is still the drawer (one mode at a time). **A box's
   panel** is the drawer in `overview` (`_openOverview`, `_ovDraw`: what the box is and does in words, the first four
-  triggers, checks and steps), `tune` with a `key`, `impact` (Uses), or `debug` narrowed to one piece (`_inspBox()`);
+  triggers and checks and six lines of steps: `_ovLogic`; since 0.39.0b10 a step that holds others is said by what is in it, `stepLines` in
+  `lib/ver_diff.js`, and one switched off is counted), `tune` with a `key`, `impact` (Uses), or `debug` narrowed to one piece (`_inspBox()`);
   each of those views puts `_inspBarHtml(key, tab)` under its head (`.ibar`: the box's actions `.iacts` from
   `_inspActs(n)`, shown only for the box that's selected, then its tabs, `insp-tab`) and calls `_inspAt(key, tab)`. A
   box has only the tabs that fit it, and the tab last used is kept by kind of box for the visit. `_nodeActs(n)` is a

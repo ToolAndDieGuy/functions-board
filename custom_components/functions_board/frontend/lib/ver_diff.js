@@ -142,6 +142,8 @@ function condKey(c, plain) {
 
 // what an action does, in words ("light.turn_on on Garage light", "wait 10 min")
 export function actSummary(a, nm) {
+  // (a check written as the template alone)
+  if (typeof a === 'string') return T('vd_a_check', { what: T('vd_c_template') });
   if (!a || typeof a !== 'object') return T('vd_a_step');
   if (a.alias) return a.alias;
   const svc = a.action || a.service;
@@ -164,6 +166,43 @@ export function actSummary(a, nm) {
   if (a.variables != null) return T('vd_a_vars');
   if (a.device_id != null && a.type) return T('vd_t_device', { type: humanize(a.type) });
   return T('vd_a_step');
+}
+// a step as the lines of what it does, for whoever says that in a few (a box's Overview, 0.39.0b10): one that holds others by what is in
+// it, "If Door is open: turn on Lamp", a line for each way it can go; a wait by what it waits for. They were "An if-then" and "Wait for a
+// trigger". One that somebody named is its name. nm(entity): its name; say(step): a step in words
+export const stepIsOn = (x) => !!x && x.enabled !== false;
+const inLine = (s) => String(s).replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase());
+export function stepLines(a, nm, say) {
+  if (!a || typeof a !== 'object' || a.alias) return [say(a)];
+  const on = (l) => toList(l).filter(stepIsOn);
+  const all = (l) => {
+    const x = on(l), two = () => x.slice(0, 2).map((c) => condSummary(c, nm, true)).join(', ');
+    return !x.length ? T('vd_c_condition') : x.length > 3 ? T('sl_conds', { list: two(), n: x.length - 2 }) : condSummary({ and: x }, nm);
+  };
+  const some = (l) => { const x = on(l); return x.length ? x.slice(0, 2).map((s) => (s.alias ? String(s.alias) : inLine(say(s)))).concat(x.length > 2 ? [P('sl_more', x.length - 2)] : []).join(', ') : T('sl_nothing'); };
+  const rest = (l) => (on(l).length ? [T('sl_else', { steps: some(l) })] : []);
+  if (a.if != null) return [T('sl_if', { cond: all(a.if), steps: some(a.then) }), ...rest(a.else)];
+  if (a.choose != null) {
+    return on(a.choose).map((o, i) => {
+      const steps = some(o.sequence);
+      return o.alias ? T('sl_named', { name: o.alias, steps }) : i ? T('sl_elif', { cond: all(o.conditions), steps }) : T('sl_if', { cond: all(o.conditions), steps });
+    }).concat(rest(a.default));
+  }
+  if (a.repeat && typeof a.repeat === 'object') {
+    const r = a.repeat, steps = some(r.sequence);
+    if (r.count != null) return [T('sl_count', { n: valText(r.count), steps })];
+    if (r.for_each != null) return [T('sl_each', { list: shorten(valText(r.for_each), 40), steps })];
+    return [r.while != null ? T('sl_while', { cond: all(r.while), steps }) : T('sl_until', { cond: all(r.until), steps })];
+  }
+  if (a.wait_for_trigger != null) {
+    const what = on(a.wait_for_trigger).map((t) => trigSummary(t, nm)), most = a.timeout != null ? fmtDiffDur(a.timeout) : '';
+    if (!what.length || what.length > 3) return [say(a)];
+    return [most ? T('sl_wait_most', { what: what.join(T('or')), dur: most }) : T('sl_wait', { what: what.join(T('or')) })];
+  }
+  // (run side by side: what each branch does, a branch of several by its first ones)
+  if (a.parallel != null) return [T('sl_parallel', { steps: some(on(a.parallel).flatMap((s) => (Array.isArray(s) ? s : s.sequence && !s.alias ? on(s.sequence) : [s]))) })];
+  if (a.sequence != null) return on(a.sequence).flatMap((s) => stepLines(s, nm, say));
+  return [say(a)];
 }
 function actKey(a, plain) {
   if (!a || typeof a !== 'object') return '';
