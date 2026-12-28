@@ -152,6 +152,9 @@ def _clean(raw: Any, now: float) -> dict[str, Any]:
                         one["stop_seen"] = stop_seen
                     if kept_stops := days_of.clean_stops(rec.get("stops")):
                         one["stops"] = kept_stops
+                        # (kept from before 0.39.0b11, as many as there can be: some were let go before the first of them)
+                        if (cut := num(rec.get("stops_cut"))) is not None or len(kept_stops) >= days_of.KEEP_STOPS:
+                            one["stops_cut"] = cut if cut is not None else kept_stops[0][0]
                 out[part][eid] = one
     return out
 
@@ -469,7 +472,7 @@ class TemplateWatch:
 
     def seen(self) -> dict[str, Any]:
         """What's kept, with the time here now (the board's clock may differ)."""
-        autos = {k: {x: y for x, y in rec.items() if x not in ("runs", "cfg", "edited", "stops")} for k, rec in self.data["autos"].items()}
+        autos = {k: {x: y for x, y in rec.items() if x not in ("runs", "cfg", "edited", "stops", "stops_cut")} for k, rec in self.data["autos"].items()}
         return {"now": time.time(), **self.data, "autos": autos, "dismissed": self.aside.of("sensor", "trigger")}
 
     # ---- (0.39.0) each automation's days (days.py): what a trend is drawn from, and what today came to
@@ -487,7 +490,8 @@ class TemplateWatch:
         for i, (t, _step) in enumerate(stops):
             days_of.add(rec.setdefault("days", {}), self._day(t), stopped=1, more=more and i == 0)
         # each one kept, with the step it stopped at: Home Assistant's own five traces are gone within the hour
-        days_of.keep_stops(rec.setdefault("stops", []), stops)
+        if (gone := days_of.keep_stops(rec.setdefault("stops", []), stops)) is not None:
+            rec["stops_cut"] = gone
         rec["stop_seen"] = max(t for t, _step in stops)
         self._save(SAVE_RUNS)
 
@@ -505,6 +509,8 @@ class TemplateWatch:
                "days": {eid: rec["days"] for eid, rec in kept.items() if rec.get("days") and (ids is None or eid in ids)}}
         if ids is not None:
             out["stops"] = {eid: kept[eid]["stops"] for eid in ids if eid in kept and kept[eid].get("stops")}
+            # (0.39.0b11) since when all of them are among those: earlier ones were let go
+            out["stops_cut"] = {eid: kept[eid]["stops_cut"] for eid in ids if eid in kept and kept[eid].get("stops_cut")}
             out["edited"] = {eid: kept[eid]["edited"] for eid in ids if eid in kept and kept[eid].get("edited")}
         return out
 
@@ -566,7 +572,10 @@ class TemplateWatch:
         failed: dict[str, Any] = {}
         runs_of: dict[str, Any] = {}
         # the home's days, today first (each once: a day of 23 or 25 hours is still one)
-        daykeys = list(dict.fromkeys(self._day(now - k * 86400) for k in range(early.BUSY_DAYS + 3)))
+        # (0.39.0b11) by the calendar: a day back is another date, not 24 hours, which skipped one the night the clocks change
+        today = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
+        begins = [dt_util.start_of_local_day(today + timedelta(days=1 - k)).timestamp() for k in range(early.BUSY_DAYS + 4)]
+        daykeys = [((today - timedelta(days=k)).isoformat(), begins[k + 1], min(begins[k], now)) for k in range(early.BUSY_DAYS + 3)]
         for eid, rec in self.data["autos"].items():
             state = hass.states.get(eid)
             if state is None:

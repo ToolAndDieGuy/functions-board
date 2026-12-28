@@ -18,7 +18,8 @@ goes by it, and the board reads the same answer (`functions_board/early`). Times
 item: { id, on, runs: [[t, secs or None (not known, or going)], …] oldest first, going: a run is going now, last: when it
 last ran (None: never), made: when it was made or None, edited or None, blind: [[from, to]] stretches off or unwatched,
 traces: [{ start, exec, step, error }] newest first, days: { "YYYY-MM-DD": runs that began that day }, daykeys: the home's
-days newest first, today first (given by whoever knows the home's clock), watched: since when anyone was counting }
+days newest first, today first, each [its date, when it began, when it ended] (given by whoever knows the home's clock), watched:
+since when anyone was counting }
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ BUSY_DAYS = 14
 BUSY_KNOWN = 7
 BUSY_TIMES = 3
 BUSY_MORE = 20
+# ... each of them watched, with the automation there and turned on, for all but so much of it
+BUSY_UNSEEN = 0.25
 # what a trace says of a run that never was one: a condition stopped it, or one was going already
 NO_RUN = ("failed_conditions", "failed_single", "failed_max_runs")
 
@@ -68,22 +71,34 @@ def _busier(x: dict[str, Any], now: float) -> dict[str, Any] | None:
     """A day (today, else yesterday) on which it ran far more often than on any of the days before it, or None.
 
     Held to its busiest earlier day, not its middle one: a routine that is busy every Saturday is as usual on a Saturday.
-    One counted for under a week has no usual yet."""
+    (0.39.0b11) A day with no run of it says something only where it was watched: nobody counting yet, Home Assistant down, the
+    automation off or not made, and it is no day it "didn't run at all". Under a week of days that were, it has no usual yet.
+    (What was counted on a day watched in part still counts towards the busiest: it was at least that.)"""
     days, keys, watched = x.get("days") or {}, x.get("daykeys") or [], x.get("watched")
-    if len(keys) < BUSY_KNOWN + 2 or watched is None or now - watched < BUSY_KNOWN * DAY:
+    if watched is None:
         return None
-    made = x.get("made")
+    first, blind = max(watched, x.get("made") or 0), []
+    for p, q in sorted(x.get("blind") or []):  # (off while Home Assistant was down is one stretch, not two)
+        if blind and p <= blind[-1][1]:
+            blind[-1][1] = max(blind[-1][1], q)
+        else:
+            blind.append([p, q])
+
+    def seen(day: tuple[str, float, float]) -> bool:
+        _date, a, b = day
+        away = max(0.0, min(first, b) - a) + sum(max(0.0, min(q, b) - max(p, a, first)) for p, q in blind)
+        return b > a and away <= BUSY_UNSEEN * (b - a)
+
     for i in (0, 1):
         before = keys[i + 1:i + 1 + BUSY_DAYS]
-        # (the days before it was made, or before anyone counted, say nothing of its usual)
-        known = len(before) if made is None else min(len(before), int((now - made) / DAY) - i)
-        if known < BUSY_KNOWN:
+        known = [d for d in before if seen(d)]
+        if len(known) < BUSY_KNOWN:
             continue
-        n, most = days.get(keys[i], 0), max((days.get(k, 0) for k in before), default=0)
+        n, most = days.get(keys[i][0], 0), max((days.get(d[0], 0) for d in before), default=0)
         if n >= BUSY_TIMES * most and n - most >= BUSY_MORE:
-            usual = _middle([float(days.get(k, 0)) for k in before[:known]])
-            return {"kind": "busier", "id": x["id"], "day": keys[i], "n": n, "most": most, "usual": round(usual, 1), "days": known,
-                    "edited": _after(x.get("edited"), now - (i + 1) * DAY, now)}
+            usual = _middle([float(days.get(d[0], 0)) for d in known])
+            return {"kind": "busier", "id": x["id"], "day": keys[i][0], "n": n, "most": most, "usual": round(usual, 1), "days": len(known), "of": len(before),
+                    "edited": _after(x.get("edited"), keys[i][1], now)}
     return None
 
 

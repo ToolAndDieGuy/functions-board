@@ -3,7 +3,7 @@
 import { EXACT_RE, canon, toList } from '../constants.js';
 import { T } from '../i18n.js';
 import { SBX_MQ_BAD, SBX_MQ_BLOCKED, sbxFollow, sbxMqttEvent, sbxMqttState, sbxTopic } from './feeds.js';
-import { asBool, numWhole, pyNumber, subsetOf } from './values.js';
+import { asBool, numWhole, pyNumber, stateAnswers, subsetOf } from './values.js';
 
 export const engineStates = {
   // ---- states and events
@@ -215,14 +215,7 @@ export const engineStates = {
   _sval(t, s) { return s == null ? null : t.attribute != null ? s.attributes[t.attribute] : s.state; },
   _stateMatch(t, id, old, nu) {
     if (!toList(t.entity_id).includes(id)) return false;
-    const ov = this._sval(t, old), nv = this._sval(t, nu), any = t.from === undefined && t.to === undefined && t.not_from === undefined && t.not_to === undefined && t.attribute == null;
-    if (!any && old && canon(ov) === canon(nv)) return false;
-    const inList = (v, l) => toList(l).map(String).includes(String(v));
-    if (t.from != null && !inList(ov, t.from)) return false;
-    if (t.not_from != null && inList(ov, t.not_from)) return false;
-    if (t.to != null && !inList(nv, t.to)) return false;
-    if (t.not_to != null && inList(nv, t.not_to)) return false;
-    return true;
+    return stateAnswers(t, this._sval(t, old), this._sval(t, nu), !old);
   },
   // a numeric_state trigger's value, or null when it isn't a number
   async _numVal(t, id, s, run) {

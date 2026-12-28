@@ -51,10 +51,12 @@ def test_read_back_as_stored() -> None:
 
 def test_each_stop_is_kept_oldest_first_and_only_so_many() -> None:
     kept: list = []
-    days.keep_stops(kept, [(30.0, "condition/1"), (10.0, "condition/0")])
-    days.keep_stops(kept, [(40.0, None)])
+    assert days.keep_stops(kept, [(30.0, "condition/1"), (10.0, "condition/0")]) is None
+    assert days.keep_stops(kept, [(40.0, None)]) is None
     assert kept == [[10.0, "condition/0"], [30.0, "condition/1"], [40.0, None]]
-    days.keep_stops(kept, [(100.0 + i, "condition/0") for i in range(days.KEEP_STOPS)])
+    # (0.39.0b11, U12) when the last one let go was: from then on all of them are here, and only from then on is a count whole
+    assert days.keep_stops(kept, [(100.0 + i, "condition/0") for i in range(days.KEEP_STOPS)]) == 40.0
+    assert days.keep_stops(list(kept), []) is None and days.keep_stops(list(kept), [(9000.0, None)]) == 100.0
     assert len(kept) == days.KEEP_STOPS and kept[0][0] == 100.0 and kept[-1][0] == 99.0 + days.KEEP_STOPS
     # read back as stored: what isn't a time and a step is left out, a step that isn't a path is none, the newest are kept
     assert days.clean_stops([[5.0, "condition/0"], [3, "condition/2"], ["x", "condition/0"], [7.0, "<b>"], [True, None], [9.0], "no"]) == [[3.0, "condition/2"], [5.0, "condition/0"], [7.0, None]]

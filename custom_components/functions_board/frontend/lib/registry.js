@@ -947,7 +947,7 @@ export const LIBS = {
   'draw': [],
   'drawer': ['constants'],
   'early': ['pairs'],
-  'evidence': ['sandbox/replay', 'sandbox/values'],
+  'evidence': ['constants', 'sandbox/replay', 'sandbox/values'],
   'fnlog': [],
   'fnmap': ['constants'],
   'frames': [],

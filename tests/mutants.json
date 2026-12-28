@@ -1466,8 +1466,8 @@
  },
  {
   "name": "sandbox: not_from ignored (the differential test sees it)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "    if (t.not_from != null && inList(ov, t.not_from)) return false;",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": " && !(t.not_from != null && inList(ov, t.not_from))",
   "replace": "",
   "suite": "diff",
   "expect": "not_from"
@@ -19690,16 +19690,16 @@
  {
   "name": "evidence: a state trigger naming no state is counted",
   "file": "custom_components/functions_board/frontend/lib/evidence.js",
-  "find": "  } else if ((sec === 'condition' ? node.state : node.to) == null) return null;\n",
-  "replace": "  }\n",
+  "find": "[node.to, node.from, node.not_to, node.not_from].every((x) => x == null)) return null;",
+  "replace": "false) return null;",
   "suite": "evidence",
   "expect": "a state trigger that names no state is left alone"
  },
  {
   "name": "evidence: what it already was counts as happening",
   "file": "custom_components/functions_board/frontend/lib/evidence.js",
-  "find": "came: i > 0 && (!was ||",
-  "replace": "came: (!was ||",
+  "find": "came: i > 0 && (!trig || stateAnswers(node, prev, p.v))",
+  "replace": "came: !trig || !i || stateAnswers(node, prev, p.v)",
   "suite": "evidence",
   "expect": "a trigger happened as often as it came to be so"
  },
@@ -19722,8 +19722,8 @@
  {
   "name": "evidence: what it was before isn't asked",
   "file": "custom_components/functions_board/frontend/lib/evidence.js",
-  "find": "(!was || (prev != null && was.includes(String(prev))))",
-  "replace": "(!was || prev != null)",
+  "find": "came: i > 0 && (!trig || stateAnswers(node, prev, p.v))",
+  "replace": "came: i > 0",
   "suite": "evidence",
   "expect": "a trigger that asks what it was before"
  },
@@ -19746,8 +19746,8 @@
  {
   "name": "evidence: below is not asked",
   "file": "custom_components/functions_board/frontend/lib/evidence.js",
-  "find": " && (node.below == null || n < node.below) ? 'y' : null; }",
-  "replace": " ? 'y' : null; }",
+  "find": " && (node.below == null || n < node.below), any",
+  "replace": ", any",
   "suite": "evidence",
   "expect": "a band is entered from either side"
  },
@@ -19762,8 +19762,8 @@
  {
   "name": "evidence: unavailable is a number",
   "file": "custom_components/functions_board/frontend/lib/evidence.js",
-  "find": "if (p.v != null && !GONE.has(String(p.v)) && isFinite(n)) {",
-  "replace": "if (p.v != null) {",
+  "find": "numOf = (v) => (gone(v) ? null : numWhole(v))",
+  "replace": "numOf = (v) => (gone(v) ? 0 : numWhole(v))",
   "suite": "evidence",
   "expect": "unavailable, or no number at all"
  },
@@ -19952,7 +19952,7 @@
  {
   "name": "stops: a stop isn't kept one by one",
   "file": "custom_components/functions_board/tplwatch.py",
-  "find": "        days_of.keep_stops(rec.setdefault(\"stops\", []), stops)\n",
+  "find": "        if (gone := days_of.keep_stops(rec.setdefault(\"stops\", []), stops)) is not None:\n            rec[\"stops_cut\"] = gone\n",
   "replace": "",
   "suite": "backend",
   "expect": "test_each_automations_days"
@@ -20024,8 +20024,8 @@
  {
   "name": "stops: a change of configuration is not minded",
   "file": "custom_components/functions_board/frontend/lib/evidence.js",
-  "find": "const start = Math.max(from || 0, edited ? edited * 1000 : 0), by = {};",
-  "replace": "const start = from || 0, by = {};",
+  "find": "const since = Math.max(from || 0, edited ? edited * 1000 : 0),",
+  "replace": "const since = from || 0,",
   "suite": "evidence",
   "expect": "nothing from before its configuration last changed counts"
  },
@@ -21716,16 +21716,16 @@
  {
   "name": "busier: held to its middle day",
   "file": "custom_components/functions_board/early.py",
-  "find": "n, most = days.get(keys[i], 0), max((days.get(k, 0) for k in before), default=0)",
-  "replace": "n, most = days.get(keys[i], 0), int(_middle([float(days.get(k, 0)) for k in before]))",
+  "find": "max((days.get(d[0], 0) for d in before), default=0)",
+  "replace": "int(_middle([float(days.get(d[0], 0)) for d in before]))",
   "suite": "backend",
   "expect": "test_far_busier_than_itself"
  },
  {
   "name": "busier: one counted for three days has a usual",
   "file": "custom_components/functions_board/early.py",
-  "find": "    if len(keys) < BUSY_KNOWN + 2 or watched is None or now - watched < BUSY_KNOWN * DAY:\n        return None\n",
-  "replace": "",
+  "find": "        if len(known) < BUSY_KNOWN:",
+  "replace": "        if not before:",
   "suite": "backend",
   "expect": "test_far_busier_than_itself"
  },
@@ -21796,20 +21796,20 @@
  {
   "name": "busier, board: said as slower",
   "file": "custom_components/functions_board/frontend/ui/early.js",
-  "find": "        : f.kind === 'busier' ? (f.most ?",
-  "replace": "        : f.kind === 'busierX' ? (f.most ?",
+  "find": ": f.kind === 'busier' ? this._earlyBusy(f, name)",
+  "replace": ": f.kind === 'busierX' ? this._earlyBusy(f, name)",
   "suite": "board-early",
-  "expect": "0.39.0b4 a day far busier than its own",
-  "only": "far busier"
+  "only": "far busier",
+  "expect": "0.39.0b4 a day far busier than its own"
  },
  {
   "name": "busier, board: none before said as a number",
   "file": "custom_components/functions_board/frontend/ui/early.js",
-  "find": "f.kind === 'busier' ? (f.most ? P('early_busier',",
-  "replace": "f.kind === 'busier' ? (true ? P('early_busier',",
+  "find": "      if (f.most) return part ?",
+  "replace": "      if (true) return part ?",
   "suite": "board-early",
-  "expect": "0.39.0b4 ... yesterday's by its date, none before said as none",
-  "only": "far busier"
+  "only": "far busier",
+  "expect": "0.39.0b4 ... yesterday's by its date, none before said as none"
  },
  {
   "name": "busier, board: every day is today",
@@ -25542,5 +25542,89 @@
   "replace": "return true ?",
   "suite": "rules",
   "expect": "a check says from when to when"
+ },
+ {
+  "name": "evidence: a wait goes on from one state it can become to the other (0.39.0b11, U09)",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "    if (is && cur && !trig && !sp.forMs) return;",
+  "replace": "    if (is && cur) return;",
+  "suite": "evidence",
+  "expect": "and the wait begins again between them"
+ },
+ {
+  "name": "evidence: what is no number lets a threshold start again (0.39.0b11, U09)",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "if (n != null || gone(p.v)) armed = true; return; }",
+  "replace": "armed = true; return; }",
+  "suite": "evidence",
+  "expect": "a number, by way of unavailable and of what is no number"
+ },
+ {
+  "name": "evidence: nothing known is said as never (0.39.0b11, U09)",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "      if (e.none) return {",
+  "replace": "      if (false) return {",
+  "suite": "board-edit",
+  "only": "0.39.0 Edit: what the past week shows",
+  "expect": "0.39.0b11 no number at all is nothing to go by"
+ },
+ {
+  "name": "evidence: that part of it wasn't known isn't said (0.39.0b11, U09)",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "const blind = e.blind >= ",
+  "replace": "const blind = false && e.blind >= ",
+  "suite": "board-edit",
+  "only": "0.39.0 Edit: what the past week shows",
+  "expect": "0.39.0b11 ... and for how long it wasn't known"
+ },
+ {
+  "name": "early: a day nobody watched counts as a day it didn't run (0.39.0b11, U11)",
+  "file": "custom_components/functions_board/early.py",
+  "find": "        known = [d for d in before if seen(d)]",
+  "replace": "        known = list(before)",
+  "suite": "backend",
+  "expect": "test_far_busier_than_itself"
+ },
+ {
+  "name": "early: the days are 24 hours apart, not the calendar's (0.39.0b11, U11)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "today + timedelta(days=1 - k)).timestamp()",
+  "replace": "dt_util.as_local(dt_util.utc_from_timestamp(now + (1 - k) * 86400)).date()).timestamp()",
+  "suite": "backend",
+  "expect": "test_the_days_before_are_the_calendars"
+ },
+ {
+  "name": "early: how many of the days were watched isn't said (0.39.0b11, U11)",
+  "file": "custom_components/functions_board/frontend/ui/early.js",
+  "find": "part = f.of > f.days;",
+  "replace": "part = false;",
+  "suite": "board-early",
+  "only": "0.39.0 Not as usual: a day far busier than its own",
+  "expect": "0.39.0b4 ... yesterday's by its date"
+ },
+ {
+  "name": "days: that earlier stops were let go isn't kept (0.39.0b11, U12)",
+  "file": "custom_components/functions_board/days.py",
+  "find": "    return gone[-1][0] if gone else None",
+  "replace": "    return None",
+  "suite": "backend",
+  "expect": "test_each_stop_is_kept_oldest_first_and_only_so_many"
+ },
+ {
+  "name": "stops: a part is told as the whole week (0.39.0b11, U12)",
+  "file": "custom_components/functions_board/frontend/lib/evidence.js",
+  "find": "gone = cut ? cut * 1000 + 1 : 0,",
+  "replace": "gone = 0,",
+  "suite": "evidence",
+  "expect": "with earlier ones let go, only from then on"
+ },
+ {
+  "name": "stops: more than anybody saw is said as so many (0.39.0b11, U12)",
+  "file": "custom_components/functions_board/frontend/ui/tune/evidence.js",
+  "find": "st.least ? P('ev_times_least', st.n) : P('ev_times', st.n)",
+  "replace": "P('ev_times', st.n)",
+  "suite": "board-edit",
+  "only": "0.39.0 Edit: what the past week shows",
+  "expect": "0.39.0b11 ... more of them than anybody saw"
  }
 ]

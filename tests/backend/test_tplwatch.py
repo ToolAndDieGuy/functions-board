@@ -594,6 +594,18 @@ async def test_each_automations_days(hass: HomeAssistant, freezer) -> None:
     w._stops_on()
     assert rec()["days"][day][3] == 3 and rec()["stops"][-1] == [now - 1, "condition/1/conditions/0"]
     assert STOPS_LOOK <= 60
+    # (0.39.0b11, U12) more of them than are kept: since when they are all there is kept with them, handed on, and read back; as many
+    # as there can be from before that was kept are taken to have had earlier ones
+    held = list(rec()["stops"])
+    rec()["stops"] = [[now - 9000 + i, "condition/0"] for i in range(299)] + [[now - 2, "condition/1"]]
+    rec()["stop_seen"] = now - 2
+    w._count_stops(eid, rec())
+    assert rec()["stops_cut"] == now - 9000 and w.activity([eid])["stops_cut"] == {eid: now - 9000} and "stops_cut" not in w.activity() and "stops_cut" not in w.seen()["autos"][eid]
+    assert _clean({"autos": {eid: rec()}}, time.time())["autos"][eid]["stops_cut"] == now - 9000
+    old = _clean({"autos": {eid: {k: v for k, v in rec().items() if k != "stops_cut"}}}, time.time())["autos"][eid]
+    assert old["stops_cut"] == old["stops"][0][0]
+    rec().pop("stops_cut")
+    rec()["stops"], rec()["days"][day][3] = held, 3
     # what the board asks for: every automation's days, or these automations', with the home's own date
     got = w.activity()
     assert got["today"] == day and got["days"][eid] == rec()["days"] and w.activity(["automation.none"])["days"] == {} and w.activity([eid])["days"] == {eid: rec()["days"]}
@@ -669,6 +681,30 @@ async def test_two_runs_close_together_keep_their_own_ends(hass: HomeAssistant, 
     w._traces = lambda _e: [{"start": now, "end": None, "exec": None, "step": "action/0", "error": None}, {"start": now - 900, "end": now - 890, "exec": "finished", "step": "action/0", "error": None}]
     w._early = None
     assert w.early()["runs"][eid][0] == [now - 900, 10.0, "finished"] and w.early()["runs"][eid][-1] == [now, None]
+
+
+async def test_the_days_before_are_the_calendars(hass: HomeAssistant, freezer) -> None:
+    """0.39.0b11 (U11): the days an automation is held up to are the home's dates, each once, over both changes of the clocks: 24 hours
+    before half past midnight on the day after the clocks went forward is the day before yesterday."""
+    from custom_components.functions_board import early  # noqa: PLC0415
+
+    await hass.config.async_set_time_zone("America/New_York")
+    await _home(hass)
+    w, eid = _watch(hass), "automation.on_the_door"
+    given: list[dict] = []
+    was = early.early_of
+    try:
+        early.early_of = lambda x, now: given.append(x) or was(x, now)
+        for when, dates, first in (("2026-03-09 04:30:00+00:00", ["2026-03-09", "2026-03-08", "2026-03-07"], 23), ("2026-11-02 05:30:00+00:00", ["2026-11-02", "2026-11-01", "2026-10-31"], 25)):
+            freezer.move_to(when)
+            given.clear()
+            w._early = None
+            w.early()
+            days = next(x for x in given if x["id"] == eid)["daykeys"]
+            assert [d[0] for d in days[:3]] == dates and len({d[0] for d in days}) == len(days) == 17
+            assert (days[1][2] - days[1][1]) / 3600 == first and days[0][2] == time.time() and all(a[1] == b[2] for a, b in zip(days, days[1:], strict=False))
+    finally:
+        early.early_of = was
 
 
 async def test_one_its_mode_does_not_let_start_is_no_run(hass: HomeAssistant) -> None:

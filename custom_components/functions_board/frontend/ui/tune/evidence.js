@@ -1,6 +1,6 @@
 // part: tune (ui/tune.js, which joins its files): what the past days show for a step, said under it and said again as its
 // values are changed (0.39.0). The reading is lib/evidence.js; the history comes through the sandbox's reader.
-import { canon, esc, evEnts, evidenceOf, evSpec, fmtDiffDur, P, pathKey, stopsBy, T, tuneGet } from '../../lib/index.js';
+import { canon, dayKey, dayText, esc, evEnts, evidenceOf, evSpec, fmtDiffDur, P, pathKey, stopsBy, T, timeText, tuneGet } from '../../lib/index.js';
 
 // a condition at the top of an automation's own list: its place there (what a trace's "condition/1" names), or -1
 const topCond = (t, path, sec) => (sec === 'condition' && t.dom === 'automation' && (path[0] === 'conditions' || path[0] === 'condition') && (path.length === 1 || (path.length === 2 && typeof path[1] === 'number')) ? (path.length === 1 ? 0 : path[1]) : -1);
@@ -30,13 +30,15 @@ export const tunePartEvidence = {
         this._tuneEvFill();
       })(), 'the history Edit holds a step against', null);
     },
-    // how often a condition stopped its automation, by the integration's record: { n, days } or null. It is said of the
+    // how often a condition stopped its automation, by the integration's record: { n, days, since: (ms) when only those from then on
+    // are kept, least: there were more than anybody saw } or null. It is said of the
     // condition as it is saved, where it is saved: changed or moved in what isn't saved yet, the count isn't its own
     _tuneEvStops(t, path, node, sec, ev) {
       const i = topCond(t, path, sec), act = ev.act || {};
       if (i < 0 || canon(tuneGet(t.base, path)) !== canon(node)) return null;
-      const s = stopsBy((act.stops || {})[t.key], ev.from, (act.edited || {})[t.key]), n = s.by[i] || 0;
-      return n ? { n, days: Math.max(1, Math.round((ev.to - s.from) / 864e5)) } : null;
+      const s = stopsBy((act.stops || {})[t.key], ev.from, (act.edited || {})[t.key], (act.stops_cut || {})[t.key]), n = s.by[i] || 0;
+      const least = Object.entries((act.days || {})[t.key] || {}).some(([day, r]) => r[4] && day >= dayKey(s.from, { tz: this._hass.config && this._hass.config.time_zone }));
+      return n ? { n, days: Math.max(1, Math.round((ev.to - s.from) / 864e5)), since: s.cut ? s.from : null, least } : null;
     },
     // a step as it is written now, held against it: in words, or '' when there is nothing to go on
     _tuneEvWords(t, path, node, sec) {
@@ -44,7 +46,8 @@ export const tunePartEvidence = {
       if (!ev) return '';
       const row = this._tuneEvRow(node, sec, ev), st = this._tuneEvStops(t, path, node, sec, ev);
       if (!st) return row ? row.words : '';
-      const times = P('ev_times', st.n);
+      const times = st.least ? P('ev_times_least', st.n) : P('ev_times', st.n);
+      if (st.since) { const tz = this._hass.config && this._hass.config.time_zone, at = `${dayText(st.since, { tz, weekday: true })}, ${timeText(st.since, { tz, secs: false })}`; return (row ? row.words + ' ' : '') + T('ev_stopped_since', { times, t: at }); }
       if (!row) return P('ev_past', st.days) + ' ' + T('ev_stopped_only', { times });
       return row.words + ' ' + (row.days === st.days ? T('ev_stopped', { times }) : T('ev_stopped_in', { times, past: P('ev_past_in', st.days) }));
     },
@@ -54,14 +57,17 @@ export const tunePartEvidence = {
       const e = sp && evidenceOf(node, sec, ev.hist[sp.ent], ev.from, ev.to);
       if (!e) return null;
       const dur = (ms) => fmtDiffDur(ms >= 36e5 ? Math.round(ms / 6e4) * 60 : Math.round(ms / 1000)), val = (n) => (sp.attr ? String(n) : this._fmtState(sp.ent, n));
+      const days = Math.max(1, Math.round(e.days));
+      // (0.39.0b11) nothing known of it isn't "never": there is nothing to go by
+      if (e.none) return { words: P('ev_past', days) + ' ' + (e.numeric ? T('ev_none_num', { name: this._boxName(sp.ent) }) : T('ev_none', { name: this._boxName(sp.ent) })), days };
       let main;
       if (e.as === 'condition') main = e.share >= 1 ? T('ev_true_always') : e.share <= 0 ? T('ev_true_never') : T('ev_true', { pct: Math.min(99, Math.max(1, Math.round(e.share * 100))) });
       else if (!e.all) main = T('ev_never');
       else if (!e.forMs) main = P('ev_happened', e.all);
       else main = P('ev_happened', e.all) + ' ' + (e.n ? P('ev_lasted', e.n, { for: dur(e.forMs), longest: dur(e.longest) }) : T('ev_lasted_none', { for: dur(e.forMs), longest: dur(e.longest) }));
       const range = !e.numeric || e.lo == null ? '' : ' ' + (e.lo === e.hi ? T('ev_flat', { name: this._boxName(sp.ent), lo: val(e.lo) }) : T('ev_range', { name: this._boxName(sp.ent), lo: val(e.lo), hi: val(e.hi) }));
-      const days = Math.max(1, Math.round(e.days));
-      return { words: P('ev_past', days) + ' ' + main + range, days };
+      const blind = e.blind >= Math.max(6e5, (ev.to - e.from) * 0.05) ? ' ' + T('ev_blind', { d: dur(e.blind) }) : '';
+      return { words: P('ev_past', days) + ' ' + main + range + blind, days };
     },
     _tuneEvInner(words) { return words ? `<ha-icon icon="mdi:history" aria-hidden="true"></ha-icon><span>${esc(words)}</span>` : ''; },
     // its place under a step's line ('' for a step the past can't speak to, or with nothing read)

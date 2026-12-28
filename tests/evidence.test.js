@@ -55,6 +55,40 @@ check('evidence: one that is still so lasts until now', still.all === 1 && still
 const before = L.evidenceOf({ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on', for: '00:30:00' }, 'trigger', [{ s: 'on', lu: at(-H) }, { s: 'off', lu: at(3 * H) }, { s: 'on', lu: at(4 * H) }, { s: 'off', lu: at(4 * H + M) }], T0, T1);
 check('evidence: the longest it was so counts what was already so when the days began, from their start', before.all === 1 && before.n === 0 && before.longest === 3 * H, before);
 
+// ---- (0.39.0b11, U09) by the trigger's own rules: each held against the sandbox playing the same history to an automation with that
+// trigger, which starts it as often as is said (or as often as it lasted the wait)
+const at0 = Date.UTC(2026, 2, 1, 12), rowsOf = (l) => l.map(([t, s, a]) => Object.assign({ s, lu: at0 / 1000 + t }, a ? { a } : {}));
+async function fires(node, l, end) {
+  const id = node.entity_id, st = (s, a) => ({ state: s, attributes: a || {} }), auto = 'automation.x', states = { [id]: st(l[0][1], l[0][2]), [auto]: st('on') };
+  const eng = new L.Sandbox({ states, items: [{ id: auto, cfg: { alias: 'x', mode: 'parallel', max: 50, triggers: [node], actions: [] } }], now: at0 + l[0][0] * 1000, tz: 'UTC', tpl: async () => ({ ok: false }), resolve: () => [], fetch: async () => null, name: (x) => x });
+  await eng.start();
+  for (const [t, s, a] of l.slice(1)) { const ms = at0 + t * 1000 - eng.now; if (ms > 0) await eng.advance(ms); await L.sbxDoStep(eng, { op: 'set', id, state: s, attrs: a || {}, whole: true }); }
+  await eng.advance(at0 + end * 1000 - eng.now);
+  return eng.log.filter((e) => e.kind === 'trigger').length;
+}
+const X = 'binary_sensor.x', K = 'climate.x', N = 'sensor.x', onoff = [[0, 'off'], [10, 'on'], [20, 'off'], [30, 'unavailable'], [40, 'on'], [50, 'off'], [60, 'on']], modes = [[0, 'idle'], [10, 'heat'], [70, 'cool'], [130, 'idle'], [200, 'heat'], [290, 'idle']];
+const nums = [[0, '18'], [10, '22'], [20, '19'], [30, 'unavailable'], [40, '25'], [50, 'x'], [60, '26'], [70, '17'], [80, '21']];
+const CASES = [
+  ['it starts', { trigger: 'state', entity_id: X, to: 'on' }, onoff, 3], ['what it was before that is left out', { trigger: 'state', entity_id: X, to: 'on', not_from: 'off' }, onoff, 1], ['... all of them', { trigger: 'state', entity_id: X, to: 'on', not_from: ['off', 'unavailable'] }, onoff, 0],
+  ['only where it comes from', { trigger: 'state', entity_id: X, from: 'on' }, onoff, 2], ['what it becomes is left out', { trigger: 'state', entity_id: X, not_to: ['off', 'unavailable'] }, onoff, 3],
+  ['two states it can become, one after the other: each is its own', { trigger: 'state', entity_id: K, to: ['heat', 'cool'] }, modes, 3], ['... and the wait begins again between them', { trigger: 'state', entity_id: K, to: ['heat', 'cool'], for: { seconds: 90 } }, modes, 1], ['... a minute each lasts a minute', { trigger: 'state', entity_id: K, to: ['heat', 'cool'], for: 60 }, modes, 3],
+  ['a number, by way of unavailable and of what is no number', { trigger: 'numeric_state', entity_id: N, above: 20 }, nums, 3], ['... and staying there', { trigger: 'numeric_state', entity_id: N, above: 20, for: 9 }, nums, 3], ['... for longer', { trigger: 'numeric_state', entity_id: N, above: 20, for: 15 }, nums, 1],
+  ['an attribute', { trigger: 'state', entity_id: K, attribute: 'fan', to: 'high' }, [[0, 'heat', { fan: 'low' }], [10, 'heat', { fan: 'high' }], [20, 'cool', { fan: 'high' }], [30, 'cool', { fan: 'low' }], [40, 'cool', { fan: 'high' }]], 2],
+];
+(async () => {
+  for (const [what, node, l, want] of CASES) {
+    const e = L.evidenceOf(node, 'trigger', rowsOf(l), at0, at0 + 400e3), said = e && (e.forMs ? e.n : e.all), did = await fires(node, l, 400);
+    check(`evidence, as the sandbox starts it: ${what}`, said === want && did === want, { said, did, want });
+  }
+  const q = L.evidenceOf({ trigger: 'numeric_state', entity_id: N, above: 20 }, 'trigger', rowsOf([[0, 'unavailable'], [50, 'unknown']]), at0, at0 + 100e3), w = L.evidenceOf({ trigger: 'numeric_state', entity_id: N, above: 20 }, 'trigger', rowsOf([[0, '10'], [50, '12']]), at0, at0 + 100e3);
+  check('evidence: no number in all that time is nothing to go by; a week of numbers below it is "never"', q.none === true && q.all === 0 && w.none === false && w.all === 0 && w.blind === 0, [q, w]);
+  const half = L.evidenceOf({ condition: 'state', entity_id: X, state: 'on' }, 'condition', rowsOf([[0, 'on'], [40, 'unavailable'], [80, 'off']]), at0, at0 + 100e3);
+  check('evidence: for how long it wasn\'t known is said beside how much of the time it was true', half.blind === 40e3 && Math.abs(half.share - 0.4) < 1e-9 && half.none === false, half);
+  const cw = (f) => L.evidenceOf(Object.assign({ condition: 'state', entity_id: K, state: ['heat', 'cool'] }, f), 'condition', rowsOf(modes), at0, at0 + 400e3);
+  check('evidence: a condition with a wait: since when it is so begins again at each change of its state', Math.abs(cw({}).share - 210 / 400) < 1e-9 && Math.abs(cw({ for: 50 }).share - 60 / 400) < 1e-9, [cw({}).share, cw({ for: 50 }).share]);
+  check('evidence: a trigger that says only what it comes from, or what it isn\'t to become, is something the past can speak to', !!L.evSpec({ trigger: 'state', entity_id: X, from: 'on' }, 'trigger') && !!L.evSpec({ trigger: 'state', entity_id: X, not_to: 'off' }, 'trigger'));
+})();
+
 // ---- how often each condition stopped its automation, from the integration's own record of stops (0.39.0)
 {
   const S = (t, step) => [(T0 + t) / 1000, step];
@@ -65,5 +99,9 @@ check('evidence: the longest it was so counts what was already so when the days 
   check('stops: ... a stop at a step that isn\'t a condition, or at none that is known, is counted apart', b.other === 2 && Object.keys(b.by).join() === '0,1', b);
   const e = L.stopsBy(stops, T0, (T0 + 2.5 * H) / 1000);
   check('stops: nothing from before its configuration last changed counts: a step\'s place was another\'s then', e.from === T0 + 2.5 * H && e.all === 4 && e.by[0] === 1 && e.by[1] === 1, e);
+  // (0.39.0b11, U12) earlier ones that aren't kept: it counts from where they are all there, and says that it does
+  const cut = L.stopsBy(stops, T0, null, (T0 + H) / 1000), was = L.stopsBy(stops, T0, (T0 + 3.5 * H) / 1000, (T0 + H) / 1000), long = L.stopsBy(stops, T0, null, (T0 - 2 * H) / 1000);
+  check('stops: with earlier ones let go, only from then on are they counted, and it is said', cut.cut === true && cut.from > T0 + H && cut.from < T0 + 2 * H && cut.all === 5 && cut.by[0] === 1, cut);
+  check('stops: ... let go before the time looked at, or before it was last changed, that is no matter', was.cut === false && was.from === T0 + 3.5 * H && long.cut === false && long.all === 6, [was, long]);
   check('stops: none kept is none', L.stopsBy(undefined, T0, null).all === 0 && L.stopsBy([], T0, 5).all === 0);
 }

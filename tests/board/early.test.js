@@ -16,14 +16,14 @@ test('0.39.0 Not as usual: a day far busier than its own', async ({ browser, fak
   }
   fake.early = { since: now - 40 * D, failed: {}, runs: {}, found: [
     { kind: 'busier', id: 'automation.fb_busy', day: day(0), n: 50, most: 2, usual: 2, days: 14, edited: null, sig: day(0) },
-    { kind: 'busier', id: 'automation.fb_woke', day: day(1), n: 30, most: 0, usual: 0, days: 9, edited: now - 30 * H, sig: day(1) }] };
+    { kind: 'busier', id: 'automation.fb_woke', day: day(1), n: 30, most: 0, usual: 0, days: 9, of: 14, edited: now - 30 * H, sig: day(1) }] };
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await el(page, (b) => b._hhOpen('runs'));
   await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
   const rows = await until(() => el(page, (b) => { const r = [...b._$.page.querySelectorAll('.pearly .earlyr')].map((x) => ({ says: x.textContent.replace(/\s+/g, ' ').trim(), acts: [...x.querySelectorAll('[data-act]')].map((y) => y.dataset.act).join() })); return r.length === 2 ? r : null; }), 8000).catch(() => []);
   const a = rows.find((r) => /^Busy one/.test(r.says)) || { says: '', acts: '' }, w = rows.find((r) => /^Woke up/.test(r.says)) || { says: '', acts: '' };
   check('0.39.0b4 a day far busier than its own: how often it ran, on which day, and the most it ran on a day before', /^Busy one ran 50 times today\. On the 14 days before, it never ran more than 2 times a day\./.test(a.says), a);
-  check('0.39.0b4 ... yesterday\'s by its date, none before said as none, and that it was changed', /^Woke up ran 30 times \w+, \w+ \d+\. On the 9 days before, it didn.t run at all\. .*changed/.test(w.says) && !/today/.test(w.says), w);
+  check('0.39.0b4 ... yesterday\'s by its date, none before said as none, and that it was changed', /^Woke up ran 30 times \w+, \w+ \d+\. Of the 14 days before, it was on and watched on 9, and didn.t run on any of them\. .*changed/.test(w.says) && !/today/.test(w.says), w);
   check('0.39.0b4 ... with its traces and a way to say it is intended', a.acts === 'hh-traces,early-meant', a);
   await fbq(page, '.page .earlyr', {}).filter({ hasText: 'Busy one' }).locator('[data-act="early-meant"]').click();
   const kept = await until(() => ((fake.aside || {})['busier|automation.fb_busy'] ? fake.aside['busier|automation.fb_busy'] : null), 5000).catch(() => null);

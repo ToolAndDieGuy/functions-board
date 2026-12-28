@@ -1,6 +1,6 @@
 // The sandbox: the engine's limits, its clock (times of day in Home Assistant's time zone, durations), and values as Home
 // Assistant (Python) reads, compares, rounds and prints them.
-import { ENTITY_RE, EXACT_RE, canon } from '../constants.js';
+import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
 import { FIXED_STATES } from '../states.js';
 
 // the loop's next turn: everything ready now goes as far as it goes first, as with a timer of 0, with no least wait
@@ -110,6 +110,15 @@ const ATTR_KNOWN = { hvac_action: ['off', 'preheating', 'heating', 'cooling', 'd
 export function attrValues(st, attr, seen = []) {
   const a = (st && st.attributes) || {}, list = [ATTR_LISTS[attr], attr + 's', attr + '_list'].filter(Boolean).map((k) => a[k]).find(Array.isArray) || ATTR_KNOWN[attr] || (typeof a[attr] === 'boolean' ? ['true', 'false'] : null);
   return { fixed: !!list, vals: [...new Set([attrStr(a[attr]), ...(list || []).map(attrStr), ...seen.map(attrStr)].filter((v) => v != null && v !== ''))] };
+}
+// whether a state trigger answers a change of what it looks at, from ov to nv (the state, or its attribute): as Home Assistant
+// decides it. fresh: there was nothing before (the entity is new). One rule for the sandbox and for what Edit says of the past days
+const inList = (v, l) => toList(l).map(String).includes(String(v));
+export const stateWanted = (t, v) => !(t.to != null && !inList(v, t.to)) && !(t.not_to != null && inList(v, t.not_to));
+export function stateAnswers(t, ov, nv, fresh) {
+  const any = t.from === undefined && t.to === undefined && t.not_from === undefined && t.not_to === undefined && t.attribute == null;
+  if (!any && !fresh && canon(ov) === canon(nv)) return false;
+  return !(t.from != null && !inList(ov, t.from)) && !(t.not_from != null && inList(ov, t.not_from)) && stateWanted(t, nv);
 }
 // a recorded change that left the state as it was and changed attributes (a thermostat's fan mode, a light's brightness)
 export const attrOnly = (e) => !!(e && e.attrs && e.from != null && String(e.from) === String(e.to));

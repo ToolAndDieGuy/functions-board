@@ -595,7 +595,7 @@ class FakeHA {
       // (0.39.0) each automation's days (days.py): a test sets fake.activity ({ today, days: { id: { date: [ran, failed, secs, stopped, more] } } })
       case 'functions_board/activity': { this._admin(); const a = clone(Object.assign({ now: Date.now() / 1000, today: new Date().toISOString().slice(0, 10), since: Date.now() / 1000, days: {} }, this.activity || {}));
         // (asked for some automations: their stops one by one too, as the integration answers; a test sets fake.activity.stops)
-        if (m.ids) { const only = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => m.ids.includes(k))); a.days = only(a.days); a.stops = only(a.stops); a.edited = only(a.edited); } else { delete a.stops; delete a.edited; }
+        if (m.ids) { const only = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => m.ids.includes(k))); a.days = only(a.days); a.stops = only(a.stops); a.edited = only(a.edited); a.stops_cut = only(a.stops_cut); } else { delete a.stops; delete a.edited; delete a.stops_cut; }
         return a; }
       case 'functions_board/early': this._admin(); return clone(Object.assign({ now: Date.now() / 1000, since: Date.now() / 1000, found: [], failed: {}, runs: {} }, this.early || {}));
       // (0.39.0) what was changed about a function and what its checks said (fnlog.py): a test sets fake.fnlog ({ label: [rows] },

@@ -95,7 +95,10 @@ def clean_stops(raw: Any) -> list[list[Any]]:
     return sorted(out, key=lambda x: x[0])[-KEEP_STOPS:]
 
 
-def keep_stops(kept: list[list[Any]], new: list[tuple[float, str | None]]) -> None:
-    """New stops added to those kept, oldest first, the oldest let go past KEEP_STOPS."""
+def keep_stops(kept: list[list[Any]], new: list[tuple[float, str | None]]) -> float | None:
+    """New stops added to those kept, oldest first, the oldest let go past KEEP_STOPS. → (0.39.0b11) when the last one let go was,
+    or None: every one since then is here, and a count that goes back further would be of a part, told as if it were all."""
     kept.extend([t, step] for t, step in sorted(new, key=lambda x: x[0]))
+    gone = kept[:-KEEP_STOPS]
     del kept[:-KEEP_STOPS]
+    return gone[-1][0] if gone else None

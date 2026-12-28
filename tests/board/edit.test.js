@@ -1449,6 +1449,30 @@ test('0.39.0 Edit: what the past week shows under a step, said again as its valu
   await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
   const ed = await until(async () => { const e = await evs(); return /past 3 days/i.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
   check('0.39.0 an automation changed three days ago: its conditions\' stops are counted from then, and say so', /this was true 75% of the time\. This condition stopped the automation 3 times in the past 3 days\.$/.test(ed[3] || '') && /^Past 3 days: this condition stopped the automation 2 times\.$/.test(ed[4] || ''), ed);
+  // (0.39.0b11, U12) it stopped so often that only those since a day ago are kept: counted from there, and said; more than anybody saw: at least
+  fake.activity.edited = {}; fake.activity.stops_cut = { [K]: ago(1.2) };
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const cu = await until(async () => { const e = await evs(); return /only the last few hundred/i.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0b11 earlier stops aren\'t kept any more: the count is since the first of those that are, and says so', /this was true 75% of the time\. Since [^.]*\d+:\d\d[^.]*, this condition stopped the automation once\. \(Only the last few hundred stops are kept\.\)$/.test(cu[3] || ''), cu);
+  const today = await el(page, () => new Date().toISOString().slice(0, 10));
+  fake.activity.stops_cut = {}; fake.activity.days = { [K]: { [today]: [0, 0, 0, 5, 1] } };
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const al = await until(async () => { const e = await evs(); return /at least/.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0b11 ... more of them than anybody saw: at least so many', /This condition stopped the automation at least 4 times\.$/.test(al[3] || ''), al);
+  fake.activity.days = {}; fake.activity.edited = { [K]: ago(3) };
+  // (0.39.0b11, U09) a sensor that gave no number all week is nothing to go by, and one that was away for part of it says for how long
+  const hist0 = fake.history, away = (rows) => { fake.history = (from, to) => Object.assign(hist0(from, to), { [TEMP]: rows.map(([s, h]) => ({ s, a: {}, lu: from / 1000 + h * H })) }); };
+  away([['unavailable', 0], ['unknown', 5]]);
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const no = await until(async () => { const e = await evs(); return /no number/.test(e[1] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0b11 no number at all is nothing to go by, never "this didn\'t happen"', no[1] === 'Past 7 days: Hall temperature gave no number in that time, so there is nothing to go by.', no);
+  away([['18', 0], ['35', 2], ['unavailable', 3], ['18', 51]]);
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const pa = await until(async () => { const e = await evs(); return /isn't known|wasn't known/.test(e[1] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0b11 ... and for how long it wasn\'t known is said with what is', /^Past 7 days: this happened once\. Hall temperature was between .* For 2 d(ays)?( 0 h)? of that, what it was wasn't known\.$/.test(pa[1] || ''), pa);
+  fake.history = hist0;
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  await until(async () => { const e = await evs(); return /past 3 days/i.test(e[3] || '') && /between/.test(e[1] || '') ? e : null; }, 5000).catch(() => null);
   // switched off in what isn't saved yet, it is no longer the condition the count was of
   await stepAct(page, ['conditions', 0], 'tune-on');
   const off = await until(async () => { const e = await evs(); return e[3] != null && !/stopped/.test(e[3]) ? e : null; }, 5000).catch(() => null) || await evs();
