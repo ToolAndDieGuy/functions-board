@@ -772,10 +772,19 @@
  {
   "name": "isolation: helpers a test made stay",
   "file": "tests/e2e/ha-api.js",
-  "find": "if (!R.helpers[d].includes(id))",
-  "replace": "if (false)",
+  "find": "      await ws({ type: d + '/delete', [d + '_id']: id }).catch(() => {}); done.push(`deleted ${d} ${id}`);\n",
+  "replace": "",
   "suite": "e2e-isolation",
   "expect": "a helper it made is gone",
+  "fresh": true
+ },
+ {
+  "name": "isolation: a helper made again has its old state (0.39.0b11)",
+  "file": "tests/e2e/ha-api.js",
+  "find": "      if (s && START[d]) await toStart(s).catch(() => {});\n",
+  "replace": "",
+  "suite": "e2e-isolation",
+  "expect": "a helper made again under the same name starts as a new one does",
   "fresh": true
  },
  {
@@ -26650,5 +26659,14 @@
   "suite": "backend",
   "only": "test_boarddata",
   "expect": "test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_at"
+ },
+ {
+  "name": "versions: a list is drawn for no function (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "if (!label || !box || !this._dw.state",
+  "replace": "if (!box || !this._dw.state",
+  "suite": "board-versions",
+  "only": "on its way out",
+  "expect": "0.39.0b11 a function on its way out: nothing is asked of a function with no name, and nothing goes wrong"
  }
 ]

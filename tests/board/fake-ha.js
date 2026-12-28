@@ -439,6 +439,9 @@ class FakeHA {
     // a test's own answer for one message type (a value, or a function of the message): fake.answers[type]
     // (a function may wait, or throw: a failure as Home Assistant would send it, { code, message })
     if (this.answers && Object.prototype.hasOwnProperty.call(this.answers, m.type)) { const a = this.answers[m.type]; return clone(typeof a === 'function' ? await a(m) : a); }
+    // (0.39.0b11) a function is named or it isn't one: refused as the integration's own schemas do (a list drawn for a function that was
+    // being deleted asked for it by no name, and nothing here noticed)
+    if (/^functions_board\//.test(m.type) && 'label' in m && typeof m.label !== 'string') throw new HAError('invalid_format', `expected str at 'label'. Got ${m.label === null ? 'None' : m.label}`);
     // what the integration reads of a function, and what a test says of the rest (fake-reads.js)
     if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy|item_delete|pause_state|fn_onoff(_check|_back)?|snapshot_(plan|apply|check))$/.test(m.type)) return clone(await reads(this, m));
     switch (m.type) {

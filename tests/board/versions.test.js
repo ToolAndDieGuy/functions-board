@@ -314,6 +314,20 @@ test('0.39.0 Versions: what runs now is said by how many pieces it differs, neve
   check('0.39.0b10 Versions: no errors', page.logs.length === 0, page.logs);
 });
 
+// 0.39.0b11 the last function deleted with its versions listed: between its leaving the board and the panel's closing, something heard had the
+// list drawn again, and the integration was asked for the function "null" (an error in the browser's console, on the test home once in six)
+test('0.39.0 Versions: a function on its way out with its versions listed is not asked for by no name', async ({ browser, fake }) => {
+  const { page } = await verSetup(browser, fake);
+  await el(page, (b) => b._openVersions());
+  await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 8000 });
+  await fake.idle();
+  const from = fake.calls.length;
+  await el(page, (b) => { const was = b._data.ui.current; b._data.ui.current = null; b._verRefresh(); b._data.ui.current = was; });
+  await fake.idle();
+  const asked = fake.calls.slice(from).filter((c) => /^functions_board\//.test(c.type || '') && 'label' in (c.msg || {}) && typeof c.msg.label !== 'string').map((c) => c.type);
+  check('0.39.0b11 a function on its way out: nothing is asked of a function with no name, and nothing goes wrong', !asked.length && !page.logs.length, { asked, logs: page.logs });
+});
+
 // 0.39.0b10 Edit said "Turn on Bed Light" and a comparison of the same step "light.turn_on on Bed Light": there is one naming (_says), and one
 // way to put a step in words
 test('0.39.0 One step, the same words: in Edit, in a comparison, and in what Make active would do', async ({ browser, fake }) => {

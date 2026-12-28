@@ -156,7 +156,8 @@ export const versionsPart = {
     // from writing over it
     async _renderVersions(sameRef) {
       const label = this._data.ui.current, box = this._$.drawer.querySelector('.vlist');
-      if (!box || !this._dw.state || this._dw.state.mode !== 'versions') return;
+      // (0.39.0b11: no function: the last one is being deleted, and its panel closes in a moment)
+      if (!label || !box || !this._dw.state || this._dw.state.mode !== 'versions') return;
       // what it is drawn with (read before anything is waited for: a switch meanwhile draws it again)
       this._verOnDrawn = this._verOnSig();
       // (0.38.0rc13) asked twice at once, the one asked last is drawn, whichever answer comes first
