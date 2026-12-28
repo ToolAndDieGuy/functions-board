@@ -91,7 +91,10 @@ export const mergePart = {
       if (this._mrg === M) { this._mrg = null; this._closeModal(); }
       await refresh();
       if (!this._page && (was === into || from.includes(was))) this._open(into, true);
-      this._toast([T('mgm_done', { into: intoName, count: P('n_pieces', n) }), part ? T('mgm_part', { e: part }) : ''].filter(Boolean).join(' '), [{ text: T('undo'), fn: this._undoLast() }, { text: T('go_there'), fn: () => { this._open(into); } }]);
+      // (0.39.0b11) its saved checks, those that came with it and those it had, run on all of it now: the way there is to them
+      const nc = this._checksOf(into).length;
+      this._toast([T('mgm_done', { into: intoName, count: P('n_pieces', n) }), nc ? P('mgm_checks_now', nc) : '', part ? T('mgm_part', { e: part }) : ''].filter(Boolean).join(' '),
+        [{ text: T('undo'), fn: this._undoLast() }, nc ? { text: T('mgm_see_checks'), fn: () => { this._go({ fn: into, panel: 'checks' }); } } : { text: T('go_there'), fn: () => { this._open(into); } }]);
     },
     async _mergeCheck(op, dir) {
       const r = await this._ws({ type: 'functions_board/fn_merge_check', op, dir }, { optional: 'gone after a restart: Undo itself says so', fallback: null });

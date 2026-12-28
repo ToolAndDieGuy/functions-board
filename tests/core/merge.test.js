@@ -30,6 +30,7 @@ test('Merged, one function has everything; Undo gives both back as they were, an
   check('every saved check is there once, one named alike told apart, the rule with them', ids(kept) === 'c1,c1-2,c2,dark,fn-rules,odd' && kept.find((c) => c.id === 'c1-2').name === 'Closes (Porch)' && kept.find((c) => c.id === 'fn-rules').expect.length === 1, kept.map((c) => [c.id, c.name]));
   check('... what this board can\'t read of one came whole', same(kept.find((c) => c.id === 'odd').steps, odd.steps) && same(kept.find((c) => c.id === 'dark').steps, hidden.steps), kept.filter((c) => /odd|dark/.test(c.id)));
   check('it is said, with one Undo', /Merged into Garage: 3 pieces moved/.test((await board.said()) || '') && /Merge Porch into Garage/.test((await board.steps()).undo || ''), [await board.said(), await board.steps()]);
+  check('0.39.0b11 ... and with the way to its saved checks, which run on all of it now', /Its [3-5] saved checks run on all of it now\./.test((await board.said()) || '') && /See its checks/.test((await board.said()) || ''), await board.said());
   await board.undo();
   const back = await home.picture();
   check('Undo: both as they were, each check where it was', same(back, was), diff(was, back));

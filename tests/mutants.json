@@ -26139,5 +26139,13 @@
   "suite": "board-edit",
   "only": "0.32.0",
   "expect": "0.39.0b11 ... and which other automation goes by it is said beside it"
+ },
+ {
+  "name": "merge: the way to its checks isn't there (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/merge.js",
+  "find": "const nc = this._checksOf(into).length;",
+  "replace": "const nc = 0;",
+  "suite": "core-merge",
+  "expect": "0.39.0b11 ... and with the way to its saved checks"
  }
 ]

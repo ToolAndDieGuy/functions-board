@@ -646,8 +646,9 @@ export const USES = {
     core: ['_client', '_closeModal', '_keep', '_loadRegistries', '_open', '_rec', '_snapFreshNote', '_toast',
       '_undoLast', '_ws'],
     functions: ['_label'],
+    go: ['_go'],
     list: ['_fnName', '_renderList'],
-    saved: ['_savedNow', '_sharedNow'],
+    saved: ['_checksOf', '_savedNow', '_sharedNow'],
   },
   model: {
     core: ['_known', '_ws'],
