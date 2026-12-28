@@ -225,7 +225,7 @@ export const PARTS = {
   rules: {
     owns: [],
     offers: ['_checkHeld', '_checkRules', '_fnRules', '_fnRulesCut', '_fnRulesDraft', '_numBadText', '_ruleAttrs',
-      '_ruleBadText', '_ruleBlank', '_ruleBroke', '_ruleCover', '_ruleCoverSays', '_ruleEdge', '_ruleHtml',
+      '_ruleBadText', '_ruleBlank', '_ruleBroke', '_ruleCant', '_ruleCover', '_ruleCoverSays', '_ruleEdge', '_ruleHtml',
       '_ruleNew', '_rulePicked', '_ruleRead', '_ruleRests', '_ruleSays', '_ruleText', '_ruleUnsaid', '_rulesOf',
       '_subjName', '_subjVal'],
   },
@@ -559,7 +559,7 @@ export const USES = {
     outline: ['_olFit', '_olOn'],
     problems: ['_checkFirstBad', '_checkFromSays', '_checkName', '_checkResOf', '_checkStand', '_chkStepText',
       '_openProblems', '_probTitle', '_renderChecks', '_runChecks'],
-    rules: ['_checkRules', '_fnRules', '_ruleCover', '_ruleCoverSays', '_ruleRests'],
+    rules: ['_checkRules', '_fnRules', '_ruleCant', '_ruleCover', '_ruleCoverSays', '_ruleRests'],
     sandbox: ['_sbxOn'],
     saved: ['_checksOf', '_save'],
     tools: ['_openImpact'],

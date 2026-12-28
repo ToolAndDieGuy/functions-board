@@ -71,11 +71,15 @@ const broken = (r, i) => !!r && !r.blind && !!r.res[i] && r.res[i].ok === false 
 const holds = (r, i) => !!r && !r.blind && !!r.res[i] && r.res[i].ok === true;
 // A scenario shortened to what a break needs: each step is left out in turn, from the last, and stays out while what is left
 // still shows the same thing. run(check) → what runCheck gives; tries: the most runs it may take.
+// (0.39.0b11) What couldn't be told of the whole one can't be told of the shortened one either (base: what the whole one came to):
+// with the step left out where a sensor drops out, the rule that left open looked kept
+const untold = (r, i) => !!r.res[i] && !!(r.res[i].unsure && r.res[i].unsure.length);
+const noSurer = (base, r) => !base || base.blind || base.res.every((x, i) => !untold(base, i) || untold(r, i));
 // → { check, runs: how many were tried, cut: how many steps went }
 // - a variation that breaks expectation i (v: from checkVariations): what is left must still tell the two apart, holding as
 //   it is and breaking with the change. (Only "still breaks" would shorten "the light comes on" to a scenario where nothing
 //   happens at all.) Its own step stays
-export async function shrinkVariation(c, v, i, run, tries = 30) {
+export async function shrinkVariation(c, v, i, run, tries = 30, base = null) {
   let steps = c.steps.slice(), runs = 0;
   for (let j = steps.length - 1; j >= 0 && steps.length > 1 && runs + 2 <= tries; j--) {
     if (steps[j] === v.pin) continue;
@@ -84,19 +88,20 @@ export async function shrinkVariation(c, v, i, run, tries = 30) {
     const changed = v.apply(less);
     if (!changed.steps.length) continue;
     runs += 2;
-    if (holds(await run(less), i) && broken(await run(changed), i)) steps = less.steps;
+    const was = await run(less), now = await run(changed);
+    if (holds(was, i) && broken(now, i) && noSurer(base, now)) steps = less.steps;
   }
   return { check: v.apply(Object.assign({}, c, { steps })), runs, cut: c.steps.length - steps.length };
 }
 // - a check that breaks a rule as it is (expectation i, a rule broken at some moment): what is left must still break it. A rule
 //   says when it comes up, so leaving out what sets it off doesn't count as breaking it
-export async function shrinkCheck(c, i, run, tries = 30) {
+export async function shrinkCheck(c, i, run, tries = 30, base = null) {
   let steps = c.steps.slice(), runs = 0;
   for (let j = steps.length - 1; j >= 0 && steps.length > 1 && runs < tries; j--) {
     const less = steps.filter((_, k) => k !== j);
     runs++;
     const r = await run(Object.assign({}, c, { steps: less }));
-    if (broken(r, i) && r.res[i].at != null) steps = less;
+    if (broken(r, i) && r.res[i].at != null && noSurer(base, r)) steps = less;
   }
   return { check: Object.assign({}, c, { steps }), runs, cut: c.steps.length - steps.length };
 }

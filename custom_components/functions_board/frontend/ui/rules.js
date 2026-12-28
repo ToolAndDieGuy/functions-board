@@ -1,4 +1,4 @@
-import { attrName, clockText, attrsOffered, attrValText, attrValues, CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, looked, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
+import { attrName, cantSay, clockText, attrsOffered, attrValText, attrValues, CHECK_WAIT_MAX, EXACT_RE, FN_RULES_ID, fnRulesRecord, P, RULE_KINDS, T, cleanRule, canon, esc, fmtDiffDur, isRule, looked, ruleCounts, ruleMax, ruleStates, typedNumber, unhtml } from '../lib/index.js';
 
 // how long, as a number and its unit: the largest one it is whole in (0: seconds)
 const UNITS = [3600, 60, 1];
@@ -75,6 +75,8 @@ export const rulesPart = {
       if (x.k === 'times') return (r.count ? P('rr_times', r.count) : T('rr_times_0')) + this._ruleRuns(r);
       return r.idle ? T('rr_idle') : r.asked ? P('rr_held', r.asked) : '';
     },
+    // (0.39.0b11) why it couldn't be told
+    _ruleCant(r) { return cantSay(r.unsure, { name: (k) => this._checkName(k), tz: this._hass.config && this._hass.config.time_zone }); },
     // of the runs counted: those stopped on their way, not over at the end, waiting their turn, and those that ended in an error
     _ruleRuns(r, inline) {
       const bits = [r.cancelled ? P('rr_cancelled', r.cancelled) : '', r.going ? P('rr_going', r.going) : '', r.waiting ? P('rr_waiting', r.waiting) : '', r.errors ? P('rr_errors', r.errors) : ''].filter(Boolean);

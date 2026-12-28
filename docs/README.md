@@ -11,6 +11,8 @@ have installed.
 
 - [Getting started](getting-started.md): install the integration, choose what the board may change, import the
   functions you already have, and take a five-minute tour.
+- [One problem, start to finish](worked-example.md): a light that came on too bright, from why it did to a check that keeps it
+  right, through every part you need on the way.
 - [How the board thinks](concepts.md): functions, boxes and arrows, what "in a function" means, and
   what is shared between people and what is yours alone.
 

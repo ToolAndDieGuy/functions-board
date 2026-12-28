@@ -57,7 +57,7 @@ export const varyPart = {
         // (the check fails as it is: the steps that failure needs)
         // (a rule broken at some moment: what is expected at the end has no such moment, and less of the scenario says less of it)
         const firstBad = (r) => r.res.findIndex((x, i) => isRule(held.expect[i]) && x.ok === false && x.at != null && !(x.unsure && x.unsure.length));
-        if (!base.blind && firstBad(base) >= 0) { const s = await shrinkCheck(held, firstBad(base), go, 20); budget -= s.runs; if (s.cut) v.short = s; if (!mine()) return; }
+        if (!base.blind && firstBad(base) >= 0) { const s = await shrinkCheck(held, firstBad(base), go, 20, base); budget -= s.runs; if (s.cut) v.short = s; if (!mine()) return; }
         for (const x of made.list) {
           const r = await go(x.check);
           if (!mine()) return;
@@ -65,7 +65,7 @@ export const varyPart = {
           const item = Object.assign({}, x, { one, outcome: varyOutcome(one), short: null, res: r.res });
           // (what breaks a rule is shortened to the steps that needs, while there are runs left for it)
           const bad = one.rows.find((q) => q.outcome === 'broken' && isRule(q.x));
-          if (bad && budget > 1 && held.steps.length > 1) { const s = await shrinkVariation(held, x, bad.i, go, Math.min(budget, 20)); budget -= s.runs; if (s.cut) { item.short = s; item.res = (await go(s.check)).res; } if (!mine()) return; }
+          if (bad && budget > 1 && held.steps.length > 1) { const s = await shrinkVariation(held, x, bad.i, go, Math.min(budget, 20), r); budget -= s.runs; if (s.cut) { item.short = s; item.res = (await go(s.check)).res; } if (!mine()) return; }
           v.list.push(item);
           v.i++;
           if (Date.now() - drawn > 150) { this._varyDraw(); await this._clock.sleep(0); drawn = Date.now(); }

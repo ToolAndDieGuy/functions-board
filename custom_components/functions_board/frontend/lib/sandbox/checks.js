@@ -133,6 +133,19 @@ export function sbxFlip(s) {
     || (st.trim() !== '' && Number.isFinite(n) ? String(n + 1) : 'unknown');
   return Object.assign({}, s || { attributes: {} }, { state: to });
 }
+// why something couldn't be told, in words. may: what a rule or an expectation has as `unsure` ([{ id, from, until, short, going }]);
+// o: { name(id), tz }. Of one thing, for one stretch: from when to when
+export function cantSay(may, o) {
+  const named = (l) => [...new Set(l.map((x) => (o.name ? o.name(x.id) : x.id)))].join(', '), w = (t) => timeText(t, { tz: o.tz, secs: true });
+  if (may.every((x) => x.short)) return may.some((x) => x.going) ? T('chk_going', { what: named(may.filter((x) => x.going)) }) : T('chk_rule_short');
+  const one = may.filter((x) => !x.short), k = [...new Set(one.map((x) => [x.id, x.from, x.until].join()))];
+  if (k.length !== 1 || one[0].from == null) return T('chk_rule_unknown', { what: named(one) });
+  return one[0].until != null ? T('chk_rule_unknown_at', { what: named(one), a: w(one[0].from), b: w(one[0].until) }) : T('chk_rule_unknown_from', { what: named(one), a: w(one[0].from) });
+}
+// (0.39.0b11) which expectation a failed check fails on: the first known to be broken. One that couldn't be told is no reason it fails,
+// wherever it stands (a pump's two starts were told as "what its flow was isn't known")
+const untold = (r) => !!(r.unsure && r.unsure.length);
+export const firstBad = (res) => { const l = res || [], i = l.findIndex((r) => !r.ok && !untold(r)); return i >= 0 ? i : l.findIndex((r) => !r.ok); };
 // what a gap is about, by name (0.39.0b8: "it reads input_boolean.vacation_mode"), the first four
 const gapNames = (ids, name) => ids.slice(0, 4).map((id) => (name ? name(id) : id)).join(', ') + (ids.length > 4 ? ', …' : '');
 export async function runCheck(c, o) {
@@ -164,10 +177,7 @@ export async function runCheck(c, o) {
   } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
   // (a rule something not known could have broken: no gap in what was followed, but no pass either)
   const may = !unsure && res.every((r) => r.ok || (r.unsure && r.unsure.length)) ? res.flatMap((r) => r.unsure || []) : [];
-  const named = (l) => [...new Set(l.map((x) => (o.name ? o.name(x.id) : x.id)))].join(', ');
-  // (of one thing, for one stretch: from when to when)
-  const span = (l) => { const one = l.filter((x) => !x.short), k = [...new Set(one.map((x) => [x.id, x.from, x.until].join()))], w = (t) => timeText(t, { tz: o.tz, secs: true }); return k.length !== 1 || one[0].from == null ? T('chk_rule_unknown', { what: named(one) }) : one[0].until != null ? T('chk_rule_unknown_at', { what: named(one), a: w(one[0].from), b: w(one[0].until) }) : T('chk_rule_unknown_from', { what: named(one), a: w(one[0].from) }); };
-  if (may.length) unsure = !may.every((x) => x.short) ? span(may) : may.some((x) => x.going) ? T('chk_going', { what: named(may.filter((x) => x.going)) }) : T('chk_rule_short');
+  if (may.length) unsure = cantSay(may, o);
   // (0.39.0b3) nothing it expects came up: every one is a rule, and none of them had anything to say in this run. Nothing is
   // broken and nothing was shown, so it is no pass (idle: said apart from what couldn't be told, for whoever tells the two apart)
   const idle = !unsure && res.length > 0 && res.every((r) => r.idle);

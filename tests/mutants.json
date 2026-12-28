@@ -8126,7 +8126,7 @@
  {
   "name": "fn panel: a failed check doesn't say what it expected (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;",
+  "find": "i = how === 'bad' && r.res ? firstBad(r.res) : -1;",
   "replace": "i = -1;",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
@@ -20263,11 +20263,11 @@
  {
   "name": "rests, board: a rule's line doesn't say what it rests on",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "w = rr ? this._ruleRests(x, rr) : '';",
-  "replace": "w = '';",
+  "find": "T('rr_cant', { why: this._ruleCant(rr) }) : this._ruleRests(x, rr);",
+  "replace": "T('rr_cant', { why: this._ruleCant(rr) }) : '';",
   "suite": "board-rules",
-  "expect": "a check that ends as it expects passes on that",
-  "only": "a rule that didn"
+  "only": "a rule that didn",
+  "expect": "a check that ends as it expects passes on that"
  },
  {
   "name": "rests, board: a function's rule says nothing of where it came up",
@@ -21572,8 +21572,8 @@
  {
   "name": "shrink: still breaking is enough for a variation",
   "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
-  "find": "if (holds(await run(less), i) && broken(await run(changed), i)) steps = less.steps;",
-  "replace": "if (broken(await run(changed), i)) steps = less.steps;",
+  "find": "    if (holds(was, i) && broken(now, i) && noSurer(base, now)) steps = less.steps;",
+  "replace": "    if (broken(now, i) && noSurer(base, now)) steps = less.steps;",
   "suite": "rules",
   "expect": "shrink: a variation that breaks is shortened to the steps that still tell"
  },
@@ -21588,8 +21588,8 @@
  {
   "name": "shrink: what is expected at the end counts as a rule broken",
   "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
-  "find": "if (broken(r, i) && r.res[i].at != null) steps = less;",
-  "replace": "if (broken(r, i)) steps = less;",
+  "find": "if (broken(r, i) && r.res[i].at != null && noSurer(base, r)) steps = less;",
+  "replace": "if (broken(r, i) && noSurer(base, r)) steps = less;",
   "suite": "rules",
   "expect": "shrink: ... what is only expected at the end"
  },
@@ -25514,8 +25514,8 @@
  {
   "name": "checks: from when to when it wasn't known isn't said (0.39.0b11, U05)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "return k.length !== 1 || one[0].from == null ?",
-  "replace": "return true ?",
+  "find": "  if (k.length !== 1 || one[0].from == null) return T('chk_rule_unknown', { what: named(one) });",
+  "replace": "  if (k.length) return T('chk_rule_unknown', { what: named(one) });",
   "suite": "rules",
   "expect": "a check says from when to when"
  },
@@ -26147,5 +26147,30 @@
   "replace": "const nc = 0;",
   "suite": "core-merge",
   "expect": "0.39.0b11 ... and with the way to its saved checks"
+ },
+ {
+  "name": "shrink: shortened, it says what the whole one couldn't (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "const noSurer = (base, r) => !base || base.blind ||",
+  "replace": "const noSurer = (base, r) => !!r || !base || base.blind ||",
+  "suite": "rules",
+  "expect": "... shortened, both are as they were: two starts"
+ },
+ {
+  "name": "checks: a failed one says the first that isn't kept, known or not (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "i = l.findIndex((r) => !r.ok && !untold(r)); return i >= 0 ? i :",
+  "replace": "i = -1; return i >= 0 ? i :",
+  "suite": "rules",
+  "expect": "a pump that restarts while a sensor drops out fails on its two starts"
+ },
+ {
+  "name": "checks, board: beside one that fails, a rule that can't be told says nothing (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "how === 'bad' && rr.unsure && rr.unsure.length ? T('rr_cant',",
+  "replace": "how === 'none' ? T('rr_cant',",
+  "suite": "board-rules",
+  "only": "A pump that restarts",
+  "expect": "0.39.0b11 the check fails on what is known"
  }
 ]

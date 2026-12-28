@@ -145,6 +145,21 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
   check('a check: over before the time is up: unsure, and it says to let it run on', !w3.ok && /run on for longer/.test(w3.unsure || ''), w3.unsure);
   const r1 = await chk(dry, pump, [set(WATER, 'on'), wait(60000)], [{ k: 'times', id: 'automation.pump', how: 'eq', n: 1 }]), r2 = await chk(dry, pump, [set(WATER, 'on'), wait(60000)], [{ k: 'times', id: 'automation.gone', how: 'most', n: 1 }]);
   check('a check: how many times it ran; one the sandbox doesn\'t hold is unsure, not none', r1.ok && r1.res[0].count === 1 && !r2.ok && !!r2.unsure, [r1.res, r2.unsure]);
+  // (0.39.0b11) a pump restarts while a sensor drops out: two starts, one of them stopped by the other, and an answer nobody can know.
+  // That it ran twice is known, and is what the check fails on, wherever it stands among what is expected; what the flow did is not known,
+  // and stays so however the scenario is shortened
+  {
+    const DRY = 'binary_sensor.dry', FLOW = 'binary_sensor.flow', RP = 'automation.pump', SW = 'switch.water';
+    const pump = [{ id: RP, cfg: { alias: 'Pump', mode: 'restart', triggers: [{ trigger: 'state', entity_id: DRY, to: 'on' }], conditions: [], actions: [{ action: 'switch.turn_on', target: { entity_id: SW } }, { delay: '00:10:00' }, { action: 'switch.turn_off', target: { entity_id: SW } }] } }];
+    const st = { [DRY]: S('off'), [FLOW]: S('off'), [SW]: S('off') }, o4 = opts(Object.assign(autoOn(pump), st), pump), go = (x) => L.runCheck(x, o4);
+    const steps = [wait(1000), set(DRY, 'on'), wait(5000), set(FLOW, 'unavailable'), wait(55000), set(DRY, 'off'), wait(10000), set(DRY, 'on'), wait(60000), set(FLOW, 'on'), wait(12e5)];
+    const c4 = L.cleanCheck({ id: 'c4', name: 'Pump', at: T0, items: [RP], start: st, steps, answers: [], expect: [{ k: 'within', id: FLOW, is: 'on', other: SW, otherIs: 'on', secs: 30 }, { k: 'times', id: RP, how: 'eq', n: 1 }] });
+    const told = (r) => ({ ok: r.ok, unsure: r.unsure, on: L.firstBad(r.res), flow: (r.res[0].unsure || []).map((x) => x.id).join(), starts: r.res[1].count, stopped: r.res[1].cancelled });
+    const whole = await go(c4), short = await L.shrinkCheck(c4, 1, go, 30, whole), again = await go(short.check), W = told(whole), G = told(again);
+    check('a pump that restarts while a sensor drops out fails on its two starts, though the rule before it can\'t be told', !W.ok && !W.unsure && W.on === 1 && W.flow === FLOW && W.starts === 2 && W.stopped === 1, W);
+    check('... why the other can\'t be told is said, from when to when', L.cantSay(whole.res[0].unsure, { name: () => 'the flow', tz: TZ }) === 'what the flow was isn\'t known from 07:00:06 to 07:02:11, and a rule could have been broken then.', L.cantSay(whole.res[0].unsure, { name: () => 'the flow', tz: TZ }));
+    check('... shortened, both are as they were: two starts, and what the flow did not known', short.cut >= 4 && !G.ok && !G.unsure && G.on === 1 && G.flow === FLOW && G.starts === 2, { cut: short.cut, steps: short.check.steps, G });
+  }
   const lone = await L.runCheck(L.cleanCheck({ id: 'c2', name: 'c', at: T0, items: ['automation.pump'], start: { [WATER]: S('off') }, steps: [set(WATER, 'on'), wait(60000)], answers: [], expect: [most] }), opts(Object.assign(autoOn(pump), dry), pump));
   check('a check: a rule of one entity the check left out is unsure too', !lone.ok && /pump/.test(lone.unsure || ''), lone.unsure);
   const moved = L.replaceInChecks([{ id: 'c1', name: 'c', at: T0, start: {}, items: [], steps: [], answers: [], expect: [soon, alone] }], { [WATER]: 'binary_sensor.sump', [AWAY]: 'input_boolean.out' });

@@ -290,6 +290,40 @@ test('0.39.0 Variations of a saved check: what makes it come out differently, sh
   done();
 });
 
+// 0.39.0b11 a pump restarts while a sensor drops out: it started twice, which is known, and what the flow did isn't. The check says what
+// it fails on and, beside it, what can't be told; shortened and kept, both are still said
+test('0.39.0b11 A pump that restarts while a sensor drops out: what is known to be wrong, beside what can\'t be told, shortened and kept', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, undefined, { one: true });
+  const DRY = 'binary_sensor.fb_dry', FLOW = 'binary_sensor.fb_flow', SW = 'switch.fb_pump', P1 = 'automation.fb_pump';
+  await fake.setState(DRY, 'off', { friendly_name: 'Dry' }); await fake.setState(FLOW, 'off', { friendly_name: 'Flow' }); await fake.setState(SW, 'off', { friendly_name: 'Pump switch' });
+  await addPiece(page, fake, P1, { alias: 'Pump', description: '', mode: 'restart', triggers: [{ trigger: 'state', entity_id: DRY, to: 'on' }], conditions: [], actions: [{ action: 'switch.turn_on', target: { entity_id: SW } }, { delay: '00:10:00' }, { action: 'switch.turn_off', target: { entity_id: SW } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, P1), 15000);
+  const set = (id, state) => ({ op: 'set', id, state }), wait = (s) => ({ op: 'advance', ms: s * 1000 });
+  const pump = { id: 'pump', name: 'Dry twice', at: T0, items: [P1], answers: [], start: { 'sun.sun': SUN, [DRY]: st('off'), [FLOW]: st('off'), [SW]: st('off'), [LAMP]: st('off'), [MOTION]: st('off') },
+    steps: [wait(1), set(DRY, 'on'), wait(5), set(FLOW, 'unavailable'), wait(55), set(DRY, 'off'), wait(10), set(DRY, 'on'), wait(60), set(FLOW, 'on'), wait(1200)], expect: [{ k: 'within', id: FLOW, is: 'on', other: SW, otherIs: 'on', secs: 30 }, { k: 'times', id: P1, how: 'eq', n: 1 }] };
+  await el(page, async (b, [l, c]) => { await fbSeed(b, l, [c]); b._save(); b._openChecks(); return b._runChecks(l, null, true); }, [lid, pump]);
+  await fbq(page, '.drawer .ckr').first().waitFor();
+  const row = (name) => el(page, (b, n) => { const r = [...b._$.drawer.querySelectorAll('.ckr')].find((x) => x.querySelector('.ckn').textContent === n), T1 = (x) => x.textContent.replace(/\s+/g, ' ').trim(); return r ? { bad: r.classList.contains('ck-bad'), how: T1(r.querySelector('.ckhow')), rules: [...r.querySelectorAll('.ckrule')].map(T1) } : null; }, name);
+  const a = await row('Dry twice');
+  check('0.39.0b11 the check fails on what is known: it ran twice, one run stopped on its way', !!a && a.bad && /Pump must run exactly once \(.*twice|2 times/i.test(a.how) && !/Flow/.test(a.how), a);
+  check('0.39.0b11 ... and beside it says what can\'t be told, and from when to when', !!a && a.rules.length === 2 && /Flow must be on within 30 s Can't be told: what Flow was isn't known from 12:00:06 to 12:02:11/.test(a.rules[0]), a);
+  // shortened (Try variations shows the steps the failure needs), and kept as a check of its own
+  await el(page, (b) => { b._varyOpen('pump'); });
+  const own = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.varysay'), r = b._$.modal.querySelector('.varyown .varyr'); return x && x.dataset.phase === 'done' && r ? r.textContent.replace(/\s+/g, ' ').trim() : null; }), 30000).catch(() => null);
+  check('0.39.0b11 ... shortened to the steps that failure needs, the one the sensor drops out in among them', /^\d steps of 11 are enough for it: /.test(own || '') && /Set Flow to unavailable/i.test(own || '') && (own.match(/Set Dry to/g) || []).length === 3, own);
+  await fbq(page, '.modal .varyown [data-act="vary-keep"]').click();
+  await until(() => el(page, (b, l) => (b._checksOf(l).length === 2 && b._checkResOf(l).get(b._checksOf(l)[1].id) ? true : null), lid), 10000).catch(() => null);
+  await el(page, (b) => b._closeModal());
+  const k = await until(() => row('Dry twice (shortest)'), 8000).catch(() => null);
+  check('0.39.0b11 ... kept, it says both still: failed on its two starts, the flow not known', !!k && k.bad && /Pump must run exactly once/.test(k.how) && k.rules.some((r) => /Can't be told: what Flow was isn't known/.test(r)), k);
+  await fbq(page, '.drawer .ckr').filter({ hasText: 'Dry twice (shortest)' }).locator('[data-act="chk-replay"]').click();
+  const rp = await until(() => el(page, (b, [au]) => { const g = b._sbx; if (!g || g.busy || !g.eng || g.rec.steps.length < 5) return null; const runs = g.eng.log.filter((e) => e.kind === 'run' && e.key === au).length + (g.eng.runs ? [...g.eng.runs.values()].filter((r) => r.item && r.item.id === au).length : 0); return { starts: g.eng.log.filter((e) => e.kind === 'trigger' && e.key === au).length, runs }; }, [P1]), 20000).catch(() => null);
+  check('0.39.0b11 ... and played again from Checks, it starts twice', !!rp && rp.starts === 2, rp);
+  check('0.39.0b11 the pump: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
 // 0.39.0b3 another editor (a second tab, another person) saves while a dialog is open here: the dialog saves over what it
 // opened on, never over what was saved since. What was written stays, and both ways out are offered
 test('0.39.0 A check or the rules changed elsewhere while their dialog is open: not saved over, the draft kept', async ({ browser, fake }) => {

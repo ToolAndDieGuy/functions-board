@@ -1,4 +1,4 @@
-import { acts, ago, btn, canon, clock, errText, esc, evid, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, result, section, sign, stepIsOn, stepLines, T, tabs, tag, toList, unhtml, ended } from '../lib/index.js';
+import { acts, ago, btn, canon, clock, errText, esc, evid, firstBad, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, result, section, sign, stepIsOn, stepLines, T, tabs, tag, toList, unhtml, ended } from '../lib/index.js';
 
 // how many triggers or checks Overview says in words before "and N more", and how many lines of what it does (an if-then has two)
 const OV_FEW = 4, OV_STEPS = 6;
@@ -156,7 +156,7 @@ export const inspectorPart = {
     },
     _chkRowHtml(label, c) {
       const r = this._checkResOf(label).get(c.id), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad', open = this._chkOpen(c.id, how);
-      const WORD = { none: T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;
+      const WORD = { none: T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, i = how === 'bad' && r.res ? firstBad(r.res) : -1;
       const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText((r.exp || c.expect)[i], r.res[i].got, r.res[i]) : how === 'bad' && r.why ? esc(r.why) : '';
       this._chkMore.set(c.id, [
         { act: 'chk-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { id: c.id } },
@@ -170,7 +170,8 @@ export const inspectorPart = {
       // (a rule it is held to, said: the outcomes are what a run came to, a rule is the person's own)
       // (0.39.0b3) ... with what its answer rests on in the last run: it didn't come up, how often it did, what was counted
       const of = (x, i) => (r && r.res && canon((r.exp || c.expect)[i]) === canon(x) ? r.res[i] : null), held = c.expect.map((x, i) => (isRule(x) ? { x, rr: of(x, i) } : null)).filter(Boolean);
-      const rests = ({ x, rr }) => { const w = rr ? this._ruleRests(x, rr) : ''; return w ? ` <span class="ckrest${rr.idle ? ' idle' : ''}">${esc(w)}</span>` : ''; };
+      // (0.39.0b11: in a check that fails, a rule that couldn't be told says so beside it; one that can't tell as a whole has said why)
+      const rests = ({ x, rr }) => { const w = !rr ? '' : how === 'bad' && rr.unsure && rr.unsure.length ? T('rr_cant', { why: this._ruleCant(rr) }) : this._ruleRests(x, rr); return w ? ` <span class="ckrest${rr.idle ? ' idle' : ''}">${esc(w)}</span>` : ''; };
       const ruleLines = held.map((h) => evid(this._expText(h.x) + rests(h), { icon: 'mdi:ruler', cls: 'ckrule' })).join(''), idle = held.filter((h) => h.rr && h.rr.idle).length;
       // (0.39.0b4) a run that wasn't over as the check ended: what the check says is of the time before that
       const going = r && how !== 'unsure' && r.going && r.going.length ? r.going.map((k) => this._checkName(k)).join(', ') : '';

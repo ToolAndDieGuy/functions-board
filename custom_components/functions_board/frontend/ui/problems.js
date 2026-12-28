@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -630,7 +630,7 @@ export const problemsPart = {
     _checkWhy(c, x) {
       if (x.ok) return '';
       if (x.unsure) return String(x.unsure);
-      const i = (x.res || []).findIndex((y) => !y.ok);
+      const i = firstBad(x.res);
       return i < 0 ? x.why || '' : unhtml(this._expText((x.exp || c.expect)[i], x.res[i].got, x.res[i]));
     },
     // (0.39.0b11) a configuration as its mark, worked out once for each as it is held

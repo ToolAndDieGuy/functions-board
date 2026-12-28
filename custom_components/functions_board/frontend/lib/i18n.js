@@ -2263,6 +2263,7 @@ export const STR = {
     chk_rt_least: { one: 'at least once', other: 'at least {n} times' },
     rb_of: { one: '(1 of the {of} times it was due)', other: '({n} of the {of} times it was due)' },
     rr_idle: 'Didn\'t come up in this check, so it shows nothing.',
+    rr_cant: 'Can\'t be told: {why}',
     rr_held: { one: 'Came up once, and held.', other: 'Came up {n} times, and held each time.' },
     rr_times: { one: 'It happened once.', other: 'It happened {n} times.' },
     rr_times_0: 'It didn\'t happen.',
