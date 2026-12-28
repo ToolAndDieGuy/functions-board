@@ -382,7 +382,8 @@ export const comparePart = {
       return hit ? `<span class="cmpen" title="${esc(hit.k)}">${esc(this._boxName(hit.k))}</span> → ${esc(this._fmtState(hit.k, hit.s.s))}` : '';
     },
     // one expectation: its outcome, what it is, and when it was broken in which version
-    _cmpRowHtml(one, r) {
+    // (calm: a thing that comes out otherwise and is no fault: said without the word for one)
+    _cmpRowHtml(one, r, calm) {
       const [word, tone] = OUT[r.outcome], x = r.x, rule = isRule(x);
       const at = (v) => (v && v.at != null ? esc(this._ruleBroke(x, v, one)) : T('cmp_holds'));
       const got = (v) => (v && v.got != null ? (x.k === 'state' ? T('cmp_ends', { state: esc(this._fmtState(x.id, v.got).toLowerCase()) }) : this._ranGot(v.got)) : '');
@@ -390,7 +391,7 @@ export const comparePart = {
       // (can't be told, though what one version did is known: that is said)
       const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v]))), one.sides) : '';
       const sub = r.outcome === 'cant' ? half + esc(unk ? (going ? T('cmp_cant_going', { what: unk }) : T('cmp_cant_of', { what: unk })) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited), one.sides) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited), one.sides);
-      return result({ key: `${one.id}|${r.i}`, how: HOW[r.outcome], cls: `cmpr cmpr-${r.outcome}`, title: `${tag(word(), tone)} <span class="cmpx">${this._expText(x)}</span>`, say: sub });
+      return result({ key: `${one.id}|${r.i}`, how: calm ? 'look' : HOW[r.outcome], cls: `cmpr cmpr-${calm ? 'calm' : r.outcome}`, title: `${calm ? '' : tag(word(), tone) + ' '}<span class="cmpx">${this._expText(x)}</span>`, say: sub });
     },
 
     // an outcome as its tag, and the outcomes of many counted (for whoever lists comparisons: a version's dialog)

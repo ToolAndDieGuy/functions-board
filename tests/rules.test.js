@@ -64,6 +64,15 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     const c3 = L.cleanCheck({ id: 'p', name: 'p', at: T0, items: ['automation.slow'], answers: [], start: st3, steps: [set(MOTION, 'on'), wait(1000), set(WATER, 'on'), wait(31000), set(MOTION, 'off')], expect: [{ k: 'state', id: PUMP, state: 'on' }] });
     const base3 = await go(c3), v3 = L.checkVariations(c3, base3.eng.inputs(), L.sbxWaitsIn(pump3.map((x) => x.cfg)));
     const away = v3.list.find((x) => x.what.kind === 'start' && x.what.id === AWAY), ra = away && await go(away.check);
+    // (0.39.0b11) what one came to: a rule broken is a fault, what the check expects coming out otherwise is what it hangs on; and what
+    // it expects when it is kept
+    {
+      const st = { k: 'state', id: LAMP, state: 'on' }, rl = { k: 'atmost', id: LAMP, is: 'on', secs: 5 }, O = (...l) => L.varyOutcome({ outcome: 'broken', rows: l.map(([x, outcome]) => ({ x, outcome })) });
+      check('vary: a rule broken is a fault; what the check expects coming out otherwise is what it hangs on', O([st, 'broken'], [rl, 'same']) === 'hangs' && O([st, 'broken'], [rl, 'broken']) === 'rule' && O([st, 'same'], [rl, 'broken']) === 'rule' && L.varyOutcome({ outcome: 'fixed', rows: [{ x: st, outcome: 'fixed' }] }) === 'fixed', [O([st, 'broken']), O([rl, 'broken'])]);
+      const E = (x, res) => JSON.stringify(L.varyExpect([x], [res])[0]), bad = (got) => ({ ok: false, got });
+      const kept = [E(st, bad('off')), E({ k: 'attr', id: LAMP, attr: 'brightness', state: '40' }, bad('220')), E({ k: 'ran', id: 'automation.a' }, bad('none')), E({ k: 'ran', id: 'automation.a' }, bad('stopped')), E({ k: 'notran', id: 'automation.a' }, bad('stopped, finished')), E(rl, { ok: false, at: 1 }), E(st, { ok: false, got: 'off', unsure: [{ id: LAMP }] })];
+      check('vary: kept, it expects what came of it there; a rule stays a rule, and what couldn\'t be told stays as it was', kept.join('|') === [{ k: 'state', id: LAMP, state: 'off' }, { k: 'attr', id: LAMP, attr: 'brightness', state: '220' }, { k: 'notran', id: 'automation.a' }, { k: 'stopped', id: 'automation.a' }, { k: 'ran', id: 'automation.a' }, rl, st].map((x) => JSON.stringify(x)).join('|'), kept);
+    }
     check('vary: from a run\'s own sandbox: what its conditions ask about is something it starts from, and that way round breaks it', base3.ok && !!away && away.what.to === 'on' && ra.res[0].ok === false, v3.list.map((x) => x.what));
     const sh = await L.shrinkVariation(c3, away, 0, go);
     check('shrink: a variation that breaks is shortened to the steps that still tell the two apart', sh.cut === 3 && sh.check.steps.map((q) => q.op + (q.id || q.ms)).join() === `set${WATER},advance31000` && sh.check.start[AWAY].state === 'on' && sh.runs <= 30, sh);

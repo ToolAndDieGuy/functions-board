@@ -1011,7 +1011,7 @@ export const LIBS = {
   'sandbox/suggest': ['constants', 'sandbox/rules', 'sandbox/values'],
   'sandbox/templates': [],
   'sandbox/values': ['constants', 'states'],
-  'sandbox/vary': ['constants', 'sandbox/checks'],
+  'sandbox/vary': ['constants', 'sandbox/checks', 'sandbox/rules'],
   'sections': ['constants', 'frames'],
   'setting': [],
   'snapshot_yaml': ['health', 'i18n', 'wiring'],

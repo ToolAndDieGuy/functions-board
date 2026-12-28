@@ -1,4 +1,4 @@
-import { btn, canon, checkVariations, cmpPut, cmpRun, cmpWorst, CMP_ORDER, dialog, dialogFoot, errText, esc, fold, P, row, isRule, sbxWaitsIn, shrinkCheck, shrinkVariation, T, uid, unhtml } from '../lib/index.js';
+import { btn, canon, checkVariations, cmpPut, cmpRun, dialog, dialogFoot, errText, esc, fold, P, row, isRule, sbxWaitsIn, shrinkCheck, shrinkVariation, T, tag, uid, unhtml, VARY_ORDER, varyExpect, varyOutcome } from '../lib/index.js';
 
 // how many more runs shortening may take, over every variation that breaks
 const SHRINK_RUNS = 60;
@@ -9,8 +9,9 @@ export const varyPart = {
        same scenario with one thing changed each time (lib/sandbox/vary.js: something it starts from, a value a step sets, how
        long a wait is, a step left out) and says which of them come out differently, by the check's own expectations and the
        function's rules. Each is the same run and the same rows as a comparison (lib/sandbox/compare.js, _cmpRowHtml), with
-       "as it is" and "with this change" as the two sides. One that breaks is shortened to the steps the break needs; one can
-       be shown in the sandbox or kept as a check of its own. The check it starts from is never changed, and nothing is sent
+       "as it is" and "with this change" as the two sides. (0.39.0b11) One that breaks a rule is a fault, and is shortened to the
+       steps it needs; one where what the check expects comes out otherwise is what the check hangs on. Either can be shown in
+       the sandbox, or kept as a check of its own that expects what came of it. The check it starts from is never changed, and nothing is sent
        to the home. Owns _vary (PARTS):
          _vary  { label, id, name, sig: what it was worked out for, phase: run | done | err, i, n, list: [{ key, what, check, one,
                   outcome, short }], left, short: the check itself shortened when it fails as it is, ids: the check each was kept as, err }
@@ -61,10 +62,10 @@ export const varyPart = {
           const r = await go(x.check);
           if (!mine()) return;
           const one = Object.assign(cmpPut(held, base, r), { sides });
-          const item = Object.assign({}, x, { one, outcome: one.outcome || 'same', short: null });
-          // (what breaks is shortened to the steps the break needs, while there are runs left for it)
-          const bad = one.rows.find((q) => q.outcome === 'broken');
-          if (bad && budget > 1 && held.steps.length > 1) { const s = await shrinkVariation(held, x, bad.i, go, Math.min(budget, 20)); budget -= s.runs; if (s.cut) item.short = s; if (!mine()) return; }
+          const item = Object.assign({}, x, { one, outcome: varyOutcome(one), short: null, res: r.res });
+          // (what breaks a rule is shortened to the steps that needs, while there are runs left for it)
+          const bad = one.rows.find((q) => q.outcome === 'broken' && isRule(q.x));
+          if (bad && budget > 1 && held.steps.length > 1) { const s = await shrinkVariation(held, x, bad.i, go, Math.min(budget, 20)); budget -= s.runs; if (s.cut) { item.short = s; item.res = (await go(s.check)).res; } if (!mine()) return; }
           v.list.push(item);
           v.i++;
           if (Date.now() - drawn > 150) { this._varyDraw(); await this._clock.sleep(0); drawn = Date.now(); }
@@ -101,15 +102,15 @@ export const varyPart = {
       const acts = (key, kept) => [btn({ kind: 'text', act: 'vary-show', icon: 'mdi:play-outline', text: T('sbx_ex_show'), data: { k: key } }),
         kept ? btn({ kind: 'text', icon: 'mdi:check', text: T('sbx_ex_kept'), disabled: true }) : btn({ kind: 'text', act: 'vary-keep', icon: 'mdi:clipboard-check-outline', text: T('sbx_ex_keep'), data: { k: key } })];
       const enough = (s, of) => `<span class="varyshort">${esc(P('vary_enough', s.check.steps.length, { of }))} ${this._varySteps(s.check)}</span>`;
-      const told = v.list.filter((x) => x.outcome !== 'same' && x.outcome !== 'idle').sort((a, b) => CMP_ORDER.indexOf(a.outcome) - CMP_ORDER.indexOf(b.outcome)), calm = v.list.filter((x) => !told.includes(x));
+      const told = v.list.filter((x) => x.outcome !== 'same' && x.outcome !== 'idle').sort((a, b) => VARY_ORDER.indexOf(a.outcome) - VARY_ORDER.indexOf(b.outcome)), calm = v.list.filter((x) => !told.includes(x));
       const nOf = (o) => v.list.filter((x) => x.outcome === o).length;
-      const parts = [calm.length ? P('vary_n_same', calm.length) : '', nOf('broken') ? P('vary_n_broken', nOf('broken')) : '', nOf('fixed') ? P('vary_n_fixed', nOf('fixed')) : '', nOf('cant') ? P('vary_n_cant', nOf('cant')) : '', nOf('already') ? P('vary_n_already', nOf('already')) : ''].filter(Boolean);
-      const worst = cmpWorst(v.list.map((x) => x.outcome));
+      const parts = [nOf('rule') ? P('vary_n_rule', nOf('rule')) : '', nOf('hangs') ? P('vary_n_hangs', nOf('hangs')) : '', calm.length ? P('vary_n_same', calm.length) : '', nOf('fixed') ? P('vary_n_fixed', nOf('fixed')) : '', nOf('cant') ? P('vary_n_cant', nOf('cant')) : '', nOf('already') ? P('vary_n_already', nOf('already')) : ''].filter(Boolean);
+      const worst = VARY_ORDER.find((o) => nOf(o));
       const say = !v.list.length ? T('vary_none') : `${P('vary_tried', v.list.length)} ${parts.join(', ')}.${v.left ? ' ' + P('vary_left', v.left) : ''}`;
       // the check itself, when it fails as it is: the steps the failure needs
       const own = v.base && !v.base.ok && !v.base.unsure ? `<section class="fbsec varyown" data-key="own"><h4>${T('vary_own_h')}</h4>${v.short ? row({ key: 'vary-short', cls: 'varyr', title: enough(v.short, v.held.steps.length), actions: acts('short', this._varyKept('short')) }) : ''}<p class="muted">${T('vary_own_l')}</p></section>` : '';
-      const rows = told.map((x) => row({ key: 'vary-' + x.key, cls: `varyr varyr-${x.outcome}`, title: `${this._cmpOutTag(x.outcome)} <span class="varyw">${this._varyWhat(x.what)}</span>`,
-        sub: `<div class="cmprows">${x.one.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'idle').map((r) => this._cmpRowHtml(x.one, r)).join('')}</div>${x.short ? enough(x.short, x.check.steps.length) : ''}`, actions: acts(x.key, this._varyKept(x.key)) })).join('');
+      const rows = told.map((x) => row({ key: 'vary-' + x.key, cls: `varyr varyr-${x.outcome}`, title: `${x.outcome === 'rule' ? tag(T('vary_t_rule'), 'red') : x.outcome === 'hangs' ? tag(T('vary_t_hangs'), 'neutral') : this._cmpOutTag(x.outcome)} <span class="varyw">${this._varyWhat(x.what)}</span>`,
+        sub: `<div class="cmprows">${x.one.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'idle').map((r) => this._cmpRowHtml(x.one, r, r.outcome === 'broken' && !isRule(r.x))).join('')}</div>${x.short ? enough(x.short, x.check.steps.length) : ''}`, actions: acts(x.key, this._varyKept(x.key)) })).join('');
       const same = calm.length ? fold({ key: 'vary-same', title: esc(P('vary_same_h', calm.length)), body: `<ul class="varysame">${calm.map((x) => `<li>${this._varyWhat(x.what)}</li>`).join('')}</ul>` }) : '';
       return `<p role="status" class="varysay" data-phase="done" data-out="${esc(worst || '')}">${esc(say)}</p>${own}${told.length ? `<section class="fbsec varydiff" data-key="diff"><h4>${T('vary_diff_h')}</h4>${rows}</section>` : ''}${same}`;
     },
@@ -121,7 +122,7 @@ export const varyPart = {
       if (!v) return null;
       if (key === 'short') return v.short ? { check: v.short.check, name: T('vary_name_short', { name: v.name }) } : null;
       const x = v.list.find((y) => y.key === key);
-      return x ? { check: (x.short || x).check, name: `${v.name}: ${unhtml(this._varyWhat(x.what))}` } : null;
+      return x ? { check: (x.short || x).check, res: x.res, name: `${v.name}: ${unhtml(this._varyWhat(x.what))}` } : null;
     },
     // played in the sandbox, step by step (the dialog is asked for again from the check's menu: what it found is kept)
     async _varyShow(key) {
@@ -130,11 +131,12 @@ export const varyPart = {
       this._closeModal();
       await this._checkPlay(Object.assign({}, s.check, { name: s.name }), 0, { word: T('go_back_vary'), at: { fn: this._vary.label, panel: 'variations', item: this._vary.id } });
     },
-    // kept as a check of its own, with what the check it came from expects (the function's rules are held to every check anyway)
+    // kept as a check of its own, with what the check it came from expects, as it came out here (0.39.0b11: kept with the other's
+    // words, a check of a day with Away on failed from the first). (The function's rules are held to every check anyway)
     async _varyKeep(key) {
       const v = this._vary, s = this._varyCheck(key);
       if (!v || !s || this._ver) return;
-      const expect = v.own.expect, id = v.ids.get(key) || uid(), name = s.name.slice(0, 160);
+      const expect = s.res ? varyExpect(v.own.expect, s.res) : v.own.expect, id = v.ids.get(key) || uid(), name = s.name.slice(0, 160);
       v.ids.set(key, id);
       const c = this._checkMade(Object.assign({}, s.check, { id, name, expect, start: this._checkCapture(v.label, { states: this._hass.states, had: s.check.start, expect, items: s.check.items }).start }), (x) => this._toast(x));
       if (!c) return;

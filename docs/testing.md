@@ -151,15 +151,21 @@ thing changed each time, and says which changes make it come out differently:
   delay of five minutes: 4:59 and 5:01);
 - a **step left out**.
 
-Each variation is held to what the check expects and to the function's rules, against the check as it is, in the same
-words as [Compare](compare.md): **Newly broken**, **Fixed**, **Can't tell**. Those are listed with what was changed
-("Away starts on instead of off", "Step 3 waits 4 min 59 s instead of 10 min"), the expectation that came out
-differently on both sides, and two buttons: **Show** plays it in the sandbox, **Keep as a check** saves it as a check
-of its own, with this check's expectations. The ones that come out the same are a count you can open.
+Each variation is held to what the check expects and to the function's rules, against the check as it is:
 
-A variation that breaks something is **shortened**: steps are left out one at a time while the same expectation still
-breaks, so what is shown and kept is the least that causes it ("2 steps of 5 are enough for it"). A check that fails as
-it is gets the same.
+- **Breaks a rule**: a [rule](rules.md) holds whatever happens, so this is a fault found.
+- **Depends on it**: what the check expects comes out otherwise. That is what the check is about, and no fault: with the
+  door never opened, there is no reminder.
+- **Fixed** and **Can't tell** mean what they do in [Compare](compare.md).
+
+Those are listed with what was changed ("Away starts on instead of off", "Step 3 waits 4 min 59 s instead of 10 min"), what
+came out differently on both sides, and two buttons: **Show** plays it in the sandbox, **Keep as a check** saves it as a check
+of its own, which expects what came of it there ("Bed Light ends off"). The ones that come out the same are a count you can
+open.
+
+A variation that breaks a rule is **shortened**: steps are left out one at a time while the rule still breaks, so what is
+shown and kept is the least that causes it ("2 steps of 5 are enough for it"). A check that breaks a rule as it is gets the
+same.
 
 It tries a few dozen scenarios, each one change away from the check. That is a look around it, never a proof, and it
 says how many it tried. Nothing is sent to your home, and the check you started from is never changed.

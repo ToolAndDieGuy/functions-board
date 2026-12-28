@@ -21613,11 +21613,11 @@
  {
   "name": "vary, board: what breaks isn't shortened",
   "file": "custom_components/functions_board/frontend/ui/vary.js",
-  "find": "if (bad && budget > 1 && held.steps.length > 1)",
-  "replace": "if (false)",
+  "find": "if (s.cut) { item.short = s; item.res = (await go(s.check)).res; }",
+  "replace": "",
   "suite": "board-rules",
-  "expect": "0.39.0b4 ... shortened to the steps that still tell the two apart",
-  "only": "Variations of a saved check"
+  "only": "Variations of a saved check",
+  "expect": "0.39.0b11 a rule broken with one thing changed is said as that"
  },
  {
   "name": "vary, board: keeping one takes the place of the others",
@@ -25984,5 +25984,48 @@
   "suite": "board-rules",
   "only": "each kind in the check",
   "expect": "0.39.0b11 under each rule an example"
+ },
+ {
+  "name": "vary: a rule broken is something the check depends on (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "return bad.some((r) => isRule(r.x)) ? 'rule' : bad.length ? 'hangs' : one.outcome || 'same';",
+  "replace": "return bad.length ? 'hangs' : one.outcome || 'same';",
+  "suite": "rules",
+  "expect": "vary: a rule broken is a fault"
+ },
+ {
+  "name": "vary: kept, it expects what the other came to (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "const expect = s.res ? varyExpect(v.own.expect, s.res) : v.own.expect, id =",
+  "replace": "const expect = v.own.expect, id =",
+  "suite": "board-rules",
+  "only": "Variations of a saved check",
+  "expect": "0.39.0b11 ... which expects what came of it there"
+ },
+ {
+  "name": "vary: kept, one that didn't run is expected to (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "got.includes('stopped') ? 'stopped' : 'notran'",
+  "replace": "got.includes('stopped') ? 'stopped' : 'ran'",
+  "suite": "rules",
+  "expect": "vary: kept, it expects what came of it there"
+ },
+ {
+  "name": "vary, board: what the check depends on is shortened too (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "one.rows.find((q) => q.outcome === 'broken' && isRule(q.x));",
+  "replace": "one.rows.find((q) => q.outcome === 'broken');",
+  "suite": "board-rules",
+  "only": "Variations of a saved check",
+  "expect": "0.39.0b4 ... it depends on a step it needs too"
+ },
+ {
+  "name": "vary, board: what it depends on is said to be newly broken (0.39.0b11)",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "this._cmpRowHtml(x.one, r, r.outcome === 'broken' && !isRule(r.x))",
+  "replace": "this._cmpRowHtml(x.one, r)",
+  "suite": "board-rules",
+  "only": "Variations of a saved check",
+  "expect": "0.39.0b4 one that comes out otherwise says what was changed"
  }
 ]

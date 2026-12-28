@@ -231,7 +231,7 @@ test('0.39.0b11 Explore beside saved checks: what none of them runs comes first,
   const { page, lid } = await ready(browser, fake);
   // one there already: motion comes and goes, the light on and off again
   const st = (state) => ({ state, attributes: {} });
-  await el(page, async (b, [l, c]) => { await fbSeed(b, l, [c]); }, [lid, { id: 'hall', name: 'Someone in the hall', at: Date.parse('2026-01-12T17:00:00Z'), items: [], answers: [], start: { [MOTION]: st('off'), [LAMP]: st('off'), [GUEST]: st('off'), [TEMP]: st('20') },
+  await el(page, async (b, [l, c]) => { await fbSeed(b, l, [c]); }, [lid, { id: 'hall', name: 'Someone in the hall', at: Date.parse('2026-01-12T17:00:00Z'), items: [], answers: [], start: { 'sun.sun': st('above_horizon'), [MOTION]: st('off'), [LAMP]: st('off'), [GUEST]: st('off'), [TEMP]: st('20') },
     steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'set', id: MOTION, state: 'off' }, { op: 'advance', ms: 600000 }], expect: [{ k: 'state', id: LAMP, state: 'off' }] }]);
   await explore(page);
   const seen1 = () => D(page, (b) => { const s = b._$.drawer.querySelector('.sbex [data-key="scs"]'), f = s && s.querySelector('[data-key="ex-had"]'), T1 = (x) => x.textContent.replace(/\s+/g, ' ').trim();

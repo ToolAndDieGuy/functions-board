@@ -5,6 +5,7 @@
 // Pure: the runs come in. A search over a few dozen scenarios, never a proof.
 import { canon, SBX_PRESS } from '../constants.js';
 import { CHECK_WAIT_MAX } from './checks.js';
+import { isRule } from './rules.js';
 
 export const VARY_MAX = 60;
 const isLogic = (id) => /^(automation|script)\./.test(id);
@@ -40,6 +41,30 @@ export function checkVariations(c, ins, waits = [], max = VARY_MAX) {
   // each step left out
   if (steps.length > 1) steps.forEach((s, i) => put({ kind: 'drop', i, step: s }, step(s, null), s));
   return { list: out.slice(0, max), left: Math.max(0, out.length - max) };
+}
+
+// (0.39.0b11) what a variation came to. one: its comparison with the check as it is (compare.js cmpPut)
+//   rule   it breaks a rule, which is to hold whatever happens: a fault found
+//   hangs  what the check expects comes out otherwise. That is what the check is about (no reminder where the door is never
+//          opened), and no fault: it was said to be newly broken, like the first
+// else what the comparison says of it: cant, fixed, already, same, idle
+export const VARY_ORDER = ['rule', 'cant', 'fixed', 'hangs', 'already', 'same', 'idle'];
+export function varyOutcome(one) {
+  const bad = one.rows.filter((r) => r.outcome === 'broken');
+  return bad.some((r) => isRule(r.x)) ? 'rule' : bad.length ? 'hangs' : one.outcome || 'same';
+}
+// a variation kept as a check of its own expects what comes of it: the check's expectations, each that came out otherwise as it came
+// out there; its rules as they are. res: that run's, one for each of expect
+export function varyExpect(expect, res) {
+  const out = expect.map((x, i) => {
+    const r = res && res[i];
+    if (isRule(x) || !r || r.ok || (r.unsure && r.unsure.length)) return x;
+    if (x.k === 'state') return r.got == null ? null : Object.assign({}, x, { state: String(r.got) });
+    if (x.k === 'attr') return r.got == null || r.got === 'none' ? null : Object.assign({}, x, { state: String(r.got) });
+    const got = String(r.got || 'none').split(', ');
+    return { k: got.includes('finished') ? 'ran' : got.includes('stopped') ? 'stopped' : 'notran', id: x.id };
+  }).filter(Boolean);
+  return out.length ? out : expect;
 }
 
 const broken = (r, i) => !!r && !r.blind && !!r.res[i] && r.res[i].ok === false && !(r.res[i].unsure && r.res[i].unsure.length);
