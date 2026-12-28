@@ -193,7 +193,7 @@ export const savedPart = {
         const cur = this._data.ui.current;
         if (cur && this._data.functions.includes(cur)) this._open(cur, true);
         // (its labels may be on their way: what moved them says so after this)
-        else if (cur && !this._page) this._clock.after('fn-left', 2500, () => { if (!this._page) this._ha.quiet(this._fnLeft(), 'the function that was open is gone: the next change asks again', null); });
+        else if (cur && !this._page) this._fnLeftSoon(2500);
       } catch (e) { /* keep what we have */ }
     },
 };

@@ -25115,8 +25115,8 @@
  {
   "name": "functions: a board stays on a function taken off the list elsewhere (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/saved.js",
-  "find": "this._clock.after('fn-left', 2500,",
-  "replace": "this._clock.after('fn-left', 9e9,",
+  "find": "else if (cur && !this._page) this._fnLeftSoon(2500);",
+  "replace": "",
   "suite": "core-merge",
   "only": "Another board with the function open",
   "expect": "off the list: on Home"
@@ -25197,7 +25197,7 @@
   "name": "functions: the last one taken off elsewhere leads to a Home of nothing (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": "else if (!fns.length) none();",
-  "replace": "else if (!fns.length && !m) none();",
+  "replace": "else if (!fns.length) return;",
   "suite": "core-merge",
   "only": "Another board with the function open",
   "expect": "the last one: the first screen"
@@ -25285,5 +25285,14 @@
   "suite": "board-canvas",
   "only": "0.37.0 Off the page: a big function's layout ",
   "expect": "0.39.0b10 a function read again while the layout"
+ },
+ {
+  "name": "functions: a function this board deletes itself is said to have gone elsewhere (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "      if (this._acting > 0 || this._undoing()) { this._fnLeftSoon(1500); return; }\n",
+  "replace": "",
+  "suite": "board-shell",
+  "only": "A function this board takes off itself",
+  "expect": "0.39.0b10 this board is in the middle of it"
  }
 ]

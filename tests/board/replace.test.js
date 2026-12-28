@@ -721,9 +721,10 @@ test('0.37.3 Replace: Choose places lists every place, a place left out keeps th
   await fbq(page, '.page [data-act="rep-apply"]').click();
   const got = await until(() => ((fake.autos[UID].actions[0].target.entity_id === 'cover.garage_door_new') ? fake.autos[UID] : null), 8000).catch(() => fake.autos[UID]);
   check('0.37.3 Replace in part: the place chosen has the new one, the places left out keep the old one', got.actions[0].target.entity_id === 'cover.garage_door_new' && got.triggers[0].entity_id === 'cover.garage_door' && got.actions[1].data.message === 'cover.garage_door is open', got);
+  // (once all of it is done: the layout is moved after the configs)
+  await stepNamed(page, /Replace/);
   const lay1 = await el(page, (b, l) => JSON.stringify(b._liveLayout(l).nodes || {}), lid);
   check('0.37.3 ... and the function\'s layout keeps the old one\'s box where it was', lay1 === lay0 && /cover\.garage_door"/.test(lay1), { lay0: lay0.length, lay1: lay1.length });
-  await stepNamed(page, /Replace/);
   await el(page, (b) => b._undo());
   const back = await until(() => (fake.autos[UID].actions[0].target.entity_id === 'cover.garage_door' ? true : null), 8000).catch(() => false);
   check('0.37.3 ... Undo puts it back', back, fake.autos[UID].actions[0]);

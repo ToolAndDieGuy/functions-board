@@ -50,6 +50,8 @@ export const undoPart = {
       $.tools.insertBefore(ub, at); $.tools.insertBefore(rb, at);
     },
     async _undo() { await this._step(this._undoStack, this._redoStack, 'undo'); },
+    // a step is being taken back, or done again
+    _undoing() { return !!this._undoBusy; },
     async _redo() { await this._step(this._redoStack, this._undoStack, 'redo'); },
     async _step(from, to, dir, anyway) {
       if (this._undoBusy) return;

@@ -474,12 +474,15 @@ export const functionsPart = {
       this._data.ui.current = this._data.functions[0] || null;
       this._model = null; this._clearWorld();
     },
+    _fnLeftSoon(ms) { this._clock.after('fn-left', ms, () => { if (!this._page) this._ha.quiet(this._fnLeft(), 'the function that was open is gone: the next change asks again', null); }); },
     // (0.39.0b10) the function on screen isn't one any more, and not by anything done here: merged, deleted or taken off the list on another
     // board, or in Home Assistant. It is said, and the board goes where its pieces are now, else Home; the last one, to the first screen.
     // (It went to the first of the list without a word: somebody on a phone was in the garage because the desk had merged two others)
     async _fnLeft() {
       const was = this._data.ui.current, fns = this._data.functions, m = this._model && this._model.label === was ? this._model : null, none = () => { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); };
       if (was && fns.includes(was)) return;
+      // (in the middle of something this board does itself, a delete or an Undo: what it does then is said by that. Looked at again)
+      if (this._acting > 0 || this._undoing()) { this._fnLeftSoon(1500); return; }
       if (!was || !m || this._page) { if (fns.length) await this._open(fns[0]); else none(); return; }
       // (where most of them are: one that another function has too isn't where the rest went)
       const at = new Map(), had = [...m.nodes.values()].filter((n) => n.kind === 'member'), name = m.name || was;

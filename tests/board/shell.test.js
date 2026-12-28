@@ -67,6 +67,24 @@ test('0.9.1 a simulated state stays marked when Home Assistant\'s word of it com
   check('0.9.1 simulated: no errors', page.logs.length === 0, page.logs);
 });
 
+// (0.39.0b10) a function that goes by this board's own doing (its label is gone first, and the registries are read again before the rest of
+// the delete is done) isn't said to have gone somewhere else, over the message with Undo
+test('0.39.0b10 A function this board takes off itself isn\'t said to be gone while that is at work', async ({ browser }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const now = () => el(page, (b) => ({ cur: b._data.ui.current, page: b._page && b._page.page, said: b._$.toast.hidden ? '' : b._$.toast.textContent }));
+  const was = await now();
+  await el(page, async (b) => { b._acting = (b._acting || 0) + 1; b._data.functions = b._data.functions.filter((x) => x !== b._data.ui.current); await b._fnLeft(); });
+  await page.waitForTimeout(1900);
+  const mid = await now();
+  check('0.39.0b10 this board is in the middle of it: nothing is said, and nothing opened in its place', mid.cur === was.cur && !mid.page && !/any more/.test(mid.said), { was, mid });
+  await el(page, (b) => { b._acting -= 1; });
+  await until(async () => /any more/.test((await now()).said) || null, 6000).catch(() => null);
+  const end = await now();
+  check('0.39.0b10 ... and with nothing of its own at work, it went elsewhere: said, and Home is shown', /^Garage isn't a function any more\.$/.test(end.said) && end.page === 'home', end);
+  done();
+});
+
 test('0.9.2 a board started on another board\'s registries keeps a function made elsewhere since', async ({ browser, fake }) => {
   const { page } = await imported(browser);
   await openFn(page, /garage/i);

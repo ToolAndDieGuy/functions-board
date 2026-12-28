@@ -76,7 +76,7 @@ export const PARTS = {
   undo: {
     owns: ['_histGen', '_undoBusy'],
     offers: ['_history', '_historyAmend', '_historyDrop', '_layoutStep', '_placeUndo', '_redo', '_renderUndo',
-      '_snap', '_undo'],
+      '_snap', '_undo', '_undoing'],
   },
   saved: {
     owns: ['_savePending', '_saveChain', '_saveFails'],
@@ -105,7 +105,7 @@ export const PARTS = {
   functions: {
     owns: ['_watch', '_fnIcon', '_fnColor', '_fnAreas'],
     offers: ['_areasOf', '_captureMatch', '_captured', '_deleteFnDialog', '_deleteGo', '_deleteItemDialog',
-      '_deleteItems', '_endCapture', '_fnGone', '_fnLeft', '_fnModal', '_hideFunction', '_homeOf', '_homeSay', '_isWatched', '_label', '_labelMany',
+      '_deleteItems', '_endCapture', '_fnGone', '_fnLeft', '_fnLeftSoon', '_fnModal', '_hideFunction', '_homeOf', '_homeSay', '_isWatched', '_label', '_labelMany',
       '_movedNote', '_ownFns',
       '_resumeCapture', '_rewatch', '_saveFn', '_takeOff'],
   },
@@ -489,6 +489,7 @@ export const USES = {
     saved: ['_save'],
     tools: ['_addMenu'],
     tune: ['_tuneInHand'],
+    undo: ['_undoing'],
   },
   go: {
     core: ['_closeDrawer', '_closeMenu', '_closeModal', '_open', '_pageOf', '_pageTitle', '_placeNow', '_placeOf',
@@ -788,7 +789,7 @@ export const USES = {
     core: ['_client', '_keep', '_open', '_pageRefresh', '_rec', '_staleCheck', '_toast', '_ws'],
     debug: ['_dbgReload'],
     drawing: ['_render'],
-    functions: ['_fnGone', '_fnLeft'],
+    functions: ['_fnGone', '_fnLeftSoon'],
     layout: ['_place', '_placeSoon'],
     list: ['_fnName', '_renderList'],
     nodered: ['_nrTheirs'],

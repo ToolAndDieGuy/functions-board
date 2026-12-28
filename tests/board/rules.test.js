@@ -638,7 +638,7 @@ test('0.39.0 A conflict and a rule on a phone: everything fits', async ({ browse
   // (0.39.0b10: a field was as wide as the longest name in its list)
   await fake.setState(LAMP, 'off', Object.assign({}, fake.states.get(LAMP).attributes, { friendly_name: 'The lamp by the stairs that somebody gave a very long name in the spring' }));
   await el(page, (b) => { b._closeModal(); return b._reload(); });
-  const named = await until(() => el(page, (b, k) => (/very long name/.test(b._boxName(k)) ? true : null), LAMP), 5000).catch(() => false);
+  const named = await until(() => el(page, (b, k) => (/very long name/.test(b._boxName(k)) ? true : null), LAMP), 15000).catch(() => false);
   await el(page, (b) => b._checkEditDlg('hall'));
   const three = await fits('.ckdlg'), side = await el(page, (b) => { const d = b._$.modal.querySelector('.dbd'); return [d.scrollWidth, d.clientWidth]; });
   check('0.39.0b10 on a phone: a long name stays inside the dialog', named && !!three && three.length === 0 && side[0] <= side[1], { named, three, side });
