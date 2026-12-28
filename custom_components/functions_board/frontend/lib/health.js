@@ -456,6 +456,10 @@ export const lastFailed = (res) => ((res && res.runs) || []).filter((x) => x.kin
 // it, and once that is another it is listed again (a run that failed again, a dashboard that lost one more). Conflicts, templates
 // not true in a while and automations that aren't as usual have words of their own for it, kept in the same place.
 // FOUND[list](x) → [the entity it is of (or a name shaped like one: a dashboard, a blueprint), [what was found], what may change]
+// (0.39.0b9) ... or, where what changes is only how many there are of it, { n }: listed again once it is clearly worse, twice as many
+// and at least WORSE more. Runs skipped, or that came too fast, stayed dismissed however bad they got
+const WORSE = 3;
+const covers = (kept, now) => { const [a, b] = [kept, now].map((s) => /^n(\d+)$/.exec(s)); return b ? !a || +b[1] < 2 * +a[1] || +b[1] < +a[1] + WORSE : kept === now; };
 const named = (kind, s) => kind + '.' + (String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_') || '_').slice(0, 80);
 const FOUND = {
   logicIssues: (x) => [x.id, [x.kind, x.at, x.ent, x.value, x.action, x.tid]],
@@ -466,18 +470,18 @@ const FOUND = {
   blueprints: (b) => [named('blueprint', b.path), ['unused', b.dom, b.path]],
   config: (x) => [x.id, [x.kind], x.ids || ''],
   broken: (p) => [p.by[0], ['broken', p.kind, p.ref], p.by],
-  runs: (x) => [x.id, ['run', x.kind], x.kind === 'error' ? x.at : ''],
+  runs: (x) => [x.id, ['run', x.kind], x.kind === 'error' ? x.at : { n: x.n }],
 };
 export function foundKey(list, x) {
   const [ent, what, may] = FOUND[list](x);
-  return { key: `found:${tplSig(JSON.stringify([list, ...what])).replace(':', '')}|${ent}`, sig: may ? tplSig(JSON.stringify(may)) : '' };
+  return { key: `found:${tplSig(JSON.stringify([list, ...what])).replace(':', '')}|${ent}`, sig: !may ? '' : may.n != null ? 'n' + may.n : tplSig(JSON.stringify(may)) };
 }
 // Those dismissed (aside: { key: { level, sig } }, as the integration keeps them) taken out of every list, and back where they
 // were when they no longer are: done again whenever either changes. foundDismissed(res, list): those taken out of one. (Beside
 // each list, on what holds it: { all, shown, dis }; a list read anew is another array, and starts again.)
 const holder = (res, list) => (list === 'tpl' || list === 'attr' ? [res[list], 'list'] : [res, list]);
 export function setFound(res, aside) {
-  const is = (list, x) => { const { key, sig } = foundKey(list, x), r = (aside || {})[key]; return !!r && r.level === 'meant' && r.sig === sig; };
+  const is = (list, x) => { const { key, sig } = foundKey(list, x), r = (aside || {})[key]; return !!r && r.level === 'meant' && covers(r.sig || '', sig); };
   Object.keys(FOUND).forEach((list) => {
     const [host, at] = holder(res, list);
     if (!host || !Array.isArray(host[at])) return;

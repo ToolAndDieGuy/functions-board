@@ -1,6 +1,6 @@
-import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList, trigFlat } from './constants.js';
+import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, toList, trigFlat } from './constants.js';
 import { PROTO, SEP, STUB, arrowGeo, orderLanes, orthoAll, orthoSides } from './geometry.js';
-import { P, T } from './i18n.js';
+import { T } from './i18n.js';
 
 /* ---------- config analysis: what does an automation/script read, wait on, change, call ---------- */
 // Home Assistant 2026.x purpose-specific triggers (light.turned_on, door.opened, counter.incremented...):
@@ -324,6 +324,8 @@ export function findProblems(items, members, ctx) {
     else if (k.startsWith('automation.') && st.state === 'off' && !ctx.paused) add('warn', 'm_off', k, null);
     else if (st.state === 'unavailable') add('warn', 'e_unavail', k, null);
   }
+  // (0.39.0b9: who names it in one order, whatever order they were read in: a dismissal is kept by it)
+  out.forEach((p) => p.by.sort());
   return [...out.values()].sort((x, y) => (x.sev === y.sev ? 0 : x.sev === 'error' ? -1 : 1));
 }
 

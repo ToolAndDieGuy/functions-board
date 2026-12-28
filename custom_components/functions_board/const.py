@@ -32,7 +32,7 @@ MAX_CHECKS_PER_FN: Final = 50
 MAX_CHECKS_FN_BYTES: Final = 1_000_000
 MAX_CHECKS_BYTES: Final = 10_000_000
 # (0.39.0b9) the most a check, and a layout, may hold of each of its lists: what the page keeps of them when it reads one
-# (CHECK_MAX in lib/sandbox/checks.js, LAYOUT_MAX in lib/tune.js; a static rule holds them equal). More is refused when it is
+# (lib/limits.js; a static rule holds them equal). More is refused when it is
 # written, with the numbers, where it was stored whole and cut short at the next read
 CHECK_PARTS_MAX: Final = {"start": 300, "steps": 100, "answers": 50, "expect": 100, "items": 300}
 LAYOUT_PARTS_MAX: Final = {"pins": 200, "panel.groups": 50, "panel.presets": 30, "dismissed": 500, "tools": 100}

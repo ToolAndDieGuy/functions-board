@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, fmtDiffDur, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)

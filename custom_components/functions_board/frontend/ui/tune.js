@@ -1,4 +1,4 @@
-import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, dtInput, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
 import { tunePartSteps } from './tune/steps.js';
 import { tunePartFn } from './tune/fn.js';
 import { tunePartSetting } from './tune/setting.js';
@@ -611,13 +611,13 @@ export const tunePart = joinPart('tune', {
     // a setting in a sentence: the helper's own value, changed live when let go, said Live with the
     // helper's name; Make it fixed again is in the step's menu
     _tuneSetKnob(t, f, word, o = {}) {
-      const set = f.set, st = this._hass.states[set.eid], a = (st && st.attributes) || {};
+      const set = f.set, a = (this._hass.states[set.eid] || {}).attributes || {};
       // (in a version tab it's shown, not changed: the tab is a version, the helper is today's)
-      const can = t.ro !== 'version' && !!st && !['unavailable', 'unknown'].includes(st.state);
+      const can = t.ro !== 'version' && this._tuneLiveCan(set.eid) === 'yes';
       const dis = can ? '' : ' disabled';
       const data = `data-eid="${esc(set.eid)}" data-k="${esc(t.key)}" data-p="${esc(pathKey(f.path))}"${o.link ? ` data-link="${esc(o.link)}"` : ''}`;
       const ctl = this._tuneLiveCtl(set.eid, word, data, dis);
-      const why = !st ? T('set_missing') : t.ro === 'version' ? '' : !can ? T('set_unavail') : '';
+      const why = t.ro === 'version' ? '' : this._tuneLiveWhy(set.eid);
       return `<span class="tk tset" data-fp="${esc(t.key + '|' + pathKey(f.path))}">${ctl}${tag(T('set_live'), 'blue')}<span class="tctx">${esc(T('set_reads', { name: a.friendly_name || set.eid }))}${why ? ' · ' + why : ''}</span></span>`;
     },
     // a value in the function's Tune: a step's value as its sentence with that one control, any other as a labelled

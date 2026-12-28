@@ -687,7 +687,7 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
   // fixed: it passes again
   await api(page, 'POST', 'config/script/config/close_garage', script0);
   await el(page, (b) => b._configChanged());
-  const ok2 = await until(() => el(page, (b) => (b._model && !(b._model.problems || []).some((p) => /^c_/.test(p.kind)) && b._checkRes.get(b._data.ui.current) && [...b._checkRes.get(b._data.ui.current).res.values()].every((r) => r.ok)) || null), 25000);
+  const ok2 = await until(() => el(page, (b) => (b._model && !(b._model.problems || []).some((p) => /^c_/.test(p.kind)) && b._checkResOf(b._data.ui.current).size && [...b._checkResOf(b._data.ui.current).values()].every((r) => r.ok)) || null), 25000);
   check('0.9.0 put right, it passes again and the problem goes', !!ok2);
   // replay: its own states and steps, played in the sandbox
   await el(page, (b) => b._closeDrawer());

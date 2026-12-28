@@ -12,5 +12,6 @@ tests/.results/
 tests/.results-sequences/
 # what pytest-homeassistant writes as it runs the backend tests (the board copies its files there)
 tests/backend/tests/
+tests/diff/tests/
 tests/judge/tests/
 functions_board.zip

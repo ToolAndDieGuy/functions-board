@@ -147,6 +147,23 @@ test('0.39.0 Rules: came up, didn\'t, can\'t be told and not tried are four diff
   done();
 });
 
+// 0.39.0b9 rules this board couldn't take in whole (made by a later one): what is held to them can't be told, and never passes
+test('0.39.0 Rules made by a later version: a check held to them says it can\'t tell', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, undefined, { one: true });
+  const moved = { id: 'moved', name: 'Someone in the hall', at: T0, items: [EV], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 11000 }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] };
+  await el(page, async (b, [l, c]) => { await fbSeed(b, l, [c]); await fbRules(b, l, [{ k: 'apart', id: 'light.bed_light', is: 'on', other: 'input_boolean.fb_away', otherIs: 'on', secs: 5 }]); return b._runChecks(l, null, true); }, [lid, moved]);
+  const how = () => el(page, (b, l) => { const r = b._checkResOf(l).get('moved'); return r ? { ok: r.ok, unsure: r.unsure || '' } : null; }, lid);
+  const a = await until(how, 8000).catch(() => null);
+  // another board, of a later version, gives the function a kind of rule this one has never heard of
+  fake.checks[lid] = fake.checks[lid].map((c) => (c.id === 'fn-rules' ? Object.assign({}, c, { expect: c.expect.concat([{ k: 'quieter', id: 'light.bed_light', than: 3 }]) }) : c));
+  fake.checkRevs[lid] = (fake.checkRevs[lid] || 0) + 1;
+  await fake.notifyStore({ what: 'checks', label: lid, client: 'later' });
+  // (that answer isn't of these rules, so the board runs it again by itself)
+  const b2 = await until(async () => { const r = await how(); return r && r.unsure ? r : null; }, 10000);
+  check('0.39.0b9 with rules it knows a check passes; with one of a later version among them it is run again, and says it can\'t be told', !!a && a.ok === true && !!b2 && !b2.ok && /newer/i.test(b2.unsure), { a, b2, last: b2 ? null : await how() });
+  done();
+});
+
 // 0.39.0b4 a check that ends while an automation is still running (a second into a three-second delay): how that run ends
 // isn't known, so what is expected of the run can't be told, and what the check does say is said to be of the time before
 test('0.39.0 A check that ends with a run not over: not told what the run comes to, and said beside what it does tell', async ({ browser, fake }) => {

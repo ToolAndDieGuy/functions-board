@@ -12,12 +12,15 @@ says which after a colon (`found:<mark>|<entity>`, 0.39.0b8: any row of Home hea
 - `note`: why, in the person's words, when they gave any;
 - `at`: when.
 
-Any of its entities removed, it goes; one renamed, it follows. It is shared by every board. Kept in
+Any of its entities removed, it goes; one renamed, it follows. What a later version set aside in a way this one doesn't know (a
+kind, a level) is kept as it is and written back, so going back a version and forward again loses nothing (0.39.0b9: 0.39.0b7
+dropped what b8 had dismissed). It is shared by every board. Kept in
 `.storage/functions_board.setaside`. Until 0.38.2 the templates' were in `functions_board.tplwatch`; they are taken over once.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from typing import Any
@@ -48,6 +51,8 @@ KINDS: dict[str, tuple[int, tuple[str, ...]]] = {
 MARKED = ("found",)
 LEVELS = ("week", "month", "meant")
 _KEY = re.compile(rf"^([a-z]+)(:[a-z0-9]{{1,16}})?((?:\|{ENT})+)\Z")
+# ... and of one this version doesn't know: a kind, then what it names
+_LATER = re.compile(r"^[a-z][a-z0-9_:-]{0,60}(?:\|[^|\s]{1,255}){1,12}\Z")
 MAX_ITEMS = 2000
 MAX_NOTE = 200
 SAVE_AFTER = 5.0
@@ -77,6 +82,18 @@ def clean(raw: Any, now: float) -> dict[str, dict[str, Any]]:
     return out
 
 
+def later(raw: Any) -> dict[str, dict[str, Any]]:
+    """What's stored that this version has no word for: of a kind or a level it doesn't know, and of a sound shape and size."""
+    out: dict[str, dict[str, Any]] = {}
+    for key, rec in list(raw.items())[:MAX_ITEMS] if isinstance(raw, dict) else []:
+        if not isinstance(key, str) or not _LATER.match(key) or not isinstance(rec, dict) or not isinstance(rec.get("level"), str):
+            continue
+        p = parts(key)
+        if (p is None or rec["level"] not in KINDS[p[0]][1]) and len(json.dumps(rec, default=str)) <= 2000:
+            out[key] = rec
+    return out
+
+
 class SetAside:
     """The one list of what was set aside across the home."""
 
@@ -85,6 +102,7 @@ class SetAside:
         self.hass = hass
         self.store = Kept(hass, "setaside")
         self.items: dict[str, dict[str, Any]] = {}
+        self.later: dict[str, dict[str, Any]] = {}
         self._unsub: CALLBACK_TYPE | None = None
         self._loaded = False
         self._new = True
@@ -95,7 +113,8 @@ class SetAside:
             return
         raw = await self.store.read()
         self._new = not isinstance(raw, dict)
-        self.items = clean(raw.get("items") if isinstance(raw, dict) else None, time.time())
+        kept = raw.get("items") if isinstance(raw, dict) else None
+        self.items, self.later = clean(kept, time.time()), later(kept)
         self._loaded = True
 
     @callback
@@ -124,7 +143,7 @@ class SetAside:
 
     @callback
     def _save(self) -> None:
-        self.store.save(lambda: {"items": self.items}, SAVE_AFTER)
+        self.store.save(lambda: {"items": {**self.later, **self.items}}, SAVE_AFTER)
 
     @callback
     def _on_registry(self, event: Event) -> None:
@@ -132,21 +151,24 @@ class SetAside:
         if action == "remove":
             self.gone(eid)
         elif action == "update" and old and old != eid:
-            named = [k for k in self.items if old in k.split("|")[1:]]
-            for key in named:
-                rec = self.items.pop(key)
-                head, *ents = key.split("|")
-                self.items["|".join([head, *(eid if e == old else e for e in ents)])] = rec
-            if named:
+            moved = False
+            for held in (self.items, self.later):
+                for key in [k for k in held if old in k.split("|")[1:]]:
+                    rec, moved = held.pop(key), True
+                    head, *ents = key.split("|")
+                    held["|".join([head, *(eid if e == old else e for e in ents)])] = rec
+            if moved:
                 self._save()
 
     @callback
     def gone(self, eid: str | None) -> None:
         """An entity is gone: what was set aside of it goes (another made under its ID later starts fresh)."""
-        named = [k for k in self.items if eid in k.split("|")[1:]]
-        for key in named:
-            del self.items[key]
-        if named:
+        went = False
+        for held in (self.items, self.later):
+            for key in [k for k in held if eid in k.split("|")[1:]]:
+                del held[key]
+                went = True
+        if went:
             self._save()
 
     def of(self, *kinds: str) -> dict[str, dict[str, Any]]:

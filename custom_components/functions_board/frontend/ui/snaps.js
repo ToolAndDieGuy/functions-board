@@ -1,4 +1,4 @@
-import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag, dayText, sameDay, timeText } from '../lib/index.js';
+import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag, dayOf, dayText, sameYear, timeText } from '../lib/index.js';
 
 // nothing, an empty list and an empty map are the same setting; a list in any order is the same list
 const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
@@ -73,11 +73,9 @@ export const snapsPart = {
       this._showPage({ page: 'snapshots', parts: [] });
     },
     // when: today and yesterday in words, otherwise the date (the year only when it isn't this one)
-    _snapWhen(at) {
-      const ms = at * 1000, d = new Date(ms), now = new Date(), time = timeText(ms, { secs: false });
-      if (sameDay(ms, +now)) return T('snap_today', { time });
-      if (sameDay(ms, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).getTime())) return T('snap_yesterday', { time });
-      return `${dayText(ms, { year: d.getFullYear() !== now.getFullYear() })}, ${time}`;
+    _snapWhen(t) {
+      const ms = t * 1000, time = timeText(ms, { secs: false }), day = dayOf(ms);
+      return day === 'today' ? T('snap_today', { time }) : day === 'yesterday' ? T('snap_yesterday', { time }) : `${dayText(ms, { year: !sameYear(ms, Date.now()) })}, ${time}`;
     },
     _snapLabel(s) { return s.reason === 'named' && s.name ? s.name : this._snapWhen(s.at); },
     // what a Before a change snapshot came before, in words (the write gateway's kind: <domain>.<what>)

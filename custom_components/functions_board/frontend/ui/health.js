@@ -275,7 +275,7 @@ export const healthPart = {
       const { key, sig } = foundKey(list, x), name = unhtml(what);
       (this._hh.dis || (this._hh.dis = new Map())).set(key, sig);
       return [was ? btn({ kind: 'text', act: 'hh-undis', icon: 'mdi:eye-outline', text: T('tt_bring_back'), data: { k: key }, label: T('tt_bring_back_a', { name }) })
-        : btn({ kind: 'text', act: 'hh-dis', icon: 'mdi:eye-off-outline', text: T('prob_dismiss'), title: T('hh_dis_t'), data: { k: key }, label: T('prob_dismiss_a', { what: name }) })];
+        : btn({ kind: 'text', act: 'hh-dis', icon: 'mdi:eye-off-outline', text: T('prob_dismiss'), title: /^n\d/.test(sig) ? T('hh_dis_t_worse') : T('hh_dis_t'), data: { k: key }, label: T('prob_dismiss_a', { what: name }) })];
     },
     // ... those dismissed of a section, under a fold at its end. line(x, i, true): the row, with Bring back
     _hhDisFold(...of) {
@@ -290,7 +290,7 @@ export const healthPart = {
         this._asideHeard();
         return true;
       };
-      if (await say(back)) this._toast(back ? T('hh_undis_done') : T('hh_dis_done'), [{ text: T('undo'), fn: () => { this._ha.quiet(say(!back), 'it says so if it can\'t', null); } }]);
+      if (await say(back)) this._toast(back ? T('hh_undis_done') : /^n\d/.test(sig) ? T('hh_dis_done_worse') : T('hh_dis_done'), [{ text: T('undo'), fn: () => { this._ha.quiet(say(!back), 'it says so if it can\'t', null); } }]);
     },
     _hhHead(text, n) { return `${text} <span class="hhn">${n}</span>`; },
     _hhNone(text) { return `<p class="muted hhnone">${text}</p>`; },

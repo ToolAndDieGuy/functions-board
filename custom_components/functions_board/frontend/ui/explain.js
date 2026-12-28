@@ -1,4 +1,4 @@
-import { P, T, TPL_KINDS, btn, dialog, dialogFoot, errText, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps, dateText } from '../lib/index.js';
+import { T, TPL_KINDS, btn, dialog, dialogFoot, errText, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps, dateText } from '../lib/index.js';
 
 // (0.37.0) values to start from for what only a run gives a template, as JSON a person can change
 const VARS_START = {

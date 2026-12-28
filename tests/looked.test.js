@@ -30,3 +30,19 @@ const { check } = require('./lib/check');
   check('0.39.0b8 ... what isn\'t a time stays as it is, and no moment is no words', clockText('input_datetime.wake') === 'input_datetime.wake' && clockText('25:00') === '25:00' && timeText(NaN) === '' && dayText(NaN) === '' && whenText(NaN) === '' && dateText(NaN) === '' && clock('') === '');
   setTimes(null);
 }
+// 0.39.0b9 which day it is, by the calendar of the zone it is written in, wherever the browser is (Astra's review of b8: A21)
+{
+  const L = require('./lib/board-lib'), { setTimes, dayOf, dayKey, sameYear, dayText } = L, was = Date.now;
+  const at = (now, zone, f) => { Date.now = () => Date.parse(now); setTimes({ locale: { language: 'en', time_format: '24', time_zone: 'server' }, config: { time_zone: zone } }); try { return f(); } finally { Date.now = was; setTimes(null); } };
+  const NY = 'America/New_York', day = (iso) => dayOf(Date.parse(iso));
+  // two in the morning of 2 January in London is still the evening before in New York
+  const r = at('2026-01-02T02:00:00Z', NY, () => [day('2026-01-02T01:59:00Z'), day('2026-01-01T04:59:00Z'), day('2026-01-01T05:00:00Z'), day('2025-12-31T23:00:00Z'), day('2025-12-30T23:00:00Z'), sameYear(Date.parse('2026-01-01T04:59:00Z'), Date.now()), dayKey(Date.now())]);
+  check('0.39.0b9 today and yesterday are the zone\'s own, over a New Year', r.join() === 'today,yesterday,today,yesterday,,false,2026-01-01', r);
+  const u = at('2026-01-02T02:00:00Z', 'UTC', () => [day('2026-01-02T01:59:00Z'), day('2026-01-01T04:59:00Z')]);
+  check('0.39.0b9 ... the same moments in another zone are other days', u.join() === 'today,yesterday', u);
+  // the clocks went forward on 8 March 2026 in New York: that day had 23 hours; back on 1 November: 25
+  const spring = at('2026-03-09T04:30:00Z', NY, () => [day('2026-03-08T04:59:00Z'), day('2026-03-08T05:00:00Z'), day('2026-03-09T03:59:00Z'), day('2026-03-09T04:00:00Z')]);
+  const autumn = at('2026-11-02T04:30:00Z', NY, () => [day('2026-11-01T03:59:00Z'), day('2026-11-01T04:00:00Z'), day('2026-11-02T04:00:00Z')]);
+  check('0.39.0b9 ... and a day of 23 or 25 hours is one day', spring.join() === ',yesterday,yesterday,today' && autumn.join() === 'yesterday,today,today', { spring, autumn });
+  check('0.39.0b9 a day of the calendar is written as that day, wherever it is read', dayText(Date.parse('2026-12-26T12:00:00Z'), { tz: 'UTC', weekday: true }) === 'Sat, Dec 26' && dayKey(NaN) === '' && dayOf(NaN) === '');
+}

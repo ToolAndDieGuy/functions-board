@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, dialog, dialogFoot, dialogOpen, errText, esc, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TARGET_KEYS, TEST_WARN, TGT_RE, toList, TPL_RE, whyStopped, XW, NOTIFY_EVENTS, toLoose, uid } from '../lib/index.js';
+import { btn, clock, clockShort, dialog, dialogFoot, dialogOpen, errText, esc, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TEST_WARN, toList, TPL_RE, whyStopped, XW, NOTIFY_EVENTS, toLoose, uid } from '../lib/index.js';
 
 export const toolsPart = {
     /* ======================================================================================================

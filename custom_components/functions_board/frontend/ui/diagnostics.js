@@ -1,4 +1,4 @@
-import { btn, dialogOpen, docUrl, errText, esc, fold, helperFromState, REPO_URL, snapshotYaml, T, VERSION } from '../lib/index.js';
+import { dialogOpen, docUrl, errText, esc, fold, helperFromState, REPO_URL, snapshotYaml, T, VERSION } from '../lib/index.js';
 
 export const diagnosticsPart = {
     /* ======================================================================================================

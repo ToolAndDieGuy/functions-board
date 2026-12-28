@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): the sandbox's tabs: the timeline, the states, Explore, coverage.
-import { attrOnly, attrsText, btn, condText, errText, esc, fmtDur, fmtDurLong, P, runCheck, Sandbox, sbxCoverage, sbxDoStep, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
+import { attrOnly, attrsText, btn, condText, esc, fmtDur, fmtDurLong, P, runCheck, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
 
 export const sandboxPartPanes = {
     // (0.39.0b3) attributes of an entity as Home Assistant words them ("Fan mode → On"), and a recorded change in words after

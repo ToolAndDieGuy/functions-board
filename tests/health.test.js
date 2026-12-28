@@ -284,6 +284,11 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('0.39.0b8 a row dismissed leaves its list and its count, and brought back it is where it was: in every list', !bad.length, bad);
   const again = (l, change) => { const r = res(), a = word(l, of(r, l)[0]); change(of(r, l)[0]); setFound(r, a); return foundDismissed(r, l).length === 0; };
   check('0.39.0b8 ... and is listed again once it is another thing: a later run that failed, one more entity gone, an edited template', again('runs', (x) => { x.at = '2026-01-02T00:00:00Z'; }) && again('gone', (x) => { x.gone.push('light.c'); }) && again('tpl', (x) => { x.template = '{{ 2 }}'; }));
+  // (0.39.0b9) skipped runs, or too many at once: how many isn't another thing, until it is clearly worse
+  const more = (n0, n1) => { const at = (n) => { const r = res(); r.runs[1].kind = 'skipped'; r.runs[1].n = n; return r; }, r = at(n1); setFound(r, word('runs', at(n0).runs[1])); return foundDismissed(r, 'runs').length === 0; };
+  check('0.39.0b9 runs skipped and dismissed: listed again at twice as many and three more, not before, and not when there are fewer', !more(1, 3) && more(1, 4) && !more(2, 4) && more(2, 5) && !more(4, 7) && more(4, 8) && !more(4, 1), [more(1, 3), more(1, 4), more(2, 4), more(2, 5), more(4, 7), more(4, 8)]);
+  const old = res(); setFound(old, { [foundKey('runs', old.runs[1]).key]: { level: 'meant', sig: '' } });
+  check('0.39.0b9 ... one dismissed before it was said of how many stays dismissed', foundDismissed(old, 'runs').length === 1);
   const r1 = res(); setFound(r1, word('attr', r1.attr.list[0])); r1.attr = res().attr; setFound(r1, {});
   const r2 = res(); setFound(r2, word('runs', r2.runs[0])); r2.runs = [res().runs[1]]; setFound(r2, {});
   check('0.39.0b8 ... a list read anew starts again: nothing of the one before is in it', r1.attr.list.length === 1 && foundDismissed(r1, 'attr').length === 0 && r2.runs.length === 1 && r2.runs[0].kind === 'skipped', [r1.attr, r2.runs]);

@@ -3,17 +3,24 @@ import { btn, canon, errText, esc, helpBtn, P, pathKey, section, dtInput, dtValu
 
 export const tunePartSetting = {
     // ---- settings (0.32.0)
+    // (0.39.0b9) can a helper's value be changed now: the one answer, for the control, what is said beside it and what is above it, in
+    // Edit and on the Map. → 'yes' | 'gone' | 'away' (it has no value now) | 'other' (a kind no control here changes)
+    _tuneLiveCan(eid) {
+      const st = this._hass.states[eid];
+      return !/^(input_number|input_datetime)\./.test(eid) ? 'other' : !st ? 'gone' : ['unavailable', 'unknown'].includes(st.state) ? 'away' : 'yes';
+    },
+    _tuneLiveWhy(eid) { const can = this._tuneLiveCan(eid); return can === 'gone' ? T('set_missing') : can === 'away' ? T('set_unavail') : ''; },
     // a setting: the helper's value, changed live when let go, said Live; Make it fixed again beside it
     _tuneSetField(t, f, ctx, name, link) {
-      const set = f.set, st = this._hass.states[set.eid], a = (st && st.attributes) || {}, word = esc(name);
+      const set = f.set, a = (this._hass.states[set.eid] || {}).attributes || {}, word = esc(name);
       // (in a version tab it's shown, not changed: the tab is a version, the helper is today's)
-      const can = t.ro !== 'version' && !!st && !['unavailable', 'unknown'].includes(st.state);
+      const can = t.ro !== 'version' && this._tuneLiveCan(set.eid) === 'yes';
       const fp = `data-fp="${esc(t.key + '|' + pathKey(f.path))}"`, dis = can ? '' : ' disabled';
       const hname = (a.friendly_name || set.eid);
       const data = `data-eid="${esc(set.eid)}" data-k="${esc(t.key)}" data-p="${esc(pathKey(f.path))}"${link ? ` data-link="${esc(link)}"` : ''}`;
       const ctl = this._tuneLiveCtl(set.eid, word, data, dis);
       const sub = `${ctx ? esc(ctx) + ' · ' : ''}${esc(T('set_reads', { name: hname }))}`;
-      const why = !st ? T('set_missing') : t.ro === 'version' ? '' : !can ? T('set_unavail') : '';
+      const why = t.ro === 'version' ? '' : this._tuneLiveWhy(set.eid);
       const unset = t.ro ? '' : btn({ kind: 'text', act: 'tune-unset', data: { k: t.key, p: pathKey(f.path), link }, text: T('set_unset'), title: T('set_unset_t') });
       return `<div class="tfld tset" ${fp}><span class="tfl"><span class="fbl">${word} ${tag(T('set_live'), 'blue')}</span><span class="tctx">${sub}</span>${why ? `<span class="tctx">${why}</span>` : ''}</span>`
         + `<span class="tctlw"><span class="fbfld tlivew">${ctl}</span></span><span class="tsetacts">${unset}</span></div>`;

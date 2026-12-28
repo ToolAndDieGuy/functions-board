@@ -21,18 +21,22 @@ export const rulesPart = {
       return this._fnRules(label).concat(this._checkRules(label)).filter((x) => { const k = canon(x); if (!x || seen.has(k)) return false; seen.add(k); return true; });
     },
     // the function's own rules, kept with its checks as one record (lib/sandbox/rules.js)
+    _fnRulesRow(label) { return this._checksAll(label).find((c) => c.id === FN_RULES_ID) || null; },
     _fnRules(label) {
-      const r = this._checksAll(label).find((c) => c.id === FN_RULES_ID);
+      const r = this._fnRulesRow(label);
       return r && Array.isArray(r.expect) ? r.expect.map(cleanRule).filter(Boolean) : [];
     },
+    // (0.39.0b9) what of them this board couldn't take in (more than it keeps, or made by a later one): as a check's own `cut`, so
+    // whatever is held to them can't be told. They were left out without a word, and what they forbid was said to hold
+    _fnRulesCut(label) { const r = this._fnRulesRow(label); return ((r && r.cut) || []).map((k) => (k === 'unknown' ? k : 'rules')); },
     _fnRulesDraft(label) { return fnRulesRecord(JSON.parse(JSON.stringify(this._fnRules(label)))); },
     // the rules its saved checks hold themselves
     _checkRules(label) { return this._checksOf(label).flatMap((c) => c.expect.filter(isRule)).map(cleanRule).filter(Boolean); },
     // a check as it is run: held to the function's rules as well as its own (how many times something happens is said of one
     // scenario, so that kind is never the function's to add)
     _checkHeld(label, c) {
-      const have = new Set(c.expect.map((x) => canon(x))), more = this._fnRules(label).filter((x) => x.k !== 'times' && !have.has(canon(x)));
-      return more.length ? Object.assign({}, c, { expect: c.expect.concat(more) }) : c;
+      const have = new Set(c.expect.map((x) => canon(x))), more = this._fnRules(label).filter((x) => x.k !== 'times' && !have.has(canon(x))), lost = this._fnRulesCut(label);
+      return more.length || lost.length ? Object.assign({}, c, { expect: c.expect.concat(more) }, lost.length ? { cut: [...new Set((c.cut || []).concat(lost))] } : {}) : c;
     },
     // the rule, said. Each entity by its name, its id a tooltip away
     // (0.39.0b3) what a rule or an expectation names: an entity, or one attribute of it ("Zone fan mode"), and a state of it

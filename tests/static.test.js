@@ -1030,3 +1030,42 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const off = files.filter((f) => { const b = list.find((x) => x.file === f); return !b || b.text !== fs.readFileSync(path.join(dir, f), 'utf8'); });
   check('the Blueprints page has every blueprint file as it is (run scripts/gen_blueprints.py after changing one)', files.length >= 5 && list.length === files.length && off.length === 0, { off, files: files.length, list: list.length });
 }
+
+// ---- 0.39.0b9: what ended five causes of wrong answers, kept so (docs/dev/structure.md)
+{
+  // a name two library modules export is one that lib/index.js passes on from neither, without a word
+  const idx = readFront('lib/index.js'), by = new Map();
+  [...idx.matchAll(/^export \* from '\.\/([^']+)';/gm)].map((m) => m[1]).forEach((rel) => {
+    const text = readFront('lib/' + rel), names = [...text.matchAll(/^export (?:async )?(?:function\*?|class|const|let|var) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1])
+      .concat([...text.matchAll(/^export (?:const|let) \{([^}]*)\}/gm)].flatMap((m) => m[1].split(',').map((x) => x.split(':').pop().trim())), [...text.matchAll(/^export \{([^}]*)\}/gm)].flatMap((m) => m[1].split(',').map((x) => x.split(' as ').pop().trim())));
+    names.filter(Boolean).forEach((n) => by.set(n, (by.get(n) || new Set()).add(rel)));
+  });
+  const twice = [...by].filter(([, l]) => l.size > 1).map(([n, l]) => `${n}: ${[...l].join(', ')}`);
+  check('0.39.0b9 a name lib/index.js passes on is exported by one module (by two, it is passed on from neither)', by.size > 500 && twice.length === 0, { n: by.size, twice });
+
+  // the limits: one set of numbers, in the page and in the integration
+  const CP = path.join(ROOT, 'custom_components', 'functions_board'), py = (f) => fs.readFileSync(path.join(CP, f), 'utf8'), num = (t) => JSON.parse(t.replace(/(\w)_(?=\d)/g, '$1'));
+  const ofPy = (name) => num((py('const.py').match(new RegExp(`^${name}: Final = (\\{.*\\}|[\\d_]+)`, 'm')) || [])[1] || 'null');
+  const lim = readFront('lib/limits.js'), ofJs = (name) => new Function('return ' + ((lim.match(new RegExp(`^export const ${name} = (\\{.*\\});`, 'm')) || [])[1] || 'null'))();
+  const L = { js: [ofJs('CHECK_MAX'), ofJs('LAYOUT_MAX')], py: [ofPy('CHECK_PARTS_MAX'), ofPy('LAYOUT_PARTS_MAX')] };
+  check('0.39.0b9 how much a check and a layout may hold is the same in the page (lib/limits.js) and in the integration (const.py)', !!L.js[0] && !!L.js[1] && JSON.stringify(L.js) === JSON.stringify(L.py), L);
+
+  // the board's own data (its functions, their layouts, saved checks and rules): one door on each side
+  const oldSends = mainFiles.filter((f) => /functions_board\/(?:set_checks|set_layout|set_functions)\b/.test(f.text)).map((f) => f.rel);
+  const doors = mainFiles.filter((f) => /type: 'functions_board\/change'/.test(f.text)).map((f) => f.rel);
+  const setsHere = mainFiles.filter((f) => f.rel !== 'lib/boardsync.js' && /(?:_data|\bd)\.checks(?:\[[^\]]+\])?\s*=(?!=)|delete (?:this\.)?_?d(?:ata)?\.checks/.test(f.text)).map((f) => f.rel);
+  check('0.39.0b9 in the page only lib/boardsync.js asks for a change of the board\'s own data, and only it touches the saved checks held', oldSends.length === 0 && doors.join() === 'lib/boardsync.js' && setsHere.length === 0, { oldSends, doors, setsHere });
+  const pys = fs.readdirSync(CP).filter((f) => f.endsWith('.py')), writes = /\bboard\.data\s*=(?!=)|\bchecks\.by_label(?:\[[^\]]+\])?\s*=(?!=)|\.data\["(?:functions|layouts)"\](?:\[[^\]]+\])?\s*=(?!=)/;
+  const pyDoors = pys.filter((f) => writes.test(py(f)));
+  check('0.39.0b9 ... and in the integration only boarddata.py makes one (it is read, once, as it starts: __init__.py)', pyDoors.sort().join() === '__init__.py,boarddata.py', pyDoors);
+
+  // the time an answer is given as is when it was read, never when it was drawn
+  const DRAWS = /^ {4}(?:async )?(_\w*(?:Draw|Html|Sec|Pane)|_render\w*)\([^)]*\) \{([\s\S]*?)^ {4}\},?$/gm;
+  const stamped = boardFiles.flatMap((f) => [...f.text.matchAll(DRAWS)].filter((m) => /\bat: Date\.now\(\)|\.(?:at|read|when) = Date\.now\(\)/.test(m[2])).map((m) => `${f.rel}: ${m[1]}`));
+  const nDraws = boardFiles.reduce((n, f) => n + [...f.text.matchAll(DRAWS)].length, 0);
+  check('0.39.0b9 nothing that draws stamps a time: how old an answer is comes from when it was read', nDraws > 100 && stamped.length === 0, { nDraws, stamped });
+
+  // which day it is: lib/times.js (the sandbox has its home's own clock: lib/sandbox/values.js)
+  const days = mainFiles.filter((f) => !['lib/times.js', 'lib/sandbox/values.js'].includes(f.rel) && /\.get(?:Date|Day|Month|FullYear|Hours)\(\)|toLocale(?:Date|Time)String\(/.test(f.text)).map((f) => f.rel);
+  check('0.39.0b9 what day it is, today and yesterday are worked out in lib/times.js alone, in the zone they are written in', days.length === 0, days);
+}

@@ -3,7 +3,7 @@
 // own record in tests/compare.test.js, and on its core in tests/judge.)
 const { test } = require('./fixtures');
 const { fbq, until, suite, openFn } = require('./helpers');
-const { imported, el, addPiece, seen } = require('./common');
+const { imported, el, addPiece } = require('./common');
 const { check, done } = suite('board-compare');
 const K = 'automation.fb_dawn', LIGHT = 'light.bed_light', AWAY = 'input_boolean.fb_away', T0 = Date.parse('2026-01-12T09:50:00Z');
 const cfg = (at, more = {}) => ({ alias: 'Dawn light', description: '', mode: 'single', triggers: [{ trigger: 'time', at }], conditions: [{ condition: 'state', entity_id: AWAY, state: 'off' }], actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT } }], ...more });

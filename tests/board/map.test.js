@@ -160,10 +160,37 @@ test('0.39.0 Map: a setting several functions go by is a node of its own, and it
   await el(page, (b) => b._undo());
   check('0.39.0 ... and Undo puts it back', await until(() => el(page, (b, e) => (b._hass.states[e].state === '21' || b._hass.states[e].state === '21.0' ? true : null), COMFORT), 5000).catch(() => false));
 
+  // (0.39.0b9) its helper without a value, then back: title, words and control are one answer (Astra's review of b8: A20)
+  const AT = 'input_datetime.fb_wake';
+  const liveNow = () => el(page, (b) => { const s = b._$.drawer.querySelector('.fmside [data-key="live"]'); return s ? { text: s.textContent.replace(/\s+/g, ' ').trim(), inputs: s.querySelectorAll('input, select').length } : null; });
+  for (const gone of ['unavailable', 'unknown']) {
+    await fake.setState(COMFORT, gone, { friendly_name: 'Comfort temperature', min: 5, max: 30, step: 0.5 });
+    const cant = await until(async () => { const v = await liveNow(); return v && !v.inputs ? v : null; }, 5000).catch(liveNow);
+    check(`0.39.0b9 its helper ${gone}: it doesn't say "change it here", and there is no control`, !!cant && cant.inputs === 0 && /^Comfort temperature ?3 functions read it\. It is (unavailable|unknown) right now, so it can.t be changed\.$/.test(cant.text), cant);
+  }
+  await fake.setState(COMFORT, '20', { friendly_name: 'Comfort temperature', min: 5, max: 30, step: 0.5, unit_of_measurement: '°C', editable: true });
+  const again = await until(async () => { const v = await liveNow(); return v && v.inputs ? v : null; }, 5000).catch(liveNow);
+  check('0.39.0b9 ... and back again, both are there', !!again && again.inputs === 1 && /^Change Comfort temperature here/.test(again.text), again);
   await el(page, (b, e) => b._fmPick('ent', e), MODE);
   const other = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.fmside [data-key="live"]'); return s && /House mode/.test(s.textContent) ? { text: s.textContent.replace(/\s+/g, ' ').trim(), inputs: s.querySelectorAll('input, select').length } : null; }), 5000).catch(() => null);
   check('0.39.0 a shared setting that isn\'t a number or a time says what it is and where it is changed, with no control', !!other && /^House mode ?It is Home now, and 2 functions read it\. It is changed in Home Assistant/.test(other.text) && other.inputs === 0, other);
   await el(page, (b, e) => b._fmPick('ent', e), AWAY);
   check('0.39.0 something an automation sets is no setting: nothing to change there', await el(page, (b) => !b._$.drawer.querySelector('.fmside [data-key="live"]') && !!b._$.drawer.querySelector('.fmside [data-key="felt"]')));
+  done();
+});
+
+// 0.39.0b9 what couldn't be read is said over the list too, which on a phone is all there is to see
+test('0.39.0 Map: what couldn\'t be read is said in the list, and nothing found is only of the rest', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  fake.faults = [{ on: (k, m) => k === 'ws' && m.type === 'functions_board/sources', how: 'refuse', code: 'unknown_error', message: 'Busy' }];
+  page.allowFail = [/functions_board\/sources/];
+  await page.setViewportSize({ width: 412, height: 880 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._showPage({ page: 'map', parts: [] }); });
+  const got = await until(() => el(page, (b) => { const w = b._$.drawer.querySelector('.fmside > .hhbad'); return w ? { says: w.textContent, h: w.offsetHeight, top: w.getBoundingClientRect().top } : null; }), 15000).catch(() => null);
+  check('0.39.0b9 the list says what couldn\'t be read, in sight', !!got && /Not everything could be read/.test(got.says) && got.h > 0 && got.top < 880, got);
+  const none = await el(page, (b) => { b._fm.m = Object.assign({}, b._fm.m, { links: [], settings: [] }); b._fmDraw(); return (b._$.drawer.querySelector('.fmside [data-key="links"] .muted') || { textContent: '' }).textContent; });
+  check('0.39.0b9 ... and with no connection found, that is only of what could be read', /Nothing found in what could be read/.test(none), none);
   done();
 });

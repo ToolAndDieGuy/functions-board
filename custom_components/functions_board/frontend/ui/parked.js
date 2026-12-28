@@ -1,4 +1,4 @@
-import { P, T, ago, btn, dialog, dialogFoot, esc, parkedFlag, row, section } from '../lib/index.js';
+import { T, ago, btn, dialog, dialogFoot, esc, parkedFlag, row, section } from '../lib/index.js';
 
 export const parkedPart = {
     /* ======================================================================================================

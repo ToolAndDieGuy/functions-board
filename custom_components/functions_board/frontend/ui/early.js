@@ -1,4 +1,4 @@
-import { activityBars, activityCounted, activityOf, activityTrend, analyze, btn, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, stopAt, stopCond, T, dateText, dayText } from '../lib/index.js';
+import { activityBars, activityCounted, activityOf, activityTrend, analyze, btn, earlyDead, earlyIn, earlyKey, earlyMeant, sharedCauses, errText, esc, fmtDiffDur, fold, P, QUIET_DAYS, row, seg, slowRun, stopAt, stopCond, T, dateText, dayKey, dayText } from '../lib/index.js';
 
 const KEEP_MS = 600000;
 
@@ -84,10 +84,9 @@ export const earlyPart = {
       const days = Math.round((Date.now() - t) / 864e5);
       return days < 2 ? esc(dateText(t)) : esc(T('early_day_ago', { day: dayText(t), ago: P('early_days', days) }));
     },
-    // a day of the home's ("2026-12-26") as a date, or "today"
+    // a day of the home's own calendar ("2026-12-26", as the integration counts them) as a date, or "today" while it is that there
     _earlyDay(day) {
-      const d = new Date(day + 'T12:00:00'), now = new Date(), same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-      return same(d, now) ? T('early_today') : esc(d.toLocaleDateString(this._hass.language || undefined, { weekday: 'long', month: 'short', day: 'numeric' }));
+      return day === dayKey(Date.now(), { tz: this._hass.config && this._hass.config.time_zone }) ? T('early_today') : esc(dayText(Date.parse(day + 'T12:00:00Z'), { tz: 'UTC', weekday: true }));
     },
     _earlyFor(ms) { const h = Math.round(ms / 36e5); return h >= 48 ? P('early_days', Math.round(h / 24)) : fmtDiffDur(ms >= 36e5 ? Math.round(ms / 6e4) * 60 : Math.max(1, Math.round(ms / 1000))); },
     _earlyText(x) {

@@ -37,7 +37,26 @@ export function dayText(ms, o = {}) {
   if (isNaN(d)) return '';
   return plain(fmt(Object.assign({ month: 'short', day: 'numeric', timeZone: zoneOf(o) }, o.weekday ? { weekday: 'short' } : {}, o.year ? { year: 'numeric' } : {})).format(d));
 }
-export const sameDay = (a, b, o) => dayText(a, Object.assign({}, o, { year: true })) === dayText(b, Object.assign({}, o, { year: true }));
+// ---- which day it is (0.39.0b9): the calendar's, in the zone the moment is written in, and here alone. Two places asked the browser,
+// so a home seen from another zone read "today" beside yesterday's date
+const KEYS = new Map();
+export function dayKey(ms, o = {}) {
+  const z = zoneOf(o);
+  if (!KEYS.has(z)) {
+    const f = { year: 'numeric', month: '2-digit', day: '2-digit' };
+    let k;
+    try { k = new Intl.DateTimeFormat('en-CA', Object.assign({ timeZone: z }, f)); } catch (e) { k = new Intl.DateTimeFormat('en-CA', f); }
+    KEYS.set(z, k);
+  }
+  return isNaN(new Date(ms)) ? '' : KEYS.get(z).format(new Date(ms));
+}
+export const sameDay = (a, b, o) => dayKey(a, o) === dayKey(b, o);
+export const sameYear = (a, b, o) => dayKey(a, o).slice(0, 4) === dayKey(b, o).slice(0, 4);
+// against now: 'today' | 'yesterday' | ''. (The day before in the calendar, not 24 hours ago: a day the clocks change on has 23 or 25)
+export function dayOf(ms, o) {
+  const now = dayKey(Date.now(), o), k = dayKey(ms, o);
+  return k === now ? 'today' : k && k === new Date(Date.parse(now + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) ? 'yesterday' : '';
+}
 // a moment: its time, with its day unless that is today
 export function whenText(ms, o = {}) {
   const t = timeText(ms, o);

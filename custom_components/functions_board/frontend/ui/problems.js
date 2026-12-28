@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrOnly, attrStr, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, EXACT_RE, expEnts, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, seekLanes, shorten, splitDismissed, T, TGT_RE, uid, unhtml, CHECK_WAIT_MAX, typedNumber, attrOnly, attrStr, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -232,7 +232,7 @@ export const problemsPart = {
     // what a function's saved checks are run with: its rules, the automations and scripts in it, and the configs (0.39.0b9). What came
     // of a run is of the checks and this, wherever it is kept (here, in Compare, a version's dialog, Try variations, Explore):
     // with any of it another now it is no answer
-    _checkWith(label) { return canon([this._fnRules(label), this._ents.filter((e) => (e.labels || []).includes(label) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id).sort(), this._cfgGen || 0]); },
+    _checkWith(label) { return canon([this._fnRules(label), this._fnRulesCut(label), this._ents.filter((e) => (e.labels || []).includes(label) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id).sort(), this._cfgGen || 0]); },
     _checksMark(label) { return canon(this._checksOf(label)) + this._checkWith(label); },
     // how each of a function's checks stands (check id → result), those that have an answer for how things are now: what came of it
     // here; else what another board (or this one, before) found on just that, as the integration keeps it (kept: how it came out

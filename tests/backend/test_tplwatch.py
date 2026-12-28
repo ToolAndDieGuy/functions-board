@@ -11,6 +11,7 @@ import time
 
 from datetime import timedelta
 import json
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
@@ -311,6 +312,35 @@ async def test_what_is_meant_follows_every_entity_it_names(hass: HomeAssistant) 
     reg.async_remove("binary_sensor.door_open")
     await hass.async_block_till_done()
     assert a.items == {}
+
+
+async def test_what_a_later_version_set_aside_is_kept(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """0.39.0b9: going back a version and forward again loses nothing. A kind, a level or a shape this version doesn't know is written
+    back as it was, follows its entity, and is never answered as one of its own."""
+    from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE  # noqa: PLC0415
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    from custom_components.functions_board.setaside import SetAside, later  # noqa: PLC0415
+
+    new = {"nextkind:m1|automation.when_hot": {"level": "meant", "sig": "s", "at": 5.0, "more": {"a": [1]}}, "quiet|automation.on_the_door": {"level": "season", "at": 5.0}}
+    hass_storage["functions_board.setaside"] = {"version": 1, "minor_version": 1, "key": "functions_board.setaside", "data": {"items": {**new, "found:abc|automation.when_hot": {"level": "meant", "sig": "x", "at": 5.0}, "not a key": {"level": "meant"}, "x|" + "y" * 300: {"level": "meant"}}}}
+    await _home(hass)
+    a = _aside(hass)
+    assert list(a.items) == ["found:abc|automation.when_hot"] and a.later == new and set(a.answer()["items"]) == {"found:abc|automation.when_hot"}
+    # something else is set aside, and an entity it names is renamed: both are still there, as they were
+    assert a.put("quiet|automation.when_hot", "meant") is None
+    er.async_get(hass).async_update_entity("automation.when_hot", new_entity_id="automation.too_hot")
+    await hass.async_block_till_done()
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    kept = hass_storage["functions_board.setaside"]["data"]["items"]
+    assert kept["nextkind:m1|automation.too_hot"] == new["nextkind:m1|automation.when_hot"] and kept["quiet|automation.on_the_door"] == new["quiet|automation.on_the_door"] and len(kept) == 4
+    # its entity gone, it goes with it, as everything here does
+    er.async_get(hass).async_remove("automation.too_hot")
+    await hass.async_block_till_done()
+    assert list(a.later) == ["quiet|automation.on_the_door"] and a.items == {}
+    again = SetAside(hass)
+    assert later({"x|a.b": {"level": 3}, "big|a.b": {"level": "meant", "note": "n" * 3000}}) == {} and again.later == {}
 
 
 async def test_nothing_is_let_go_while_home_assistant_is_starting(hass: HomeAssistant) -> None:

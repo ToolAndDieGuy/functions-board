@@ -271,7 +271,7 @@ export const comparePart = {
       c.n = 1;
       const rules = this._rulesOf(c.label).filter((x) => x.k !== 'times');
       const tz = this._hass.config && this._hass.config.time_zone, now = Date.now(), about = [...new Set(rules.flatMap(ruleEnts))];
-      const one = { id: 'history', name: '', at: now, start: {}, items: [], steps: [], answers: [], expect: rules };
+      const lost = this._fnRulesCut(c.label), one = Object.assign({ id: 'history', name: '', at: now, start: {}, items: [], steps: [], answers: [], expect: rules }, lost.length ? { cut: lost } : {});
       const run = await this._checksWith(c.label, [one], null, edit(items0)), items = run.items[0], ed = edit(items), o = await run.of(items);
       const from = cmpStart(now, c.days, this._tuneChangeRows(new Set()).times, tz), more = new Set(about);
       let H, hist, h, r;

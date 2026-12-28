@@ -1,4 +1,4 @@
-import { arrowGeo, arrowLook, backMarks, btn, countMark, cssColor, DEFS, esc, feltBy, focusSet, functionMap, helpBtn, keyLine, layered, HUB, mapArrows, mapEnts, mapHubbed, mapNear, markersOf, orthoSides, P, page, portMarks, PROTO, routeApply, routePack, routeRun, row, section, seg, shapeCurved, shapeRoutes, sides, splitDots, T } from '../lib/index.js';
+import { arrowGeo, arrowLook, backMarks, btn, countMark, cssColor, DEFS, esc, feltBy, focusSet, functionMap, helpBtn, keyLine, layered, looked, HUB, mapArrows, mapEnts, mapHubbed, mapNear, markersOf, orthoSides, P, page, portMarks, PROTO, routeApply, routePack, routeRun, row, section, seg, shapeCurved, shapeRoutes, sides, splitDots, T } from '../lib/index.js';
 
 const W = 184, H = 58, PAD = 24, BIG = 12, FIT_MIN = 0.5, HW = 150, HH = 40, BAR = 52;
 const sizeOf = (k) => (k.startsWith(HUB) ? { w: HW, h: HH } : { w: W, h: H });
@@ -91,7 +91,7 @@ export const mapPart = {
         const pic = this._fmPicture(f);
         // (nothing joins any two functions: a sentence saying so, on a page like any other)
         full = pic.includes('class="fmscroll');
-        body = `${f.missed ? `<p class="hhbad" role="status">${esc(T('fm_missed', { what: f.missed }))}</p>` : ''}<div class="fmpic" data-key="pic">${pic}</div>`;
+        body = `${this._fmMissed(f)}<div class="fmpic" data-key="pic">${pic}</div>`;
       }
       this._put(this._$.page, page({ cls: 'fmap' + (full ? ' fmfull' : ''), body }));
       this._fmDrawer(f);
@@ -152,7 +152,7 @@ export const mapPart = {
     },
     _fmPicture(f) {
       const m = f.m, lone = this._fmLone(m), every = m.nodes.map((n) => n.label).filter((k) => !lone.includes(k));
-      if (!every.length) return `<p class="muted fmnone">${T('fm_none')}</p>`;
+      if (!every.length) return `<p class="muted fmnone">${this._fmNone(f, T('fm_none'))}</p>`;
       // (0.39.0) a big home: one function picked is shown with only what it touches (the whole is a button away): a dozen
       // boxes can be read, fifty lines between twenty can't
       const big = every.length > BIG, one = f.sel && f.sel.kind === 'fn' && every.includes(f.sel.id) ? f.sel.id : null, near = !!one && (f.near == null ? big : f.near);
@@ -224,29 +224,32 @@ export const mapPart = {
     _fmLive(m, ent) {
       const s = (m.settings || []).find((x) => x.ent === ent), st = this._hass.states[ent];
       if (!s || !st) return '';
-      const can = !['unavailable', 'unknown'].includes(st.state), live = /^(input_number|input_datetime)\./.test(ent);
-      // (0.39.0b8) "Change X here" only over a control that does
-      const name = esc(this._boxName(ent));
-      if (!live) return section({ key: 'live', title: name, body: `<p>${T('fm_live_other', { state: esc(this._stLow(ent, st.state)), n: s.read.length })}</p>` });
-      const body = `<p class="muted">${T('fm_live_lead', { n: s.read.length })}</p>` + (can ? `<span class="fbfld tlivew fmlive">${this._tuneLiveCtl(ent, name, `data-eid="${esc(ent)}"`)}</span>` : `<p class="muted">${T('set_unavail')}</p>`);
-      return section({ key: 'live', title: T('fm_h_live', { name }), body });
+      // (0.39.0b8) "Change X here" only over a control that does; (0.39.0b9) and only while it can: title, text and control are one answer
+      const name = esc(this._boxName(ent)), can = this._tuneLiveCan(ent), state = esc(this._stLow(ent, st.state)), n = s.read.length;
+      if (can !== 'yes') return section({ key: 'live', title: name, body: `<p>${can === 'other' ? T('fm_live_other', { state, n }) : T('fm_live_cant', { state, n })}</p>` });
+      return section({ key: 'live', title: T('fm_h_live', { name }), body: `<p class="muted">${T('fm_live_lead', { n })}</p><span class="fbfld tlivew fmlive">${this._tuneLiveCtl(ent, name, `data-eid="${esc(ent)}"`)}</span>` });
     },
-    _fmSide(f) {
+    // what is missing of it, said over whatever the drawer lists: on a phone it is all there is to see (0.39.0b9: it was over the picture
+    // alone). And none found is then none of what could be read
+    _fmMissed(f) { return f.missed ? `<p class="hhbad" role="status">${esc(T('fm_missed', { what: f.missed }))}</p>` : ''; },
+    _fmNone(f, text) { return looked({ of: 1, failed: !!f.missed }) === 'cant' ? T('hh_none_read') : text; },
+    _fmSide(f) { return this._fmMissed(f) + this._fmSideOf(f); },
+    _fmSideOf(f) {
       const m = f.m, s = f.sel, back = btn({ kind: 'text', act: 'fm-all', icon: 'mdi:arrow-left', text: T('fm_all') });
       if (s && s.kind === 'link') { const l = m.links.find((x) => x.id === s.id); if (l) return back + section({ key: 'link', title: esc(this._fmLinkName(l)), body: `<p class="muted">${l.starts ? T('fm_link_starts', { a: esc(this._fnName(l.from)), b: esc(this._fnName(l.to)) }) : T('fm_link_asks', { a: esc(this._fnName(l.from)), b: esc(this._fnName(l.to)) })}</p>${this._fmLink(l, true)}` }); }
       if (s && s.kind === 'fn') {
-        const out = m.links.filter((l) => l.from === s.id), into = m.links.filter((l) => l.to === s.id), nm = esc(this._fnName(s.id)), part = (key, title, ls, none) => section({ key, title, body: ls.length ? ls.map((l) => this._fmLink(l)).join('') : `<p class="muted">${none}</p>` });
+        const out = m.links.filter((l) => l.from === s.id), into = m.links.filter((l) => l.to === s.id), nm = esc(this._fnName(s.id)), part = (key, title, ls, none) => section({ key, title, body: ls.length ? ls.map((l) => this._fmLink(l)).join('') : `<p class="muted">${this._fmNone(f, none)}</p>` });
         // (its name is the drawer's title)
         return `<div class="fmhead">${back}${btn({ act: 'fm-into', icon: 'mdi:sitemap-outline', text: T('fm_into'), data: { id: s.id }, label: T('fm_into_a', { name: this._fnName(s.id) }) })}</div>` + part('into', T('fm_h_into'), into, T('fm_into_none')) + part('out', T('fm_h_out'), out, T('fm_out_none'));
       }
       if (s && s.kind === 'ent') {
         const felt = feltBy(s.id, f.o), nm = esc(this._boxName(s.id)), way = (x) => x.path.slice(1).map((k) => esc(this._boxName(k))).join(' → '), HOW = { starts: T('fm_d_starts'), asks: T('fm_d_asks'), sets: T('fm_d_sets') };
-        return back + this._fmLive(m, s.id) + section({ key: 'felt', title: T('fm_h_felt', { name: nm }), body: felt.all.length ? felt.all.map((x) => row({ key: 'ft-' + x.label, act: 'fm-fn', data: { id: x.label }, title: esc(this._fnName(x.label)), sub: `${x.steps > 1 ? P('fm_far', x.steps - 1) + ' ' : ''}${way(x)}` })).join('') : `<p class="muted">${T('fm_felt_none')}</p>` })
+        return back + this._fmLive(m, s.id) + section({ key: 'felt', title: T('fm_h_felt', { name: nm }), body: felt.all.length ? felt.all.map((x) => row({ key: 'ft-' + x.label, act: 'fm-fn', data: { id: x.label }, title: esc(this._fnName(x.label)), sub: `${x.steps > 1 ? P('fm_far', x.steps - 1) + ' ' : ''}${way(x)}` })).join('') : `<p class="muted">${this._fmNone(f, T('fm_felt_none'))}</p>` })
           + section({ key: 'direct', title: T('fm_h_direct'), body: `<ul class="fmdir">${felt.direct.map((d) => `<li>${this._fmWho(d.id, d.labels[0])} ${HOW[d.how]}${d.labels.length ? ` · ${esc(d.labels.map((l) => this._fnName(l)).join(', '))}` : ''}</li>`).join('')}</ul>` });
       }
       const ents = mapEnts(m), names = ents.map((k) => [k, this._boxName(k)]).sort((a, b) => a[1].localeCompare(b[1]));
       const pick = ents.length ? `<label class="fmpick"><span>${T('fm_pick')}</span><select class="fment"><option value="">${T('fm_pick_none')}</option>${names.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select></label>` : '';
-      const all = `<p class="muted fmlead">${T('fm_lead')}</p>${pick}` + section({ key: 'links', title: T('fm_h_links', { n: m.links.length }), body: m.links.length ? m.links.map((l) => this._fmLink(l)).join('') : `<p class="muted">${(m.settings || []).length ? T('fm_none_but') : T('fm_none')}</p>` })
+      const all = `<p class="muted fmlead">${T('fm_lead')}</p>${pick}` + section({ key: 'links', title: T('fm_h_links', { n: m.links.length }), body: m.links.length ? m.links.map((l) => this._fmLink(l)).join('') : `<p class="muted">${(m.settings || []).length ? T('fm_none_but') : this._fmNone(f, T('fm_none'))}</p>` })
         // (0.39.0b8) the settings several functions share, which are arrows of the picture like the rest: the list said there was nothing
         + ((m.settings || []).length ? section({ key: 'sets', title: P('fm_h_sets', m.settings.length), body: `<p class="muted">${T('fm_sets_lead')}</p>` + m.settings.map((x) => row({ key: 'set-' + x.ent, act: 'fm-ent', data: { id: x.ent }, title: esc(this._boxName(x.ent)), sub: esc(x.read.map((y) => this._fnName(y.label)).join(', ')) })).join('') }) : '');
       const both = m.both.length ? section({ key: 'both', title: T('fm_h_both'), body: `<p class="muted">${T('fm_both_lead')}</p><ul class="fmdir">${m.both.flatMap((b) => b.ents.map((e) => `<li data-key="${esc(b.a + b.b + e.ent)}"><b title="${esc(e.ent)}">${esc(this._boxName(e.ent))}</b>: ${e.a.map((x) => this._fmWho(x, b.a)).join(', ')} (${esc(this._fnName(b.a))}), ${e.b.map((x) => this._fmWho(x, b.b)).join(', ')} (${esc(this._fnName(b.b))})</li>`)).join('')}</ul>` }) : '';

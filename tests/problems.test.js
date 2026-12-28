@@ -56,6 +56,13 @@ check('each problem says what it\'s in', ps.every((p) => p.by.length === 1 && p.
 
 // 3. one thing, used twice: one problem, both users named
 const two = [item('automation.a', { triggers: [{ trigger: 'state', entity_id: 'cover.gone' }], actions: [] }), item('automation.b', { triggers: [], actions: [{ action: 'cover.open_cover', target: { entity_id: 'cover.gone' } }] })];
+{
+  // 0.39.0b9 who names a missing thing is in one order, whatever order they were read in: a dismissal is kept by it
+  const of = (ids) => findProblems(ids.map((k) => ({ key: k, refs: [{ ref: 'light.never_there', role: 'action' }, { ref: 'light.never_there', role: 'condition' }] })), [], ctx()).filter((p) => p.ref === 'light.never_there'), L = require('./lib/board-lib');
+  const a = of(['automation.b', 'automation.a', 'automation.c']), b = of(['automation.c', 'automation.b', 'automation.a']);
+  check('0.39.0b9 the automations that name a missing entity are in one order, each once, and a dismissal of it is found either way', a.length === 1 && a[0].by.join() === 'automation.a,automation.b,automation.c' && JSON.stringify(L.foundKey('broken', a[0])) === JSON.stringify(L.foundKey('broken', b[0])), [a, b]);
+  check('0.39.0b9 ... and another one that names it is another thing', L.foundKey('broken', of(['automation.a', 'automation.b'])[0]).sig !== L.foundKey('broken', a[0]).sig);
+}
 const p2 = findProblems(two, [], ctx());
 check('the same missing thing in two automations is one problem naming both', p2.length === 1 && p2[0].by.length === 2, p2);
 
