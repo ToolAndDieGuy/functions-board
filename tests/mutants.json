@@ -25183,5 +25183,14 @@
   "suite": "board-shell",
   "only": "0.37.0 On a phone",
   "expect": "0.39.0b10 ... and each has its ⋮"
+ },
+ {
+  "name": "header: the icon goes on a narrow board without Home Assistant's menu button too (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "@container (min-width:372px){.board.compact:not(.m-panel.narrow)",
+  "replace": "@container (min-width:16px){.board.compact:not(.m-panel.narrow)",
+  "suite": "board-shell",
+  "only": "0.37.0 On a phone",
+  "expect": "0.39.0b10 ... and with something to undo its icon"
  }
 ]

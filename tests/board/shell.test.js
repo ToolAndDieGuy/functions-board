@@ -878,18 +878,19 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   check('0.37.0 on a phone, in the app, with a long name: Board | List and Undo, Redo are whole and inside the screen, nothing runs off its edge', hdr.sw[0] >= 0 && hdr.sw[1] <= hdr.w && hdr.ur[0] >= 0 && hdr.ur[1] <= hdr.w && hdr.over <= 0, hdr);
   check('0.37.0 ... and the name has the line to itself', hdr.name >= 150, hdr);
   // (0.39.0b10: with something to undo, the icon went on every phone, and only from 416 px up did that keep the header on one line)
-  const ico = async (w) => {
+  const ico = async (w, app = true) => {
     await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(300);
-    return el(page, (b) => {
+    return el(page, (b, app) => {
       const bd = b._$.board, u = b._$.urtop.querySelector('[data-act="undo"]'), was = u.disabled, mid = (x) => { const r = x.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
-      bd.classList.add('m-panel', 'narrow'); u.disabled = false;
+      if (app) bd.classList.add('m-panel', 'narrow'); u.disabled = false;
       const out = { icon: !!b._$.title.querySelector(':scope>ha-icon').offsetWidth, one: Math.abs(mid(b._$.title.querySelector('.ttl')) - mid(b._$.viewsw)) < 12 };
       bd.classList.remove('m-panel', 'narrow'); u.disabled = was;
       return out;
-    });
+    }, app);
   };
-  const icons = [await ico(430), await ico(390)];
-  check('0.39.0b10 ... and with something to undo its icon gives way only where that keeps all of it on one line', JSON.stringify(icons) === JSON.stringify([{ icon: false, one: true }, { icon: true, one: false }]), icons);
+  const [gone, kept] = [{ icon: false, one: true }, { icon: true, one: false }], icons = [await ico(430), await ico(390), await ico(390, false), await ico(360, false)];
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
+  check('0.39.0b10 ... and with something to undo its icon gives way only where that keeps all of it on one line, with Home Assistant\'s menu button in it and without', JSON.stringify(icons) === JSON.stringify([gone, kept, gone, kept]), icons);
   // Home health: a conflict's row (long words, a long button, a menu) keeps its words readable
   const st = (entity_id, to) => ({ trigger: 'state', entity_id, to });
   const lamp = (svc) => ({ action: 'light.' + svc, target: { entity_id: 'light.hh_lamp' } });
