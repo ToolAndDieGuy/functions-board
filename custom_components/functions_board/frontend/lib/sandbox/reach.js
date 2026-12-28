@@ -6,7 +6,7 @@
 // still not reached, done to what that piece reads. What it finds is cut to the fewest steps. What it doesn't find is said
 // as that, with how many scenarios were tried: it is a search, not a proof.
 import { ENTITY_RE, EXACT_RE, canon } from '../constants.js';
-import { sbxCoverage, sbxTries } from './explore.js';
+import { sbxCoverage, sbxTries, setKey } from './explore.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
 const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500;
@@ -84,7 +84,7 @@ export function reachHarvest(ex, r, o = {}) {
     m.n++; if (sc.cost < m.sc.cost) m.sc = sc;
     ex.outcomes.set(sig, m);
     // the same things set, ending another way: the order or the waits between them made the difference
-    const ck = canon(r.steps.filter((s) => s.op === 'set').map((s) => [s.id, String(s.state)]).sort()), by = ex.byCombo.get(ck) || new Map();
+    const ck = canon(r.steps.filter((s) => s.op === 'set').map((s) => [setKey(s), s.attrs && s.state == null ? canon(s.attrs) : String(s.state)]).sort()), by = ex.byCombo.get(ck) || new Map();
     if (!by.has(sig) || sc.cost < by.get(sig).cost) by.set(sig, sc);
     ex.byCombo.set(ck, by);
   }
@@ -169,7 +169,7 @@ export async function sbxReach(mk, ex, o = {}) {
 }
 
 // a shake (shake.js): its scenarios played and taken in like any other, and gathered by how they ended. o.ids: what was
-// shaken. Each of those is then tried for whether it made any difference: a few of the scenarios that set it are played again
+// shaken (setKey). Each of those is then tried for whether it made any difference: a few of the scenarios that set it are played again
 // without it, and it is said to have made none only when every one of them ended as before
 export async function sbxShakeRun(mk, ex, plans, o = {}) {
   const began = Date.now(), probe = mk();
@@ -182,16 +182,16 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
   if (o.ids && played >= plans.length) {
     const inert = [];
     for (const id of o.ids) {
-      const with1 = plans.map((p, i) => ({ p, i })).filter((x) => x.p.some((s) => s.op === 'set' && s.id === id)), pick = with1.filter((x, j) => j % Math.max(1, Math.floor(with1.length / 6)) === 0).slice(0, 6), got = [];
+      const with1 = plans.map((p, i) => ({ p, i })).filter((x) => x.p.some((s) => s.op === 'set' && setKey(s) === id)), pick = with1.filter((x, j) => j % Math.max(1, Math.floor(with1.length / 6)) === 0).slice(0, 6), got = [];
       if (pick.length < 3) continue;
-      await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && s.id === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(sigOf(reachHarvest(ex, r, { cfgOf }).out)); } }));
+      await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(sigOf(reachHarvest(ex, r, { cfgOf }).out)); } }));
       if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);
     }
     ex.inert = inert;
     // the same things set, ending two ways: each such pair of scenarios is cut down, one thing at a time left out of both,
     // for as long as the two still end differently. What is left is what the order, or the time between, decides
     const until = Date.now() + (o.reduce || 20000), halt = () => Date.now() > until || (o.stopped && o.stopped());
-    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && s.id === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf }); got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
+    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && setKey(s) === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf }); got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
     const cands = [...ex.byCombo].filter(([, m]) => m.size > 1).map(([ck, m]) => ({ ids: [...new Set(JSON.parse(ck).map((s) => s[0]))], two: [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2) })).sort((a, b) => a.ids.length - b.ids.length);
     const found = new Map();
     for (const c of cands.slice(0, 12)) {

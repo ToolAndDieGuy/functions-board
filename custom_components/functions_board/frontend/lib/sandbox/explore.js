@@ -45,13 +45,16 @@ export function sbxCoverage(engs, items, say) {
 }
 // ---- what could be done to a function, each thing as a step (0.11.2; 0.39.0: what Explore's search starts from, reach.js):
 // every value Set offers, every press, webhook, tag, sentence, Home Assistant starting, and a day with nothing done
+const asVal = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? parseFloat(x) : x === 'true' ? true : x === 'false' ? false : x);
+// a state it can be set to, or a value of one of its attributes (x: { id, attr }), as a step; and what such a step sets, as one name
+export const setStep = (x, v) => (x.attr ? { op: 'set', id: x.id, state: null, attrs: { [x.attr]: asVal(v) } } : { op: 'set', id: x.id, state: v });
+export const setKey = (s) => (s.attr ? `${s.id}|${s.attr}` : s.attrs && s.state == null ? `${s.id}|${Object.keys(s.attrs).sort().join()}` : s.id);
 export function sbxTries(ins, iso) {
-  const asVal = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? parseFloat(x) : x === 'true' ? true : x === 'false' ? false : x);
   const out = [{ step: { op: 'advance', ms: 864e5 }, what: T('sbx_x_day') }];
   ins.ents.forEach((x) => x.vals.forEach((v) => {
     const press = v.v.startsWith(SBX_PRESS), type = press ? v.v.slice(SBX_PRESS.length) : '';
     const step = press ? { op: 'set', id: x.id, state: null, press: true, attrs: sbxPressAttrs(v.v) }
-      : x.attr ? { op: 'set', id: x.id, state: null, attrs: { [x.attr]: asVal(v.v) } } : { op: 'set', id: x.id, state: v.v };
+      : setStep(x, v.v);
     out.push({ step, what: T('sbx_x_set', { id: x.id, v: press ? (type || T('sbx_press_now')) : (x.attr ? x.attr + ' ' : '') + v.v }) });
   }));
   ins.presses.forEach((x) => out.push({ step: { op: 'press', key: x.key }, what: x.label }));

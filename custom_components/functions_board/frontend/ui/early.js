@@ -42,7 +42,7 @@ export const earlyPart = {
     },
     // one run of History's, against that automation's own: { usual } or null
     // (0.39.0b11) a day far busier than its own, held up to the days it was watched: one nobody counted isn't one it didn't run on
-    _earlyBusy(f, name) {
+    _earlyDaySays(f, name) {
       const day = this._earlyDay(f.day), part = f.of > f.days;
       if (f.most) return part ? P('early_busier_of', f.most, { name, runs: f.n, day, days: f.days, of: f.of }) : P('early_busier', f.most, { name, runs: f.n, day, days: f.days });
       return part ? T('early_busier_0_of', { name, runs: f.n, day, days: f.days, of: f.of }) : T('early_busier_0', { name, runs: f.n, day, days: f.days });
@@ -101,7 +101,7 @@ export const earlyPart = {
         : f.kind === 'quiet' ? (f.since != null ? T('early_quiet', { name, t: this._earlyWhen(f.since) }) : T('early_quiet_never', { name, t: this._earlyWhen(f.made) }))
         : f.kind === 'stopped' ? T('early_stopped', { name, t: this._earlyWhen(f.since), every: esc(this._earlyFor(f.every)) })
         // (0.39.0b4) a day far busier than its own: how often, on which day, and the most it ran on a day before
-        : f.kind === 'busier' ? this._earlyBusy(f, name)
+        : f.kind === 'busier' ? this._earlyDaySays(f, name)
           : f.going ? T('early_going', { name, d: esc(this._earlyFor(f.secs * 1000)), usual: esc(this._earlyFor(f.usual * 1000)) }) : T('early_slower', { name, t: this._earlyWhen(f.t), d: esc(this._earlyFor(f.secs * 1000)), usual: esc(this._earlyFor(f.usual * 1000)) });
       // (what it goes by that isn't there: under one such thing with others, the group says it once)
       const d = !x.grouped && x.dead && x.dead[0], nm = d ? `<b title="${esc(d.ent)}">${esc(this._nameOf(d.ent))}</b>` : '';

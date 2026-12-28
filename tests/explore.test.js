@@ -100,12 +100,29 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   const few = L.shakeCombos(big, 5, L.sbxRandom(3));
   check('shake: with room for too few it says the pairs aren\'t all there', !few.pairs && few.combos.length === 5);
   const now = (id) => home[id].state, plans = L.shakePlans(sv.vars, all.combos, now, L.sbxRandom(7), [300000], 100), again = L.shakePlans(sv.vars, all.combos, now, L.sbxRandom(7), [300000], 100);
-  check('shake: a combination is come to by setting only what differs; the same seed gives the same shake', plans.plans.every((p) => p.filter((s) => s.op === 'set').every((s) => String(home[s.id].state) !== s.state)) && JSON.stringify(plans) === JSON.stringify(again) && plans.orders >= 1, plans.orders);
-  check('shake: with room, each combination is played in more than one order', plans.plans.length > 7 && plans.orders >= 2, [plans.plans.length, plans.orders]);
+  check('shake: a combination is come to by setting only what differs; the same seed gives the same shake', plans.plans.every((p) => p.filter((s) => s.op === 'set').every((s) => String(home[s.id].state) !== s.state)) && JSON.stringify(plans) === JSON.stringify(again) && plans.of.length === plans.plans.length, plans.of);
+  // (0.39.0b11, U13) what it says it tried is what was played: the one that is how things are now is none of the scenarios
+  const cv = (n) => L.shakeCover(sv.vars, all.combos, plans, n), full = cv(plans.plans.length);
+  check('shake: with room, those that set several things are played in more than one order', plans.plans.length > 7 && full.orders >= 2 && full.seqs === plans.plans.length, [plans.plans.length, full]);
+  check('shake: every combination counts the one that is how things are now, for which nothing is set', plans.now.length === 1 && new Set(plans.of).size === 7 && full.whole && full.combos === 8 && full.total === 8 && full.pairs, [plans.now, full]);
+  check('shake: stopped early, it is of what was played: not every combination, nor every two states', cv(3).seqs === 3 && !cv(3).whole && cv(3).combos === 4 && !cv(3).pairs && cv(3).orders === 1 && cv(0).combos === 1 && cv(0).orders === 0, [cv(3), cv(0)]);
+  const single = plans.plans.map((p) => p.filter((s) => s.op === 'set').length).filter((n) => n === 1).length;
+  check('shake: one that sets a single thing is one sequence, whatever the others have', single === 3, plans.plans.map((p) => p.filter((s) => s.op === 'set').map((s) => s.id).join('+')));
+  // what was seen, and what was only named; an attribute that changed while its state didn't
+  const CL = 'climate.t', ents = { ents: [{ id: CL, vals: [{ v: 'heat' }, { v: 'off' }] }, { id: CL, attr: 'fan_mode', vals: [{ v: 'low' }] }, { id: TEMP, vals: [{ v: '20' }] }] };
+  const va = L.shakeVars({ [CL]: [{ s: 'heat', a: { fan_mode: 'high' } }, { s: 'heat', a: { fan_mode: 'low' } }, { s: 'heat' }], [TEMP]: [{ s: '17' }, { s: '24' }] }, ents).vars;
+  check('shake: an attribute something goes by is an input like a state, and the value in between that is only named is told from those seen', va.map((v) => `${L.setKey(v)}:${v.vals.join('/')}:${v.made.join()}`).join(' ') === `${CL}|fan_mode:low/high: ${TEMP}:17/20/24:20`, va);
+  const pa = L.shakePlans(va, L.shakeCombos(va, 100, L.sbxRandom(1)).combos, (id, attr) => (attr ? 'low' : '17'), L.sbxRandom(1), [], 100);
+  check('shake: ... set as that attribute, and left alone where it is so already', pa.plans.flat().filter((s) => s.id === CL).every((s) => s.op === 'set' && s.state === null && s.attrs.fan_mode === 'high') && pa.plans.flat().some((s) => s.id === CL) && pa.now.length === 1, pa.plans);
   const exs = L.reachNew(items.map((x) => x.id));
   const n = await L.sbxShakeRun(mkOf(items), exs, plans.plans, { tz: TZ });
   const rs = L.reachResult(exs);
   check('shake: every scenario is played and gathered by how it ended; what it reaches counts like any other', n === plans.plans.length && rs.outcomes.reduce((a, o) => a + o.n, 0) === n && rs.outcomes.length >= 3 && ['light_on', 'guest'].every((k) => rs.pieces.find((p) => p.id === 'automation.' + k).level === 2), [n, rs.outcomes.map((o) => o.n), rs.pieces.map((p) => p.level)]);
+
+  // two values of one attribute are two combinations, though neither says a state
+  const fanny = auto('fanny', { triggers: [{ trigger: 'state', entity_id: TEMP, attribute: 'mode', to: 'high' }], actions: [call('fan.turn_on', FAN)] }), exa = L.reachNew([fanny.id]), at2 = (v) => [{ op: 'set', id: TEMP, state: null, attrs: { mode: v } }];
+  await L.sbxShakeRun(mkOf([fanny]), exa, [at2('high'), at2('low')], { tz: TZ });
+  check('shake: two values of an attribute are two combinations, and end two ways', exa.byCombo.size === 2 && L.reachResult(exa).outcomes.length === 2 && L.reachResult(exa).orders.length === 0, [[...exa.byCombo.keys()], L.reachResult(exa).outcomes.length]);
 
   // what made no difference, and what the order decided
   const idle = auto('idle', { triggers: [{ trigger: 'state', entity_id: TEMP }], conditions: [{ condition: 'numeric_state', entity_id: TEMP, above: 10, below: 5 }], actions: [call('fan.turn_on', FAN)] });

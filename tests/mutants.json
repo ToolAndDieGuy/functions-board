@@ -19090,18 +19090,18 @@
  {
   "name": "shake: what is already so is set again",
   "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
-  "find": ".filter((s) => String(now(s.id)) !== String(s.state));",
-  "replace": ";",
+  "find": ".filter((x) => String(now(x.v.id, x.v.attr)) !== String(x.to))",
+  "replace": "",
   "suite": "explore",
   "expect": "a combination is come to by setting only what differs"
  },
  {
   "name": "shake: each combination in one order only",
   "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
-  "find": "  for (let round = 0; round < 4; round++) {",
-  "replace": "  for (let round = 0; round < 1; round++) {",
+  "find": "  for (let round = 0, added = 1; round < 4 &&",
+  "replace": "  for (let round = 0, added = 1; round < 1 &&",
   "suite": "explore",
-  "expect": "each combination is played in more than one order"
+  "expect": "those that set several things are played in more than one order"
  },
  {
   "name": "shake: how a scenario ended isn't counted",
@@ -19392,20 +19392,20 @@
  {
   "name": "shake: a state that isn't one (unavailable) is shaken through",
   "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
-  "find": ".map((r) => (r == null ? null : String(r.s != null ? r.s : r.state))).filter(known);",
-  "replace": ".map((r) => (r == null ? null : String(r.s != null ? r.s : r.state))).filter(Boolean);",
+  "find": "return v == null ? null : String(v); }).filter(known);",
+  "replace": "return v == null ? null : String(v); }).filter(Boolean);",
   "suite": "board-explore",
-  "expect": "only what the function reads and that changed is shaken",
-  "only": "Shake it"
+  "only": "Shake it",
+  "expect": "only what the function reads and that changed is shaken"
  },
  {
   "name": "shake: how many orders isn't said",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "${sh.orders > 1 ? ' ' + P('sbx_sh_orders', sh.orders) : ''}",
-  "replace": "",
+  "find": "c.orders > 1 ? T('sbx_sh_orders', { n: c.orders }) : ''",
+  "replace": "''",
   "suite": "board-explore",
-  "expect": "few enough, every combination is played, in more than one order, and it says so",
-  "only": "Shake it"
+  "only": "Shake it",
+  "expect": "0.39.0b11 ... and under a fold each input with the states it was put in"
  },
  {
   "name": "shake: the scenario played to time it is counted as one of the shake's",
@@ -21796,8 +21796,8 @@
  {
   "name": "busier, board: said as slower",
   "file": "custom_components/functions_board/frontend/ui/early.js",
-  "find": ": f.kind === 'busier' ? this._earlyBusy(f, name)",
-  "replace": ": f.kind === 'busierX' ? this._earlyBusy(f, name)",
+  "find": ": f.kind === 'busier' ? this._earlyDaySays(f, name)",
+  "replace": ": f.kind === 'busierX' ? this._earlyDaySays(f, name)",
   "suite": "board-early",
   "only": "far busier",
   "expect": "0.39.0b4 a day far busier than its own"
@@ -25626,5 +25626,45 @@
   "suite": "board-edit",
   "only": "0.39.0 Edit: what the past week shows",
   "expect": "0.39.0b11 ... more of them than anybody saw"
+ },
+ {
+  "name": "shake: an attribute something goes by isn't shaken, and nothing says so (0.39.0b11, U13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "  ((ins && ins.ents) || []).forEach((x) => {\n    let A = {};",
+  "replace": "  ((ins && ins.ents) || []).forEach((x) => {\n    if (x.attr) return;\n    let A = {};",
+  "suite": "explore",
+  "expect": "an attribute something goes by is an input like a state"
+ },
+ {
+  "name": "shake: a value nobody saw is said to be seen (0.39.0b11, U13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "made: seen ? vals.filter((v) => !seen.has(Number(v))) : [],",
+  "replace": "made: [],",
+  "suite": "explore",
+  "expect": "an attribute something goes by is an input like a state"
+ },
+ {
+  "name": "shake: stopped early, it says all it meant to try (0.39.0b11, U13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "  pl.of.slice(0, played).forEach(",
+  "replace": "  pl.of.forEach(",
+  "suite": "explore",
+  "expect": "stopped early, it is of what was played"
+ },
+ {
+  "name": "shake: how things are now is counted as tried by a scenario (0.39.0b11, U13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/shake.js",
+  "find": "if (!p.length) { as.add(i); continue; }",
+  "replace": "if (!p.length) continue;",
+  "suite": "explore",
+  "expect": "every combination counts the one that is how things are now"
+ },
+ {
+  "name": "shake: two attributes of one thing are one combination (0.39.0b11, U13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "[setKey(s), s.attrs && s.state == null ? canon(s.attrs) : String(s.state)]",
+  "replace": "[s.id, String(s.state)]",
+  "suite": "explore",
+  "expect": "two values of an attribute are two combinations"
  }
 ]

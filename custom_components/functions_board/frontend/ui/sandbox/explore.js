@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeExpect, P, reachNew, reachResult, result, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, shakeCombos, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
+import { attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeExpect, P, reachNew, reachResult, result, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000;
 const asideKey = (id) => 'nostart|' + id;
@@ -104,20 +104,20 @@ export const sandboxPartExplore = {
       x.running = 'shake'; x.stopped = false; x.i = 0; x.n = 0;
       this._renderSbx();
       try {
-        const vars = await this._sbxExVars(g), seen = Object.fromEntries(vars.vars.map((v) => [v.id, v.vals])), mk = this._sbxExMk(g, seen);
+        const vars = await this._sbxExVars(g), seen = Object.fromEntries(vars.vars.filter((v) => !v.attr).map((v) => [v.id, v.vals])), mk = this._sbxExMk(g, seen);
         x.ins = vars.ins;
         if (!vars.vars.length) x.shake = { none: true, read: vars.read };
         else {
           // how many fit: by how long a scenario of this function takes (one is played to see, when none was yet)
           if (!x.ex.tried) await sbxShakeRun(mk, x.ex, [[]], { tz: g.opts.tz, prefix: x.prefix, plain: true });
           const each = Math.max(5, x.ex.ms / Math.max(1, x.ex.tried)), max = Math.max(30, Math.min(3000, Math.floor(SHAKE_MS / each)));
-          const rnd = sbxRandom(7 + (x.shake && x.shake.round ? x.shake.round : 0)), c = shakeCombos(vars.vars, max, rnd), now = (id) => (g.opts.states[id] || {}).state;
+          const rnd = sbxRandom(7 + (x.shake && x.shake.round ? x.shake.round : 0)), c = shakeCombos(vars.vars, max, rnd), now = (id, attr) => { const st = g.opts.states[id] || {}; return attr ? attrStr((st.attributes || {})[attr]) : st.state; };
           const pl = shakePlans(vars.vars, c.combos, now, rnd, sbxWaitsIn(g.opts.items.map((i) => i.cfg)), max);
           x.n = pl.plans.length;
           const before = x.ex.tried;
-          const played = await sbxShakeRun(mk, x.ex, pl.plans, { tz: g.opts.tz, prefix: x.prefix, ids: vars.vars.map((v) => v.id), budget: SHAKE_MS * 1.5, stopped: () => g.exStop || this._sbx !== g, breathe: () => this._clock.sleep(0),
+          const played = await sbxShakeRun(mk, x.ex, pl.plans, { tz: g.opts.tz, prefix: x.prefix, ids: vars.vars.map(setKey), budget: SHAKE_MS * 1.5, stopped: () => g.exStop || this._sbx !== g, breathe: () => this._clock.sleep(0),
             onProgress: () => { x.i = x.ex.tried - before; if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); } });
-          x.shake = { vars: vars.vars, left: vars.left, total: c.total, combos: c.combos.length, whole: c.whole, pairs: c.pairs, orders: pl.orders, played, of: pl.plans.length, round: ((x.shake && x.shake.round) || 0) + 1 };
+          x.shake = { vars: vars.vars, left: vars.left, cover: shakeCover(vars.vars, c.combos, pl, played), of: pl.plans.length, round: ((x.shake && x.shake.round) || 0) + 1 };
         }
       } catch (e) { this._toast(T('sbx_ex_failed', { e: errText(e) })); x.running = null; this._renderSbx(); return; }
       if (this._sbx !== g) return;
@@ -219,7 +219,7 @@ export const sandboxPartExplore = {
     // ---- the pane
     // hide: entities whose setting is left out of the line (what made no difference, in a shake)
     _sbxExStepsHtml(steps, hide) {
-      const h = new Set(hide || []), list = steps.filter((s) => !(s.op === 'set' && h.has(s.id)));
+      const h = new Set(hide || []), list = steps.filter((s) => !(s.op === 'set' && h.has(setKey(s))));
       // (the clock run on after the last thing done isn't part of what was done; nor is a wait before the first, or two in a row)
       while (list.length && list[list.length - 1].op === 'advance') list.pop();
       const shown = list.filter((s, j, all) => s.op !== 'advance' || (j && all[j - 1].op !== 'advance'));
@@ -238,6 +238,17 @@ export const sandboxPartExplore = {
       const left = out.states.map((s) => `${nm(s.id)} → ${esc(String(this._fmtState(s.id, s.state)) || T('sbx_ex_empty'))}`), sets = (out.attrs || []).map((a) => `${nm(a.id)}: ${esc(this._fmtAttrs(a.id, a.attrs))}`);
       return [ran.length ? line(T('sbx_ex_o_runs'), ran.map(nm).join(' · ')) : line(T('sbx_ex_o_runs_0'), ''), left.length ? line(T('sbx_ex_o_leaves'), left.join(' · ')) : '', sets.length ? line(T('sbx_ex_o_sets'), sets.join(' · ')) : '',
         only.length ? line(T('sbx_ex_o_only'), only.map(nm).join(' · ')) : ''].join('');
+    },
+    // (0.39.0b11) what a shake tried: each input with the values it was given, those nobody saw said apart; how much of all there was
+    // that comes to; and what was left as it is
+    _sbxShName(k) { const [id, attr] = k.split('|'); return esc(this._subjName(id, attr)); },
+    _sbxShWhat(sh) {
+      const c = sh.cover, nm = (k) => this._sbxShName(k), val = (v, x) => esc(String(this._subjVal(v.id, v.attr, x)).toLowerCase());
+      const li = sh.vars.map((v) => `<li data-key="${esc(setKey(v))}"><b title="${esc(v.id)}">${nm(setKey(v))}</b>: ${v.vals.map((x) => val(v, x)).join(' \u00b7 ')}${v.made.length ? ` <span class="muted">${T('sbx_sh_made', { list: v.made.map((x) => val(v, x)).join(', ') })}</span>` : ''}</li>`).join('');
+      const many = isFinite(c.total) ? c.total.toLocaleString(this._hass.language || undefined) : T('sbx_sh_many');
+      const says = [c.whole ? P('sbx_sh_all', c.total) : T('sbx_sh_part', { n: c.combos, total: many }), c.whole ? '' : c.pairs ? T('sbx_sh_pairs') : T('sbx_sh_nopairs'), c.orders > 1 ? T('sbx_sh_orders', { n: c.orders }) : ''].filter(Boolean).join(' ');
+      return `<ul class="sbxshv">${li}</ul><p>${esc(says)}</p>`
+        + (sh.left.length ? `<p class="muted">${P('sbx_sh_left', sh.left.length, { list: sh.left.map(nm).join(', ') })}</p>` : '');
     },
     // the ways to look further, from what there is
     _sbxExWays(el) {
@@ -317,9 +328,11 @@ export const sandboxPartExplore = {
           actions: added(s) ? [] : acts(btn({ kind: 'text', act: 'sbx-ex-rule', icon: 'mdi:plus', text: T('sbx_ex_rule_add'), data: { i: String(i) }, label: T('sbx_ex_rule_add_a', { rule: this._ruleSays(s.x) }) }),
             btn({ kind: 'text', act: 'rules-edit-from', icon: 'mdi:pencil-outline', text: T('sbx_ex_rule_edit'), data: { x: JSON.stringify(s.x) }, label: T('sbx_ex_rule_edit_a', { rule: this._ruleSays(s.x) }) })) })).join('') + '</div>' : '';
       // the shake
-      const sh = x.shake, names = (vs) => vs.map((v) => nm(v.id)).join(', ');
+      const sh = x.shake;
       const shake = !sh ? '' : sh.none ? `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p class="muted">${sh.read ? T('sbx_sh_none') : T('sbx_sh_nohist')}</p></div>`
-        : `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p>${sh.whole ? P('sbx_sh_all', sh.total, { vars: names(sh.vars) }) : T('sbx_sh_part', { n: sh.combos, total: isFinite(sh.total) ? sh.total.toLocaleString(this._hass.language || undefined) : T('sbx_sh_many'), vars: names(sh.vars) }) + ' ' + (sh.pairs ? T('sbx_sh_pairs') : T('sbx_sh_nopairs'))}${sh.orders > 1 ? ' ' + P('sbx_sh_orders', sh.orders) : ''}${sh.played < sh.of ? ' ' + T('sbx_sh_short', { n: sh.played, of: sh.of }) : ''}${sh.left.length ? ' ' + P('sbx_sh_left', sh.left.length, { list: sh.left.map(nm).join(', ') }) : ''}</p>${r.inert.length ? `<p class="sbxinert">${T('sbx_sh_inert', { list: r.inert.map(nm).join(', ') })}</p>` : ''}`
+        : `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p>${esc(P('sbx_sh_tried', sh.cover.seqs, { inputs: P('sbx_sh_inputs', sh.vars.length) }))}${sh.cover.seqs < sh.of ? ' ' + T('sbx_sh_short', { of: sh.of }) : ''}</p>`
+          + fold({ key: 'sh-what', title: T('sbx_sh_what_h'), body: this._sbxShWhat(sh) })
+          + (r.inert.length ? `<p class="sbxinert">${T('sbx_sh_inert', { list: r.inert.map((k) => this._sbxShName(k)).join(', ') })}</p>` : '')
           + `<p class="muted">${esc(P('sbx_sh_out_h', r.outcomes.length))}</p>` + r.outcomes.slice(0, 8).map((o, i) => row({ key: 'o-' + i, cls: 'sbxout', lead: `<span class="fbn">${o.n}</span>`, title: this._sbxExOutText(o.out) || T('sbx_sh_out_nothing'), sub: this._sbxExStepsHtml(r.all.get(o.key).steps, r.inert), actions: acts(show(o.key)) })).join('')
           + (r.outcomes.length > 8 ? `<p class="muted">${esc(P('sbx_sh_out_more', r.outcomes.length - 8))}</p>` : '')
           // the same things set, ending two ways: the order, or the time between, decides

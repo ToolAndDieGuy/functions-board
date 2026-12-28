@@ -1469,7 +1469,7 @@ test('0.39.0 Edit: what the past week shows under a step, said again as its valu
   away([['18', 0], ['35', 2], ['unavailable', 3], ['18', 51]]);
   await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
   const pa = await until(async () => { const e = await evs(); return /isn't known|wasn't known/.test(e[1] || '') ? e : null; }, 5000).catch(() => null) || await evs();
-  check('0.39.0b11 ... and for how long it wasn\'t known is said with what is', /^Past 7 days: this happened once\. Hall temperature was between .* For 2 d(ays)?( 0 h)? of that, what it was wasn't known\.$/.test(pa[1] || ''), pa);
+  check('0.39.0b11 ... and for how long it wasn\'t known is said with what is', /^Past 7 days: this happened once\. Hall temperature was between .* For 2 d(ays)?( 0 h)? of that, what it was isn't known\.$/.test(pa[1] || ''), pa);
   fake.history = hist0;
   await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
   await until(async () => { const e = await evs(); return /past 3 days/i.test(e[3] || '') && /between/.test(e[1] || '') ? e : null; }, 5000).catch(() => null);
