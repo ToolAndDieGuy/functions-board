@@ -275,6 +275,29 @@ Decided without the maintainer, cheap to change: at most three other values a th
 (`_cflId`: `_entMap.get(e).id`, the entity ID where the registry has none), so a rename of it is no other question; the
 key's three entities follow a rename in `setaside.py`. `conflictMeant` also takes a mark signed by entity IDs (b1 to b3).
 
+## 0.39.0b13: what a value means is part of it
+
+From an outside audit of 0.39.0b12: five findings, all real, four of them one cause. A number, a text or a time was passed on without
+what it is told in, and each place that needed to know worked it out again, or didn't.
+
+**A trigger's number is read in one place** (`engine_triggers.js`): `_eNum` (an entity's number, as the trigger compares it), `_eLim` (a limit,
+written there or another entity's: `n` as compared, `own` as written, `why` it can't be told: `gone`, `nan`, `unit`), `_eOwn` (a compared
+number, back in the entity's own unit). Whether it fires, whether it changed, what Explore tries (`inputs()`, its `lims`) and what the screen
+says all ask these. `SBX_ETRIG` has, from Home Assistant's own classes: `u` (for each unit the *steps* of its converter, in their order: put
+together into a factor and an offset, 122 °F was 50.00000000000001 °C), `vu` (the one unit it takes), `as` (steps for a value on a scale of its
+own: brightness, volume), `ua` (the attribute that has the unit), `full` (an entity without the attribute isn't counted for `behavior: all`),
+`only` (a trigger with no target: the sun's).
+
+**A template's question has all that its answer goes by** (`render.js`): the zone is in the key and goes with the message, and `render.py`
+answers `why: "zone"` when the home is in another by then (looked at before and after, since a template tried in a worker lets the loop go on).
+The unit and the places shown are in the key only where the template can ask for them (`tplReads().shown`). The places are the registry's
+(`_placesOf`, `o.prec`), and `given` has them as `dp:<entity>`.
+
+**Who did a recorded change** (`cmpOwnOut`). What the automations set is waited for once. A value that isn't it is theirs only before that, only
+for what has a way to be on (`WAYS`, `MOVING`) and only between what it was and what it was set to; `BACK` (10 s) is for lights that say at once
+they are there and then tell the way. What is left out is said (`took`), and the record is asked by itself too: `cmpRecorded` runs the
+rules over it, whoever did what, and `cmpRecordPut` makes a rule broken there by a guess "can't tell", never "didn't come up".
+
 ## 0.39.0b12: a search on a real function, over a real connection
 
 Explore was measured on a garage of six pieces on the machine Home Assistant ran on. On a function full of templates, from a phone, each scenario
@@ -294,7 +317,7 @@ took five seconds, the first round had no limit, and what there had been no time
 - **What can be done is all that can start something** (`inputs()`): with a new trigger followed by the sandbox comes the way to set it off there, or
   Explore calls every automation that has it stuck.
 - **A trigger that compares in one unit** (temperature, power, gases) has its units in the generated table (`u`: unit → [times, plus], asked of
-  Home Assistant's own converters by `gen_sandbox_triggers.py`); `_eIn` and `_eUnit` use them, for what is judged and for what Explore tries.
+  Home Assistant's own converters by `gen_sandbox_triggers.py`); 0.39.0b13, above, for how they are used now.
 - **Templates are compared with Home Assistant** (`tests/diff/templated.js`, `test_templated.py`; `tests/tpl/test_sandbox_templates.py`). Until then no comparison
   had one, and three faults in how variables and lists were worked out were as old as the sandbox. The weekly reference home explores every
   function with 80 ms on each answer, and holds it to nine pieces in ten.

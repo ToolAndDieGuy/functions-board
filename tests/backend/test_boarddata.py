@@ -698,3 +698,17 @@ async def test_one_function_that_cant_be_read_keeps_no_other_from_being_looked_a
     board.hub._look_slowly = quick
     await board.hub.async_look()
     assert order == [label, "a turn", "attic", "a turn"]
+
+
+async def test_how_many_places_a_sensor_is_shown_to_is_given(hass: HomeAssistant, tmp_path: Path) -> None:
+    """0.39.0b13 (an outside audit, C04): as its settings have it, else as its integration suggests; none is none. A template may ask for a
+    state as it is shown, so what came of it is of this too."""
+    board, reg = (await _home(hass, tmp_path)).board, er.async_get(hass)
+    warm = reg.async_get_or_create("sensor", "test", "warm", suggested_object_id="warm").entity_id
+    names = [f"dp:{warm}", "dp:sensor.nobody"]
+    assert await board.reader.given_now(names) == dict.fromkeys(names)
+    reg.async_update_entity_options(warm, "sensor", {"suggested_display_precision": 1})
+    one = (await board.reader.given_now(names))[names[0]]
+    reg.async_update_entity_options(warm, "sensor", {"suggested_display_precision": 1, "display_precision": 0})
+    none = (await board.reader.given_now(names))[names[0]]
+    assert one == board.reader._mark_of(1) and none == board.reader._mark_of(0) and one != none

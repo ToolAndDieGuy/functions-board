@@ -80,6 +80,31 @@ function make(answer = (text) => ({ r: text.length })) {
     const y = await S.render('{{ 1 }}', {}, at({}));
     check('0.39.0b12 no answer at all isn\'t kept: it is asked again', !x.ok && x.err === 'timeout' && y.ok && y.value === 1, [x, y]);
   }
+  // ---- 0.39.0b13 (an outside audit): what a value means is part of the question: the zone it is told in, its unit, the places it is shown to
+  {
+    const { R, said } = make(), n = () => said.reduce((x, m) => x + m.items.length, 0);
+    const eng = (tz, unit, dp, state = '20.126') => ({ now: 5, tz, get: (id) => (id === 'sensor.a' ? { state, attributes: { unit_of_measurement: unit }, last_changed: 'c', last_updated: 'u' } : null), changed: new Map(), o: { prec: () => dp } });
+    const ask = async (t, e) => { const n0 = n(), p = R.render(t, {}, e); await R.go(); await p; return n() - n0; };
+    const HOUR = '{{ now().hour == 4 }}', SAME = "{{ as_local(as_datetime('2026-01-12T09:50:00Z')).hour }}", N = 'America/New_York';
+    const z = [await ask(HOUR, eng(N)), await ask(HOUR, eng(N)), await ask(HOUR, eng('UTC')), await ask(HOUR, eng(N)), await ask(SAME, eng(N)), await ask(SAME, eng('UTC'))];
+    check('0.39.0b13 (C01) the same template in another time zone is another question, whether or not it asks for the time', z.join() === '1,0,1,0,1,1', z);
+    const both = [R.render(HOUR + ' ', {}, eng(N)), R.render(HOUR + ' ', {}, eng('UTC'))], s0 = said.length;
+    await R.go(); await Promise.all(both);
+    check('0.39.0b13 (C01) ... each message says the zone it is of', said.slice(s0).map((m) => m.tz).sort().join() === `${N},UTC`, said.slice(s0).map((m) => m.tz));
+    const S1 = "{{ states('sensor.a', with_unit=True) }}", W = "{{ states('sensor.a') }}";
+    const f = [await ask(S1, eng(N, '°C', 1)), await ask(S1, eng(N, '°C', 1)), await ask(S1, eng(N, '°F', 1)), await ask(S1, eng(N, '°F', 2)), await ask(W, eng(N, '°C', 1)), await ask(W, eng(N, '°F', 2))];
+    check('0.39.0b13 (C04) a state asked for as it is shown is another question in another unit, or shown to other places; one asked for as it is isn\'t', f.join() === '1,0,1,1,1,0', f);
+    const told = said.flatMap((m) => m.items.map((i) => [m.templates[i.t], i.v.fb_s['sensor.a']])).filter(([, s]) => s);
+    check('0.39.0b13 (C04) ... and goes with how many places it is shown to', told.filter(([t]) => /with_unit/.test(t)).map(([, s]) => s.dp).join() === '1,1,2' && told.filter(([t]) => !/with_unit/.test(t)).every(([, s]) => !('dp' in s)), told);
+    const ways = ["{{ states('sensor.a', True) }}", "{{ states('sensor.a', rounded=True) }}", "{{ 'sensor.a' | states(with_unit=True) }}", '{{ states.sensor.a.state_with_unit }}', "{{ ['sensor.a'] | map('states', True) | list }}"];
+    check('0.39.0b13 (C04) ... however it is asked', ways.every((t) => tplReads(t).shown) && !["{{ states('sensor.a') | float }}", '{{ states.sensor.a.state }}', "{{ 'rounded' if is_state('light.a', 'on') }}"].slice(0, 2).some((t) => tplReads(t).shown), ways.filter((t) => !tplReads(t).shown));
+    // the answer of a home that has moved to another zone is none, and isn't kept
+    let moved = true;
+    const M = new Renders({ ask: async (m) => ({ rows: m.items.map(() => (moved ? { e: 'x', why: 'zone', late: true } : { r: 4 })) }), soon: (g) => setImmediate(g), nap: async () => {} }), m1 = await M.render(HOUR, {}, eng(N));
+    moved = false;
+    const m2 = await M.render(HOUR, {}, eng(N));
+    check('0.39.0b13 (C01) told that the home\'s zone is another now, it says so, and asks again', !m1.ok && /time zone/.test(m1.err) && m2.ok && m2.value === 4, [m1, m2]);
+  }
   // ---- lists
   {
     const rw = (t) => sbxRewrite(t).text;

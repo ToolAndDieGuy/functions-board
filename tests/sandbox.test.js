@@ -246,7 +246,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       'automation.e3': { triggers: [{ trigger: 'lock.unlocked', target: { entity_id: 'lock.front' }, options: { for: '00:01:00' } }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
       'automation.e4': { triggers: [{ trigger: 'event.received', target: { entity_id: 'event.remote' }, options: { event_type: ['long_press'] } }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
       'automation.e5': { triggers: [{ trigger: 'counter.maximum_reached', target: { entity_id: 'counter.c' } }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
-      'automation.e6': { triggers: [{ trigger: 'light.brightness_crossed_threshold', target: { entity_id: 'light.lamp' }, options: { threshold: { type: 'above', value: { number: 200 } } } }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
+      'automation.e6': { triggers: [{ trigger: 'light.brightness_crossed_threshold', target: { entity_id: 'light.lamp' }, options: { threshold: { type: 'above', value: { number: 80 } } } }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
       'automation.e7': { triggers: [{ trigger: 'light.turned_on', target: { entity_id: ['light.a', 'light.b'] }, options: { behavior: 'all' } }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
     });
     await sb.start();
@@ -269,7 +269,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userSet('light.lamp', 'on', { brightness: 150 });
     await sb.userSet('light.lamp', 'on', { brightness: 230 });
     await sb.userSet('light.lamp', 'on', { brightness: 240 });
-    check('brightness crossed above 200: once, on crossing', n() === 7, n());
+    check('brightness crossed above 80 % (204): once, on crossing', n() === 7, n());
     await sb.userSet('light.a', 'on');
     check('behavior all: one of two lights on does not fire it', n() === 7);
     await sb.userSet('light.b', 'on');
@@ -761,9 +761,9 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 
   // ---- 0.11.1 inputs: what to set, with the values that matter (thresholds both sides, per-entity triggers, presses)
   {
-    const sb = make({ 'sensor.co2': S('760', { device_class: 'carbon_dioxide' }), 'light.l': S('on', { brightness: 120 }), 'event.button': S('2026-11-17T10:00:00Z', { event_types: ['single', 'double'] }), 'timer.t': S('idle'), 'input_number.n': S('3') }, {
+    const sb = make({ 'sensor.co2': S('760', { device_class: 'carbon_dioxide', unit_of_measurement: 'ppm' }), 'light.l': S('on', { brightness: 120 }), 'event.button': S('2026-11-17T10:00:00Z', { event_types: ['single', 'double'] }), 'timer.t': S('idle'), 'input_number.n': S('3') }, {
       'automation.high': { triggers: [{ trigger: 'air_quality.co2_crossed_threshold', target: { entity_id: 'sensor.co2' }, options: { behavior: 'each', threshold: { type: 'above', value: { active_choice: 'number', number: 1100 } } } }], actions: [] },
-      'automation.dim': { triggers: [{ trigger: 'light.brightness_crossed_threshold', target: { entity_id: 'light.l' }, options: { threshold: { type: 'below', value: { number: 50 } } } }], actions: [] },
+      'automation.dim': { triggers: [{ trigger: 'light.brightness_crossed_threshold', target: { entity_id: 'light.l' }, options: { threshold: { type: 'below', value: { number: 40 } } } }], actions: [] },
       'automation.dbl': { triggers: [{ trigger: 'event.received', target: { entity_id: 'event.button' }, options: { event_type: ['double'] } }], actions: [] },
       'automation.n': { triggers: [{ trigger: 'numeric_state', entity_id: 'input_number.n', above: 2.5 }], conditions: [{ condition: 'state', entity_id: 'timer.t', state: 'active' }], actions: [] },
     });
@@ -771,7 +771,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const ins = sb.inputs(), one = (id, attr) => ins.ents.find((x) => x.id === id && x.attr === (attr || null));
     const co2 = one('sensor.co2'), br = one('light.l', 'brightness'), ev = one('event.button'), n = one('input_number.n'), tm = one('timer.t');
     check('0.11.1 CO2 above 1100: 1101 (crosses it) and 1100 (doesn\'t)', !!co2 && co2.vals.map((x) => x.v).join() === '1101,1100', co2);
-    check('0.11.1 brightness below 50: the attribute, with 49 and 50', !!br && br.vals.map((x) => x.v).join() === '49,50', br);
+    check('0.11.1 brightness below 40 %: the attribute, with 101 and 102 of 255', !!br && br.vals.map((x) => x.v).join() === '101,102', br);
     check('0.11.1 an event entity: a press of the type the trigger waits for', !!ev && ev.vals.length === 1 && ev.vals[0].v === lib.SBX_PRESS + 'double', ev);
     check('0.11.1 a decimal threshold steps by its own decimals: above 2.5 → 2.6', !!n && n.vals[0].v === '2.6', n);
     check('0.11.1 a condition\'s entity and state are there too', !!tm && tm.vals.some((x) => x.v === 'active'), tm);

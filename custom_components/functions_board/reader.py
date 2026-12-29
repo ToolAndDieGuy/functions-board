@@ -605,7 +605,8 @@ class Reader:
         of what it handed its sandbox (canon, short_hash): the steps an automation or script runs, what a scene of the editor sets,
         the rule a helper is worked out by ("rule:<entity>"), and what an area, a floor, a label or a device holds
         ("target:area:<id>"); and (0.39.0b12) whether an automation is on ("on:<entity>": it starts nothing while it is off), which entity
-        an id of the registry stands for ("reg:<id>": what a device trigger or action names) and the home's time zone ("zone"). None for
+        an id of the registry stands for ("reg:<id>": what a device trigger or action names) and the home's time zone ("zone"); and
+        (0.39.0b13) to how many places a sensor's number is shown ("dp:<entity>": a template may ask for it as shown). None for
         one that isn't there; left out, one that can't be told: scenes that couldn't be read, a helper
         Home Assistant knows and hasn't set up (MQTT's right after a start). None altogether while Home Assistant starts."""
         if self.hass.state is not CoreState.running:
@@ -625,6 +626,11 @@ class Reader:
             elif name.startswith("reg:"):
                 entry = er.async_get(self.hass).entities.get_entry(name[4:])
                 out[name] = self._mark_of(entry.entity_id if entry is not None else None)
+            elif name.startswith("dp:"):
+                entry = er.async_get(self.hass).async_get(name[3:])
+                shown = (entry.options.get("sensor") or {}) if entry is not None else {}
+                places = shown.get("display_precision")
+                out[name] = self._mark_of(places if places is not None else shown.get("suggested_display_precision"))
             elif name.startswith("target:"):
                 out[name] = self._mark_of(self._held_by(*name.split(":", 2)[1:]))
             elif dom in ("automation", "script"):

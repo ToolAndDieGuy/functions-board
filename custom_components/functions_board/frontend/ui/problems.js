@@ -689,7 +689,8 @@ export const problemsPart = {
     // a label or a device it asks for holds ("target:area:<id>"). An answer is of just these; the integration holds them against
     // what Home Assistant has (reader.given_now, checks.py). (0.39.0b12) And of what the home adds besides: which automations and scripts it
     // was handed to begin with ("items": the ones met on the way are none of these), which of the automations were on, where the
-    // check doesn't say ("on:<entity>"), which entity an id of the registry stands for ("reg:<id>"), and the time zone ("zone").
+    // check doesn't say ("on:<entity>"), which entity an id of the registry stands for ("reg:<id>"), and the time zone ("zone"). (0.39.0b13) And to
+    // how many places a sensor is shown, where a template asked for it as shown ("dp:<entity>").
     // of(items, { ids: all it was to be handed, also one that couldn't be read; start: the check's })
     async _checksWith(label, list, given, also = []) {
       const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).filter((e) => /^(automation|script)\./.test(e));
@@ -705,7 +706,7 @@ export const problemsPart = {
       const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
       const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()),
-        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived };
+        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), prec: (id) => this._placesOf(id), derived };
       const of = async (items, w = {}) => {
         const ids = (w.ids || items.map((x) => x.id)).filter((id) => /^(automation|script)\./.test(id)), says = (v) => textMark(canon(v));
         const cfgs = items.map((x) => x.cfg), given = new Map([...ids.map((id) => [id, null]), ...items.map((x) => [x.id, this._markOf(x.cfg)]), ['items', says([...ids].sort())], ['zone', says(o.tz)],
@@ -715,6 +716,7 @@ export const problemsPart = {
         // that got a light in between made the check "can't tell", and its answer was of neither)
         const held = new Map(), note = async (id, read) => { if (!held.has(id)) held.set(id, read()); const v = await held.get(id); if (!given.has(id)) given.set(id, this._markOf(v)); return v; };
         return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o, { given, entityOf: (x) => { const e = o.entityOf(x); given.set('reg:' + x, e == null ? null : says(e)); return e; }, fetch: (id) => note(id, () => o.fetch(id)), scene: (id) => note(id, () => o.scene(id)),
+          prec: (id) => { const n = o.prec(id); given.set('dp:' + id, n == null ? null : says(n)); return n; },
           // (an MQTT entity's rule says which messages it goes by: it is part of a run that sent one, and of no other)
           onMqtt: () => { mq.splice(0).forEach(ruled); },
           resolve: (ref) => { const k = 'target:' + ref; if (!held.has(k)) { const l = o.resolve(ref); held.set(k, l); given.set(k, textMark(canon([...l].sort()))); } return held.get(k); } });

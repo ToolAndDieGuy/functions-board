@@ -56,7 +56,7 @@ of it there and **Try again**; that check is in no count of passes. (After an up
 than the one before, every check is to be run again once.)
 
 **What the three outcomes of a run mean.** *Runs to the end*: at least one run finished. *Is stopped before the end*: none finished, and one
-was stopped, by a condition or a stop step. *Doesn't run*: no run began. One that did something and was then stopped has run, and so
+was stopped, by a condition or a stop step. *Doesn't run*: no run began. One that did something and was then stopped has run (the check says so and, where it shouldn't have run, the first thing it did), and so
 has one that waits its turn: it is the same count a [rule](rules.md) goes by ("runs at most 1 time").
 
 **While a device is unavailable**, its attributes aren't known, though Home Assistant still shows the last ones: a rule about a

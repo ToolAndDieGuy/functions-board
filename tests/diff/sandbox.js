@@ -51,6 +51,8 @@ async function runOne(sc, render = null) {
     states, items: Object.entries(sc.automations).map(([id, cfg]) => ({ id: 'automation.' + id, cfg })).concat(Object.entries(sc.scripts || {}).map(([id, cfg]) => ({ id: 'script.' + id, cfg }))), now: start, tz,
     // the corpus has no templates but MQTT entities' own (mqttTpl): another one here is a mistake in the corpus
     tpl: async (t, vars, eng, opt) => (render ? render.render(t, vars, eng, opt) : opt && opt.raw ? mqttTpl(t, vars) : { ok: false, err: 'no templates in the differential corpus: ' + t }),
+    // (0.39.0b13) the places shown of a sensor, as the board has them of its registry
+    prec: (id) => (sc.dp || {})[id],
     ask: async () => true, name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition'),
     // helpers that follow what they read: the rule as functions_board/sources gives it
     // (and MQTT entities, in the order Home Assistant sets them up)

@@ -668,13 +668,14 @@ def ws_template_env(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         vol.Optional("before", default=""): vol.All(str, vol.Length(max=render.MAX_TEXT)),
         vol.Required("templates"): vol.All([vol.All(str, vol.Length(max=render.MAX_TEXT))], vol.Length(max=render.MAX_ITEMS)),
         vol.Required("items"): vol.All([{vol.Required("t"): int, vol.Required("v"): dict}], vol.Length(max=render.MAX_ITEMS)),
+        vol.Optional("tz"): vol.All(str, vol.Length(max=100)),  # (0.39.0b13; not from a page before that)
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_template_render(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Each template with its variables, rendered once: {rows: [{r: its value} or {e: why there is none}]}."""
-    connection.send_result(msg["id"], {"rows": await _board(hass).renderer(hass).render(msg["before"], msg["templates"], msg["items"])})
+    connection.send_result(msg["id"], {"rows": await _board(hass).renderer(hass).render(msg["before"], msg["templates"], msg["items"], msg.get("tz"))})
 
 
 # ---------- snapshots of the whole home (0.22.0, snapshots.py) ----------

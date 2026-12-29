@@ -65,8 +65,11 @@ class Renderer:
             self._texts.move_to_end(text)
         return one
 
-    async def render(self, before: str, templates: list[str], items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Each item's value ({"r"}), or why there is none ({"e"}; "late": it took too long, which another time it may not)."""
+    async def render(self, before: str, templates: list[str], items: list[dict[str, Any]], tz: str | None = None) -> list[dict[str, Any]]:
+        """Each item's value ({"r"}), or why there is none ({"e"}; "late": it took too long, which another time it may not).
+
+        (0.39.0b13) tz: the time zone the run is played in. now(), as_local() and the rest go by Home Assistant's: once that is another, what
+        they came to is no answer to what was asked, and none is given ("why": "zone")."""
         rows: list[dict[str, Any]] = []
         async with self._lock:
             began = time.monotonic()
@@ -74,11 +77,16 @@ class Renderer:
                 if not 0 <= item["t"] < len(templates):
                     rows.append({"e": "no such template"})
                     continue
-                rows.append(await self._one(before + templates[item["t"]], item["v"]))
+                # (looked at before and after: a template tried in a worker lets the loop go on)
+                row = await self._one(before + templates[item["t"]], item["v"]) if self._in(tz) else None
+                rows.append(row if row is not None and self._in(tz) else {"e": "Home Assistant's time zone has changed", "why": "zone", "late": True})
                 if time.monotonic() - began > TURN:
                     await asyncio.sleep(0)
                     began = time.monotonic()
         return rows
+
+    def _in(self, tz: str | None) -> bool:
+        return tz is None or tz == self.hass.config.time_zone
 
     async def _one(self, text: str, variables: dict[str, Any]) -> dict[str, Any]:
         one = self._text(text)

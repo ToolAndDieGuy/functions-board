@@ -166,6 +166,13 @@ class Core extends FakeHA {
   async act(...a) { await this.meanwhile(...a); await this.settled(); }
   meanwhile(domain, service, entity_id, data = {}) { return this.host.ask('act', { domain, service, data, target: entity_id ? { entity_id } : null }); }
   async report(entity_id, state, attributes) { await this.host.ask('state', { entity_id, state, attributes }); await this.settled(); }
+  // the home moved to another time zone: Home Assistant's frontend reads its configuration again, and hands it to every page that is open
+  async zone(tz) {
+    await this.conn.ask({ type: 'config/core/update', time_zone: tz });
+    this.config = await this.conn.ask({ type: 'get_config' });
+    await this.push();
+    await this.settled();
+  }
   // time gone by in Home Assistant: everything due by then, run
   async later(seconds) { await this.host.ask('later', { seconds }); await this.settled(); }
   // what Home Assistant has stored for an automation or script, and storing one as its own editor does

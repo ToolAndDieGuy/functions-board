@@ -5,7 +5,7 @@ import { canon } from '../constants.js';
 import { playCheck, runCheck } from './checks.js';
 import { effectOf, effectSig, tells } from './outcome.js';
 import { sbxOwn } from './past.js';
-import { ruleLanes } from './rules.js';
+import { isRule, ruleEnts, ruleLanes, runRule } from './rules.js';
 import { attrStr, localAt } from './values.js';
 
 /* ---------- outcomes, worst first: 'broken' newly, 'cant' it can't be told, 'already' in both, 'fixed', 'same' passes in both,
@@ -180,26 +180,55 @@ export const cmpLane = (one, side, id, attr) => ruleLanes(one[side].log, one.at,
 // attribute recorded as another, by nothing they did, happened to both and stays: a fan put on high by hand while the thermostat stayed
 // "heat" was left out with the rest, and the comparison said that nothing came up. A device takes its time, though: on the way to what
 // they set (a light fading up, a blind going down) it reports what lies between, and that is their doing as well.
-// → the check with the steps left, own: how many recorded changes were theirs altogether
-const OWN_WAY = 60000, MOVING = /^(opening|closing|locking|unlocking)$/;
+// (0.39.0b13) What they set is waited for once, until the record has it (or OWN_WAY is over). A value that isn't it is their doing only
+// before that, and only where there is a way to be on: a number of a thing that moves, between what it was and what it was set to, or
+// "opening" before "open". A fan mode has none: put on high by hand and later back on what they had set, it was taken for a fan on its
+// way for a minute, both changes were left out, and the rule they broke "didn't come up". One allowance: some lights say at once that
+// they are there, and then tell each step of the way (BACK). What is left out on such grounds is said, with its time.
+// → the check with the steps left, own: how many recorded changes were theirs altogether, took: what was left out: [{ t, id, attr (null: its
+// state), v, to: what they had set, way: whether it was on its way there (false: it is just that) }]
+const OWN_WAY = 60000, BACK = 10000, MOVING = { opening: ['open'], closing: ['closed', 'open'], locking: ['locked'], unlocking: ['unlocked'] };
+const WAYS = new Set(['brightness', 'color_temp', 'color_temp_kelvin', 'hs_color', 'rgb_color', 'rgbw_color', 'rgbww_color', 'xy_color', 'current_position', 'current_tilt_position', 'percentage', 'volume_level']);
+// a number between two (none is 0: a light that was off), and of a color one of its parts at least, since they don't all go one way
+const between = (a, v, b) => {
+  if (Array.isArray(v)) return v.some((x, i) => between(Array.isArray(a) ? a[i] : null, x, Array.isArray(b) ? b[i] : null));
+  const [x, y, z] = [a, v, b].map((n) => (n == null ? 0 : typeof n === 'number' ? n : NaN));
+  return v != null && Math.min(x, z) <= y && y <= Math.max(x, z);
+};
 export async function cmpOwnOut(c, o, written) {
-  const steps = [], taken = new Set(), rows = new Map();
+  const steps = [], taken = new Set(), rows = new Map(), took = [];
   let t = c.at, own = 0;
   c.steps.forEach((s) => { if (s.op === 'advance') t += s.ms; else if (s.op === 'set' && written.has(s.id)) rows.set(s.id, (rows.get(s.id) || []).concat({ s, t })); });
+  const valOf = (s, k) => (k == null ? String(s.state) : (s.attrs || {})[k] ?? null), same = (a, b) => canon(a ?? null) === canon(b ?? null);
+  // what they last set of it (its state, or one attribute), if nobody else has set it since: { t, till: how long it may be on its way }
+  const setBy = (eng, id, k) => {
+    const e = eng.log.filter((x) => x.kind === 'state' && x.key === id && (k == null ? String(x.from) !== String(x.to) : !!x.attrs && k in x.attrs)).pop();
+    if (!e || e.by === 'you') return null;
+    const call = eng.log.find((x) => x.id === e.cause), over = Number(((call && call.data) || {}).transition);
+    return { t: e.t, till: e.t + OWN_WAY + (over > 0 ? over * 1000 : 0) };
+  };
+  // whether one that isn't what they set is on its way there
+  const onWay = (eng, id, k, i, x) => {
+    const list = rows.get(id), at = list[i].t, v = valOf(list[i].s, k), w = setBy(eng, id, k), is = (r) => same(valOf(r.s, k), x);
+    if (!w || at > w.till || !list.slice(i + 1).some((r) => r.t <= w.till && is(r))) return false;
+    if (k == null) return (MOVING[v] || []).includes(String(x)) && !eng._named(v) && !list.slice(0, i).some((r) => r.t >= w.t && is(r));
+    const old = list.filter((r) => r.t < w.t).pop(), from = old ? valOf(old.s, k) : ((c.start[id] || {}).attributes || {})[k];
+    return WAYS.has(k) && between(from, v, x) && (at <= w.t + BACK || !list.slice(0, i).some((r) => r.t >= w.t && is(r)));
+  };
   // what of a recorded change isn't theirs, as a step; null: nothing
   const others = (eng, s) => {
-    const now = eng.get(s.id), list = rows.get(s.id), i = list.findIndex((r) => r.s === s), had = i ? list[i - 1].s.attrs : (c.start[s.id] || {}).attributes, A = s.attrs || {}, was = had || {};
+    const now = eng.get(s.id), list = rows.get(s.id), i = list.findIndex((r) => r.s === s), had = i ? list[i - 1].s : c.start[s.id] || {}, A = s.attrs || {}, was = (i ? had.attrs : had.attributes) || {}, out = [];
     if (!now) return s;
-    // (when they last set it: its state, or that attribute; and whether the record gets to what they set soon enough after)
-    const at = (k) => eng.log.reduce((l, e) => (e.kind === 'state' && e.key === s.id && e.by !== 'you' && (k == null ? String(e.from) !== String(e.to) : !!e.attrs && k in e.attrs) ? e.t : l), null);
-    const gets = (k, is) => { const w = at(k); return w != null && list.slice(i + 1).some((r) => r.t <= w + OWN_WAY && is(r.s)); };
-    if (String(now.state) !== String(s.state) && !(MOVING.test(s.state) && !eng._named(s.state) && gets(null, (r) => String(r.state) === String(now.state)))) return s;
+    const theirs = (k, v, x, way) => { if (setBy(eng, s.id, k)) out.push({ t: list[i].t, id: s.id, attr: k, v, to: x, way }); };
+    if (String(now.state) !== String(s.state)) { if (!onWay(eng, s.id, null, i, now.state)) return s; theirs(null, s.state, now.state, true); }
+    else if (String(had.state) !== String(s.state)) theirs(null, s.state, now.state, false);
     const left = {};
     [...new Set([...Object.keys(was), ...Object.keys(A)])].forEach((k) => {
       const v = k in A ? A[k] : null, x = (now.attributes || {})[k];
-      if (canon(k in was ? was[k] : null) === canon(v) || canon(x == null ? null : x) === canon(v) || !tells(String(s.state), k, v)) return;
-      if (!gets(k, (r) => canon((r.attrs || {})[k]) === canon(x))) left[k] = v;
+      if (same(k in was ? was[k] : null, v) || !tells(String(s.state), k, v)) return;
+      if (same(x, v)) theirs(k, v, x, false); else if (onWay(eng, s.id, k, i, x)) theirs(k, v, x, true); else left[k] = v;
     });
+    took.push(...out);
     return Object.keys(left).length ? { op: 'set', id: s.id, state: null, attrs: left } : null;
   };
   await playCheck(c, Object.assign({}, o, { play: async (eng, s, go) => {
@@ -210,7 +239,34 @@ export async function cmpOwnOut(c, o, written) {
     if (s.op === 'advance' && last && last.op === 'advance') steps[steps.length - 1] = { op: 'advance', ms: last.ms + s.ms }; else steps.push(s);
     await go(eng, s);
   } }), o.states);
-  return Object.assign({}, c, { steps, own });
+  return Object.assign({}, c, { steps, own, took });
+}
+// (0.39.0b13) what the record itself says of a rule, whoever did it: c: the check as recorded, before anything is left out; id → r (runRule),
+// for each rule it broke. A replay goes by who did what, which is worked out; that the light was on for an hour is not
+export function cmpRecorded(c, end) {
+  const log = [], now = new Map(Object.entries(c.start || {}).map(([id, s]) => [id, { state: s.state, attributes: s.attributes || {} }]));
+  let t = c.at;
+  c.steps.forEach((s, i) => {
+    if (s.op === 'advance') t += s.ms;
+    if (s.op !== 'set' || s.press) return;
+    const was = now.get(s.id) || { state: null, attributes: {} }, state = s.state == null ? was.state : String(s.state), attributes = s.whole ? s.attrs || {} : Object.assign({}, was.attributes, s.attrs || {});
+    log.push({ id: i, kind: 'state', key: s.id, t, from: was.state, to: state, attrs: Object.fromEntries([...new Set([...Object.keys(was.attributes), ...Object.keys(attributes)])].filter((k) => canon(was.attributes[k]) !== canon(attributes[k])).map((k) => [k, k in attributes ? attributes[k] : null])) });
+    now.set(s.id, { state, attributes });
+  });
+  const lanes = ruleLanes(log, c.at, (id) => (c.start || {})[id] || null);
+  return new Map(c.expect.map((x, i) => [i, isRule(x) && ruleEnts(x).length ? runRule(x, lanes, end || t) : null]).filter(([, r]) => r && !r.ok && r.at != null));
+}
+// ... put beside what the two runs came to: one that neither of them broke (r.rec: when it was, in the record). It can be told when the
+// automations were others then. It can't when a value of what the rule is about was left out as on its way somewhere: that is a guess
+export function cmpRecordPut(one, recorded, took) {
+  one.rows.forEach((r) => {
+    const b = recorded.get(r.i);
+    if (!b || !['same', 'idle'].includes(r.outcome)) return;
+    r.rec = Object.assign({}, b, { guess: took.some((x) => x.way && x.t >= b.at && x.t <= b.to && ((x.id === r.x.id && x.attr === (r.x.attr || null)) || (x.id === r.x.other && x.attr === (r.x.otherAttr || null)))) });
+    if (r.rec.guess) r.outcome = 'cant';
+  });
+  one.outcome = cmpWorst(one.rows.map((r) => r.outcome));
+  return one;
 }
 // the sun as a period of history began: up or down, and when it next rose and set. The recorder has when it did (its state),
 // not when it next would (its attributes, left out of history), which is what sun triggers and conditions go by; where it has

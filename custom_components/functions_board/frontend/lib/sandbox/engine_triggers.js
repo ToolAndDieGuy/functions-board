@@ -3,7 +3,7 @@
 import { EXACT_RE, TPL_RE, canon, toList } from '../constants.js';
 import { T } from '../i18n.js';
 import { SBX_ETRIG, SBX_ETRIG_OWN, SBX_HOLD_MS, sbxTo } from './devices.js';
-import { WD, asBool, durMs, fmtDur, haAtLeast, localOn, nextLocal, parseHMS, tzParts } from './values.js';
+import { WD, asBool, durMs, fmtDur, haAtLeast, localOn, nextLocal, numBack, numSteps, numWhole, parseHMS, tzParts } from './values.js';
 
 export const engineTriggers = {
   // ---- zones: a person or tracker is in one when its state is the zone's name ("home" for zone.home)
@@ -83,7 +83,8 @@ export const engineTriggers = {
     return drop;
   },
   _etargets(t, spec) {
-    const tg = t.target || {}, out = new Set(), direct = new Set();
+    // (0.39.0b13) one that is only ever about one entity (the sun's elevation) has no target to say
+    const tg = spec.only ? { entity_id: spec.only } : t.target || {}, out = new Set(), direct = new Set();
     toList(tg.entity_id).forEach((x) => { if (typeof x === 'string' && EXACT_RE.test(x)) { out.add(x); direct.add(x); } });
     ['area_id', 'floor_id', 'label_id', 'device_id'].forEach((k) => toList(tg[k]).forEach((x) => {
       if (typeof x === 'string' && this.o.resolve) this.o.resolve((k === 'device_id' ? 'device' : k.slice(0, -3)) + ':' + x).forEach((e) => out.add(e));
@@ -105,21 +106,56 @@ export const engineTriggers = {
     if (v == null && ds.attr === 'is_closed') return st.state === 'closed' ? true : ['open', 'opening', 'closing'].includes(st.state) ? false : null;
     return v;
   },
-  // (0.39.0b12) a number in the unit the trigger compares in, for one that has one (spec.u: from Home Assistant's own converters): 105 °F
-  // isn't above 50 °C. null: in a unit it can't be compared by. An entity that doesn't say its unit is taken as it is
-  _eIn(spec, n, unit) { const u = spec && spec.u, c = u && unit != null ? u[unit] : null; return n == null || !u || unit == null ? n : c ? n * c[0] + c[1] : null; },
-  _eUnit(st) { const A = (st && st.attributes) || {}; return A.temperature_unit != null ? A.temperature_unit : A.unit_of_measurement; },
+  // ---- a trigger on a number: one reading of each number that goes into it, whoever asks (0.39.0b13). Whether it fires, whether it
+  // changed, what its limit is, and what Explore tries were each told apart, and each forgot something: a unit, a scale, a limit that is
+  // an entity's. Everything is compared as Home Assistant compares it: in the trigger's own unit (spec.u, the steps of Home Assistant's
+  // converters in their order; spec.vu, the one unit it takes), at its own scale (spec.as, a light's brightness in percent)
+  // The unit an entity's number is in: from its own attribute for a thermostat's (from 2026.12; before, Home Assistant's own unit, which is
+  // what the number is taken to be in)
+  _eUnitOf(spec, id, st) {
+    const A = (st && st.attributes) || {}, ds = spec.d[id.split('.')[0]] || {};
+    return ds.ua ? A[ds.ua] : A.unit_of_measurement;
+  },
+  // what turns the entity's number into the one compared; null: Home Assistant doesn't compare one in that unit
+  _eSteps(spec, id, st) {
+    const ds = spec.d[id.split('.')[0]] || {}, unit = this._eUnitOf(spec, id, st);
+    if (spec.u) { const u = spec.u[unit]; return u || (ds.ua && unit == null && !haAtLeast(this.o.haVersion, '2026.12') ? [] : null); }
+    return spec.vu && !ds.attr && unit !== spec.vu ? null : spec.as || [];
+  },
+  // the number it looks at, as it compares it; null: there is none
+  _eNum(spec, id, st) {
+    const n = numWhole(this._eval(spec, id, st)), how = n == null ? null : this._eSteps(spec, id, st);
+    return how && numSteps(n, how);
+  },
+  // a limit, as it compares it: { n, from, unit, own, why }. from: the entity it is of; own: its number as written there; why it can't be
+  // told: gone (no such entity), nan (no number), unit (one it isn't compared in)
+  _eLim(spec, c) {
+    if (c == null) return { n: null, why: 'nan' };
+    if (typeof c !== 'object') { const n = numWhole(c); return { n, own: n, unit: spec.vu || null, why: n == null ? 'nan' : null }; }
+    const by = c.number == null && c.entity ? String(c.entity) : null, st = by ? this.get(by) : null, own = by ? (st ? numWhole(st.state) : null) : numWhole(c.number);
+    const unit = by ? ((st && st.attributes) || {}).unit_of_measurement : c.unit_of_measurement || spec.vu, out = { n: null, from: by, own, unit: unit == null ? null : unit };
+    if (by && !st) return Object.assign(out, { why: 'gone' });
+    if (own == null) return Object.assign(out, { why: 'nan' });
+    const how = spec.u ? spec.u[unit] || (!by && unit == null ? [] : null) : by && spec.vu && unit !== spec.vu ? null : [];
+    return how ? Object.assign(out, { n: numSteps(own, how), why: null }) : Object.assign(out, { why: 'unit' });
+  },
+  // a number as compared, as the entity would have it: 50 °C is 122 for one in °F, 50 % of a light's brightness 127.5
+  _eOwn(spec, id, st, n) {
+    const how = this._eSteps(spec, id, st);
+    return n == null || !how ? null : how.length ? Number(numBack(n, how).toPrecision(10)) : n;
+  },
+  // its limits: { above, below } (between and outside have both)
+  _eLims(spec, t) {
+    const th = (t.options || {}).threshold || {}, two = th.type === 'between' || th.type === 'outside';
+    return { above: two ? this._eLim(spec, th.value_min) : th.type === 'above' ? this._eLim(spec, th.value) : null, below: two ? this._eLim(spec, th.value_max) : th.type === 'below' ? this._eLim(spec, th.value) : null };
+  },
   _eThr(t, v, spec) {
-    if (v == null || !isFinite(v)) return false;
-    const th = (t.options || {}).threshold || {}, type = th.type || 'any';
-    const lim = (c) => (c == null ? null : typeof c === 'number' ? c : c.number != null ? this._eIn(spec, parseFloat(c.number), c.unit_of_measurement) : c.entity ? this._eIn(spec, this._limit(c.entity), this._eUnit(this.get(c.entity))) : null);
-    if (type === 'any') return true;
-    if (type === 'above') { const l = lim(th.value); return l != null && v > l; }
-    if (type === 'below') { const l = lim(th.value); return l != null && v < l; }
-    const a = lim(th.value_min), b = lim(th.value_max);
-    if (a == null || b == null) return false;
-    const btw = a <= v && v <= b;
-    return type === 'between' ? btw : !btw;
+    if (v == null) return false;
+    const type = ((t.options || {}).threshold || {}).type || 'any', { above, below } = this._eLims(spec, t);
+    if ((above && above.n == null) || (below && below.n == null)) return false;
+    if (type === 'above') return v > above.n;
+    if (type === 'below') return v < below.n;
+    return type === 'any' || (above.n <= v && v <= below.n) === (type === 'between');
   },
   _eValid(spec, t, id, st) {
     if (!st) return false;
@@ -131,7 +167,7 @@ export const engineTriggers = {
         if (spec.btn) return this._btnValid(spec, t, id, st);
         if (spec.evt === 'options') return has((t.options || {}).event_type, st.attributes.event_type);
         return Array.isArray(spec.evt) ? spec.evt.includes(st.attributes.event_type) : true;
-      case 'num_changed': case 'num_crossed': { const n = parseFloat(v); return this._eThr(t, isFinite(n) ? this._eIn(spec, n, this._eUnit(st)) : null, spec); }
+      case 'num_changed': case 'num_crossed': return this._eThr(t, this._eNum(spec, id, st), spec);
       case 'cover': { const ds = spec.d[id.split('.')[0]] || {}; return v === ds.tv || String(v) === String(ds.tv); }
       case 'counter': {
         const n = parseFloat(st.state), A = st.attributes || {};
@@ -190,7 +226,7 @@ export const engineTriggers = {
       case 'transition': return !same && has(spec.from, a);
       case 'origin': { const f = String(toList(spec.from)[0]); return String(a) === f && String(b) !== f; }
       case 'stateless': case 'changed': return old.state !== nu.state;
-      case 'num_changed': return !same;
+      case 'num_changed': return this._eNum(spec, id, old) !== this._eNum(spec, id, nu);
       case 'num_crossed': return !this._eValid(spec, t, id, old);
       case 'cover': return a != null && !same;
       case 'counter': {
@@ -206,7 +242,8 @@ export const engineTriggers = {
     const ents = this._etargets(t, spec);
     if (!ents.includes(id) || !this._eTrans(spec, t, id, old, nu) || !this._eValid(spec, t, id, nu)) return false;
     const beh = (t.options || {}).behavior || 'each';
-    const others = ents.filter((e) => e !== id).map((e) => [e, this.get(e)]).filter(([, st]) => st && !['unavailable', 'unknown'].includes(st.state));
+    const others = ents.filter((e) => e !== id).map((e) => [e, this.get(e)]).filter(([e, st]) => st && !['unavailable', 'unknown'].includes(st.state)
+      && !(spec.full && (spec.d[e.split('.')[0]] || {}).attr && this._eval(spec, e, st) == null));
     if (beh === 'first' || beh === 'any_first') return !others.some(([e, st]) => this._eValid(spec, t, e, st));
     if (beh === 'all' || beh === 'last') return others.every(([e, st]) => this._eValid(spec, t, e, st));
     return true;
