@@ -900,7 +900,15 @@ test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little
   // says the same of the same
   fake.givenNow = { [A]: 'f'.repeat(18) };
   const n0 = sent().length;
-  await el(page, (b, l) => { b._heldOld(); return Promise.all([b._runChecks(l, null, true), b._runChecks(l)]); }, lid);
+  // (the pressed one is over first, and the integration's answer to it comes when both are: in any other order there is nothing to lose)
+  let answer; fake.holdResults = new Promise((r) => { answer = r; });
+  await el(page, async (b, l) => {
+    const real = b._checksWith; let n = 0, first = null;
+    b._checksWith = async function (...a) { const second = n++ === 1, r = await real.apply(this, a); if (second) await first; return r; };
+    b._heldOld();
+    try { first = b._runChecks(l, null, true); await Promise.all([first, b._runChecks(l)]); } finally { b._checksWith = real; }
+  }, lid);
+  answer(); fake.holdResults = null;
   const pair = await until(async () => { const s = await stand(); return sent().length > n0 && !/^1/.test(s.n) ? s : null; }, 6000) || await stand();
   check('0.39.0b15 two runs side by side: refused, neither stands as passed', pair.n === '0,1,1,0' && !/Passes/.test(pair.sum + pair.row), { pair, took: sent().slice(n0).map((r) => r.took.length) });
   fake.givenNow = null;

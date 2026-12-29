@@ -22,6 +22,9 @@ async function comparing({ home, page, board }) {
   return { list, async compare(to) {
     const before = await home.picture(), steps = JSON.stringify(await board.steps());
     await d.openEdit(DAWN); await d.setTime(to);
+    // (0.39.0b15: ... and so is what the step before it left to be told: how the checks came out is told once more a second or two after a
+    // delete, by the page's clock. Compare tells none of it, and it fell inside one, one time in 1,100)
+    await home.settled({ looks: 6 });
     const from = home.calls.length;
     let res = null;
     if (await d.canCompare()) { await d.compare(); res = await d.result(); await d.cancel(); }
