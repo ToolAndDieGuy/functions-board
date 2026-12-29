@@ -32,6 +32,12 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   const probe = mkOf(items.concat([washer]))();
   await probe.start();
   const ins = probe.inputs(), vals = (id) => ((ins.ents.find((x) => x.id === id && !x.attr) || {}).vals || []).map((v) => v.v);
+  {
+    const only = auto('only', { triggers: [{ trigger: 'event', event_type: 'x' }], conditions: ["{{ states('input_boolean.away') == states('lock.front') }}"], actions: [] });
+    const p1 = mkOf([only], Object.assign({ 'input_boolean.away': S('off'), 'lock.front': S('locked') }, home))(); await p1.start();
+    const v1 = (id) => ((p1.inputs().ents.find((x) => x.id === id) || {}).vals || []).map((v) => v.v).sort().join();
+    check('0.39.0b12 inputs: something only read, with no state of it named anywhere, can be put in each of its two', v1('input_boolean.away') === 'off,on' && v1('lock.front') === 'locked,unlocked', [v1('input_boolean.away'), v1('lock.front')]);
+  }
   check('inputs: something a config only ever names in one state can be put in its other one too', vals(GUEST).join() === 'on,off' && vals(DOOR).join() === 'closed,open', [vals(GUEST), vals(DOOR)]);
   check('inputs: ... and what is named both ways is left as it is', vals(MOTION).join() === 'on,off', vals(MOTION));
   const tp = mkOf([auto('warm', { triggers: [{ trigger: 'template', value_template: "{{ states('sensor.temp')|float(0) > 25 }}" }], actions: [] }), auto('wash', { triggers: [{ trigger: 'state', entity_id: POWER }], conditions: [{ condition: 'template', value_template: '{{ trigger.to_state.state|float(0) < 5 and trigger.from_state.state|float(0) > 50 }}' }], actions: [] })])();
@@ -78,10 +84,11 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   await L.sbxReach(mkOf(items.concat([never])), one, { budget: 8000, tz: TZ, only: guest.id });
   check('reach: aimed at one piece, that one is found and the search is over', L.reachResult(one).pieces[0].level === 2 && one.tried < 300, one.tried);
   // from what was already done (with no time for more than each thing by itself: only what was done first gets it there)
-  const from = L.reachNew([guest.id]);
-  await L.sbxReach(mkOf(items), from, { budget: 1500, tz: TZ, prefix: [{ op: 'set', id: GUEST, state: 'on' }, { op: 'advance', ms: 60000 }] });
-  const fp = L.reachResult(from).pieces[0], fs = fp.key ? L.reachResult(from).all.get(fp.key).steps : [];
-  check('reach: started from what was done already, each thing by itself is done after it, and the scenario has it in it', fp.level === 2 && did(fs) === `${GUEST}=on,${MOTION}=on`, [fp.level, fs]);
+  // (0.39.0b12: looked at as it is played: the search finds its way there without being helped, and cuts what it found to what it takes)
+  const from = L.reachNew([guest.id]), engs = [], mkF = mkOf(items);
+  await L.sbxReach(() => { const e = mkF(); engs.push(e); return e; }, from, { budget: 1500, tz: TZ, prefix: [{ op: 'set', id: POWER, state: '9' }, { op: 'set', id: GUEST, state: 'on' }, { op: 'advance', ms: 60000 }] });
+  const fp = L.reachResult(from).pieces[0], first = engs.map((e) => e.log.filter((x) => x.kind === 'state' && x.by === 'you').slice(0, 2).map((x) => x.key).join()).filter(Boolean).slice(0, 6);
+  check('reach: started from what was done already, each thing by itself is done after it', fp.level === 2 && first.length === 6 && first.every((x) => x === `${POWER},${GUEST}`), [fp.level, first]);
   // goals looked for in the same scenarios: a rule, with what it is about
   const rule = L.cleanRule({ k: 'apart', id: FAN, is: 'on', other: DOOR, otherIs: 'open', secs: 5 });
   const exr = L.reachNew(items.map((x) => x.id), [{ key: 'r0', kind: 'rule', x: rule, goal: L.seekRule(rule), sets: L.seekSets(rule, home) }]);

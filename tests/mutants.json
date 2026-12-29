@@ -18913,12 +18913,12 @@
   "expect": "one setter, or too few to save an arrow"
  },
  {
-  "name": "explore: something named in one state only can't be put in its other",
+  "name": "explore: something only read can't be put in its two states",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "if (pair && x.vals.length < 2) pair.forEach(",
   "replace": "if (false) pair.forEach(",
   "suite": "explore",
-  "expect": "can be put in its other one too"
+  "expect": "something only read, with no state of it named anywhere"
  },
  {
   "name": "explore: what is named both ways gets its states again",
@@ -18974,7 +18974,7 @@
   "find": "const SBX_PAIR = { cover: ['open', 'closed'],",
   "replace": "const SBX_PAIR = { cover: ['closed'],",
   "suite": "explore",
-  "expect": "one already in the state its trigger names is come to from the other state"
+  "expect": "can be put in its other one too"
  },
  {
   "name": "explore: a scenario is cut a minute after the last thing done, not after what the function did",
@@ -19035,8 +19035,8 @@
  {
   "name": "explore: looking again does each thing by itself again",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "if (!ex.singles || !ex.singles.all) {",
-  "replace": "if (true) {",
+  "find": "  if (!ex.singles || !ex.singles.all) {\n    const from = ex.singles ? ex.singles.done : 0;",
+  "replace": "  {\n    const from = 0;",
   "suite": "explore",
   "expect": "looking again with nothing left to find does nothing over"
  },
@@ -19070,7 +19070,7 @@
   "find": "if (/\"weekday\"/.test(text)) of.waits",
   "replace": "if (false) of.waits",
   "suite": "explore",
-  "expect": "a condition on the day of the week is come to by waiting for the day"
+  "expect": "other days are waited for only when a config asks for one"
  },
  {
   "name": "explore: days are waited for whatever the configs ask",
@@ -19421,7 +19421,7 @@
   "replace": "return v == null ? null : String(v); }).filter(Boolean);",
   "suite": "board-explore",
   "only": "Shake it",
-  "expect": "only what the function reads and that changed is shaken"
+  "expect": "what the function reads is shaken"
  },
  {
   "name": "shake: how many orders isn't said",
@@ -25144,7 +25144,7 @@
   "replace": "",
   "suite": "core-merge",
   "only": "Another board with the function open",
-  "expect": "off the list: on Home"
+  "expect": "off the list, on Home; it says why each time"
  },
  {
   "name": "header: a phone's icon goes whenever there is something to undo (0.39.0b10)",
