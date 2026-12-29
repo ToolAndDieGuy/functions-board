@@ -1,32 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b14 (2026-12-29)
 
-What an outside review found in 0.39.0b13: five places where an answer went by something that stood in for what it was about (when a
+0.39.0b14 has what an outside review found in 0.39.0b13: five places where an answer went by something that stood in for what it was about (when a
 change was, how a day ended, how often something happened) and not by the thing itself.
-
-### Changed
-
-- **Explore and Shake it say for how long, and when**, not only how a scenario ends: "Porch lamp is on for 17 h 28 min instead of 1 h, from
-  1:32 PM instead of 6:00 AM the next day". It said "Goes as a day with nothing done does" of a lamp that was on all day, since both ended
-  off. Running at another time, more often, or with another message is said too.
-- **Where scenarios that end alike take different times, Shake it says how far apart**, with **Show the longest** or **Show the shortest**
-  beside **Show**.
-- **What made no difference** in a shake now means just that: the same runs, at the same times, for as long. It only went by how it ended.
-
-### Fixed
-
-- **Compare on recorded history** said "Still passes" where the record had broken a rule, if the change it had left out came before the time
-  the rule was about and still held then. It says **Can't tell**, and why: what both versions take to be so, and from when. A light that
-  only took longer to get there than it does here can't be told either; up to 2 seconds of that is a device answering, and decides nothing.
-- **A color counts as on its way** to another only when all of it is: green was taken for a step from red to a brighter red, and
-  left out. Colors with white in them (RGBW, RGBWW) and hues that pass 359° are read right too.
-- **The sandbox sets RGBW and RGBWW colors** a light is given. It left them as they were.
-- **A failed check on an automation that ran more than once** says of each run what that one did first. A run that was stopped at once was
-  given what the next one did.
-- **Suggested rules** count scenarios: a light that came on three times in one was "shown by 3 scenarios of 1".
-
-## 0.39.0b13 (2026-12-29)
 
 0.39.0b13 has what an outside review found in 0.39.0b12, and what else had the same cause. Most of it is about what a number or a time
 *means* in the sandbox: its unit, its scale, how it is rounded, and the time zone it is told in. **Explore** says what is different about
@@ -219,6 +196,12 @@ a line that names something leads to it, and there is one way back.
 
 ### Changed
 
+- **Explore and Shake it say for how long, and when**, not only how a scenario ends: "Porch lamp is on for 17 h 28 min instead of 1 h, from
+  1:32 PM instead of 6:00 AM the next day". It said "Goes as a day with nothing done does" of a lamp that was on all day, since both ended
+  off. Running at another time, more often, or with another message is said too.
+- **Where scenarios that end alike take different times, Shake it says how far apart**, with **Show the longest** or **Show the shortest**
+  beside **Show**.
+- **What made no difference** in a shake now means just that: the same runs, at the same times, for as long. It only went by how it ended.
 - **Explore's scenarios say what is different about them.** What the function does on any day is told once, as a day: when each piece runs
   and what it changes. Each scenario then says only what goes differently, in sentences, and all that happens is under a fold.
 - **Shake it says what decided it.** Two endings of the same things each say only what is their own, and when each was set where that is the
@@ -411,6 +394,15 @@ a line that names something leads to it, and there is one way back.
 
 ### Fixed
 
+- **Compare on recorded history** said "Still passes" where the record had broken a rule, if the change it had left out came before the time
+  the rule was about and still held then. It says **Can't tell**, and why: what both versions take to be so, and from when. A light that
+  only took longer to get there than it does here can't be told either; up to 2 seconds of that is a device answering, and decides nothing.
+- **A color counts as on its way** to another only when all of it is: green was taken for a step from red to a brighter red, and
+  left out. Colors with white in them (RGBW, RGBWW) and hues that pass 359° are read right too.
+- **The sandbox sets RGBW and RGBWW colors** a light is given. It left them as they were.
+- **A failed check on an automation that ran more than once** says of each run what that one did first. A run that was stopped at once was
+  given what the next one did.
+- **Suggested rules** count scenarios: a light that came on three times in one was "shown by 3 scenarios of 1".
 - **A light's brightness and a player's volume in a trigger** were compared as Home Assistant stores them (0 to 255, 0 to 1), not in
   percent. "Brightness above 50 %" went off at 51 of 255.
 - **A limit that is another entity** in a temperature, power or similar trigger: Explore tried its number in the wrong unit, and found no
