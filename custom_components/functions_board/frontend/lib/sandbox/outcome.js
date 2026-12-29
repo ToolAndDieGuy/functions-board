@@ -7,6 +7,8 @@
 //    one that only says the state again (a closed cover's position of 0, how much of a running timer is left): kept with a check,
 //    "ends closed", "position ends 0" and "is closed ends true" are one thing said three times. (0.39.0b12) Only where the state
 //    leaves no other value: a blind at 45 % is "open" too, so 100 beside "open" says something, and so does a setpoint of 0 beside "off".
+//  - A scenario is told by what goes differently in it than with nothing done (outcomeDiff): a function does most of what it does on
+//    any day, and listed in full, ten scenarios read alike.
 //  - (0.39.0b12) What came of an automation's or a script's runs (runsOf): one account of when each was taken on and how each ended, for
 //    a check's "runs", a rule's count, what Explore and the sandbox offer to expect, and the comparison with the recorder.
 import { EXACT_RE, canon } from '../constants.js';
@@ -58,4 +60,49 @@ export function runsOf(id, log, going = []) {
 export function endOf(id, log, going) {
   const r = runsOf(id, log, going);
   return r.finished ? { k: 'ran', id } : r.stopped && !r.still.length ? { k: 'stopped', id } : null;
+}
+
+// what each automation and script did in a run, in the order they began: [{ id, t: when it first did (null: not known), n: how many times,
+//   sets: [{ id, path: the states it went through, from the one before, attrs: { name: value } as last set }] }]
+export function didBy(eng, going = []) {
+  const byId = new Map(eng.log.map((x) => [x.id, x])), by = new Map();
+  const at = (k, t) => { if (!by.has(k)) by.set(k, { id: k, t, sets: new Map() }); return by.get(k); };
+  const caller = (e) => { let c = byId.get(e.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
+  eng.log.forEach((e) => {
+    if (e.by === 'you') return;
+    if (e.kind === 'call' || (e.kind === 'run' && e.outcome !== 'stopped')) { at(e.key, e.started != null ? e.started : e.t); return; }
+    const f = e.kind === 'state' && !/^(automation|script)\./.test(e.key || '') ? effectOf(e) : null, k = f && caller(e);
+    if (!k) return;
+    const sets = at(k, e.t).sets, q = sets.get(e.key) || { id: e.key, path: [], attrs: {} };
+    if (f.moved) { if (!q.path.length) q.path.push(e.from == null ? null : String(e.from)); q.path.push(f.state); }
+    Object.assign(q.attrs, f.attrs);
+    sets.set(e.key, q);
+  });
+  return [...by.values()].filter((d) => /^(automation|script)\./.test(d.id)).map((d) => { const b = runsOf(d.id, eng.log, going).began; return { id: d.id, t: b.length ? b[0].t : d.t, n: Math.max(1, b.length), sets: [...d.sets.values()] }; }).sort((p, q) => p.t - q.t);
+}
+// everything a run touched, as it was at its end: { id: { state, attrs } }
+export const endStates = (eng) => Object.fromEntries([...new Set(eng.log.filter((e) => e.kind === 'state' && EXACT_RE.test(e.key || '')).map((e) => e.key))].map((id) => { const v = eng.get(id) || {}; return [id, { state: String(v.state), attrs: v.attributes || {} }]; }));
+// one run beside another of the same length (idle: with nothing done), each { out: { states, attrs }, did, end }. real: the states both
+// began from → { more, fewer: the pieces that only the one, or only the other, ran, times: [{ id, n, was }] those run another number of
+// times, ends: [{ id, attr: of an attribute, state, was (null: it had none), idle: whether the function changes it with nothing done too,
+// by: what it was in between, of one that ends as it began }] }
+export function outcomeDiff(a, idle, real = {}) {
+  const at = (r, id) => r.end[id] || (real[id] ? { state: String(real[id].state), attrs: real[id].attributes || {} } : { state: '', attrs: {} });
+  const A = new Map(a.did.map((d) => [d.id, d.n])), B = new Map(idle.did.map((d) => [d.id, d.n])), changes = new Set(idle.out.states.map((s) => s.id));
+  const ids = [...new Set([...a.out.states, ...idle.out.states].map((s) => s.id))], moved = ids.filter((id) => at(a, id).state !== at(idle, id).state);
+  // (what it changed and put back, where the other never touches it: a light that came on and went off again did something)
+  const back = ids.filter((id) => !changes.has(id) && !moved.includes(id)).map((id) => ({ id, state: at(a, id).state, was: at(a, id).state, idle: false, by: a.did.flatMap((d) => d.sets.filter((s) => s.id === id).flatMap((s) => s.path)).find((v) => v != null && v !== at(a, id).state) })).filter((x) => x.by != null);
+  // (an attribute the function set in either is held beside the other's as a state is)
+  const names = new Map(), own = new Map(idle.out.attrs.map((x) => [x.id, x.attrs]));
+  [...a.out.attrs, ...idle.out.attrs].forEach((x) => names.set(x.id, new Set([...(names.get(x.id) || []), ...Object.keys(x.attrs)])));
+  const attrs = [...names].flatMap(([id, l]) => {
+    const p = at(a, id), q = at(idle, id);
+    return [...l].filter((k) => p.attrs[k] != null && tells(p.state, k, p.attrs[k]) && canon(p.attrs[k]) !== canon(q.attrs[k] == null ? null : q.attrs[k]))
+      .map((k) => ({ id, attr: k, state: p.attrs[k], was: q.attrs[k] == null ? null : q.attrs[k], idle: k in (own.get(id) || {}) }));
+  });
+  return {
+    more: [...A.keys()].filter((k) => !B.has(k)), fewer: [...B.keys()].filter((k) => !A.has(k)),
+    times: [...A].filter(([k, n]) => B.has(k) && B.get(k) !== n).map(([id, n]) => ({ id, n, was: B.get(id) })),
+    ends: moved.map((id) => ({ id, state: at(a, id).state, was: at(idle, id).state, idle: changes.has(id) })).concat(back, attrs),
+  };
 }

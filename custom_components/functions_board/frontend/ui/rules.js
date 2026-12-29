@@ -48,7 +48,7 @@ export const rulesPart = {
     _subjName(k, attr) { const n = this._checkName(k); return attr ? `${n} ${attrName(this._hass, this._hass.states[k], attr).toLowerCase()}` : n; },
     _subjVal(k, attr, v) { return attr ? attrValText(this._hass, this._hass.states[k], attr, v) : this._fmtState(k, v); },
     _ruleText(x) {
-      const who = (k, a) => `<span class="ckwho" title="${esc(k)}">${esc(this._subjName(k, a))}</span>`, st = (k, s, a) => esc(String(this._subjVal(k, a, s)).toLowerCase());
+      const who = (k, a) => `<span class="ckwho" title="${esc(k)}">${esc(this._subjName(k, a))}</span>`, st = (k, s, a) => esc(this._valLow(this._subjVal(k, a, s)));
       const name = who(x.id, x.attr), dur = fmtDiffDur(x.secs || 0), is = x.is == null ? '' : st(x.id, x.is, x.attr), other = x.other ? who(x.other, x.otherAttr) : '', otherIs = x.other ? st(x.other, x.otherIs, x.otherAttr) : '';
       if (x.k === 'apart') return x.secs ? T('chk_x_apart', { name, is, other, otherIs, dur }) : T('chk_x_apart_0', { name, is, other, otherIs });
       if (x.k === 'atmost') return x.secs ? T('chk_x_atmost', { name, is, dur }) : T('chk_x_atmost_0', { name, is });
@@ -213,7 +213,7 @@ export const rulesPart = {
       if (x.k === 'within') return s ? T('chk_eg_within', { name, is, other, otherIs, t0, by, dur }) : T('chk_eg_within_0', { name, is, other, otherIs, t0 });
       return s ? T('chk_eg_apart', { name, is, other, otherIs, t0, by, dur }) : T('chk_eg_apart_0', { name, is, other, otherIs });
     },
-    _ruleVal(k, attr, v) { return attr ? String(this._subjVal(k, attr, v)).toLowerCase() : this._stLow(k, v); },
+    _ruleVal(k, attr, v) { return attr ? this._valLow(this._subjVal(k, attr, v)) : this._stLow(k, v); },
     _ruleBadText(bad) { const p = bad && (bad.secs ? 'secs' : bad.n ? 'n' : null); return p ? this._numBadText(bad[p].why, p) : ''; },
     // one of its controls changed: what goes with it follows (another entity: its own states, the likeliest first; another
     // kind: that sentence). x: the rule as it was. → the rule, or null when nothing but that control changed

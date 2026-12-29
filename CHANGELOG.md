@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Explore's scenarios say what is different about them.** What the function does on any day is told once, as a day: when each piece runs
+  and what it changes. Each scenario then says only what goes differently, in sentences, and all that happens is under a fold.
+- **Shake it says what decided it.** Two endings of the same things each say only what is their own, and when each was set where that is the
+  difference ("before Count filter down runs", "after Count filter down has run"). Both used to read the same.
+
+### Fixed
+
+- A measurement in a sentence keeps its unit as it is written: a temperature read "68 °f".
+
 ## 0.39.0b12 (2026-12-29)
 
 0.39.0b12 makes **Explore** work on a real function: it ends in its time, tries what it never tried, and **Shake it** has its button back.

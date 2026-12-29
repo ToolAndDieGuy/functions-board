@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText } from '../../lib/index.js';
+import { attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000, SAMPLE = 24;
 const asideKey = (id) => 'nostart|' + id;
@@ -250,28 +250,76 @@ export const sandboxPartExplore = {
       const shown = list.filter((s, j, all) => s.op !== 'advance' || (j && all[j - 1].op !== 'advance'));
       return `<span class="sbxfs">${shown.map((s) => this._chkStepText(s)).join(' → ') || T('sbx_sh_nothing_set')}</span>`;
     },
-    _sbxExOutText(out) {
-      const nm = (k) => esc(this._boxName(k)), ran = out.ran.filter((k) => /^(automation|script)\./.test(k));
-      // (0.39.0b11) a state with the values set with it; and what was set of something whose state stayed (a thermostat's fan mode)
-      const A = new Map((out.attrs || []).map((a) => [a.id, esc(this._fmtAttrs(a.id, a.attrs, ' ').toLowerCase())])), on = new Set(out.states.map((s) => s.id));
-      const left = out.states.map((s) => `${nm(s.id)} ${esc(String(this._fmtState(s.id, s.state)).toLowerCase()) || T('sbx_ex_empty')}${A.has(s.id) ? ` (${A.get(s.id)})` : ''}`).join(', ');
-      const sets = [...A].filter(([id]) => !on.has(id)).map(([id, w]) => `${nm(id)} ${w}`).join(', ');
-      return [ran.length ? T('sbx_ex_runs', { names: ran.map(nm).join(', ') }) : '', left ? T('sbx_ex_leaves', { what: left }) : '', sets ? T('sbx_ex_sets', { what: sets }) : ''].filter(Boolean).join(' ');
+    // names in a sentence: "A, B & C"
+    _sbxExNames(ids) { const l = ids.map((k) => `<b title="${esc(k)}">${esc(this._boxName(k))}</b>`); return l.length > 1 ? T('names_and', { list: l.slice(0, -1).join(', '), last: l[l.length - 1] }) : l.join(''); },
+    // a time in a scenario that began at t0, in the home's zone: "8:00 AM", "8:00 AM the next day", else with its day
+    _sbxExWhen(t, t0, secs = 'if') {
+      const o = { tz: this._hass.config && this._hass.config.time_zone }, c = timeText(t, Object.assign({ secs }, o));
+      return sameDay(t, t0, o) ? c : sameDay(t, t0 + 864e5, o) ? T('sbx_ex_d_next', { t: c }) : `${dayText(t, Object.assign({ weekday: true }, o))}, ${c}`;
     },
-    // what came of a scenario, in labelled lines. only: the pieces that no other scenario listed runs; adds: those that no saved
-    // check runs (where the two are the same, that says it)
-    _sbxExOutHtml(out, only = [], adds = null) {
-      const nm = (k) => `<span title="${esc(k)}">${esc(this._boxName(k))}</span>`, ran = out.ran.filter((k) => /^(automation|script)\./.test(k)), line = (k, v) => `<span class="sbxol"><span class="sbxk">${esc(k)}</span> ${v}</span>`;
-      const A = new Map((out.attrs || []).map((a) => [a.id, esc(this._fmtAttrs(a.id, a.attrs))])), on = new Set(out.states.map((s) => s.id));
-      const left = out.states.map((s) => `${nm(s.id)} → ${esc(String(this._fmtState(s.id, s.state)) || T('sbx_ex_empty'))}${A.has(s.id) ? ', ' + A.get(s.id) : ''}`), sets = [...A].filter(([id]) => !on.has(id)).map(([id, w]) => `${nm(id)}: ${w}`);
-      return [ran.length ? line(T('sbx_ex_o_runs'), ran.map(nm).join(' · ')) : line(T('sbx_ex_o_runs_0'), ''), left.length ? line(T('sbx_ex_o_leaves'), left.join(' · ')) : '', sets.length ? line(T('sbx_ex_o_sets'), sets.join(' · ')) : '',
-        adds && adds.length ? line(T('sbx_ex_o_new'), adds.map(nm).join(' · ')) : '', only.length && !(adds && adds.length && canon(adds.slice().sort()) === canon(only.slice().sort())) ? line(T('sbx_ex_o_only'), only.map(nm).join(' · ')) : ''].join('');
+    // all that went on in a scenario, a line for each automation and script in the order they began: when, which, and what it changed
+    _sbxExDidHtml(did, t0) {
+      const when = (t) => this._sbxExWhen(t, t0), st = (id, v) => (v == null || v === '' ? T('sbx_ex_empty') : esc(this._stLow(id, v)));
+      // (one that went to and fro many times: where it began and where it ended)
+      const path = (s) => (s.path.length > 4 ? [s.path[0], null, s.path[s.path.length - 1]].map((v, i) => (i === 1 ? '…' : st(s.id, v))) : s.path.map((v) => st(s.id, v))).join(' → ');
+      const sets = (s) => `<span title="${esc(s.id)}">${esc(this._boxName(s.id))}</span> ${[path(s), Object.keys(s.attrs).length ? esc(this._fmtAttrs(s.id, s.attrs)) : ''].filter(Boolean).join(', ')}`;
+      const line = (d) => `<li data-key="${esc(d.id)}"><span class="sbxdt">${esc(d.n > 1 ? T('sbx_ex_d_nth', { t: when(d.t), n: d.n }) : when(d.t))}</span> <span class="sbxdw"><b title="${esc(d.id)}">${esc(this._boxName(d.id))}</b>${d.sets.length ? `<span class="sbxds">${d.sets.map(sets).join('<br>')}</span>` : ''}</span></li>`;
+      const ul = (l) => `<ul class="sbxdid">${l.map(line).join('')}</ul>`, n = did.length > 10 ? 8 : did.length;
+      return ul(did.slice(0, n)) + (did.length > n ? fold({ key: 'did-more', title: esc(P('sbx_ex_d_more', did.length - n)), body: ul(did.slice(n)) }) : '');
+    },
+    // a scenario in sentences: what goes differently in it than in another (outcome.js): the same time with nothing done, or, of two that
+    // end two ways, the other one (vs). real: the states it began from
+    _sbxExDiffHtml(s, real, vs = null) {
+      const o = vs || s.idle, d = outcomeDiff(s, o, real), hand = new Set(s.steps.filter((x) => x.op === 'run').map((x) => x.id)), nm = (id) => this._sbxExNames([id]), mine = new Set(s.steps.filter((x) => x.op === 'set').map(setKey)), says = [];
+      const val = (x, v) => (v == null || v === '' ? T('sbx_ex_empty') : esc(x.attr ? this._valLow(this._subjVal(x.id, x.attr, v)) : this._stLow(x.id, v))), num = (v) => v !== '' && isFinite(Number(v)), also = !vs && o.did.length;
+      // (one that was run by hand is what was done, not what came of it)
+      const more = d.more.filter((k) => !hand.has(k));
+      if (more.length) { const names = this._sbxExNames(more), one = more.length === 1; says.push(also ? (one ? T('sbx_ex_d_also', { names }) : T('sbx_ex_d_also_n', { names })) : one ? T('sbx_ex_d_runs', { names }) : T('sbx_ex_d_runs_n', { names })); }
+      if (d.fewer.length) { const names = this._sbxExNames(d.fewer); says.push(d.fewer.length === 1 ? T('sbx_ex_d_not', { names }) : T('sbx_ex_d_not_n', { names })); }
+      // (how many times is only told of two that took as long)
+      if (s.ms === o.ms) d.times.forEach((x) => says.push(P('sbx_ex_d_times', x.n, { name: nm(x.id), was: x.was })));
+      // (what the function would have changed anyway ends so instead; what only this changes goes from what it was; what was set by hand
+      // on the way isn't said to have gone from what it was before that)
+      d.ends.forEach((x) => {
+        const n = num(x.state), name = x.attr ? `<b title="${esc(x.id)}">${esc(this._subjName(x.id, x.attr))}</b>` : nm(x.id), v = val(x, x.state), was = val(x, x.was);
+        if (x.by != null) says.push(T('sbx_ex_d_back', { name, by: val(x, x.by), v }));
+        else if (vs || x.was == null || (!x.idle && mine.has(setKey(x)))) says.push(n ? T('sbx_ex_d_ends_n', { name, v }) : T('sbx_ex_d_ends', { name, v }));
+        else if (x.idle) says.push(n ? T('sbx_ex_d_instead_n', { name, v, was }) : T('sbx_ex_d_instead', { name, v, was }));
+        else says.push(T('sbx_ex_d_goes', { name, v, was }));
+      });
+      if (!vs && s.ms > 864e5 + 6e4 && o.did.length) says.push(esc(T('sbx_ex_d_long', { d: this._cmpFor(s.ms) })));
+      if (!says.length && d.more.length) says.push(T('sbx_ex_d_runs', { names: this._sbxExNames(d.more) }));
+      return says.map((x) => `<span class="sbxol">${x}</span>`).join('');
+    },
+    // two scenarios that set the same things and ended two ways, each by what is its own: the order, or the time between, as their steps have
+    // it; where those read the same, when it was set, and which piece ran before it in the one and after it in the other. (Both read "Set
+    // the counter to 253": the wait before the first thing done is left out of a line of steps) → [html, html]
+    _sbxExTwo(a, b, hide) {
+      const h = new Set(hide || []), txt = [a, b].map((s) => this._sbxExStepsHtml(s.steps, hide));
+      if (txt[0] !== txt[1]) return txt;
+      const acts = (s) => { let t = s.at; return s.steps.map((st) => { if (st.op === 'advance') { t += st.ms; return null; } return { st, t }; }).filter((x) => x && !(x.st.op === 'set' && h.has(setKey(x.st)))); };
+      const A = acts(a), B = acts(b), i = A.findIndex((x, k) => B[k] && B[k].t !== x.t);
+      if (i < 0) return [a, b].map((s) => this._sbxExStepsHtml(s.steps));
+      const p = A[i], q = B[i], ends = new Set(outcomeDiff(a, b, {}).ends.map((x) => x.id)), other = new Map(b.did.map((d) => [d.id, d.t]));
+      // (one that the thing set started itself is as long after it in both, so it is on the same side of it)
+      const past = (t0, t, u0, u) => (t > t0 && u <= u0) || (t >= t0 && u < u0);
+      const side = a.did.map((d) => { const u = other.get(d.id); return u == null ? null : past(p.t, d.t, q.t, u) ? { d, first: true } : past(q.t, u, p.t, d.t) ? { d, first: false } : null; }).filter(Boolean);
+      const by = side.find((x) => x.d.sets.some((s) => ends.has(s.id))) || null, step = this._chkStepText(p.st), whole = this._sbxExWhen(p.t, a.at, false) !== this._sbxExWhen(q.t, a.at, false);
+      const say = (t, before) => { const w = this._sbxExWhen(t, a.at, whole ? false : 'if'); return !by ? T('sbx_sh_when', { step, t: esc(w) }) : before ? T('sbx_sh_before', { step, t: esc(w), name: this._sbxExNames([by.d.id]) }) : T('sbx_sh_after', { step, t: esc(w), name: this._sbxExNames([by.d.id]) }); };
+      return [say(p.t, by && by.first), say(q.t, by && !by.first)];
+    },
+    // what came of a scenario: with nothing done, all that goes on; else what goes differently, with all of it under a fold. adds: the pieces that
+    // no saved check runs. (Stopped before there was anything to tell it beside: all of it)
+    _sbxExOutHtml(s, real, adds = null) {
+      const all = this._sbxExDidHtml(s.did, s.at), plain = s.none || !s.idle;
+      return (plain ? all : this._sbxExDiffHtml(s, real)) + (adds && adds.length ? `<span class="sbxol"><span class="sbxk">${T('sbx_ex_o_new')}</span> ${this._sbxExNames(adds)}</span>` : '')
+        + (plain ? '' : fold({ key: 'did', cls: 'sbxall', title: T('sbx_ex_d_all'), body: all }));
     },
     // (0.39.0b11) what a shake tried: each input with the values it was given, those nobody saw said apart; how much of all there was
     // that comes to; and what was left as it is
     _sbxShName(k) { const [id, attr] = k.split('|'); return esc(this._subjName(id, attr)); },
     _sbxShWhat(sh) {
-      const c = sh.cover, nm = (k) => this._sbxShName(k), val = (v, x) => esc(String(this._subjVal(v.id, v.attr, x)).toLowerCase());
+      const c = sh.cover, nm = (k) => this._sbxShName(k), val = (v, x) => esc(this._valLow(this._subjVal(v.id, v.attr, x)));
       const li = sh.vars.map((v) => `<li data-key="${esc(setKey(v))}"><b title="${esc(v.id)}">${nm(setKey(v))}</b>: ${v.vals.map((x) => val(v, x)).join(' \u00b7 ')}${v.made.length ? ` <span class="muted">${T('sbx_sh_made', { list: v.made.map((x) => val(v, x)).join(', ') })}</span>` : ''}</li>`).join('');
       const many = isFinite(c.total) ? c.total.toLocaleString(this._hass.language || undefined) : T('sbx_sh_many');
       const says = [c.whole ? P('sbx_sh_all', c.total) : T('sbx_sh_part', { n: c.combos, total: many }), c.whole ? '' : c.pairs ? T('sbx_sh_pairs') : T('sbx_sh_nopairs'), c.orders > 1 ? T('sbx_sh_orders', { n: c.orders }) : ''].filter(Boolean).join(' ');
@@ -340,15 +388,16 @@ export const sandboxPartExplore = {
       // scenarios to keep
       // (0.39.0b11) first those that run what no saved check runs; the others, which add nothing to the checks, under a fold
       const led = this._sbxExLed(x), news = led.filter((y) => !y.adds || y.adds.length), rest = led.filter((y) => y.adds && !y.adds.length), toKeep = (news.length ? news : led).filter((y) => !this._sbxExKept(y.s.key)).length;
-      // (0.39.0b3) what a scenario is and what each of its two buttons is for, said once above them; each scenario in
-      // labelled lines (what runs, what it leaves, what only it runs) in place of one run-on sentence
-      const ranOf = (s) => s.out.ran.filter((k) => /^(automation|script)\./.test(k));
-      const onlyOf = (s) => (r.scenarios.length < 2 ? [] : ranOf(s).filter((k) => !r.scenarios.some((o) => o !== s && o.out.ran.includes(k))));
-      const scRow = ({ s, adds }) => row({ key: 's-' + s.key, cls: 'sbxsc', lead: '<ha-icon icon="mdi:script-text-play-outline"></ha-icon>', title: this._sbxExStepsHtml(s.steps) + keptTag(s.key), sub: this._sbxExOutHtml(s.out, onlyOf(s), adds), actions: acts(show(s.key), keep(s.key)) });
+      // (0.39.0b3) what a scenario is and what each of its two buttons is for, said once above them. What goes on anyway comes first, whatever
+      // the saved checks run: each of the others is told by what goes differently from it
+      const idle = r.scenarios.find((s) => s.none), firstUp = (l) => l.filter((y) => y.s === idle).concat(l.filter((y) => y.s !== idle));
+      const top = firstUp(news.length && idle && !news.some((y) => y.s === idle) ? led.filter((y) => y.s === idle).concat(news) : news), under = firstUp(rest.filter((y) => !top.includes(y)));
+      const ttl = (s) => (s.none && x.prefix ? `${this._sbxExStepsHtml(s.steps)} <span class="muted">${T('sbx_ex_idle_more')}</span>` : this._sbxExStepsHtml(s.steps));
+      const scRow = ({ s, adds }) => row({ key: 's-' + s.key, cls: 'sbxsc' + (s === idle ? ' sbxidle' : ''), lead: `<ha-icon icon="${s === idle ? 'mdi:calendar-today-outline' : 'mdi:script-text-play-outline'}"></ha-icon>`, title: ttl(s) + keptTag(s.key), sub: this._sbxExOutHtml(s, x.real, adds), actions: acts(show(s.key), keep(s.key)) });
       const does = (icon, what, says) => `<dt><ha-icon icon="${icon}" aria-hidden="true"></ha-icon>${esc(what)}</dt><dd>${esc(says)}</dd>`;
-      const scWhat = `<div class="sbxwhat"><p>${esc(r.scenarios.length === 1 ? T('sbx_ex_sc_what_1') : T('sbx_ex_sc_what'))}</p><dl>${does('mdi:play-outline', T('sbx_ex_show'), T('sbx_ex_show_does'))}${can ? does('mdi:clipboard-check-outline', T('sbx_ex_keep'), T('sbx_ex_keep_does')) : ''}</dl></div>`;
+      const scWhat = `<div class="sbxwhat"><p>${esc(r.scenarios.length === 1 ? T('sbx_ex_sc_what_1') : T('sbx_ex_sc_what'))}</p>${idle && r.scenarios.length > 1 ? `<p>${esc(T('sbx_ex_sc_beside'))}</p>` : !idle && r.idle && !r.idle.did.length ? `<p>${esc(T('sbx_ex_sc_quiet'))}</p>` : ''}<dl>${does('mdi:play-outline', T('sbx_ex_show'), T('sbx_ex_show_does'))}${can ? does('mdi:clipboard-check-outline', T('sbx_ex_keep'), T('sbx_ex_keep_does')) : ''}</dl></div>`;
       const scs = r.scenarios.length ? `<div class="sbxsec" data-key="scs"><div class="sbxsh"><h4 class="sbexh">${esc(started === r.pieces.length ? P('sbx_ex_sc_h', r.scenarios.length) : P('sbx_ex_sc_h_part', r.scenarios.length, { a: started, all: r.pieces.length }))}</h4>${can && toKeep ? btn({ act: 'sbx-ex-keep', icon: 'mdi:clipboard-check-multiple-outline', text: news.length && rest.length ? P('sbx_ex_keep_new', toKeep) : P('sbx_ex_keep_all', toKeep), data: { k: 'all' } }) : ''}</div>${scWhat}`
-        + (news.length ? '' : `<p class="sbxhad">${T('sbx_ex_had_all')}</p>`) + news.map(scRow).join('') + (rest.length ? fold({ key: 'ex-had', title: esc(news.length ? P('sbx_ex_had_h', rest.length) : P('sbx_ex_had_show', rest.length)), body: rest.map(scRow).join('') }) : '') + '</div>' : '';
+        + (news.length ? '' : `<p class="sbxhad">${T('sbx_ex_had_all')}</p>`) + top.map(scRow).join('') + (under.length ? fold({ key: 'ex-had', title: esc(news.length ? P('sbx_ex_had_h', under.length) : P('sbx_ex_had_show', under.length)), body: under.map(scRow).join('') }) : '') + '</div>' : '';
       // each piece, with the least it takes
       const ways = r.pieces.filter((p) => p.level === 2 && p.key);
       const byPiece = ways.length ? fold({ key: 'ex-pieces', title: esc(P('sbx_ex_pieces_h', ways.length)), body: ways.map((p) => row({ key: 'w-' + p.id, title: `<b title="${esc(p.id)}">${nm(p.id)}</b>`, sub: this._sbxExStepsHtml(r.all.get(p.key).steps), actions: acts(show(p.key)) })).join('') }) : '';
@@ -360,17 +409,18 @@ export const sandboxPartExplore = {
           actions: added(s) ? [] : acts(btn({ kind: 'text', act: 'sbx-ex-rule', icon: 'mdi:plus', text: T('sbx_ex_rule_add'), data: { i: String(i) }, label: T('sbx_ex_rule_add_a', { rule: this._ruleSays(s.x) }) }),
             btn({ kind: 'text', act: 'rules-edit-from', icon: 'mdi:pencil-outline', text: T('sbx_ex_rule_edit'), data: { x: JSON.stringify(s.x) }, label: T('sbx_ex_rule_edit_a', { rule: this._ruleSays(s.x) }) })) })).join('') + '</div>' : '';
       // the shake
-      const sh = x.shake;
+      const sh = x.shake, two = (a, b) => this._sbxExTwo(r.all.get(a.key), r.all.get(b.key), r.inert), day = r.idle && r.idle.did.length ? fold({ key: 'sh-day', title: T('sbx_sh_nothing_set'), body: this._sbxExDidHtml(r.idle.did, r.idle.at) }) : '';
+      const ended = (o) => { const s = r.all.get(o.key); return s.idle ? this._sbxExDiffHtml(s, x.real) || T('sbx_sh_same') : this._sbxExDidHtml(s.did, s.at); };
       const shake = !sh ? '' : sh.none ? `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p class="muted">${T('sbx_sh_none')}</p></div>`
         : `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p>${esc(P('sbx_sh_tried', sh.cover.seqs, { inputs: P('sbx_sh_inputs', sh.vars.length) }))}${sh.cover.seqs < sh.of ? ' ' + T('sbx_sh_short', { of: sh.of }) : ''}</p>`
           + (sh.read ? '' : `<p class="muted">${T('sbx_sh_nohist')}</p>`) + fold({ key: 'sh-what', title: T('sbx_sh_what_h'), body: this._sbxShWhat(sh) })
           + (r.inert.length ? `<p class="sbxinert">${T('sbx_sh_inert', { list: r.inert.map((k) => this._sbxShName(k)).join(', ') })}</p>` : '')
           // the same things set, ending two ways: the order, or the time between, decides. (0.39.0b12) Before how they all ended: it is what there is to find out
-          + (r.orders.length ? `<h4 class="sbexh">${esc(P('sbx_sh_order_h', r.orders.length))}</h4>${r.ordersIn ? `<p class="muted">${esc(P('sbx_sh_order_in', r.ordersIn))}</p>` : ''}` + r.orders.slice(0, 5).map(([a, b], i) => row({ key: 'ord-' + i, cls: 'sbxf k-fight sbxord', lead: '<ha-icon icon="mdi:swap-vertical-bold"></ha-icon>',
-            title: `${this._sbxExStepsHtml(r.all.get(a.key).steps, r.inert)}<span class="sbxvs">${esc(this._sbxExOutText(a.out) || T('sbx_sh_out_nothing'))}</span>`,
-            sub: `<span class="sbxbut">${T('sbx_sh_but')}</span> ${this._sbxExStepsHtml(r.all.get(b.key).steps, r.inert)}<span class="sbxvs">${esc(this._sbxExOutText(b.out) || T('sbx_sh_out_nothing'))}</span>`,
+          + (r.orders.length ? `<h4 class="sbexh">${esc(P('sbx_sh_order_h', r.orders.length))}</h4><p class="muted">${T('sbx_sh_order_lead')}</p>${r.ordersIn ? `<p class="muted">${esc(P('sbx_sh_order_in', r.ordersIn))}</p>` : ''}` + r.orders.slice(0, 5).map(([a, b], i) => row({ key: 'ord-' + i, cls: 'sbxf k-fight sbxord', lead: '<ha-icon icon="mdi:swap-vertical-bold"></ha-icon>',
+            title: `${two(a, b)[0]}<span class="sbxvs">${this._sbxExDiffHtml(r.all.get(a.key), x.real, r.all.get(b.key))}</span>`,
+            sub: `<span class="sbxbut">${T('sbx_sh_but')}</span> ${two(a, b)[1]}<span class="sbxvs">${this._sbxExDiffHtml(r.all.get(b.key), x.real, r.all.get(a.key))}</span>`,
             actions: acts(btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_sh_show_a'), data: { k: a.key } }), btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_sh_show_b'), data: { k: b.key } })) })).join('') : `<p class="muted">${T('sbx_sh_order_none')}</p>`)
-          + `<p class="muted">${esc(P('sbx_sh_out_h', r.outcomes.length))}</p>` + r.outcomes.slice(0, 8).map((o, i) => row({ key: 'o-' + i, cls: 'sbxout', lead: `<span class="fbn">${o.n}</span>`, title: this._sbxExOutText(o.out) || T('sbx_sh_out_nothing'), sub: this._sbxExStepsHtml(r.all.get(o.key).steps, r.inert), actions: acts(show(o.key)) })).join('')
+          + `<p class="muted sbxended">${esc(P('sbx_sh_out_h', r.outcomes.length))} ${T('sbx_sh_beside')}</p>${day}` + r.outcomes.slice(0, 8).map((o, i) => row({ key: 'o-' + i, cls: 'sbxout', lead: `<span class="fbn">${o.n}</span>`, title: ended(o), sub: `${T('sbx_sh_eg')} ${this._sbxExStepsHtml(r.all.get(o.key).steps, r.inert)}`, actions: acts(show(o.key)) })).join('')
           + (r.outcomes.length > 8 ? `<p class="muted">${esc(P('sbx_sh_out_more', r.outcomes.length - 8))}</p>` : '')
           + '</div>';
       // what it couldn't tell

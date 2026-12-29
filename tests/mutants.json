@@ -20770,13 +20770,13 @@
   "only": "0.39.0 Explore finds a way to run each piece"
  },
  {
-  "name": "explore, board: what only one scenario runs isn't said",
+  "name": "explore, board: a scenario is told by all that runs, not by what goes differently",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "const onlyOf = (s) => (r.scenarios.length < 2 ? [] :",
-  "replace": "const onlyOf = (s) => (r.scenarios.length < 99 ? [] :",
+  "find": "return (plain ? all : this._sbxExDiffHtml(s, real))",
+  "replace": "return (true ? all : this._sbxExDiffHtml(s, real))",
   "suite": "board-explore",
-  "expect": "a scenario.s outcome in labelled lines: what runs, what it leaves, and what only it runs",
-  "only": "0.39.0 Explore finds a way to run each piece"
+  "expect": "and each other scenario says only what goes differently from it",
+  "only": "runs every day"
  },
  {
   "name": "explore, board: Edit on a suggestion opens the editor without it",
@@ -20798,9 +20798,9 @@
  },
  {
   "name": "explore, board: a fan mode set is left out of what a scenario does",
-  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "sets.length ? line(T('sbx_ex_o_sets'), sets.join(' · ')) : '',",
-  "replace": "'',",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "idle: changes.has(id) })).concat(back, attrs),",
+  "replace": "idle: changes.has(id) })),",
   "suite": "board-explore",
   "expect": "a scenario that sets a fan mode says it sets that, not that it leaves the thermostat heat",
   "only": "An attribute set"
@@ -27295,5 +27295,30 @@
   "replace": "(false ?",
   "suite": "explore",
   "expect": "Explore tries either side of it in the unit the sensor has"
+ },
+ {
+  "name": "explore: a scenario beside nothing done says what ends the same",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "moved = ids.filter((id) => at(a, id).state !== at(idle, id).state)",
+  "replace": "moved = ids",
+  "suite": "explore",
+  "expect": "diff: what only the one runs"
+ },
+ {
+  "name": "explore, board: a shake's two endings don't say when it was set",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "if (txt[0] !== txt[1]) return txt;",
+  "replace": "return txt;",
+  "suite": "board-explore",
+  "expect": "two endings of one thing set say when it was set",
+  "only": "runs every day"
+ },
+ {
+  "name": "explore: a longer scenario has nothing to be told beside",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "    if (!ex.idle.has(ms)) await",
+  "replace": "    if (false) await",
+  "suite": "explore",
+  "expect": "has the same length of time with nothing done"
  }
 ]

@@ -307,9 +307,10 @@ It then says, most important first (**No trouble found** when there is nothing w
   did run for real lately, it says that instead. **That's intended**, apart at the end of the row, sets one aside, for every administrator, until that
   automation is changed.
 - **Scenarios** ("2 scenarios run every piece"): a scenario is something that can happen here (a thing set, time passing) and what the function then
-  does. These are the fewest that between them run every piece. Each says, on lines of their own, what it **runs**, what it
-  **leaves** changed, what it **sets** of a thing whose state stays as it was (a thermostat's fan mode, a light's
-  brightness), and what **only this one runs**. **Show** plays it in the sandbox, step by step on the board, so you can watch
+  does. These are the fewest that between them run every piece. **A day with nothing done** comes first where the function does something
+  on any day: when each piece runs and what it changes ("8:00 AM, Count filter down: Filter counter 65 → 64"). Each scenario after it
+  says only what goes differently from that ("Filter is due also runs. Filter counter ends at 0 instead of 64."), with **All that
+  happens** under a fold. **Show** plays it in the sandbox, step by step on the board, so you can watch
   what happens and why. **Keep as a check** saves one as a [saved check](testing.md) expecting what came of it: it is played
   again whenever the function changes, and you are told when it no longer ends that way. **Keep all** asks first: each by the name
   it will have, with what must run and what must be so then, and a tick to leave one out. A check holds what happens now, right or
@@ -350,9 +351,11 @@ than one order and with different waits between, the same ones every time. It ne
 - how many sequences it tried, across how many inputs, and how many of all the combinations of their values that is, with how things
   are now counted as one of them. **What was tried** lists each input with its values, and marks those that weren't seen and are only
   named by what runs here;
-- the ways they ended, the most common first, each with a scenario to **Show**;
+- the ways they ended, the most common first, each by what goes differently from a day with nothing done, with a scenario to **Show**;
 - **what the order, or the time between, decided**: the same things set that ended two ways, as the smallest such set, with
-  both scenarios ("guest mode on, then motion: the welcome runs. Motion, then guest mode: it doesn't");
+  both scenarios ("guest mode on, then motion: the welcome runs. Motion, then guest mode: it doesn't"). Only what ends differently is
+  said. Where one thing was set at two times, it says when, and what ran in between ("Set Filter counter to 90 at 7:00 AM, before
+  Count filter down runs");
 - what made no difference: it was left out of a few scenarios, which ended the same.
 
 Whatever a shake reaches counts for the pieces and the rules like any other scenario.

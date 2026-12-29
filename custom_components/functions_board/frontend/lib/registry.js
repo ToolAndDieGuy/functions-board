@@ -282,7 +282,7 @@ export const CORE = {
     '_nameOf', '_open', '_openDrawer', '_openHeight', '_openWidth', '_pageDraw', '_pageLeft', '_pageOf',
     '_pageRefresh', '_pageSync', '_pageTitle', '_placeMenu', '_placeNow', '_placeOf', '_promise', '_put', '_ranGot', '_ranText',
     '_rec', '_regNow', '_renderRaw', '_saveFile', '_says', '_snapFresh', '_snapFreshNote', '_stLow', '_stOf', '_staleCheck', '_stepText',
-    '_svcName', '_svcWords', '_toast', '_toastPlace', '_twoStep', '_undoLast', '_undoThis', '_viewFor', '_viewKey', '_ws'],
+    '_svcName', '_svcWords', '_toast', '_toastPlace', '_twoStep', '_undoLast', '_undoThis', '_valLow', '_viewFor', '_viewKey', '_ws'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -765,7 +765,7 @@ export const USES = {
   },
   rules: {
     compare: ['_cmpFor', '_cmpWhen'],
-    core: ['_fmtState', '_stLow'],
+    core: ['_fmtState', '_stLow', '_valLow'],
     problems: ['_checkName', '_checkResOf'],
     saved: ['_checksAll', '_checksOf'],
   },
@@ -773,8 +773,8 @@ export const USES = {
     compare: ['_cmpFor', '_cmpStrip'],
     conflict: ['_cflActs', '_cflFound', '_cflMeant'],
     core: ['_api', '_boxName', '_closeModal', '_condWords', '_expText', '_fitLitbar', '_fmtState', '_frameKeys',
-      '_known', '_layout', '_openDrawer', '_openHeight', '_openWidth', '_put', '_renderRaw', '_stepText', '_toast',
-      '_undoLast', '_ws'],
+      '_known', '_layout', '_openDrawer', '_openHeight', '_openWidth', '_put', '_renderRaw', '_stLow', '_stepText',
+      '_toast', '_undoLast', '_valLow', '_ws'],
     drawing: ['_applyFocus', '_drawEdges', '_refreshStates', '_renderLegend', '_renderNodebar'],
     go: ['_go', '_goBackBtn', '_goFrom', '_goFromHere'],
     layout: ['_visEdges', '_visibleKeys'],

@@ -102,6 +102,18 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   check('reach: a condition on the day of the week is come to by waiting for the day', L.reachResult(exw).pieces[0].level === 2, L.reachResult(exw).pieces[0]);
   check('reach: other days are waited for only when a config asks for one', L.reachSeekOf([weekend.cfg], TZ, home).waits.includes(3 * 864e5) && !L.reachSeekOf([lightOn.cfg], TZ, home).waits.some((w) => w >= 864e5));
 
+  // ---- beside the same time with nothing done
+  {
+    const run = (key, t, id) => [{ kind: 'call', key, t, id, svc: 'x.y' }], set = (key, from, to, t, cause) => ({ kind: 'state', key, from, to, t, id: 'e' + t + key, cause, by: 'x' });
+    const eng = { log: [...run('automation.a', 5, 'c1'), set('light.l', 'off', 'on', 6, 'c1'), set('light.l', 'on', 'off', 7, 'c1')], get: () => ({ state: 'off' }) }, d = L.didBy(eng);
+    check('did: each piece with when, and what it took each thing through', d.length === 1 && d[0].id === 'automation.a' && d[0].t === 5 && d[0].sets[0].path.join() === 'off,on,off', d);
+    const did = (...ids) => ids.map((id) => ({ id, n: 1, t: 0, sets: [] })), st = (state, attrs = {}) => ({ state, attrs });
+    const idle = { did: did('automation.day', 'automation.low'), out: { states: [{ id: 'counter.a', state: '64' }, { id: 'counter.b', state: '7' }], attrs: [] }, end: { 'counter.a': st('64'), 'counter.b': st('7') } };
+    const mine = { did: did('automation.day', 'script.r'), out: { states: [{ id: 'counter.b', state: '7' }, { id: 'light.l', state: 'on' }], attrs: [{ id: 'climate.z', attrs: { fan_mode: 'on' } }] }, end: { 'counter.a': st('0'), 'counter.b': st('7'), 'light.l': st('on'), 'climate.z': st('heat', { fan_mode: 'on' }) } };
+    const real = { 'light.l': { state: 'off' }, 'climate.z': { state: 'heat', attributes: { fan_mode: 'auto' } } }, q = L.outcomeDiff(mine, idle, real);
+    check('diff: what only the one runs, what it doesn\'t, and only what ends otherwise, with whether that changes anyway', q.more.join() === 'script.r' && q.fewer.join() === 'automation.low' && !q.times.length && JSON.stringify(q.ends) === JSON.stringify([{ id: 'light.l', state: 'on', was: 'off', idle: false }, { id: 'counter.a', state: '0', was: '64', idle: true }, { id: 'climate.z', attr: 'fan_mode', state: 'on', was: 'auto', idle: false }]), q);
+    check('reach: each scenario found has the same length of time with nothing done to be told beside', res.scenarios.length > 0 && res.scenarios.every((s) => s.idle && s.idle.ms === s.ms) && !!res.idle, res.scenarios.map((s) => [s.ms, !!s.idle]));
+  }
   // ---- a shake
   const hist = { [MOTION]: ['off', 'on', 'off', 'on'].map((s) => ({ s })), [GUEST]: ['off', 'on'].map((s) => ({ s })), [DOOR]: ['closed', 'open', 'closed', 'unavailable'].map((s) => ({ s })), [LAMP]: ['off', 'on'].map((s) => ({ s })), [TEMP]: ['20'].map((s) => ({ s })) };
   const sv = L.shakeVars(hist, ins);

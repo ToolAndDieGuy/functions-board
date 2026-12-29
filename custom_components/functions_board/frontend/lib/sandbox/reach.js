@@ -9,7 +9,7 @@ import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
 import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
 import { sbxStep } from './effects.js';
 import { durMs, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
-import { endOf, leftBy } from './outcome.js';
+import { didBy, endOf, endStates, leftBy } from './outcome.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
@@ -56,7 +56,7 @@ export function reachLook(eng) {
 // was found or null, sets: states to try besides, x: what it is }]
 export const reachNew = (targets, goals = []) => ({
   tried: 0, ms: 0, singles: null, targets: new Map(targets.map((id) => [id, { id, level: 0, sc: null, conds: new Map() }])),
-  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null,
+  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null, idle: new Map(), base: '[]',
 });
 // how a scenario ended, as one mark: what the function left changed and which of its pieces ran
 export const sigOf = (out) => canon([out.states.map((s) => [s.id, s.state]), out.ran, (out.attrs || []).map((a) => [a.id, a.attrs])]);
@@ -66,7 +66,7 @@ export function reachHarvest(ex, r, o = {}) {
   // (fewer things done is better; then fewer steps before the last of them, then less time waited)
   const lastAct = r.steps.reduce((a, s, i) => (s.op !== 'advance' ? i : a), -1);
   const waited = r.steps.slice(0, lastAct + 1).reduce((a, s) => a + (s.op === 'advance' ? s.ms : 0), 0);
-  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads] };
+  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads], did: didBy(eng, sbxGoing(eng)), end: endStates(eng), ms: eng.now - eng.t0 };
   ex.tried++;
   ex.targets.forEach((t) => {
     const lvl = look.ran.has(t.id) ? 2 : look.started.has(t.id) ? 1 : 0;
@@ -95,6 +95,18 @@ export function reachHarvest(ex, r, o = {}) {
   }
   return look;
 }
+const actsOf = (steps) => canon(steps.filter((s) => s.op !== 'advance'));
+// what goes on with nothing done (but what every scenario begins with), for as long as each scenario found took: what they are told
+// beside. A day of it is played already where each thing was done by itself; any other length is played here
+async function reachIdle(mk, ex, base, halt) {
+  ex.base = actsOf(base.prefix || []);
+  const before = (base.prefix || []).reduce((n, s) => n + (s.op === 'advance' ? s.ms : 0), 0);
+  for (const ms of new Set([Math.max(DAY, before + 36e5), ...[...ex.targets.values()].filter((t) => t.sc).map((t) => t.sc.ms), ...[...ex.outcomes.values()].sort((a, b) => b.n - a.n).slice(0, 8).map((m) => m.sc.ms)])) {
+    if (halt()) return;
+    if (!ex.idle.has(ms)) await sbxSeek(mk, () => null, Object.assign({}, base, { singles: false, random: false, plans: [ms > DAY && ms - before > 36e5 ? [{ wait: ms - before - 36e5 }] : []], max: 1, budget: 5000, stopped: halt, onRun: (r) => idleOf(ex, r.eng) }));
+  }
+}
+const idleOf = (ex, eng) => { ex.idle.set(eng.now - eng.t0, { out: reachLook(eng).out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), ms: eng.now - eng.t0 }); };
 // a scenario as it is shown and kept: its steps up to a minute after the last thing the function did (whole: or after the
 // last thing done to it, when that is later: a shake's scenario is all of what it set)
 export const reachSteps = (sc, whole) => seekTrim(sc.steps, sc.t0, (whole ? Math.max(sc.stop, sc.lastT) : sc.stop) + AFTER);
@@ -193,7 +205,7 @@ export async function sbxReach(mk, ex, o = {}) {
   if (!ex.singles || !ex.singles.all) {
     const from = ex.singles ? ex.singles.done : 0;
     ex.singles = { all: false, n: acts.length + 1, done: from };
-    const r = await sbxSeek(mk, never, base({ random: false, max: 400, from, budget: budget * 0.7, stopped: halt, onRun: (x) => { ex.singles.done++; reachHarvest(ex, x, { cfgOf, inner }); } }));
+    const r = await sbxSeek(mk, never, base({ random: false, max: 400, from, budget: budget * 0.7, stopped: halt, onRun: (x) => { if (!ex.singles.done) idleOf(ex, x.eng); ex.singles.done++; reachHarvest(ex, x, { cfgOf, inner }); } }));
     ex.singles = { all: r.all, n: acts.length + 1, done: r.done };
   }
   // 2. from one state to another: what is already as a config names it can only be come to from something else. The ones that
@@ -244,6 +256,7 @@ export async function sbxReach(mk, ex, o = {}) {
     await sbxSeek(mk, goal, base({ singles: false, random: false, plans: [seekPlan(reachSteps(t.sc))], bare: true, max: 40, budget: 2500, shrink: 1500, stopped: halt }));
     if (t.sc) t.sc.cut = true;
   }
+  await reachIdle(mk, ex, base({}), halt);
   ex.ms += Date.now() - began;
   return ex;
 }
@@ -287,13 +300,14 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
     }
     ex.orders = { list: [...found.values()], of: cands.length };
   }
+  if (!o.plain) await reachIdle(mk, ex, of, () => !!(o.stopped && o.stopped()));
   ex.ms += Date.now() - began;
   return played;
 }
 
 // what a search came to, as it is shown: each scenario worth keeping once, with what it reaches
 export function reachResult(ex) {
-  const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [] }; if (what) s.covers.push(what); scs.set(k, s); return s; };
+  const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
   const pieces = [...ex.targets.values()].map((t) => {
     const s = t.sc ? add(t.sc, t.level === 2 ? t.id : null) : null;
     return { id: t.id, level: t.level, looked: !!t.looked, none: !!t.none, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.slice(2)) };
@@ -305,6 +319,8 @@ export function reachResult(ex) {
   ord.forEach((o) => { if (!least.some((k) => k.sets.every((s) => o.sets.includes(s)))) least.push(o); });
   return {
     tried: ex.tried, ms: ex.ms, singles: ex.singles, pieces,
+    // (what goes on with nothing done, over the shortest time played: a day)
+    idle: [...ex.idle.values()].sort((a, b) => a.ms - b.ms)[0] || null,
     scenarios: [...scs.values()].filter((s) => s.covers.length),
     all: scs,
     goals: ex.goals.map((g) => ({ key: g.key, kind: g.kind, x: g.x, found: g.found, tried: g.tried })),
