@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -271,16 +271,23 @@ export const problemsPart = {
       const got = this._checkRes.get(label) || new Map(), on = this._checkWith(label);
       list.forEach((c) => {
         const r = got.get(c.id), k = this._sync.resultOf(label, c.id);
-        if (r && !r.no && r.on === on && (r.of === c || canon(r.of) === canon(c))) { r.of = c; out.set(c.id, r); }
+        if (this._checkIs(r, c, on) && !this._checkWaits(label, c, r)) { r.of = c; out.set(c.id, r); }
         else if (k) out.set(c.id, { kept: true, ok: k.how === 'ok', unsure: k.how === 'unsure' ? k.why || T('chk_unsure_w') : null, why: k.why || '', res: [], at: k.at, ha: k.ha });
       });
       return out;
     },
-    // (0.39.0b12) what came of a check here is of something that is another in Home Assistant now, which said so: 'again' while it is run
-    // again by itself, 'left' once that was tried as often as it is (then it is for the person to try); null: not that
+    // is a result here of the check as it is, run with what there is now?
+    _checkIs(r, c, on) { return !!r && r.on === on && (r.of === c || canon(r.of) === canon(c)); },
+    // (after 0.39.0b15) Home Assistant said of an answer to this check that it is of something that is another now, and has taken none since:
+    // what came of it here waits for a yes, whichever run it is from (lib confirm.js). One that couldn't be run says so itself, and isn't told
+    _chkConf(label) { if (!this._chkLeft.has(label)) this._chkLeft.set(label, new Confirms(LEFT_MAX)); return this._chkLeft.get(label); },
+    _checkWaits(label, c, r) { return !!r && !!r.given && this._chkConf(label).refused(c.id, canon(c)); },
+    // (0.39.0b12) such a one: 'again' while it is run again by itself, and until that is confirmed; 'left' once that was tried as often as
+    // it is (then it is for the person to try); null: not that
     _checkNo(label, c) {
       const r = (this._checkRes.get(label) || new Map()).get(c.id);
-      return !r || !r.no || this._sync.resultOf(label, c.id) || canon(r.of) !== canon(c) ? null : r.no !== 'left' ? 'again' : r.on === this._checkWith(label) ? 'left' : null;
+      if (!r || this._sync.resultOf(label, c.id) || canon(r.of) !== canon(c) || !this._checkWaits(label, c, r)) return null;
+      return this._chkConf(label).how(c.id, canon(c)) !== 'left' ? 'again' : r.on === this._checkWith(label) ? 'left' : null;
     },
     _checkNoWas(label, c, words) { const r = this._checkRes.get(label).get(c.id); return words[r.ok ? 'ok' : r.unsure ? 'unsure' : 'bad']; },
     // ... counted: { n, ok, failed, unsure, old: those with no answer for how things are now, again, left: how many of these are being run
@@ -617,9 +624,9 @@ export const problemsPart = {
       if (!list.length || this._ver) return { n: list.length, done: 0, failed: 0, unsure: 0 };
       // (0.39.0b12) one that couldn't be confirmed is tried again when it is asked for, or something it is of moved; one that waits to be
       // tried again has its moment (_checksTold)
-      const have = this._checkResOf(label), was = this._checkRes.get(label) || new Map(), waits = (c) => (was.get(c.id) || {}).no !== 'run' && !!this._checkNo(label, c);
-      if (force && list.some((c) => this._checkNo(label, c) === 'left')) { this._heldOld(); this._chkLeft.delete(label); }
-      const todo = force ? list : list.filter((c) => (!have.has(c.id) || have.get(c.id).kept) && !waits(c));
+      const have = this._checkResOf(label), conf = this._chkConf(label), old = force ? list.filter((c) => this._checkNo(label, c) === 'left') : [];
+      if (old.length) { this._heldOld(); old.forEach((c) => conf.afresh(c.id)); }
+      const todo = force ? list : list.filter((c) => (!have.has(c.id) || have.get(c.id).kept) && !conf.waits(c.id, canon(c), this._checkWith(label)));
       if (!todo.length) { this._checksTell(label); return sum(); }
       const on = this._checkWith(label), run = await this._checksWith(label, todo, given), got = this._checkRes.get(label) || new Map(), mine = new Map();
       for (let idx = 0; idx < todo.length; idx++) {
@@ -646,28 +653,28 @@ export const problemsPart = {
     // something that is another now, which this page hasn't heard of yet (what an area holds, say): that is no answer here either, and it
     // is run again a little later, a few times at most
     _checksTell(label, ran, force) {
-      const now = this._checkResOf(label), own = (c) => { const x = now.get(c.id); return x && !x.kept && x.given ? x : null; };
-      const list = this._checksOf(label).filter((c) => { const x = own(c); return x && (ran ? ran.get(c.id) === x : !this._sync.resultOf(label, c.id)); });
+      const got = this._checkRes.get(label) || new Map(), on = this._checkWith(label), conf = this._chkConf(label), own = (c) => { const x = got.get(c.id); return this._checkIs(x, c, on) && x.given ? x : null; };
+      const no = (c) => conf.refused(c.id, canon(c)), list = this._checksOf(label).filter((c) => { const x = own(c); return x && (ran ? ran.get(c.id) === x : !no(c) && !this._sync.resultOf(label, c.id)); });
       const told = list.map((c) => { const x = own(c); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x), given: x.given }; });
       const same = (x) => { const k = this._sync.resultOf(label, x.id); return !!k && k.how === x.how && (k.why || '') === x.why.slice(0, 300) && k.ha === (this._hass.config && this._hass.config.version) && Date.now() - k.at < TOLD_MS; };
-      if (!told.length || (ran && !force && told.every(same))) return;
-      this._ha.quiet(this._checksTold(label, list, told, now), 'the answer shows here all the same', null);
+      if (!told.length || (ran && !force && told.every(same) && !list.some(no))) return;
+      this._ha.quiet(this._checksTold(label, list, told, new Map(list.map((c) => [c.id, own(c)]))), 'the answer shows here all the same', null);
     },
     async _checksTold(label, list, told, now) {
-      const r = await this._sync.checksRan(label, told);
-      const got = this._checkRes.get(label) || new Map(), here = (x, y) => !!x && !!y && (x === y || (canon(x.of) === canon(y.of) && canon(x.given || null) === canon(y.given || null))), left = r && r.known ? list.filter((c) => !r.took.includes(c.id) && here(got.get(c.id), now.get(c.id))) : [], n = left.length ? (this._chkLeft.get(label) || 0) + 1 : 0;
-      this._chkLeft.set(label, n);
-      // (after 0.39.0b14) here: the answer that stands is of the same as the one told. Two runs side by side (the tab's own, and one pressed) leave the
+      // (what waited is drawn again whatever comes: with its answer, the integration's own list says already how it stands)
+      const conf = this._chkConf(label), stand = () => list.map((c) => conf.how(c.id, canon(c))).join(), was = stand(), n = conf.told(list.map((c) => c.id), now.get(list[0].id).on), r = await this._sync.checksRan(label, told), got = this._checkRes.get(label) || new Map();
+      // (after 0.39.0b14) is the answer that stands of the same as the one told? Two runs side by side (the tab's own, and one pressed) leave the
       // second's, which isn't told again since it says the same: refused, it stood as "Passes" by being another object
+      const here = (c) => { const x = got.get(c.id), y = now.get(c.id); return !!x && (x === y || (canon(x.of) === canon(y.of) && canon(x.given || null) === canon(y.given || null))); };
       // (0.39.0b12) said to be of something else: no answer from this moment on, on any count (it stood as "Passes, on what is saved" for
-      // as long as the page was open). One nobody could compare (nobody answered, or Home Assistant is starting) may be right: it stays
-      const other = left.filter((c) => r.other.includes(c.id));
-      other.forEach((c) => { got.get(c.id).no = n <= LEFT_MAX ? 'again' : 'left'; });
-      if (other.length) this._applyCheckProblems(label);
-      if (other.length && this._data.ui.current === label) this._renderChecks();
+      // as long as the page was open). One nobody could compare (nobody answered, or Home Assistant is starting) may be right: it stays,
+      // unless it was refused before (after 0.39.0b15): then it waits, and is told again
+      list.filter(here).forEach((c) => conf.heard(n, c.id, canon(now.get(c.id).of), now.get(c.id).on, !r ? null : r.took.includes(c.id) ? 'took' : r.other.includes(c.id) ? 'other' : r.known ? 'not' : null));
+      if (stand() !== was) { this._applyCheckProblems(label); if (this._data.ui.current === label) this._renderChecks(); }
       this._pageRefresh();
       // (something it was given is another in Home Assistant, and this board hadn't heard: all of it is read anew)
-      if (n && n <= LEFT_MAX) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (n - 1), () => { this._heldOld(); left.forEach((c) => { const x = got.get(c.id); if (x && x.no) x.no = 'run'; else got.delete(c.id); }); return this._runChecks(label); });
+      const tries = conf.tries();
+      if (tries) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (tries - 1), () => { this._heldOld(); conf.due().forEach((x) => { if (!x.refused) got.delete(x.id); }); return this._runChecks(label); });
     },
     // why a check didn't pass, in plain words ('' when it did)
     _checkWhy(c, x) {

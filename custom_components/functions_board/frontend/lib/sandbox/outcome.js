@@ -20,11 +20,15 @@ const AGAIN = { brightness: 'off', percentage: 'off', current_position: 'closed'
 const again = (state, k, v) => v === 0 && AGAIN[k] === state;
 // whether an attribute says something beside this state
 export const tells = (state, k, v) => !IDLE.has(k) && !again(state, k, v);
+// (after 0.39.0b15) a light tells one color in many ways, and all of them change together: the one people read says it (its white, where it has
+// one; else red, green and blue), and the others say it again. A home's own light says the same as one here now, so both are read so
+const SAME = ['rgb_color', 'rgbww_color', 'rgbw_color', 'hs_color', 'xy_color', 'color_mode'];
+const once = (a) => { const by = a.color_temp_kelvin != null ? 'color_temp_kelvin' : SAME.find((k) => a[k] != null); return by && by !== 'color_mode' ? Object.fromEntries(Object.entries(a).filter(([k]) => k === by || !(SAME.includes(k) || k === 'color_temp_kelvin' || k === 'color_temp'))) : a; };
 // an entry of the log as what was done to its entity: { state, moved: another state than before, attrs: { name: value } }, or null
 // where nothing was
 export function effectOf(e) {
   if (!e || e.kind !== 'state' || !EXACT_RE.test(e.key || '')) return null;
-  const moved = String(e.from) !== String(e.to), attrs = Object.fromEntries(Object.entries(e.attrs || {}).filter(([k, v]) => tells(String(e.to), k, v) && !(moved && v == null)));
+  const moved = String(e.from) !== String(e.to), attrs = once(Object.fromEntries(Object.entries(e.attrs || {}).filter(([k, v]) => tells(String(e.to), k, v) && !(moved && v == null))));
   return moved || (e.from != null && Object.keys(attrs).length) ? { state: String(e.to), moved, attrs } : null;
 }
 // ... as one text: two that are the same did the same

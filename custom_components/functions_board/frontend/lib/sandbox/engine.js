@@ -27,6 +27,7 @@ export class Sandbox {
     // (0.37.2, N23) what was read of the home as it was at the start (not set by the run): a check saved from this run
     // captures these too, so a replay reads them as they were, not as the home has them then
     this.reads = new Set();
+    this.lit = new Map();  // light → its attributes when it was last on (setState)
     this.pend = new Map(); this.waiters = new Set(); this.tplLast = new Map(); this.queue = new Map();
     this._idle = []; this.busy = 0; this.seq = 0; this.steps = 0; this.halted = false; this.n = 0; this.devT = new WeakMap();
     // 0.11.2: step-through (paused runs, breakpoints), how devices answer, and what was reached (coverage)

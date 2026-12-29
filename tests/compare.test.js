@@ -333,6 +333,10 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
       check('0.39.0b15 (E01) ... and "not even for a moment" has none of its own, where a rule with a time has', soonAfter.zero === 'cant,slow,true' && soonAfter.some === 'same,brief,true', soonAfter);
       const took = async (t1) => (await hist(LAMP, [[0, 'on', { brightness: 10 }], [t1, 'on', { brightness: 128 }]], [dim(128)], { first: 30 })).took.filter((x) => x.attr === 'brightness').map((x) => x.late).join();
       check('0.39.0b15 (E01) ... what is left out says so when it was only seen much later', (await took(30.4)) === 'false' && (await took(500)) === 'true', [await took(30.4), await took(500)]);
+      // 0.39.0b16 (an outside audit, F04) whose value the record is held to: the saved version's, which the edited one may not set, or not then
+      const held = async (edited) => { const x = await hist(LAMP, [[0, 'on', { brightness: 10 }], [45, 'on', { brightness: 128 }]], [dim(128), edited], { first: 30, expect: still(5), rec: true, also: away }), as = (x.r.rows[0].rec || {}).as || {}; return [as.both, as.then, as.to].join(); };
+      const whose = { same: await held(dim(128)), value: await held(dim(100)), time: await held([{ delay: 1 }, ...dim(128)]) };
+      check('0.39.0b16 (F04) what the record is held to is both versions\' only where both set that value at that moment; else it is said what the edited one has then', whose.same === 'true,128,128' && whose.value === 'false,100,128' && whose.time === 'false,10,128', whose);
       const late = { slow: await said([[45, 128]], 5), brief: await said([[40.4, 128]], 0, { first: 40, also: {}, expect: [{ k: 'atmost', id: LAMP, attr: 'brightness', is: '10', secs: 40 }] }) };
       check('0.39.0b14 (D01) ... a light that only took long to get there can\'t be told either; the moment a device takes to answer decides nothing', late.slow === 'cant,slow,true' && late.brief === 'same,brief,true', late);
     }

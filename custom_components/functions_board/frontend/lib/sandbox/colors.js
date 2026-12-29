@@ -1,4 +1,7 @@
-// The colors Home Assistant knows by name (homeassistant/util/color.py), for a light told one: tests/diff/test_lights.py holds them to its own
+// Colors as Home Assistant has them (homeassistant/util/color.py): those it knows by name, and one way of telling a color from another, with
+// its own arithmetic, step by step (every rounding decides what a trigger sees): tests/diff/test_lights.py holds all of it to its own
+import { pyRound } from './values.js';
+
 export const COLOR_NAMES = {
   aliceblue: 'f0f8ff', antiquewhite: 'faebd7', aqua: '00ffff', aquamarine: '7fffd4', azure: 'f0ffff', beige: 'f5f5dc', bisque: 'ffe4c4',
   black: '000000', blanchedalmond: 'ffebcd', blue: '0000ff', blueviolet: '8a2be2', brown: 'a52a2a', burlywood: 'deb887', cadetblue: '5f9ea0',
@@ -26,3 +29,62 @@ export const COLOR_NAMES = {
 };
 // a name as red, green and blue; one it doesn't know is white, as there
 export const colorRgb = (name) => { const h = COLOR_NAMES[String(name).replace(/ /g, '').toLowerCase()] || 'ffffff'; return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+
+const whole = (x) => pyRound(x, 0);
+export function rgbXy([r, g, b]) {
+  if (r + g + b === 0) return [0, 0];
+  const lin = (c) => (c / 255 > 0.04045 ? ((c / 255 + 0.055) / (1.0 + 0.055)) ** 2.4 : c / 255 / 12.92), [R, G, B] = [lin(r), lin(g), lin(b)];
+  const X = R * 0.664511 + G * 0.154324 + B * 0.162028, Y = R * 0.283881 + G * 0.668433 + B * 0.047685, Z = R * 0.000088 + G * 0.072310 + B * 0.986039;
+  return [pyRound(X / (X + Y + Z), 3), pyRound(Y / (X + Y + Z), 3)];
+}
+export function xyRgb([x, y0]) {
+  const y = Math.max(y0, 1e-11), Y = 1, X = (Y / y) * x, Z = (Y / y) * (1 - x - y);
+  let c = [X * 1.656492 - Y * 0.354851 - Z * 0.255038, -X * 0.707196 + Y * 1.655397 + Z * 0.036152, X * 0.051713 - Y * 0.121364 + Z * 1.011530];
+  c = c.map((v) => Math.max(0, v <= 0.0031308 ? 12.92 * v : (1.0 + 0.055) * v ** (1.0 / 2.4) - 0.055));
+  const m = Math.max(...c);
+  return (m > 1 ? c.map((v) => v / m) : c).map((v) => Math.trunc(v * 255));
+}
+// (Python's colorsys, in its order)
+export function rgbHs(c) {
+  const [r, g, b] = c.map((x) => x / 255.0), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;
+  if (hi === lo) return [0, 0];
+  const s = d / hi, rc = (hi - r) / d, gc = (hi - g) / d, bc = (hi - b) / d, h = (r === hi ? bc - gc : g === hi ? 2.0 + rc - bc : 4.0 + gc - rc) / 6.0;
+  return [pyRound((((h % 1.0) + 1.0) % 1.0) * 360, 3), pyRound(s * 100, 3)];
+}
+export function hsRgb([H, S]) {
+  const h = H / 360, s = S / 100, v = 1;
+  if (s === 0) return [255, 255, 255];
+  const i = Math.trunc(h * 6.0), f = h * 6.0 - i, p = v * (1.0 - s), q = v * (1.0 - s * f), t = v * (1.0 - s * (1.0 - f));
+  return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6].map((x) => whole(x * 255));
+}
+export const hsXy = (hs) => rgbXy(hsRgb(hs));
+export const xyHs = (xy) => rgbHs(xyRgb(xy));
+const matched = (from, to) => { const m = Math.max(...to), k = m === 0 ? 0 : Math.max(...from) / m; return to.map((x) => whole(x * k)); };
+export function rgbRgbw(c) { const w = Math.min(...c); return matched(c, [...c.map((x) => x - w), w]); }
+export const rgbwRgb = (c) => matched(c, c.slice(0, 3).map((x) => x + c[3]));
+const mired = (x) => Math.floor(1000000 / x), kept = (x) => Math.min(Math.max(x, 0), 255);
+export function kelvinRgb(k) {
+  const t = Math.min(Math.max(k, 1000), 40000) / 100.0;
+  return [t <= 66 ? 255 : kept(329.698727446 * (t - 60) ** -0.1332047592), kept(t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492),
+    t >= 66 ? 255 : t <= 19 ? 0 : kept(138.5177312231 * Math.log(t - 10) - 305.0447927307)];
+}
+export const kelvinHs = (k) => rgbHs(kelvinRgb(k));
+// (lo, hi: the warmest and the coldest the light can be)
+export function rgbRgbww(c, lo, hi) {
+  const min = mired(hi), w = kelvinRgb(mired(min + (mired(lo) - min) / 2)), level = Math.min(...c.map((x, i) => (w[i] ? x / w[i] : 0)));
+  return matched(c, [...c.map((x, i) => x - w[i] * level), whole(level * 255), whole(level * 255)]);
+}
+export function rgbwwRgb(c, lo, hi) {
+  const min = mired(hi), [cw, ww] = [c[3], c[4]], at = min + (cw + ww ? ww / (cw + ww) : 0.5) * (mired(lo) - min), w = kelvinRgb(at ? mired(at) : 0), level = Math.max(cw, ww) / 255;
+  return matched(c, c.slice(0, 3).map((x, i) => x + w[i] * level));
+}
+export function kelvinRgbww(k, bright, lo, hi) {
+  const min = mired(hi), max = mired(lo), t = mired(Math.min(Math.max(k, lo), hi));
+  if (max === min) return [0, 0, 0, 0, bright];
+  const cold = ((max - t) / (max - min)) * bright;
+  return [0, 0, 0, whole(cold), whole(bright - cold)];
+}
+export function xyKelvin([x, y], lo, hi) {
+  const n = (x - 0.3320) / (0.1858 - y), k = 0.1858 - y === 0 ? hi : Math.trunc(437 * n ** 3 + 3601 * n ** 2 + 6861 * n + 5517);
+  return Math.max(lo, Math.min(hi, k));
+}

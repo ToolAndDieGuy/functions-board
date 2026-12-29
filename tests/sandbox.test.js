@@ -1733,9 +1733,43 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   }
   // 0.39.0b15 (an outside audit, E02) by Home Assistant's own arithmetic; all of it is held to the real one in tests/diff/test_lights.py
   {
-    const to = (d, b = 20, st = 'on') => { const [s, a] = lib.sbxEffect('light', 'turn_on', { state: st, attributes: { brightness: b } }, d, ''); return s === 'off' ? s : a.brightness == null ? a.rgb_color : a.brightness; };
+    const to = (d, b = 20, st = 'on') => { const [s, a] = lib.sbxEffect('light', 'turn_on', { state: st, attributes: { brightness: b, supported_color_modes: ['rgb', 'white'] } }, d, ''); return s === 'off' ? s : a.brightness == null ? a.rgb_color : a.brightness; };
     const pct = [30, 50, 70, 90, 100, 0].map((n) => to({ brightness_pct: n })).join(), step = [to({ brightness_step_pct: 10 }), to({ brightness_step: -300 }), to({ brightness_step: 20 }, 250), to({ brightness_step_pct: 50 }, 20, 'off')].join(), named = JSON.stringify([to({ color_name: 'Dark Red' }), to({ color_name: 'no such' }), to({ white: 90 }), lib.sbxEffect('fan', 'turn_on', { state: 'off', attributes: {} }, { preset_mode: 'auto' }, '')[1].preset_mode]);
     check('0.39.0b15 (E02) a light\'s brightness in percent is rounded as Home Assistant does: 50% is 128', pct === '76,128,178,230,255,off', pct);
     check('0.39.0b15 (E02) ... so much brighter or darker than it is, and a color by name, are what they come to there', step === '46,off,255,128' && named === '[[139,0,0],[255,255,255],90,"auto"]', [step, named]);
+  }
+  // 0.39.0b16 (an outside audit, F02, F03, F05) a light, all of it: what it can do decides what it is told, and it tells its color in every way at once.
+  // The whole table of it is held to Home Assistant's own code in tests/diff/test_lights.py
+  {
+    const RW = { brightness: 20, supported_color_modes: ['rgb', 'white'], color_mode: 'rgb', rgb_color: [1, 2, 3], hs_color: [210, 66.667], xy_color: [0.231, 0.279] }, on = (A, d, st = 'on') => { const [s, a, more] = lib.sbxEffect('light', 'turn_on', { state: st, attributes: A }, d, ''); return { s, a, v: more.vague || [] }; };
+    const w = [{ white: 10, brightness_pct: 50 }, { white: 255, brightness: 0 }, { white: 0, brightness: 200 }, { white: 200, brightness_step: 5 }].map((d) => { const r = on(RW, d); return r.s === 'off' ? 'off' : r.a.brightness; }), plain = on(Object.assign({}, RW, { supported_color_modes: ['rgb'] }), { white: 90 });
+    check('0.39.0b16 (F02) a brightness given beside a white level is the one that counts, and a light with no white isn\'t told one', w.join() === '128,off,200,25' && plain.s === 'on' && Object.keys(plain.a).length === 0, [w, plain]);
+    const red = on(RW, { color_name: 'red' }).a, xy = on(Object.assign({}, RW, { supported_color_modes: ['xy'] }), { rgb_color: [255, 0, 0] }).a;
+    check('0.39.0b16 (F03) a color is told in each of its ways at once', JSON.stringify([red.rgb_color, red.hs_color, red.xy_color]) === '[[255,0,0],[0,100],[0.701,0.299]]' && JSON.stringify(xy.hs_color) === '[0,100]' && xy.color_mode === 'xy', [red, xy]);
+    const st = [107.6, -7.9, 0.9, 400, -400].map((n) => { const r = on(Object.assign({}, RW, { brightness: 20 }), { brightness_step: n }); return r.s === 'off' ? 'off' : r.a.brightness; });
+    check('0.39.0b16 (F05) a step has its part after the point cut off, as there, and a percentage doesn\'t', st.join() === '127,13,20,255,off' && on(RW, { brightness_pct: 33.3 }).a.brightness === 85, st);
+    const no = [{ brightness: 'bright' }, { white: 10, color_name: 'red' }, { rgb_color: [1, 2] }, { brightness: '20' }].map((d) => (lib.sbxRefuse('light', 'turn_on', { state: 'on', attributes: RW }, d, 'Lamp') || {}).text || '');
+    check('0.39.0b16 what the light service doesn\'t take is refused, with what it was', /brightness: bright/.test(no[0]) && /color_name \+ white/.test(no[1]) && /rgb_color: \[1,2\]/.test(no[2]) && no[3] === '', no);
+    const un = [on({ brightness: 20 }, { white: 90 }).v, on({ brightness: 20 }, { brightness: 90 }).v, on(RW, { profile: 'relax' }).v, on({ supported_color_modes: ['brightness'], brightness: null }, {}, 'off').v, on(RW, { color_name: 'red' }).v];
+    check('0.39.0b16 what can\'t be known of it is named: a white level for a light that doesn\'t say what it can do, a profile, one that was off all along', un.map((l) => l.includes('brightness')).join() === 'true,false,true,true,false' && un[4].length === 0, un);
+    // a run: what listens for the hue hears of a color told by name; it goes off without a brightness and comes back with it
+    const start = { 'light.lamp': S('on', RW), 'input_boolean.go': S('off'), 'counter.hue': S('0', { step: 1 }), 'counter.dark': S('0', { step: 1 }), 'automation.a': S('on'), 'automation.b': S('on'), 'automation.c': S('on') }, light = (svc, data) => ({ action: 'light.' + svc, target: { entity_id: 'light.lamp' }, data }), count = (id) => [{ action: 'counter.increment', target: { entity_id: id } }];
+    const items = [['a', { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], actions: [light('turn_on', { color_name: 'red' }), light('turn_on', { rgb_color: [255, 0, 0] }), { delay: 1 }, light('turn_off'), { delay: 1 }, light('turn_on', {})] }],
+      ['b', { triggers: [{ trigger: 'state', entity_id: 'light.lamp', attribute: 'hs_color' }], actions: count('counter.hue') }], ['c', { triggers: [{ trigger: 'state', entity_id: 'light.lamp', attribute: 'brightness', from: 20 }], actions: count('counter.dark') }]].map(([k, cfg]) => ({ id: 'automation.' + k, cfg }));
+    const e = new lib.Sandbox({ states: JSON.parse(JSON.stringify(start)), items, now: Date.parse('2026-01-12T17:00:00Z'), tz: 'UTC', tpl: async () => ({ ok: false, err: '' }), resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => '', ask: async () => false });
+    await e.start(); await e.setState('input_boolean.go', 'on', null, null, true); await e.advance(500);
+    const hue = e.get('counter.hue').state;
+    await e.advance(1000);
+    const off = Object.assign({}, e.get('light.lamp').attributes), dark = e.get('counter.dark').state;
+    await e.advance(2000);
+    const back = e.get('light.lamp');
+    check('0.39.0b16 (F03) a trigger on the hue is started by a color given by name, once', hue === '1', hue);
+    check('0.39.0b16 a light that goes off has no brightness and no color, which a trigger sees, and comes back with those it had', off.brightness === null && off.rgb_color === null && dark === '1' && back.state === 'on' && back.attributes.brightness === 20 && JSON.stringify(back.attributes.rgb_color) === '[255,0,0]', [off, dark, back]);
+    const dev = ['brightness_increase', 'brightness_decrease'].map((type) => lib.sbxDevAct({ device_id: 'd', domain: 'light', type, entity_id: 'light.lamp' }, (x) => x)[1].brightness_step_pct), dpct = lib.sbxDevAct({ device_id: 'd', domain: 'light', type: 'turn_on', entity_id: 'light.lamp', brightness_pct: 40 }, (x) => x)[1].brightness_pct;
+    check('0.39.0b16 a device\'s step up or down, and how bright it is turned on, are played', dev.join() === '10,-10' && dpct === 40, [dev, dpct]);
+    // ... and in a check: unknown where something goes by it, and nothing said of it where nothing does
+    const run = async (expect, more = []) => { const r = await lib.runCheck({ id: 'c', name: 'c', at: Date.parse('2026-01-12T17:00:00Z'), items: ['automation.a'], start: { 'light.lamp': S('off', { supported_color_modes: ['brightness'], brightness: null, color_mode: null }), 'input_boolean.go': S('off'), 'automation.a': S('on') }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], answers: [], expect }, { items: [{ id: 'automation.a', cfg: { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], actions: [light('turn_on', {}), ...more] } }], states: {}, tz: 'UTC', tpl: async () => ({ ok: false, err: '' }), resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => '' }); return [r.ok, r.unsure || null]; };
+    const known = await run([{ k: 'state', id: 'light.lamp', state: 'on' }]), rests = await run([{ k: 'attr', id: 'light.lamp', attr: 'brightness', state: '20' }]), cond = await run([{ k: 'state', id: 'light.lamp', state: 'on' }], [{ condition: 'numeric_state', entity_id: 'light.lamp', attribute: 'brightness', above: 10 }]);
+    check('0.39.0b16 ... "ends on" passes, and what rests on the brightness can\'t be told', known[0] === true && !rests[0] && /isn't known/.test(rests[1] || '') && !cond[0] && /isn't known/.test(cond[1] || ''), [known, rests, cond]);
   }
 })();

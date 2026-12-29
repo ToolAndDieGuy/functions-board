@@ -21,6 +21,7 @@ export * from './inspector.js';
 export * from './tpltrue.js';
 export * from './limits.js';
 export * from './boardsync.js';
+export * from './confirm.js';
 export * from './homesnap.js';
 export * from './identity.js';
 export * from './frames.js';

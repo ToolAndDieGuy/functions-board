@@ -109,8 +109,11 @@ export function sbxDevAct(a, entOf) {
   const ent = sbxDevEnt(a, entOf);
   if (!ent) return null;
   const dom = ent.split('.')[0], ty = String(a.type);
+  // (after 0.39.0b15: how bright, and a step up or down of 10 %, as Home Assistant has it: they were passed over)
+  if (dom === 'light' && ty === 'turn_on' && a.brightness_pct != null) return ['light.turn_on', { brightness_pct: a.brightness_pct }, ent];
   if (['turn_on', 'turn_off', 'toggle'].includes(ty)) return [dom + '.' + ty, {}, ent];
-  if (dom === 'light' && ['brightness_increase', 'brightness_decrease', 'flash'].includes(ty)) return ['light.turn_on', {}, ent];
+  if (dom === 'light' && ['brightness_increase', 'brightness_decrease'].includes(ty)) return ['light.turn_on', { brightness_step_pct: ty === 'brightness_increase' ? 10 : -10 }, ent];
+  if (dom === 'light' && ty === 'flash') return ['light.turn_on', {}, ent];
   if (dom === 'lock' && ['lock', 'unlock', 'open'].includes(ty)) return ['lock.' + ty, {}, ent];
   if (dom === 'cover' && ['open', 'close', 'stop'].includes(ty)) return ['cover.' + ty + '_cover', {}, ent];
   if (dom === 'cover' && ty === 'set_position') return ['cover.set_cover_position', { position: a.position }, ent];

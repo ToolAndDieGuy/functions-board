@@ -388,7 +388,10 @@ export const comparePart = {
       if (!as) return T('cmp_rec_other');
       if (as.brief) return T('cmp_rec_brief');
       const name = `<b title="${esc(as.id)}">${esc(this._subjName(as.id, as.attr))}</b>`, to = `<b>${esc(as.attr ? this._valLow(this._subjVal(as.id, as.attr, attrStr(as.to))) : this._stLow(as.id, String(as.to)))}</b>`, t = esc(this._cmpWhen(as.t, one));
-      return as.way ? T('cmp_rec_guess', { name, to, t }) : as.late == null ? T('cmp_rec_unseen', { name, to, t }) : T('cmp_rec_slow', { name, to, t, d: esc(this._cmpFor(as.late)) });
+      // (after 0.39.0b15) whose value it is: what the record is held to is what the saved version set, and the edited one may set another
+      const has = `<b>${as.then == null ? T('cmp_val_none') : esc(as.attr ? this._valLow(this._subjVal(as.id, as.attr, as.then)) : this._stLow(as.id, as.then))}</b>`;
+      const head = as.both ? T('cmp_rec_both', { name, to, t }) : T('cmp_rec_saved', { name, to, t, has });
+      return head + ' ' + (as.way ? T('cmp_rec_guess') : as.late == null ? T('cmp_rec_unseen') : T('cmp_rec_slow', { d: esc(this._cmpFor(as.late)) }));
     },
     // one expectation: its outcome, what it is, and when it was broken in which version
     // (calm: a thing that comes out otherwise and is no fault: said without the word for one)

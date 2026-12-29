@@ -28,7 +28,7 @@ MAX_SOURCES: Final = 500
 MAX_NODERED_BYTES: Final = 1_000_000
 # (0.39.0b11) which answers the board's sandbox gives (ANSWERS in lib/sandbox/checks.js): another number when the same check on the
 # same configurations can come out otherwise than before. How a check came out under another number is no answer any more
-CHECK_ANSWERS = 5
+CHECK_ANSWERS = 6
 # saved sandbox checks (checks.py): decoupled from the 200 KB layout limit. (0.39.0b9) A function's own rules, kept with its
 # checks as one record, take none of their places
 MAX_CHECKS_PER_FN: Final = 50

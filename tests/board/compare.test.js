@@ -290,6 +290,15 @@ test('0.39.0b15 Compare on history: a change seen ten minutes after the command 
   check('0.39.0b15 (E01) the headline, the badge and what is under it: it can\'t be told, and the record had it so only ten minutes after', /Can.t tell/.test(h.head) && /Can.t tell/.test(h.row) && !/Still passes|time a device takes/.test(h.head + h.row) && /It was recorded so only 10 min.* later: it may have taken that long, or somebody else did it\./.test(h.row), h);
   check('0.39.0b15 (E01) ... and so does the change that was left out', h.took.length === 1 && /What they had set, but only 10 min.* later/.test(h.took[0]), h.took);
   if (process.env.FB_SHOT) for (const w of [360, 412, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(400); await page.screenshot({ path: `/tmp/e01-${w}.png` }); }
+  // an outside audit (F04): "Both versions here have Bed Light brightness at 200", with an edit that sets 100
+  check('0.39.0b16 (F04) an edit that does it at another time: not said of both versions', /goes by your saved automations, which set .*brightness.* to 200/i.test(h.row) && !/Both versions/.test(h.row), h.row);
+  await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.triggers[0].at = '05:30:00'; t.draft.actions[0].data.brightness = 100; b._tuneDraw(); });
+  await over(page);
+  const val = await until(async () => { const r = (await say(page, '.cmpr'))[0] || ''; return /100/.test(r) ? r : null; }, 10000) || (await say(page, '.cmpr'))[0];
+  const lead = await el(page, (b) => { const x = b.shadowRoot.querySelector('.cmptook'); return x ? x.previousElementSibling.textContent : ''; });
+  check('0.39.0b16 (F04) an edit that sets another value: whose is which', /which set .*brightness.* to 200 at .*With your change it is 100 then\./i.test(val || '') && !/Both versions/.test(val || ''), val);
+  check('0.39.0b16 (F04) ... and what was left out isn\'t called theirs for certain', /what your saved automations set, or look like it/.test(lead), lead);
+  if (process.env.FB_SHOT) for (const w of [360, 412, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(400); await page.screenshot({ path: `/tmp/f04-${w}.png` }); }
   check('0.39.0b15 (E01) ... no errors', page.logs.length === 0, page.logs);
   done();
 });

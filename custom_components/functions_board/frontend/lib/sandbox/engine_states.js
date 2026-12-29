@@ -3,6 +3,7 @@
 import { EXACT_RE, canon, toList } from '../constants.js';
 import { T } from '../i18n.js';
 import { SBX_MQ_BAD, SBX_MQ_BLOCKED, sbxFollow, sbxMqttEvent, sbxMqttState, sbxTopic } from './feeds.js';
+import { lightBack, lightOut } from './lights.js';
 import { asBool, numWhole, pyNumber, stateAnswers, subsetOf } from './values.js';
 
 export const engineStates = {
@@ -14,6 +15,10 @@ export const engineStates = {
     const A = h.whole ? Object.assign({}, attrs || {}) : Object.assign({}, old ? old.attributes : {}, attrs || {});
     // a cover's opened and closed triggers read is_closed
     if (id.startsWith('cover.') && !(attrs && 'is_closed' in attrs) && ['open', 'closed', 'opening', 'closing'].includes(state)) A.is_closed = state === 'closed';
+    // (after 0.39.0b15) a light that goes off has no brightness and no color, and comes back with those it had
+    if (id.startsWith('light.') && old && !h.whole && was !== state) {
+      if (state === 'off' && was === 'on') { this.lit.set(id, old.attributes); lightOut(A, attrs || {}); } else if (state === 'on' && this.lit.has(id)) lightBack(A, attrs || {}, this.lit.get(id));
+    }
     const sameAttrs = canon(A) === canon(old ? old.attributes : {});
     if (old && was === state && sameAttrs) {
       if (byYou) this._log({ kind: 'note', key: id, text: T('sbx_already', { name: this._name(id), state }) });
@@ -38,6 +43,12 @@ export const engineStates = {
       try { await this._onState(id, old, nu, lid); } finally { this.evOut = e; }
     } else await this._dispatch(() => this._onState(id, old, nu, lid));
     return lid;
+  },
+  // does something here go by one of these attributes of an entity? An automation or a script that reads one of that name (in a trigger, a
+  // condition or a template), or a helper worked out from it
+  goesBy(id, attrs) {
+    const by = new RegExp(attrs.map((a) => `"attribute":"${a}"|state_attr\\([^)]*\\b${a}\\b|attributes[^a-z]{1,5}${a}\\b`).concat(attrs.includes('brightness') ? 'light\\.(brightness|is_brightness)' : []).join('|')), text = (x) => { try { return JSON.stringify(x || null); } catch (e) { return ''; } };
+    return [...this.items.values()].some((it) => by.test(text(it.cfg))) || [...this.follow.values()].some((f) => f.reads.includes(id) && attrs.some((a) => text(f.rule).includes(a)));
   },
   // does any config in the sandbox name this text (an event's type, say)? Asked once for each
   _named(text) {

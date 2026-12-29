@@ -297,9 +297,12 @@ export const cmpRecorded = (c, end) => recordOf(c, end);
 // whether a change left out lay in the time the rule was broken, and one from just before, still so all through it, was passed over)
 // r.rec.as: what they took for granted, of what the rule is about: { id, attr, to, t: from when, way: there is a change that may have been
 // somebody's, late: how long after they set it it was first seen so, brief: all that makes the difference is changes seen within LAG of when
-// they were set, so it is the moment a device takes to answer, which decides nothing }, or null: the automations were others
+// they were set, so it is the moment a device takes to answer, which decides nothing, both: whether the edited version sets it so at that
+// moment too (after 0.39.0b15: what is taken for granted is what the saved one did; the edited one may set another value, at another time, or
+// nothing), then: what it is in the edited one just then (text) }, or null: the automations were others
 // (after 0.39.0b14) That moment is measured, from the command to what was recorded, for each. It was taken from the rule: anything within two
 // seconds of its limit passed, a change ten minutes after the command among them, and "not even for a moment" with it
+const setSo = (log, as) => log.some((e) => e.kind === 'state' && e.by !== 'you' && e.key === as.id && e.t === as.t && canon(as.attr ? (e.attrs || {})[as.attr] ?? null : String(e.to)) === canon(as.attr ? as.to : String(as.to)));
 const LAG = 2000, quick = (x) => !x.way && x.t - x.set.t <= LAG;
 export function cmpRecordPut(one, c, took) {
   const recorded = cmpRecorded(c), taken = took.length ? recordOf(c, null, took) : recorded, lag = took.some(quick) ? recordOf(c, null, took.filter(quick)) : recorded;
@@ -309,6 +312,7 @@ export function cmpRecordPut(one, c, took) {
     const x = r.x, of = took.filter((y) => y.set.t <= b.to && ((y.id === x.id && y.attr === (x.attr || null)) || (y.id === x.other && y.attr === (x.otherAttr || null)))), last = of[of.length - 1];
     const mine = last && of.filter((y) => y.set.lid === last.set.lid), there = mine && mine.find((y) => !y.way);
     const as = last && better(taken.get(r.i)) ? { id: last.id, attr: last.attr, to: last.to, t: last.set.t, way: mine.some((y) => y.way), late: there ? there.t - there.set.t : null, brief: x.secs > 0 && !lag.get(r.i) } : null;
+    if (as) { as.both = setSo(one.edited.log, as); as.then = (cmpLane(one, 'edited', as.id, as.attr).filter((s) => s.t <= as.t).pop() || {}).s ?? null; }
     r.rec = Object.assign({}, b, { as });
     if (as && !as.brief) r.outcome = 'cant';
   });

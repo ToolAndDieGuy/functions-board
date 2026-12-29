@@ -133,6 +133,8 @@ test('0.39.0 Home health: a row dismissed counts nowhere, on every board; and th
   await fake.setState('input_boolean.hd_a', 'off', { friendly_name: 'HD by hand' });
   await fake.setState('input_boolean.hd_b', 'off', { friendly_name: 'HD other' });
   fake.aside = {};
+  // (what it finds is of what the page knows as it looks: under jitter it was opened before these had come)
+  await until(() => el(page, (b) => (['automation.hd_yaml', 'input_boolean.hd_a', 'input_boolean.hd_b'].every((id) => b._hass.states[id]) ? true : null)), 5000);
   await fbq(page, '.lnav [data-act="hh-open"]').click();
   await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr) || null), 20000);
   const sec = (k) => el(page, (b, key) => { const x = b._$.page.querySelector(`.fbsec[data-key="${key}"]`), d = x && x.querySelector(`.fbfold[data-key^="dis-"]`); return x ? { n: +x.querySelector('h4 .hhn').textContent, rows: [...x.querySelectorAll(':scope > .fbrow')].map((r) => r.textContent.replace(/\s+/g, ' ')), dis: d ? { says: d.querySelector('summary').textContent, rows: [...d.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' ')) } : null } : null; }, k);

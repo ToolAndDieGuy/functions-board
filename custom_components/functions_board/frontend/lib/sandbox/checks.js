@@ -119,7 +119,7 @@ export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } 
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
-export const ANSWERS = 5;
+export const ANSWERS = 6;
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
 // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
@@ -172,7 +172,7 @@ export async function runCheck(c, o) {
   if (!unsure && gaps.length) {
     const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';
     const what = g.what || '';
-    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), halted: () => T('chk_gap_halted'),
+    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), halted: () => T('chk_gap_halted'),
       missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), absent: () => T('chk_gap_absent', { what }) }[g.why] || (() => T('chk_gap_other'));
     unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
   } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
@@ -242,6 +242,8 @@ export async function playCheck(c, o, live) {
   if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });
   eng.log.forEach((e) => {
     if (e.gap) gap(e.gap, e.key ? { id: e.key } : null);
+    // (after 0.39.0b15) an attribute that what was done leaves unknown: it matters where something here goes by it
+    if (e.vague && c.expect.some((x) => [[x.id, x.attr], [x.other, x.otherAttr]].some(([k, a]) => k === e.key && e.vague.includes(a))) || (e.vague && eng.goesBy(e.key, e.vague))) gap('vague', { id: e.key, what: e.vague.join(', ') });
     if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });
   });
   // what an entity was as the run began (null: the home has none, and the check doesn't say)

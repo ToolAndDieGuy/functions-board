@@ -344,7 +344,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   }
   // 0.39.0b12, an outside audit (B07): what is offered to be kept of a scenario is what a check of it comes to, however its runs ended
   {
-    const PUMP = 'switch.pump', RGB = 'light.strip', turn = { action: 'switch.toggle', target: { entity_id: PUMP } }, st = Object.assign({ [PUMP]: S('off'), [RGB]: S('off') }, home);
+    const PUMP = 'switch.pump', RGB = 'light.strip', turn = { action: 'switch.toggle', target: { entity_id: PUMP } }, st = Object.assign({ [PUMP]: S('off'), [RGB]: S('off', { supported_color_modes: ['rgb'] }) }, home);
     const ways = { finished: [turn], stopped: [turn, { stop: 'Done' }], 'stopped at once': [{ stop: 'Done' }], error: [turn, { stop: 'No', error: true }], waiting: [turn, { delay: '02:00:00' }], condition: [turn, { condition: 'state', entity_id: MOTION, state: 'off' }], color: [{ action: 'light.turn_on', target: { entity_id: RGB }, data: { rgb_color: [20, 30, 40] } }] };
     const got = {};
     for (const [k, actions] of Object.entries(ways)) {

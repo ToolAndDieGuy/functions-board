@@ -30,6 +30,8 @@ export function mergeFunctions(base, mine, now) {
   return out.concat(added.filter((x) => !out.includes(x)));
 }
 const STORED = { stored: true };
+// how late an answer can come, in seconds (link.js gives one up before that)
+const LATE_S = 60;
 // what a newer board expects of a check, of kinds this one doesn't know (0.39.0b4: or of a kind it knows, with a part it doesn't); whether that is all it can't read of it; and the check
 // as edited here with them put back, whole again
 const laterOf = (raw) => (Array.isArray(raw && raw.expect) ? raw.expect : []).filter((x) => x && typeof x === 'object' && typeof x.k === 'string' && !expKnown(x));
@@ -73,6 +75,7 @@ export class BoardSync {
     // (0.39.0b9) how each check came out when it was last run, on whichever board: { label: { check id: { how: 'ok' | 'failed' |
     // 'unsure', why, at (ms), ha, current } } } (current: of the check, the rules and the configs there are now)
     this.results = {};
+    this._resAt = new Map();  // label → when what is held of its results was so (_late)
     // (rc21) stored checks this board can't read whole, as stored: { label: [{ id, raw, clean }] } (clean: the row as
     // this board shows it, as text; null when it shows none of it). What it can't read goes back with a change to one
     this.opaque = new Map();
@@ -393,6 +396,16 @@ export class BoardSync {
     if (rev != null) this.checkRevs[label] = rev;
     return true;
   }
+  // (after 0.39.0b15: seen under jitter) an answer that comes late says how things were: what an older one had of a function's results, a pass
+  // among them, was put over a refusal that a newer one had brought, and the check stood as passed. By the integration's own clock (one that
+  // is behind by more than any answer takes was set back: that is no older)
+  _late(label, r) {
+    const at = r && r.now, was = this._resAt.get(label);
+    if (typeof at !== 'number') return false;
+    if (was != null && at < was && was - at < LATE_S) return true;
+    this._resAt.set(label, at);
+    return false;
+  }
   _resultsTake(label, res, ms) { this.results[label] = Object.fromEntries(Object.entries(res || {}).map(([id, x]) => [id, Object.assign({}, x, { at: ms(x.at) })])); }
   // every function's saved checks, and how each came out; false when they couldn't be read (unread)
   async checksRead(d) {
@@ -402,8 +415,9 @@ export class BoardSync {
     const ms = this._ms(r);
     d.checks = d.checks || {};
     new Set([...Object.keys(r.checks), ...Object.keys(d.checks)]).forEach((l) => this._checksTake(d, l, r.checks[l] || [], (r.marks || {})[l], (r.revs || {})[l] || 0));
+    const had = this.results;
     this.results = {};
-    Object.entries(r.results || {}).forEach(([l, res]) => this._resultsTake(l, res, ms));
+    new Set([...Object.keys(had), ...Object.keys(r.results || {})]).forEach((l) => { if (this._late(l, r)) this.results[l] = had[l] || {}; else if ((r.results || {})[l]) this._resultsTake(l, r.results[l], ms); });
     this.unread = false;
     return true;
   }
@@ -414,7 +428,7 @@ export class BoardSync {
     if (!r || !Array.isArray(r.checks)) return false;
     d.checks = d.checks || {};
     if (!this._checksTake(d, label, r.checks, r.marks, r.rev)) return false;
-    this._resultsTake(label, r.results, this._ms(r));
+    if (!this._late(label, r)) this._resultsTake(label, r.results, this._ms(r));
     return true;
   }
   // how a check came out when it was last run, on whichever board, while that is still of the check, the rules and everything its run
@@ -429,7 +443,7 @@ export class BoardSync {
     const sent = rows.filter((x) => marks[x.id] && Object.keys(x.given || {}).length <= GIVEN_MAX).map((x) => Object.assign({ id: x.id, of: marks[x.id], how: x.how, with: setOf(x.given) }, x.why ? { why: String(x.why).slice(0, 2000) } : {}));
     if (this.mode !== 'shared' || !sent.length) return null;
     const r = await this.link.ask({ type: 'functions_board/check_results', label, rows: sent, sets, answers: ANSWERS, rules: marks[FN_RULES_ID] || null, client: this.client() }, { optional: 'the answer shows here all the same; other boards don\'t have it', fallback: null });
-    if (r && r.results) this._resultsTake(label, r.results, this._ms(r));
+    if (r && r.results && !this._late(label, r)) this._resultsTake(label, r.results, this._ms(r));
     return r ? { took: r.took || [], other: r.other || [], known: r.known !== false } : null;
   }
 }

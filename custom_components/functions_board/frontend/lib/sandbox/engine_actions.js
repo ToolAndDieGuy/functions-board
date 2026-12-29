@@ -220,13 +220,16 @@ export const engineActions = {
       const ed = id.split('.')[0], sv = generic ? ((HA_GENERIC[ed] || {})[s] || s) : s;
       const no = sbxRefuse(ed, sv, this.get(id), data, this._name(id));
       if (no) throw Object.assign(new Error(no.text), { cfg: !!no.cfg });
-      const eff = sbxEffect(ed, sv, this.get(id), data, this.iso());
+      const eff = sbxEffect(ed, sv, this.get(id), data, this.iso(), this.lit.get(id));
       if (!eff) { known = false; continue; }
       const keepRun = ed === 'automation' && sv === 'turn_off' && data.stop_actions === false;
       if (keepRun) this._keepRun = id;
       try {
         await this._answer(id, eff[0] == null ? (this.get(id) || {}).state : eff[0], eff[1], cid);
         if (ed === 'automation' && sv === 'turn_off') this._offAuto(id, !keepRun);
+        // (after 0.39.0b15) what of it can't be known here is said, and counts where something goes by it (checks.js)
+        const vague = (eff[2] && eff[2].vague) || [];
+        if (vague.length) this._log({ kind: 'note', key: id, cause: cid, vague, text: T('sbx_vague', { name: this._name(id), what: vague.join(', ') }) });
       } finally { if (keepRun) this._keepRun = null; }
     }
     if (!known) entry.unknown = true;

@@ -943,3 +943,54 @@ test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little
   check('0.39.0b11 an answer that isn\'t taken: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// an outside audit (b15's F01): refused, a check was run again by itself, and that run stood as "Passes. Run just now, on what is saved." while its
+// answer was on the way, and for good when it never came
+test('0.39.0b16 A check that was refused is no pass until a run of it is taken: not while its answer is on the way, and not when that is lost', async ({ browser, fake }) => {
+  test.setTimeout(90000);
+  const { ctx, page } = await imported(browser), lid = await openFn(page, /garage/i), A = 'automation.garage_start_open_timer';
+  await el(page, (b, l) => fbSeed(b, l, [{ id: 'k1', name: 'Opens', at: 1, items: [], start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} }, 'input_boolean.garage_auto_close': { state: 'off', attributes: {} } }, steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], answers: [], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), lid);
+  const sent = () => (fake.resultsSent || []).filter((r) => r.label === lid), asked = () => fake.calls.filter((c) => c.type === 'functions_board/check_results').length, lost = () => (fake.faulted || []).length;
+  await el(page, (b) => { b._openChecks(); const c = b._clock, real = c.after.bind(c); c.after = (k, ms, fn) => real(k, String(k).startsWith('chkleft') ? 150 : ms, fn); });
+  const stand = () => el(page, (b, l) => { const s = b._checkStand(l), $ = (q) => { const x = b.shadowRoot.querySelector('.fchk ' + q); return x ? x.textContent.replace(/\s+/g, ' ').trim() : ''; }; return { n: [s.ok, s.old, s.again, s.left].join(), said: $('.cksum') + ' | ' + $('.ckr') }; }, lid);
+  const is = (n, ms = 8000) => until(async () => { const s = await stand(); return s.n === n ? s : null; }, ms), run = () => el(page, (b, l) => b._runChecks(l, null, true), lid), none = (s) => s.n === '0,1,1,0' && !/Passes|on what is saved/.test(s.said) && /Checking again/.test(s.said);
+  const first = await is('1,0,0,0');
+  check('0.39.0b16 (F01) a first run, never refused, stands at once', !!first && /Passes|All pass|1 pass/i.test(first.said), first || await stand());
+  // refused; the next try's answer is held up
+  const n0 = sent().length;
+  fake.givenNow = { [A]: 'f'.repeat(18) };
+  await run();
+  await until(() => sent().length > n0 || null, 8000);
+  let answer; fake.holdResults = new Promise((r) => { answer = r; });
+  fake.givenNow = null;
+  const a0 = asked();
+  await until(() => asked() > a0 || null, 8000);
+  await page.waitForTimeout(400);
+  const wait = await stand();
+  check('0.39.0b16 (F01) while the next run\'s answer is on the way: "Checking again", in its row and in the count', none(wait), wait);
+  answer(); fake.holdResults = null;
+  const fine = await is('1,0,0,0');
+  check('0.39.0b16 (F01) ... taken: it passes', !!fine && !/Checking again/.test(fine.said), fine || await stand());
+  // refused again, and the tries after it never arrive
+  fake.givenNow = { [A]: 'f'.repeat(18) };
+  await run();
+  const no = await is('0,1,1,0');
+  fake.givenNow = null;
+  fake.faults = [{ how: 'dropped', on: (k, m) => m.type === 'functions_board/check_results' }];
+  const seen = [], end = await until(async () => { const s = await stand(); if (seen[seen.length - 1] !== s.n) seen.push(s.n); return s.n === '0,1,0,1' ? s : null; }, 20000), tries = lost();
+  await page.waitForTimeout(700);
+  check('0.39.0b16 (F01) ... lost each time: never a pass, tried again so many times, then "Not confirmed" with Try again', !!no && !!end && seen.every((x) => /^0,/.test(x)) && tries >= 2 && tries <= 5 && lost() === tries && /Not confirmed/.test(end.said) && /Try again/.test(end.said), { no, end, seen, tries, now: lost(), stand: await stand() });
+  // tried by hand: the same holds
+  fake.faults = [];
+  fake.holdResults = new Promise((r) => { answer = r; });
+  const a1 = asked();
+  await fbq(page, '.fchk .ckr [data-act="chk-run"][data-id="k1"]').click();
+  await until(() => asked() > a1 || null, 8000);
+  await page.waitForTimeout(300);
+  const hand = await stand();
+  answer(); fake.holdResults = null;
+  const last = await is('1,0,0,0');
+  check('0.39.0b16 (F01) tried by hand: waiting until it is taken, then a pass', none(hand) && !!last, { hand, last });
+  check('0.39.0b16 (F01) no errors', page.logs.filter((x) => !/no answer/.test(JSON.stringify(x))).length === 0, page.logs);
+  await ctx.close();
+});

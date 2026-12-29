@@ -445,9 +445,11 @@ async def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     board = _board(hass)
     if "label" in msg:
         label = msg["label"]
-        connection.send_result(msg["id"], {"now": time.time(), "checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": (await board.check_results([label])).get(label, {})})
+        results = (await board.check_results([label])).get(label, {})
+        connection.send_result(msg["id"], {"now": time.time(), "checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": results})
     else:
-        connection.send_result(msg["id"], {"now": time.time(), "checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": await board.check_results(ch.results)})
+        results = await board.check_results(ch.results)
+        connection.send_result(msg["id"], {"now": time.time(), "checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": results})
 
 
 @websocket_api.websocket_command(
