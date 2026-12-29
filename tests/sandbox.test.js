@@ -898,7 +898,13 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const reads = Object.assign({ 'automation.dark': { triggers: [{ trigger: 'template', value_template: "{{ is_state('sun.sun', 'above_horizon') }}" }], actions: [] } }, items);
     ex = lib.reachNew(Object.keys(reads));
     await lib.sbxReach(() => make(states, reads, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
-    check('0.11.3 the explorer\'s tries each stop within a day of the start (an hour past the last thing done at most), though the sun is always due', ex.runs.length > 2 && ex.runs.every((r) => r.end <= r.t0 + 86400000 + 3600000 * 2), ex.runs.map((r) => new Date(r.end).toISOString()));
+    // (0.39.0b13: some of its scenarios do several things with waits between, over more than a day: each is held to when its own last thing was done)
+    const ends = [];
+    await lib.sbxSeek(() => make(states, reads, { now: at('21:00') }), () => null, Object.assign(lib.reachSeekOf(Object.values(reads), TZ, states), { max: 60, budget: 4000, onRun: (r) => {
+      const last = r.steps.reduce((n, x, k) => (x.op !== 'advance' ? k : n), -1), by = r.steps.slice(0, last + 1).reduce((n, x) => n + (x.op === 'advance' ? x.ms : 0), 0);
+      ends.push({ end: r.eng.now - r.eng.t0, most: Math.max(86400000, by + 3600000), by });
+    } }));
+    check('0.11.3 the explorer\'s tries each stop within a day of the start (an hour past the last thing done at most), though the sun is always due', ex.runs.length > 2 && ends.length > 20 && ends.some((r) => r.by > 0) && ends.every((r) => r.end <= r.most), ends);
     sb = make(states, reads, { now: at('21:00') });
     await sb.start();
     await sb.advance(12 * 3600000);
