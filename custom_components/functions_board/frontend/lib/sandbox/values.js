@@ -232,6 +232,34 @@ export const sbxReads = (c) => {
 // timers move by the clock, and an automation or script is turned on or off, not set
 const SBX_PAIR = { cover: ['open', 'closed'], valve: ['open', 'closed'], lock: ['locked', 'unlocked'], person: ['home', 'not_home'], device_tracker: ['home', 'not_home'] };
 export const sbxPairOf = (id) => { const d = String(id).split('.')[0], f = FIXED_STATES[d]; return SBX_PAIR[d] || (f && f.length === 2 && !/^(sun|automation|script)$/.test(d) ? f.slice().reverse() : null); };
+// (0.39.0b12) what a state's other one is, for the kinds that aren't always one of two (a group is on or off, or home or away)
+const SBX_OTHER = { on: 'off', off: 'on', home: 'not_home', not_home: 'home', open: 'closed', closed: 'open', locked: 'unlocked', unlocked: 'locked' };
+// another state it can be in than this one: its own list first (a select's options, a thermostat's modes), then the other of two, then
+// what it is now
+export const sbxOtherOf = (st, v) => {
+  const A = (st && st.attributes) || {}, own = [A.options, A.hvac_modes].find((l) => Array.isArray(l) && l.length > 1);
+  const x = own ? own.find((o) => String(o) !== v) : SBX_OTHER[v] || (st && ![v, 'unknown', 'unavailable'].includes(String(st.state)) ? st.state : null);
+  return x == null ? null : String(x);
+};
+// what a script asks for when it is called, as somebody might give it: its own example or default, else something of the kind
+export const sbxFieldsOf = (cfg) => {
+  const out = {};
+  Object.entries((cfg && cfg.fields) || {}).slice(0, 20).forEach(([k, f]) => {
+    if (!f || typeof f !== 'object') return;
+    const s = f.selector || {}, o = s.select && (s.select.options || [])[0], n = s.number || {};
+    const v = f.default ?? f.example ?? (o != null ? (o.value ?? o) : s.number !== undefined ? Number(n.min ?? 1) : s.boolean !== undefined ? true : s.text !== undefined || !f.selector ? 'test' : null);
+    if (v != null) out[k] = v;
+  });
+  return out;
+};
+// for something looked at for any change: the states to change it to. A number, a step up and one down (as far as it goes)
+export const sbxAnyOf = (st) => {
+  const A = (st && st.attributes) || {}, v = st ? String(st.state) : '', n = Number(v);
+  if (Array.isArray(A.options)) return A.options.map(String).slice(0, 8);
+  if (v === '' || !isFinite(n)) return SBX_OTHER[v] ? [SBX_OTHER[v], v] : [];
+  const by = Number(A.step) > 0 ? Number(A.step) : 1, d = Math.max(...[v, String(by)].map((x) => (x.split('.')[1] || '').length));
+  return [n + by, n - by].filter((x) => !(x > Number(A.max ?? A.maximum ?? Infinity)) && !(x < Number(A.min ?? A.minimum ?? -Infinity))).map((x) => x.toFixed(d));
+};
 // the numbers a template compares with (a default given to float() or int() isn't one), and the states it asks an entity for
 export const sbxTplNums = (tpl) => [...new Set((String(tpl || '').replace(/\b(?:float|int|round)\(\s*-?\d+(?:\.\d+)?\s*\)/g, '').match(/(?<![\w.'"\[])-?\d+(?:\.\d+)?(?![\w'"\]])/g) || []))].slice(0, 6);
 export const sbxTplStates = (tpl) => {

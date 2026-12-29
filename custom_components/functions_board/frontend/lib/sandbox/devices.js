@@ -36,6 +36,9 @@ export function sbxPressAttrs(v) {
   const m = /^(.+)#(\d+)$/.exec(type);
   return m ? { event_type: m[1], press_count: +m[2] } : { event_type: type };
 }
+// (0.39.0b12) the states a trigger on a state waits for: its own, or, for a mode, those picked in its options (a thermostat's, a humidifier's, a
+// water heater's)
+export const sbxTo = (spec, t) => { const o = (t && t.options) || {}; return spec.to != null ? spec.to : o.hvac_mode ?? o.mode ?? o.operation_mode; };
 // the triggers the sandbox follows; the rest it says it can't, and Run with that trigger stands in. Since 0.11.1 also
 // zone, sun, Home Assistant starting and stopping, webhooks, tags, calendars, Assist sentences and device triggers
 // (one on an entity followed as the state trigger it stands for; an integration's own, a ZHA or Z-Wave button say,

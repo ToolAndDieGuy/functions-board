@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback, valid_entity_id
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 
-from . import boarddata, changes, tplparse, ws_engine
+from . import boarddata, changes, render, tplparse, ws_engine
 from .boarddata import json_len, layout_problem
 from .checks import HOW, RULES_ID
 from .const import (
@@ -79,6 +79,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_snapshot_current,
         ws_diagnostics,
         ws_template_parse,
+        ws_template_render,
         ws_template_env,
         ws_template_watch,
         ws_aside,
@@ -658,6 +659,22 @@ def ws_template_env(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     """Every global, filter and test this Home Assistant's templates have, and which a limited template may use."""
     env, limited = tplparse.environments(hass, _board(hass).tpl_envs)
     connection.send_result(msg["id"], tplparse.environment(hass, env, limited))
+
+
+# what a simulated run asks of its templates (0.39.0b12, render.py): many at once, with the states the sandbox made
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/template_render",
+        vol.Optional("before", default=""): vol.All(str, vol.Length(max=render.MAX_TEXT)),
+        vol.Required("templates"): vol.All([vol.All(str, vol.Length(max=render.MAX_TEXT))], vol.Length(max=render.MAX_ITEMS)),
+        vol.Required("items"): vol.All([{vol.Required("t"): int, vol.Required("v"): dict}], vol.Length(max=render.MAX_ITEMS)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_template_render(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Each template with its variables, rendered once: {rows: [{r: its value} or {e: why there is none}]}."""
+    connection.send_result(msg["id"], {"rows": await _board(hass).renderer(hass).render(msg["before"], msg["templates"], msg["items"])})
 
 
 # ---------- snapshots of the whole home (0.22.0, snapshots.py) ----------

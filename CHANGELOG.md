@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Shake it has a button of its own again**, on Explore's first screen and in its result. It had moved into a menu that only showed once
+  a search was over. It runs without a search first, and shakes more: also what didn't change in the past week but your automations
+  name, such as away, a holiday or summer. What the order of things decided comes first in what it tells.
+- **Explore tries what it never tried**: a script nothing in the function calls, a button helper, a number or a choice watched for any
+  change, an event (a notification's button, say), an MQTT message, and something becoming unavailable. It called pieces started by
+  these stuck, without ever having tried.
+- **Explore goes by what a piece's conditions ask for**, and looks for a script through whatever calls it, in place of trying at random.
+
+### Changed
+
+- **Explore ends in its time, whatever your home is like.** On a function with many templates, on a phone, one scenario could take five
+  seconds, and the first round had no end. Templates are now asked for together and each question once, and scenarios are played
+  side by side: hundreds in the time a dozen took. It says each second how far it is and which pieces it has a way for. Saved checks,
+  Compare and variations are quicker for it too.
+- **"No way found" is said only of what was looked for.** A piece there was no time for, or that nothing here can start, is said to be that.
+- **Your saved checks run once more** after this update: some answers of the sandbox are different now (below).
+
+### Fixed
+
+- **A script's or an automation's variables** that go by one another (`b: "{{ a + 1 }}"`) were worked out as if the others weren't there, and a
+  script's own variables went over the values it was called with. Both are as in Home Assistant now.
+- **`select('is_state', 'on')`, `map('states')` and their like** read your home and not the sandbox. So did a template that goes through
+  every light, for what a saved check had recorded.
+- **Triggers on a mode picked in their options** (a thermostat's, a humidifier's, a water heater's) never went off in the sandbox.
+- A long name no longer runs off the side of the sandbox's **Next** button.
+
 ## 0.39.0b11 (2026-12-29)
 
 0.39.0b11 is about answers you can lean on: an answer says exactly what it is of, what you changed is told even when every check

@@ -1967,8 +1967,8 @@
  {
   "name": "sandbox: runs have no context",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));\n        run.vars.context = this._ctx();\n",
-  "replace": "        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));\n",
+  "find": "        if (cfg.variables) await this._variables(cfg.variables, run, true);\n        run.vars.context = this._ctx();\n",
+  "replace": "        if (cfg.variables) await this._variables(cfg.variables, run, true);\n",
   "suite": "builder",
   "expect": "the run's own ids, rendered"
  },
@@ -2018,8 +2018,8 @@
  {
   "name": "sandbox: a script's own variables see the run's context",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "      } else {\n        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));\n        run.vars.context",
-  "replace": "      } else {\n        run.vars.context = this._ctx();\n        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));\n        run.vars.context",
+  "find": "      } else {\n        if (cfg.variables) await this._variables(cfg.variables, run, true);\n        run.vars.context",
+  "replace": "      } else {\n        run.vars.context = this._ctx();\n        if (cfg.variables) await this._variables(cfg.variables, run, true);\n        run.vars.context",
   "suite": "builder",
   "expect": "own variables don't see"
  },
@@ -18397,8 +18397,8 @@
  {
   "name": "seek: what it found isn't cut down",
   "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
-  "find": "  for (let go = true; go;) {",
-  "replace": "  for (let go = false; go;) {",
+  "find": "  while (await less((k) => best.steps[k].op !== 'advance',",
+  "replace": "  while (false && await less((k) => best.steps[k].op !== 'advance',",
   "suite": "rules",
   "expect": "seek: a way to break a rule no single thing breaks"
  },
@@ -18995,8 +18995,8 @@
  {
   "name": "explore: more done is taken for better",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "acts, cost: acts * 1e9 +",
-  "replace": "acts, cost: -acts * 1e9 +",
+  "find": "acts, cost: (acts + ",
+  "replace": "acts, cost: -(acts + ",
   "suite": "explore",
   "expect": "one thing alone is enough where it is"
  },
@@ -19406,12 +19406,12 @@
   "expect": "but not once a config has changed"
  },
  {
-  "name": "shake: nothing changed is said as history that couldn't be read",
+  "name": "shake: what never changed in the week is left out (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "x.shake = { none: true, read: vars.read };",
-  "replace": "x.shake = { none: true, read: false };",
+  "find": "probe.inputs(), { named: true })",
+  "replace": "probe.inputs())",
   "suite": "board-explore",
-  "expect": "nothing it reads changed in the week",
+  "expect": "what never changed in the week is shaken through the states the configs name",
   "only": "Shake it"
  },
  {
@@ -19435,8 +19435,8 @@
  {
   "name": "shake: the scenario played to time it is counted as one of the shake's",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "{ tz: g.opts.tz, prefix: x.prefix, plain: true });",
-  "replace": "{ tz: g.opts.tz, prefix: x.prefix });",
+  "find": "prefix: x.prefix, plain: true, budget",
+  "replace": "prefix: x.prefix, budget",
   "suite": "board-explore",
   "expect": "how they ended is gathered: every scenario is in one of the ways",
   "only": "Shake it"
@@ -23220,13 +23220,13 @@
   "expect": "0.39.0b8 on a phone the Map opens on its List"
  },
  {
-  "name": "explore: every way to go on is a button again",
+  "name": "explore: Shake it is not among the ways to go on (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "btn({ act: 'sbx-ex-ways',",
-  "replace": "btn({ act: 'sbx-ex-more', text: 'x' })}${btn({ act: 'sbx-ex-ways',",
+  "find": "text: T('sbx_ex_way_more') })}${shakeBtn}",
+  "replace": "text: T('sbx_ex_way_more') })}",
   "suite": "board-explore",
   "only": "finds a way to run each piece",
-  "expect": "0.39.0b8 ... and one button to go on"
+  "expect": "the ways to go on are in sight, Shake it among them"
  },
  {
   "name": "edit: on a phone Hide suggestions is over the values again",
@@ -25907,8 +25907,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 1;",
-  "replace": "export const ANSWERS = 2;",
+  "find": "export const ANSWERS = 2;",
+  "replace": "export const ANSWERS = 3;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -26716,5 +26716,200 @@
   "replace": "  const today = new Date().toISOString().slice(0, 10), day = (n) => fake.day(n);\n",
   "suite": "static",
   "expect": "no board test names a day by the clock of the machine it runs on"
+ },
+ {
+  "name": "render: each template is a message of its own (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "BATCH = 200,",
+  "replace": "BATCH = 1,",
+  "suite": "render",
+  "expect": "what is asked at one time goes in one message"
+ },
+ {
+  "name": "render: the same question is asked again (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "let got = key ? this._kept.get(key) || this._open.get(key) : null;",
+  "replace": "let got = null;",
+  "suite": "render",
+  "expect": "the same question isn't asked twice"
+ },
+ {
+  "name": "render: the clock is no part of a question (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "p.clock ? at.now : 0",
+  "replace": "0",
+  "suite": "render",
+  "expect": "one that asks for the time is another question at another time"
+ },
+ {
+  "name": "render: when something last changed is no part of a question (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "p.times ? s.last_changed : 0, p.times ? s.last_updated : 0",
+  "replace": "0, 0",
+  "suite": "render",
+  "expect": "one that asks when it last changed"
+ },
+ {
+  "name": "render: one that may read anything is taken for one that reads what it names (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "    if (p.loose || over) return null;",
+  "replace": "    if (over) return null;",
+  "suite": "render",
+  "expect": "it is asked each time, with every state the sandbox changed"
+ },
+ {
+  "name": "render: a list gone through isn't told to read anything (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": " || /'apply'/.test(code)",
+  "replace": "",
+  "suite": "render",
+  "expect": "one that may read more than it names is told apart"
+ },
+ {
+  "name": "render: what the home has left since is read from the home (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "if (real[id] !== home[id]) add(id);",
+  "replace": "",
+  "suite": "render",
+  "expect": "every state it started from that the home doesn't have now"
+ },
+ {
+  "name": "render: no answer is kept as one (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "if (r.lost) return; ",
+  "replace": "",
+  "suite": "render",
+  "expect": "no answer at all isn't kept"
+ },
+ {
+  "name": "render: a value handed out is the one kept (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "x && typeof x === 'object' ? JSON.parse(JSON.stringify(x)) : x",
+  "replace": "x",
+  "suite": "render",
+  "expect": "a value handed out can be changed"
+ },
+ {
+  "name": "sandbox: select('is_state') reads the home (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
+  "find": "? `${f}('apply', fb_${n}` : m;",
+  "replace": "? m : m;",
+  "suite": "render",
+  "expect": "named in quotes for each of a list read the sandbox"
+ },
+ {
+  "name": "sandbox: variables don't see one another (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
+  "find": "  async _variables(vars, run, keep) {",
+  "replace": "  async _variables(vars, run, keep) {\n    if (vars) { Object.assign(run.vars, await this._render(vars, run)); return; }",
+  "suite": "diff",
+  "expect": "variables_see_those_before_them"
+ },
+ {
+  "name": "sandbox: a script's own variables go over what it was called with (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
+  "find": "if (!keep || !Object.prototype.hasOwnProperty.call(run.vars, k)) run.vars[k]",
+  "replace": "run.vars[k]",
+  "suite": "diff",
+  "expect": "what_a_script_is_called_with_stays"
+ },
+ {
+  "name": "sandbox: a mode picked in a trigger's options is nobody's (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
+  "find": "return spec.to != null ? spec.to : o.hvac_mode ?? o.mode ?? o.operation_mode;",
+  "replace": "return spec.to != null ? spec.to : null;",
+  "suite": "explore",
+  "expect": "each of these is started"
+ },
+ {
+  "name": "inputs: a button watched for any change can't be pressed (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "if (SBX_PRESSED.test(id)) {",
+  "replace": "if (false) {",
+  "suite": "explore",
+  "expect": "a button watched for any change can be pressed"
+ },
+ {
+  "name": "inputs: an event trigger's event can't be sent (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "events: [...events.values()],",
+  "replace": "events: [],",
+  "suite": "explore",
+  "expect": "an event, a message and a script nothing here calls"
+ },
+ {
+  "name": "inputs: a condition that is only a template says nothing (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "if (typeof c === 'string') { tpl(c); return; }",
+  "replace": "if (typeof c === 'string') return;",
+  "suite": "explore",
+  "expect": "each of these is started"
+ },
+ {
+  "name": "reach: a piece is looked for by chance (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "  const needs = reachNeeds(cfg, get, when),",
+  "replace": "  const needs = [],",
+  "suite": "explore",
+  "expect": "one with six conditions is found by setting what they ask for"
+ },
+ {
+  "name": "reach: a script isn't looked for through who calls it (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "    const by = reachCallers(t.id, probe.items),",
+  "replace": "    const by = [],",
+  "suite": "explore",
+  "expect": "a script called here is found through its caller"
+ },
+ {
+  "name": "reach: the single things take all the time they take (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "budget: budget * 0.7, stopped: halt,",
+  "replace": "budget: 15 * 60000, stopped: halt,",
+  "suite": "board-explore",
+  "expect": "answers that take six seconds each: it ends in its time all the same",
+  "only": "Explore over a slow connection"
+ },
+ {
+  "name": "reach: what wasn't looked for is said to have been (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "looked: !!t.looked, none: !!t.none,",
+  "replace": "looked: true, none: false,",
+  "suite": "board-explore",
+  "expect": "what it had no time to look for isn't called stuck",
+  "only": "Explore over a slow connection"
+ },
+ {
+  "name": "seek: one at a time whatever is waited for (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "const WIDE = 24,",
+  "replace": "const WIDE = 1,",
+  "suite": "explore",
+  "expect": "several are on their way at once"
+ },
+ {
+  "name": "explore: Shake it is not there before something was looked for (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "<div class=\"sbxgo\">${shakeBtn}</div>${fold({ key: 'ex-how'",
+  "replace": "${fold({ key: 'ex-how'",
+  "suite": "board-explore",
+  "expect": "one strong way to start and Shake it beside it",
+  "only": "a scenario shown, what was intended"
+ },
+ {
+  "name": "render.py: a text is tried in a worker each time (0.39.0b12)",
+  "file": "custom_components/functions_board/render.py",
+  "find": "            if not one.tried or one.slow:",
+  "replace": "            if True:",
+  "suite": "backend",
+  "expect": "test_a_text_is_compiled_once"
+ },
+ {
+  "name": "render.py: anyone may ask (0.39.0b12)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "@websocket_api.require_admin\n@websocket_api.async_response\nasync def ws_template_render",
+  "replace": "@websocket_api.async_response\nasync def ws_template_render",
+  "suite": "backend",
+  "expect": "test_the_command"
  }
 ]

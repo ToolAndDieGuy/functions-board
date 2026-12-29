@@ -2,6 +2,7 @@
 // ways. From one start it does what a person or a sensor could do, one thing by itself and then several with waits between
 // them, and runs each on for a day. What it finds is cut down to the fewest steps that still do it. It is a search, not a
 // proof: having found nothing says only that nothing was found in so many tries.
+import { TPL_RE } from '../constants.js';
 import { sbxDoStep } from './checks.js';
 import { sbxTries } from './explore.js';
 import { ruleLanes, runRule, sbxGoing } from './rules.js';
@@ -37,31 +38,39 @@ export function sbxWaitsIn(cfgs) {
 export const sbxSeekOf = (cfgs, tz) => ({ waits: sbxWaitsIn(cfgs), times: sbxTimesIn(cfgs).slice(0, 40), midnight: (ms) => localAt(ms, [0, 0, 0], tz) });
 // mk() → a new engine, not started. goal(eng) → what was found ({ t: when, … }) or null. o: { waits: [ms] worth waiting,
 // times: times of day (ms from midnight) worth being just after, midnight(ms) → the midnight before, sets: [{ id, state }] to do
-// besides what the configs read, max: tries, budget: ms, seed, stopped(), onProgress(i, n), breathe() }
+// besides what the configs read, max: tries, budget: ms, seed, stopped(), onProgress(i, n), breathe(ms) → the page's turn, or a wait }
 // (0.39.0) and for a search with more than one thing to find (explore.js), which gives a goal that is never met and looks at
 // every scenario itself: only(step) → whether to do it at all, prefix: steps every scenario begins with, singles: false to
 // leave out each thing by itself, plans: scenarios to play before the made-up ones, random: false for none of those,
 // onRun({ eng, steps, hit }) after each, shrink: ms for cutting down what was found, bare: the plans have the prefix in them
 // → { found: null | { steps, hit, eng }, tried, all: whether every single thing was tried }
+// (0.39.0b12) Where a config has a template, Home Assistant is asked for it, and a scenario spends its time waiting: then several are
+// played side by side (WIDE of them, or o.wide), and what they ask goes together (render.js). They are taken in one by one in the order they
+// were made up, so what is found is what one by one would find. Out of time or stopped, those not over are dropped, and not counted.
+// from: how many of the single things are done already (another search went on to there); done: how many are now
+const WIDE = 24, GRACE = 1500, LONG = 15000;
 export async function sbxSeek(mk, goal, o = {}) {
   const max = o.max || 400, until = Date.now() + (o.budget || 8000), rnd = sbxRandom(o.seed || 1), pick = (l) => l[Math.floor(rnd() * l.length)];
   const probe = mk();
   await probe.start();
+  const wide = o.wide || (probe.items && TPL_RE.test(JSON.stringify([...probe.items.values()].map((x) => x.cfg))) ? WIDE : 1);
   let acts = sbxTries(probe.inputs()).slice(1).map((x) => x.step);
   const has = new Set(acts.map((s) => (s.op === 'set' && s.state != null ? s.id + '=' + s.state : '')));
   (o.sets || []).forEach((s) => { const k = s.id + '=' + s.state + (s.attrs ? JSON.stringify(s.attrs) : ''); if (!has.has(k)) { has.add(k); acts.push(Object.assign({ op: 'set', id: s.id, state: s.state }, s.attrs ? { attrs: s.attrs } : {})); } });
   if (o.only) acts = acts.filter(o.only);
   const plainly = seekPlan, prefix = plainly(o.prefix || []);
   let tried = 0, breath = Date.now();
-  const over = () => tried >= max || Date.now() > until || (o.stopped && o.stopped());
+  const halt = () => !!(o.stopped && o.stopped()), breathe = async () => { if (o.breathe && Date.now() - breath > 80) { if (o.onProgress) o.onProgress(tried, max); await o.breathe(); breath = Date.now(); } };
   // one scenario: plan is steps and waits; a wait may be a number of ms, 'next' (to just after what is due next) or a time
-  // of day. What it came to is written down as plain steps, so it plays the same without the plan
-  const run = async (plan, bare) => {
+  // of day. What it came to is written down as plain steps, so it plays the same without the plan. off(): nobody waits for it any more
+  // → null
+  const play = async (plan, bare, off) => {
     const eng = mk(), steps = [];
     eng.t0 = eng.now;
     await eng.start();
     const wait = async (ms) => { if (!(ms > 0)) return; const last = steps[steps.length - 1]; if (last && last.op === 'advance') last.ms += ms; else steps.push({ op: 'advance', ms }); await eng.advance(ms); };
     for (const p of (bare ? plan : prefix.concat(plan))) {
+      if (off()) return null;
       if (p.wait != null) {
         if (p.wait === 'next') { const n = eng.nextAt(); await wait(Number.isFinite(n) && n - eng.now <= DAY ? n - eng.now + (p.by || 0) : 0); }
         else if (p.clock) { const m = o.midnight(eng.now) + p.wait; await wait((m > eng.now ? m : m + DAY) - eng.now); }
@@ -71,50 +80,71 @@ export async function sbxSeek(mk, goal, o = {}) {
     }
     // on for a day from the start, or an hour past the last thing done
     const end = Math.max(eng.t0 + DAY, eng.now + 36e5), from = eng.now;
-    for (let k = 0; k < 80 && !eng.halted && Number.isFinite(eng.nextAt()) && eng.nextAt() <= end; k++) await eng.toNext();
+    for (let k = 0; k < 80 && !eng.halted && Number.isFinite(eng.nextAt()) && eng.nextAt() <= end; k++) { if (off()) return null; await eng.toNext(); await breathe(); }
+    if (off()) return null;
     if (!eng.halted && eng.now < end) await eng.advance(end - eng.now);
     if (eng.now > from) { const last = steps[steps.length - 1]; if (last && last.op === 'advance') last.ms += eng.now - from; else steps.push({ op: 'advance', ms: eng.now - from }); }
-    tried++;
-    if (o.breathe && Date.now() - breath > 80) { if (o.onProgress) o.onProgress(tried, max); await o.breathe(); breath = Date.now(); }
-    const r = { eng, steps, hit: goal(eng) };
-    if (o.onRun) o.onRun(r);
-    return r;
+    return { eng, steps };
   };
-  let best = null;
+  // scenarios played side by side and taken in in order, until one does it: next() → the plan of the next one, or null; over(n): no
+  // more are begun, with n on their way; hard: when those on their way are given up; hits(r) → whether it is what is looked for
+  const many = async (next, over, hard, hits) => {
+    // (until one is over they are waited for longer: where each takes longer than there is time, nothing would be seen at all)
+    let dead = false, none = false, got = false, missed = false;
+    const open = [], off = () => dead || halt() || Date.now() > (got ? hard : hard + LONG);
+    // (what is waited for can be a long time coming: looked at every quarter of a second, so that Stop stops and the end is the end)
+    const up = wide > 1 && o.breathe ? (async () => { while (!off() && (await o.breathe(250)) !== false) { /* still waiting */ } return null; })() : new Promise(() => {});
+    try {
+      for (;;) {
+        while (!none && open.length < wide) {
+          if (over(open.length)) { none = true; break; }
+          const p = next();
+          if (!p) { none = true; break; }
+          const one = play(p.plan, p.bare, off);
+          one.catch(() => {});  // (one given up on may still fail: nobody is told)
+          open.push([p, one]);
+        }
+        if (!open.length) return null;
+        const [p, one] = open.shift(), r = await Promise.race([one, up]);
+        if (!r) { none = missed = true; continue; }
+        got = true; tried++;
+        r.hit = goal(r.eng);
+        if (o.onRun) o.onRun(r);
+        await breathe();
+        if (p.done && !missed) p.done();
+        if (hits(r, p)) return Object.assign(r, { p });
+      }
+    } finally { dead = true; }
+  };
+  const over = (n) => tried + n >= max || Date.now() > until || halt(), hits = (r) => !!r.hit, hard = until + (wide > 1 ? GRACE : 0);
   // (nothing done at all runs a day by itself, so every time of day passes in it)
   const singles = o.singles === false ? [] : [[], ...acts.map((a) => [a])];
-  let i = 0;
-  for (; i < singles.length && !best && !over(); i++) { const r = await run(singles[i]); if (r.hit) best = r; }
+  let i = Math.min(o.from || 0, singles.length), n = i;
+  let best = await many(() => (n < singles.length ? { plan: singles[n++], done: () => { i++; } } : null), over, hard, hits);
   const all = i >= singles.length;
-  for (const p of o.plans || []) { if (best || over()) break; const r = await run(p, o.bare); if (r.hit) best = r; }
+  if (!best) { let k = 0; const plans = o.plans || []; best = await many(() => (k < plans.length ? { plan: plans[k++], bare: o.bare } : null), over, hard, hits); }
   const waits = [0, 1000, ...(o.waits || []).flatMap((w) => [w, w + 1000])];
   const gapOf = () => { const x = rnd(); return x < 0.45 ? { wait: pick(waits) } : x < 0.7 ? { wait: 'next', by: pick([0, 0, -1000, 1000]) } : o.times && o.times.length && o.midnight ? { wait: Math.max(0, pick(o.times) + pick([0, -60000, 60000])), clock: true } : { wait: pick(waits) }; };
-  while (o.random !== false && acts.length && !best && !over()) {
-    const plan = [], n = 2 + Math.floor(rnd() * 3);
-    for (let k = 0; k < n; k++) plan.push(gapOf(), pick(acts));
-    const r = await run(plan);
-    if (r.hit) best = r;
+  if (o.random !== false && acts.length && !best) {
+    best = await many(() => { const plan = [], m = 2 + Math.floor(rnd() * 3); for (let k = 0; k < m; k++) plan.push(gapOf(), pick(acts)); return { plan }; }, over, hard, hits);
   }
   const looked = tried;
-  if (!best) return { found: null, tried: looked, all };
-  // the fewest steps that still do it: each thing done left out, then each wait, then the waits made shorter
-  const deadline = Date.now() + (o.shrink || 4000), still = async (steps) => { if (Date.now() > deadline || (o.stopped && o.stopped())) return null; const r = await run(plainly(steps), true); return r.hit ? r : null; };
-  for (let go = true; go;) {
-    go = false;
-    for (let k = 0; k < best.steps.length; k++) {
-      if (best.steps[k].op === 'advance') continue;
-      const r = await still(best.steps.filter((s, j) => j !== k));
-      if (r && r.steps.filter((s) => s.op !== 'advance').length < best.steps.filter((s) => s.op !== 'advance').length) { best = r; go = true; break; }
-    }
-  }
-  for (let k = 0; k < best.steps.length - 1; k++) {
-    if (best.steps[k].op !== 'advance') continue;
-    const r = await still(best.steps.filter((s, j) => j !== k));
-    if (r) { best = r; k = -1; if (Date.now() > deadline) break; }
-  }
+  if (!best) return { found: null, tried: looked, all, done: i };
+  // the fewest steps that still do it: each thing done left out, then each wait, then the waits made shorter. The first of these to
+  // still do it is gone on from
+  const deadline = Date.now() + (o.shrink || 4000), num = (steps) => steps.filter((s) => s.op !== 'advance').length;
+  const less = async (which, better) => {
+    const at = best.steps.map((s, k) => k).filter(which), from = best.steps;
+    let k = 0;
+    const r = await many(() => (k < at.length ? { plan: plainly(from.filter((s, j) => j !== at[k])), bare: true, k: at[k++] } : null), () => Date.now() > deadline, deadline + (wide > 1 ? GRACE : 60000), better);
+    if (r) best = r;
+    return !!r;
+  };
+  while (await less((k) => best.steps[k].op !== 'advance', (r) => r.hit && num(r.steps) < num(best.steps))) { /* one fewer */ }
+  while (Date.now() <= deadline && await less((k) => k < best.steps.length - 1 && best.steps[k].op === 'advance', hits)) { /* one wait fewer */ }
   // it ends a little after it went wrong: the rest of the day has nothing to say
   const stop = Math.min(best.eng.now, Math.max(best.hit.until || best.hit.t, best.hit.t) + 60000);
-  return { found: { steps: seekTrim(best.steps, best.eng.t0, stop), hit: best.hit, eng: best.eng }, tried: looked, all };
+  return { found: { steps: seekTrim(best.steps, best.eng.t0, stop), hit: best.hit, eng: best.eng }, tried: looked, all, done: i };
 }
 // steps as a scenario to play: the clock run on is a wait
 export const seekPlan = (steps) => steps.map((s) => (s.op === 'advance' ? { wait: s.ms } : s));

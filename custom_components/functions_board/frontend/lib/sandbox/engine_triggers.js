@@ -2,7 +2,7 @@
 // Methods of class Sandbox (engine.js), which this is mixed into: "this" is the engine.
 import { EXACT_RE, TPL_RE, canon, toList } from '../constants.js';
 import { T } from '../i18n.js';
-import { SBX_ETRIG, SBX_ETRIG_OWN, SBX_HOLD_MS } from './devices.js';
+import { SBX_ETRIG, SBX_ETRIG_OWN, SBX_HOLD_MS, sbxTo } from './devices.js';
 import { WD, asBool, durMs, fmtDur, haAtLeast, localOn, nextLocal, parseHMS, tzParts } from './values.js';
 
 export const engineTriggers = {
@@ -121,7 +121,7 @@ export const engineTriggers = {
     if (!st) return false;
     const v = this._eval(spec, id, st), has = (l, x) => toList(l).some((y) => y === x || String(y) === String(x));
     switch (spec.k) {
-      case 'target': case 'transition': return has(spec.to, v);
+      case 'target': case 'transition': return has(sbxTo(spec, t), v);
       case 'origin': return String(v) !== String(toList(spec.from)[0]);
       case 'stateless':
         if (spec.btn) return this._btnValid(spec, t, id, st);
@@ -182,7 +182,7 @@ export const engineTriggers = {
     if ((spec.k === 'stateless' ? ['unavailable'] : ['unavailable', 'unknown']).includes(old.state)) return false;
     const a = this._eval(spec, id, old), b = this._eval(spec, id, nu), same = canon(a) === canon(b), has = (l, x) => toList(l).some((y) => String(y) === String(x));
     switch (spec.k) {
-      case 'target': return !same && !has(spec.to, a);
+      case 'target': return !same && !has(sbxTo(spec, t), a);
       case 'transition': return !same && has(spec.from, a);
       case 'origin': { const f = String(toList(spec.from)[0]); return String(a) === f && String(b) !== f; }
       case 'stateless': case 'changed': return old.state !== nu.state;

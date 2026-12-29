@@ -66,6 +66,13 @@ export function sbxRewrite(t) {
     s = s.replace(/\|\s*(states|expand|has_value|state_attr)\s*\(\s*\)/g, (m, f) => `| apply(fb_${f})`);
     s = s.replace(/\|\s*(states|expand|has_value|state_attr)\s*\(/g, (m, f) => `| apply(fb_${f}, `);
     s = s.replace(/\|\s*(states|expand|has_value)\b(?!\s*\()/g, (m, f) => `| apply(fb_${f})`);
+    // (0.39.0b12) one named in quotes, for each of a list: select('is_state', 'on') → select('apply', fb_is_state, 'on'), map('states') →
+    // map('apply', fb_states). Left as they were, these read your home and not the sandbox, and nothing said so
+    s = s.replace(/\b(select|reject|map)\s*\(\s*\x01Q(\d+)\x02/g, (m, f, idx) => {
+      const n = lits[+idx].val;
+      return (f === 'map' ? ['states', 'state_attr', 'has_value', 'expand', 'is_state', 'is_state_attr'] : ['is_state', 'is_state_attr', 'has_value']).includes(n) ? `${f}('apply', fb_${n}` : m;
+    });
+    s = s.replace(/\b(selectattr|rejectattr)(\s*\(\s*\x01Q\d+\x02\s*,\s*)\x01Q(\d+)\x02/g, (m, f, mid, idx) => (['is_state', 'is_state_attr', 'has_value'].includes(lits[+idx].val) ? `${f}${mid}'apply', fb_${lits[+idx].val}` : m));
     // states.light.kitchen, states['light.kitchen'] → fb_obj('light.kitchen'); states.light, states['light'] → fb_domain('light')
     s = s.replace(new RegExp('(?<![\\w.])states\\.' + E.replace('\\.', '\\.'), 'g'), (m, id) => `fb_obj('${id}')`);
     s = s.replace(/(?<![\w.])states\s*\[\s*\x01Q(\d+)\x02\s*\]/g, (m, idx) => {

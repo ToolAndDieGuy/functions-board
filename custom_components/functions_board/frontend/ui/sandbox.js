@@ -1,4 +1,4 @@
-import { dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -68,7 +68,6 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-nact': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-history': () => { if (!this._sbxOn()) return; const s = this._$.drawer.querySelector('.sbhist'); this._ha.soft(this._sbxHistory(s ? s.value : 'night'), 'replaying from history', null); },
           'sbx-explore': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ex-ways': (el) => { if (this._sbxOn()) this._sbxExWays(el); },
           'sbx-ex-stop': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-show': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-more': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
@@ -633,20 +632,8 @@ export const sandboxPart = joinPart('sandbox', {
       if (this._asFn == null) this._asFn = await this._sbxAsFn();
       if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
       if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
-      const rw = sbxRewrite(t), fb_s = {};
-      const add = (id) => { const s = eng.get(id); if (s) fb_s[id] = { state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated }; };
-      eng.changed.forEach((v, id) => add(id));
-      for (const x of String(t).matchAll(ENTITY_RE)) add(x[0]);
-      if (opt && opt.override) Object.entries(opt.override).forEach(([id, s]) => { if (s) fb_s[id] = { state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated }; });
-      let variables = {};
-      try { variables = JSON.parse(JSON.stringify(vars || {})); } catch (e) { /* only what can be sent */ }
-      Object.assign(variables, { fb_s, fb_t: new Date(eng.now).toISOString() });
       if (g && eng === g.eng) g.tplN++;
-      const raw = !!(opt && opt.raw);
-      try {
-        const v = await this._renderRaw(SBX_PRELUDE + (raw ? SBX_RAW + rw.text + SBX_RAW : rw.text), variables);
-        return { ok: true, value: raw ? String(v).slice(SBX_RAW.length, -SBX_RAW.length) : v, partly: rw.leftovers };
-      } catch (e) { return { ok: false, err: errText(e) }; }
+      return this._renders.render(t, vars, eng, opt);
     },
     // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What
     // if): the same stand-ins, with no sandbox open. states: { entity_id: { state, attributes, last_changed, last_updated } }
@@ -654,11 +641,7 @@ export const sandboxPart = joinPart('sandbox', {
       if (this._asFn == null) this._asFn = await this._sbxAsFn();
       if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
       if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
-      const rw = sbxRewrite(t);
-      let variables = {};
-      try { variables = JSON.parse(JSON.stringify(vars || {})); } catch (e) { /* only what can be sent */ }
-      Object.assign(variables, { fb_s: states, fb_t: new Date().toISOString() });
-      try { return { ok: true, value: await this._renderRaw(SBX_PRELUDE + rw.text, variables), partly: rw.leftovers }; } catch (e) { return { ok: false, err: errText(e) }; }
+      return this._renders.render(t, vars, { get: (id) => states[id], changed: new Map(Object.entries(states)), now: Date.now() });
     },
     // what the sandbox can't know, answered by you
     _sbxAsk(q) {

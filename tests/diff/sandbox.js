@@ -4,7 +4,7 @@
 // runs the same scenarios in Home Assistant's core and compares. Run: node tests/diff/sandbox.js <out.json> [--random N] [--seed S]
 
 const fs = require('fs');
-const { Sandbox, localAt } = require('../lib/board-lib');
+const { Renders, Sandbox, localAt } = require('../lib/board-lib');
 
 const TZ = 'America/New_York';
 // Tue 17 Nov 2026, 20:00:01 in New York (01:00:01 UTC on the 18th; a second past the hour, so a time pattern
@@ -36,7 +36,8 @@ async function mqttTpl(t, vars) {
   return { ok: true, value: pyText(v) };
 }
 
-async function runOne(sc) {
+// (0.39.0b12) render: the templates of a scenario of templated.js, answered by the Home Assistant beside this (null: there are to be none)
+async function runOne(sc, render = null) {
   // (0.38.0rc23) a scenario may have its own start and zone: the nights the clocks change
   const start = sc.start ? Date.parse(sc.start) : START, tz = sc.tz || TZ;
   const states = {};
@@ -44,11 +45,12 @@ async function runOne(sc) {
     states[id] = { state, attributes: attributes || {}, last_changed: new Date(start - 3600e3).toISOString(), last_updated: new Date(start - 3600e3).toISOString() };
   }
   for (const id of Object.keys(sc.automations)) states['automation.' + id] = { state: 'on', attributes: {}, last_changed: new Date(start).toISOString() };
+  for (const id of Object.keys(sc.scripts || {})) states['script.' + id] = { state: 'off', attributes: {}, last_changed: new Date(start).toISOString() };
   const sb = new Sandbox({
     haVersion: process.env.FB_HA_VERSION || null,
-    states, items: Object.entries(sc.automations).map(([id, cfg]) => ({ id: 'automation.' + id, cfg })), now: start, tz,
+    states, items: Object.entries(sc.automations).map(([id, cfg]) => ({ id: 'automation.' + id, cfg })).concat(Object.entries(sc.scripts || {}).map(([id, cfg]) => ({ id: 'script.' + id, cfg }))), now: start, tz,
     // the corpus has no templates but MQTT entities' own (mqttTpl): another one here is a mistake in the corpus
-    tpl: async (t, vars, eng, opt) => (opt && opt.raw ? mqttTpl(t, vars) : { ok: false, err: 'no templates in the differential corpus: ' + t }),
+    tpl: async (t, vars, eng, opt) => (render ? render.render(t, vars, eng, opt) : opt && opt.raw ? mqttTpl(t, vars) : { ok: false, err: 'no templates in the differential corpus: ' + t }),
     ask: async () => true, name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition'),
     // helpers that follow what they read: the rule as functions_board/sources gives it
     // (and MQTT entities, in the order Home Assistant sets them up)
@@ -65,6 +67,7 @@ async function runOne(sc) {
     if (step.set) await sb.userSet(step.set, step.to, step.attrs);
     else if (step.wait != null) await sb.advance(step.wait * 1000);
     else if (step.event) await sb.userEvent(step.event, step.data);
+    else if (step.run) await sb.userRun(step.run, true, null, step.data);
     else if (step.mqtt) await sb.userMqtt(step.mqtt, step.payload);
     const fresh = sb.log.slice(seen);
     seen = sb.log.length;
@@ -78,7 +81,18 @@ async function runOne(sc) {
   return trace;
 }
 
+// one of templated.js, by its number: what it asks of its templates goes out as a line of JSON, and the answers come in as one
+async function piped(i) {
+  const lines = require('readline').createInterface({ input: process.stdin })[Symbol.asyncIterator]();
+  let turn = Promise.resolve();
+  const render = new Renders({ ask: (m) => (turn = turn.then(async () => { process.stdout.write(JSON.stringify({ ask: m }) + '\n'); return JSON.parse((await lines.next()).value); })), soon: (f) => setImmediate(f), nap: () => new Promise((r) => setImmediate(r)) });
+  const sc = require('./templated')[i], sandbox = await runOne(sc, render);
+  process.stdout.write(JSON.stringify({ done: sandbox, start: new Date(START).toISOString(), tz: TZ }) + '\n');
+  process.exit(0);
+}
+
 async function main() {
+  if (process.argv[2] === '--piped') { await piped(+process.argv[3]); return; }
   const args = process.argv.slice(2);
   const out = args[0];
   if (!out) { console.error('usage: node tests/diff/sandbox.js <out.json> [--random N] [--seed S]'); process.exit(2); }

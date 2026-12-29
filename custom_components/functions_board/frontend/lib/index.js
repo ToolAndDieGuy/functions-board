@@ -47,6 +47,7 @@ export * from './sandbox/feeds.js';
 export * from './sandbox/effects.js';
 export * from './sandbox/devices.js';
 export * from './sandbox/templates.js';
+export * from './sandbox/render.js';
 export * from './sandbox/rules.js';
 export * from './sandbox/checks.js';
 export * from './sandbox/outcome.js';

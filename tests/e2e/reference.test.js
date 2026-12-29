@@ -101,6 +101,9 @@ test('reference', async ({ browser }) => {
   check('Home health finds the two that pull the fault lamp two ways', whole.health.conflicts.includes('light.ref_fault_lamp'), whole.health);
 
   // ---- the sandbox on every function: it starts, and Explore finds a way to start what can be started
+  // (0.39.0b12) over a phone's connection: each answer to a template comes 80 ms later. With none, a search that asked for them one by one
+  // looked quick here for as long as there was one, and took minutes on the phones it was used on
+  await board(page).evaluate((b) => { const ask = b._renders.o.ask; b._renders.o.ask = (m) => new Promise((q) => setTimeout(q, 80)).then(() => ask(m)); });
   const tried = {};
   for (const name of names) {
     await board(page).evaluate((b, l) => b._open(l), labels[name]);
@@ -114,7 +117,7 @@ test('reference', async ({ browser }) => {
         await b._sbxExplore();
         const x = b._sbx && b._sbx.ex, r = x && x.res;
         if (!r) return { unfollowed, err: 'Explore came to nothing' };
-        const out = { unfollowed, pieces: r ? r.pieces.length : 0, found: r ? r.pieces.filter((p) => p.key).length : 0, scenarios: r ? r.scenarios.length : 0, tried: r ? r.tried : 0, err: (x && x.err) || '' };
+        const out = { unfollowed, pieces: r ? r.pieces.length : 0, found: r ? r.pieces.filter((p) => p.level === 2).length : 0, stuck: r ? r.pieces.filter((p) => p.level < 2 && p.looked).map((p) => p.id) : [], all: !!(r && r.singles && r.singles.all), scenarios: r ? r.scenarios.length : 0, tried: r ? r.tried : 0, err: (x && x.err) || '' };
         b._closeDrawer();
         return out;
       } catch (e) { return { err: String((e && e.message) || e) }; }
@@ -124,7 +127,10 @@ test('reference', async ({ browser }) => {
   const sb = (n) => tried['Ref ' + n] || {};
   check('the sandbox opens on every function and Explore comes to an end on each', names.every((n) => !tried[n].err), Object.fromEntries(names.filter((n) => tried[n].err).map((n) => [n, tried[n].err])));
   check(`... within its budget on each (${BUDGET.explore} ms)`, names.every((n) => tried[n].ms < BUDGET.explore), Object.fromEntries(names.map((n) => [n, tried[n].ms])));
-  check('Explore finds a way to start most of what a function has: the coop, the garage, the heating, the alarm', ['Chicken coop', 'Garage', 'Climate', 'Security'].every((n) => sb(n).pieces >= 5 && sb(n).found >= Math.ceil(sb(n).pieces * 0.6)), Object.fromEntries(['Chicken coop', 'Garage', 'Climate', 'Security'].map((n) => [n, [sb(n).found, sb(n).pieces]])));
+  // (0.39.0b12: in every function, and run to the end: "started and stopped every time" counted as a way before)
+  check('Explore does everything that can happen in a function once, in the time it has', normal.every((n) => tried[n].all), Object.fromEntries(normal.filter((n) => !tried[n].all).map((n) => [n, tried[n]])));
+  check('Explore finds a way to run nearly every piece of every function: nine in ten at least', normal.every((n) => tried[n].found >= Math.ceil(tried[n].pieces * 0.9)), Object.fromEntries(normal.map((n) => [n, [tried[n].found, tried[n].pieces]])));
+  check('... and what it calls stuck is what is: the one the first of the month alone lets through', normal.flatMap((n) => tried[n].stuck).every((id) => id === 'automation.ref_water_safety_monthly_valve_turn'), Object.fromEntries(normal.filter((n) => tried[n].stuck.length).map((n) => [n, tried[n].stuck])));
   check('the sandbox follows every trigger Home Assistant gives a kind of entity: none on the bench is one it can\'t', (sb('Trigger bench').unfollowed || ['?']).length === 0, (sb('Trigger bench').unfollowed || []).slice(0, 10));
   check('nothing went wrong on the page through all of it', page.logs.length === 0, page.logs.slice(0, 5));
 

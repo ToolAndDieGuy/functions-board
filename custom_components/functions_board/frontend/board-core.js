@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, REC_IDLE_MS, Recorder, Renders, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
 // what the script domain does itself: every other action of it is a script's own
@@ -65,6 +65,8 @@ export class FunctionsBoard extends HTMLElement {
         // (0.37.3, N34) a job unanswered this long fails (reported, and laid out on the page from then on)
         limit: OFF_LIMIT, after: (ms, fn) => this._clock.limit(ms, fn),
       });
+      // (0.39.0b12) the templates of every simulated run, asked of Home Assistant together and once each (lib/sandbox/render.js)
+      this._renders = new Renders({ ask: (m) => this._ws(m, { optional: 'a template without an answer is said in the run that asked for it', timeout: 60000 }), soon: (fn) => this._clock.deadline(0, fn), nap: () => this._clock.sleep(0), home: () => this._hass.states });
       this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('frame', {
           leave: (st, next) => {

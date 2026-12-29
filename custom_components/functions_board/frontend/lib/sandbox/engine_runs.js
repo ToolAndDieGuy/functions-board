@@ -90,7 +90,7 @@ export const engineRuns = {
     // parkRes: a condition waiting for the person (stepping) counts as stopped
     const cfg = it.cfg, run = { item: it, vars: Object.assign({ this: this.obj(it.id) }, vars), cause, timers: new Set(), done: false, cancelled: false, parkRes: opt.stop ? opt.stop.res : null };
     try {
-      if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));
+      if (cfg.variables) await this._variables(cfg.variables, run, true);
       if (opt.conds !== false) {
         for (const c of toList(cfg.conditions != null ? cfg.conditions : cfg.condition)) {
           const r = await this._condStep(c, run);
@@ -159,7 +159,7 @@ export const engineRuns = {
         run.vars.context = this._ctx();
         await this._seq(toList(cfg.actions != null ? cfg.actions : cfg.action), run);
       } else {
-        if (cfg.variables) Object.assign(run.vars, await this._render(cfg.variables, run));
+        if (cfg.variables) await this._variables(cfg.variables, run, true);
         run.vars.context = this._ctx();
         await this._seq(toList(cfg.sequence), run);
       }
@@ -196,6 +196,11 @@ export const engineRuns = {
     if (Array.isArray(v)) { const out = []; for (const x of v) out.push(await this._render(x, run)); return out; }
     if (v && typeof v === 'object') { const out = {}; for (const [k, x] of Object.entries(v)) out[k] = await this._render(x, run); return out; }
     return v;
+  },
+  // (0.39.0b12) variables as Home Assistant works them out (its ScriptVariables): one after the other, each seeing those before it.
+  // An automation's or a script's own (keep) are defaults: what it was called or triggered with stays. A variables step sets them
+  async _variables(vars, run, keep) {
+    for (const [k, v] of Object.entries(vars || {})) if (!keep || !Object.prototype.hasOwnProperty.call(run.vars, k)) run.vars[k] = await this._render(v, run);
   },
   async _ask(q) {
     const lid = this._log({ kind: 'ask', key: q.run ? q.run.item.id : null, text: q.text, cause: q.run ? q.run.cause : null });

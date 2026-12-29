@@ -2,10 +2,13 @@
 // Methods of class Sandbox (engine.js), which this is mixed into: "this" is the engine.
 import { ENTITY_RE, EXACT_RE, SBX_PRESS, TPL_RE, shorten, toList } from '../constants.js';
 import { T } from '../i18n.js';
-import { SBX_DEV_IDENT, SBX_DEV_SKIP, SBX_PLATS, sbxDevCond, sbxDevZwave, sbxPressHits, sbxPressKey, sbxSay, sbxSentence, sbxZwId, sbxZwInt, sbxZwLabel, sbxZwMatch, sbxZwState } from './devices.js';
+import { SBX_DEV_IDENT, SBX_DEV_SKIP, SBX_PLATS, sbxDevCond, sbxDevZwave, sbxPressHits, sbxPressKey, sbxSay, sbxSentence, sbxTo, sbxZwId, sbxZwInt, sbxZwLabel, sbxZwMatch, sbxZwState } from './devices.js';
 import { sbxStep } from './effects.js';
-import { sbxPairOf, sbxTplNums, sbxTplStates } from './values.js';
+import { sbxAnyOf, sbxFieldsOf, sbxOtherOf, sbxPairOf, sbxTplNums, sbxTplStates } from './values.js';
 import { sbxMqDef, sbxMqKey, sbxMqttSend } from './feeds.js';
+
+// what a state trigger with nothing named hears as a press (its state is when that was)
+const SBX_PRESSED = /^(input_button|button|event)\./;
 
 export const engineYou = {
   // ---- what the person does
@@ -262,16 +265,21 @@ export const engineYou = {
   // states it starts on, a number either side of each threshold, a zone, a press); the integrations' own device
   // triggers to press; webhooks, tags, calendars, Assist sentences, and Home Assistant starting or stopping
   _walk(it, onTrig, onCond) {
+    // (0.39.0b12) a condition that is only a template is one, and so is what a wait_template waits for
+    const tpl = (c) => { if (TPL_RE.test(c)) onCond({ condition: 'template', value_template: c }); };
     const conds = (x) => toList(x).forEach((c) => {
+      if (typeof c === 'string') { tpl(c); return; }
       if (!c || typeof c !== 'object') return;
       if (Array.isArray(c)) { conds(c); return; }
       onCond(c.condition === 'device' ? sbxDevCond(c, this.o.entityOf) || c : c);
       ['conditions', 'and', 'or', 'not'].forEach((k) => { if (c[k] && typeof c[k] === 'object') conds(c[k]); });
     });
     const acts = (x) => toList(x).forEach((a) => {
+      if (typeof a === 'string') { tpl(a); return; }
       if (!a || typeof a !== 'object') return;
       if (Array.isArray(a)) { acts(a); return; }
       if (typeof a.condition === 'string' || a.and || a.or || a.not) conds(a);
+      if (typeof a.wait_template === 'string') tpl(a.wait_template);
       if (a.wait_for_trigger) this._asTrigs(a.wait_for_trigger).forEach((t) => onTrig(t, true));
       if (a.choose) toList(a.choose).forEach((o) => { if (o) { conds(o.conditions); acts(o.sequence); } });
       if (a.default) acts(a.default);
@@ -287,7 +295,7 @@ export const engineYou = {
     } else acts(it.cfg.sequence);
   },
   inputs() {
-    const ents = new Map(), presses = new Map(), hooks = new Map(), tags = new Set(), cals = new Map(), says = new Map(), ha = new Set(), zw = new Map();
+    const ents = new Map(), presses = new Map(), hooks = new Map(), tags = new Set(), cals = new Map(), says = new Map(), ha = new Set(), zw = new Map(), events = new Map(), mqtt = new Map(), runs = [], whole = [];
     const slot = (id, attr) => {
       if (typeof id !== 'string' || !EXACT_RE.test(id)) return null;
       const k = id + '|' + (attr || '');
@@ -316,7 +324,15 @@ export const engineYou = {
         if (t.enabled === false) return;
         const p = this._plat(t), spec = this._espec(p);
         if (p === 'template') tpls.push(t.value_template);
-        if (p === 'state' && t.to == null && t.from == null) toList(t.entity_id).forEach((id) => any.push([id, t.attribute]));
+        if (p === 'event' && !t._zw && !this._zwOf(t).length) this._evIn(t).forEach((x) => events.set(JSON.stringify([x.type, x.data]), Object.assign({ name }, x)));
+        if (p === 'mqtt' && !t._mq) this._mqIn(t).forEach((x) => mqtt.set(x.topic + ' ' + x.payload, Object.assign({ name }, x)));
+        if (p === 'state' && t.to == null && t.from == null) toList(t.entity_id).forEach((id) => {
+          any.push([id, t.attribute]);
+          if (t.attribute || typeof id !== 'string') return;
+          // (0.39.0b12) any change of it: a button pressed, a number one step on, another of its choices
+          if (SBX_PRESSED.test(id)) { const types = id.startsWith('event.') ? toList(((this.get(id) || {}).attributes || {}).event_types) : []; (types.length ? types : ['']).forEach((x) => add(id, null, SBX_PRESS + x, x ? T('sbx_v_press_t', { type: x, name }) : T('sbx_v_press', { name }))); }
+          else whole.push([id, trig]);
+        });
         if (p === 'state') toList(t.entity_id).forEach((id) => { toList(t.to).forEach((v) => add(id, t.attribute, v, trig)); toList(t.from).forEach((v) => add(id, t.attribute, v, T('sbx_v_from', { name }))); slot(id, t.attribute); });
         else if (p === 'numeric_state') toList(t.entity_id).forEach((id) => thr(id, t.attribute, t.above, t.below, name));
         else if (p === 'zone') toList(t.entity_id).forEach((id) => zones(id, t.zone, name));
@@ -337,7 +353,7 @@ export const engineYou = {
             const attr = ds.attr && !(ds.attr === 'is_closed' && id.startsWith('cover.')) ? ds.attr : null;
             const th = (t.options || {}).threshold || {}, lim = (c) => (c == null ? null : typeof c === 'object' ? (c.number != null ? c.number : c.entity || null) : c);
             switch (spec.k) {
-              case 'target': case 'transition': toList(spec.to).forEach((v) => add(id, attr, v, trig)); toList(spec.from).forEach((v) => add(id, attr, v, T('sbx_v_from', { name }))); slot(id, attr); break;
+              case 'target': case 'transition': toList(sbxTo(spec, t)).forEach((v) => add(id, attr, v, trig)); toList(spec.from).forEach((v) => add(id, attr, v, T('sbx_v_from', { name }))); slot(id, attr); break;
               case 'cover': add(id, null, id.startsWith('cover.') ? (ds.tv ? 'closed' : 'open') : ds.tv, trig); break;
               case 'num_changed': case 'num_crossed':
                 if (th.type === 'above') thr(id, attr, lim(th.value), null, name);
@@ -383,15 +399,24 @@ export const engineYou = {
       const about = [...any, ...tpls.flatMap((x) => [...String(x || '').matchAll(ENTITY_RE)].map((m) => [m[0], null]))];
       about.forEach(([id, attr]) => { if (numeric(id, attr)) nums.forEach((n) => { add(id, attr, sbxStep(n, true), tw); add(id, attr, sbxStep(n, false), tw); }); });
       tpls.flatMap(sbxTplStates).forEach(([id, v]) => add(id, null, v, tw));
+      // (0.39.0b12) and one that looks for something being unavailable
+      tpls.filter((x) => /\bunavailable\b|\bhas_value\b/.test(String(x || ''))).forEach((x) => { for (const m of String(x).matchAll(ENTITY_RE)) add(m[0], null, 'unavailable', tw); });
     });
     // (0.39.0) and what it is when it isn't that: something only ever named as on can be turned off too. Without it, nothing
     // could be done to an entity that is already what the config names
     ents.forEach((x) => {
       const pair = !x.attr && sbxPairOf(x.id);
       if (pair && x.vals.length < 2) pair.forEach((v) => add(x.id, null, v, T('sbx_v_other')));
+      else if (!x.attr && x.vals.length === 1 && !x.vals[0].v.startsWith(SBX_PRESS)) add(x.id, null, sbxOtherOf(this.get(x.id), x.vals[0].v), T('sbx_v_other'));
     });
+    // (0.39.0b12) a script of the function that nothing here calls is run by itself, as whoever calls it from elsewhere would. inner: one
+    // that something here does call: only when no such call is found (reach.js)
+    const text = [...this.items.values()].map((it) => [it.id, JSON.stringify(it.cfg)]);
+    this.items.forEach((it) => { if (it.kind === 'script') runs.push({ id: it.id, name: this._name(it.id), vars: sbxFieldsOf(it.cfg), inner: text.some(([id, c]) => id !== it.id && new RegExp(it.id.replace('.', '\\.') + '(?![a-z0-9_])').test(c)) }); });
     // (0.39.0) and what it has been lately, for a search that is given that (o.seen: { entity: [states] })
     Object.entries(this.o.seen || {}).forEach(([id, vals]) => { if (ents.has(id + '|')) toList(vals).slice(0, 8).forEach((v) => add(id, null, v, T('sbx_v_seen'))); });
+    // (0.39.0b12) and where nothing says which change of it matters: a number a step on, another of its choices
+    whole.forEach(([id, why]) => { const x = ents.get(id + '|'); if (x && x.vals.length < 2) sbxAnyOf(this.get(id)).forEach((v) => add(id, null, v, why)); });
     const nm = (id) => this._name(id);
     return {
       ents: [...ents.values()].sort((a, b) => nm(a.id).localeCompare(nm(b.id)) || String(a.attr || '').localeCompare(String(b.attr || ''))),
@@ -401,9 +426,24 @@ export const engineYou = {
       cals: [...cals].map(([id, evs]) => ({ id, events: [...evs] })),
       says: [...says].map(([v, name]) => ({ v, name })),
       ha: ['start', 'shutdown'].filter((x) => ha.has(x)),
+      // (0.39.0b12) what comes from outside and is no entity's: an event, a message on MQTT; and scripts called from elsewhere
+      events: [...events.values()], mqtt: [...mqtt.values()], runs,
       // Z-Wave values a trigger listens for (0.13.0): { dev, id, name } (name: the automation's)
       zwave: [...zw].map(([k, name]) => { const i = k.indexOf('|'); return { dev: k.slice(0, i), id: k.slice(i + 1), name }; }),
     };
+  },
+  // an event an event trigger waits for, as one that would start it: its type and the data it asks for. One worked out by a template isn't
+  // known; a timer that something here starts finishes by itself, and is waited for
+  _evIn(t) {
+    const data = t.event_data || {}, id = data.entity_id;
+    if (/\{[{%]/.test(JSON.stringify([t.event_type, data]))) return [];
+    if (/^timer\./.test(String(t.event_type)) && id && [...this.items.values()].some((it) => { const c = JSON.stringify(it.cfg); return c.includes('timer.start') && c.includes(String(id)); })) return [];
+    return toList(t.event_type).map((type) => ({ type: String(type), data: JSON.parse(JSON.stringify(data)) }));
+  },
+  // a message an MQTT trigger waits for: on its topic (a wildcard as one that fits), with the payload it asks for
+  _mqIn(t) {
+    if (t.topic == null || /\{[{%]/.test(String(t.topic) + String(t.payload == null ? '' : t.payload)) || (t.value_template && t.payload != null)) return [];
+    return [{ topic: String(t.topic).replace(/\+/g, 'x').replace(/#$/, 'x'), payload: t.payload == null ? '1' : String(t.payload) }];
   },
   // the Z-Wave values a trigger listens for, as 'device|value id': a value updated's, or the scene buttons a value
   // notification's event data names

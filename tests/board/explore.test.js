@@ -33,13 +33,8 @@ const openEx = async (page) => {
 };
 const found = (page, what = 'res') => until(() => el(page, (b, w) => (b._sbx && b._sbx.ex && !b._sbx.ex.running && b._sbx.ex[w]) ? true : null, what), 90000);
 const explore = async (page) => { await openEx(page); await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click(); await found(page); };
-// (0.39.0b8) a shake is one of the ways to go on, once something was looked for
-const shakeIt = async (page) => {
-  if (!(await el(page, (b) => !!(b._sbx.ex && b._sbx.ex.res)))) { await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click(); await found(page); }
-  await el(page, (b) => { b.__tried0 = b._sbx.ex.ex.tried; });
-  await fbq(page, '.drawer .sbex [data-act="sbx-ex-ways"]').click();
-  await fbq(page, '.menu [data-act="sbx-shake"]').click();
-};
+// (0.39.0b12) a shake is there from the start, by itself
+const shakeIt = (page) => fbq(page, '.drawer .sbex [data-act="sbx-shake"]').click();
 const rowOf = (page, re) => el(page, (b, src) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow, .sbex .rsr')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); return r ? { key: r.dataset.key, text: r.textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act + ':' + x.textContent.trim()) } : null; }, re.source);
 const press = (page, re, act) => el(page, (b, [src, a]) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow, .sbex .rsr')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); r.querySelector(`[data-act="${a}"]`).click(); }, [re.source, act]);
 
@@ -63,11 +58,9 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   check('0.39.0 above the scenarios: what a scenario is, and what Show and Keep as a check each do for you', !!what && /^A scenario is something that can happen here/.test(what.p) && /fewest that, between them, run every piece/.test(what.p) && what.dt.join() === 'Show,Keep as a check' && /watch what happens and why\. Nothing in your home changes\.$/.test(what.dd[0]) && /played again whenever the function changes, and you are told when it no longer ends this way\.$/.test(what.dd[1]), what);
   const scsH = (await txt(page, '.sbex [data-key="scs"] .sbexh'))[0] || '', nSc = await D(page, (b) => b._sbx.ex.res.scenarios.length);
   check('0.39.0b8 ... headed by how many run how many of the pieces', scsH === `${nSc} scenarios run 8 of the 9 pieces`, scsH);
-  // (0.39.0b8) one button goes on, with the ways to: further, a shake, from the start
-  await fbq(page, '.drawer .sbex [data-act="sbx-ex-ways"]').click();
-  const goOn = await D(page, (b) => ({ menu: [...b._$.board.querySelectorAll('.menu [data-act]')].map((x) => x.dataset.act), btns: [...b._$.drawer.querySelectorAll('.sbex .sbxgo [data-act]')].map((x) => x.dataset.act) }));
-  await D(page, (b) => b._closeMenu());
-  check('0.39.0b8 ... and one button to go on, with the ways to under it', goOn.btns.join() === 'sbx-ex-ways' && goOn.menu.join() === 'sbx-ex-more,sbx-shake,sbx-explore', goOn);
+  // (0.39.0b12) the ways to go on are in sight, each a button: further, a shake, from the start
+  const goOn = await D(page, (b) => [...b._$.drawer.querySelectorAll('.sbex .sbxgo [data-act]')].map((x) => x.textContent.trim()));
+  check('0.39.0b12 ... and the ways to go on are in sight, Shake it among them', goOn.join() === 'Look further,Shake it,Start over', goOn);
   const lines = await D(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] .fbrow')].find((x) => /Guest welcome/.test(x.textContent)); return r ? [...r.querySelectorAll('.sbxol')].map((x) => [x.querySelector('.sbxk').textContent, x.textContent.replace(/\s+/g, ' ').trim()]) : null; });
   check('0.39.0 a scenario\'s outcome in labelled lines: what runs, what it leaves, and what only it runs', !!lines && lines.map((l) => l[0]).join() === 'Runs,Leaves,Only this one runs' && lines[2][1] === 'Only this one runs Guest welcome', lines);
   const look = await txt(page, '.sbex .sbxf'), never = await rowOf(page, /Frost guard/);
@@ -178,7 +171,7 @@ test('0.39.0 Explore: a scenario shown, what was intended, and what was found is
   await openEx(page);
   const intro = (await txt(page, '.sbex'))[0];
   const ways0 = await el(page, (b) => ({ btns: [...b._$.drawer.querySelectorAll('.sbex .sbxgo [data-act]')].map((x) => x.dataset.act), how: !!b._$.drawer.querySelector('.sbex [data-key="ex-how"]:not([open])') }));
-  check('0.39.0b8 Explore says what it is for before anything else, with one way to start; how it looks is under a fold', /^Finds what nobody thought to try: a piece that never gets to run/.test(intro) && /search, not a proof/.test(intro) && ways0.btns.join() === 'sbx-explore' && ways0.how, { intro, ways0 });
+  check('0.39.0b8 Explore says what it is for before anything else, with one strong way to start and Shake it beside it, each saying what for; how it looks is under a fold', /^Finds what nobody thought to try: a piece that never gets to run/.test(intro) && /search, not a proof/.test(intro) && ways0.btns.join() === 'sbx-explore,sbx-shake' && /Mixes up everything this function reads/.test(intro) && ways0.how, { intro, ways0 });
   // one piece picked on the board: only that one
   await fbq(page, '.nodes .node[data-key="automation.fb_guest"]').click();
   await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
@@ -255,31 +248,32 @@ test('0.39.0b11 Explore beside saved checks: what none of them runs comes first,
 test('0.39.0 Shake it: every combination of what the function reads that changed in the past week, in more than one order', async ({ browser, fake }) => {
   test.setTimeout(240000);
   const { page } = await ready(browser, fake);
-  // nothing changed: nothing to shake
+  // (0.39.0b12) nothing changed in the week: the states its configs name are mixed all the same, and are said to be only named
   await openEx(page);
   await shakeIt(page);
   await found(page, 'shake');
-  check('0.39.0 nothing it reads changed in the week: it says so and plays nothing', /Nothing this function reads changed in the past week/.test((await txt(page, '.sbex [data-key="shake"]'))[0] || '') && (await D(page, (b) => b._sbx.ex.ex.tried === b.__tried0)));
+  const rare = await D(page, (b) => { const x = b._sbx.ex, li = [...b._$.drawer.querySelectorAll('.sbex [data-key="shake"] .sbxshv li')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()); return { li, seqs: x.shake.cover ? x.shake.cover.seqs : 0, singles: x.ex.singles, look: b._$.drawer.querySelectorAll('.sbex .sbxf.k-never').length, yet: (b._$.drawer.querySelector('.sbex .sbxyet') || {}).textContent || '', first: (b._$.drawer.querySelector('.sbex .sbxsec') || { dataset: {} }).dataset.key }; });
+  check('0.39.0b12 Shake it runs by itself, with no search first, and what never changed in the week is shaken through the states the configs name', rare.seqs > 10 && !rare.singles && rare.li.some((t) => /^Guest mode: off · on \(on: not seen, but named by what runs here\)$/.test(t)), rare);
+  check('0.39.0b12 ... what it didn\'t get to run is not called stuck: nothing looked for a way', rare.look === 0 && /Frost guard/.test(rare.yet) && rare.first === 'shake', rare);
   // a week in which motion, guest mode and the door changed, and the lamp (which the function only changes) too
   const now = Date.now() / 1000, rows = (...ss) => ss.map((s, i) => ({ s, lu: now - 6 * 86400 + i * 3600, a: {} }));
   fake.history = { [MOTION]: rows('off', 'on', 'off', 'on', 'off'), [GUEST]: rows('off', 'on', 'off'), [DOOR]: rows('closed', 'open', 'closed', 'unavailable', 'closed'), [LAMP]: rows('off', 'on', 'off') };
   await D(page, (b) => b._closeDrawer());
   await openEx(page);
-  // (as where Explore found nothing it could try: one is played to see how long it takes, and is none of the shake's)
-  await D(page, (b) => { b._sbx.ex.ex.tried = 0; });
+  await D(page, (b) => { b._sbx.ex = null; b._sbxFound = null; b._sbxExPane(); });
   await shakeIt(page);
   await found(page, 'shake');
   const sh = await D(page, (b) => { const s = b._sbx.ex.shake, r = b._sbx.ex.res; return { vars: s.vars.map((v) => v.id + ':' + v.vals.join('/')), total: s.cover.total, whole: s.cover.whole, orders: s.cover.orders, played: s.cover.seqs, sum: r.outcomes.reduce((a, o) => a + o.n, 0), ways: r.outcomes.length, sets: [...new Set(r.outcomes.flatMap((o) => r.all.get(o.key).steps.filter((e) => e.op === 'set').map((e) => e.id)))].sort() }; });
   const text = (await txt(page, '.sbex [data-key="shake"]'))[0];
-  check('0.39.0 only what the function reads and that changed is shaken, through the states it was in: never what it only changes, never a state like unavailable', sh.vars.join(' ') === `${MOTION}:off/on ${DOOR}:closed/open ${GUEST}:off/on` && sh.sets.join() === [MOTION, DOOR, GUEST].sort().join(), sh);
-  check('0.39.0 few enough, every combination is played, in more than one order', sh.total === 8 && sh.whole && sh.orders >= 2, sh);
+  check('0.39.0 what the function reads is shaken, what changed most first and what is only named after it: never what it only changes, never a state like unavailable, never a timer', sh.vars.join(' ') === `${MOTION}:off/on ${DOOR}:closed/open ${GUEST}:off/on input_boolean.garage_auto_close:off/on ${TEMP}:20/11/10/4/5` && !sh.sets.includes(LAMP) && !sh.sets.some((k) => /^timer/.test(k)), sh);
+  check('0.39.0 few enough, every combination is played, in more than one order', sh.total === 80 && sh.whole && sh.orders >= 2, sh);
   // (0.39.0b11, U13) how many sequences over how many inputs; what they were, with their values, under a fold; and no more than was played
   const lead = await D(page, (b) => b._$.drawer.querySelector('.sbex [data-key="shake"] > p').textContent.trim()), folded = await D(page, (b) => { const d = b._$.drawer.querySelector('.sbex [data-key="shake"] details'); const was = d.open; d.open = true; return { was, text: d.textContent.replace(/\s+/g, ' ').trim() }; });
-  check('0.39.0b11 it says how many sequences it tried, across how many inputs', lead === `${sh.played} sequences tried across 3 inputs.`, lead);
-  check('0.39.0b11 ... and under a fold each input with the states it was put in, that it was every combination, and the most ways one was gone through', !folded.was && /^What was tried/.test(folded.text) && /Hall motion: \w+ · \w+/.test(folded.text) && /Garage Door: closed · open/.test(folded.text) && folded.text.includes('All 8 combinations of these were tried, counting how things are now.') && folded.text.includes(`up to ${sh.orders} orders or waits between them were tried`), folded);
+  check('0.39.0b11 it says how many sequences it tried, across how many inputs', lead === `${sh.played} sequences tried across 5 inputs.`, lead);
+  check('0.39.0b11 ... and under a fold each input with the states it was put in, that it was every combination, and the most ways one was gone through', !folded.was && /^What was tried/.test(folded.text) && /Hall motion: \w+ · \w+/.test(folded.text) && /Garage Door: closed · open/.test(folded.text) && folded.text.includes('All 80 combinations of these were tried, counting how things are now.') && folded.text.includes(`up to ${sh.orders} orders or waits between them were tried`), folded);
   check('0.39.0 how they ended is gathered: every scenario is in one of the ways', sh.sum === sh.played && sh.ways >= 3 && new RegExp(`They ended ${sh.ways} ways, the most common first:`).test(text), [sh.sum, sh.played, sh.ways]);
   const ord = await rowOf(page, /But:/);
-  check('0.39.0 the same things set ending two ways is said, with both: guest mode before motion welcomes, after it doesn\'t', /The order, or the time between, decided how \d+ combinations? ended/.test(text) && !!ord && /Guest welcome/.test(ord.text) && ord.acts.join() === 'sbx-ex-show:Show one,sbx-ex-show:Show the other', ord);
+  check('0.39.0 the same things set ending two ways is said, with both: auto-close on before the door opens closes it, on a quarter of an hour later it doesn\'t', /The order, or the time between, decided how \d+ combinations? ended/.test(text) && !!ord && /^Set Garage auto-close to on → Set Garage Door to open\s?Runs .*Close garage.*But: Set Garage Door to open → Clock \+15:00 → Set Garage auto-close to on/.test(ord.text) && ord.acts.join() === 'sbx-ex-show:Show one,sbx-ex-show:Show the other', ord);
   await press(page, /But:/, 'sbx-ex-show');
   await until(() => el(page, (b) => (b._sbx.tab === 'tl' && !b._sbx.busy && b._sbx.rec.steps.length >= 2) || null), 15000);
   check('0.39.0 ... and either can be played', (await D(page, (b) => b._sbx.rec.steps.filter((s) => s.op === 'set').length)) >= 2);
@@ -328,5 +322,45 @@ test('0.39.0 Explore on a phone, opened from Checks: its answer is in sight, and
   await page.waitForTimeout(300);
   check('0.39.0b9 on a wide screen both sides show, and narrow again it is still in sight', wide.do === '' && wide.see === '' && (await seen(page, '.drawer .sbex .sbxhead')) === '', wide);
   check('0.39.0b9 Explore on a phone: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// 0.39.0b12: on a function full of templates, over a phone's connection, Explore played a scenario in five seconds and none of its rounds had an
+// end. Each template was a call of its own, made when the one before it was answered
+test('0.39.0b12 Explore over a slow connection: templates asked together and once each, and an end to it whatever they take', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page, lid } = await ready(browser, fake);
+  let calls = 0, items = 0;
+  const RTT = 120;
+  // (as Home Assistant would answer: the number a template compares a temperature with, and a variable that goes by another)
+  fake.tpl = (text, v) => { const m = /fb_states\('([a-z_.0-9]+)'\)[^>]*> (\d+)/.exec(text), t = m && v.fb_s[m[1]]; return m ? Number(t && t.state) > +m[2] : /hot/.test(text) ? 'on' : 'x'; };
+  const ws = fake.ws.bind(fake);
+  fake.ws = async (m) => { if (m.type === 'functions_board/template_render') { calls++; items += m.items.length; await new Promise((r) => setTimeout(r, RTT)); } return ws(m); };
+  for (let i = 0; i < 6; i++) await addPiece(page, fake, 'automation.fb_t' + i, { alias: 'Warm ' + i, description: '', mode: 'single', triggers: [{ trigger: 'state', entity_id: TEMP }], variables: { limit: i, hot: `{{ limit }}` }, conditions: [`{{ states('${TEMP}') | float(0) > ${20 + i} }}`], actions: lamp('turn_on') }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_t5')) || null), 8000);
+  const t0 = Date.now();
+  await explore(page);
+  const ms = Date.now() - t0, r = await D(page, (b) => { const x = b._sbx.ex.res; return { tried: x.tried, singles: x.singles, warm: x.pieces.filter((p) => /fb_t\d/.test(p.id)).map((p) => p.level), asked: b._renders.asked, known: b._renders.known }; });
+  check('0.39.0b12 every automation with a template in its condition has a way found, over a connection of 120 ms', r.warm.length === 6 && r.warm.every((l) => l === 2) && r.singles.all, r);
+  check('0.39.0b12 ... what is asked at one time goes together, and nothing is asked twice', items < r.asked / 4 && calls < 80, { calls, items, asked: r.asked });
+  check('0.39.0b12 ... it ends by itself, having played hundreds of scenarios', ms < 45000 && r.tried > 200, { ms, tried: r.tried });
+  // answers that take for ever: it ends all the same, says how far it came, calls nothing stuck, and goes on from there
+  await D(page, (b) => { b._sbx.ex = null; b._sbxFound = null; b._sbxExPane(); b._renders._kept.clear(); });
+  fake.ws = async (m) => { if (m.type === 'functions_board/template_render') await new Promise((q) => setTimeout(q, 6000)); return ws(m); };
+  const t1 = Date.now();
+  await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
+  const bar = await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbex progress'); return p && p.max > 5 && b._$.drawer.querySelector('.sbex [data-act="sbx-ex-stop"]') ? { max: p.max } : null; }), 15000).catch(() => null);
+  await found(page);
+  const slow = Date.now() - t1, x = await D(page, (b) => ({ s: b._sbx.ex.res.singles, head: b._$.drawer.querySelector('.sbex .sbxhead').textContent, never: b._$.drawer.querySelectorAll('.sbex .sbxf.k-never').length, yet: (b._$.drawer.querySelector('.sbex .sbxyet') || {}).textContent || '' }));
+  check('0.39.0b12 answers that take six seconds each: it ends in its time all the same, saying how far it came', !!bar && slow < 60000 && !x.s.all && x.s.done < x.s.n && new RegExp(`${x.s.done} of the ${x.s.n} things that can happen here were tried\\. Look further goes on from there\\.`).test(x.head), { slow, bar, x });
+  check('0.39.0b12 ... and what it had no time to look for isn\'t called stuck', x.never === 0 && /Not looked for enough yet to say/.test(x.yet), x);
+  fake.ws = ws;
+  await fbq(page, '.drawer .sbex [data-act="sbx-ex-more"]').click();
+  await until(() => el(page, (b) => (b._sbx.ex && b._sbx.ex.running) || null), 5000).catch(() => null);
+  await found(page);
+  const on2 = await D(page, (b) => { const q = b._sbx.ex.res; return { s: q.singles, warm: q.pieces.filter((p) => /fb_t\d/.test(p.id)).map((p) => p.level) }; });
+  check('0.39.0b12 Look further goes on from where it was, and gets there', on2.s.all && on2.warm.every((l) => l === 2), on2);
+  check('0.39.0b12 Explore over a slow connection: no errors', page.logs.length === 0, page.logs);
   done();
 });

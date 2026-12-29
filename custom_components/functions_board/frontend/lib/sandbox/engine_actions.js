@@ -91,7 +91,7 @@ export const engineActions = {
       if (bad) throw bad.reason;
       return;
     }
-    if (a.variables) { Object.assign(run.vars, await this._render(a.variables, run)); return; }
+    if (a.variables) { await this._variables(a.variables, run); return; }
     if (a.stop !== undefined) {
       const text = String(await this._render(a.stop, run) || '');
       this._log({ kind: 'note', key: run.item.id, cause: run.cause, text: T('sbx_stop', { t: text }) });

@@ -310,6 +310,8 @@ class FakeHA {
     const s = snapshot();
     if (msg.type === 'trigger_platforms/subscribe') return s.triggerPlatforms || {};
     if (msg.type === 'condition_platforms/subscribe') return s.conditionPlatforms || {};
+    // (a test that answers the sandbox's templates, fake.tpl, is a Home Assistant that has what they need)
+    if (msg.type === 'render_template' && this.tpl && /as_function/.test(msg.template)) return { result: 1, listeners: {} };
     if (msg.type === 'render_template') return { error: 'templates are rendered by the real Home Assistant (tests/e2e)', level: 'ERROR' };
     // (0.39.0b7) what the logbook has since the stream's start comes first, as Home Assistant's does
     if (msg.type === 'logbook/event_stream') {
@@ -674,6 +676,12 @@ class FakeHA {
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
       // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
       // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it
+      // (0.39.0b12) what a simulated run asks of its templates: the real Home Assistant's to answer (tests/e2e), or a test's (fake.tpl:
+      // (text, variables) → its value; it may throw)
+      case 'functions_board/template_render': {
+        this._admin();
+        return { rows: m.items.map((x) => { if (!this.tpl) return { e: 'templates are rendered by the real Home Assistant (tests/e2e)' }; try { return { r: this.tpl(m.templates[x.t], x.v) }; } catch (e) { return { e: e.message }; } }) };
+      }
       case 'functions_board/template_parse': {
         this._admin();
         // (Home Assistant's Jinja reads \r\n and \r as \n before parsing: so does this)

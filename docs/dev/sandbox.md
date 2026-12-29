@@ -9,11 +9,11 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   `engine_you.js` (what the person does, and could), `engine_states.js` (states, events, MQTT, what follows),
   `engine_triggers.js`, `engine_runs.js` (runs, templates, conditions) and `engine_actions.js`. Beside it: `values.js`
   (limits, times, values as Python has them), `feeds.js` (helpers that follow, MQTT), `effects.js` (what an action does),
-  `devices.js` (per-entity, device and Z-Wave triggers; the generated `SBX_ETRIG`), `templates.js` (`sbxRewrite`,
+  `devices.js` (per-entity, device and Z-Wave triggers; the generated `SBX_ETRIG`), `render.js` (`Renders`: what is asked of Home Assistant), `templates.js` (`sbxRewrite`,
   `SBX_PRELUDE`), `checks.js`, `replay.js` (history), `explore.js` (coverage, and the steps a search does), `reach.js`, `shake.js`, `suggest.js` (Explore). One engine: the files are mixed
   into one class, and a name in two of them is refused.
 - **Sandbox.** `class Sandbox` runs a function's automations and scripts on a copy of the states with its own clock.
-  Templates go to Home Assistant's `render_template` with `sbxRewrite()` renaming the state functions to `as_function`
+  Templates go to Home Assistant (`render.js`, 0.39.0b12 below) with `sbxRewrite()` renaming the state functions to `as_function`
   stand-ins (`SBX_PRELUDE`) that read the sandbox's states (`fb_s`) and clock (`fb_t`). `SBX_ETRIG` is generated from
   Home Assistant's own per-entity trigger classes: rerun `venv314/bin/python scripts/gen_sandbox_triggers.py` after
   moving to a newer Home Assistant. Triggers with rules of their own are written by hand in `SBX_ETRIG_OWN` (0.20.1:
@@ -118,8 +118,8 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   config names it), several things in a row for each piece not reached, done to what it reads, then each goal with what it is
   about, then anything at all. `reachHarvest` takes every scenario in for every target and goal (`reachLook`: who started,
   who got past its conditions, what was left changed), keeping for each the scenario that costs least (fewest things done, then
-  fewest steps, then least waiting). `reachResult` is what the screen shows. The pane has one button to start (Explore) and one to go on (Keep looking:
-  `_sbxExWays`, a menu with more, a shake and starting over; 0.39.0b8). **A new thing for Explore to find is a goal**,
+  fewest steps, then least waiting). `reachResult` is what the screen shows. The pane has one strong button to start (Explore), Shake it beside it, and to go on Look further, Shake it
+  and Start over, each a button (0.39.0b12). **A new thing for Explore to find is a goal**,
   not a new round. Engines are not kept: a scenario is its steps, and Show plays them.
 - **What the sandbox can do to a function** is `inputs()` (`engine_you.js`), for Set and for every search. 0.39.0 widened it:
   either side of a number a template compares with (`sbxTplNums`), a state a template asks for (`sbxTplStates`), the other
@@ -274,6 +274,28 @@ Decided without the maintainer, cheap to change: at most three other values a th
 **A conflict's mark and names** (0.39.0b4): `conflictSig(c, idOf)` tells what the two start from by the registry's id
 (`_cflId`: `_entMap.get(e).id`, the entity ID where the registry has none), so a rename of it is no other question; the
 key's three entities follow a rename in `setaside.py`. `conflictMeant` also takes a mark signed by entity IDs (b1 to b3).
+
+## 0.39.0b12: a search on a real function, over a real connection
+
+Explore was measured on a garage of six pieces on the machine Home Assistant ran on. On a function full of templates, from a phone, each scenario
+took five seconds, the first round had no limit, and what there had been no time for was called stuck. What came of it:
+
+- **Templates have one place** (`lib/sandbox/render.js`, `Renders`; the integration's side is `render.py`, `functions_board/template_render`). Whoever
+  simulates asks `_sbxTpl`. What is asked in one turn of the page goes in one message, and a question isn't asked twice. A question is the
+  template with all it can read (`tplReads`): what can't be told to read only what it names is `loose`, asked every time and given every
+  state that isn't as the home has it now (`home()`). **A function a template may call goes in `PURE` only when it reads nothing but its
+  arguments.** When in doubt it is loose: slower, never wrong.
+- **Scenarios are played side by side** (`sbxSeek`, `WIDE`) where a config has a template, and taken in in the order they were made up, so what
+  is found is what one by one finds. Every wait on an answer races the end (`up`): no round is longer than its time, and Stop stops.
+- **A round says how far it came** (`singles.done`), and the next search goes on from there. A piece is `looked` for, or `none` (nothing that can
+  be done here starts it), or not yet: only the first can be called stuck.
+- **A piece is looked for by what its config says** (`reachNeeds`, `reachPlans`): its conditions made so, then what starts it, from another
+  state and for as long as it asks. A script goes by its callers, with the branch the call is in (`reachCallers`). Chance comes after.
+- **What can be done is all that can start something** (`inputs()`): with a new trigger followed by the sandbox comes the way to set it off there, or
+  Explore calls every automation that has it stuck.
+- **Templates are compared with Home Assistant** (`tests/diff/templated.js`, `test_templated.py`; `tests/tpl/test_sandbox_templates.py`). Until then no comparison
+  had one, and three faults in how variables and lists were worked out were as old as the sandbox. The weekly reference home explores every
+  function with 80 ms on each answer, and holds it to nine pieces in ten.
 
 ## 0.39.0b11: what an answer rests on
 

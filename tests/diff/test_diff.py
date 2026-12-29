@@ -166,6 +166,9 @@ async def _run_core(hass: HomeAssistant, freezer, mqtt_mock_entry, sc: dict, sta
         await _mqtt(hass, mqtt_mock_entry, mqtt_ents)
         for eid, x in mqtt_ents.items():
             assert hass.states.get(eid).state == x["state"], f"{eid} starts {hass.states.get(eid).state}, the corpus says {x['state']}"
+    if sc.get("scripts"):
+        assert await async_setup_component(hass, "script", {"script": sc["scripts"]})
+        await hass.async_block_till_done()
     autos = [dict(cfg, id="fb_" + name, alias=name) for name, cfg in sc["automations"].items()]
     assert await async_setup_component(hass, "automation", {"automation": autos})
     await hass.async_block_till_done()
@@ -197,6 +200,11 @@ async def _run_core(hass: HomeAssistant, freezer, mqtt_mock_entry, sc: dict, sta
         elif "event" in step:
             hass.loop.call_soon(hass.bus.async_fire, step["event"], step.get("data") or {})
             await _done(hass)
+        elif "run" in step:
+            hass.loop.call_soon(lambda s=step: hass.async_create_task(hass.services.async_call("script", s["run"].split(".")[1], s.get("data") or {})))
+            await _done(hass)
+            # (it was run by hand: no call the function made)
+            calls[:] = [c for c in calls if c.split(" ")[0] != step["run"]]
         elif "mqtt" in step:
             # as the broker hands a message to Home Assistant's client
             hass.loop.call_soon(async_fire_mqtt_message, hass, step["mqtt"], step["payload"])
@@ -281,6 +289,8 @@ def _say(step: dict) -> str:
         return f"{step['wait']} s pass"
     if "mqtt" in step:
         return f"MQTT {step['mqtt']}: {step['payload']!r}"
+    if "run" in step:
+        return f"{step['run']} run with {step.get('data') or {}}"
     return f"event {step['event']} {step.get('data') or {}}"
 
 

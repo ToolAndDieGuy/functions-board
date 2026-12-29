@@ -49,6 +49,7 @@ const asVal = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? parseFloat(x) : x === 'true' ?
 // a state it can be set to, or a value of one of its attributes (x: { id, attr }), as a step; and what such a step sets, as one name
 export const setStep = (x, v) => (x.attr ? { op: 'set', id: x.id, state: null, attrs: { [x.attr]: asVal(v) } } : { op: 'set', id: x.id, state: v });
 export const setKey = (s) => (s.attr ? `${s.id}|${s.attr}` : s.attrs && s.state == null ? `${s.id}|${Object.keys(s.attrs).sort().join()}` : s.id);
+export const runStep = (x) => ({ op: 'run', id: x.id, conds: true, ti: null, vars: x.vars || {} });
 export function sbxTries(ins, iso) {
   const out = [{ step: { op: 'advance', ms: 864e5 }, what: T('sbx_x_day') }];
   ins.ents.forEach((x) => x.vals.forEach((v) => {
@@ -62,6 +63,9 @@ export function sbxTries(ins, iso) {
   ins.hooks.forEach((x) => out.push({ step: { op: 'webhook', id: x.id, method: x.methods[0] || 'POST', data: {} }, what: T('sbx_webhook_called', { id: x.id }) }));
   ins.tags.forEach((x) => out.push({ step: { op: 'tag', tag: x }, what: T('sbx_tag_scanned', { tag: x }) }));
   ins.cals.forEach((x) => x.events.forEach((ev) => out.push({ step: { op: 'calendar', id: x.id, event: ev, summary: T('sbx_cal_summary') }, what: `${x.id}: ${ev}` })));
+  (ins.events || []).forEach((x) => out.push({ step: { op: 'event', type: x.type, data: x.data }, what: T('sbx_x_event', { type: x.type }) }));
+  (ins.mqtt || []).forEach((x) => out.push({ step: { op: 'mqtt', topic: x.topic, payload: x.payload }, what: T('sbx_x_mqtt', { topic: x.topic }) }));
+  (ins.runs || []).filter((x) => !x.inner).forEach((x) => out.push({ step: runStep(x), what: T('sbx_x_run', { name: x.name }) }));
   ins.says.filter((x) => !/\{/.test(x.v)).forEach((x) => out.push({ step: { op: 'say', text: x.v }, what: T('sbx_said', { s: x.v }) }));
   return out;
 }

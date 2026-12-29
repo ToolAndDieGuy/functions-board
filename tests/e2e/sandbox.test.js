@@ -240,11 +240,10 @@ test('sandbox', async ({ browser }) => {
   await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 180000);
   const exr = await el(page, (b) => { const r = b._sbx.ex.res; return { tried: r.tried, levels: r.pieces.map((p) => p.id + ':' + p.level), look: [...b._$.drawer.querySelectorAll('.sbex .sbxf')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), scenarios: r.scenarios.length }; });
   check('0.39.0 Explore on a real Home Assistant: every piece of the garage has a way to run, and nothing is said to have none', exr.levels.length >= 4 && exr.levels.every((x) => /:2$/.test(x)) && exr.look.length === 0 && exr.scenarios >= 2, exr);
-  await fbq(page, '.drawer .sbex [data-act="sbx-ex-ways"]').click();
-  await fbq(page, '.menu [data-act="sbx-shake"]').click();
+  await fbq(page, '.drawer .sbex [data-act="sbx-shake"]').click();
   await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.shake) || null), 180000);
   const shk = await el(page, (b) => ({ sh: b._sbx.ex.shake, hist: b._sbx.exHist && Object.keys(b._sbx.exHist).length, text: (b._$.drawer.querySelector('.sbex [data-key="shake"]') || {}).innerText || '' }));
-  check('0.39.0 ... a shake reads the past week from Home Assistant\'s own history and says what it came to', shk.hist > 0 && (shk.sh.none ? /Nothing this function reads changed in the past week/.test(shk.text) : shk.sh.cover && shk.sh.cover.seqs > 0 && /sequences? tried across/.test(shk.text)), shk);
+  check('0.39.0 ... a shake reads the past week from Home Assistant\'s own history and says what it came to', shk.hist > 0 && (shk.sh.cover && shk.sh.cover.seqs > 0 && /sequences? tried across/.test(shk.text)), shk);
   check('nothing was sent to Home Assistant that changes anything', changing().length === 0, changing());
   const real1 = await page.evaluate((ids) => Object.fromEntries(ids.map((i) => [i, document.querySelector('home-assistant').hass.states[i].state])), [DOOR, TIMER, AUTO]);
   check('your home\'s states are as they were', JSON.stringify(real0) === JSON.stringify(real1), [real0, real1]);

@@ -28,7 +28,7 @@ export class Sandbox {
     // captures these too, so a replay reads them as they were, not as the home has them then
     this.reads = new Set();
     this.pend = new Map(); this.waiters = new Set(); this.tplLast = new Map(); this.queue = new Map();
-    this.busy = 0; this.seq = 0; this.steps = 0; this.halted = false; this.n = 0; this.devT = new WeakMap();
+    this._idle = []; this.busy = 0; this.seq = 0; this.steps = 0; this.halted = false; this.n = 0; this.devT = new WeakMap();
     // 0.11.2: step-through (paused runs, breakpoints), how devices answer, and what was reached (coverage)
     this.stepping = false; this.breaks = new Set(); this.paused = new Map(); this.behave = new Map();
     this.hit = new WeakSet(); this.cres = new WeakMap(); this.fired = new Set(); this.dispatching = false; this.evOut = 0; this.evq = []; this.next = []; this.round = null;
@@ -119,7 +119,15 @@ export class Sandbox {
   async settle(over = 0) {
     // (after 0.38.2: a turn of the page's loop first, which waits for nothing; a browser holds a timer of 0 to 4 ms, and that
     // was nearly all of the time a run took. What takes longer is an answer of Home Assistant's: looked for as before)
-    for (let i = 0; i < 6000 && this.busy > over; i++) await (i < 50 ? sbxTurn() : new Promise((r) => setTimeout(r, i < 100 ? 0 : 10)));
+    // (0.39.0b12) and then it is told, rather than looking every 10 ms: a search has many of these waiting at a time
+    for (let i = 0; i < 6000 && this.busy > over; i++) { if (i >= 50) await new Promise((r) => this._idle.push([over, r])); await sbxTurn(); }
+  }
+  // how much is in hand; whoever waits for it to be no more than so much is woken (and looks again a turn later: it may be only between
+  // two things)
+  get busy() { return this._busy; }
+  set busy(v) {
+    this._busy = v;
+    if (this._idle.length) this._idle = this._idle.filter(([over, r]) => { if (v > over) return true; r(); return false; });
   }
   _at(at, fn, run, label, key) {
     const t = { at, fn, run, label, key, n: ++this.n };

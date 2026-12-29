@@ -5,12 +5,14 @@
 // another (the only way to do something to what is already as a config names it), then several things in a row for each piece
 // still not reached, done to what that piece reads. What it finds is cut to the fewest steps. What it doesn't find is said
 // as that, with how many scenarios were tried: it is a search, not a proof.
-import { ENTITY_RE, EXACT_RE, canon } from '../constants.js';
-import { sbxCoverage, sbxTries, setKey } from './explore.js';
+import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
+import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
+import { sbxStep } from './effects.js';
+import { durMs, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
 import { leftBy } from './outcome.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
-const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500;
+const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20;
 
 // what one scenario came to: which automations and scripts something started, which got past their conditions, what they left
 // changed, and what the sandbox couldn't tell
@@ -59,7 +61,7 @@ export function reachHarvest(ex, r, o = {}) {
   // (fewer things done is better; then fewer steps before the last of them, then less time waited)
   const lastAct = r.steps.reduce((a, s, i) => (s.op !== 'advance' ? i : a), -1);
   const waited = r.steps.slice(0, lastAct + 1).reduce((a, s) => a + (s.op === 'advance' ? s.ms : 0), 0);
-  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: acts * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads] };
+  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads] };
   ex.tried++;
   ex.targets.forEach((t) => {
     const lvl = look.ran.has(t.id) ? 2 : look.started.has(t.id) ? 1 : 0;
@@ -101,6 +103,68 @@ export function reachSeekOf(cfgs, tz, real) {
   return of;
 }
 
+const innerOf = (eng) => new Set((eng.inputs().runs || []).filter((x) => x.inner).map((x) => x.id));
+// (0.39.0b12) what a piece's conditions ask for, done first: the steps that make each so, as far as a config says it outright. An
+// automation with four conditions is not come to by chance. get(id) → an entity as it is; when: { now, tz }
+export function reachNeeds(cfg, get, when = null) {
+  const sets = new Map(), wait = [];
+  const set = (id, v, attr) => { if (typeof id === 'string' && EXACT_RE.test(id) && v != null && !/\{[{%]/.test(String(v)) && !sets.has(id + '|' + (attr || ''))) sets.set(id + '|' + (attr || ''), attr ? { op: 'set', id, state: null, attrs: { [attr]: v } } : { op: 'set', id, state: String(v) }); };
+  const walk = (c, no) => {
+    if (typeof c === 'string') { if (!no) sbxTplStates(c).forEach(([id, v]) => set(id, v)); return; }
+    if (!c || typeof c !== 'object' || c.enabled === false) return;
+    const type = c.condition || (c.and ? 'and' : c.or ? 'or' : c.not ? 'not' : ''), subs = toList(c.conditions != null ? c.conditions : c[type]);
+    if (type === 'and') subs.forEach((x) => walk(x, no));
+    else if (type === 'or') { if (subs.length) walk(subs[0], no); }
+    else if (type === 'not') subs.forEach((x) => walk(x, !no));
+    else if (type === 'state') toList(c.entity_id).forEach((id) => { const v = toList(c.state).map(String); set(id, !no ? v[0] : v.includes(String((get(id) || {}).state)) && !c.attribute ? sbxOtherOf(get(id), v[0]) : null, c.attribute); });
+    else if (type === 'numeric_state' && !no) toList(c.entity_id).forEach((id) => { const a = Number(c.above), b = Number(c.below), A = c.above != null && isFinite(a), B = c.below != null && isFinite(b); set(id, A && B ? (a + b) / 2 : A ? sbxStep(a, true) : B ? sbxStep(b, false) : null, c.attribute); });
+    else if (type === 'template' && !no) sbxTplStates(c.value_template).forEach(([id, v]) => set(id, v));
+    else if (type === 'time' && !no) { const m = /^(\d{1,2}):(\d{2})/.exec(String(c.after || '')); if (m) wait.push({ wait: (+m[1] * 60 + +m[2] + 1) * 60000, clock: true });
+      const days = toList(c.weekday), wd = when && days.length ? tzParts(when.now, when.tz).wd : -1, k = wd < 0 ? 0 : [0, 1, 2, 3, 4, 5, 6].find((d) => days.includes(WD[(wd + d) % 7]));
+      if (k) wait.unshift({ wait: k * DAY }); }
+  };
+  toList(cfg && (cfg.conditions != null ? cfg.conditions : cfg.condition)).forEach((c) => walk(c, false));
+  return [...wait, ...sets.values()];
+}
+// (0.39.0b12) who starts a script: each piece whose actions call it, with what has to be so on the way there (its own conditions, the
+// branch the call is in, the conditions before it). items: Map id → { id, cfg } → [{ id, cfg: the caller's, with all of that as its conditions }]
+export function reachCallers(id, items) {
+  const out = [], re = new RegExp(id.replace('.', '\\.') + '(?![a-z0-9_])');
+  const walk = (list, conds, by) => {
+    let so = conds;
+    toList(list).forEach((a) => {
+      if (typeof a === 'string') { so = so.concat([a]); return; }
+      if (!a || typeof a !== 'object' || a.enabled === false) return;
+      if (typeof a.condition === 'string' || a.and || a.or || a.not) { so = so.concat([a]); return; }
+      if (!re.test(JSON.stringify(a))) return;
+      if (a.if) { walk(a.then, so.concat(toList(a.if)), by); walk(a.else, so.concat([{ condition: 'not', conditions: toList(a.if) }]), by); return; }
+      if (a.choose) { toList(a.choose).forEach((o) => { if (o) walk(o.sequence, so.concat(toList(o.conditions)), by); }); walk(a.default, so, by); return; }
+      if (a.repeat) { walk(a.repeat.sequence, so.concat(toList(a.repeat.while)), by); return; }
+      if (a.parallel) { toList(a.parallel).forEach((b) => walk(b && b.sequence !== undefined ? b.sequence : b, so, by)); return; }
+      if (a.sequence) { walk(a.sequence, so, by); return; }
+      out.push({ id: by.id, cfg: { triggers: by.cfg.triggers != null ? by.cfg.triggers : by.cfg.trigger, conditions: so } });
+    });
+  };
+  items.forEach((it) => { if (it.id !== id && it.cfg && re.test(JSON.stringify(it.cfg))) walk(it.cfg.actions != null ? it.cfg.actions : it.cfg.action != null ? it.cfg.action : it.cfg.sequence, toList(it.cfg.conditions != null ? it.cfg.conditions : it.cfg.condition), it); });
+  return out;
+}
+// the scenarios to look for one piece with, before any made up: what its conditions ask for, then each thing that could start it, from
+// another state than that, and for as long as a trigger wants it so
+export function reachPlans(cfg, acts, get, when = null) {
+  const needs = reachNeeds(cfg, get, when), held = toList(cfg && (cfg.triggers != null ? cfg.triggers : cfg.trigger)).map((t) => durMs(t && t.for)).filter((ms) => ms > 0), gap = { wait: 1000 }, hold = held.length ? [{ wait: Math.max(...held) + 1000 }] : [];
+  // (a number is come to from the other value named for it, on the other side of what is looked at; anything else from its other state)
+  const flip = (a) => {
+    if (a.op !== 'set' || a.state == null || a.attrs) return [];
+    const n = String(a.state) !== '' && isFinite(Number(a.state)) ? acts.find((b) => b.op === 'set' && b.id === a.id && b.state !== a.state) : null, v = n ? n.state : sbxOtherOf(get(a.id), String(a.state));
+    return v == null ? [] : [Object.assign({}, a, { state: v }), gap];
+  };
+  const done = new Set(needs.map((s) => (s.op === 'set' ? setKey(s) : '')));
+  // what its triggers name comes first
+  const trig = JSON.stringify((cfg && (cfg.triggers != null ? cfg.triggers : cfg.trigger)) || []), first = (a) => (a.op !== 'set' || trig.includes(a.id) ? 0 : 1);
+  const each = acts.slice().sort((a, b) => first(a) - first(b)).filter((a) => !(a.op === 'set' && done.has(setKey(a)) && needs.some((s) => s.op === 'set' && setKey(s) === setKey(a) && String(s.state) !== String(a.state))));
+  return [...(needs.length ? [needs] : []), ...each.map((a) => [...needs.filter((s) => s.op !== 'set' || setKey(s) !== setKey(a)), gap, ...flip(a), a, ...hold])];
+}
+
 // mk() → a new engine, not started. ex: reachNew(), added to (so looking again goes on from what is known).
 // o: { budget: ms, seed, cfgs, tz, real, prefix: steps every scenario begins with, only: one target to look for, stopped(),
 //      onProgress(ex), breathe(), seen: what the entities were lately }
@@ -112,17 +176,20 @@ export async function sbxReach(mk, ex, o = {}) {
   await probe.start();
   const cfgOf = (id) => (probe.items.get(id) || {}).cfg, acts = sbxTries(probe.inputs()).slice(1).map((x) => x.step);
   const of = reachSeekOf(o.cfgs || [...probe.items.values()].map((x) => x.cfg), o.tz, probe.real);
+  // (scripts something here calls: run by hand they are reached too, and any other way there is the better one)
+  const inner = innerOf(probe);
   const base = (more) => Object.assign({}, of, { prefix: o.prefix, breathe: o.breathe, seed: (o.seed || 1) + ex.tried, onProgress: () => { if (o.onProgress) o.onProgress(ex); },
-    onRun: (r) => reachHarvest(ex, r, { cfgOf }), stopped: done }, more);
+    onRun: (r) => reachHarvest(ex, r, { cfgOf, inner }), stopped: done }, more);
   const never = () => null, open = () => [...ex.targets.values()].filter((t) => t.level < 2 && (!o.only || t.id === o.only));
   const wanted = () => open().length || ex.goals.some((g) => !g.found);
-  // 1. each thing by itself, and a day with nothing done (once: looking again doesn't do these again)
-  // They are what everything else builds on, so they are all done however long that takes (until it is stopped), and the
-  // rest still gets half the time it was given
+  // 1. each thing by itself, and a day with nothing done (once: looking again goes on from where it was)
+  // They are what everything else builds on, so they have most of the time. (0.39.0b12) They had all the time they took: on a function
+  // full of templates, from a phone, that was many minutes with nothing to see. What isn't done in the time is said, and gone on with
   if (!ex.singles || !ex.singles.all) {
-    const r = await sbxSeek(mk, never, base({ random: false, max: 400, budget: 15 * 60000, stopped: halt }));
-    ex.singles = { all: r.all, n: acts.length + 1 };
-    until = Math.max(until, Date.now() + budget / 2);
+    const from = ex.singles ? ex.singles.done : 0;
+    ex.singles = { all: false, n: acts.length + 1, done: from };
+    const r = await sbxSeek(mk, never, base({ random: false, max: 400, from, budget: budget * 0.7, stopped: halt, onRun: (x) => { ex.singles.done++; reachHarvest(ex, x, { cfgOf, inner }); } }));
+    ex.singles = { all: r.all, n: acts.length + 1, done: r.done };
   }
   // 2. from one state to another: what is already as a config names it can only be come to from something else. The ones that
   // end where it is now first, then with the waits the configs name between
@@ -138,13 +205,19 @@ export async function sbxReach(mk, ex, o = {}) {
   }
   // 3. each piece still not reached: several things in a row, done to what it reads (and what it found is cut down)
   const reads = (id) => { const text = JSON.stringify(cfgOf(id) || {}), ids = new Set((text.match(ENTITY_RE) || [])), loose = /"(event|device|mqtt|webhook|tag|conversation|calendar|homeassistant)"/.test(text); return (s) => (s.op === 'set' ? ids.has(s.id) : loose); };
+  // (looked: it was looked for by itself, or everything that can be done to it was. Until then "no way found" would only say that the time
+  // ran out. none: nothing that starts it or that it asks about can be done here at all, so there was nothing to look with)
   for (const t of open()) {
-    if (done()) break;
-    const only = reads(t.id), n = acts.filter(only).length;
-    if (!n) continue;
+    if (!ex.singles.all) break;
+    // (a script goes by what its callers go by, two calls up)
+    const by = reachCallers(t.id, probe.items), up = by.concat(by.filter((c) => c.id.startsWith('script.')).flatMap((c) => reachCallers(c.id, probe.items).map((d) => ({ id: d.id, cfg: { triggers: d.cfg.triggers, conditions: d.cfg.conditions.concat(c.cfg.conditions) } }))));
+    const all = [reads(t.id), ...up.map((c) => reads(c.id))], only = (s) => all.some((f) => f(s)), n = acts.filter(only).length;
+    t.none = !n;
+    if (!n || done()) continue;
     const goal = (eng) => { const l = reachLook(eng); return l.ran.has(t.id) ? { t: l.last, until: l.last } : null; };
-    const r = await sbxSeek(mk, goal, base({ only, singles: false, max: 150, budget: Math.max(1500, left() / (open().length + 1)), shrink: 1500 }));
+    const r = await sbxSeek(mk, goal, base({ only, singles: false, plans: (up.length ? up : [{ id: t.id, cfg: cfgOf(t.id) }]).flatMap((c) => reachPlans(c.cfg, acts.filter(reads(c.id)), (id) => probe.get(id), { now: probe.now, tz: o.tz })), max: 150, budget: Math.max(1500, left() / (open().length + 1)), shrink: 1500 }));
     t.tried = (t.tried || 0) + r.tried;
+    if (r.tried >= Math.min(LOOKED, n)) t.looked = true;
   }
   // 4. what it was given to find, each with what it is about
   for (const g of ex.goals) {
@@ -155,9 +228,13 @@ export async function sbxReach(mk, ex, o = {}) {
   }
   // 5. and with the time that is left, anything at all
   if (wanted() && !done()) await sbxSeek(mk, never, base({ singles: false, max: 2000, budget: left(), stopped: () => done() || !wanted() }));
+  // (a script that something here calls, and no scenario got there: run by itself, so that what it does is seen)
+  const byHand = (probe.inputs().runs || []).filter((x) => x.inner && open().some((t) => t.id === x.id));
+  if (byHand.length && !halt()) await sbxSeek(mk, never, base({ singles: false, random: false, plans: byHand.map((x) => [runStep(x)]), max: byHand.length, budget: 3000, stopped: halt }));
   // a way found by chance is cut down too: played again without each thing, kept when it still reaches the same
+  const trim = Date.now() + Math.max(3000, budget * 0.3);
   for (const t of ex.targets.values()) {
-    if (halt() || !t.sc || t.sc.acts < 2 || t.sc.cut) continue;
+    if (halt() || Date.now() > trim || !t.sc || t.sc.acts < 2 || t.sc.cut) continue;
     const lvl = t.level, goal = (eng) => { const l = reachLook(eng); return (lvl === 2 ? l.ran : l.started).has(t.id) ? { t: l.last, until: l.last } : null; };
     await sbxSeek(mk, goal, base({ singles: false, random: false, plans: [seekPlan(reachSteps(t.sc))], bare: true, max: 40, budget: 2500, shrink: 1500, stopped: halt }));
     if (t.sc) t.sc.cut = true;
@@ -172,7 +249,7 @@ export async function sbxReach(mk, ex, o = {}) {
 export async function sbxShakeRun(mk, ex, plans, o = {}) {
   const began = Date.now(), probe = mk();
   await probe.start();
-  const cfgOf = (id) => (probe.items.get(id) || {}).cfg, before = ex.tried, sigs = [];
+  const cfgOf = (id) => (probe.items.get(id) || {}).cfg, before = ex.tried, sigs = [], inner = innerOf(probe);
   const of = Object.assign({}, reachSeekOf(o.cfgs || [...probe.items.values()].map((x) => x.cfg), o.tz, probe.real), { prefix: o.prefix, breathe: o.breathe, singles: false, random: false, stopped: o.stopped });
   await sbxSeek(mk, () => null, Object.assign({}, of, { plans, max: plans.length, budget: o.budget || 60000,
     onProgress: () => { if (o.onProgress) o.onProgress(ex); }, onRun: (r) => { sigs.push(sigOf(reachHarvest(ex, r, { cfgOf, shake: !o.plain }).out)); } }));
@@ -182,14 +259,14 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
     for (const id of o.ids) {
       const with1 = plans.map((p, i) => ({ p, i })).filter((x) => x.p.some((s) => s.op === 'set' && setKey(s) === id)), pick = with1.filter((x, j) => j % Math.max(1, Math.floor(with1.length / 6)) === 0).slice(0, 6), got = [];
       if (pick.length < 3) continue;
-      await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(sigOf(reachHarvest(ex, r, { cfgOf }).out)); } }));
+      await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(sigOf(reachHarvest(ex, r, { cfgOf, inner }).out)); } }));
       if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);
     }
     ex.inert = inert;
     // the same things set, ending two ways: each such pair of scenarios is cut down, one thing at a time left out of both,
     // for as long as the two still end differently. What is left is what the order, or the time between, decides
     const until = Date.now() + (o.reduce || 20000), halt = () => Date.now() > until || (o.stopped && o.stopped());
-    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && setKey(s) === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf }); got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
+    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && setKey(s) === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf, inner }); got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
     const cands = [...ex.byCombo].filter(([, m]) => m.size > 1).map(([ck, m]) => ({ ids: [...new Set(JSON.parse(ck).map((s) => s[0]))], two: [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2) })).sort((a, b) => a.ids.length - b.ids.length);
     const found = new Map();
     for (const c of cands.slice(0, 12)) {
@@ -197,7 +274,7 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
       let [a, b] = c.two, ids = c.ids.slice();
       for (const id of c.ids) {
         if (halt() || ids.length < 2) break;
-        const A = await play(a, id), B = A && await play(b, id);
+        const [A, B] = await Promise.all([play(a, id), play(b, id)]);
         if (A && B && A.sig !== B.sig) { a = A.sc; b = B.sc; ids = ids.filter((x) => x !== id); }
       }
       const k = ids.slice().sort().join('|');
@@ -214,7 +291,7 @@ export function reachResult(ex) {
   const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [] }; if (what) s.covers.push(what); scs.set(k, s); return s; };
   const pieces = [...ex.targets.values()].map((t) => {
     const s = t.sc ? add(t.sc, t.level === 2 ? t.id : null) : null;
-    return { id: t.id, level: t.level, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.slice(2)) };
+    return { id: t.id, level: t.level, looked: !!t.looked, none: !!t.none, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.slice(2)) };
   });
   // the same things set, ending two ways: the smallest such sets only (a bigger one that has a smaller one in it says nothing new)
   // (what was set and made no difference to how any combination ended is left out of them: it isn't what decided)

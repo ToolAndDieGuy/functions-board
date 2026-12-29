@@ -287,7 +287,7 @@ export const CORE = {
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
 // nothing of the board's class or of each other. MAKES is the one default a service has of its own.
-export const SERVICES = ['Clock', 'Link', 'Store', 'Writer', 'Recorder', 'BoardSync', 'HomeSnapshots', 'Drawer', 'EditorWatch', 'Offload', 'JobCache'];
+export const SERVICES = ['Clock', 'Link', 'Store', 'Writer', 'Recorder', 'BoardSync', 'HomeSnapshots', 'Drawer', 'EditorWatch', 'Offload', 'JobCache', 'Renders'];
 export const MAKES = { link: ['Clock'] };
 // import cycles the library has and may keep: none, since the page is joined into one file (joined.py), which can't be
 // done with modules that import each other
@@ -772,8 +772,8 @@ export const USES = {
     compare: ['_cmpFor', '_cmpStrip'],
     conflict: ['_cflActs', '_cflFound', '_cflMeant'],
     core: ['_api', '_boxName', '_closeModal', '_condWords', '_expText', '_fitLitbar', '_fmtState', '_frameKeys',
-      '_known', '_layout', '_menu', '_openDrawer', '_openHeight', '_openWidth', '_put', '_renderRaw', '_stepText',
-      '_toast', '_undoLast', '_ws'],
+      '_known', '_layout', '_openDrawer', '_openHeight', '_openWidth', '_put', '_renderRaw', '_stepText', '_toast',
+      '_undoLast', '_ws'],
     drawing: ['_applyFocus', '_drawEdges', '_refreshStates', '_renderLegend', '_renderNodebar'],
     go: ['_go', '_goBackBtn', '_goFrom', '_goFromHere'],
     layout: ['_visEdges', '_visibleKeys'],
@@ -972,10 +972,11 @@ export const LIBS = {
     'labels', 'laywork', 'limits', 'link', 'looked', 'loose', 'merge', 'offload', 'outline', 'pairs', 'palette',
     'recorder', 'replace', 'router', 'runtime', 'sandbox/checks', 'sandbox/compare', 'sandbox/devices',
     'sandbox/effects', 'sandbox/engine', 'sandbox/explore', 'sandbox/feeds', 'sandbox/outcome', 'sandbox/past',
-    'sandbox/reach', 'sandbox/replay', 'sandbox/rules', 'sandbox/seek', 'sandbox/shake', 'sandbox/suggest',
-    'sandbox/templates', 'sandbox/values', 'sandbox/vary', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps',
-    'stopped', 'store', 'styles', 'timeline', 'times', 'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields',
-    'tpl/helper', 'tpl/lint', 'tpl/probe', 'tpl/words', 'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
+    'sandbox/reach', 'sandbox/render', 'sandbox/replay', 'sandbox/rules', 'sandbox/seek', 'sandbox/shake',
+    'sandbox/suggest', 'sandbox/templates', 'sandbox/values', 'sandbox/vary', 'sections', 'setting', 'snapshot_yaml',
+    'states', 'steps', 'stopped', 'store', 'styles', 'timeline', 'times', 'tpl/blocks', 'tpl/catalog', 'tpl/explain',
+    'tpl/fields', 'tpl/helper', 'tpl/lint', 'tpl/probe', 'tpl/words', 'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring',
+    'writer'],
   'inspector': [],
   'kit': ['constants', 'i18n'],
   'labels': ['constants'],
@@ -1011,11 +1012,13 @@ export const LIBS = {
   'sandbox/feeds': ['constants', 'i18n', 'sandbox/values'],
   'sandbox/outcome': ['constants', 'sandbox/values'],
   'sandbox/past': ['constants', 'pairs', 'sandbox/devices', 'sandbox/feeds'],
-  'sandbox/reach': ['constants', 'sandbox/explore', 'sandbox/outcome', 'sandbox/seek'],
+  'sandbox/reach': ['constants', 'sandbox/effects', 'sandbox/explore', 'sandbox/outcome', 'sandbox/seek',
+    'sandbox/values'],
+  'sandbox/render': ['constants', 'sandbox/templates'],
   'sandbox/replay': ['sandbox/past'],
   'sandbox/rules': ['constants', 'sandbox/values', 'states'],
-  'sandbox/seek': ['sandbox/checks', 'sandbox/explore', 'sandbox/rules', 'sandbox/values'],
-  'sandbox/shake': ['sandbox/explore', 'sandbox/values'],
+  'sandbox/seek': ['constants', 'sandbox/checks', 'sandbox/explore', 'sandbox/rules', 'sandbox/values'],
+  'sandbox/shake': ['constants', 'sandbox/explore', 'sandbox/values'],
   'sandbox/suggest': ['constants', 'sandbox/rules', 'sandbox/values'],
   'sandbox/templates': [],
   'sandbox/values': ['constants', 'states'],

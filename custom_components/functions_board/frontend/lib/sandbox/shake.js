@@ -3,6 +3,7 @@
 // an order and with waits between that are drawn from a seed, so the same shake is the same again. Every combination is tried
 // when there are few enough; otherwise enough of them that every two states of every two variables meet at least once, and
 // then more drawn at random. What it tried of the whole is always said: this is a search, never a proof.
+import { SBX_PRESS } from '../constants.js';
 import { setKey, setStep } from './explore.js';
 import { attrStr } from './values.js';
 
@@ -23,7 +24,14 @@ export function shakeVars(hist, ins, o = {}) {
     let changes = 0;
     const count = new Map();
     rows.forEach((s, i) => { count.set(s, (count.get(s) || 0) + 1); if (i && s !== rows[i - 1]) changes++; });
-    if (count.size < 2) return;
+    // (0.39.0b12) one that didn't change in that time, and that the configs name in other states: what is rarely another (away, a holiday,
+    // summer) is what nobody has seen mixed with the rest. It comes after what did change
+    if (count.size < 2) {
+      if (!o.named || x.id.startsWith('timer.')) return;  // (a timer moves by the clock: it isn't put in a state)
+      const was = [...count.keys()], names = x.vals.map((v) => String(v.v)).filter((v) => known(v) && !v.startsWith(SBX_PRESS)), all = [...new Set([...was, ...names])].slice(0, maxVals);
+      if (all.length > 1) out.push(Object.assign({ id: x.id }, x.attr ? { attr: x.attr } : {}, { vals: all, made: all.filter((v) => !was.includes(v)), changes: 0, numeric: all.every(isNum) }));
+      return;
+    }
     const numeric = [...count.keys()].filter(isNum).length > count.size / 2;
     let vals;
     if (numeric) {

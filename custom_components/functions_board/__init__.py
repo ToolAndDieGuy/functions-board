@@ -40,6 +40,7 @@ from .kept import KeptItems
 from .missing import MissingRefs
 from .nodered import NodeRedKept
 from .reader import Reader
+from .render import Renderer
 from .snapshots import Snapshots
 from .pause import Pause
 from .storage import Kept, remove_all
@@ -110,6 +111,8 @@ class BoardData:
     missing: MissingRefs | None = None
     # Home Assistant's own template environments, normal and limited, for Template Studio (tplparse.environments)
     tpl_envs: dict[str, Any] = field(default_factory=dict)
+    # (0.39.0b12) what renders the templates of simulated runs, made when first asked (render.py)
+    renders: Renderer | None = None
     versions: Versions | None = None
     snapshots: Snapshots | None = None
     checks: Checks | None = None
@@ -149,6 +152,12 @@ class BoardData:
     putback: PutBack | None = None
     # (0.38.0, step 3) the functions as Home Assistant's devices and entities (entities.py), while the options have them
     hub: Hub | None = None
+
+    def renderer(self, hass: HomeAssistant) -> Renderer:
+        """What renders the templates of simulated runs; its compiled texts are kept for as long as the integration runs."""
+        if self.renders is None:
+            self.renders = Renderer(hass)
+        return self.renders
 
     @property
     def closed(self) -> str | None:

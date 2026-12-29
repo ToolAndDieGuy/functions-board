@@ -95,7 +95,7 @@ export const conflictPart = {
       // kept apart, as the lead it is: the first such run met on the way
       let near = null;
       const nearOf = conflictNear(c), onRun = (x) => { if (!near && !x.hit) { const n = nearOf(x.eng); if (n) near = { hit: n, steps: x.steps.slice() }; } };
-      const got = await sbxSeek(mk, conflictGoal(c), Object.assign({ max: 400, budget: 5000, breathe: () => this._clock.sleep(0), onRun }, sbxSeekOf(cfgs, o.tz)));
+      const got = await sbxSeek(mk, conflictGoal(c), Object.assign({ max: 400, budget: 5000, breathe: (ms = 0) => this._clock.sleep(ms), onRun }, sbxSeekOf(cfgs, o.tz)));
       r.tried = got.tried;
       if (got.found) {
         r.hit = got.found.hit; r.steps = got.found.steps; r.extra = items;

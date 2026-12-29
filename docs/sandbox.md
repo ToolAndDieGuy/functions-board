@@ -289,8 +289,9 @@ place (**Set…**), and **Put back** returns it to your home's value.
 
 **Explore** finds what nobody thought to try: a piece that never gets to run, a way to break a rule, two automations that pull
 one thing two ways. It looks for a way to make each automation and script of the function run. It does each thing that could happen
-here by itself (every value Set offers, every button, webhook, tag and sentence, Home Assistant starting, and a day with
-nothing done), then several in a row with waits between them, and lets the clock run on up to a day after each. So it also
+here by itself (every value Set offers, every button, event, message, webhook, tag and sentence, a script run as something outside the
+function would, Home Assistant starting, and a day with nothing done), then what each piece's conditions ask for, then several in a
+row with waits between them, and lets the clock run on up to a day after each. So it also
 finds what one thing alone can't reach: an automation whose trigger is already as it names it (the door is closed, and it
 starts on *closed*), one that needs two things (guest mode on, then motion), one that waits, one for another day of the week.
 What it finds is cut to the fewest steps.
@@ -300,7 +301,8 @@ It then says, most important first (**No trouble found** when there is nothing w
 - **What is worth a look**: a piece it found *no way to start* (or one that something starts and whose conditions stop it
   every time, with the condition that was never true), a way to break one of the function's [rules](rules.md), a way to make
   two automations [pull one thing two ways](home-health.md#conflicts), and a loop. Each has **Show**, which plays the scenario in
-  the sandbox. "No way found" is said with how many scenarios were tried: it is a search, not a proof. When the automation
+  the sandbox. "No way found" is said with how many scenarios were tried: it is a search, not a proof. It is said only of what was
+  looked for: what there was no time for yet is named under the result, and **Look further** goes on with it. When the automation
   did run for real lately, it says that instead. **That's intended**, apart at the end of the row, sets one aside, for every administrator, until that
   automation is changed.
 - **Scenarios** ("2 scenarios run every piece"): a scenario is something that can happen here (a thing set, time passing) and what the function then
@@ -324,10 +326,10 @@ It then says, most important first (**No trouble found** when there is nothing w
   state stayed as it was, the attribute that did; those about states come first. A thermostat whose fan was turned on stays "heat": the rule offered is
   of its fan mode, never that it "must be heat". None is made of a number (a measurement at one exact value, a brightness).
 - **What it couldn't tell**: a call whose effect the sandbox doesn't know, a scenario that needed an answer it doesn't have,
-  automations that are turned off, and what it didn't try (a sentence with a word to fill in, a Z-Wave value).
+  automations that are turned off, pieces that nothing done here could start, and what it didn't try (a sentence with a word to fill in, a Z-Wave value).
 
-**Keep looking** has the ways to go on: **Look for more ways to run it**, from what is known and for longer; **Shake it**, below;
-and **Start over**. On a phone, where one side of the sandbox shows at a time, its answer comes up when it is done; if you have
+Under the result are the ways to go on: **Look further**, from where it was and for longer; **Shake it**, below;
+and **Start over**. A search takes about twenty seconds at most. On a phone, where one side of the sandbox shows at a time, its answer comes up when it is done; if you have
 gone back to **Do** or to another tab meanwhile you stay there, and a message says it is done, with **See it**. A rule added
 since it looked is said not to have been looked for, with a way to look again.
 With something done in the sandbox first, it asks whether to start
@@ -337,9 +339,10 @@ was found stays until a config changes, also after the sandbox is closed.
 
 ### Shake it
 
-**Shake it**, under **Keep looking**, takes everything the function reads in a trigger or a condition that changed in the past week, with the
-values each had: a state, or the attribute that is read, and of a number its least and its most, with the values your automations
-name in between. It plays the combinations: every one when there are few enough for the time, otherwise enough that every
+**Shake it**, beside **Explore**, takes everything the function reads in a trigger or a condition, with the values each had in the past
+week: a state, or the attribute that is read, and of a number its least and its most, with the values your automations
+name in between. What didn't change in the week is taken too, through the states your automations name: away, a holiday, summer. Those
+are the ones nobody has seen mixed with the rest. It needs no search first. It plays the combinations: every one when there are few enough for the time, otherwise enough that every
 two values of every two of them meet, and more at random. Each combination is come to from the home as it is now, in more
 than one order and with different waits between, the same ones every time. It never sets what the function only changes. It says:
 
