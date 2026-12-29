@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Explore offers rules again.** Since 0.39.0b12 it stopped as soon as each automation and script had a way to run, which left too few
+  scenarios to read rules from, so **Rules it seems to keep** was missing for many functions. It now plays some more. Rules you had saved
+  were not touched.
+- **The sandbox's Checks tab lists the function's rules too**, with **Add a rule** and **Edit rules**, as the function's own Checks tab does.
+
 ## 0.39.0b12 (2026-12-29)
 
 0.39.0b12 makes **Explore** work on a real function: it ends in its time, tries what it never tried, and **Shake it** has its button back.

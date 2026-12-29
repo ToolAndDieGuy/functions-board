@@ -26,7 +26,8 @@ const sameRule = ruleSame;
 // set: an automation or script did). real: the states at the start. have: the rules there are already.
 // → [{ x: a rule, n: how many scenarios show it, of: how many were looked at }], the likeliest first
 export function suggestRules(runs, real, have = [], o = {}) {
-  const ok = (id) => EXACT_RE.test(id) && !/^(automation|script)\./.test(id);
+  // (a button's state is the moment it was pressed, and an event's the moment it came: nothing a rule can name)
+  const ok = (id) => EXACT_RE.test(id) && !/^(automation|script|scene|button|input_button|event)\./.test(id);
   const full = new Map(runs.map((r) => [r, r.log.map((e) => Object.assign({ kind: 'state', key: e.key, to: e.to, t: e.t, id: e.id }, e.attrs ? { attrs: e.attrs } : {}))]));
   const laneOf = (r) => ruleLanes(full.get(r), r.t0, (id) => real[id] || null);
   const cands = new Map(), note = (k, x, d, r) => { const c = cands.get(k) || { x, max: 0, runs: new Set() }; c.max = Math.max(c.max, d); c.runs.add(r); cands.set(k, c); };

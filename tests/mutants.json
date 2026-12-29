@@ -27295,5 +27295,29 @@
   "replace": "(false ?",
   "suite": "explore",
   "expect": "Explore tries either side of it in the unit the sensor has"
+ },
+ {
+  "name": "explore: no more scenarios once every piece is found (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "  if (few > 0 && ex.singles.all",
+  "replace": "  if (false && ex.singles.all",
+  "suite": "explore",
+  "expect": "rules are offered though every piece was found at once"
+ },
+ {
+  "name": "suggest: a button's press is a state to make a rule of (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "(automation|script|scene|button|input_button|event)",
+  "replace": "(automation|script)",
+  "suite": "explore",
+  "expect": "the moment a button was pressed is nothing to make a rule of"
+ },
+ {
+  "name": "checks: the sandbox's list leaves the rules out (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const rules = this._ver ? '' : this._chkRulesHtml(label);",
+  "replace": "const rules = this._ver || o.sandbox ? '' : this._chkRulesHtml(label);",
+  "suite": "board-rules",
+  "expect": "the sandbox's Checks tab lists the function's rules too"
  }
 ]

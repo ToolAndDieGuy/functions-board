@@ -133,7 +133,7 @@ export const inspectorPart = {
       const kept = this._sync.hidden(label), save = o.sandbox ? btn({ kind: 'secondary', act: 'chk-save', icon: 'mdi:content-save-check-outline', text: T('chk_save'), disabled: !o.can, title: o.can ? T('chk_save_t') : T('chk_save_none') }) : '';
       const record = o.sandbox ? '' : btn({ kind: 'text', act: 'lens', icon: 'mdi:record-circle-outline', text: T('insp_checks_rec'), data: { v: 'sandbox' }, title: T('insp_checks_rec_t') });
       const find = (kind) => (this._ver ? '' : btn({ kind, act: 'chk-explore', icon: 'mdi:compass-outline', text: T('chk_explore'), title: T('chk_explore_t') })), imp = btn({ kind: 'text', act: 'chk-import', icon: 'mdi:import', text: T('chk_import_b'), title: T('chk_import_t') });
-      const rules = o.sandbox ? '' : this._chkRulesHtml(label);
+      const rules = this._ver ? '' : this._chkRulesHtml(label);
       // (rc21) stored checks this board can't read at all (a newer board's, say): kept as they are, and said
       const more = kept ? evid(P('chk_kept_unread', kept), { cls: 'ckkept' }) : '';
       if (!list.length) return `<div class="ckempty"><p>${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>${acts([save, find('secondary'), record, imp])}</div>${more}${rules}`;
