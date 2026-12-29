@@ -1041,6 +1041,17 @@ test('0.39.0 Edit on a phone: a step that is opened comes into view, its top fir
   const at = () => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'), x = t && t.querySelector('.tstep'); if (!x) return null; const r = x.getBoundingClientRect(), q = t.getBoundingClientRect(); return { top: Math.round(r.top - q.top), h: Math.round(r.height), room: Math.round(q.height) }; });
   const z = await until(async () => { const v = await at(); return v && v.h > 500 && v.top >= -2 && v.top < v.room / 3 ? v : null; }, 4000).catch(() => null) || await at();
   check('0.39.0b10 a step opened in Edit is in sight from its top, however tall Home Assistant\'s editor for it is', !!z && z.h > 500 && z.top >= -2 && z.top < z.room / 3, z);
+  // (after 0.39.0b14: seen under jitter) its editor comes after four seconds, and the list has moved by itself meanwhile: neither is the person
+  await fbq(page, '.drawer .tune .tstep [data-act="tune-st-open"]').first().click();
+  await until(() => el(page, (b) => (b._$.drawer.querySelector('.tune .tstep') ? null : true)), 4000);
+  await el(page, (b) => { const real = b._tuneStepReady.bind(b), box = () => b._$.drawer.querySelector('.tune'); b._tuneStepReady = async () => { await new Promise((r) => setTimeout(r, 4000)); box().scrollTop -= 6; return real(); }; });
+  await lines.last().click();
+  const late = await until(async () => { const v = await at(); return v && v.h > 500 && v.top >= -2 && v.top < v.room / 3 ? v : null; }, 9000).catch(() => null) || await at();
+  check('0.39.0b15 ... also when that editor takes its time, and what is above it has moved the list', !!late && late.h > 500 && late.top >= -2 && late.top < late.room / 3, late);
+  // what the person does ends it: scrolled away, it stays where they put it
+  await el(page, (b) => { const t = b._$.drawer.querySelector('.tune'); t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, composed: true })); t.scrollTop = 0; t.querySelector('.tstep').style.minHeight = '900px'; });
+  await page.waitForTimeout(300);
+  check('0.39.0b15 ... and once the person scrolls, it is theirs', await el(page, (b) => b._$.drawer.querySelector('.tune').scrollTop) === 0, await at());
   await ctx.close();
 });
 

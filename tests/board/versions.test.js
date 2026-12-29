@@ -80,7 +80,11 @@ test('0.38.1 a version\'s tab: Sandbox, Versions, the list, a panel\'s tabs and 
   await fbq(page, '.drawer .itabs').waitFor({ timeout: 8000 });
   await page.setViewportSize({ width: 1060, height: 900 });
   const beside = await until(async () => { const u = await under(); return u.strip > wide.strip ? u : null; }, 4000).catch(under);
-  check('0.39.0b10 a list starts under a version\'s strip, however tall it is just then', wide.list >= wide.strip && beside.strip > wide.strip && beside.list >= beside.strip, { wide, beside });
+  // (after 0.39.0b14: the strip made taller by itself. The narrower window draws the list again now and then, which put it right whatever was asked)
+  await el(page, (b) => { b._$.vtabs.style.minHeight = b._$.vtabs.offsetHeight + 60 + 'px'; });
+  const tall = await until(async () => { const u = await under(); return u.list >= u.strip ? u : null; }, 2000).catch(() => null) || await under();
+  await el(page, (b) => { b._$.vtabs.style.minHeight = ''; });
+  check('0.39.0b10 a list starts under a version\'s strip, however tall it is just then', wide.list >= wide.strip && beside.strip > wide.strip && beside.list >= beside.strip && tall.strip >= beside.strip + 50 && tall.list >= tall.strip, { wide, beside, tall });
   await page.setViewportSize({ width: 1400, height: 900 });
   const tabs = await fbq(page, '.drawer .itabs [data-act="insp-tab"]').allTextContents();
   await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="uses"]').click();

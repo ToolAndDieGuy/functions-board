@@ -264,7 +264,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const sg5 = L.suggestRules([mode(0), mode(500000)], Object.assign({}, hm, { [LAMP]: S('on') }), []);
     check('suggest: an attribute the scenario set can be what a rule starts from', sg5.some((q) => JSON.stringify(q.x) === JSON.stringify({ k: 'within', id: LAMP, is: 'off', other: ZONE, otherAttr: 'preset_mode', otherIs: 'away', secs: 10 })), sg5.map((x) => x.x));
     // how long something stays as an automation put it isn't cut short by an attribute set meanwhile
-    const stay = (t0) => ({ t0, end: t0 + 400000, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2, t: t0 + 5000, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80 } }, { id: 3, t: t0 + 200000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
+    const stay = (t0) => ({ t0, end: t0 + 400000, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2, t: t0 + 100000, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80 } }, { id: 3, t: t0 + 200000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
     const sg3 = L.suggestRules([stay(0), stay(1000000)], hm, []).find((x) => x.x.k === 'atmost' && x.x.id === LAMP);
     check('suggest: how long something stays on isn\'t cut short by its brightness being set meanwhile', !!sg3 && sg3.x.secs === 300 && sg3.n === 2, sg3);
   }

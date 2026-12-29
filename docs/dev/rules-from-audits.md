@@ -202,3 +202,7 @@ Earlier ones are with the thing they are about.
   old: which case would give the same number for another reason? And a tolerance is tried with a rule that has none.
   The fifth (50% of a light is 128, not 127) was arithmetic written by hand. Of a service the sandbox acts out, *every* field is held to Home
   Assistant's own (`tests/diff/test_lights.py`): steps, color names and white had been passed over without a word.
+  The weekly jobs on b14 then found two more of the kind, both older. *The person scrolled* was read off where the list stood, and *it has
+  finished growing* off three seconds (now `keepInSight`, `lib/draw.js`, which goes by what the person does). *This is the answer I told of* was read off
+  its being the same object, so a refusal was lost when a second run had said the same (`_checksTold`). And two mutants went uncaught: a test whose
+  numbers came out alike either way, and one that something else put right now and then. **A check holds one thing still and moves the other.**

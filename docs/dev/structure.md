@@ -54,7 +54,7 @@ The parts of the board's class and their registry, the actions, drawing, and the
   `go` leaves one for whatever is pressed on a page (`_goFromPage`: the page, the row, the button). Whoever leads on from a panel in a
   way of its own (a replay, Explore, a conflict played) asks `_goFromHere(el)` for the note: the panel that is open says how it is come
   back to (its place's `note(el)`), and on a page it is the page's. A note keeps the one before it (`prev`), so there can be two steps back.
-  `inSight(el)` (`lib/draw.js`) brings something into sight in the list it is in and moves nothing around that list (the browser's own way
+  `keepInSight` keeps something there as it grows, until the person does something; `inSight(el)` (`lib/draw.js`) brings something into sight in the list it is in and moves nothing around that list (the browser's own way
   scrolls the board under a panel too).
   Another panel or function open, it isn't shown. A new panel that can be gone to is a line in its part's `places`.
   **A file saved on this device** is core's `_saveFile(name, text)` (0.39.0b10: four parts each had the same five lines). A day in its

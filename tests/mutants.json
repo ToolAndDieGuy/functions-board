@@ -27722,5 +27722,32 @@
   "replace": "false ? sc.t0 + sc.ms :",
   "suite": "explore",
   "expect": "lasts as long as what is said of it"
+ },
+ {
+  "name": "checks: what is refused of one run stands by another beside it (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "=> !!x && !!y && (x === y || ",
+  "replace": "=> !!x && !!y && (x === y || false && ",
+  "suite": "board-panel",
+  "expect": "two runs side by side",
+  "only": "0.39.0b11 How a check"
+ },
+ {
+  "name": "edit: what grows late is left under the fold (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
+  "find": "  [el, ...body.children].forEach((x) => grows.observe(x));",
+  "replace": "  [el, ...body.children].forEach((x) => grows.observe(x)); setTimeout(stop, 3000);",
+  "suite": "board-edit",
+  "expect": "when that editor takes its time",
+  "only": "a step that is opened"
+ },
+ {
+  "name": "edit: a step is held in sight whatever the person does (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
+  "find": "  ACTS.forEach((k) => acts.addEventListener(k, stop, { passive: true }));\n",
+  "replace": "",
+  "suite": "board-edit",
+  "expect": "once the person scrolls",
+  "only": "a step that is opened"
  }
 ]

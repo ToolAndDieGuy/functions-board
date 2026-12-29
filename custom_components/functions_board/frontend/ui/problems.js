@@ -655,8 +655,10 @@ export const problemsPart = {
     },
     async _checksTold(label, list, told, now) {
       const r = await this._sync.checksRan(label, told);
-      const got = this._checkRes.get(label) || new Map(), left = r && r.known ? list.filter((c) => !r.took.includes(c.id) && got.get(c.id) === now.get(c.id)) : [], n = left.length ? (this._chkLeft.get(label) || 0) + 1 : 0;
+      const got = this._checkRes.get(label) || new Map(), here = (x, y) => !!x && !!y && (x === y || (canon(x.of) === canon(y.of) && canon(x.given || null) === canon(y.given || null))), left = r && r.known ? list.filter((c) => !r.took.includes(c.id) && here(got.get(c.id), now.get(c.id))) : [], n = left.length ? (this._chkLeft.get(label) || 0) + 1 : 0;
       this._chkLeft.set(label, n);
+      // (after 0.39.0b14) here: the answer that stands is of the same as the one told. Two runs side by side (the tab's own, and one pressed) leave the
+      // second's, which isn't told again since it says the same: refused, it stood as "Passes" by being another object
       // (0.39.0b12) said to be of something else: no answer from this moment on, on any count (it stood as "Passes, on what is saved" for
       // as long as the page was open). One nobody could compare (nobody answered, or Home Assistant is starting) may be right: it stays
       const other = left.filter((c) => r.other.includes(c.id));

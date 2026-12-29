@@ -896,6 +896,15 @@ test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little
   await page.waitForTimeout(2500);
   check('0.39.0b11 ... until it is of how things are; then it rests', taken != null && sent().length === taken, { taken, now: sent().length, took: sent().map((r) => r.took.length) });
   check('0.39.0b12 (B03) ... and once it is taken it passes, with nothing said of it', (await stand()).n === '1,0,0,0' && !/Not confirmed|again\./.test((await stand()).sum), await stand());
+  // (after 0.39.0b14: seen under jitter) two runs side by side, the tab's own and one pressed: what is refused of the one is refused of the other, which
+  // says the same of the same
+  fake.givenNow = { [A]: 'f'.repeat(18) };
+  const n0 = sent().length;
+  await el(page, (b, l) => { b._heldOld(); return Promise.all([b._runChecks(l, null, true), b._runChecks(l)]); }, lid);
+  const pair = await until(async () => { const s = await stand(); return sent().length > n0 && !/^1/.test(s.n) ? s : null; }, 6000) || await stand();
+  check('0.39.0b15 two runs side by side: refused, neither stands as passed', pair.n === '0,1,1,0' && !/Passes/.test(pair.sum + pair.row), { pair, took: sent().slice(n0).map((r) => r.took.length) });
+  fake.givenNow = null;
+  await until(async () => ((await stand()).n === '1,0,0,0' ? true : null), 14000);
   // tried as often as it is: it says so, keeps what it found, and offers to try again. A second check that is taken is untouched by it
   await el(page, (b, l) => fbSeed(b, l, b._checksOf(l).concat([Object.assign(JSON.parse(JSON.stringify(b._checksOf(l)[0])), { id: 'k2', name: 'Opens too', start: Object.assign({}, b._checksOf(l)[0].start, { 'automation.garage_start_open_timer': { state: 'on', attributes: {} } }) })])), lid);
   await until(() => (sent().some((r) => r.ids.includes('k2') && r.took.includes('k2')) ? true : null), 8000);

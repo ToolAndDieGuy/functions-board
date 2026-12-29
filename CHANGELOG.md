@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-What an outside review found in 0.39.0b14, most of it in what that version had just changed.
+What an outside review found in 0.39.0b14, most of it in what that version had just changed, and what 0.39.0b14's own last checks found. It
+wasn't published: this has all of it.
 
 ### Changed
 
@@ -24,6 +25,9 @@ What an outside review found in 0.39.0b14, most of it in what that version had j
 - **Shake it** said a lamp somebody turned on by hand was on "for 0 s". It says for how long it was on, whoever turned it on.
 - **Show plays all of the time that is told of.** An example said to have the lamp on for 24 hours stopped after about 15, and so did a check made from
   it, so a rule such as "at most 20 hours" passed there.
+- **A saved check kept saying "Passes"** when Home Assistant had something it goes by differently than this page did, if it was run twice at the same
+  time (the Checks tab opening just as you press Run). It says "Saved settings changed. Checking again."
+- **A step opened in Edit comes into view** also when Home Assistant's editor for it takes more than three seconds, on a phone most of all.
 
 ## 0.39.0b14 (2026-12-29)
 

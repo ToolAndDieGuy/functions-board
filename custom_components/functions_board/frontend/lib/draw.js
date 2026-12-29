@@ -78,3 +78,15 @@ export function inSight(el) {
     return;
   }
 }
+// ... and kept so as what is drawn there goes on growing (Home Assistant's editors take seconds over it), until the person does something.
+// (after 0.39.0b14) That is told by what they do, never by where the list stands or by how long it has been: a list moves by itself as what is above
+// changes, and an editor that came after three seconds was left under the fold. acts: where their doings are heard; → what ends it
+const ACTS = ['pointerdown', 'wheel', 'touchmove', 'keydown'];
+export function keepInSight(el, body, acts) {
+  const grows = new ResizeObserver(() => { if (el.isConnected) inSight(el); else stop(); });
+  const stop = () => { grows.disconnect(); ACTS.forEach((k) => acts.removeEventListener(k, stop)); };
+  ACTS.forEach((k) => acts.addEventListener(k, stop, { passive: true }));
+  [el, ...body.children].forEach((x) => grows.observe(x));
+  inSight(el);
+  return stop;
+}
