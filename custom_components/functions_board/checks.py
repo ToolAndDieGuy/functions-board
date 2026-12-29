@@ -8,8 +8,8 @@ What is kept here is changed by `boarddata.change` alone. A function's own rules
 
 How a check came out (0.39.0b9) is kept beside it, with what it was run on: the check as it was (its mark), the function's
 rules, and (0.39.0b11) the fingerprint of everything the run was given: the configuration of each of the function's automations
-and scripts, of a script one of them calls, of a scene, and the rule of each helper it worked out. A board runs checks, in its
-sandbox, and says so here with those; every board shows the same. The integration compares them with what Home Assistant runs, as the
+and scripts, of a script one of them calls, of a scene, and the rule of each helper it worked out; and (0.39.0b12) which automations and
+scripts it was handed to begin with (ITEMS), which of them were on, and the home's time zone. A board runs checks, in its sandbox, and says so here with those; every board shows the same. The integration compares them with what Home Assistant runs, as the
 answer comes in and whenever it is asked. One of anything else isn't taken, and one kept from before a change is still told, as
 that (`current` false), never as how the check stands. Where it can't be compared (an answer from before this was kept, Home
 Assistant still starting) that is a third answer (`current` None), never the first.
@@ -25,8 +25,8 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
 
-from .const import CHECK_ANSWERS, DOMAIN, MAX_CHECKS_BYTES, MAX_CHECKS_FN_BYTES, MAX_CHECKS_PER_FN
-from .prints import mark
+from .const import CHECK_ANSWERS, DOMAIN, ITEMS, MAX_CHECKS_BYTES, MAX_CHECKS_FN_BYTES, MAX_CHECKS_PER_FN
+from .prints import canon, mark, short_hash
 from .storage import Kept, WriteFailed
 
 STORAGE_KEY = f"{DOMAIN}.checks"
@@ -177,7 +177,7 @@ class Checks:
         # (0.39.0b11) and what they were given, each such set once: {label: {runs: {what: its fingerprint, or None: there was none}}}
         self.results: dict[str, dict[str, dict[str, Any]]] = {}
         self.given: dict[str, dict[str, dict[str, str | None]]] = {}
-        self._ruled: frozenset[str] | None = None
+        self._kinds: dict[str, frozenset[str]] = {}
         self._marks: dict[str, tuple[Any, dict[str, str]]] = {}
 
     async def async_load(self) -> None:
@@ -207,7 +207,7 @@ class Checks:
         revs = raw.get("revs") if isinstance(raw, dict) else None
         self.revs = {k: v for k, v in (revs if isinstance(revs, dict) else {}).items() if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
         self.results = _clean_results(raw.get("results") if isinstance(raw, dict) else None, out)
-        self.given, self._ruled = _clean_ran(raw.get("given") if isinstance(raw, dict) else None, self.results), None
+        self.given, self._kinds = _clean_ran(raw.get("given") if isinstance(raw, dict) else None, self.results), {}
 
     def _data(self, by_label: dict[str, list[dict[str, Any]]] | None = None, revs: dict[str, int] | None = None, invalid: dict[str, list[Any]] | None = None) -> dict[str, Any]:
         """The whole store as it is written (what is given: that instead of what is held)."""
@@ -265,12 +265,19 @@ class Checks:
 
     def ruled(self) -> frozenset[str]:
         """The entities whose rule an answer kept is of (a helper worked out by its settings)."""
-        if self._ruled is None:
-            self._ruled = frozenset(k[5:] for own in self.given.values() for one in own.values() for k in one if k.startswith("rule:"))
-        return self._ruled
+        return self._told("rule:")
+
+    def lit(self) -> frozenset[str]:
+        """(0.39.0b12) The automations whose being on an answer kept is of."""
+        return self._told("on:")
+
+    def _told(self, kind: str) -> frozenset[str]:
+        if (held := self._kinds.get(kind)) is None:
+            held = self._kinds[kind] = frozenset(k[len(kind):] for own in self.given.values() for one in own.values() for k in one if k.startswith(kind))
+        return held
 
     def _keep_given(self, label: str) -> None:
-        self._ruled = None
+        self._kinds = {}
         used = {r["runs"] for r in self.results.get(label, {}).values()}
         if left := {k: v for k, v in self.given.get(label, {}).items() if k in used}:
             self.given[label] = left
@@ -283,28 +290,33 @@ class Checks:
 
     @staticmethod
     def _same(given: dict[str, str | None] | None, needs: set[str], now: dict[str, str | None] | None) -> bool | None:
-        """Whether what a run was given is what there is now: each thing it was given, and each it would be given now (needs: the
-        function's pieces and the check's). None: not known."""
-        ids = {*(given or {}), *needs}
-        if given is None or now is None or any(k not in now for k in ids):
+        """Whether what a run was given is what there is now: just the automations and scripts it would be handed now (needs: the
+        function's pieces and the check's), and each thing it was given. None: not known (an answer from before 0.39.0b12 doesn't say
+        which it was handed). One thing known to be another settles it, whatever else can't be told."""
+        if given is None or now is None or given.get(ITEMS) is None:
             return None
-        return all(now[k] == given.get(k) for k in ids)
+        if given[ITEMS] != short_hash(canon(sorted(needs))) or not needs <= given.keys() or any(k in now and now[k] != v for k, v in given.items() if k != ITEMS):
+            return False
+        return True if all(k in now for k in given if k != ITEMS) else None
 
-    def ran(self, label: str, rows: list[dict[str, Any]], rules: str | None, sets: list[dict[str, str | None]], answers: int, now: dict[str, str | None] | None, members: set[str], ha: str) -> list[dict[str, Any]]:
+    def ran(self, label: str, rows: list[dict[str, Any]], rules: str | None, sets: list[dict[str, str | None]], answers: int, now: dict[str, str | None] | None, members: set[str], ha: str) -> tuple[list[dict[str, Any]], list[str]]:
         """How a board's run of these checks came out, kept with what it was of. Only of a check that is still as it was run, and of
         what Home Assistant runs now (rows: each `with` its place in sets, what it was given): any other is an answer to another
-        question, however late it comes, and what is kept stays. The rows taken."""
+        question, however late it comes, and what is kept stays. The rows taken, and (0.39.0b12) the ids of those known to be of
+        something that is another now: the board that ran them has no answer either (of what can't be told, it may)."""
         marks, items = self.marks(label), {r["id"]: runs_in(r) for r in self.by_label.get(label, [])}
         if rules != marks.get(RULES_ID) or answers != CHECK_ANSWERS:
-            return []
-        took = [r for r in rows if r["id"] != RULES_ID and r["how"] in HOW and marks.get(r["id"]) == r["of"] and r["with"] < len(sets) and self._same(sets[r["with"]], members | items[r["id"]], now)]
+            return [], []
+        asked = [r for r in rows if r["id"] != RULES_ID and r["how"] in HOW and marks.get(r["id"]) == r["of"] and r["with"] < len(sets)]
+        same = {r["id"]: self._same(sets[r["with"]], members | items[r["id"]], now) for r in asked}
+        took = [r for r in asked if same[r["id"]]]
         if took:
             at, by = time.time(), {i: mark(sets[i]) for i in {r["with"] for r in took}}
             self.results[label] = {**self.results.get(label, {}), **{r["id"]: {"of": r["of"], "rules": rules, "runs": by[r["with"]], "as": answers, "how": r["how"], "at": at, "ha": ha, **({"why": r["why"][:300]} if r.get("why") else {})} for r in took}}
             self.given[label] = {**self.given.get(label, {}), **{k: sets[i] for i, k in by.items()}}
             self._keep_given(label)
             self._save()
-        return took
+        return took, [r["id"] for r in asked if same[r["id"]] is False]
 
     def said(self, label: str, now: dict[str, str | None] | None, members: set[str]) -> dict[str, dict[str, Any]]:
         """How each check came out when it was last run: {id: {of, rules, how, why?, at, ha, current}}. current: it is still of the

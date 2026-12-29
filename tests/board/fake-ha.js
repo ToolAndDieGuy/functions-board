@@ -263,15 +263,18 @@ class FakeHA {
   // a helper's rule are taken for what they were (a test that changes one says so: fake.givenNow = { name: mark })
   _givenNow(name, was) {
     if (this.givenNow && name in this.givenNow) return this.givenNow[name];
+    if (name === 'zone') return textMark(canon(this.config.time_zone));
+    if (name.startsWith('on:')) return textMark(canon((this.states.get(name.slice(3)) || {}).state !== 'off'));
+    if (name.startsWith('reg:')) { const e = [...this.entities.values()].find((x) => x.id === name.slice(4)); return e ? textMark(canon(e.entity_id)) : null; }
     const [dom, oid] = name.split('.'), st = this.states.get(name);
     const cfg = dom === 'automation' ? this.autoByEntity[name] || (st && this.autos[st.attributes.id]) : dom === 'script' ? this.scripts[oid] || (this.scriptByEntity && this.scriptByEntity[name]) : undefined;
     return cfg === undefined && !/^(automation|script)$/.test(dom) ? was : cfg && st ? textMark(canon(cfg)) : null;
   }
   // whether what a run was given is what there is now, the function's own pieces and the check's among it (checks.py: _same)
   _givenSame(label, check, given) {
-    if (!given) return null;
+    if (!given || !given.items) return null;
     const own = [...this.entities.values()].filter((e) => (e.labels || []).includes(label) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id), named = ((check || {}).items || []).filter((k) => /^(automation|script)\./.test(k));
-    return [...new Set([...Object.keys(given), ...own, ...named])].every((k) => this._givenNow(k, given[k]) === (k in given ? given[k] : null));
+    return given.items === textMark(canon([...new Set([...own, ...named])].sort())) && Object.keys(given).every((k) => k === 'items' || this._givenNow(k, given[k]) === given[k]);
   }
   // the marks a board would name to change them (what another board has read)
   marksOf(label) { return boarddata.marksOf(this.checks[label]); }
@@ -635,7 +638,8 @@ class FakeHA {
         // (fake.holdResults: a promise it waits for first, as an answer held up on its way)
         if (this.holdResults) await this.holdResults;
         const label = m.label, marks = boarddata.marksOf(this.checks[label]), rules = marks['fn-rules'] || null;
-        const took = (m.rules || null) !== rules || m.answers !== ANSWERS ? [] : m.rows.filter((r) => r.id !== 'fn-rules' && marks[r.id] === r.of && m.sets[r.with] && this._givenSame(label, this.checks[label].find((c) => c.id === r.id), m.sets[r.with]));
+        const asked = (m.rules || null) !== rules || m.answers !== ANSWERS ? [] : m.rows.filter((r) => r.id !== 'fn-rules' && marks[r.id] === r.of && m.sets[r.with]);
+        const same = new Map(asked.map((r) => [r, this._givenSame(label, this.checks[label].find((c) => c.id === r.id), m.sets[r.with])])), took = asked.filter((r) => same.get(r)), other = asked.filter((r) => same.get(r) === false).map((r) => r.id);
         (this.resultsSent = this.resultsSent || []).push({ label, ids: m.rows.map((r) => r.id), took: took.map((r) => r.id), sets: clone(m.sets) });
         this.checkResults = this.checkResults || {};
         if (took.length) this.checkResults[label] = Object.assign({}, this.checkResults[label], Object.fromEntries(took.map((r) => [r.id, Object.assign({ of: r.of, rules, given: m.sets[r.with], how: r.how, at: Date.now() / 1000, ha: this.config.version }, r.why ? { why: r.why.slice(0, 300) } : {})])));
@@ -646,7 +650,7 @@ class FakeHA {
           if (!last || key(last) !== key(row) || rows.slice(rows.indexOf(last) + 1).some((r) => r.kind === 'edited' || r.kind === 'version_made_active')) { rows.push(Object.assign({ id: 'k' + rows.length, at: Date.now() / 1000, kind: 'checks' }, row)); await this.notifyStore({ what: 'log', label, client: '' }); }
         }
         if (took.length) await this.notifyStore({ what: 'results', label, client: m.client || '' });
-        return clone({ now: Date.now() / 1000, known: true, took: took.map((r) => r.id), results: this._checkSaid(label) });
+        return clone({ now: Date.now() / 1000, known: true, took: took.map((r) => r.id), other, results: this._checkSaid(label) });
       }
       // functions merged (merging.py): a test gives the plan (fake.mergePlan: it, or (m) => it) and the answer; what a merge really
       // does is tried on Home Assistant's own core (tests/core/merge.test.js)

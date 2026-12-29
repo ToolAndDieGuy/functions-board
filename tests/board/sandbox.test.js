@@ -1191,4 +1191,22 @@ test('0.37.1b5 the sandbox: data that can\'t be read is said, and an answer is a
   await ctx.close();
 });
 
+// 0.39.0b12, an outside audit (B10, B13): what the integration hands over of messages and calls, as it does
+test('0.39.0b12 The record of messages and calls: from when each kind is kept is said, and a message two askings are about is one', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const t0 = 1768219200, A = 'automation.garage_start_open_timer', msg = (n, t, who) => Object.assign({ n, t: t0 + t, k: 'mqtt', topic: 'entry/press', payload: '1' }, who ? { who } : {});
+  fake.past = { events: [], starts: [], heard: { items: [msg(1, 5), msg(2, 9), msg(3, 9), Object.assign(msg(4, 20, [A]), { k: 'webhook', id: 'w' })], since: { [A]: { trace: t0 + 300, mqtt: t0 + 600 } } } };
+  const got = await el(page, async (b, x) => {
+    const ask = Array.from({ length: 501 }, (_, i) => 'automation.a' + i), r = await b._sbxPastOf({ types: [], ask, loose: [], blind: new Map() }, x.t0 * 1000, (x.t0 + 900) * 1000);
+    const box = document.createElement('div'); box.innerHTML = b._sbxCovFold({ from: x.t0 * 1000, cover: [], startsOf: [], kept: [{ id: x.A, kind: 'trace', t: r.heard.since[x.A].trace * 1000 }, { id: x.A, kind: 'mqtt', t: r.heard.since[x.A].mqtt * 1000 }, { id: 'automation.b', kind: 'trace', t: null }] });
+    return { n: r.heard.items.map((y) => y.n).join(), li: [...box.querySelectorAll('li')].map((y) => y.textContent) };
+  }, { t0, A }).catch((e) => ({ err: String(e) }));
+  const asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events').map((c) => c.automations.length);
+  check('0.39.0b12 (B13) 501 automations are asked about in two parts: a message both are about is one, and two that read alike and came together are two', asked.join() === '500,1' && got.n === '1,2,3,4', { asked, got });
+  check('0.39.0b12 (B10) from when its messages and its calls are kept is said of each kind, and that nothing keeps them', !!got.li && got.li.length === 2 && /The webhook calls, sentences and MQTT buttons that started it are kept from \w{3}, \w{3} \d+, \d+:\d+.* on\. The MQTT messages it listens for are kept from /.test(got.li[0]) && /started it aren't kept\./.test(got.li[1]), got);
+  check('0.39.0b12 the record of messages: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test.afterAll(() => done());

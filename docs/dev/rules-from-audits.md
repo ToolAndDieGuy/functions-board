@@ -169,3 +169,15 @@ Earlier ones are with the thing they are about.
   What the looks at the real screens then found is the same again: a scenario that was broken already took the verdict for itself and hid
   what the change did; an entity that was gone had a row in each place that names it. **One thing to put right is one row, and an
   answer says what it was asked first.**
+- **Fifteen findings, three causes** (0.39.0b12: an outside audit of 0.39.0b11, and why Explore didn't work on a real function). Two of
+  the causes had been met in 0.39.0b11 and fixed for the cases named there. **When a cause is fixed, list everything of its kind and go
+  through the list**; the next review finds the ones that were left.
+  1. *An answer said what it had read, not all it was made of* → what it was handed, and what the home adds, are part of it; taking away
+     counts like adding. For each input ask three things: is it in the mark on both sides, who notices that it changed, and what does the
+     page that got the answer do when it is refused?
+  2. *Two things that look alike* (still there and still part of it, open and fully open, begun and finished, "time" and ten o'clock) → the
+     distinction is made once, where the thing is described, and a test plays what is offered back to whoever judges it.
+  3. *A limit without a word* (twelve attributes, three helpers, an empty first screen) → a limit on what is shown never sits where the
+     evidence is made, and one on what is looked at travels with the answer.
+  And from Explore: **a tool is measured on a full function over a slow connection**, not on six pieces next to the server; and a feature
+  that people use has a button where they start.

@@ -5236,8 +5236,8 @@
  {
   "name": "sandbox: a queued run starts as the one before ends (0.30.1, #128)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "this._later(() => { if (!this.halted) this._start(it, v, c, o); });",
-  "replace": "this._start(it, v, c, o);",
+  "find": "this._later(() => { if (!this.halted) this._start(it, v, c, o, t); });",
+  "replace": "this._start(it, v, c, o, t);",
   "suite": "sandbox",
   "expect": "0.30.1 a queued run starts a turn after the one before it ends"
  },
@@ -11259,7 +11259,7 @@
  {
   "name": "history: a cut replay is compared over the whole period (0.37.2, N12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
-  "find": "const until = over ? changes[max - 1].t : end;",
+  "find": "const until = over ? play[most - 1].t : end;",
   "replace": "const until = o.to;",
   "suite": "sandbox",
   "expect": "N12 cut at 3 changes"
@@ -18188,7 +18188,7 @@
  {
   "name": "compare: history plays the function's own changes at the edited version",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (now && String(now.state) === String(s.state)) return;",
+  "find": "s = others(eng, s); if (!s) { own++; return; }",
   "replace": "",
   "suite": "compare",
   "expect": "history: what the saved automations did themselves is taken out"
@@ -18364,11 +18364,11 @@
  },
  {
   "name": "rules: a run its conditions stopped is counted",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "e.key === x.id && e.started != null && (e.outcome !== 'cancelled' || e.acted));",
-  "replace": "e.key === x.id);",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "e.started != null && (e.outcome !== 'cancelled' || e.acted));",
+  "replace": "true);",
   "suite": "rules",
-  "expect": "times: a run its conditions stopped"
+  "expect": "and one its conditions didn't let start never ran"
  },
  {
   "name": "rules: too few is no matter",
@@ -19011,7 +19011,7 @@
  {
   "name": "explore: a check of a scenario doesn't expect what ran",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "  ...out.ran.map((id) => ({ k: 'ran', id })),\n",
+  "find": "  ...(out.ends || []),\n",
   "replace": "",
   "suite": "explore",
   "expect": "what a scenario came to is what a check of it expects"
@@ -20213,9 +20213,9 @@
  },
  {
   "name": "times: a run still going isn't counted",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "const still = (going || []).filter((g) => g.key === x.id), n =",
-  "replace": "const still = [], n =",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "still = going.filter((g) => g.key === id)",
+  "replace": "still = []",
   "suite": "rules",
   "expect": "a run that has begun and isn't over when the check ends is one that ran"
  },
@@ -20238,7 +20238,7 @@
  {
   "name": "times: an error isn't told",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "errors: n((e) => e.outcome === 'error'),",
+  "find": "errors: n('error'),",
   "replace": "errors: 0,",
   "suite": "rules",
   "expect": "a run that ended in an error ran"
@@ -20388,7 +20388,7 @@
  {
   "name": "conflict, logbook: any time is the shared time",
   "file": "custom_components/functions_board/frontend/lib/conflict.js",
-  "find": "&& (at == null || !tz || Math.abs(secsOf(hms(at, tz)) - secsOf(key.slice(5))) <= CONF_SAME / 1000);",
+  "find": "&& (Math.abs(secsOf(hms(at, tz)) - secsOf(key.slice(5))) <= CONF_SAME / 1000);",
   "replace": ";",
   "suite": "rules",
   "expect": "a shared time is told by the home's clock"
@@ -20396,7 +20396,7 @@
  {
   "name": "conflict, logbook: any event is the shared event",
   "file": "custom_components/functions_board/frontend/lib/conflict.js",
-  "find": "return src === `event '${key.slice(6).toLowerCase()}'`;",
+  "find": "return said.replace(/^event/i, 'event') === `event '${key.slice(6)}'`;",
   "replace": "return src.startsWith('event');",
   "suite": "rules",
   "expect": "an event they share is told by its name"
@@ -20940,8 +20940,8 @@
  {
   "name": "attr: an attribute's lane takes every change of the entity",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "(attr && !(e.attrs && attr in e.attrs))",
-  "replace": "(attr && !e.attrs)",
+  "find": "else if (e.attrs && attr in e.attrs) v = attrStr(e.attrs[attr]);",
+  "replace": "else if (e.attrs) v = attrStr(e.attrs[attr]);",
   "suite": "rules",
   "expect": "attr: an attribute.s lane starts from what it was and has each change of it, and only of it"
  },
@@ -20956,8 +20956,8 @@
  {
   "name": "attr: an attribute's lane has the state's values",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "const s = attr ? attrStr(e.attrs[attr]) : String(e.to);",
-  "replace": "const s = String(e.to);",
+  "find": "else if (e.attrs && attr in e.attrs) v = attrStr(e.attrs[attr]);",
+  "replace": "else if (e.attrs && attr in e.attrs) v = String(e.to);",
   "suite": "rules",
   "expect": "attr: for too long and how many times count the attribute.s own stretches and changes"
  },
@@ -21209,16 +21209,16 @@
  {
   "name": "going: a run not over is taken as none",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "    if (still(x.id) && !r.includes('finished')) return notYet(x.id, got);\n",
+  "find": "    if (x.k !== 'notran' && r.still.length && !r.finished) return notYet(x.id, got, r.still);\n",
   "replace": "",
   "suite": "rules",
-  "expect": "going: to run to the end, to be stopped or not to run"
+  "expect": "going: to run to the end or to be stopped"
  },
  {
   "name": "going: what it got says none while it runs",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "r.concat(still(x.id) ? ['running'] : [])",
-  "replace": "r.concat([])",
+  "find": "r.ends.concat(r.still.length ? ['running'] : [])",
+  "replace": "r.ends.concat([])",
   "suite": "rules",
   "expect": "going: ... what it got says it is running"
  },
@@ -21233,8 +21233,8 @@
  {
   "name": "going: one that ran to the end still waits for another",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "still(x.id) && !r.includes('finished')",
-  "replace": "still(x.id)",
+  "find": "r.still.length && !r.finished)",
+  "replace": "r.still.length)",
   "suite": "rules",
   "expect": "going: one that ran to the end is settled"
  },
@@ -25467,7 +25467,7 @@
  {
   "name": "conflict: an event named alike is the one they share (0.39.0b11, U06)",
   "file": "custom_components/functions_board/frontend/lib/conflict.js",
-  "find": "return src === `event '${key.slice(6).toLowerCase()}'`;",
+  "find": "return said.replace(/^event/i, 'event') === `event '${key.slice(6)}'`;",
   "replace": "return src.includes('event') && src.includes(key.slice(6).toLowerCase());",
   "suite": "rules",
   "expect": "an event whose name only begins like"
@@ -25506,7 +25506,7 @@
  },
  {
   "name": "rules: a run stopped on its way isn't counted (0.39.0b11, U04)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
   "find": "e.started != null && (e.outcome !== 'cancelled' || e.acted));",
   "replace": "e.started != null && !['stopped', 'cancelled'].includes(e.outcome));",
   "suite": "rules",
@@ -25514,7 +25514,7 @@
  },
  {
   "name": "rules: one put off before its first step counts (0.39.0b11, U04)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
   "find": "e.started != null && (e.outcome !== 'cancelled' || e.acted));",
   "replace": "e.started != null);",
   "suite": "rules",
@@ -25751,7 +25751,7 @@
  {
   "name": "outcome: a name changed is something done (0.39.0b11, U02)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "says(String(e.to), k, v) && !(moved && v == null)",
+  "find": "tells(String(e.to), k, v) && !(moved && v == null)",
   "replace": "!(moved && v == null)",
   "suite": "compare",
   "expect": "what an effect is: not its name or picture"
@@ -25783,8 +25783,8 @@
  {
   "name": "results: an answer is taken whatever was run (0.39.0b11, U01)",
   "file": "custom_components/functions_board/checks.py",
-  "find": " and r[\"with\"] < len(sets) and self._same(sets[r[\"with\"]], members | items[r[\"id\"]], now)]",
-  "replace": " and r[\"with\"] < len(sets)]",
+  "find": "took = [r for r in asked if same[r[\"id\"]]]",
+  "replace": "took = asked",
   "suite": "backend",
   "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
  },
@@ -25799,24 +25799,24 @@
  {
   "name": "results: not known is taken for still so (0.39.0b11, U01)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "        if given is None or now is None or any(k not in now for k in ids):\n            return None",
-  "replace": "        if given is None or now is None or any(k not in now for k in ids):\n            return True",
+  "find": "        if given is None or now is None or given.get(ITEMS) is None:\n            return None",
+  "replace": "        if given is None or now is None or given.get(ITEMS) is None:\n            return True",
   "suite": "backend",
   "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
  },
  {
   "name": "results: a piece the function got since isn't minded (0.39.0b11, U01)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "        ids = {*(given or {}), *needs}",
-  "replace": "        ids = {*(given or {})}",
+  "find": "given[ITEMS] != short_hash(canon(sorted(needs))) or not needs <= given.keys() or ",
+  "replace": "",
   "suite": "backend",
   "expect": "test_an_answer_is_of_everything_its_run_was_given"
  },
  {
   "name": "results: what a run called on the way isn't minded (0.39.0b11, U01)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "        ids = {*(given or {}), *needs}",
-  "replace": "        ids = {*needs}",
+  "find": "for k, v in given.items() if k != ITEMS):",
+  "replace": "for k, v in given.items() if k in needs):",
   "suite": "backend",
   "expect": "test_an_answer_is_of_everything_its_run_was_given"
  },
@@ -25924,8 +25924,8 @@
  {
   "name": "outcome: a closed cover's position of 0 is told beside it (0.39.0b11, U02)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "const says = (state, k, v) => !IDLE.has(k) && !again(state, k, v);",
-  "replace": "const says = (state, k) => !IDLE.has(k);",
+  "find": "tells = (state, k, v) => !IDLE.has(k) && !again(state, k, v);",
+  "replace": "tells = (state, k) => !IDLE.has(k);",
   "suite": "compare",
   "expect": "one that only says the state again is no value beside it"
  },
@@ -25940,7 +25940,7 @@
  {
   "name": "explore, board: a check kept holds the position beside closed (0.39.0b11, U02)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "A[a] != null && says(String(v.state), a, A[a])",
+  "find": "A[a] != null && tells(String(v.state), a, A[a])",
   "replace": "A[a] != null",
   "suite": "compare",
   "expect": "one that only says the state again is no value beside it"
@@ -26054,8 +26054,8 @@
  {
   "name": "vary: kept, one that didn't run is expected to (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
-  "find": "got.includes('stopped') ? 'stopped' : 'notran'",
-  "replace": "got.includes('stopped') ? 'stopped' : 'ran'",
+  "find": "got[0] === 'none' ? { k: 'notran', id: x.id }",
+  "replace": "got[0] === 'none' ? { k: 'ran', id: x.id }",
   "suite": "rules",
   "expect": "vary: kept, it expects what came of it there"
  },
@@ -26089,8 +26089,8 @@
  {
   "name": "replay: every change is counted, played or not (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
-  "find": "  changes.slice(0, max).forEach((x) => { if (x.id) played",
-  "replace": "  changes.forEach((x) => { if (x.id) played",
+  "find": "  play.forEach((x) => { const [m, k]",
+  "replace": "  changes.forEach((x) => { const [m, k]",
   "suite": "compare",
   "expect": "history: ... of one cut short, how many were played of each"
  },
@@ -26911,5 +26911,348 @@
   "replace": "@websocket_api.async_response\nasync def ws_template_render",
   "suite": "backend",
   "expect": "test_the_command"
+ },
+ {
+  "name": "results: what it was handed isn't minded, only what each thing is (0.39.0b12)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "given[ITEMS] != short_hash(canon(sorted(needs))) or ",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_everything_its_run_was_given"
+ },
+ {
+  "name": "results: one thing not known hides that another differs (0.39.0b12)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        return True if all(k in now for k in given if k != ITEMS) else None",
+  "replace": "        return True",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
+ },
+ {
+  "name": "results: the board isn't told that what it ran on is another (0.39.0b12)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "[r[\"id\"] for r in asked if same[r[\"id\"]] is False]",
+  "replace": "[]",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_everything_its_run_was_given"
+ },
+ {
+  "name": "results: an automation off is as good as on (0.39.0b12)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "self._mark_of(st is None or st.state != STATE_OFF)",
+  "replace": "self._mark_of(True)",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
+ },
+ {
+  "name": "results: the time zone is nobody's (0.39.0b12)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "self._mark_of(self.hass.config.time_zone)",
+  "replace": "self._mark_of(\"\")",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
+ },
+ {
+  "name": "results: turned off, nobody looks (0.39.0b12)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "and eid in ch.lit():",
+  "replace": "and False:",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
+ },
+ {
+  "name": "results: any run of it has everything looked at (0.39.0b12)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "(old.state == STATE_OFF) != (new.state == STATE_OFF) and ",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
+ },
+ {
+  "name": "results: another zone, nobody looks (0.39.0b12)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if \"time_zone\" in event.data:\n            self.slow_soon(SOON_SECONDS)",
+  "replace": "        return",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
+ },
+ {
+  "name": "results: any change of the home's settings has everything looked at (0.39.0b12)",
+  "file": "custom_components/functions_board/entities.py",
+  "find": "        if \"time_zone\" in event.data:\n",
+  "replace": "        if event.data is not None:\n",
+  "suite": "backend",
+  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
+ },
+ {
+  "name": "heard: one thing has no number (0.39.0b12)",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "        self._number(one)\n        # (traces",
+  "replace": "        one[\"n\"] = 0\n        # (traces",
+  "suite": "backend",
+  "expect": "test_a_webhook_once_for_all_it_starts_and_when_conditions_stop_it"
+ },
+ {
+  "name": "results, page: one said to be of something else still passes (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (r && !r.no && r.on === on",
+  "replace": "if (r && r.on === on",
+  "suite": "board-panel",
+  "expect": "one that isn't taken is no pass from then on",
+  "only": "isn't taken: it is run again"
+ },
+ {
+  "name": "results, page: given up, nothing says so (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "n <= LEFT_MAX ? 'again' : 'left'",
+  "replace": "'again'",
+  "suite": "board-panel",
+  "expect": "given up: one passes and one isn't confirmed",
+  "only": "isn't taken: it is run again"
+ },
+ {
+  "name": "results, page: asked for again, it is run on what was read before (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "{ this._heldOld(); this._chkLeft.delete(label); }",
+  "replace": "{ return sum(); }",
+  "suite": "board-panel",
+  "expect": "pressed, it is run again, and taken",
+  "only": "isn't taken: it is run again"
+ },
+ {
+  "name": "results, page: whether an automation is on isn't told with the answer (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "filter((id) => id.startsWith('automation.') && !(w.start || {})[id])",
+  "replace": "filter(() => false)",
+  "suite": "board-panel",
+  "expect": "given up: one passes and one isn't confirmed",
+  "only": "isn't taken: it is run again"
+ },
+ {
+  "name": "rules: only the first twelve attributes of a change are kept (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": ".filter((k) => canon(A[k]) !== canon(oa[k])).forEach(",
+  "replace": ".filter((k) => canon(A[k]) !== canon(oa[k])).slice(0, 12).forEach(",
+  "suite": "rules",
+  "expect": "a rule about an attribute is held to it, however many others changed"
+ },
+ {
+  "name": "rules: what an attribute was last stands while it is unavailable (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "const s = lost(String(e.to)) ? null : v;",
+  "replace": "const s = v;",
+  "suite": "rules",
+  "expect": "an attribute of something unavailable isn't known"
+ },
+ {
+  "name": "rules: ... from the start (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "s: lost(was) ? null : v, lid: null",
+  "replace": "s: v, lid: null",
+  "suite": "rules",
+  "expect": "from the start, too"
+ },
+ {
+  "name": "checks: how an attribute ends is told of something unavailable (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "if (x.k === 'attr' && (eng.get(x.id) || {}).state === 'unavailable')",
+  "replace": "if (false)",
+  "suite": "rules",
+  "expect": "from the start, too"
+ },
+ {
+  "name": "checks: doesn't run is only not to the end (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "return { ok: !r.began.length, got };",
+  "replace": "return { ok: !r.finished, got };",
+  "suite": "rules",
+  "expect": "ran once, never ran, runs to the end"
+ },
+ {
+  "name": "runs: a queued one is taken on as its turn comes (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
+  "find": "t0: taken == null ? this.now : taken",
+  "replace": "t0: this.now",
+  "suite": "rules",
+  "expect": "a queued run too many is one too many from when it was queued"
+ },
+ {
+  "name": "explore: what got past its conditions is offered as running to the end (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "return r.finished ? { k: 'ran', id }",
+  "replace": "return r.began.length ? { k: 'ran', id }",
+  "suite": "explore",
+  "expect": "each scenario found, kept as a check, passes on what it was found on"
+ },
+ {
+  "name": "explore: a color is left out of a check without a word (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "v != null && attrStr(v).length <= 255",
+  "replace": "v != null && typeof v !== 'object'",
+  "suite": "explore",
+  "expect": "a color is a value like any other"
+ },
+ {
+  "name": "compare: a change of an attribute by hand is taken for the automations' own (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "    return Object.keys(left).length ? { op: 'set', id: s.id, state: null, attrs: left } : null;",
+  "replace": "    return null;",
+  "suite": "compare",
+  "expect": "a fan put on high by hand stays"
+ },
+ {
+  "name": "compare: with what a hand did, what the automation set is played too (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "state: null, attrs: left }",
+  "replace": "state: null, attrs: A }",
+  "suite": "compare",
+  "expect": "in one change of both, only the setpoint a hand put"
+ },
+ {
+  "name": "compare: a light on its way is dimmed by a hand (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (!gets(k, (r) => canon((r.attrs || {})[k]) === canon(x))) left[k] = v;",
+  "replace": "left[k] = v;",
+  "suite": "compare",
+  "expect": "a light on its way to the brightness it was given"
+ },
+ {
+  "name": "compare: nothing done there is nothing to hold it up to (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (x.state != null && had(other, null).s === x.state)",
+  "replace": "if (false)",
+  "suite": "compare",
+  "expect": "opened to 100 instead of 45 does another thing"
+ },
+ {
+  "name": "outcome: open is open, however far (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "const again = (state, k, v) => v === 0",
+  "replace": "const again = (state, k, v) => (k === 'current_position' && v === 100 && state === 'open') || v === 0",
+  "suite": "compare",
+  "expect": "opened to 100 instead of 45 does another thing"
+ },
+ {
+  "name": "outcome: any 0 beside off is no more than that (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "v === 0 && AGAIN[k] === state",
+  "replace": "v === 0 && /^(off|closed)$/.test(state)",
+  "suite": "compare",
+  "expect": "a setpoint of 0 beside"
+ },
+ {
+  "name": "replay: a moment is taken apart where it stops (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
+  "find": "  while (most && most < changes.length && changes[most].t === changes[most - 1].t) most++;\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "a change and a start at the same moment, with room for one"
+ },
+ {
+  "name": "past: one kind's date is said for all (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "const t = (since[id] || {})[kind];",
+  "replace": "const t = Object.values(since[id] || {})[0];",
+  "suite": "compare",
+  "expect": "from when messages and calls are kept is told by kind"
+ },
+ {
+  "name": "past: a new way of calling a webhook is taken as recorded (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "    if (more.length) say(x.id, 'opened', more);\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "a webhook opened to GET"
+ },
+ {
+  "name": "past: ... devices outside the home too (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": ".concat(far(t) && !same.some(far) ? ['far'] : [])",
+  "replace": "",
+  "suite": "compare",
+  "expect": "devices outside the home let in"
+ },
+ {
+  "name": "conflict, logbook: time alone is the time they share (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "at != null && !!tz && (Math",
+  "replace": "(at == null || !tz) || (Math",
+  "suite": "rules",
+  "expect": "in the logbook is the time they share only where a start says so"
+ },
+ {
+  "name": "conflict, logbook: two set off by the clock are the conflict (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "oneOf(sx, sy) && (!CLOCK.test(sx.source) || (shared(sx) && shared(sy)))",
+  "replace": "oneOf(sx, sy)",
+  "suite": "rules",
+  "expect": "in the logbook is the time they share only where a start says so"
+ },
+ {
+  "name": "conflict, logbook: an event's letters don't matter (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "return said.replace(/^event/i, 'event') === `event '${key.slice(6)}'`;",
+  "replace": "return src === `event '${key.slice(6).toLowerCase()}'`;",
+  "suite": "rules",
+  "expect": "an event is the one of just that name"
+ },
+ {
+  "name": "map: what lies behind a third helper isn't there (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "for (let i = 0; i < out.length; i++) (next.get",
+  "replace": "for (let i = 0; i < out.length; i++) if (out[i].via.length < 3) (next.get",
+  "suite": "fnmap",
+  "expect": "three helpers between, four, or thirty"
+ },
+ {
+  "name": "map: a long way is written out (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "path.length <= ends * 2 + 1 ?",
+  "replace": "path.length ?",
+  "suite": "fnmap",
+  "expect": "a long way is shown by its ends"
+ },
+ {
+  "name": "record: a message two askings are about is two (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "const had = x.n != null && all",
+  "replace": "const had = false && all",
+  "suite": "board-sandbox",
+  "expect": "501 automations are asked about in two parts",
+  "only": "0.39.0b12 The record"
+ },
+ {
+  "name": "record: two that read alike are one (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "all.heard.items.find((y) => y.n === x.n)",
+  "replace": "all.heard.items.find((y) => y.t === x.t && y.payload === x.payload)",
+  "suite": "board-sandbox",
+  "expect": "501 automations are asked about in two parts",
+  "only": "0.39.0b12 The record"
+ },
+ {
+  "name": "health: a configuration unread is nothing gone (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    gone: logic || ",
+  "replace": "    gone: ",
+  "suite": "health",
+  "expect": "an automation whose configuration couldn't be read is every section's"
+ },
+ {
+  "name": "health: ... and isn't said there (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "Object.assign({}, this._hh.res.looked, { nrMissed: false })",
+  "replace": "Object.assign({}, this._hh.res.looked, { read: this._hh.res.looked.logic, nrMissed: false })",
+  "suite": "board-health",
+  "expect": "what's gone, with one configuration unread",
+  "only": "0.34.0 Home health"
+ },
+ {
+  "name": "heard: its number makes one call two (0.39.0b12)",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "if k not in (\"t\", \"who\", \"n\")} == what:",
+  "replace": "if k not in (\"t\", \"who\")} == what:",
+  "suite": "backend",
+  "expect": "test_a_webhook_once_for_all_it_starts_and_when_conditions_stop_it"
  }
 ]

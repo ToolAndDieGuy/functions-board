@@ -51,7 +51,8 @@ export const engineRuns = {
     if (p === 'mqtt' && t._mq) return T('sbx_pressed', { what: this._pressText(t._dev) });
     return String(p || '');
   },
-  _start(it, vars, cause, opt) {
+  // taken: when it was taken on, for one that waited its turn
+  _start(it, vars, cause, opt, taken) {
     opt = opt || {};
     // an automation: its variables and conditions first (_triggered); the promise of the run, or null
     if (it.kind === 'automation' && !opt.checked) return this._task(() => this._triggered(it, vars, cause, opt));
@@ -69,8 +70,10 @@ export const engineRuns = {
         return null;
       }
     }
-    // t0: when it started (an automation's last_triggered, to compare with a replay from history)
-    const run = { item: it, vars: Object.assign({ this: this.obj(it.id) }, vars), cause, timers: new Set(), done: false, cancelled: false, t0: this.now };
+    // t0: when it was taken on (an automation's last_triggered, to compare with a replay from history). (0.39.0b12) One that waited its
+    // turn from when it joined the queue, as Home Assistant has it: counted from its turn on, a run too many moved with how long the
+    // scenario went on for
+    const run = { item: it, vars: Object.assign({ this: this.obj(it.id) }, vars), cause, timers: new Set(), done: false, cancelled: false, t0: taken == null ? this.now : taken };
     this._moving(run);
     const list = this.runs.get(it.id) || [];
     list.push(run); this.runs.set(it.id, list);
@@ -176,7 +179,7 @@ export const engineRuns = {
       if (outcome !== 'cancelled' || !this.halted) this._log({ kind: 'run', key: it.id, outcome, why, cause: run.cause, vars: this._snap(run.vars), started: run.t0, acted: !!run.acted });
       const q = this.queue.get(it.id);
       // the next queued run waits on the lock this one lets go of: it starts a turn later, after the work in hand (#128)
-      if (q && q.length && !this.halted) { const [v, c, o] = q.shift(); this._later(() => { if (!this.halted) this._start(it, v, c, o); }); }
+      if (q && q.length && !this.halted) { const [v, c, o, t] = q.shift(); this._later(() => { if (!this.halted) this._start(it, v, c, o, t); }); }
       if (run.onDone) run.onDone(outcome);
     }
   },

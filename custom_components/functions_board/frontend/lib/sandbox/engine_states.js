@@ -24,9 +24,10 @@ export const engineStates = {
     if (id.startsWith('automation.') && state === 'off') this._offAuto(id, this._keepRun !== id);
     // (0.39.0b3) which of its attributes changed with it, and to what: a change that leaves the state as it was (a
     // thermostat's fan, a light's brightness) is a change of those, and whoever words or weighs this entry goes by them.
-    // Read as a change of state, it was "→ heat" on the timeline, a rule that "must be heat", and no difference to Compare
+    // Read as a change of state, it was "→ heat" on the timeline, a rule that "must be heat", and no difference to Compare.
+    // (0.39.0b12) All of them: rules are held to this. Only the first twelve were kept, and a rule about the thirteenth passed
     const oa = old ? old.attributes : {}, ch = {};
-    if (!sameAttrs) [...new Set([...Object.keys(A), ...Object.keys(oa)])].filter((k) => canon(A[k]) !== canon(oa[k])).slice(0, 12).forEach((k) => { ch[k] = k in A ? A[k] : null; });
+    if (!sameAttrs) [...new Set([...Object.keys(A), ...Object.keys(oa)])].filter((k) => canon(A[k]) !== canon(oa[k])).forEach((k) => { ch[k] = k in A ? A[k] : null; });
     const lid = this._log(Object.assign({ kind: 'state', key: id, from: was, to: state, cause, by: byYou ? 'you' : null, follows: follows || null }, Object.keys(ch).length ? { attrs: ch } : {}));
     // handed out at once, inside the handing out in progress: an MQTT entity's write (how.now), and any change made
     // while an event is handed out (0.16.1: Home Assistant doesn't hold those back as it does a change made while a

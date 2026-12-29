@@ -423,14 +423,14 @@ export class BoardSync {
   // how a function's checks came out here, kept for every board. rows: [{ id, how, why }], of the checks and the rules as
   // this board has them; given: what its run was handed ({ what: its mark }: _checksWith), sent once for all that had the same. (A
   // check another board changed meanwhile isn't taken, nor one run on what isn't there any more: this was of another) → which were
-  // taken, and whether it could tell (known), or null when it wasn't asked or didn't answer
+  // taken, which are known to be of something that is another now (other, 0.39.0b12), and whether it could tell (known), or null when it wasn't asked or didn't answer
   async checksRan(label, rows) {
     const marks = this.marks[label] || {}, sets = [], at = new Map(), setOf = (g) => { const k = canon(g || {}); if (!at.has(k)) { at.set(k, sets.length); sets.push(g || {}); } return at.get(k); };
     const sent = rows.filter((x) => marks[x.id] && Object.keys(x.given || {}).length <= GIVEN_MAX).map((x) => Object.assign({ id: x.id, of: marks[x.id], how: x.how, with: setOf(x.given) }, x.why ? { why: String(x.why).slice(0, 2000) } : {}));
     if (this.mode !== 'shared' || !sent.length) return null;
     const r = await this.link.ask({ type: 'functions_board/check_results', label, rows: sent, sets, answers: ANSWERS, rules: marks[FN_RULES_ID] || null, client: this.client() }, { optional: 'the answer shows here all the same; other boards don\'t have it', fallback: null });
     if (r && r.results) this._resultsTake(label, r.results, this._ms(r));
-    return r ? { took: r.took || [], known: r.known !== false } : null;
+    return r ? { took: r.took || [], other: r.other || [], known: r.known !== false } : null;
   }
 }
 // a board's data from before saved checks had a place of their own: taken out of its layouts

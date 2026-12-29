@@ -135,6 +135,7 @@ class Heard:
         self._traced: dict[str, str] = {}
         self._seen: OrderedDict[str, None] = OrderedDict()
         self._runs: OrderedDict[str, str] = OrderedDict()
+        self._n = 0
         self._sent: list[tuple[float, str, str, str]] = []
         self._unsubs: list[CALLBACK_TYPE] = []
         self._start_unsub: CALLBACK_TYPE | None = None
@@ -148,8 +149,15 @@ class Heard:
             self.items = [x for x in raw.get("items") or [] if isinstance(x, dict) and isinstance(x.get("t"), int | float) and x.get("k") in ("mqtt", "webhook", "say", "event") and x["t"] <= now + 86400]
             since = raw.get("since")
             self.since = {k: float(v) for k, v in (since if isinstance(since, dict) else {}).items() if isinstance(k, str) and isinstance(v, int | float) and 0 < v <= now + 86400}
+        for one in self.items:
+            self._number(one)
         self._bytes = sum(self._size(x) for x in self.items)
         self._trim(now)
+
+    def _number(self, one: dict[str, Any]) -> None:
+        """(0.39.0b12) What tells one thing heard from another that reads the same: a board that asks in several parts can get it with
+        more than one of them. Of this run of Home Assistant alone, so it isn't said to be anything more."""
+        self._n = one["n"] = self._n + 1
 
     async def async_switch(self, on: bool) -> None:
         """The integration's option: listening, or not at all, with what was kept deleted."""
@@ -368,7 +376,7 @@ class Heard:
             return
         what = {k: v for k, v in one.items() if k != "t"}
         for x in reversed(self.items[-50:]):
-            if abs(x["t"] - when) <= SAME_WITHIN and eid not in x.get("who", [eid]) and {k: v for k, v in x.items() if k not in ("t", "who")} == what:
+            if abs(x["t"] - when) <= SAME_WITHIN and eid not in x.get("who", [eid]) and {k: v for k, v in x.items() if k not in ("t", "who", "n")} == what:
                 x["who"].append(eid)
                 return
         self._add({**one, "who": [eid]})
@@ -381,6 +389,7 @@ class Heard:
 
     @callback
     def _add(self, one: dict[str, Any]) -> None:
+        self._number(one)
         # (traces are read after the fact: in its place by time)
         at = len(self.items)
         while at and self.items[at - 1]["t"] > one["t"]:

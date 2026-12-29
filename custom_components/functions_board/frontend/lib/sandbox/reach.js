@@ -9,7 +9,8 @@ import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
 import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
 import { sbxStep } from './effects.js';
 import { durMs, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
-import { leftBy } from './outcome.js';
+import { endOf, leftBy } from './outcome.js';
+import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
 const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20;
@@ -20,6 +21,7 @@ export function reachLook(eng) {
   const byId = new Map(eng.log.map((x) => [x.id, x]));
   const setter = (x) => { let c = byId.get(x.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
   const started = new Set(), ran = new Set(), halted = new Set(), unknown = [], own = [], log = [];
+  const going = sbxGoing(eng);
   let last = eng.t0 == null ? eng.now : eng.t0, asked = 0;
   eng.log.forEach((e) => {
     if (e.kind === 'state') {
@@ -42,7 +44,10 @@ export function reachLook(eng) {
     states: left.filter((x) => x.state != null).map((x) => ({ id: x.id, state: x.state })),
     // the values it set, of what it turned on and of what it left on alike: [{ id, attrs: { name: value } }]
     attrs: left.filter((x) => Object.keys(x.attrs).length).map((x) => ({ id: x.id, attrs: x.attrs })),
-    ran: [...ran].sort(), stopped: [...halted].filter((k) => !ran.has(k)).sort(),
+    ran: [...ran].sort(),
+    // (0.39.0b12) what a check can expect of each, as a check is held to it: one that did something and was then stopped was offered as one
+    // that runs to the end, which the check, played again on just the same, called false
+    ends: [...new Set([...ran, ...halted])].sort().map((id) => endOf(id, eng.log, going)).filter(Boolean).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)),
   };
   return { started, ran, out, unknown, asked, loop: !!eng.halted, last, log, sc: null };
 }

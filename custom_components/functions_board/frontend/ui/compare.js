@@ -1,4 +1,4 @@
-import { analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpFirst, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpFirst, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -189,7 +189,7 @@ export const comparePart = {
       if (far.phase === 'read') return sec(`<p class="muted" role="status">${T('cmp_far_read')}</p>`);
       if (far.phase === 'err') return sec(`<p class="muted" role="status">${T('cmp_far_err')}${far.err ? ' ' + esc(far.err) : ''}</p>`);
       if (far.phase === 'none') return sec(`<p class="muted">${T('cmp_far_none')}</p>${miss}`);
-      const way = (f) => (f.steps === 0 ? T('cmp_far_part', { name: `<b>${esc(this._boxName(f.from))}</b>` }) : T('cmp_far_way', { way: f.path.map((k) => esc(this._boxName(k))).join(' → ') }));
+      const way = (f) => (f.steps === 0 ? T('cmp_far_part', { name: `<b>${esc(this._boxName(f.from))}</b>` }) : T('cmp_far_way', { way: this._fmWay(f.path) }));
       const nChecks = far.list.reduce((a, f) => a + f.n, 0), withChecks = far.list.filter((f) => f.n).length;
       const rows = far.list.map((f) => {
         // (only the checks that run what was changed say anything of it: the others are counted, never called a pass)
@@ -283,7 +283,7 @@ export const comparePart = {
       const lost = this._fnRulesCut(c.label), one = Object.assign({ id: 'history', name: '', at: now, start: {}, items: [], steps: [], answers: [], expect: rules }, lost.length ? { cut: lost } : {});
       const run = await this._checksWith(c.label, [one], null, edit(items0)), items = run.items[0], ed = edit(items), o = await run.of(items);
       const from = cmpStart(now, c.days, this._tuneChangeRows(new Set()).times, tz), more = new Set(about);
-      let H, hist, h, r;
+      let H, hist, h, r, own = 0;
       // (0.39.0) presses, tags and the like: the recorder has them, though its history doesn't
       const hears = sbxHears(items.concat(ed)), got = await this._sbxPastOf(hears, from, now), pe = sbxPast(got, hears, items, ed);
       if (!mine()) return null;
@@ -295,7 +295,8 @@ export const comparePart = {
         const all = [...new Set(H.inputs.concat(H.outputs))].filter((k) => k !== 'sun.sun'), sun = cmpSun(hist['sun.sun'], this._hass.states['sun.sun'], from);
         h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, from, to: now, events: pe.events, starts: pe.starts, short: this._sbxPastEnd(got) });
         const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': sun } : {}), items: items.map((x) => x.id), steps: h.steps });
-        const ck = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
+        const { own: n, ...ck } = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
+        own = n;
         if (!mine()) return null;
         r = cmpPut(ck, await cmpRun(ck, o, { items }), await cmpRun(ck, o, { items: ed, attrs }));
         if (!mine()) return null;
@@ -310,7 +311,7 @@ export const comparePart = {
       if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';
       // (0.39.0b8) ran: how many runs came of it, in both versions: with nothing recorded, a time of day can still start one
       const ran = [r.saved, r.edited].reduce((n, x) => n + x.log.filter((e) => e.kind === 'trigger').length, 0);
-      r.history = { from, to: h.until, cut: h.cut, capped: H.capped, n: h.n, starts: pe.starts.length, ran, cover: h.cover, startsOf: h.startsOf, since: (got && got.heard && got.heard.since) || {} };
+      r.history = { from, to: h.until, cut: h.cut, capped: H.capped, n: h.n, own, starts: h.starts, ran, cover: h.cover, startsOf: h.startsOf, kept: got ? sbxHeardFrom(hears, got, from) : [] };
       c.i = 1;
       return [r];
     },
@@ -548,7 +549,7 @@ export const comparePart = {
     },
     _cmpWhat(c, one, many) {
       const f = one.first, h = one.history;
-      const cover = h ? evid(`${P('cmp_cover', h.n, { from: esc(this._cmpWhen(h.from, one)), to: esc(this._cmpWhen(h.to - (h.to % 6e4), one)) })}${h.cut ? ' ' + T('cmp_cover_cut') : ''}${h.capped ? ' ' + T('sbx_hist_capped') : ''}${h.starts ? ' ' + P('past_starts', h.starts) : ''}`, { cls: 'cmpcover' }) + this._sbxCovFold(h) : '';
+      const cover = h ? evid(`${P('cmp_cover', h.n, { from: esc(this._cmpWhen(h.from, one)), to: esc(this._cmpWhen(h.to - (h.to % 6e4), one)) })}${h.own ? ' ' + P('cmp_cover_own', h.own) : ''}${h.cut ? ' ' + T('cmp_cover_cut') : ''}${h.capped ? ' ' + T('sbx_hist_capped') : ''}${h.starts ? ' ' + P('past_starts', h.starts) : ''}`, { cls: 'cmpcover' }) + this._sbxCovFold(h) : '';
       const head = `<h4 class="cmpwhat" tabindex="-1">${many ? T('cmp_h_what_in', { name: esc(one.name) }) : T('cmp_h_what')}</h4>`;
       if (!one.saved) return '';
       const ms = this._cmpMoments(one), li = ms.map((m) => { const t = this._cmpWhen(m.t, one); return `<li class="cmpm${m.bad ? ' bad' : ''}" data-key="m-${m.at}" data-t="${m.t}"><span class="cmpt">${esc(t)}</span><div class="cmpmw">${m.says}${m.says ? ' ' : ''}<span class="cmpmn">${m.notes.join('. ')}</span></div>${btn({ kind: 'text', act: 'cmp-show', data: { v: 'edited', at: m.at }, text: T('cmp_show_b'), label: T('cmp_show_a', { t }), title: T('cmp_show_t') })}</li>`; }).join('');

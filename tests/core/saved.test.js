@@ -148,6 +148,59 @@ test('0.39.0b11 A configuration changed with a board open: how the check comes o
   check('... which a second board says, without the function having been opened there', /1 of 1 checks pass|1\/1/.test(await two.board.words()) || !/to run again/.test(await two.board.words()), await two.board.words());
 });
 
+// (0.39.0b12, an outside audit: B01, B02) a morning of two automations, and a check that names neither: it goes by what is in the function
+const DAWN = 'automation.dawn_light', DEN = 'light.den';
+const TWO = () => plain({
+  automations: { extra: { alias: 'Extra', triggers: [{ trigger: 'time', at: '09:00:00' }], actions: [] }, dawn: { alias: 'Dawn light', triggers: [{ trigger: 'time', at: '05:30:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: DEN } }] } },
+  entities: { [DEN]: { state: 'off', name: 'Den' } }, functions: { Morning: [DAWN, 'automation.extra'] },
+});
+const DAWNS = (id, items = []) => ({ id, name: 'Lit at dawn ' + id, at: Date.parse('2026-01-12T09:50:00Z'), items, answers: [], start: { [DEN]: st('off') }, steps: [{ op: 'advance', ms: 5400000 }], expect: [{ k: 'state', id: DEN, state: 'on' }] });
+
+test('0.39.0b12 An automation that left the function is no part of its checks\' answers, and one held up from before says nothing', async ({ start }) => {
+  const { home, board, another } = await start(TWO());
+  await home.saveCheck('Morning', DAWNS('q1')); await home.saveCheck('Morning', DAWNS('q2', [DAWN]));
+  await board.open('Morning'); await board.checks(); await home.settled();
+  const first = await answer(home, 'q1'), old = JSON.parse(JSON.stringify(home.calls.filter((c) => c.type === 'functions_board/check_results' && c.msg.rows.some((r) => r.id === 'q1')).pop().msg));
+  await home.noBoards();
+  await home.edit(DAWN, { labels: [] });
+  const moved = await answer(home, 'q1'), named = await answer(home, 'q2');
+  check('both pass; the automation leaves the function, unchanged: what went by the function alone is no answer any more', first && first.current === true && first.how === 'ok' && moved.current !== true, { first, moved });
+  check('... and a check that names it is still of the same two', named.current === true && named.how === 'ok', named);
+  const two = await another();
+  await two.board.open('Morning'); await two.board.checks(); await home.settled();
+  const failed = await answer(home, 'q1');
+  check('run again on what is left: it fails', failed.current === true && failed.how === 'failed', failed);
+  await home.noBoards();
+  const reply = await home.conn.ask(old), last = await answer(home, 'q1');
+  check('the old pass, come only now, isn\'t taken: the failure stays', !(reply.took || []).includes('q1') && (reply.other || []).includes('q1') && last.current === true && last.how === 'failed', { reply, last });
+});
+
+test('0.39.0b12 An answer is of which automations are on, and of the home\'s time zone', async ({ start }) => {
+  const { home, board, another } = await start(TWO());
+  await home.saveCheck('Morning', DAWNS('q1')); await home.saveCheck('Morning', { ...DAWNS('q2'), start: { [DEN]: st('off'), [DAWN]: st('on') } });
+  await board.open('Morning'); await board.checks(); await home.settled();
+  const both = async () => { const x = await answer(home, 'q1'), y = await answer(home, 'q2'); return [x, y].map((r) => [r.how, r.current].join()).join(' '); };
+  check('they pass', (await both()) === 'ok,true ok,true', await both());
+  // seen on the page that is open, with nobody pressing anything
+  await home.conn.ask({ type: 'call_service', domain: 'automation', service: 'turn_off', service_data: { entity_id: DAWN } }); await home.later(15);
+  check('turned off with a board open: run again as it is; one that says it was on is as it was', (await both()) === 'failed,true ok,true', await both());
+  await home.conn.ask({ type: 'call_service', domain: 'automation', service: 'turn_on', service_data: { entity_id: DAWN } }); await home.later(15);
+  check('... and on again', (await both()) === 'ok,true ok,true', await both());
+  await home.noBoards();
+  await home.conn.ask({ type: 'call_service', domain: 'automation', service: 'turn_off', service_data: { entity_id: DAWN } });
+  const off = await both();
+  await home.conn.ask({ type: 'call_service', domain: 'automation', service: 'turn_on', service_data: { entity_id: DAWN } });
+  check('turned off with no board open: no answer, and one again once it is on', off === 'ok,false ok,true' && (await both()) === 'ok,true ok,true', { off, on: await both() });
+  await home.conn.ask({ type: 'config/core/update', time_zone: 'UTC' });
+  const zone = await both();
+  check('another time zone: 05:30 is another moment, for both', zone === 'ok,false ok,false', zone);
+  // (pages opened from here on have the home's configuration as it is now, as Home Assistant hands it to its own)
+  home.config = await home.conn.ask({ type: 'get_config' });
+  const two = await another();
+  await two.board.open('Morning'); await two.board.checks(); await home.settled();
+  check('... and run again they say so', (await both()) === 'failed,true failed,true', await both());
+});
+
 test('0.39.0b11 An answer that comes after the configuration changed is none, and one there is by then stays', async ({ start }) => {
   const { home, board, another } = await start(MORNING());
   await kitchen(home);

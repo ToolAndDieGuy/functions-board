@@ -79,7 +79,13 @@ async def test_a_webhook_once_for_all_it_starts_and_when_conditions_stop_it(hass
     for who in ("hook", "shut"):
         got = _ask(h, who)["items"]
         # (0.39.0b11) and whose run brought it, of those asked about: a neighbour's isn't taken for one's own
-        assert [{k: v for k, v in x.items() if k != "t"} for x in got] == [{**want, "who": [f"automation.{who}"]}], who
+        assert [{k: v for k, v in x.items() if k not in ("t", "n")} for x in got] == [{**want, "who": [f"automation.{who}"]}], who
+    # (0.39.0b12, an outside audit: B13) the same one thing by its number, whoever asks about it; another that reads the same is another
+    one = [x["n"] for x in _ask(h, "hook")["items"]]
+    assert one == [x["n"] for x in _ask(h, "shut")["items"]] and len(one) == 1
+    h._add({**h.items[0], "k": "webhook"})
+    assert [x["n"] for x in _ask(h, "hook")["items"]] == [*one, one[0] + 1]
+    h._drop(1)
     await client.post("/api/webhook/hook-a", data={"a": "b"})
     await hass.async_block_till_done()
     assert [x["data"] for x in _ask(h, "hook", "shut")["items"]] == [{"n": [1, 2]}, {"a": "b"}]

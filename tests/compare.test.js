@@ -59,7 +59,7 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     const E = (key, from, to, attrs) => { const f = L.effectOf({ kind: 'state', key, from, to, attrs }); return f && Object.keys(f.attrs).join(); };
     const said = [E('cover.a', 'open', 'closed', { current_position: 0, is_closed: true }), E('cover.a', 'closed', 'open', { current_position: 100, is_closed: false }), E('cover.a', 'closed', 'open', { current_position: 40, is_closed: false }), E('fan.a', 'on', 'off', { percentage: 0 }), E('timer.a', 'idle', 'active', { remaining: '0:05:00', last_transition: 'started', duration: '0:05:00' }), E(LAMP, 'off', 'on', { brightness: 100 })];
     const end = L.leftBy([{ kind: 'state', key: 'cover.a', from: 'closed', to: 'open', attrs: { current_position: 40 } }, { kind: 'state', key: 'cover.a', from: 'open', to: 'closed', attrs: { current_position: 0 } }], () => ({ state: 'closed', attributes: { current_position: 0 } }));
-    check('values: one that only says the state again is no value beside it (a closed cover at 0, an open one at 100, a timer\'s time left); a position in between, a timer\'s own length and a brightness of 100 are', said.join('|') === '||current_position||duration|brightness' && JSON.stringify(end) === '[{"id":"cover.a","state":"closed","attrs":{}}]', [said, end]);
+    check('values: one that only says the state again is no value beside it (a closed cover at 0, a fan off at 0, a timer\'s time left); a cover\'s position while it is open (at 100 too, 0.39.0b12), a timer\'s own length and a brightness of 100 are', said.join('|') === '|current_position|current_position||duration|brightness' && JSON.stringify(end) === '[{"id":"cover.a","state":"closed","attrs":{}}]', [said, end]);
     // a start that moved and comes to the same: stopped by its conditions, or doing what is so already
     const at = (h, conds) => [{ id: M, cfg: { alias: 'M', triggers: [{ trigger: 'time', at: h }], conditions: conds || [], actions: [on({})] } }], day = [{ op: 'advance', ms: 864e5 }], no = [{ condition: 'state', entity_id: MO, state: 'on' }], hm2 = (x) => (x == null ? null : hm(x));
     const st = async (a, b, o) => { const x = L.cmpStart1(await put(a, b, Object.assign({ steps: day, lamp: 'on' }, o))); return x && [x.key, hm2(x.saved), hm2(x.edited), x.stopped]; };
@@ -270,5 +270,56 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     const row = (outcome, at, to) => ({ outcome, x: { k: outcome + at }, saved: null, edited: at == null ? { ok: false } : { ok: false, at, to } });
     const br = L.cmpBreak({ rows: [row('same', 5, 6), row('broken', 40, 50), row('broken', 20, 30), row('broken', null)] }, 'edited', ['broken']);
     check('break: where it breaks first, of the rows asked about that say when', !!br && br.t === 20 && br.to === 30 && L.cmpBreak({ rows: [row('broken', null)] }, 'edited', ['broken']) === null && L.cmpBreak({ rows: [row('broken', 20, 30)] }, 'saved', ['broken']) === null, br);
+  }
+  // ---- 0.39.0b12, an outside audit
+  {
+    const AWAY = 'input_boolean.away', TH = 'climate.study', A = 'automation.a', LAMP = 'light.den', T1 = C.startedAt, sec = (n) => T1 + n * 1000;
+    // a period of history: rows: [[second, state, attributes]] of an entity; what the saved automation did there is left out, the rest is played on both
+    const hist = async (id, rows, acts, { start = [], expect = [], first, states = {}, cond } = {}) => {
+      const R = (t, s, a) => ({ s, a: a || {}, lu: sec(t) / 1000 }), items = (x) => [{ id: A, cfg: { triggers: [{ trigger: 'time', at: hms(first) }], conditions: cond ? [cond] : [], actions: x } }];
+      const H = L.sbxHistory({ [id]: rows.map((r) => R(...r)) }, { inputs: [id], outputs: [], autos: [A], from: T1, to: sec(600) }), o = opts(Object.assign({ [id]: S(rows[0][1], rows[0][2]), [A]: S('on') }, states));
+      const c = await L.cmpOwnOut({ id: 'h', name: '', at: T1, start: Object.assign({}, H.start, states), items: [A], steps: H.steps, answers: [], expect }, Object.assign({}, o, { items: items(acts[0]) }), new Set([id]));
+      return { own: c.own, sets: c.steps.filter((s) => s.op === 'set').map((s) => [s.state, s.attrs]), r: L.cmpPut(c, await L.cmpRun(c, o, { items: items(acts[0]) }), await L.cmpRun(c, o, { items: items(acts[1] || acts[0]) })) };
+    };
+    const hms = (n) => { const p = L.tzParts(sec(n), C.ZONE); return [p.h, p.mi, p.s].map((x) => String(x).padStart(2, '0')).join(':'); };
+    const heat = (fan, more) => Object.assign({ fan_mode: fan, temperature: 20 }, more), fanTo = (m) => [{ action: 'climate.set_fan_mode', target: { entity_id: TH }, data: { fan_mode: m } }], dim = (n) => [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: n } }];
+    const rule = [{ k: 'atmost', id: TH, attr: 'fan_mode', is: 'high', secs: 5 }];
+    // (B04) a fan put on high by hand, while the thermostat stays "heat" and the automation is held up by its condition
+    const hand = await hist(TH, [[0, 'heat', heat('low')], [10, 'heat', heat('high')], [60, 'heat', heat('low')]], [fanTo('low')], { first: 300, expect: rule, states: { [AWAY]: S('on') }, cond: { condition: 'state', entity_id: AWAY, state: 'off' } });
+    check('0.39.0b12 (B04) history: a fan put on high by hand stays, in both versions: the rule was broken already, for those fifty seconds', JSON.stringify(hand.sets) === '[[null,{"fan_mode":"high"}],[null,{"fan_mode":"low"}]]' && hand.own === 0 && hand.r.outcome === 'already' && hand.r.rows[0].saved.at === sec(10) && hand.r.rows[0].saved.to === sec(60), [hand.sets, hand.r.rows]);
+    // the automation's own: gone, the attribute as it set it
+    const own = await hist(TH, [[0, 'heat', heat('low')], [30.2, 'heat', heat('high')]], [fanTo('high'), fanTo('auto')], { first: 30 });
+    check('0.39.0b12 (B04) ... what the automation set is its own, so the edited one sets its own instead', own.sets.length === 0 && own.own === 1 && own.r.edited.eng.get(TH).attributes.fan_mode === 'auto', [own.sets, own.own]);
+    // both at once: what it set goes, what a hand did stays
+    const both = await hist(TH, [[0, 'heat', heat('low')], [30.2, 'heat', heat('high', { temperature: 23 })]], [fanTo('high'), fanTo('auto')], { first: 30 });
+    check('0.39.0b12 (B04) ... in one change of both, only the setpoint a hand put', JSON.stringify(both.sets) === '[[null,{"temperature":23}]]' && both.r.edited.eng.get(TH).attributes.fan_mode === 'auto', both.sets);
+    const less = await hist(TH, [[0, 'heat', heat('low', { preset_mode: 'eco' })], [30, 'heat', heat('low')]], [fanTo('high')], { first: 300 });
+    check('0.39.0b12 (B04) ... an attribute that went is one that went', JSON.stringify(less.sets) === '[[null,{"preset_mode":null}]]', less.sets);
+    // a light that fades up reports what lies between: its own way, not a hand's; a hand's later is one
+    const fade = await hist(LAMP, [[0, 'off'], [30.1, 'on', { brightness: 5 }], [31, 'on', { brightness: 60 }], [32, 'on', { brightness: 128 }], [300, 'on', { brightness: 10 }]], [dim(128), dim(220)], { first: 30 });
+    check('0.39.0b12 (B04) ... a light on its way to the brightness it was given isn\'t dimmed by anybody: the edited one gets its own; a hand\'s later does it to both', JSON.stringify(fade.sets) === '[[null,{"brightness":10}]]' && fade.own === 3 && L.cmpValued(fade.r).some((v) => v.attr === 'brightness' && v.saved === '128' && v.edited === '220'), [fade.sets, fade.own, L.cmpValued(fade.r)]);
+    // (B05) open at 45 and open at 100 are both "open"
+    const CV = 'cover.blind', move = (id, n) => [{ action: `${id.split('.')[0]}.set_${id.split('.')[0]}_position`, target: { entity_id: id }, data: { position: n } }];
+    const pos = async (id, from, a, b) => {
+      const st = { [id]: S(from ? 'open' : 'closed', { current_position: from, supported_features: 15 }), [AWAY]: S('off'), [A]: S('on') }, o = opts(st), it = (x) => [{ id: A, cfg: { triggers: [{ trigger: 'state', entity_id: AWAY, to: 'on' }], actions: move(id, x) } }];
+      const c = L.cleanCheck({ id: 'c', name: 'c', at: T1, items: [A], start: st, answers: [], steps: [{ op: 'set', id: AWAY, state: 'on' }, { op: 'advance', ms: 1000 }], expect: [{ k: 'state', id, state: 'open' }] }), r = L.cmpPut(c, await L.cmpRun(c, o, { items: it(a) }), await L.cmpRun(c, o, { items: it(b) }));
+      return [r.outcome, !!r.first, L.cmpValued(r).map((v) => [v.saved, v.edited].join('>')).join(), L.reachLook(r.edited.eng).out.attrs.map((x) => x.attrs.current_position).join()].join('|');
+    };
+    const P = [await pos(CV, 45, 45, 100), await pos(CV, 45, 100, 45), await pos(CV, 0, 45, 100), await pos('valve.garden', 45, 45, 100), await pos(CV, 45, 100, 100)];
+    check('0.39.0b12 (B05) a blind (or a valve) opened to 100 instead of 45 does another thing, though both pass "ends open", and what is kept says how far', P[0] === 'same|true|45>100|100' && P[1] === 'same|true|100>45|' && P[2] === 'same|true|45>100|100' && P[3] === 'same|true|45>100|100' && P[4] === 'same|false||100', P);
+    const sig = (key, to, attrs) => Object.keys((L.effectOf({ kind: 'state', key, from: 'x', to, attrs }) || { attrs: {} }).attrs).join();
+    check('0.39.0b12 (B05) ... a setpoint of 0 beside "off" says something; a light\'s brightness of 0, a fan\'s and a closed blind\'s say only that again', sig(TH, 'off', { temperature: 0 }) === 'temperature' && sig(LAMP, 'off', { brightness: 0 }) === '' && sig('fan.a', 'off', { percentage: 0 }) === '' && sig(CV, 'closed', { current_position: 0 }) === '');
+    // (B10) a replay cut short plays all of the last moment, and says of each thing what of it was played
+    const RW = (t, s) => ({ s, a: {}, lu: sec(t) / 1000 }), tie = (max) => L.sbxHistory({ [AWAY]: [RW(0, 'off'), RW(5, 'on'), RW(9, 'off')] }, { inputs: [AWAY], outputs: [], autos: [A], from: T1, to: sec(60), starts: [{ t: sec(5), id: A, ti: 0 }, { t: sec(20), id: A, ti: 0 }], max });
+    const cut = tie(1), all = tie(100), told = (h) => [h.n, h.starts, h.startsOf.map((x) => x.n).join(), h.cover[0].n, h.cut, h.steps.filter((s) => s.op !== 'advance').length, (h.until - T1) / 1000].join('|');
+    check('0.39.0b12 (B10) a change and a start at the same moment, with room for one: both are played, both are counted, and nothing else is', told(cut) === '2|1|1|1|true|2|5' && told(all) === '4|2|2|2|false|4|60', [told(cut), told(all)]);
+    // (B10) ... and from when what isn't a state is kept, of each kind an automation listens for
+    const mixed = { id: A, cfg: { triggers: [{ trigger: 'webhook', webhook_id: 'w' }, { trigger: 'mqtt', topic: 't' }], actions: [] } }, only = { id: 'automation.b', cfg: { triggers: [{ trigger: 'webhook', webhook_id: 'w' }], actions: [] } }, from = (since) => L.sbxHeardFrom(L.sbxHears([mixed, only]), { heard: { items: [], since } }, T1).map((x) => [x.id.slice(11), x.kind, x.t == null ? 'never' : (x.t - T1) / 1000].join()).join(' ');
+    check('0.39.0b12 (B10) from when messages and calls are kept is told by kind, for those not kept all along; one nobody listens for is kept never', from({ [A]: { trace: sec(300) / 1000, mqtt: sec(600) / 1000 }, 'automation.b': { trace: sec(-5) / 1000 } }) === 'a,trace,300 a,mqtt,600' && from({ [A]: { mqtt: sec(-9) / 1000 } }) === 'a,trace,never b,trace,never', [from({ [A]: { trace: sec(300) / 1000, mqtt: sec(600) / 1000 } }), from({ [A]: { mqtt: sec(-9) / 1000 } })]);
+    // (B11) a way of calling its webhook that the edit takes and the saved automation didn't left no trace
+    const hook = (m, more) => ({ id: A, cfg: { triggers: [Object.assign({ trigger: 'webhook', webhook_id: 'w' }, m && { allowed_methods: m }, more)], actions: [] } });
+    const opened = (was, now, calls = 0) => { const s = [was], e = [now], x = L.sbxPast({ events: [], starts: [], left_out: [], from: T1 / 1000, heard: { since: { [A]: { trace: T1 / 1000 - 9 } }, items: Array.from({ length: calls }, (_, i) => ({ t: sec(i) / 1000, k: 'webhook', id: 'w', data: {}, who: [A] })) } }, L.sbxHears(s.concat(e)), s, e); return x.unknown.map((u) => [u.why, ...(u.what || [])].join(':')).join() + '/' + x.events.length; };
+    check('0.39.0b12 (B11) a webhook opened to GET: earlier GET calls weren\'t recorded, with and without a call that was', opened(hook(['POST']), hook(['POST', 'GET'])) === 'opened:GET/0' && opened(hook(['POST']), hook(['POST', 'GET']), 1) === 'opened:GET/1', [opened(hook(['POST']), hook(['POST', 'GET'])), opened(hook(['POST']), hook(['POST', 'GET']), 1)]);
+    check('0.39.0b12 (B11) ... narrowed, or the default written out, nothing new is asked; another way altogether, or devices outside the home let in, is', opened(hook(['POST', 'GET']), hook(['POST'])) === '/0' && opened(hook(null), hook(['put', 'POST'])) === '/0' && opened(hook(['POST']), hook(['PUT'])) === 'opened:PUT/0' && opened(hook(null), hook(null, { local_only: false })) === 'opened:far/0', [opened(hook(['POST', 'GET']), hook(['POST'])), opened(hook(null), hook(['put', 'POST'])), opened(hook(['POST']), hook(['PUT'])), opened(hook(null), hook(null, { local_only: false }))]);
   }
 })();

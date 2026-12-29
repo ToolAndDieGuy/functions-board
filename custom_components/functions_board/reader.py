@@ -30,7 +30,7 @@ from collections.abc import Callable, Iterable
 import logging
 from typing import Any
 
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
@@ -45,7 +45,7 @@ from homeassistant.helpers.target import TargetSelection, async_extract_referenc
 from homeassistant.loader import async_get_integration
 
 from . import unfinished
-from .const import HELPER_COLLECTIONS, LAYOUT_ASIDE, PAUSE_KEYS
+from .const import HELPER_COLLECTIONS, ITEMS, LAYOUT_ASIDE, PAUSE_KEYS
 from .devices import all_devices
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
@@ -604,7 +604,9 @@ class Reader:
         """(0.39.0b11) The fingerprint of each thing a check's run is given, as Home Assistant has it now, made as the board makes it
         of what it handed its sandbox (canon, short_hash): the steps an automation or script runs, what a scene of the editor sets,
         the rule a helper is worked out by ("rule:<entity>"), and what an area, a floor, a label or a device holds
-        ("target:area:<id>"). None for one that isn't there; left out, one that can't be told: scenes that couldn't be read, a helper
+        ("target:area:<id>"); and (0.39.0b12) whether an automation is on ("on:<entity>": it starts nothing while it is off), which entity
+        an id of the registry stands for ("reg:<id>": what a device trigger or action names) and the home's time zone ("zone"). None for
+        one that isn't there; left out, one that can't be told: scenes that couldn't be read, a helper
         Home Assistant knows and hasn't set up (MQTT's right after a start). None altogether while Home Assistant starts."""
         if self.hass.state is not CoreState.running:
             return None
@@ -615,6 +617,14 @@ class Reader:
             if name.startswith("rule:"):
                 if (rule := rule_of(self.hass, name[5:])) is not None or not self._awaited(name[5:]):
                     out[name] = self._mark_of(rule)
+            elif name == "zone":
+                out[name] = self._mark_of(self.hass.config.time_zone)
+            elif name.startswith("on:"):
+                st = self.hass.states.get(name[3:])
+                out[name] = self._mark_of(st is None or st.state != STATE_OFF)
+            elif name.startswith("reg:"):
+                entry = er.async_get(self.hass).entities.get_entry(name[4:])
+                out[name] = self._mark_of(entry.entity_id if entry is not None else None)
             elif name.startswith("target:"):
                 out[name] = self._mark_of(self._held_by(*name.split(":", 2)[1:]))
             elif dom in ("automation", "script"):
@@ -624,7 +634,7 @@ class Reader:
                 if held is None or held[0] is not raw:  # (a config is another object once it was reloaded)
                     held = self._given[name] = (raw, self._mark_of(plain(raw)) if isinstance(raw, dict) else None)
                 out[name] = held[1]
-            else:
+            elif name != ITEMS:
                 sid = getattr(self.hass.states.get(name), "attributes", {}).get("id") if dom == "scene" else None
                 out[name] = None
                 if sid is not None:

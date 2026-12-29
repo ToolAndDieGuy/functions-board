@@ -142,8 +142,8 @@ export const inspectorPart = {
     // what they came to, all together, and when; pressed, the first that failed (or can't tell) is opened, in sight
     _chkSumHtml(label, list) {
       const st = this._checkStand(label), n = list.length, bad = this._checkFirstBad(label), ran = n - st.old;
-      const [how, words] = st.failed ? ['bad', P('cks_failed', n, { k: st.failed })] : st.unsure ? ['unsure', P('cks_unsure', n, { k: st.unsure })] : !ran ? ['none', P('cks_none', n)] : ['ok', st.old ? P('cks_some', n, { k: st.ok }) : P('cks_ok', n)];
-      const sub = [ran ? T('cks_when', { t: ago(new Date(st.at).toISOString()) }) : '', ran && st.old ? P('cks_old', st.old) : ''].filter(Boolean).join(' ');
+      const [how, words] = st.failed ? ['bad', P('cks_failed', n, { k: st.failed })] : st.unsure ? ['unsure', P('cks_unsure', n, { k: st.unsure })] : !ran ? ['none', st.again ? T('chk_no_again') : st.left ? P('cks_left', st.left) : P('cks_none', n)] : ['ok', st.old ? P('cks_some', n, { k: st.ok }) : P('cks_ok', n)];
+      const sub = [ran ? T('cks_when', { t: ago(new Date(st.at).toISOString()) }) : '', ran && st.again ? T('chk_no_again') : '', ran && st.left ? P('cks_left', st.left) : '', ran && st.old > st.again + st.left ? P('cks_old', st.old - st.again - st.left) : ''].filter(Boolean).join(' ');
       return `<div class="cksum rs-${how}" role="status">${sign(how)}<div class="rsm">${bad ? `<button type="button" class="cksumb" data-act="chk-first" data-id="${esc(bad)}" title="${T('cks_go_t')}">${words}</button>` : `<b>${words}</b>`}${sub ? `<div class="rss">${sub}</div>` : ''}</div>`
         + btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline', text: n > 1 ? T('chk_run_all') : T('chk_run_again'), title: T('chk_run_all_t') }) + '</div>';
     },
@@ -155,8 +155,8 @@ export const inspectorPart = {
       this._renderChecks();
     },
     _chkRowHtml(label, c) {
-      const r = this._checkResOf(label).get(c.id), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad', open = this._chkOpen(c.id, how);
-      const WORD = { none: T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, i = how === 'bad' && r.res ? firstBad(r.res) : -1;
+      const r = this._checkResOf(label).get(c.id), no = r ? null : this._checkNo(label, c), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad', open = this._chkOpen(c.id, no === 'left' ? 'unsure' : how);
+      const WORD = { none: no === 'left' ? T('chk_no_left', { how: this._checkNoWas(label, c, { ok: T('chk_passes'), bad: T('chk_fails'), unsure: T('chk_unsure_w') }).toLowerCase() }) : no ? T('chk_no_again') : T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, i = how === 'bad' && r.res ? firstBad(r.res) : -1;
       const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText((r.exp || c.expect)[i], r.res[i].got, r.res[i]) : how === 'bad' && r.why ? esc(r.why) : '';
       this._chkMore.set(c.id, [
         { act: 'chk-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { id: c.id } },
@@ -184,7 +184,7 @@ export const inspectorPart = {
         body: evid(esc(this._checkFromSays(c, r && r.from)), { cls: 'ckfrom1' }) + evid(esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → ')), { cls: 'cksteps1' }) + (going ? evid(esc(T('chk_going_note', { what: going })), { icon: 'mdi:timer-sand', cls: 'ckgo' }) : '') + ruleLines,
         // (the next step for one that failed is to see it happen)
         actions: [again, btn({ kind: how === 'bad' && first ? 'primary' : again ? 'text' : 'secondary', act: 'chk-replay', icon: 'mdi:movie-open-play-outline', text: T('replay'), data: { id: c.id }, title: T('chk_replay_t'), label: T('chk_replay_a', { name: c.name }) }),
-          btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-circle-outline', text: r ? T('chk_run_again') : T('run_2'), data: { id: c.id }, title: T('chk_run_t'), label: r ? T('chk_run_again_a', { name: c.name }) : T('chk_run_a', { name: c.name }) })],
+          btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-circle-outline', text: no === 'left' ? T('try_again') : r ? T('chk_run_again') : T('run_2'), data: { id: c.id }, title: T('chk_run_t'), label: r ? T('chk_run_again_a', { name: c.name }) : T('chk_run_a', { name: c.name }) })],
         more: btn({ kind: 'icon', act: 'chk-more', icon: 'mdi:dots-vertical', data: { id: c.id }, label: T('chk_more_a', { name: c.name }) }),
       });
     },

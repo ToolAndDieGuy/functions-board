@@ -302,9 +302,9 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
       const cut = { ran: await chk(dry2, slow, five, of('ran')), stopped: await chk(dry2, slow, five, of('stopped')), notran: await chk(dry2, slow, five, of('notran')) };
       const end = { ran: await chk(dry2, slow, whole, of('ran')), stopped: await chk(dry2, slow, whole, of('stopped')), notran: await chk(dry2, slow, whole, of('notran')) };
       const open = (r) => !r.ok && !!r.unsure && r.res[0].unsure.length === 1 && r.res[0].unsure[0].going === true && r.res[0].unsure[0].from === T0;
-      check('going: to run to the end, to be stopped or not to run, with its run not over when the check ends: none of them is told', open(cut.ran) && open(cut.stopped) && open(cut.notran), [cut.ran.res, cut.stopped.res, cut.notran.res]);
+      check('going: to run to the end or to be stopped, with its run not over when the check ends: neither is told; that it doesn\'t run is false (0.39.0b12: it began)', open(cut.ran) && open(cut.stopped) && !cut.notran.ok && !cut.notran.unsure, [cut.ran.res, cut.stopped.res, cut.notran.res]);
       check('going: ... what it got says it is running, not that there was none', cut.ran.res[0].got === 'running' && cut.notran.res[0].got === 'running', cut.ran.res);
-      check('going: ... and why is said by its name: it was still running', /^automation\.slow was still running when it ended/.test(cut.notran.unsure) && !/a rule allows/.test(cut.notran.unsure), cut.notran.unsure);
+      check('going: ... and why is said by its name: it was still running', /^automation\.slow was still running when it ended/.test(cut.stopped.unsure) && !/a rule allows/.test(cut.stopped.unsure), cut.stopped.unsure);
       check('going: over by the end, each says what it is with no doubt', end.ran.ok && !end.ran.unsure && !end.stopped.ok && !end.stopped.unsure && !end.notran.ok && !end.notran.unsure, [end.ran, end.stopped, end.notran].map((r) => [r.ok, r.unsure]));
       const st5 = await chk(dry2, slow, five, [{ k: 'state', id: PUMP, state: 'off' }]);
       check('going: what something is as the check ends is that, run over or not; the runs not over come with the result', st5.ok && !st5.unsure && JSON.stringify(st5.going) === JSON.stringify([{ key: 'automation.slow', t: T0 }]) && end.ran.going.length === 0, [st5.ok, st5.going]);
@@ -423,5 +423,53 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     check('attr: the values offered: what the entity says it can be, the one it is first; yes and no; else only what was seen', av.fixed && av.vals.join() === 'auto,on,low,high' && ab.fixed && ab.vals.join() === 'false,true' && !an.fixed && an.vals.join() === '80,120', [av, ab, an]);
     check('attr: the attributes offered are those that say one thing of it, not its name, how it was set up, or the lists of what it can be', L.attrsOffered(S('heat', { friendly_name: 'Zone', fan_mode: 'auto', fan_modes: ['auto', 'on'], temperature: 21, icon: 'mdi:x', supported_features: 3, preset_mode: null, min_temp: 7, unit_of_measurement: '°C' })).join() === 'fan_mode,temperature' && L.attrsOffered(S('on', { friendly_name: 'Away', editable: true })).length === 0);
     check('attr: a value set back on an entity is of the kind it holds: a number, yes or no, or the word', L.attrLike('21', 20.5) === 21 && L.attrLike('true', false) === true && L.attrLike('on', 'auto') === 'on');
+  }
+  // ---- 0.39.0b12, an outside audit: what a run did, and what is known of it
+  {
+    // (B06) every attribute that changed is in the log, whatever order they come in
+    const TH = 'climate.study', st = { [TH]: S('heat', { fan_mode: 'low' }) }, high = [{ k: 'atmost', id: TH, attr: 'fan_mode', is: 'high', secs: 5 }, { k: 'attr', id: TH, attr: 'fan_mode', state: 'high' }];
+    const many = (n, last) => { const o = last ? {} : { fan_mode: 'high' }; for (let i = 0; i < n; i++) o['x' + i] = i; return last ? Object.assign(o, { fan_mode: 'high' }) : o; };
+    const got = [];
+    for (const n of [11, 12, 13, 20]) for (const last of [true, false]) { const r = await chk(st, [], [wait(1000), { op: 'set', id: TH, state: 'heat', attrs: many(n, last), whole: true }, wait(60000)], high); got.push([r.ok, r.res[0].ok, r.res[0].at - T0, r.res[1].ok].join()); }
+    check('0.39.0b12 (B06) a rule about an attribute is held to it, however many others changed with it and in whatever order', got.every((x) => x === 'false,false,1000,true'), got);
+    const gone = await chk({ [TH]: S('heat', Object.assign(many(14), { fan_mode: 'high' })) }, [], [wait(1000), { op: 'set', id: TH, state: 'heat', attrs: {}, whole: true }, wait(60000)], [high[0]]);
+    check('0.39.0b12 (B06) ... the last of many that goes is seen to go', gone.log.some((e) => e.kind === 'state' && e.attrs && e.attrs.fan_mode === null), [gone.ok, gone.unsure]);
+    // (B14) while the thermostat is unavailable, what its fan was last isn't what it is
+    const rules = [{ k: 'times', id: TH, attr: 'fan_mode', is: 'high', how: 'most', n: 0 }, { k: 'atmost', id: TH, attr: 'fan_mode', is: 'high', secs: 5 }];
+    const out = { state: { op: 'set', id: TH, state: 'unavailable' }, whole: { op: 'set', id: TH, state: 'unavailable', attrs: { fan_mode: 'low' }, whole: true }, empty: { op: 'set', id: TH, state: 'unavailable', attrs: {}, whole: true } }, back = { op: 'set', id: TH, state: 'heat', attrs: { fan_mode: 'low' }, whole: true };
+    const blind = {};
+    for (const [k, s] of Object.entries(out)) { const r = await chk(st, [], [wait(1000), s, wait(60000), back, wait(1000)], rules); blind[k] = [r.ok, ...r.res.map((x) => (x.unsure || []).map((u) => [u.id, u.attr, (u.from - T0) / 1000, (u.until - T0) / 1000].join()).join(';'))].join('|'); }
+    check('0.39.0b12 (B14) an attribute of something unavailable isn\'t known, whether its last value is still there or not: which, and from when until when', new Set(Object.values(blind)).size === 1 && blind.state === `false|${TH},fan_mode,1,61|${TH},fan_mode,1,61`, blind);
+    const first = await chk({ [TH]: S('unavailable', { fan_mode: 'low' }) }, [], [wait(20000), back, wait(1000)], rules), ends = await chk(st, [], [wait(1000), out.state, wait(1000)], [{ k: 'attr', id: TH, attr: 'fan_mode', state: 'low' }]);
+    check('0.39.0b12 (B14) ... from the start, too; and nor is how it ends', !first.ok && first.res[1].unsure.length === 1 && !ends.ok && !!ends.unsure && ends.res[0].unsure[0].from === T0 + 1000, [first.res, ends.res]);
+    const seen = await chk(st, [], [wait(1000), { op: 'set', id: TH, state: 'heat', attrs: { fan_mode: 'high' } }, wait(9000), { op: 'set', id: TH, state: 'heat', attrs: { fan_mode: 'low' } }, wait(1000), out.state, wait(60000)], rules);
+    check('0.39.0b12 (B14) ... and what was seen broken before that is broken all the same', !seen.ok && !seen.unsure && seen.res[1].at === T0 + 1000 && seen.res[1].to === T0 + 10000, seen.res);
+    // (B07) one account of a run: a pump turned on, and the run ended by a stop step
+    const dry = { [MOTION]: S('off'), [PUMP]: S('off') }, id = 'automation.pump', turn = { action: 'switch.toggle', target: { entity_id: PUMP } }, go = [set(MOTION, 'on'), wait(1000)];
+    const pump = (actions, more) => [auto('pump', Object.assign({ triggers: [on(MOTION, 'on')], actions }, more))], of = (...ks) => ks.map((k) => (k === 'once' ? { k: 'times', id, how: 'eq', n: 1 } : k === 'never' ? { k: 'times', id, how: 'most', n: 0 } : { k, id }));
+    const table = {};
+    const cases = { finished: [turn], stopped: [turn, { stop: 'Done' }], 'stopped first': [{ stop: 'Done' }, turn], error: [turn, { stop: 'No', error: true }], going: [turn, { delay: 30 }], condition: [turn, { condition: 'state', entity_id: MOTION, state: 'off' }] };
+    for (const [k, a] of Object.entries(cases)) { const r = await chk(dry, pump(a), go, of('once', 'never', 'ran', 'stopped', 'notran')); table[k] = r.res.map((x) => (x.unsure && x.unsure.length ? '?' : x.ok ? 'y' : 'n')).join(''); }
+    const shut = await chk(dry, pump([turn], { conditions: [{ condition: 'state', entity_id: PUMP, state: 'on' }] }), go, of('once', 'never', 'ran', 'stopped', 'notran'));
+    check('0.39.0b12 (B07) ran once, never ran, runs to the end, is stopped, doesn\'t run: said alike of a run that finished, was stopped (by a step, at once, by a condition), ended in an error, is still going', JSON.stringify(table) === JSON.stringify({ finished: 'ynynn', stopped: 'ynnyn', 'stopped first': 'ynnyn', error: 'ynnnn', going: 'yn??n', condition: 'ynnyn' }), table);
+    check('0.39.0b12 (B07) ... and one its conditions didn\'t let start never ran', shut.res.map((x) => (x.ok ? 'y' : 'n')).join('') === 'nynyy', shut.res);
+    const redo = await chk(dry, pump([turn, { delay: 30 }], { mode: 'restart' }), [set(MOTION, 'on'), wait(1000), set(MOTION, 'off'), set(MOTION, 'on'), wait(40000)], [{ k: 'times', id, how: 'eq', n: 2 }, { k: 'notran', id }]);
+    check('0.39.0b12 (B07) ... and one restarted on its way did run', redo.res[0].ok && !redo.res[1].ok, redo.res);
+    // (B08) a run that waits its turn was taken when it joined the queue: where a count breaks doesn't move with how long the scenario is
+    const queued = pump([turn, { delay: 30 }], { mode: 'queued', max: 2 }), at = {};
+    for (const s of [2, 40, 70]) { const r = await chk(dry, queued, [set(MOTION, 'on'), wait(1000), set(MOTION, 'off'), set(MOTION, 'on'), wait((s - 1) * 1000)], [{ k: 'times', id, how: 'most', n: 1 }]); at[s] = [r.res[0].count, (r.res[0].at - T0) / 1000].join(); }
+    check('0.39.0b12 (B08) a queued run too many is one too many from when it was queued, waiting, running or over', JSON.stringify(at) === '{"2":"2,1","40":"2,1","70":"2,1"}', at);
+    const third = await chk(dry, queued, [set(MOTION, 'on'), wait(1000), set(MOTION, 'off'), set(MOTION, 'on'), set(MOTION, 'off'), set(MOTION, 'on'), wait(90000)], [{ k: 'times', id, how: 'eq', n: 2 }]);
+    check('0.39.0b12 (B08) ... and one the queue had no room for is none', third.ok, third.res);
+  }
+  // (B12) what the logbook proves of two automations that undid each other
+  {
+    const ev = 'automation.evening', ni = 'automation.night', ms = Date.parse('2026-01-13T02:00:00Z') / 1000, cf = (cause) => ({ entity: HEAT, a: { who: ev, svc: 'turn_on' }, b: { who: ni, svc: 'turn_off' }, cause, to: [], how: 'opposite' });
+    const row = (t, state, who, source) => ({ when: t, entity_id: HEAT, state, context_event_type: 'automation_triggered', context_entity_id: who, context_source: source }), began = (t, who, source) => ({ when: t, entity_id: who, name: who, message: 'triggered by ' + source, source });
+    const n = (c, rows) => { const p = L.conflictPast(cf(c), rows, TZ); return [p.seen.length, p.near.length].join(); }, two = (src, a = ms, b = ms + 1) => [row(a, 'on', ev, src), row(b, 'off', ni, src)];
+    const bare = n('time@22:00:00', two('time')), other = n('time@22:00:00', [began(ms - 1, ev, 'time'), began(ms - 0.1, ni, 'time'), ...two('time')]), right = n('time@21:00:00', [began(ms, ev, 'time'), began(ms + 0.2, ni, 'time'), ...two('time', ms + 0.1, ms + 1)]);
+    const late = n('time@21:00:00', [began(ms, ev, 'time'), began(ms + 0.2, ni, 'time'), ...two('time', ms + 0.1, ms + 40)]);
+    check('0.39.0b12 (B12) "time" in the logbook is the time they share only where a start says so: with no start, or at another time, it is one after the other', bare === '0,1' && other === '0,1' && right === '1,0' && late === '1,0', { bare, other, right, late });
+    check('0.39.0b12 (B12) ... and an event is the one of just that name, large and small letters too', n('event:door_bell', [row(ms, 'on', ev, "event 'DOOR_BELL'"), row(ms + 1, 'off', ni, "event 'door_bell'")]) === '0,1' && n('event:door_bell', two("event 'door_bell'")) === '1,0' && n('event:DOOR_BELL', two("Event 'DOOR_BELL'")) === '1,0');
   }
 })();

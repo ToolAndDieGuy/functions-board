@@ -6,14 +6,14 @@ import { EXACT_RE, canon } from '../constants.js';
 import { cleanRule, ruleLanes, runRule, ruleStates } from './rules.js';
 import { attrStr, numWhole } from './values.js';
 
-// out: what a scenario came to (reach.js: { states: [{ id, state }], attrs: [{ id, attrs }], ran: [ids], stopped: [ids] }) → what
-// a check of it expects: the state it left something in, and each value it set with it or by itself (a brightness, a fan mode)
-const one = (v) => v != null && typeof v !== 'object';
+// out: what a scenario came to (reach.js: { states: [{ id, state }], attrs: [{ id, attrs }], ends: [expectations of its runs] }) → what
+// a check of it expects: the state it left something in, and each value it set with it or by itself (a brightness, a fan mode;
+// 0.39.0b12: a color too, which is a list of numbers and was left out without a word)
+const one = (v) => v != null && attrStr(v).length <= 255;
 export const outcomeExpect = (out) => [
   ...out.states.map((x) => ({ k: 'state', id: x.id, state: x.state })),
   ...(out.attrs || []).flatMap((a) => Object.entries(a.attrs).filter(([, v]) => one(v)).map(([attr, v]) => ({ k: 'attr', id: a.id, attr, state: attrStr(v) }))),
-  ...out.ran.map((id) => ({ k: 'ran', id })),
-  ...out.stopped.map((id) => ({ k: 'stopped', id })),
+  ...(out.ends || []),
 ];
 
 const NICE = [5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 43200, 86400];

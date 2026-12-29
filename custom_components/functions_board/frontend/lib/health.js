@@ -455,7 +455,8 @@ export function healthMissed(res) {
     conf: logic,
     logic: logic || !!(r.attr && (r.attr.missed || r.attr.capped)),
     tpl: logic || !!(t && (t.missed || t.capped)) || !!(w && w.missed),
-    gone: !!k.helpersMissed || k.srcUnread > 0 || k.dashMissed > 0,
+    // (0.39.0b12: what automations and scripts name is in it since 0.39.0b11)
+    gone: logic || !!k.helpersMissed || k.srcUnread > 0 || k.dashMissed > 0,
     orph: k.complete === false || r.bpMissed > 0,
     cfg: logic,
     runs: !!r.runsMissed || !!r.earlyMissed,

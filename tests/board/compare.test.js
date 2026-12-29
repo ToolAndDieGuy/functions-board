@@ -227,6 +227,23 @@ test('0.39.0 Compare on history knows the button presses the recorder kept, and 
   done();
 });
 
+// 0.39.0b12, an outside audit (B04, B11): what others did in the recorded days, and what the record couldn't have
+test('0.39.0b12 Compare on history: a brightness set by hand is kept in both versions, and calls the webhook didn\'t take then are said to be missing', async ({ browser, fake }) => {
+  const hook = (m) => ({ trigger: 'webhook', webhook_id: 'dawn', allowed_methods: m });
+  const { page } = await ready(browser, fake, [{ id: 'fn-rules', name: 'Rules', at: 1, items: [], start: {}, answers: [], steps: [{ op: 'next' }], expect: [{ k: 'atmost', id: LIGHT, attr: 'brightness', is: '200', secs: 5 }] }], undefined, Object.assign(cfg('x'), { triggers: [{ trigger: 'time', at: '05:30:00' }, hook(['POST'])], conditions: [] }));
+  fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 100 }, lu: from / 1000 }, { s: 'on', a: { brightness: 200 }, lu: from / 1000 + 600 }, { s: 'on', a: { brightness: 100 }, lu: from / 1000 + 660 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
+  fake.past = { events: [], starts: [], heard: { items: [], since: { [K]: { trace: 1 } } } };
+  await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.triggers[1].allowed_methods = ['POST', 'GET']; b._tuneDraw(); });
+  await open(page); await over(page);
+  const h = { rules: await say(page, '.cmpr'), unk: (await say(page, '.cmpunk'))[0] || '', cover: (await say(page, '.cmpcover'))[0] || '' };
+  check('0.39.0b12 (B04) the brightness a hand set is held to the rule, in both versions', /Already broken|as saved too|1 min/i.test(h.rules.join(' ')) && !/Didn.t come up/.test(h.rules.join(' ')), h);
+  check('0.39.0b12 (B11) ... and that GET calls weren\'t recorded then is said', /Earlier calls of Dawn light's webhook by GET weren't recorded/.test(h.unk), h);
+  done();
+});
+
 test('0.39.0 Compare from the function\'s own Edit, and a step taken out: what changed is all there', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [checkOf('quiet', 'Quiet morning', false)]);
   await el(page, (b, k) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.actions = [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }]; b._tuneDraw(); return k; }, K);

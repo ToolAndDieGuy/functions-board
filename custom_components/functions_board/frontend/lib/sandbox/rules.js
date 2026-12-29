@@ -21,6 +21,7 @@
 //    other became so, it was in the state, the while held). None is `idle`: the rule didn't come up, which breaks nothing
 //    and shows nothing, and is never counted as held. How many times has no such thing: none is a count like any other.
 import { EXACT_RE } from '../constants.js';
+import { runsOf } from './outcome.js';
 import { attrStr } from './values.js';
 import { FIXED_STATES } from '../states.js';
 
@@ -92,18 +93,23 @@ export function cleanRule(x) {
 // what an entity did in a run, as [{ t, s, lid }]: what it was at the start (null: not known), then each change of its state.
 // Changes of one moment are all there, in the order they happened. attr: of that attribute of it instead (the log says which
 // attributes changed with each entry, and to what)
-export function stateLane(log, id, at, first, attr) {
-  const out = [{ t: at, s: first == null ? null : String(first), lid: null }];
+// (0.39.0b12) While an entity is unavailable, what its attributes were last isn't what they are, though they are still there to read: the
+// attribute isn't known until the entity is back, and then it is what it has. was: its state as the run began
+export function stateLane(log, id, at, first, attr, was) {
+  const lost = (s) => !!attr && s === 'unavailable';
+  let v = first == null ? null : String(first);
+  const out = [{ t: at, s: lost(was) ? null : v, lid: null }];
   log.forEach((e) => {
-    if (e.kind !== 'state' || e.key !== id || (attr && !(e.attrs && attr in e.attrs))) return;
-    const s = attr ? attrStr(e.attrs[attr]) : String(e.to);
+    if (e.kind !== 'state' || e.key !== id) return;
+    if (!attr) v = String(e.to); else if (e.attrs && attr in e.attrs) v = attrStr(e.attrs[attr]);
+    const s = lost(String(e.to)) ? null : v;
     if (s !== out[out.length - 1].s) out.push({ t: e.t, s, lid: e.id });
   });
   return out;
 }
 // the lanes of a run for its rules: (id, attr) → what it, or that attribute of it, did. startOf(id) → the entity as the run
 // began ({ state, attributes }; null: not known)
-export const ruleLanes = (log, at, startOf) => (id, attr) => { const s = startOf(id); return stateLane(log, id, at, !s ? null : attr ? attrStr((s.attributes || {})[attr]) : s.state, attr || null); };
+export const ruleLanes = (log, at, startOf) => (id, attr) => { const s = startOf(id); return stateLane(log, id, at, !s ? null : attr ? attrStr((s.attributes || {})[attr]) : s.state, attr || null, s && String(s.state)); };
 // an entity, or one attribute of it, as one name for a lane (the kinds below go by one name for each half of a rule)
 const SUBJ = '\u0001';
 const subj = (id, attr) => (attr ? id + SUBJ + attr : id), unsubj = (k) => { const i = String(k).indexOf(SUBJ); return i < 0 ? [k, null] : [k.slice(0, i), k.slice(i + 1)]; };
@@ -191,16 +197,12 @@ const KINDS = {
   times(x, laneOf, end, log, going) {
     const what = ruleCounts(x.id), more = {};
     let hits, may = [];
-    // (a run its conditions stopped, or that its mode didn't let start, did nothing. One still going has begun: it is
-    // counted from when it began, though the log has it only once it is over. (0.39.0b11) So has one that was stopped on its way,
-    // by a restart of its own or a stop step: what it did by then was done. One put off again before its first step did nothing. One
-    // waiting its turn counts too: Home Assistant has taken it, and it will run)
+    // (which runs count, and from when: outcome.js)
     if (what === 'run') {
-      const over = log.filter((e) => e.kind === 'run' && e.key === x.id && e.started != null && (e.outcome !== 'cancelled' || e.acted));
-      const still = (going || []).filter((g) => g.key === x.id), n = (f) => over.filter(f).length;
-      hits = over.map((e) => ({ t: e.started })).concat(still.map((g) => ({ t: g.t }))).sort((p, q) => p.t - q.t);
+      const r = runsOf(x.id, log, going), n = (how) => r.over.filter((e) => e.outcome === how).length;
+      hits = r.began;
       // (said with the count: how many of them weren't over, waited, were stopped on their way, or ended in an error)
-      Object.assign(more, { going: still.filter((g) => !g.waiting).length, waiting: still.filter((g) => g.waiting).length, errors: n((e) => e.outcome === 'error'), cancelled: n((e) => e.outcome === 'cancelled') });
+      Object.assign(more, { going: r.still.filter((g) => !g.waiting).length, waiting: r.still.filter((g) => g.waiting).length, errors: n('error'), cancelled: n('cancelled') });
     } else if (what === 'sent') hits = log.filter((e) => e.kind === 'call' && (e.svc === x.id || (e.ents || []).includes(x.id))).map((e) => ({ t: e.t }));
     else {
       const lane = laneOf(x.id), blind = blindOf(lane, end);

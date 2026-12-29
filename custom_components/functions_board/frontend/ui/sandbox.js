@@ -1,4 +1,4 @@
-import { dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -478,7 +478,7 @@ export const sandboxPart = joinPart('sandbox', {
       const taken = new Set();
       await this._sbxDo(async (e) => { for (const st of h.steps) { if (sbxOwn(e, st, taken)) continue; this._sbxRec(st); await sbxDoStep(e, st); } }, true);
       if (this._sbx !== g2) return;
-      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, cover: h.cover, startsOf: h.startsOf, since: (past && past.heard && past.heard.since) || {}, past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
+      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, cover: h.cover, startsOf: h.startsOf, kept: past ? sbxHeardFrom(hears, past, from) : [], past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
       this._renderSbxCtl();
       this._renderSbx();
@@ -487,7 +487,9 @@ export const sandboxPart = joinPart('sandbox', {
     // autos, capped, read(from, to) → Home Assistant's history of all of it }. more: these read too (what a rule is about)
     // (0.39.0) what isn't a state, as the recorder has it (the integration reads it: pastevents.py), or null when nobody could
     // ask. hears: sbxHears
-    // (0.39.0b11) as many as the integration answers for at once are asked at a time: none is left out without a word
+    // (0.39.0b11) as many as the integration answers for at once are asked at a time: none is left out without a word. (0.39.0b12) One
+    // message that listeners in two of those askings are about comes with both, and is one: by its number (n: heard.py), since two that
+    // read alike and came together can be two
     async _sbxPastOf(hears, from, to) {
       const all = { events: [], starts: [], until: null, left_out: [], heard: { items: [], since: {} }, from: from / 1000 };
       if (!hears.types.length && !hears.ask.length) return all;
@@ -497,7 +499,7 @@ export const sandboxPart = joinPart('sandbox', {
           { optional: 'without them the replay has states only, and says so', fallback: null });
         if (!r) return null;
         const h = r.heard || { items: [], since: {} };
-        all.events.push(...r.events); all.starts.push(...r.starts); all.left_out.push(...r.left_out.filter((x) => !all.left_out.includes(x))); all.heard.items.push(...h.items); Object.assign(all.heard.since, h.since);
+        all.events.push(...r.events); all.starts.push(...r.starts); all.left_out.push(...r.left_out.filter((x) => !all.left_out.includes(x))); h.items.forEach((x) => { const had = x.n != null && all.heard.items.find((y) => y.n === x.n); if (!had) all.heard.items.push(x); else if (had.who || x.who) had.who = [...new Set([...(had.who || []), ...(x.who || [])])]; }); Object.assign(all.heard.since, h.since);
         if (r.until != null) all.until = Math.min(all.until == null ? Infinity : all.until, r.until);
       }
       [all.events, all.starts].forEach((l) => l.sort((a, b) => a.t - b.t));
@@ -509,7 +511,7 @@ export const sandboxPart = joinPart('sandbox', {
     // what the replay can't say of what isn't a state, in words. x: { id, why } (sbxPast)
     _sbxPastSays(x) {
       const name = esc(/^automation\.|^script\./.test(x.id) ? this._boxName(x.id) : x.id);
-      return { unread: () => T('past_unread', { name }), left: () => T('past_left', { name }), loose: () => T('past_loose', { name }), big: () => T('past_big', { name }), carried: () => T('past_carried', { name }), which: () => T('past_which', { name }), method: () => T('past_method', { name }), stopped: () => T('past_stopped', { name }) }[x.why]();
+      return { unread: () => T('past_unread', { name }), left: () => T('past_left', { name }), loose: () => T('past_loose', { name }), big: () => T('past_big', { name }), carried: () => T('past_carried', { name }), which: () => T('past_which', { name }), method: () => T('past_method', { name }), opened: () => T('past_opened', { name, what: [x.what.filter((m) => m !== 'far').join(', '), x.what.includes('far') ? T('past_far') : ''].filter(Boolean).join(', ') }), stopped: () => T('past_stopped', { name }) }[x.why]();
     },
     _sbxHistOf(items, more = []) {
       const known = (x) => this._known(x), reads = new Set(more), writes = new Set();
@@ -531,12 +533,12 @@ export const sandboxPart = joinPart('sandbox', {
     },
     // (0.39.0b11) under a fold, what the record has of each thing the replay went by: from when, how many changes; and of each
     // automation how many of its starts were only known to have been, and from when what sets it off is kept. h: { from, cover,
-    // startsOf, since }; for the sandbox's own replay and for Compare's
+    // startsOf, kept: sbxHeardFrom's }; for the sandbox's own replay and for Compare's
     _sbxCovFold(h) {
       const o = { tz: this._hass.config && this._hass.config.time_zone }, t = (ms) => esc(`${dayText(ms, Object.assign({ weekday: true }, o))}, ${timeText(ms, Object.assign({ secs: 'if' }, o))}`), li = (id, w) => `<li data-key="${esc(id)}"><b title="${esc(id)}">${esc(this._boxName(id))}</b>: ${w}</li>`, ORDER = ['none', 'late', 'yes'];
       const ins = (h.cover || []).filter((x) => x.id !== 'sun.sun').sort((a, b) => ORDER.indexOf(a.known) - ORDER.indexOf(b.known) || this._boxName(a.id).localeCompare(this._boxName(b.id)));
-      const n = (x) => (x.n ? P('sbx_rec_n', x.n) : T('sbx_rec_0')), late = Object.entries(h.since || {}).filter(([, s]) => s * 1000 > h.from), autos = [...new Set((h.startsOf || []).map((x) => x.id).concat(late.map(([id]) => id)))];
-      const of = (id) => { const s = (h.startsOf || []).find((x) => x.id === id), l = late.find(([k]) => k === id); return [s ? P('sbx_rec_starts', s.n) : '', l ? T('sbx_rec_since', { t: t(l[1] * 1000) }) : ''].filter(Boolean).join(' '); };
+      const n = (x) => (x.n ? P('sbx_rec_n', x.n) : T('sbx_rec_0')), kept = h.kept || [], autos = [...new Set((h.startsOf || []).map((x) => x.id).concat(kept.map((x) => x.id)))];
+      const of = (id) => { const s = (h.startsOf || []).find((x) => x.id === id), KIND = { mqtt: T('sbx_rec_mqtt'), trace: T('sbx_rec_trace') }; return [s ? P('sbx_rec_starts', s.n) : '', ...kept.filter((x) => x.id === id).map((x) => (x.t == null ? T('sbx_rec_never', { what: KIND[x.kind] }) : T('sbx_rec_since', { what: KIND[x.kind], t: t(x.t) })))].filter(Boolean).join(' '); };
       return ins.length || autos.length ? fold({ key: 'hist-cover', title: T('sbx_rec_h'), body: `<ul class="sbxcov">${ins.map((x) => li(x.id, x.known === 'none' ? T('sbx_rec_none') : x.known === 'late' ? T('sbx_rec_late', { t: t(x.first), what: n(x) }) : n(x))).join('')}${autos.map((id) => li(id, of(id))).join('')}</ul>` }) : '';
     },
     // how the replay compares, over the timeline

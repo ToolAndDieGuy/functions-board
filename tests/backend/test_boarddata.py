@@ -18,6 +18,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.functions_board import DATA_KEY
 from custom_components.functions_board.boarddata import change, change_now, layout_mark
+from custom_components.functions_board.const import CHECK_ANSWERS
 from custom_components.functions_board.prints import mark
 from custom_components.functions_board.sources import rule_of
 from custom_components.functions_board.storage import WriteFailed
@@ -280,6 +281,13 @@ async def _ask(ws: Any, kind: str, **data: Any) -> Any:
     return r["result"]
 
 
+def _items(*names: str) -> str:
+    """The automations and scripts a run was handed to begin with, as the board marks them."""
+    from custom_components.functions_board.prints import canon, short_hash  # noqa: PLC0415
+
+    return short_hash(canon(sorted(names)))
+
+
 def _set(hass: HomeAssistant, *names: str) -> dict[str, str | None]:
     """What a board's run was given, as it marks it: the configs Home Assistant hands out, each by its fingerprint."""
     from homeassistant.helpers.entity_component import DATA_INSTANCES  # noqa: PLC0415
@@ -287,7 +295,7 @@ def _set(hass: HomeAssistant, *names: str) -> dict[str, str | None]:
     from custom_components.functions_board.prints import canon, short_hash  # noqa: PLC0415
 
     ents = {n: hass.data[DATA_INSTANCES][n.split(".", 1)[0]].get_entity(n) for n in names}
-    return {n: short_hash(canon(json.loads(json.dumps(e.raw_config, default=str)))) if e is not None else None for n, e in ents.items()}
+    return {n: short_hash(canon(json.loads(json.dumps(e.raw_config, default=str)))) if e is not None else None for n, e in ents.items()} | {"items": _items(*names)}
 
 
 async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any, hass_storage: dict[str, Any]) -> None:
@@ -298,7 +306,7 @@ async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistan
     m = board.checks.marks(label)
     own = sorted(board.reader.pieces(label))
     assert len(own) >= 2
-    given = {"sets": [_set(hass, *own)], "answers": 1}
+    given = {"sets": [_set(hass, *own)], "answers": CHECK_ANSWERS}
     rows = [{"id": "a", "of": m["a"], "how": "ok", "with": 0}, {"id": "b", "of": m["b"], "how": "failed", "why": "it stays on", "with": 0}]
     got = await _ask(ws, "check_results", label=label, rows=rows, **given)
     assert got["took"] == ["a", "b"] and {k: (r["how"], r["current"]) for k, r in got["results"].items()} == {"a": ("ok", True), "b": ("failed", True)} and got["results"]["b"]["why"] == "it stays on"
@@ -370,14 +378,14 @@ async def test_an_answer_is_of_everything_its_run_was_given(hass: HomeAssistant,
     await hass.async_block_till_done()
     m, own, other, third = board.checks.marks(label), sorted(board.reader.pieces(label)), "script.elsewhere", "script.third"
     rows = [{"id": "a", "of": m["a"], "how": "ok", "with": 0}]
-    full = {**_set(hass, *own, other), "rule:binary_sensor.none": None, "script.not_there": None}
+    full = {**_set(hass, *own, other), "items": _items(*own), "rule:binary_sensor.none": None, "script.not_there": None}
     how = lambda: _ask(ws, "checks", label=label)  # noqa: E731
-    assert (await _ask(ws, "check_results", label=label, rows=rows, sets=[full], answers=1))["took"] == ["a"]
+    assert (await _ask(ws, "check_results", label=label, rows=rows, sets=[full], answers=CHECK_ANSWERS))["took"] == ["a"]
     assert (await how())["results"]["a"]["current"] is True
     # short of a piece of the function, or of another one's configuration: no answer about this function
     for wrong in ({k: v for k, v in full.items() if k != own[0]}, {**full, own[0]: "0" * 16}, {**full, other: "0" * 16}, {**full, "rule:binary_sensor.none": "1" * 16}, {**full, "script.not_there": "1" * 16}):
-        assert (await _ask(ws, "check_results", label=label, rows=rows, sets=[wrong], answers=1))["took"] == [], wrong
-    assert (await _ask(ws, "check_results", label=label, rows=[{**rows[0], "with": 3}], sets=[full], answers=1))["took"] == []
+        assert (await _ask(ws, "check_results", label=label, rows=rows, sets=[wrong], answers=CHECK_ANSWERS))["took"] == [], wrong
+    assert (await _ask(ws, "check_results", label=label, rows=[{**rows[0], "with": 3}], sets=[full], answers=CHECK_ANSWERS))["took"] == []
     # only the called one changes: it is no answer any more
     told: list[Any] = []
     real, board.notify = board.notify, lambda h, c: told.append(c)
@@ -396,9 +404,71 @@ async def test_an_answer_is_of_everything_its_run_was_given(hass: HomeAssistant,
     assert (await how())["results"]["a"]["current"] is True
     # a piece the function gets since: the check hasn't been run with it
     er.async_get(hass).async_update_entity(other, labels={label})
-    assert (await how())["results"]["a"]["current"] is True, "with the same configuration it was run with"
+    assert (await how())["results"]["a"]["current"] is False, "met on the way before, it is part of the scenario now"
+    er.async_get(hass).async_update_entity(other, labels=set())
+    assert (await how())["results"]["a"]["current"] is True
     er.async_get(hass).async_update_entity(third, labels={label})
     assert (await how())["results"]["a"]["current"] is False
+    er.async_get(hass).async_update_entity(third, labels=set())
+    # (0.39.0b12, an outside audit: B01) one that leaves the function is there as it was, and no part of it any more
+    er.async_get(hass).async_update_entity(own[0], labels=set())
+    assert (await how())["results"]["a"]["current"] is False
+    late = await _ask(ws, "check_results", label=label, rows=rows, sets=[full], answers=CHECK_ANSWERS)
+    assert late["took"] == [] and late["other"] == ["a"] and late["known"] is True
+
+
+async def test_an_answer_is_of_what_the_home_adds_to_its_run(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any) -> None:
+    """0.39.0b12 (an outside audit, B02): which automations are on, the home's time zone, and which entity an id of the registry stands
+    for. Each is told by its own look, a moment after; and one that can't be told keeps no known difference from being one."""
+    home = await _home(hass, tmp_path)
+    ws, board, label = await hass_ws_client(hass), home.board, home.label
+    add(hass, board, label, ck("a", "Comes on"))
+    m, own = board.checks.marks(label), sorted(board.reader.pieces(label))
+    auto, reg = next(k for k in own if k.startswith("automation.")), er.async_get(hass)
+    plug = reg.async_get_or_create("switch", "demo", "plug", suggested_object_id="plug")
+    names = ["zone", f"on:{auto}", "on:automation.none", f"reg:{plug.id}", "reg:nothing"]
+    full = {**_set(hass, *own), **(await board.reader.given_now(names))}
+    assert set(names) <= set(full) and full["reg:nothing"] is None and full[f"on:{auto}"] == full["on:automation.none"]
+    rows = [{"id": "a", "of": m["a"], "how": "ok", "with": 0}]
+    assert (await _ask(ws, "check_results", label=label, rows=rows, sets=[full], answers=CHECK_ANSWERS))["took"] == ["a"]
+    assert board.checks.lit() == {auto, "automation.none"}
+
+    async def now() -> bool | None:
+        return (await _ask(ws, "checks", label=label))["results"]["a"]["current"]
+
+    async def looks() -> bool:
+        """Whether every function is looked at a moment from now."""
+        await hass.async_block_till_done()
+        soon = board.hub._slow is not None and board.hub._slow_due - hass.loop.time() <= 2.0
+        await board.hub.async_look()
+        if board.hub._slow is not None:
+            board.hub._slow()
+            board.hub._slow = None
+        return soon
+
+    await looks()
+    for turn, stands in (("turn_off", False), ("turn_on", True)):
+        await hass.services.async_call("automation", turn, {"entity_id": auto}, blocking=True)
+        assert await looks() and await now() is stands, turn
+    # one no answer is of, or a run of this one: nobody has to look for that
+    await hass.services.async_call("automation", "trigger", {"entity_id": auto}, blocking=True)
+    assert not await looks() and await now() is True
+    was = hass.config.time_zone
+    for zone, stands in (("Asia/Tokyo", False), (was, True)):
+        await hass.config.async_update(time_zone=zone)
+        assert await looks() and await now() is stands, zone
+    await hass.config.async_update(location_name="Elsewhere")
+    assert not await looks() and await now() is True
+    reg.async_update_entity(plug.entity_id, new_entity_id="switch.plug_2")
+    assert await now() is False
+    reg.async_update_entity("switch.plug_2", new_entity_id="switch.plug")
+    assert await now() is True
+    # an answer from before it was kept which it was handed can't be told; one known to differ does, whatever else isn't known
+    same, needs = board.checks._same, set(own)
+    there = await board.reader.given_now(full)
+    assert same({k: v for k, v in full.items() if k != "items"}, needs, there) is None and same(full, needs, there) is True
+    less = {k: v for k, v in there.items() if k != "zone"}
+    assert same(full, needs, less) is None and same({**full, auto: "0" * 16}, needs, less) is False
 
 
 async def test_a_check_an_older_board_put_aside_is_back_while_there_is_room(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
@@ -477,7 +547,7 @@ async def test_each_time_an_answer_stops_counting_boards_are_told(hass: HomeAssi
     board.notify = lambda h, c: told.append(c)
 
     async def run_it() -> list[str]:
-        return (await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[_set(hass, *own)], answers=1))["took"]
+        return (await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[_set(hass, *own)], answers=CHECK_ANSWERS))["took"]
 
     async def looked() -> int:
         told.clear()
@@ -530,7 +600,7 @@ async def test_a_helper_set_up_again_is_told_and_looked_at(hass: HomeAssistant, 
     # (with a name out of some template that is no entity's: that was refused for all of them, and an error in the log)
     assert (await _ask(ws, "sources", entity_ids=[warm, "sensor.a__b", "nothing"]))["sources"][warm]["rule"]["kind"] == "template"
     assert board.asked == {warm} and await board.reader.given_now(["rule:nothing", "rule:sensor.a__b"]) == {"rule:nothing": None, "rule:sensor.a__b": None}
-    got = await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[names()], answers=1)
+    got = await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[names()], answers=CHECK_ANSWERS)
     assert got["took"] == ["a"] and got["results"]["a"]["current"] is True
     await board.hub.async_look()
     told.clear()
@@ -545,7 +615,7 @@ async def test_a_helper_set_up_again_is_told_and_looked_at(hass: HomeAssistant, 
     assert board.hub._slow is not None and board.hub._slow_due - hass.loop.time() <= 2.0
     await board.hub.async_look()
     assert [t["what"] for t in told].count("results") == 1 and (await _ask(ws, "checks", label=label))["results"]["a"]["current"] is False
-    assert (await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[names()], answers=1))["took"] == ["a"]
+    assert (await _ask(ws, "check_results", label=label, rows=[{"id": "a", "of": m["a"], "how": "ok", "with": 0}], sets=[names()], answers=CHECK_ANSWERS))["took"] == ["a"]
     # not set up (its integration waits for something, MQTT's before it is discovered): that isn't "it has no rule"
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert rule not in (await board.reader.given_now([rule])) and (await _ask(ws, "checks", label=label))["results"]["a"]["current"] is None

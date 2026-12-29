@@ -204,6 +204,12 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   check('0.34.0 every template read by Home Assistant\'s Jinja: a state compared with a number is found', /HG warm/.test(tpl) && /text/.test(tpl), tpl);
   const gone = await text('gone');
   check('0.34.0 what reads something that\'s gone: a group\'s member, a dashboard\'s card', /The group HG lights has a member that's gone ?light\.hg_lone/.test(gone) && /light\.hg_gone/.test(gone) && /shows an entity that's gone/.test(gone) && /sensor\.hg_old_sensor/.test(gone) && !/light\.bed_light/.test(gone), gone);
+  // (0.39.0b12, an outside audit: B15) with an automation that couldn't be read, none found is none found in what was read
+  const part = await el(page, (b) => {
+    const was = b._hh.res, look = (looked) => { b._hh.res = Object.assign({}, was, { gone: [], lost: [], looked: Object.assign({}, was.looked, { logic: 4, read: 4, complete: true, helpersMissed: false, srcUnread: 0, dashMissed: 0 }, looked) }); const d = document.createElement('div'); d.innerHTML = b._hhGoneSec(); return d.textContent.replace(/\s+/g, ' ').trim(); };
+    try { return { some: look({ read: 3, complete: false }), all: look({}) }; } finally { b._hh.res = was; }
+  });
+  check('0.39.0b12 (B15) what\'s gone, with one configuration unread: that is said, and never "nothing"', /Couldn't be read: 1 automation or script\./.test(part.some) && /Nothing found in what could be read\./.test(part.some) && !/No scene, helper or dashboard/.test(part.some) && /No scene, helper or dashboard names anything that's gone/.test(part.all) && !/Couldn't be read/.test(part.all), part);
   // (0.39.0b11) one that is named in several places is one row, first, with all of them; and it is out of their own rows
   const LOST = '.page .fbsec[data-key="gone"] .fbrow[data-key^="lost-"]', rowsOf = () => el(page, (b) => [...b._$.page.querySelectorAll('.fbsec[data-key="gone"] .fbrow')].map((r) => ({ in: r.closest('details') ? 'fold' : 'list', text: r.textContent.replace(/\s+/g, ' ').trim() })));
   const rows = await rowsOf(), cfg = await text('cfg'), many = rows.filter((r) => /still name/.test(r.text));

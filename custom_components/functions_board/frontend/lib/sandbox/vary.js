@@ -62,7 +62,7 @@ export function varyExpect(expect, res) {
     if (x.k === 'state') return r.got == null ? null : Object.assign({}, x, { state: String(r.got) });
     if (x.k === 'attr') return r.got == null || r.got === 'none' ? null : Object.assign({}, x, { state: String(r.got) });
     const got = String(r.got || 'none').split(', ');
-    return { k: got.includes('finished') ? 'ran' : got.includes('stopped') ? 'stopped' : 'notran', id: x.id };
+    return got.includes('finished') ? { k: 'ran', id: x.id } : got.includes('stopped') ? { k: 'stopped', id: x.id } : got[0] === 'none' ? { k: 'notran', id: x.id } : null;
   }).filter(Boolean);
   return out.length ? out : expect;
 }

@@ -13,8 +13,9 @@ Press **Why?** on the light's change and it is followed back: the light, the aut
 started it. The run's own trace says what the automation saw, which goes before anything worked out later.
 [Debugging](debugging.md)
 
-Further down is a line **Edited: Dawn light**, two days ago: brightness 40 became 220. So it isn't the lamp. From that
-line you could **Put it back as it was**. Here 40 turned out too dark, so it gets a value in between.
+Further down is a line **Edited: Dawn light**, two days ago: brightness 40 became 220. The timing makes that
+edit worth checking (that the lamp itself is fine, the board can't know). From that line you could **Put it back as it was**.
+Here 40 turned out too dark, so it gets a value in between.
 
 ## 2. Change it where it is
 

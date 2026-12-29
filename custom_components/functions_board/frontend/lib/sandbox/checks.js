@@ -4,6 +4,7 @@ import { P, T } from '../i18n.js';
 import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, ruleParts, runRule, RULE_KINDS, sbxGoing } from './rules.js';
+import { runsOf } from './outcome.js';
 import { attrStr } from './values.js';
 import { timeText } from '../times.js';
 
@@ -231,11 +232,10 @@ export async function playCheck(c, o, live) {
   await eng.start();
   for (const s of c.steps) await (o.play ? o.play(eng, s, sbxDoStep) : sbxDoStep(eng, s));
   await eng.settle();
-  const runs = (k) => eng.log.filter((e) => e.kind === 'run' && e.key === k).map((e) => e.outcome);
   // (0.39.0b4) the runs that had begun and weren't over as it ended: how such a run ends isn't known yet. One that is to run to
-  // the end, to be stopped or not to run, with nothing over that says so, can't be told (never "got none": it is running)
-  const going = sbxGoing(eng), still = (k) => going.find((g) => g.key === k) || null;
-  const notYet = (k, got) => ({ ok: false, got, unsure: [{ id: k, from: still(k).t, until: null, short: true, going: true }] });
+  // the end or to be stopped, with nothing over that says so, can't be told (never "got none": it is running)
+  const going = sbxGoing(eng);
+  const notYet = (k, got, still) => ({ ok: false, got, unsure: [{ id: k, from: still[0].t, until: null, short: true, going: true }] });
   const gaps = [];
   const gap = (why, extra) => { if (!gaps.some((g) => g.why === why && g.id === (extra && extra.id))) gaps.push(Object.assign({ why }, extra || {})); };
   if (c.cut && c.cut.includes('unknown')) gap('unknown');
@@ -254,16 +254,20 @@ export async function playCheck(c, o, live) {
       return Object.assign({ got: null }, runRule(x, ruleLanes(eng.log, c.at, (id) => states[id] || null), eng.now, eng.log, sbxGoing(eng)));
     }
     if (x.k === 'state') { const st = eng.get(x.id), got = st ? String(st.state) : null; return { ok: got === x.state, got }; }
+    // (0.39.0b12: what an entity had last isn't what it has while it is unavailable, though it is still there to read: rules.js)
+    if (x.k === 'attr' && (eng.get(x.id) || {}).state === 'unavailable') return { ok: false, got: 'none', unsure: [{ id: x.id, attr: x.attr, from: eng.log.filter((e) => e.kind === 'state' && e.key === x.id && e.to === 'unavailable').reduce((t, e) => e.t, c.at), until: null }] };
     if (x.k === 'attr') { const st = eng.get(x.id), got = st ? attrStr((st.attributes || {})[x.attr]) : null; return { ok: got != null && got === attrStr(x.state), got: got == null ? 'none' : got }; }
-    const r = runs(x.id), got = r.concat(still(x.id) ? ['running'] : []).join(', ') || 'none';
-    // (one that ran to the end settles all three, whatever is still going)
-    if (still(x.id) && !r.includes('finished')) return notYet(x.id, got);
-    if (x.k === 'ran') return { ok: r.includes('finished'), got };
-    if (x.k === 'stopped') return { ok: r.includes('stopped') && !r.includes('finished'), got };
+    const r = runsOf(x.id, eng.log, going), got = r.ends.concat(r.still.length ? ['running'] : []).join(', ') || 'none';
+    // (one that ran to the end settles both, whatever is still going)
+    if (x.k !== 'notran' && r.still.length && !r.finished) return notYet(x.id, got, r.still);
+    if (x.k === 'ran') return { ok: r.finished > 0, got };
+    if (x.k === 'stopped') return { ok: r.stopped > 0 && !r.finished, got };
     // (0.36.4, D08) "doesn't run" about something the sandbox doesn't hold, or can't start: unsure, not a pass
     if (!eng.items.has(x.id)) gap('missing', { id: x.id });
     else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id });
-    return { ok: !r.includes('finished'), got };
+    // (0.39.0b12) it doesn't run: no run of it was taken on, as a rule counts them ("at most 0 times"). Only one that reached its end
+    // counted, so a pump that an automation turned on, and that a stop step then ended, passed as "doesn't run"
+    return { ok: !r.began.length, got };
   });
   // (read last: the expectations read too)
   // (what the run changed at any point was the check's to set, though it was read before it changed: the engine reads

@@ -987,7 +987,7 @@ async def ws_check_results(hass: HomeAssistant, connection: websocket_api.Active
     board, label = _board(hass), msg["label"]
     members = board.reader.pieces(label) if board.reader else set()
     now = await board.reader.given_now({k for one in msg["sets"] for k in one} | members | ch.names(label)) if board.reader else None
-    took = ch.ran(label, msg["rows"], msg.get("rules"), msg["sets"], msg["answers"], now, members, HA_VERSION)
+    took, other = ch.ran(label, msg["rows"], msg.get("rules"), msg["sets"], msg["answers"], now, members, HA_VERSION)
     said = ch.said(label, now, members)
     if took:
         names = {r["id"]: str(r.get("name") or "")[:200] for r in ch.get(label)}
@@ -996,8 +996,9 @@ async def ws_check_results(hass: HomeAssistant, connection: websocket_api.Active
             board.log.checks(label, {how: [{"id": cid, "name": names[cid], **({"why": r["why"]} if r.get("why") else {})} for cid, r in said.items() if r["how"] == how] for how in HOW})
         board.note_stands(label, said)
         board.notify(hass, {"what": "results", "label": label, "client": msg.get("client", "")})
-    # (known: whether anything could be compared; not while Home Assistant starts, and then what wasn't taken may be right all the same)
-    connection.send_result(msg["id"], {"now": time.time(), "known": now is not None, "took": [r["id"] for r in took], "results": said})
+    # (known: whether anything could be compared; not while Home Assistant starts, and then what wasn't taken may be right all the same.
+    # other, 0.39.0b12: what is known to be of something that is another now, which is no answer on the board that ran it either)
+    connection.send_result(msg["id"], {"now": time.time(), "known": now is not None, "took": [r["id"] for r in took], "other": other, "results": said})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log_keep", vol.Required("days"): vol.In(LOG_DAYS)})

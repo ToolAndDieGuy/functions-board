@@ -191,7 +191,8 @@ shows:
 
 **What the record covers, one by one**, under the result, lists each thing it went by with what the record has of it: *recorded from
 5:33 AM on (17 changes); before that it isn't known*, *no change*, or *not recorded*. It also says how many starts were taken as
-recorded, with nothing known of what set them off.
+recorded, with nothing known of what set them off, and from when the integration has kept each kind of thing that starts an automation
+(its MQTT messages; its webhook calls, sentences and MQTT buttons). What happened at one moment is played whole, or not at all.
 
 A replay needs the recorder and history integrations (Home Assistant has them by default). It looks at up to 300 of
 what the function reads and changes. A replay can be saved as a check like anything else.
@@ -374,7 +375,7 @@ The sandbox is a copy from the moment it opens: changes in your home after that 
 
 After doing something in the sandbox, **Save as a check** keeps the steps, the states and the time they started from,
 and what came of it: you tick which outcomes it expects (the door ends closed, "Close garage" runs to the end, an
-automation is stopped by its conditions, or doesn't run).
+automation is stopped before the end, or doesn't run).
 
 The board replays every check on the function's current configs whenever they change and when you open the function.
 A check that reads something it didn't capture (a light it toggles, a counter it counts on, a state a trigger starts

@@ -60,8 +60,9 @@ const heardIn = (x) => (x.plat === 'mqtt' ? 'mqtt' : x.plat === 'webhook' || x.p
 // then (Home Assistant's own when a trigger names none). → { method: one of those, sure: whether an edit takes all of them, or
 // none: it would have been started, or not, whichever it was }
 const METHODS = ['POST', 'PUT'];
+const methodsOf = (t) => { const m = toList(t.allowed_methods).map((y) => String(y).toUpperCase()); return m.length ? m : METHODS; };
 const takes = (items, id, who) => items.filter((x) => !who || who.includes(x.id)).flatMap((x) => trigsOf(x.cfg).filter((t) => t.enabled !== false && platOf(t) === 'webhook' && String(t.webhook_id) === id)
-  .map((t) => { const m = toList(t.allowed_methods).map((y) => String(y).toUpperCase()); return m.length ? m : METHODS; }));
+  .map(methodsOf));
 function calledBy(h, items, others) {
   const all = takes(items, h.id, h.who), was = all.length ? all.reduce((a, b) => { const both = a.filter((m) => b.includes(m)); return both.length ? both : a; }) : METHODS;
   const sure = takes(others, h.id).every((m) => was.every((x) => m.includes(x)) || !was.some((x) => m.includes(x)));
@@ -85,9 +86,17 @@ const isHeard = (id, x, h) => !h.big && h.k === KIND[x.plat] && (h.who ? h.who.i
 //   unread (nobody could ask the recorder), left (the recorder leaves that kind out: id is the kind), loose, big,
 //   carried (what the start brought with it wasn't kept), which (one of several, it isn't said which),
 //   method (0.39.0b11: how a webhook was called isn't kept, and the edit takes only some of the ways it could have been),
+//   opened (0.39.0b12: what: the ways of calling its webhook that the edit takes and nobody took then, so that a call that way left no trace),
 //   stopped (a start its conditions stopped wasn't kept, and the edit changes what starts it or what it asks)
+// (0.39.0b12) from when what isn't a state is kept for the automations that listen for it, by its kind (heardIn): those of which not all
+// of the period is there. from: its start (ms) → [{ id, kind: mqtt | trace, t: from when (ms), or null: nobody listens for it }]
+export function sbxHeardFrom(hears, past, from) {
+  const since = (past && past.heard && past.heard.since) || {}, out = [];
+  hears.blind.forEach((list, id) => [...new Set(list.map(heardIn).filter(Boolean))].forEach((kind) => { const t = (since[id] || {})[kind]; if (t == null || t * 1000 > from) out.push({ id, kind, t: t == null ? null : t * 1000 }); }));
+  return out;
+}
 export function sbxPast(past, hears, items, others = []) {
-  const unknown = [], say = (id, why) => { if (!unknown.some((x) => x.id === id && x.why === why)) unknown.push({ id, why }); };
+  const unknown = [], say = (id, why, what) => { if (!unknown.some((x) => x.id === id && x.why === why)) unknown.push(Object.assign({ id, why }, what ? { what } : {})); };
   const cfgOf = new Map(items.map((x) => [x.id, x.cfg])), mine = new Set(items.concat(others).map((x) => x.id));
   hears.loose.forEach((id) => say(id, 'loose'));
   if (!past) {
@@ -134,7 +143,20 @@ export function sbxPast(past, hears, items, others = []) {
     const at = heard.since[x.id] || {}, was = (sbxHears([{ id: x.id, cfg: cfgOf.get(x.id) }]).blind.get(x.id) || []).map((y) => y.plat + about(y));
     return past.from != null && (sbxHears([x]).blind.get(x.id) || []).every((y) => { const k = heardIn(y); return k && at[k] != null && at[k] <= past.from && was.includes(y.plat + about(y)); });
   };
-  others.forEach((x) => { if (hears.blind.has(x.id) && !whole(x) && cfgOf.get(x.id) && asks(x.cfg) !== asks(cfgOf.get(x.id))) say(x.id, 'stopped'); });
+  // (0.39.0b12) and called in a way that somebody took then: Home Assistant turns any other away before an automation hears of it
+  const opened = (x) => {
+    const was = trigsOf((cfgOf.get(x.id) || {})).filter((t) => t.enabled !== false && platOf(t) === 'webhook'), far = (t) => t.local_only === false;
+    return [...new Set(trigsOf(x.cfg).filter((t) => t.enabled !== false && platOf(t) === 'webhook').flatMap((t) => {
+      const same = was.filter((w) => String(w.webhook_id) === String(t.webhook_id));
+      return !same.length ? [] : methodsOf(t).filter((m) => !same.some((w) => methodsOf(w).includes(m))).concat(far(t) && !same.some(far) ? ['far'] : []);
+    }))];
+  };
+  others.forEach((x) => {
+    if (!hears.blind.has(x.id) || !cfgOf.get(x.id) || asks(x.cfg) === asks(cfgOf.get(x.id))) return;
+    if (!whole(x)) say(x.id, 'stopped');
+    const more = opened(x);
+    if (more.length) say(x.id, 'opened', more);
+  });
   return { events, starts, unknown };
 }
 // one of them as a step

@@ -5,18 +5,24 @@
 //  - Not every attribute says something of that: its name, its picture and how it was set up don't, nor does a time that only
 //    says when; and one that goes because the state did (a light's brightness as it turns off) is no more than that state. Nor is
 //    one that only says the state again (a closed cover's position of 0, how much of a running timer is left): kept with a check,
-//    "ends closed", "position ends 0" and "is closed ends true" are one thing said three times.
+//    "ends closed", "position ends 0" and "is closed ends true" are one thing said three times. (0.39.0b12) Only where the state
+//    leaves no other value: a blind at 45 % is "open" too, so 100 beside "open" says something, and so does a setpoint of 0 beside "off".
+//  - (0.39.0b12) What came of an automation's or a script's runs (runsOf): one account of when each was taken on and how each ended, for
+//    a check's "runs", a rule's count, what Explore and the sandbox offer to expect, and the comparison with the recorder.
 import { EXACT_RE, canon } from '../constants.js';
 import { ATTR_SETUP, ATTR_SKIP } from './values.js';
 
 const IDLE = new Set([...ATTR_SKIP, ...ATTR_SETUP, 'finishes_at', 'last_triggered', 'next_event', 'is_closed', 'remaining', 'last_transition']);
-const again = (state, k, v) => (v === 0 && /^(off|closed)$/.test(state)) || (k === 'current_position' && v === 100 && state === 'open');
-const says = (state, k, v) => !IDLE.has(k) && !again(state, k, v);
+// (an attribute → the state in which it can only be 0)
+const AGAIN = { brightness: 'off', percentage: 'off', current_position: 'closed' };
+const again = (state, k, v) => v === 0 && AGAIN[k] === state;
+// whether an attribute says something beside this state
+export const tells = (state, k, v) => !IDLE.has(k) && !again(state, k, v);
 // an entry of the log as what was done to its entity: { state, moved: another state than before, attrs: { name: value } }, or null
 // where nothing was
 export function effectOf(e) {
   if (!e || e.kind !== 'state' || !EXACT_RE.test(e.key || '')) return null;
-  const moved = String(e.from) !== String(e.to), attrs = Object.fromEntries(Object.entries(e.attrs || {}).filter(([k, v]) => says(String(e.to), k, v) && !(moved && v == null)));
+  const moved = String(e.from) !== String(e.to), attrs = Object.fromEntries(Object.entries(e.attrs || {}).filter(([k, v]) => tells(String(e.to), k, v) && !(moved && v == null)));
   return moved || (e.from != null && Object.keys(attrs).length) ? { state: String(e.to), moved, attrs } : null;
 }
 // ... as one text: two that are the same did the same
@@ -32,6 +38,24 @@ export function leftBy(entries, get) {
     q.moved = q.moved || f.moved; Object.keys(f.attrs).forEach((a) => q.attrs.add(a));
     by.set(e.key, q);
   });
-  return [...by].map(([id, q]) => { const v = get(id) || {}, A = v.attributes || {}; return { id, state: q.moved ? String(v.state) : null, attrs: Object.fromEntries([...q.attrs].filter((a) => A[a] != null && says(String(v.state), a, A[a])).map((a) => [a, A[a]])) }; })
+  return [...by].map(([id, q]) => { const v = get(id) || {}, A = v.attributes || {}; return { id, state: q.moved ? String(v.state) : null, attrs: Object.fromEntries([...q.attrs].filter((a) => A[a] != null && tells(String(v.state), a, A[a])).map((a) => [a, A[a]])) }; })
     .filter((x) => x.state != null || Object.keys(x.attrs).length);
+}
+
+// (0.39.0b12) what came of one automation's or script's runs. log: the sandbox's; going: those that aren't over (sbxGoing) →
+//   { began: [{ t }] each run that was taken on, by when it was: its conditions let it, and its mode. One waiting its turn is taken on (Home
+//       Assistant counts it from then on), and so is one that a stop step, an error or a restart ended on its way: what it did by then
+//       was done. One restarted before its first step did nothing, and isn't,
+//     over: those of them that ended, still: those that didn't, ends: how each run that ended did, in order (finished, stopped, error,
+//       cancelled; one its conditions stopped at the start among them), finished, stopped: how many }
+export function runsOf(id, log, going = []) {
+  const all = log.filter((e) => e.kind === 'run' && e.key === id), still = going.filter((g) => g.key === id), n = (how) => all.filter((e) => e.outcome === how).length;
+  const over = all.filter((e) => e.started != null && (e.outcome !== 'cancelled' || e.acted));
+  return { began: over.map((e) => ({ t: e.started })).concat(still.map((g) => ({ t: g.t }))).sort((p, q) => p.t - q.t), over, still, ends: all.map((e) => e.outcome), finished: n('finished'), stopped: n('stopped') };
+}
+// ... as what a check can expect of it, by the same account, so that what is offered of a run is true of it: it ran to the end, or it was
+// stopped before; null: neither can be said (still going, ended in an error, cancelled)
+export function endOf(id, log, going) {
+  const r = runsOf(id, log, going);
+  return r.finished ? { k: 'ran', id } : r.stopped && !r.still.length ? { k: 'stopped', id } : null;
 }

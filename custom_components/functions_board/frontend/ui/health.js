@@ -706,7 +706,7 @@ export const healthPart = {
         return row({ key: 'lost-' + x.id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title, sub: esc(l.slice(0, 6).join(' \u00b7 ')) + (l.length > 6 ? T('and_more', { n: l.length - 6 }) : ''),
           actions: [btn({ kind: 'text', act: 'prob-replace', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn'), data: { ref: x.id, scope: 'home' }, label: T('hh_gone_rep_a', { id: x.id }) }), ...this._hhDisBtn('lost', x, title, was)], more: this._hhMoreBtn('lost-' + x.id, x.by.map(toOf), x.id) }); };
       const lost = this._hh.res.lost || [];
-      const missed = this._lookedMissed(Object.assign({}, this._hh.res.looked, { read: this._hh.res.looked.logic, nrMissed: false }));
+      const missed = this._lookedMissed(Object.assign({}, this._hh.res.looked, { nrMissed: false }));
       const body = `<p class="vnote">${T('hh_gone_note')}</p>` + this._hhRows(lost.map((x, i) => one(x, i)).concat(list.map((x, i) => line(x, i))), T('hh_gone_none'), missed ? T('hh_part', { what: missed }) : '') + this._hhDisFold(['lost', one], ['gone', line]);
       return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), lost.length + list.length, 'gone'), body });
     },

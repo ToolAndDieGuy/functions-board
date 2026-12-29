@@ -12,7 +12,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import label_registry as lr
 
 from custom_components.functions_board import version_check
+from custom_components.functions_board.const import CHECK_ANSWERS
 from custom_components.functions_board.fnlog import FunctionLog, differ
+from custom_components.functions_board.prints import canon, short_hash
 
 from fb_home import edit_auto, put_checks
 from test_entities import _home, _look
@@ -136,7 +138,7 @@ async def test_checks_are_kept_when_they_say_something_new(hass: HomeAssistant, 
 
     async def kept(rows: list[dict[str, Any]]) -> int:
         # (run on what there is now)
-        await _ask(ws, "check_results", label=label, rows=rows, sets=[await reader.given_now(reader.pieces(label))], answers=1)
+        await _ask(ws, "check_results", label=label, rows=rows, sets=[{**(await reader.given_now(reader.pieces(label))), "items": short_hash(canon(sorted(reader.pieces(label))))}], answers=CHECK_ANSWERS)
         return len([r for r in (await _ask(ws, "log", label=label))["rows"] if r["kind"] == "checks"])
 
     assert [await kept(ok), await kept(ok), await kept(bad)] == [1, 1, 2]

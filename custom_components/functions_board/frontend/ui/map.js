@@ -1,4 +1,4 @@
-import { arrowGeo, arrowLook, backMarks, btn, countMark, cssColor, DEFS, esc, feltBy, focusSet, functionMap, helpBtn, keyLine, layered, looked, HUB, mapArrows, mapEnts, mapHubbed, mapNear, markersOf, orthoSides, P, page, portMarks, PROTO, routeApply, routePack, routeRun, row, section, seg, shapeCurved, shapeRoutes, sides, splitDots, T } from '../lib/index.js';
+import { wayShort, arrowGeo, arrowLook, backMarks, btn, countMark, cssColor, DEFS, esc, feltBy, focusSet, functionMap, helpBtn, keyLine, layered, looked, HUB, mapArrows, mapEnts, mapHubbed, mapNear, markersOf, orthoSides, P, page, portMarks, PROTO, routeApply, routePack, routeRun, row, section, seg, shapeCurved, shapeRoutes, sides, splitDots, T } from '../lib/index.js';
 
 const W = 184, H = 58, PAD = 24, BIG = 12, FIT_MIN = 0.5, HW = 150, HH = 40, BAR = 52;
 const sizeOf = (k) => (k.startsWith(HUB) ? { w: HW, h: HH } : { w: W, h: H });
@@ -203,6 +203,11 @@ export const mapPart = {
     _fmArrowName(e) {
       if (e.hub) return e.role === 'action' ? `${this._fnName(e.from)} → ${this._boxName(e.hub)}: ${T('fm_key_sets')}` : `${this._boxName(e.hub)} → ${this._fnName(e.to)}: ${e.role === 'trigger' ? T('fm_key_starts') : T('fm_key_asks')}`;
       return `${this._fnName(e.from)} → ${this._fnName(e.to)}: ${e.role === 'trigger' ? T('fm_key_starts') : e.role === 'call' ? T('fm_key_runs') : T('fm_key_asks')}${e.n > 1 ? ` (${e.n})` : ''}`; },
+    // the things on a way, by name; the middle of a long one is a number, with all of it on a tap or under the pointer
+    _fmWay(path) {
+      const l = wayShort(path), nm = (k) => esc(this._boxName(k));
+      return l.length === path.length ? l.map(nm).join(' → ') : `<span title="${path.map(nm).join(' → ')}">${l.map((k) => (typeof k === 'number' ? T('fm_way_more', { n: k }) : nm(k))).join(' → ')}</span>`;
+    },
     _fmLinkName(l) { return `${this._fnName(l.from)} → ${this._fnName(l.to)}`; },
     /* ---------- in words */
     _fmWho(id, label) { return `<button class="lnk" data-act="go" data-key="${esc(id)}" data-label="${esc(label || '')}" title="${esc(id)}">${esc(this._boxName(id))}</button>`; },
@@ -242,7 +247,7 @@ export const mapPart = {
         return `<div class="fmhead">${back}${btn({ act: 'fm-into', icon: 'mdi:sitemap-outline', text: T('fm_into'), data: { id: s.id }, label: T('fm_into_a', { name: this._fnName(s.id) }) })}</div>` + part('into', T('fm_h_into'), into, T('fm_into_none')) + part('out', T('fm_h_out'), out, T('fm_out_none'));
       }
       if (s && s.kind === 'ent') {
-        const felt = feltBy(s.id, f.o), way = (x) => x.path.slice(1).map((k) => esc(this._boxName(k))).join(' → '), HOW = { starts: T('fm_d_starts'), asks: T('fm_d_asks'), sets: T('fm_d_sets') };
+        const felt = feltBy(s.id, f.o), way = (x) => this._fmWay(x.path.slice(1)), HOW = { starts: T('fm_d_starts'), asks: T('fm_d_asks'), sets: T('fm_d_sets') };
         // (0.39.0b10) who uses it is one list, by function, with what each does with it; what is only reached through something else is
         // apart, and says what it is: what could follow, not what did
         const use = (d) => `<li>${this._fmWho(d.id, d.labels[0])} ${HOW[d.how]}</li>`, goes = new Set(felt.direct.filter((d) => d.how !== 'sets').flatMap((d) => d.labels));

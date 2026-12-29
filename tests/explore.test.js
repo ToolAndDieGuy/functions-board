@@ -276,4 +276,25 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const h = { [MOTION]: ['off', 'on', 'off'].map((s) => ({ s })), [GUEST]: [{ s: 'off' }], 'timer.x': [{ s: 'idle' }] }, a = L.shakeVars(h, pr.inputs(), { named: true }).vars, b = L.shakeVars(h, pr.inputs()).vars;
     check('0.39.0b12 shake: what didn\'t change in the week is shaken through the states the configs name, after what did, and said to be only named; never a timer', JSON.stringify(a.map((x) => [x.id, x.vals, x.made])) === JSON.stringify([[MOTION, ['off', 'on'], []], [GUEST, ['off', 'on'], ['on']]]) && b.length === 1, a);
   }
+  // 0.39.0b12, an outside audit (B07): what is offered to be kept of a scenario is what a check of it comes to, however its runs ended
+  {
+    const PUMP = 'switch.pump', RGB = 'light.strip', turn = { action: 'switch.toggle', target: { entity_id: PUMP } }, st = Object.assign({ [PUMP]: S('off'), [RGB]: S('off') }, home);
+    const ways = { finished: [turn], stopped: [turn, { stop: 'Done' }], 'stopped at once': [{ stop: 'Done' }], error: [turn, { stop: 'No', error: true }], waiting: [turn, { delay: '02:00:00' }], condition: [turn, { condition: 'state', entity_id: MOTION, state: 'off' }], color: [{ action: 'light.turn_on', target: { entity_id: RGB }, data: { rgb_color: [20, 30, 40] } }] };
+    const got = {};
+    for (const [k, actions] of Object.entries(ways)) {
+      const its = [auto('p', { mode: 'restart', triggers: [on(MOTION, 'on'), on(GUEST, 'on')], actions })], mk = mkOf(its, st), ex = L.reachNew(['automation.p']);
+      await L.sbxReach(mk, ex, { budget: 1500, tz: TZ });
+      const r = L.reachResult(ex), all = [...r.all.values()];
+      let bad = 0, kinds = new Set();
+      for (const s of all) {
+        const expect = L.outcomeExpect(s.out); expect.forEach((x) => kinds.add(x.k + (x.attr ? ':' + x.attr + '=' + x.state : '')));
+        if (!expect.length) continue;
+        const states = withOn(its, st), c = L.cleanCheck({ id: 'c', name: 'c', at: T0, items: its.map((x) => x.id), start: states, steps: s.steps, answers: [], expect }), res = await L.runCheck(c, opts(states, its));
+        if (!res.ok || c.expect.length !== expect.length) bad++;
+      }
+      got[k] = [all.length > 0, bad, [...kinds].sort().join('+')].join();
+    }
+    check('0.39.0b12 (B07) each scenario found, kept as a check, passes on what it was found on', Object.values(got).every((x) => x.startsWith('true,0,')), got);
+    check('0.39.0b12 (B07) ... of a run that was stopped it expects that, and of one that ended in an error nothing; a color is a value like any other', got.finished === 'true,0,ran+state' && got.stopped === 'true,0,state+stopped' && got['stopped at once'] === 'true,0,stopped' && got.error === 'true,0,state' && got.waiting === 'true,0,ran+state' && got.condition === 'true,0,state+stopped' && got.color === 'true,0,attr:rgb_color=[20,30,40]+ran+state', got);
+  }
 })();

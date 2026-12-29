@@ -105,7 +105,8 @@ Starting from the same thing doesn't mean both ever act: a condition may keep th
 
 **Close together** is said apart, and is never "it has happened" or "it can happen": one of the two told it and the other told
 it the other way within a minute, but from starts they don't share (one when the motion begins, the other at ten), or the
-logbook doesn't say what set one of them off. That is often just the order of things; it is there as a lead.
+logbook doesn't say what set one of them off. "Time" in the logbook isn't enough by itself: it counts as the time the two share only
+where one of the automation's own entries says that it started just then. That is often just the order of things; it is there as a lead.
 
 Two automations that share more than one start (both at 22:00, and both when the door opens) are one conflict that names every
 one of them.
@@ -249,6 +250,9 @@ follows others (template, min/max, threshold), a dashboard's card, a step of an 
   function, under [Configuration](#configuration).
 
 A function where you dismissed it doesn't count among those that name it.
+
+If an automation, a script, a helper or a dashboard couldn't be read, that is said at the top, and an empty list is *Nothing found in
+what could be read*: what is in there could be the second place that names something.
 
 ## Nothing uses
 

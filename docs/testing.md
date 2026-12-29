@@ -31,9 +31,9 @@ a renamed entity) breaks it.
 1. Open the [sandbox](sandbox.md) and do what the check is about: open the door, move the clock 15 minutes.
 2. **Save as a check**. Give it a name ("Door left open closes it after 15 min").
 3. Tick what it expects. The board offers what came of your run: the door ends **closed**, "Close garage" **runs to the
-   end**, an automation **is stopped by its conditions**, another **doesn't run**. The values an automation gives are
+   end**, an automation **is stopped before the end** (by its conditions, or by a stop step), another **doesn't run**. The values an automation gives are
    offered too: the light ends **on**, and its *brightness* ends **220**; the thermostat's *fan mode* ends **on** (that it
-   "ends heat" would pass whatever the automation did). Tick only what matters, so the check doesn't fail for something
+   "ends heat" would pass whatever the automation did). A color is offered as well, as the numbers Home Assistant has it by. Tick only what matters, so the check doesn't fail for something
    you don't care about.
 
 In a check's editor, **ends with its** adds an expectation of an attribute: pick the thing, which attribute of it, and
@@ -46,11 +46,21 @@ scripts or helpers changes, and when you open the function. It runs in the sandb
 
 **What it came to is kept with the check**, for every board and everyone who opens one: whether it passed, when, and on what.
 
-That answer is of everything the run was given: the check, the function's rules, its automations, and every script, scene, helper
-and area it went through on the way, in this function or another. Change any of them, here or somewhere else, and it is no answer
+That answer is of everything the run was given: the check, the function's rules, which automations are in the function and which of
+them are on, your home's time zone, and every script, scene, helper and area it went through on the way, in this function or another.
+(A check that recorded an automation as on goes by that.) Change any of them, here or somewhere else, and it is no answer
 any more: the check counts as one **to run again**, never as passed. The board does that by itself where the function is open. An
-answer that arrives after such a change is turned away for the same reason. (After an update of the board that looks at more
+answer that arrives after such a change is turned away for the same reason: the check says *Saved settings changed. Checking
+again.* and is run on what there is now. If the page can't read what is new after a few tries, it says *Not confirmed*, with what came
+of it there and **Try again**; that check is in no count of passes. (After an update of the board that looks at more
 than the one before, every check is to be run again once.)
+
+**What the three outcomes of a run mean.** *Runs to the end*: at least one run finished. *Is stopped before the end*: none finished, and one
+was stopped, by a condition or a stop step. *Doesn't run*: no run began. One that did something and was then stopped has run, and so
+has one that waits its turn: it is the same count a [rule](rules.md) goes by ("runs at most 1 time").
+
+**While a device is unavailable**, its attributes aren't known, though Home Assistant still shows the last ones: a rule about a
+thermostat's fan can't be told for that time, and says from when to when.
 
 **When one fails**, it becomes a red [problem](problems.md) on the function ("Garage Door should end closed; it ended
 open"), the list's count goes up, and [Home](home.md) says so under the function's name. **Replay** plays it in the sandbox, step by step, so you can see
@@ -76,9 +86,9 @@ where it went differently.
 - a value it acts on or expects (a state, an MQTT topic or payload, an answer) was too long to keep and was cut.
 
 **A check that ends while something is still running.** An automation a second into a three-second delay has begun, and
-how its run ends isn't known yet. So *runs to the end*, *is stopped by its conditions* and *doesn't run* can't be told
+how its run ends isn't known yet. So *runs to the end* and *is stopped before the end* can't be told
 of it: the check says the automation was still running, and to let the check run on for longer (add a **Clock** step
-past the delay). What a thing *is* as the check ends is still told: "the door is still open four minutes in" is a fair
+past the delay). *Doesn't run* fails: it did begin. What a thing *is* as the check ends is still told: "the door is still open four minutes in" is a fair
 thing to check. Under such a check a line says *Still running when it ended*, with which, so a pass is read as what it
 is: a pass up to that moment. Saving a run with something still running proposes nothing about that run, and says so.
 

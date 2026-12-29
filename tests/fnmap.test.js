@@ -132,3 +132,15 @@ check('the picker offers what makes connections', L.mapEnts(m).join() === 'input
   check('... on the map it is a node of its own with an arrow to each function that goes by it, and none into it', h.hubs.some((x) => x.ent === 'input_number.comfort' && x.setting === true && x.set.length === 0 && x.read.join() === 'alarm,heating,lights') && mine.map((e) => e.id).join() === [`${k}>alarm|condition`, `${k}>heating|trigger`, `${k}>lights|condition`].join() && mine.every((e) => e.from === k), mine);
   check('... and its name is among those the map needs', L.mapEnts(st).includes('input_number.comfort'));
 }
+// 0.39.0b12, an outside audit (B09): however many helpers lie between, what is behind them is found, by the shortest way
+{
+  const chain = (n, more = {}) => ({ sources: Object.assign(Object.fromEntries(Array.from({ length: n }, (_, i) => [`binary_sensor.h${i + 1}`, { entities: [i ? `binary_sensor.h${i}` : 'input_boolean.away'] }])), more) });
+  const logic = (n) => [{ id: 'automation.leave', refs: [r('action', 'input_boolean.away')] }, { id: 'automation.lights', refs: [r('trigger', `binary_sensor.h${n}`)] }];
+  const felt = (n, more) => { const o = base(logic(n), chain(n, more)), f = L.feltBy('input_boolean.away', o); return [map(logic(n), chain(n, more)).links.map((l) => l.id).join(), L.reachOf(['automation.leave'], o, 'away').list.map((x) => x.label).join(), f.all.map((x) => `${x.label}:${x.path.length}`).join(), f.cut].join('|'); };
+  const got = [3, 4, 30].map((n) => felt(n));
+  check('0.39.0b12 (B09) three helpers between, four, or thirty: the Map has the arrow, and an edit reaches the function', got.join(' ') === 'away>lights|lights|lights:5|false away>lights|lights|lights:6|false away>lights|lights|lights:32|false', got);
+  // round in a ring, and two ways to one place
+  const ring = felt(4, { 'binary_sensor.h1': { entities: ['input_boolean.away', 'binary_sensor.h4'] }, 'binary_sensor.short': { entities: ['input_boolean.away'] }, 'binary_sensor.h4': { entities: ['binary_sensor.h3', 'binary_sensor.short'] } });
+  check('0.39.0b12 (B09) ... in a ring it ends, and of two ways the shorter is told', ring === 'away>lights|lights|lights:4|false', ring);
+  check('0.39.0b12 (B09) a long way is shown by its ends, with how many are between', JSON.stringify(L.wayShort(['a', 'b', 'c', 'd', 'e', 'f', 'g'])) === '["a","b","c","d","e","f","g"]' && JSON.stringify(L.wayShort([...'abcdefghij'])) === '["a","b","c",4,"h","i","j"]');
+}

@@ -90,13 +90,17 @@ export const CONF_SAME = 2000;
 // what Home Assistant's logbook says set an automation off ("state of binary_sensor.motion", "time", "event 'door_bell'"),
 // against one shared cause. at: when it was set off (ms), tz: the home's time zone (a time is told by the clock)
 const saidBy = (source, k, at, tz) => {
-  const src = String(source || '').toLowerCase(), key = String(k.key || '');
+  const said = String(source || ''), src = said.toLowerCase(), key = String(k.key || '');
   if (!src) return false;
-  if (key.startsWith('time@')) return /^time\b/.test(src) && !/pattern/.test(src) && (at == null || !tz || Math.abs(secsOf(hms(at, tz)) - secsOf(key.slice(5))) <= CONF_SAME / 1000);
-  // (its whole name: a "door_bell_test" is no "door_bell")
-  if (key.startsWith('event:')) return src === `event '${key.slice(6).toLowerCase()}'`;
+  // (0.39.0b12) "time" alone names no time: with no start to go by, or no zone to read its clock in, nothing says that it was this one
+  if (key.startsWith('time@')) return /^time\b/.test(src) && !/pattern/.test(src) && at != null && !!tz && (Math.abs(secsOf(hms(at, tz)) - secsOf(key.slice(5))) <= CONF_SAME / 1000);
+  // (its whole name, as it is written: a "door_bell_test" is no "door_bell", and neither is a "DOOR_BELL")
+  if (key.startsWith('event:')) return said.replace(/^event/i, 'event') === `event '${key.slice(6)}'`;
   return new RegExp('(^|[^a-z0-9_.])' + key.toLowerCase().replace(/[.]/g, '\\.') + '($|[^a-z0-9_.])').test(src);
 };
+// (0.39.0b12) two set off by "time" within a moment of each other were set off by the clock, which is one thing for all of a home: it is no
+// more than that unless the time is the one the two share
+const CLOCK = /^time\b/i;
 const secsOf = (t) => { const [h, m, s] = t.split(':').map(Number); return h * 3600 + m * 60 + s; };
 // in the logbook's rows of the entity and of the two automations: each time one of the two changed it and the other changed
 // it to something else within CONF_NEAR → { seen, near }, each [{ t, first: { who, state }, then: { who, state }, gap }],
@@ -120,7 +124,7 @@ export function conflictPast(c, rows, tz) {
   for (let i = 1; i < list.length; i++) {
     const y = list[i], x = list[i - 1];
     if (!(y.who && x.who && x.who !== y.who && x.state !== y.state && y.t - x.t <= CONF_NEAR)) continue;
-    const sx = startOf(x), sy = startOf(y), one = oneOf(sx, sy), side = (z, s) => ({ who: z.who, state: z.state, by: s ? s.source : '' });
+    const sx = startOf(x), sy = startOf(y), one = oneOf(sx, sy) && (!CLOCK.test(sx.source) || (shared(sx) && shared(sy))), side = (z, s) => ({ who: z.who, state: z.state, by: s ? s.source : '' });
     (one || (shared(sx) && shared(sy)) ? seen : near).push({ t: x.t, first: side(x, sx), then: side(y, sy), gap: y.t - x.t, same: one });
     i++;
   }

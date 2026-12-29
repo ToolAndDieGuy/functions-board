@@ -1,4 +1,5 @@
 // The sandbox: what really happened, from history: replayed, and compared with what the sandbox did.
+import { runsOf } from './outcome.js';
 import { pastStep } from './past.js';
 // ---- replay from history (0.11.2): Home Assistant's history (history/history_during_period, compressed rows: s
 // the state, a its attributes, lu and lc the times in seconds) made into what the sandbox needs. o: { inputs (read
@@ -38,12 +39,15 @@ export function sbxHistory(hist, o) {
   });
   ins.forEach((id) => walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from && x.t <= o.to) changes.push(Object.assign({ id }, x)); }));
   const end = o.short != null ? Math.min(o.to, o.short) : o.to;
-  [...(o.events || []), ...(o.starts || [])].forEach((x) => { if (x.t > o.from) changes.push({ t: x.t, step: pastStep(x) }); });
+  [...(o.events || []), ...(o.starts || []).map((x) => Object.assign({ start: x.id }, x))].forEach((x) => { if (x.t > o.from && x.t <= o.to) changes.push({ t: x.t, step: pastStep(x), start: x.start }); });
   if (end < o.to) changes.splice(0, changes.length, ...changes.filter((x) => x.t <= end));
   changes.sort((a, b) => a.t - b.t);
-  const over = changes.length > max, cut = over || end < o.to, steps = [];
+  // (0.39.0b12) what is played: as many as it can take, and all of the last moment: what happened together isn't taken apart
+  let most = Math.min(max, changes.length);
+  while (most && most < changes.length && changes[most].t === changes[most - 1].t) most++;
+  const over = changes.length > most, cut = over || end < o.to, steps = [], play = changes.slice(0, most);
   // (0.37.2, N12) a cut replay is compared only as far as it went
-  const until = over ? changes[max - 1].t : end;
+  const until = over ? play[most - 1].t : end;
   (o.outputs || []).forEach((id) => {
     const out = [];
     walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from && x.t <= until && (!out.length || out[out.length - 1].s !== x.state)) out.push({ t: x.t, s: x.state }); });
@@ -60,7 +64,7 @@ export function sbxHistory(hist, o) {
     runs[id] = out;
   });
   let tAt = o.from;
-  changes.slice(0, max).forEach((x) => {
+  play.forEach((x) => {
     if (x.t > tAt) steps.push({ op: 'advance', ms: x.t - tAt });
     tAt = Math.max(tAt, x.t);
     steps.push(x.step || { op: 'set', id: x.id, state: x.state, attrs: x.attributes, whole: true });
@@ -70,10 +74,10 @@ export function sbxHistory(hist, o) {
   // record begins (ms; null: it has none), n: how many of its changes were played }; and of each automation how many of its starts were
   // taken as recorded: { id, n }
   const played = new Map(), begun = new Map();
-  changes.slice(0, max).forEach((x) => { if (x.id) played.set(x.id, (played.get(x.id) || 0) + 1); });
-  (o.starts || []).forEach((x) => { if (x.t > o.from && x.t <= until) begun.set(x.id, (begun.get(x.id) || 0) + 1); });
+  play.forEach((x) => { const [m, k] = x.start ? [begun, x.start] : [played, x.id]; if (k) m.set(k, (m.get(k) || 0) + 1); });
   const cover = [...ins].map((id) => ({ id, known: known[id], first: rows(id).length ? histT(rows(id)[0]) : null, n: played.get(id) || 0 })), startsOf = [...begun].map(([id, n]) => ({ id, n }));
-  return { start, steps, real, runs, known, n: changes.length, cut, until, cover, startsOf };
+  // (n: how many were played, starts: how many of those are starts taken as recorded)
+  return { start, steps, real, runs, known, n: play.length, starts: startsOf.reduce((n, x) => n + x.n, 0), cut, until, cover, startsOf };
 }
 // what the sandbox did against what the home did: per output, its states in order (each within slack ms of the
 // real one); per automation, its runs. [{ id, kind: 'state' | 'runs', real, here, same, first: the first that
@@ -96,7 +100,7 @@ export function sbxCompare(h, log, slack) {
   });
   Object.entries(h.runs).forEach(([id, real]) => {
     if (none(id)) { out.push({ id, kind: 'runs', real, here: [], same: null, recorded: false, first: null }); return; }
-    const here = log.filter((e) => e.kind === 'run' && e.key === id && e.outcome !== 'stopped' && e.started != null && e.started <= until).map((e) => ({ t: e.started })).sort((a, b) => a.t - b.t);
+    const here = runsOf(id, log).began.filter((x) => x.t <= until);
     let first = null;
     for (let i = 0; i < Math.max(real.length, here.length) && !first; i++) if (!real[i] || !here[i] || !near(real[i].t, here[i].t)) first = { i, real: real[i] || null, here: here[i] || null };
     out.push(part(id, { id, kind: 'runs', real, here, same: !first, first }));

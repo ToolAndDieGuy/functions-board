@@ -7,7 +7,7 @@ As soon as you change something in Edit, a line above **Save** says what came of
 ## What it tries
 
 - **Your saved checks.** Every check of the function is played on both versions. Each has its own answer, by name.
-- **Recorded history.** What Home Assistant recorded since yesterday, or in the last 3 or 7 days, is played on both. This needs no saved checks. Changes the function made itself are left out, since each version makes its own; what someone did by hand, or another automation did, happens to both.
+- **Recorded history.** What Home Assistant recorded since yesterday, or in the last 3 or 7 days, is played on both. This needs no saved checks. Changes the function made itself are left out, since each version makes its own, and how many those were is said under it; what someone did by hand, or another automation did, happens to both. That goes for each value: where your automation dimmed a light and you changed its color, the color stays.
 
 A function with no saved checks starts on history. Pick the other one at any time.
 
@@ -31,7 +31,8 @@ didn't come up. A line under the answer says that nothing changed in the time lo
 
 **Values count, not only states.** A light that comes on at brightness 220 instead of 40 is a difference, though it comes on
 either way; so is a thermostat's fan set to another mode while it stays at *heat*. An attribute that only says the state again
-(how far a cover is open, once it is closed) isn't told apart from it.
+(how far a cover is open, once it is closed) isn't told apart from it. A blind that opens to 100 instead of 45 is a difference:
+both are *open*, so *Still passes* comes with *Study blind has current position 100 instead of 45*.
 
 The answer says when it breaks, and what the rule allows: *Newly broken at 05:10. Bed Light and Away are on together for 10 min. The rule allows 5 s.* On a phone Compare has the whole height of the screen, so the answer, both moments and the bars are seen together; drag the handle, or tap it, for less.
 
@@ -68,7 +69,8 @@ What you change here can be something another function goes by: an automation th
 another function's automation runs, a timer whose length another function starts. Under the answer, **Other functions**
 lists every function your change reaches, read from the whole home the way the [Map](map.md) reads it, with how: *Dawn
 light is part of it too*, or *Goes by it: Dawn light → Bed Light → Wake coffee*. A script it calls is followed into, and what
-that one changes or calls in its turn, up to 12 in a row; where it stopped there, it says that there may be more.
+that one changes or calls in its turn, up to 12 in a row; where it stopped there, it says that there may be more. Helpers and
+groups in between don't count: it goes through as many as there are. The middle of a long way is folded (*… 4 more …*).
 
 The answer above says how many there are that nothing was tried in: *It reaches 2 other functions, and nothing was tried there.*
 
@@ -108,6 +110,9 @@ that isn't reached.
   what each one said ([how](sandbox.md#what-the-integration-listens-for)). It begins when you install this version. For the days
   before that there is only when the automation started: that start is played, and where your change could turn on what a message
   carried, or on the times its conditions stopped it, it says it can't tell.
+- **A webhook opened to more kinds of call.** Home Assistant turns away a call your automation doesn't take (GET, where it takes only
+  POST; one from outside your home) before anybody hears of it. If your change takes it, Compare says that earlier calls of that
+  kind weren't recorded.
 - On history, how other automations would have answered a different result isn't worked out: what they did is played as it was.
 - A change to a helper made of settings pages (a template or a group helper) isn't part of it.
 - It plays 2,000 recorded changes at most, what the integration heard among them. With more than that the answer is of the part

@@ -36,8 +36,17 @@ function wires(o) {
     });
     does.set(id, w); goes.set(id, r);
   });
-  // what changes with an entity, itself first: [{ ent, via: [what it goes through] }], three steps at most
-  const after = (e) => { const out = [{ ent: e, via: [] }], seen = new Set([e]); for (let i = 0; i < out.length; i++) if (out[i].via.length < 3) (next.get(out[i].ent) || []).forEach((x) => { if (!seen.has(x)) { seen.add(x); out.push({ ent: x, via: out[i].via.concat(out[i].ent) }); } }); return out; };
+  // what changes with an entity, itself first: [{ ent, via: [what it goes through] }], the shortest way to each. (0.39.0b12) All of it,
+  // however many helpers and groups lie between (each is gone through once): it ended at the third, and what lay behind it was neither
+  // in the Map nor among what an edit reaches, with no word of that
+  const held = new Map();
+  const after = (e) => {
+    if (held.has(e)) return held.get(e);
+    const out = [{ ent: e, via: [] }], seen = new Set([e]);
+    for (let i = 0; i < out.length; i++) (next.get(out[i].ent) || []).forEach((x) => { if (!seen.has(x)) { seen.add(x); out.push({ ent: x, via: out[i].via.concat(out[i].ent) }); } });
+    held.set(e, out);
+    return out;
+  };
   return { does, goes, after };
 }
 
@@ -113,6 +122,8 @@ export function functionMap(o) {
 // as near the one with less on it; cut:
 // it was followed for STEPS pieces and there was more }
 const STEPS = 12;
+// a way as it is shown: its middle folded where it is long. → [thing, …], a number for how many are left out there
+export const wayShort = (path, ends = 3) => (path.length <= ends * 2 + 1 ? path.slice() : [...path.slice(0, ends), path.length - ends * 2, ...path.slice(-ends)]);
 function follow(starts, W, of) {
   const readers = new Map(), at = new Map(), seen = new Set(), queue = [];
   W.goes.forEach((r, id) => r.forEach((how, e) => { if (!readers.has(e)) readers.set(e, []); readers.get(e).push(id); }));

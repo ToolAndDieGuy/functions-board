@@ -41,7 +41,7 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import ATTR_RESTORED, EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, Platform
+from homeassistant.const import ATTR_RESTORED, EVENT_CALL_SERVICE, EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, STATE_OFF, Platform
 from homeassistant.core import CALLBACK_TYPE, Context, CoreState, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
@@ -270,6 +270,8 @@ class Hub:
             self._unsubs.append(hass.bus.async_listen(ev, self._registry_changed))
         self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed, event_filter=self._state_matters))
         self._unsubs.append(hass.bus.async_listen(EVENT_CALL_SERVICE, self._reloaded, event_filter=_reload_matters))
+        # (0.39.0b12: another time zone: a time of day in a check is another moment)
+        self._unsubs.append(hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._zone_changed))
         self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_UPDATED, self._board_changed))
         self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_MISSING, self.soon))
         self._unsubs.append(async_dispatcher_connect(hass, changes.SIGNAL_SNAPSHOT, self._snapshot_changed))
@@ -335,6 +337,10 @@ class Hub:
         dom = (eid := event.data["entity_id"]).split(".", 1)[0]
         if dom in ("automation", "script") or dom in SLOW_DOMAINS:
             self.soon()
+            # (0.39.0b12) turned on or off, and an answer of a check is of that
+            old, new = event.data["old_state"], event.data["new_state"]
+            if dom == "automation" and old and new and (old.state == STATE_OFF) != (new.state == STATE_OFF) and (ch := self._board().checks) is not None and eid in ch.lit():
+                self.slow_soon(SOON_SECONDS)
         if dom in SLOW_DOMAINS:
             self.slow_soon()
         elif dom not in ("automation", "script") and self.hass.state is CoreState.running:
@@ -350,6 +356,11 @@ class Hub:
         ids, self._anew = sorted(self._anew), set()
         self._board().notify(self.hass, {"what": "sources", "ids": ids if len(ids) <= ANEW_NAMED else None, "client": ""})
         self.slow_soon(SOON_SECONDS)
+
+    @callback
+    def _zone_changed(self, event: Event) -> None:
+        if "time_zone" in event.data:
+            self.slow_soon(SOON_SECONDS)
 
     @callback
     def _reloaded(self, _event: Event) -> None:

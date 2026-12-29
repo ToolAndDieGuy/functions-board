@@ -1,11 +1,12 @@
 // The sandbox: an edit compared with what is saved. The same scenario (a saved check, or a period of recorded history) is run
 // twice by the one check runner (checks.js), on the saved configs and on the edited ones, and what came of the two is put side
 // by side: each expectation's outcome, the first thing that happens differently, and what each entity did.
+import { canon } from '../constants.js';
 import { playCheck, runCheck } from './checks.js';
-import { effectOf, effectSig } from './outcome.js';
+import { effectOf, effectSig, tells } from './outcome.js';
 import { sbxOwn } from './past.js';
 import { ruleLanes } from './rules.js';
-import { localAt } from './values.js';
+import { attrStr, localAt } from './values.js';
 
 /* ---------- outcomes, worst first: 'broken' newly, 'cant' it can't be told, 'already' in both, 'fixed', 'same' passes in both,
    'idle' (0.39.0b3) a rule that didn't come up in either: nothing is broken and nothing was shown, so it is no pass */
@@ -145,7 +146,11 @@ export function cmpValued(one) {
     if (d.saved.length && d.edited.length) { put(d.key, d.t, cmpVals(one, d.saved[d.saved.length - 1], d.edited[d.edited.length - 1])); return; }
     // (done at another time in the other version: held up to the next such thing there)
     const mine = d.saved.length ? 'saved' : 'edited', other = mine === 'saved' ? 'edited' : 'saved', x = d[mine][d[mine].length - 1], y = one.diffs.slice(i + 1).filter((z) => z.key === d.key).flatMap((z) => z[other]).find((z) => z.state != null && z.state === x.state);
-    if (y) put(d.key, d.t, mine === 'saved' ? cmpVals(one, x, y) : cmpVals(one, y, x));
+    if (y) { put(d.key, d.t, mine === 'saved' ? cmpVals(one, x, y) : cmpVals(one, y, x)); return; }
+    // (0.39.0b12: nothing done there, and it is in the same state all the same: held up to what it has. A blind told to open to the 45
+    // it is at does nothing, and one opened to 100 is as "open")
+    const had = (side, attr) => cmpLane(one, side, d.key, attr).filter((s) => s.t <= d.t).pop();
+    if (x.state != null && had(other, null).s === x.state) put(d.key, d.t, Object.keys(x.attrs).sort().map((attr) => ({ attr, [mine]: attrStr(x.attrs[attr]), [other]: had(other, attr).s })).filter((v) => v.saved != null && v.edited != null && v.saved !== v.edited));
   });
   return out;
 }
@@ -171,17 +176,41 @@ export const cmpLane = (one, side, id, attr) => ruleLanes(one[side].log, one.at,
 // Home Assistant's history has what the function itself did along with what happened to it. Replayed as it is, the saved
 // automations' own changes would be done to the edited ones too. So it is played through the saved ones first, and a change
 // they have just made themselves is taken out; what is left (a hand on a switch, another automation) happens to both.
+// (0.39.0b12) What they made is what they have just made here too: the state, and of the attributes those that are as they set them. An
+// attribute recorded as another, by nothing they did, happened to both and stays: a fan put on high by hand while the thermostat stayed
+// "heat" was left out with the rest, and the comparison said that nothing came up. A device takes its time, though: on the way to what
+// they set (a light fading up, a blind going down) it reports what lies between, and that is their doing as well.
+// → the check with the steps left, own: how many recorded changes were theirs altogether
+const OWN_WAY = 60000, MOVING = /^(opening|closing|locking|unlocking)$/;
 export async function cmpOwnOut(c, o, written) {
-  const steps = [], taken = new Set();
+  const steps = [], taken = new Set(), rows = new Map();
+  let t = c.at, own = 0;
+  c.steps.forEach((s) => { if (s.op === 'advance') t += s.ms; else if (s.op === 'set' && written.has(s.id)) rows.set(s.id, (rows.get(s.id) || []).concat({ s, t })); });
+  // what of a recorded change isn't theirs, as a step; null: nothing
+  const others = (eng, s) => {
+    const now = eng.get(s.id), list = rows.get(s.id), i = list.findIndex((r) => r.s === s), had = i ? list[i - 1].s.attrs : (c.start[s.id] || {}).attributes, A = s.attrs || {}, was = had || {};
+    if (!now) return s;
+    // (when they last set it: its state, or that attribute; and whether the record gets to what they set soon enough after)
+    const at = (k) => eng.log.reduce((l, e) => (e.kind === 'state' && e.key === s.id && e.by !== 'you' && (k == null ? String(e.from) !== String(e.to) : !!e.attrs && k in e.attrs) ? e.t : l), null);
+    const gets = (k, is) => { const w = at(k); return w != null && list.slice(i + 1).some((r) => r.t <= w + OWN_WAY && is(r.s)); };
+    if (String(now.state) !== String(s.state) && !(MOVING.test(s.state) && !eng._named(s.state) && gets(null, (r) => String(r.state) === String(now.state)))) return s;
+    const left = {};
+    [...new Set([...Object.keys(was), ...Object.keys(A)])].forEach((k) => {
+      const v = k in A ? A[k] : null, x = (now.attributes || {})[k];
+      if (canon(k in was ? was[k] : null) === canon(v) || canon(x == null ? null : x) === canon(v) || !tells(String(s.state), k, v)) return;
+      if (!gets(k, (r) => canon((r.attrs || {})[k]) === canon(x))) left[k] = v;
+    });
+    return Object.keys(left).length ? { op: 'set', id: s.id, state: null, attrs: left } : null;
+  };
   await playCheck(c, Object.assign({}, o, { play: async (eng, s, go) => {
-    if (s.op === 'set' && written.has(s.id)) { const now = eng.get(s.id); if (now && String(now.state) === String(s.state)) return; }
+    if (s.op === 'set' && written.has(s.id)) { s = others(eng, s); if (!s) { own++; return; } }
     // (0.39.0) ... or an event they just fired, or a start of theirs that came about by itself
     if (sbxOwn(eng, s, taken)) return;
     const last = steps[steps.length - 1];
     if (s.op === 'advance' && last && last.op === 'advance') steps[steps.length - 1] = { op: 'advance', ms: last.ms + s.ms }; else steps.push(s);
     await go(eng, s);
   } }), o.states);
-  return Object.assign({}, c, { steps });
+  return Object.assign({}, c, { steps, own });
 }
 // the sun as a period of history began: up or down, and when it next rose and set. The recorder has when it did (its state),
 // not when it next would (its attributes, left out of history), which is what sun triggers and conditions go by; where it has

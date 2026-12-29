@@ -297,6 +297,39 @@ took five seconds, the first round had no limit, and what there had been no time
   had one, and three faults in how variables and lists were worked out were as old as the sandbox. The weekly reference home explores every
   function with 80 ms on each answer, and holds it to nine pieces in ten.
 
+## 0.39.0b12: what an answer is of, what a run did, what is known
+
+From an outside audit of 0.39.0b11: fifteen findings, all real, most of them the same three causes one step further on.
+
+**What an answer is of, all of it.** `given` (below) had what a run read, not what it was *made of* nor what the home adds: `items` (`ITEMS`:
+one mark of the names of the automations and scripts it was handed to begin with; the others were met on the way), `on:<automation>` (only where
+the check's start doesn't say), `zone`, `reg:<registry id>`. `Checks._same` wants `items` equal to what it would be handed now, so taking
+something away counts as much as adding; one known difference settles it whatever else can't be told; an answer without `items` is not known.
+Whatever new thing a run takes from the home goes into both `of()` and `given_now`, **and something has to look when it changes** (the hub:
+`Checks.lit`, `_zone_changed`). Not held, on purpose: what a Z-Wave or an MQTT device's trigger stands for (its values, its discovery), which
+Home Assistant tells nobody of when it changes.
+The receipt says three things: `took`, `other` (known to be of something else: no answer on the page either, `_checkNo`: `again` while it is
+tried, `left` once `LEFT_MAX` is over) and the rest, which nobody could compare and stays. A page's own result is an answer only while nobody
+said otherwise.
+
+**One account of a run**: `runsOf(id, log, going)` in `outcome.js`, for a check's three outcomes, `times`, `endOf` (what can be offered to be
+expected) and the comparison with the recorder. *Began* is when its conditions and its mode let it, which for a queued run is when it joined the
+queue (`t0`, as Home Assistant's `last_triggered`). A test plays every scenario Explore finds as the check it would be kept as.
+
+**The log is the evidence; what is shown is cut elsewhere.** `setState` logs every attribute that changed. A limit there was a limit on what
+rules could see. **An attribute of something unavailable isn't known** (`stateLane`; `attr` in `playCheck`): HA leaves the last values there.
+
+**`tells(state, attr, value)`** says whether a value says more than the state does; only a value the state leaves no choice of is left out
+(`AGAIN`). **`cmpOwnOut`** takes out of recorded history what the saved automations just did, attribute by attribute: what is as they set it, and
+what lies on the way there (the record reaches it within `OWN_WAY`). What is left is played on both, only the attributes that are somebody
+else's; `own` counts the rest.
+
+**Reach and records.** `wires().after` has no limit but its own `seen`; `follow` counts pieces and says `cut`; `wayShort` shows a long way.
+`sbxHistory` plays whole moments, and `n`, `starts` and `cover` count what is played. `sbxHeardFrom` is from when each kind of thing is kept.
+`opened` (`past.js`): what the edit's webhook takes and the saved one didn't was turned away before anyone heard. Things heard carry a
+number (`n`, `heard.py`), by which answers to several askings are put together: never by what they say. In the logbook, "time" is a kind of
+trigger and no time: only a start's own entry says when.
+
 ## 0.39.0b11: what an answer rests on
 
 From an outside review of how useful the tools are, thirteen findings, all of them real. Most were one of two things: an answer that

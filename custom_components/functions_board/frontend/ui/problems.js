@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, lead } from '../lib/index.js';
+import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
 
 // how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
 const TOLD_MS = 6 * 3600e3;
@@ -154,10 +154,8 @@ export const problemsPart = {
       // what the function changed (whatever you set yourself is a step, not an outcome), as it ended: its state where that
       // changed, and each value it set (outcome.js): "the lamp ends on" passes however bright the automation makes it
       const left = leftBy(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you'), (k) => eng.get(k));
-      outcomeExpect({ states: left.filter((x) => x.state != null), attrs: left, ran: [], stopped: [] }).forEach((x) => out.push({ x, on: true }));
-      const runs = new Map();
-      eng.log.filter((e) => e.kind === 'run').forEach((e) => { const r = runs.get(e.key) || []; r.push(e.outcome); runs.set(e.key, r); });
-      runs.forEach((r, k) => { if (r.includes('finished')) out.push({ x: { k: 'ran', id: k }, on: true }); else if (r.includes('stopped')) out.push({ x: { k: 'stopped', id: k }, on: true }); });
+      const runs = new Set(eng.log.filter((e) => e.kind === 'run').map((e) => e.key));
+      outcomeExpect({ states: left.filter((x) => x.state != null), attrs: left, ends: [...runs].map((k) => endOf(k, eng.log, sbxGoing(eng))).filter(Boolean) }).forEach((x) => out.push({ x, on: true }));
       // (0.39.0b4) one whose run isn't over has nothing to expect of it yet: not that it ran to the end, and not that it doesn't run
       const going = new Set(sbxGoing(eng).map((x) => x.key));
       [...this._model.nodes.values()].filter((n) => n.kind === 'member' && /^(automation|script)$/.test(n.domain) && !runs.has(n.key) && !going.has(n.key)).forEach((n) => out.push({ x: { k: 'notran', id: n.key }, on: false }));
@@ -257,7 +255,12 @@ export const problemsPart = {
     // what a function's saved checks are run with: its rules, the automations and scripts in it, and the configs (0.39.0b9). What came
     // of a run is of the checks and this, wherever it is kept (here, in Compare, a version's dialog, Try variations, Explore):
     // with any of it another now it is no answer
-    _checkWith(label) { return canon([this._fnRules(label), this._fnRulesCut(label), this._ents.filter((e) => (e.labels || []).includes(label) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id).sort(), this._cfgGen || 0]); },
+    _checkWith(label) { return canon([this._fnRules(label), this._fnRulesCut(label), this._ents.filter((e) => (e.labels || []).includes(label) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id).sort(), this._cfgGen || 0, this._checkOff(label), this._hass.config && this._hass.config.time_zone]); },
+    // (0.39.0b12) which of the automations its checks run are off: they start nothing, unless the check says that they were on
+    _checkOff(label) {
+      const ids = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat(this._checksOf(label).flatMap((c) => c.items || []));
+      return [...new Set(ids)].filter((id) => String(id).startsWith('automation.') && (this._hass.states[id] || {}).state === 'off').sort();
+    },
     _checksMark(label) { return canon(this._checksOf(label)) + this._checkWith(label); },
     // how each of a function's checks stands (check id → result), those that have an answer for how things are now: what came of it
     // here; else what another board (or this one, before) found on just that, as the integration keeps it (kept: how it came out
@@ -268,15 +271,23 @@ export const problemsPart = {
       const got = this._checkRes.get(label) || new Map(), on = this._checkWith(label);
       list.forEach((c) => {
         const r = got.get(c.id), k = this._sync.resultOf(label, c.id);
-        if (r && r.on === on && (r.of === c || canon(r.of) === canon(c))) { r.of = c; out.set(c.id, r); }
+        if (r && !r.no && r.on === on && (r.of === c || canon(r.of) === canon(c))) { r.of = c; out.set(c.id, r); }
         else if (k) out.set(c.id, { kept: true, ok: k.how === 'ok', unsure: k.how === 'unsure' ? k.why || T('chk_unsure_w') : null, why: k.why || '', res: [], at: k.at, ha: k.ha });
       });
       return out;
     },
-    // ... counted: { n, ok, failed, unsure, old: those with no answer for how things are now, at: when the oldest answer was given }
+    // (0.39.0b12) what came of a check here is of something that is another in Home Assistant now, which said so: 'again' while it is run
+    // again by itself, 'left' once that was tried as often as it is (then it is for the person to try); null: not that
+    _checkNo(label, c) {
+      const r = (this._checkRes.get(label) || new Map()).get(c.id);
+      return !r || !r.no || this._sync.resultOf(label, c.id) || canon(r.of) !== canon(c) ? null : r.no !== 'left' ? 'again' : r.on === this._checkWith(label) ? 'left' : null;
+    },
+    _checkNoWas(label, c, words) { const r = this._checkRes.get(label).get(c.id); return words[r.ok ? 'ok' : r.unsure ? 'unsure' : 'bad']; },
+    // ... counted: { n, ok, failed, unsure, old: those with no answer for how things are now, again, left: how many of these are being run
+    // again, and how many couldn't be confirmed (_checkNo), at: when the oldest answer was given }
     _checkStand(label) {
-      const n = this._checksOf(label).length, xs = n ? [...this._checkResOf(label).values()] : [], many = (f) => xs.filter(f).length;
-      return { n, ok: many((x) => x.ok), failed: many((x) => !x.ok && !x.unsure), unsure: many((x) => !x.ok && x.unsure), old: n - xs.length, at: xs.length ? Math.min(...xs.map((x) => x.at)) : null };
+      const n = this._checksOf(label).length, xs = n ? [...this._checkResOf(label).values()] : [], many = (f) => xs.filter(f).length, no = n > xs.length ? this._checksOf(label).map((c) => this._checkNo(label, c)) : [];
+      return { again: no.filter((x) => x === 'again').length, left: no.filter((x) => x === 'left').length, n, ok: many((x) => x.ok), failed: many((x) => !x.ok && !x.unsure), unsure: many((x) => !x.ok && x.unsure), old: n - xs.length, at: xs.length ? Math.min(...xs.map((x) => x.at)) : null };
     },
     // the first of its checks, in their order, that failed; else that can't tell: the one meant where a function is said to have one
     _checkFirstBad(label) {
@@ -604,14 +615,18 @@ export const problemsPart = {
       const list = this._checksOf(label).filter((c) => !ids || ids.includes(c.id));
       const sum = () => { const res = this._checkResOf(label), xs = list.map((c) => res.get(c.id)).filter(Boolean); return { n: list.length, done: xs.length, failed: xs.filter((x) => !x.ok && !x.unsure).length, unsure: xs.filter((x) => !x.ok && x.unsure).length }; };
       if (!list.length || this._ver) return { n: list.length, done: 0, failed: 0, unsure: 0 };
-      const have = this._checkResOf(label), todo = force ? list : list.filter((c) => !have.has(c.id) || have.get(c.id).kept);
+      // (0.39.0b12) one that couldn't be confirmed is tried again when it is asked for, or something it is of moved; one that waits to be
+      // tried again has its moment (_checksTold)
+      const have = this._checkResOf(label), was = this._checkRes.get(label) || new Map(), waits = (c) => (was.get(c.id) || {}).no !== 'run' && !!this._checkNo(label, c);
+      if (force && list.some((c) => this._checkNo(label, c) === 'left')) { this._heldOld(); this._chkLeft.delete(label); }
+      const todo = force ? list : list.filter((c) => (!have.has(c.id) || have.get(c.id).kept) && !waits(c));
       if (!todo.length) { this._checksTell(label); return sum(); }
       const on = this._checkWith(label), run = await this._checksWith(label, todo, given), got = this._checkRes.get(label) || new Map(), mine = new Map();
       for (let idx = 0; idx < todo.length; idx++) {
         const c = todo[idx];
         let x;
         try {
-          const held = this._checkHeld(label, c), o = await run.of(run.items[idx]), r = await runCheck(held, o);
+          const held = this._checkHeld(label, c), o = await run.of(run.items[idx], { ids: run.ids[idx], start: held.start }), r = await runCheck(held, o);
           x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: Object.fromEntries(o.given), from: this._checkFrom(c, r), ran: [...new Set((r.log || []).filter((e) => e.kind === 'run' && e.outcome === 'finished').map((e) => e.key))], uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
         } catch (e) { x = { ok: false, unsure: errText(e), res: [] }; }
         Object.assign(x, { of: c, on, at: Date.now() });
@@ -640,11 +655,17 @@ export const problemsPart = {
     },
     async _checksTold(label, list, told, now) {
       const r = await this._sync.checksRan(label, told);
-      this._pageRefresh();
       const got = this._checkRes.get(label) || new Map(), left = r && r.known ? list.filter((c) => !r.took.includes(c.id) && got.get(c.id) === now.get(c.id)) : [], n = left.length ? (this._chkLeft.get(label) || 0) + 1 : 0;
       this._chkLeft.set(label, n);
+      // (0.39.0b12) said to be of something else: no answer from this moment on, on any count (it stood as "Passes, on what is saved" for
+      // as long as the page was open). One nobody could compare (nobody answered, or Home Assistant is starting) may be right: it stays
+      const other = left.filter((c) => r.other.includes(c.id));
+      other.forEach((c) => { got.get(c.id).no = n <= LEFT_MAX ? 'again' : 'left'; });
+      if (other.length) this._applyCheckProblems(label);
+      if (other.length && this._data.ui.current === label) this._renderChecks();
+      this._pageRefresh();
       // (something it was given is another in Home Assistant, and this board hadn't heard: all of it is read anew)
-      if (n && n <= LEFT_MAX) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (n - 1), () => { this._heldOld(); left.forEach((c) => got.delete(c.id)); return this._runChecks(label); });
+      if (n && n <= LEFT_MAX) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (n - 1), () => { this._heldOld(); left.forEach((c) => { const x = got.get(c.id); if (x && x.no) x.no = 'run'; else got.delete(c.id); }); return this._runChecks(label); });
     },
     // why a check didn't pass, in plain words ('' when it did)
     _checkWhy(c, x) {
@@ -666,34 +687,39 @@ export const problemsPart = {
     // (0.39.0b11) o.given: Map(what → its mark, null: there was none) of all a run is handed: its automations and scripts, a script one
     // of them calls on the way, a scene it turns on, the rule of each helper it works out ("rule:<entity>"), what an area, a floor,
     // a label or a device it asks for holds ("target:area:<id>"). An answer is of just these; the integration holds them against
-    // what Home Assistant has (reader.given_now, checks.py)
+    // what Home Assistant has (reader.given_now, checks.py). (0.39.0b12) And of what the home adds besides: which automations and scripts it
+    // was handed to begin with ("items": the ones met on the way are none of these), which of the automations were on, where the
+    // check doesn't say ("on:<entity>"), which entity an id of the registry stands for ("reg:<id>"), and the time zone ("zone").
+    // of(items, { ids: all it was to be handed, also one that couldn't be read; start: the check's })
     async _checksWith(label, list, given, also = []) {
       const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).filter((e) => /^(automation|script)\./.test(e));
       const cfgOf = new Map((given || []).map((x) => [x.id, x.cfg]));
-      const itemsFor = async (c) => {
-        const ids = [...new Set(members.concat(c.items || []))];
+      const ids1 = list.map((c) => [...new Set(members.concat(c.items || []))]);
+      const itemsFor = async (ids) => {
         const cfgs = await Promise.all(ids.map((e) => (cfgOf.has(e) ? cfgOf.get(e) : this._fetchConfig(e))));
         return ids.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg);
       };
-      const itemsList = await Promise.all(list.map((c) => itemsFor(c)));
+      const itemsList = await Promise.all(ids1.map((ids) => itemsFor(ids)));
       const derived = await this._followRules(label, [...new Map(itemsList.flat().map((x) => [x.id, x.cfg])), ...also.map((x) => [x.id, x.cfg])],
         list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))).concat(label ? this._fnRules(label).flatMap(expEnts) : []), this._hass.states);
       const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
       const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()),
         entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived };
-      const of = async (items) => {
-        const cfgs = items.map((x) => x.cfg), given = new Map(items.map((x) => [x.id, this._markOf(x.cfg)])), rules = Object.entries(derived), mq = rules.filter(([, d]) => d.rule.kind === 'mqtt'), ruled = ([k, d]) => given.set('rule:' + k, this._markOf(d.rule));
+      const of = async (items, w = {}) => {
+        const ids = (w.ids || items.map((x) => x.id)).filter((id) => /^(automation|script)\./.test(id)), says = (v) => textMark(canon(v));
+        const cfgs = items.map((x) => x.cfg), given = new Map([...ids.map((id) => [id, null]), ...items.map((x) => [x.id, this._markOf(x.cfg)]), ['items', says([...ids].sort())], ['zone', says(o.tz)],
+          ...ids.filter((id) => id.startsWith('automation.') && !(w.start || {})[id]).map((id) => ['on:' + id, says((o.states[id] || {}).state !== 'off')])]), rules = Object.entries(derived), mq = rules.filter(([, d]) => d.rule.kind === 'mqtt'), ruled = ([k, d]) => given.set('rule:' + k, this._markOf(d.rule));
         rules.filter((x) => !mq.includes(x)).forEach(ruled);
         // (what a run is given is one thing from its start to its end, and for the second run of the same check too (runCheck): an area
         // that got a light in between made the check "can't tell", and its answer was of neither)
         const held = new Map(), note = async (id, read) => { if (!held.has(id)) held.set(id, read()); const v = await held.get(id); if (!given.has(id)) given.set(id, this._markOf(v)); return v; };
-        return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o, { given, fetch: (id) => note(id, () => o.fetch(id)), scene: (id) => note(id, () => o.scene(id)),
+        return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o, { given, entityOf: (x) => { const e = o.entityOf(x); given.set('reg:' + x, e == null ? null : says(e)); return e; }, fetch: (id) => note(id, () => o.fetch(id)), scene: (id) => note(id, () => o.scene(id)),
           // (an MQTT entity's rule says which messages it goes by: it is part of a run that sent one, and of no other)
           onMqtt: () => { mq.splice(0).forEach(ruled); },
           resolve: (ref) => { const k = 'target:' + ref; if (!held.has(k)) { const l = o.resolve(ref); held.set(k, l); given.set(k, textMark(canon([...l].sort()))); } return held.get(k); } });
       };
-      return { items: itemsList, of };
+      return { items: itemsList, ids: ids1, of };
     },
     _checkProblems(label) {
       const res = this._checkResOf(label);
