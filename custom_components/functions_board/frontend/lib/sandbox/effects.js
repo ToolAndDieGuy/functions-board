@@ -103,7 +103,7 @@ export function sbxEffect(dom, svc, cur, d, nowIso) {
       const at = {};
       if (d.brightness != null) at.brightness = num(d.brightness);
       if (d.brightness_pct != null) at.brightness = Math.round((num(d.brightness_pct) || 0) * 2.55);
-      ['color_temp_kelvin', 'rgb_color', 'hs_color', 'xy_color', 'effect'].forEach((k) => { if (d[k] != null) at[k] = d[k]; });
+      ['color_temp_kelvin', 'rgb_color', 'rgbw_color', 'rgbww_color', 'hs_color', 'xy_color', 'effect'].forEach((k) => { if (d[k] != null) at[k] = d[k]; });
       if (at.brightness === 0) return ['off', {}];
       return ['on', at];
     }

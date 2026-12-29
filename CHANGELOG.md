@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+What an outside review found in 0.39.0b13: five places where an answer went by something that stood in for what it was about (when a
+change was, how a day ended, how often something happened) and not by the thing itself.
+
+### Changed
+
+- **Explore and Shake it say for how long, and when**, not only how a scenario ends: "Porch lamp is on for 17 h 28 min instead of 1 h, from
+  1:32 PM instead of 6:00 AM the next day". It said "Goes as a day with nothing done does" of a lamp that was on all day, since both ended
+  off. Running at another time, more often, or with another message is said too.
+- **Where scenarios that end alike take different times, Shake it says how far apart**, with **Show the longest** or **Show the shortest**
+  beside **Show**.
+- **What made no difference** in a shake now means just that: the same runs, at the same times, for as long. It only went by how it ended.
+
+### Fixed
+
+- **Compare on recorded history** said "Still passes" where the record had broken a rule, if the change it had left out came before the time
+  the rule was about and still held then. It says **Can't tell**, and why: what both versions take to be so, and from when. A light that
+  only took longer to get there than it does here can't be told either; up to 2 seconds of that is a device answering, and decides nothing.
+- **A color counts as on its way** to another only when all of it is: green was taken for a step from red to a brighter red, and
+  left out. Colors with white in them (RGBW, RGBWW) and hues that pass 359° are read right too.
+- **The sandbox sets RGBW and RGBWW colors** a light is given. It left them as they were.
+- **A failed check on an automation that ran more than once** says of each run what that one did first. A run that was stopped at once was
+  given what the next one did.
+- **Suggested rules** count scenarios: a light that came on three times in one was "shown by 3 scenarios of 1".
+
 ## 0.39.0b13 (2026-12-29)
 
 0.39.0b13 has what an outside review found in 0.39.0b12, and what else had the same cause. Most of it is about what a number or a time

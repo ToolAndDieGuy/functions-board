@@ -334,7 +334,7 @@ export const USES = {
     timeline: ['_tlBarHtml', '_tlGo', '_tlRowHtml'],
   },
   compare: {
-    core: ['_boxName', '_expText', '_fmtState', '_known', '_put', '_ranGot'],
+    core: ['_boxName', '_expText', '_fmtState', '_known', '_put', '_ranGot', '_stLow', '_valLow'],
     drawing: ['_applyFocus'],
     go: ['_goBackWords'],
     inspector: ['_inspWidth'],

@@ -312,6 +312,29 @@ test('0.39.0 Explore on a function that runs every day: the day is told once, an
   done();
 });
 
+// an outside audit (D02): a lamp that motion turned on at once, and seven o'clock off, was said to go as a day with nothing done does
+test('0.39.0b14 Shake it: what ends alike is told by its example, with for how long, and how far the others lie from it', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page } = await imported(browser), P = 'binary_sensor.porch_motion', V = 'light.porch', O = 'binary_sensor.porch_door', at = (t) => ({ trigger: 'time', at: t });
+  await fake.setState(P, 'off', { friendly_name: 'Porch motion', device_class: 'motion' }); await fake.setState(V, 'off', { friendly_name: 'Porch lamp' }); await fake.setState(O, 'off', { friendly_name: 'Porch door', device_class: 'door' });
+  await loadFunction(fake, { automation: [{ id: 'm1', alias: 'Motion or dawn', mode: 'single', triggers: [{ trigger: 'state', entity_id: P, to: 'on' }, at('06:00:00')], conditions: [{ condition: 'state', entity_id: V, state: 'off' }], actions: [{ action: 'light.turn_on', target: { entity_id: V } }] },
+    { id: 's1', alias: 'Stop at seven', mode: 'single', triggers: [at('07:00:00')], conditions: [], actions: [{ action: 'light.turn_off', target: { entity_id: V } }] },
+    { id: 'o1', alias: 'Door left open', mode: 'single', triggers: [{ trigger: 'state', entity_id: O, to: 'on', for: '00:15:00' }], conditions: [], actions: [{ action: 'persistent_notification.create', data: { message: 'open' } }] }] }, 'Porch');
+  const now = Date.now() / 1000;
+  fake.history = Object.fromEntries([P, O].map((k) => [k, ['off', 'on', 'off'].map((s, i) => ({ s, lu: now - 6 * 86400 + i * 3600, a: {} }))]));
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => [...b._$.side.querySelectorAll('*')].some((x) => /Porch/.test(x.textContent)) || null), 8000).catch(() => null);
+  await openFn(page, /Porch/);
+  await openEx(page); await shakeIt(page); await found(page, 'shake');
+  const s = await D(page, (b) => { const r = b._sbx.ex.res; return { rows: [...b._$.drawer.querySelectorAll('.sbex [data-key="shake"] .sbxout')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), eg: r.outcomes.map((o) => { const x = r.all.get(o.key), h = x.held['light.porch']; return [o.n, x.ms, h ? h.in.on.ms : 0, x.idle ? x.idle.held['light.porch'].in.on.ms : null, o.wide && [o.wide.lo, o.wide.hi, o.wide.n]]; }) }; });
+  const off = s.rows.find((x) => /Porch lamp is on for/.test(x)) || '';
+  check('0.39.0b14 (D02) for how long the lamp is on, and from when, of the example behind Show; never "as a day with nothing done"', /Porch lamp is on for .+ instead of (1 h|1:00:00|60 min).*, from .+ instead of .+\./.test(off) && !s.rows.some((x) => /Goes as a day/.test(x) && /Porch motion to on/.test(x)), s);
+  check('0.39.0b14 (D02) ... and that the time varies among them, where it does', s.eg.every((e, i) => !!e[4] === /the time varies/.test(s.rows[i])) && s.rows.some((x) => /the time varies(:| in them:) Porch lamp is on for .+ to .+\./.test(x) && /Show the (longest|shortest)/.test(x)), s);
+  if (process.env.FB_SHOT) for (const w of [360, 412, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(500); await D(page, (b) => { const y = b._$.drawer.querySelector('.sbxended'); if (y) y.scrollIntoView({ block: 'start' }); }); await page.screenshot({ path: `/tmp/d02-${w}.png` }); }
+  check('0.39.0b14 (D02) ... no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
 // 0.39.0b9 on a phone Explore, opened from a function's Checks, ended behind the wrong side: "Do", with the answer of no height
 // (Astra's review of b8: A22). What a person can see is asked here, not what the board holds
 test('0.39.0 Explore on a phone, opened from Checks: its answer is in sight, and going back to Do meanwhile is left alone', async ({ browser, fake }) => {

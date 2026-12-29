@@ -61,11 +61,12 @@ export function suggestRules(runs, real, have = [], o = {}) {
         }));
       }
     });
-    // how long it stays in the state an automation put it in
+    // how long it stays in the state an automation put it in: the longest of all the times, shown by the scenarios it was seen in (after
+    // 0.39.0b13: three times in one day were counted as three scenarios of the one)
     log.forEach((e) => {
       if (!ok(e.key) || !moved(e)) return;
       const k = e.key + '|' + ri, was = open.get(k);
-      if (was) { const b = bound.get(e.key) || { max: 0, n: 0, s: was.s }; b.max = Math.max(b.max, (e.t - was.t) / 1000); b.n++; bound.set(e.key, b); open.delete(k); }
+      if (was) { const b = bound.get(e.key) || { max: 0, runs: new Set(), s: was.s }; b.max = Math.max(b.max, (e.t - was.t) / 1000); b.runs.add(ri); bound.set(e.key, b); open.delete(k); }
       if (e.set && active(e.key, e.to)) open.set(k, { t: e.t, s: String(e.to) });
     });
     open.forEach((v, k) => { if (k.endsWith('|' + ri)) { unbound.add(k.slice(0, k.lastIndexOf('|'))); open.delete(k); } });
@@ -79,9 +80,9 @@ export function suggestRules(runs, real, have = [], o = {}) {
     if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: c.runs.size, of: runs.length });
   });
   bound.forEach((b, id) => {
-    if (unbound.has(id) || b.n < (o.least || 2)) return;
+    if (unbound.has(id) || b.runs.size < (o.least || 2)) return;
     const secs = nice(b.max * 1.2), x = secs == null ? null : cleanRule({ k: 'atmost', id, is: b.s, secs });
-    if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: b.n, of: runs.length });
+    if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: b.runs.size, of: runs.length });
   });
   // one of each pair of entities at most (the answer to something is said once), the most often shown first
   // (0.39.0b8) and those about states before those about an attribute, which are read less easily and meant less often

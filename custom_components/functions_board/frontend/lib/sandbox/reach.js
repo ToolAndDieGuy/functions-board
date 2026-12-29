@@ -9,7 +9,7 @@ import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
 import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
 import { sbxStep } from './effects.js';
 import { durMs, numWhole, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
-import { didBy, endOf, endStates, leftBy } from './outcome.js';
+import { didBy, endOf, endStates, heldIn, leftBy, wholeSig } from './outcome.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
@@ -66,7 +66,7 @@ export function reachHarvest(ex, r, o = {}) {
   // (fewer things done is better; then fewer steps before the last of them, then less time waited)
   const lastAct = r.steps.reduce((a, s, i) => (s.op !== 'advance' ? i : a), -1);
   const waited = r.steps.slice(0, lastAct + 1).reduce((a, s) => a + (s.op === 'advance' ? s.ms : 0), 0);
-  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads], did: didBy(eng, sbxGoing(eng)), end: endStates(eng), ms: eng.now - eng.t0 };
+  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads], did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 };
   ex.tried++;
   ex.targets.forEach((t) => {
     const lvl = look.ran.has(t.id) ? 2 : look.started.has(t.id) ? 1 : 0;
@@ -85,8 +85,8 @@ export function reachHarvest(ex, r, o = {}) {
   if (look.asked) ex.asked++;
   if (ex.runs.length < RUNS_KEPT) ex.runs.push({ t0: eng.t0, end: eng.now, log: look.log });
   if (o.shake) {
-    const sig = sigOf(look.out), m = ex.outcomes.get(sig) || { n: 0, sc, out: look.out };
-    m.n++; if (sc.cost < m.sc.cost) m.sc = sc;
+    const sig = sigOf(look.out), m = ex.outcomes.get(sig) || { n: 0, sc, out: look.out, span: new Map() };
+    m.n++; spanOf(m.span, sc); if (sc.cost < m.sc.cost) m.sc = sc;
     ex.outcomes.set(sig, m);
     // the same things set, ending another way: the order or the waits between them made the difference
     const ck = canon(r.steps.filter((s) => s.op === 'set').map((s) => [setKey(s), s.attrs && s.state == null ? canon(s.attrs) : String(s.state)]).sort()), by = ex.byCombo.get(ck) || new Map();
@@ -94,6 +94,27 @@ export function reachHarvest(ex, r, o = {}) {
     ex.byCombo.set(ck, by);
   }
   return look;
+}
+// (after 0.39.0b13) scenarios that end alike are one line, told by one of them; what each has of its own is for how long. For each thing and
+// state the least and the most, and in which scenario: span: Map(how long they took → { n: how many, first, by: Map(→ { k, id, attr, state, lo, hi }) }),
+// since only those that took as long can be held beside each other
+function spanOf(span, sc) {
+  const g = span.get(sc.ms) || { n: 0, first: null, by: new Map() }, ms = (k, v) => { const h = sc.held[k]; return (h && h.in[v] && h.in[v].ms) || 0; };
+  Object.entries(sc.held).forEach(([k, h]) => Object.keys(h.in).forEach((v) => {
+    // (new here: those before had it for no time)
+    if (v !== h.was && !g.by.has(k + '|' + v)) { const x = { ms: g.first ? 0 : ms(k, v), sc: g.first || sc }; g.by.set(k + '|' + v, { k, id: h.id, attr: h.attr, state: v, lo: x, hi: x }); }
+  }));
+  g.by.forEach((q) => { const x = { ms: ms(q.k, q.state), sc }; if (x.ms < q.lo.ms) q.lo = x; if (x.ms > q.hi.ms) q.hi = x; });
+  g.first = g.first || sc; g.n++;
+  span.set(sc.ms, g);
+}
+// the thing whose time varies the most among them, a state before a value of it → { id, attr, state, lo, hi, n: how many took as long, far: the scenario
+// furthest from the one they are told by, more: that is the longest }, or null: they all took as long as each other
+function widest(m) {
+  const g = m.span.get(m.sc.ms), far = (q) => q.hi.ms - q.lo.ms, q = g && [...g.by.values()].filter((x) => far(x) >= 1000).sort((a, b) => !!a.attr - !!b.attr || far(b) - far(a))[0];
+  if (!q) return null;
+  const h = m.sc.held[q.k], mine = (h && h.in[q.state] && h.in[q.state].ms) || 0, more = q.hi.ms - mine >= mine - q.lo.ms;
+  return { id: q.id, attr: q.attr, state: q.state, lo: q.lo.ms, hi: q.hi.ms, n: g.n, far: (more ? q.hi : q.lo).sc, more };
 }
 const actsOf = (steps) => canon(steps.filter((s) => s.op !== 'advance'));
 // what goes on with nothing done (but what every scenario begins with), for as long as each scenario found took: what they are told
@@ -106,7 +127,7 @@ async function reachIdle(mk, ex, base, halt) {
     if (!ex.idle.has(ms)) await sbxSeek(mk, () => null, Object.assign({}, base, { singles: false, random: false, plans: [ms > DAY && ms - before > 36e5 ? [{ wait: ms - before - 36e5 }] : []], max: 1, budget: 5000, stopped: halt, onRun: (r) => idleOf(ex, r.eng) }));
   }
 }
-const idleOf = (ex, eng) => { ex.idle.set(eng.now - eng.t0, { out: reachLook(eng).out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), ms: eng.now - eng.t0 }); };
+const idleOf = (ex, eng) => { ex.idle.set(eng.now - eng.t0, { out: reachLook(eng).out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 }); };
 // a scenario as it is shown and kept: its steps up to a minute after the last thing the function did (whole: or after the
 // last thing done to it, when that is later: a shake's scenario is all of what it set)
 export const reachSteps = (sc, whole) => seekTrim(sc.steps, sc.t0, (whole ? Math.max(sc.stop, sc.lastT) : sc.stop) + AFTER);
@@ -271,20 +292,22 @@ export async function sbxReach(mk, ex, o = {}) {
 // a shake (shake.js): its scenarios played and taken in like any other, and gathered by how they ended. o.ids: what was
 // shaken (setKey). Each of those is then tried for whether it made any difference: a few of the scenarios that set it are played again
 // without it, and it is said to have made none only when every one of them ended as before
+// (after 0.39.0b13: and went as before: what decided only how long the lamp was on was said to make no difference)
+const allOf = (look) => sigOf(look.out) + wholeSig(look.sc);
 export async function sbxShakeRun(mk, ex, plans, o = {}) {
   const began = Date.now(), probe = mk();
   await probe.start();
   const cfgOf = (id) => (probe.items.get(id) || {}).cfg, before = ex.tried, sigs = [], inner = innerOf(probe);
   const of = Object.assign({}, reachSeekOf(o.cfgs || [...probe.items.values()].map((x) => x.cfg), o.tz, probe.real), { prefix: o.prefix, breathe: o.breathe, singles: false, random: false, stopped: o.stopped });
   await sbxSeek(mk, () => null, Object.assign({}, of, { plans, max: plans.length, budget: o.budget || 60000,
-    onProgress: () => { if (o.onProgress) o.onProgress(ex); }, onRun: (r) => { sigs.push(sigOf(reachHarvest(ex, r, { cfgOf, shake: !o.plain }).out)); } }));
+    onProgress: () => { if (o.onProgress) o.onProgress(ex); }, onRun: (r) => { sigs.push(allOf(reachHarvest(ex, r, { cfgOf, shake: !o.plain }))); } }));
   const played = ex.tried - before;
   if (o.ids && played >= plans.length) {
     const inert = [];
     for (const id of o.ids) {
       const with1 = plans.map((p, i) => ({ p, i })).filter((x) => x.p.some((s) => s.op === 'set' && setKey(s) === id)), pick = with1.filter((x, j) => j % Math.max(1, Math.floor(with1.length / 6)) === 0).slice(0, 6), got = [];
       if (pick.length < 3) continue;
-      await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(sigOf(reachHarvest(ex, r, { cfgOf, inner }).out)); } }));
+      await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(allOf(reachHarvest(ex, r, { cfgOf, inner }))); } }));
       if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);
     }
     ex.inert = inert;
@@ -314,7 +337,7 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
 
 // what a search came to, as it is shown: each scenario worth keeping once, with what it reaches
 export function reachResult(ex) {
-  const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
+  const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, held: sc.held, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
   const pieces = [...ex.targets.values()].map((t) => {
     const s = t.sc ? add(t.sc, t.level === 2 ? t.id : null) : null;
     return { id: t.id, level: t.level, looked: !!t.looked, none: !!t.none, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.slice(2)) };
@@ -332,7 +355,7 @@ export function reachResult(ex) {
     all: scs,
     goals: ex.goals.map((g) => ({ key: g.key, kind: g.kind, x: g.x, found: g.found, tried: g.tried })),
     loops: ex.loops.map((sc) => add(sc, null)), unknown: [...ex.unknown.values()].map((u) => ({ svc: u.svc, by: u.by, key: add(u.sc, null).key })), asked: ex.asked,
-    outcomes: [...ex.outcomes.values()].sort((a, b) => b.n - a.n).map((m) => ({ n: m.n, out: m.out, key: add(m.sc, null, true).key })),
+    outcomes: [...ex.outcomes.values()].sort((a, b) => b.n - a.n).map((m) => { const w = widest(m); return { n: m.n, out: m.out, key: add(m.sc, null, true).key, wide: w && Object.assign({}, w, { far: add(w.far, null, true).key }) }; }),
     orders: ex.orders ? ex.orders.list.map((f) => [f.a, f.b].map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))) : least.map(({ m }) => [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2).map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))),
     ordersIn: ex.orders ? Math.max(0, ex.orders.of - ex.orders.list.length) : ord.length - least.length, inert: [...inert],
   };

@@ -4,7 +4,7 @@ import { P, T } from '../i18n.js';
 import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, ruleParts, runRule, RULE_KINDS, sbxGoing } from './rules.js';
-import { cutOf, runsOf } from './outcome.js';
+import { endedOf, runsOf } from './outcome.js';
 import { attrStr } from './values.js';
 import { timeText } from '../times.js';
 
@@ -119,7 +119,7 @@ export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } 
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
-export const ANSWERS = 3;
+export const ANSWERS = 4;
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
 // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
@@ -260,7 +260,7 @@ export async function playCheck(c, o, live) {
     const r = runsOf(x.id, eng.log, going), got = r.ends.concat(r.still.length ? ['running'] : []).join(', ') || 'none';
     // (one that ran to the end settles both, whatever is still going)
     if (x.k !== 'notran' && r.still.length && !r.finished) return notYet(x.id, got, r.still);
-    const more = cutOf(x.id, eng.log, going);
+    const more = endedOf(x.id, eng.log, going);
     if (x.k === 'ran') return Object.assign({ ok: r.finished > 0, got }, more);
     if (x.k === 'stopped') return Object.assign({ ok: r.stopped > 0 && !r.finished, got }, more);
     // (0.36.4, D08) "doesn't run" about something the sandbox doesn't hold, or can't start: unsure, not a pass

@@ -451,7 +451,18 @@ const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(o
     const cases = { finished: [turn], stopped: [turn, { stop: 'Done' }], 'stopped first': [{ stop: 'Done' }, turn], error: [turn, { stop: 'No', error: true }], going: [turn, { delay: 30 }], condition: [turn, { condition: 'state', entity_id: MOTION, state: 'off' }] };
     for (const [k, a] of Object.entries(cases)) { const r = await chk(dry, pump(a), go, of('once', 'never', 'ran', 'stopped', 'notran')); table[k] = r.res.map((x) => (x.unsure && x.unsure.length ? '?' : x.ok ? 'y' : 'n')).join(''); }
     const cut = (await chk(dry, pump(cases.stopped), go, of('notran', 'ran'))).res, held = (await chk(dry, pump([turn], { conditions: [{ condition: 'state', entity_id: PUMP, state: 'on' }] }), go, of('ran'))).res[0], none = (await chk(dry, pump(cases['stopped first']), go, of('notran'))).res[0];
-    check('0.39.0b13 one that was stopped on its way says that it had started, and what it did first; one its conditions stopped doesn\'t', cut.every((x) => !x.ok && x.part && x.did.svc === 'switch.toggle' && x.did.ents.join() === PUMP) && !held.part && none.part && none.did === null, [cut, held, none]);
+    check('0.39.0b13 one that was stopped on its way says that it had started, and what it did first; one its conditions stopped doesn\'t', cut.every((x) => !x.ok && x.part && x.did.stopped.svc === 'switch.toggle' && x.did.stopped.ents.join() === PUMP) && !held.part && none.part && none.did.stopped === null, [cut, held, none]);
+    // (after 0.39.0b13, an outside audit, D03) what a run did is its own, not what the next one of the same automation did
+    {
+      const GO = 'input_boolean.go', st = { [GO]: S('on'), [MOTION]: S('off'), [PUMP]: S('off') }, gate = { condition: 'state', entity_id: GO, state: 'off' }, trig = [on(MOTION, 'on')], say = (x) => [x.part, ...['stopped', 'finished'].map((k) => (k in x.did ? (x.did[k] ? x.did[k].svc : 'nothing') : '-'))].join();
+      const two = (gap) => [set(MOTION, 'on'), ...(gap ? [wait(gap)] : []), set(GO, 'off'), set(MOTION, 'off'), set(MOTION, 'on'), wait(1000)], own = {};
+      for (const gap of [5000, 0]) own[gap] = say((await chk(st, pump([gate, turn], { triggers: trig }), two(gap), of('notran'))).res[0]);
+      check('0.39.0b14 (D03) one stopped before it did anything isn\'t given what the next run did, five seconds later or in the same moment', Object.values(own).every((x) => x === 'true,nothing,switch.toggle'), own);
+      // (the first is still waiting when the second does something, and is stopped after it)
+      const par = pump([{ if: [{ condition: 'state', entity_id: GO, state: 'on' }], then: [{ delay: 10 }, { stop: 'Late' }] }, turn], { mode: 'parallel', triggers: trig });
+      const over = say((await chk(st, par, [set(MOTION, 'on'), wait(1000), set(GO, 'off'), set(MOTION, 'off'), set(MOTION, 'on'), wait(20000)], of('notran'))).res[0]);
+      check('0.39.0b14 (D03) ... nor of two that go on side by side', over === 'true,nothing,switch.toggle', over);
+    }
     const shut = await chk(dry, pump([turn], { conditions: [{ condition: 'state', entity_id: PUMP, state: 'on' }] }), go, of('once', 'never', 'ran', 'stopped', 'notran'));
     check('0.39.0b12 (B07) ran once, never ran, runs to the end, is stopped, doesn\'t run: said alike of a run that finished, was stopped (by a step, at once, by a condition), ended in an error, is still going', JSON.stringify(table) === JSON.stringify({ finished: 'ynynn', stopped: 'ynnyn', 'stopped first': 'ynnyn', error: 'ynnnn', going: 'yn??n', condition: 'ynnyn' }), table);
     check('0.39.0b12 (B07) ... and one its conditions didn\'t let start never ran', shut.res.map((x) => (x.ok ? 'y' : 'n')).join('') === 'nynyy', shut.res);

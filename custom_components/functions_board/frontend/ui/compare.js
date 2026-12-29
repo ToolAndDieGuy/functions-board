@@ -1,4 +1,4 @@
-import { attrStr, cmpRecorded, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpFirst, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpFirst, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpRun, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -300,7 +300,7 @@ export const comparePart = {
         const { own: n, took: left, ...ck } = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
         own = n; took = left;
         if (!mine()) return null;
-        r = cmpRecordPut(cmpPut(ck, await cmpRun(ck, o, { items }), await cmpRun(ck, o, { items: ed, attrs })), cmpRecorded(raw), took);
+        r = cmpRecordPut(cmpPut(ck, await cmpRun(ck, o, { items }), await cmpRun(ck, o, { items: ed, attrs })), raw, took);
         if (!mine()) return null;
         const also = [r.saved, r.edited].flatMap((x) => x.gaps.filter((g) => g.why === 'uncaptured').flatMap((g) => g.ids)).filter((id) => this._hass.states[id] && !all.includes(id) && !more.has(id));
         if (!also.length) break;
@@ -383,6 +383,13 @@ export const comparePart = {
       const hit = ruleEnts(b.x).map((k) => ({ k, s: cmpLane(one, side, k).find((l, i) => i > 0 && l.t === b.t) })).find((y) => y.s);
       return hit ? `<span class="cmpen" title="${esc(hit.k)}">${esc(this._boxName(hit.k))}</span> → ${esc(this._fmtState(hit.k, hit.s.s))}` : '';
     },
+    // why neither version breaks what was broken in the record. as: what they take for granted (compare.js cmpRecordPut)
+    _cmpRecWhy(one, as) {
+      if (!as) return T('cmp_rec_other');
+      if (as.brief) return T('cmp_rec_brief');
+      const name = `<b title="${esc(as.id)}">${esc(this._subjName(as.id, as.attr))}</b>`, to = `<b>${esc(as.attr ? this._valLow(this._subjVal(as.id, as.attr, attrStr(as.to))) : this._stLow(as.id, String(as.to)))}</b>`, t = esc(this._cmpWhen(as.t, one));
+      return as.way ? T('cmp_rec_guess', { name, to, t }) : T('cmp_rec_slow', { name, to, t });
+    },
     // one expectation: its outcome, what it is, and when it was broken in which version
     // (calm: a thing that comes out otherwise and is no fault: said without the word for one)
     _cmpRowHtml(one, r, calm) {
@@ -394,8 +401,8 @@ export const comparePart = {
       const half = r.outcome === 'cant' && rule && r.told && r.told.some((x) => x === false) ? this._cmpTwo(...['saved', 'edited'].map((v, i) => (r.told[i] == null ? T('cmp_unknown') : at(r[v]))), one.sides) : '';
       const sub = r.outcome === 'cant' ? half + esc(unk ? (going ? T('cmp_cant_going', { what: unk }) : T('cmp_cant_of', { what: unk })) : cap(one.unsure || T('cmp_cant_row'))) : r.outcome === 'same' || r.outcome === 'idle' ? '' : rule ? this._cmpTwo(at(r.saved), at(r.edited), one.sides) : this._cmpTwo(r.saved.ok ? T('cmp_holds') : got(r.saved), r.edited.ok ? T('cmp_holds') : got(r.edited), one.sides);
       // (0.39.0b13) broken in what was recorded, and by neither version here: said, with why it may be
-      const rec = r.rec ? `<p class="cmprec">${T('cmp_rec', { how: esc(this._ruleBroke(x, r.rec, one)) })} ${r.rec.guess ? T('cmp_rec_guess') : T('cmp_rec_other')}</p>` : '';
-      return result({ key: `${one.id}|${r.i}`, how: calm ? 'differs' : HOW[r.outcome], cls: `cmpr cmpr-${calm ? 'calm' : r.outcome}`, title: `${calm ? '' : tag(word(), tone) + ' '}<span class="cmpx">${this._expText(x)}</span>`, say: (r.rec && r.rec.guess ? '' : sub) + rec });
+      const rec = r.rec ? `<p class="cmprec">${T('cmp_rec', { how: esc(this._ruleBroke(x, r.rec, one)) })} ${this._cmpRecWhy(one, r.rec.as)}</p>` : '';
+      return result({ key: `${one.id}|${r.i}`, how: calm ? 'differs' : HOW[r.outcome], cls: `cmpr cmpr-${calm ? 'calm' : r.outcome}`, title: `${calm ? '' : tag(word(), tone) + ' '}<span class="cmpx">${this._expText(x)}</span>`, say: (r.rec && r.outcome === 'cant' ? '' : sub) + rec });
     },
 
     // an outcome as its tag, and the outcomes of many counted (for whoever lists comparisons: a version's dialog)
@@ -465,7 +472,7 @@ export const comparePart = {
       // (0.39.0b11) the functions it reaches that nothing was tried in: beside the answer, which says nothing of them
       const nFar = c.far ? c.far.list.length : 0, bare = this._cmpFarBare(c), farLine = bare && worst !== 'broken' ? link('far', bare === nFar ? P('cmp_sum_far', nFar) : P('cmp_sum_far_some', bare, { of: nFar }), T('cmp_to_far')) : '';
       const t = wAt && wAt.at != null && (worst === 'broken' || worst === 'already') ? `<span class="cmpt">${esc(this._cmpWhen(wAt.at, wOne))}</span>` : '', word = worst ? `<b class="cmpw">${OUT[worst][0]()}</b>` : '';
-      const head = worst ? say('v-' + worst, SIGNS[HOW[worst]], (t ? (wOne.end - wOne.at < 25 * 36e5 ? T('cmp_v_at', { what: word, t }) : `${word}: ${t}`) : word) + (worst === 'cant' ? ` ${wOne.unknown.length && wOne.unknown.every((u) => u.going) ? T('cmp_s_cant_going') : T('cmp_s_cant')}` : ''), sure + why + about + farLine)
+      const head = worst ? say('v-' + worst, SIGNS[HOW[worst]], (t ? (wOne.end - wOne.at < 25 * 36e5 ? T('cmp_v_at', { what: word, t }) : `${word}: ${t}`) : word) + (worst === 'cant' ? ` ${wOne.unknown.length && wOne.unknown.every((u) => u.going) ? T('cmp_s_cant_going') : wRow && wRow.rec ? T('cmp_s_cant_rec') : T('cmp_s_cant')}` : ''), sure + why + about + farLine)
         : say('v-diff', diff ? 'mdi:swap-horizontal' : 'mdi:equal', diff ? T('cmp_hs_diff') : T('cmp_hs_same'), (diff ? link('what', this._cmpDiffSays(dOne), T('cmp_to_what')) : line(moved)) + farLine);
       if (empty) return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_hs_nothing')}</b> ${P('cmp_hs_quiet', c.days)}`, `<p class="cmpvs">${more || T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
       const at = (x) => (x.outcome ? CMP_ORDER.indexOf(x.outcome) : 9);

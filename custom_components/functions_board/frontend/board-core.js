@@ -1346,10 +1346,12 @@ export class FunctionsBoard extends HTMLElement {
       return `${state ? T('chk_w_state', { name, state: say(x.state) }) : x.k === 'ran' ? T('chk_w_ran', { name }) : x.k === 'stopped' ? T('chk_w_stopped', { name }) : T('chk_w_notran', { name })}; ${state ? (x.k === 'attr' && got === 'none' ? T('chk_g_noattr') : T('chk_g_state', { state: say(got) })) : this._ranGot(got, r, x.k)}`;
     }
     // what the runs of an automation came to, as a check found them ('stopped', 'error, running', 'none')
-    // (0.39.0b13) more: how a check found it. One stopped on its way did run, up to there; what it did first is said where it shouldn't have run
+    // (0.39.0b13) more: how a check found it. One stopped on its way did run, up to there; what it did first is said where it shouldn't have run,
+    // of each way its runs ended by itself
     _ranGot(got, more, k) {
-      const W = { none: T('chk_g_none'), finished: T('chk_g_finished'), stopped: more && more.part ? T('chk_g_part') + (k === 'notran' && more.did ? ' ' + T('chk_g_did', { what: esc([more.did.svc, more.did.ents.map((e) => this._boxName(e)).join(', ')].filter(Boolean).join(' \u2192 ')) }) : '') : T('chk_g_stopped'), error: T('chk_g_error'), cancelled: T('chk_g_cancelled'), running: T('chk_g_running') };
-      return [...new Set(String(got).split(', '))].map((g) => W[g] || esc(g)).join(', ');
+      const first = (how) => { const d = k === 'notran' && more && more.did ? more.did[how] : undefined; return d ? ' ' + T('chk_g_did', { what: esc([d.svc, d.ents.map((e) => this._boxName(e)).join(', ')].filter(Boolean).join(' \u2192 ')) }) : d === null && how === 'stopped' ? ' ' + T('chk_g_did_none') : ''; };
+      const W = { none: T('chk_g_none'), finished: T('chk_g_finished') + first('finished'), stopped: more && more.part ? T('chk_g_part') + first('stopped') : T('chk_g_stopped'), error: T('chk_g_error') + first('error'), cancelled: T('chk_g_cancelled') + first('cancelled'), running: T('chk_g_running') };
+      return [...new Set(String(got).split(', '))].map((g) => W[g] || esc(g)).map((t, i) => (i ? T('chk_g_again', { t }) : t)).join('; ');
     }
     // the function's own layout, not a version's open in a tab
     _liveLayout(label) { return this._data.layouts[label] || this._layout(label); }

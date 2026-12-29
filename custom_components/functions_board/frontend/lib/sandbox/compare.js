@@ -185,16 +185,39 @@ export const cmpLane = (one, side, id, attr) => ruleLanes(one[side].log, one.at,
 // "opening" before "open". A fan mode has none: put on high by hand and later back on what they had set, it was taken for a fan on its
 // way for a minute, both changes were left out, and the rule they broke "didn't come up". One allowance: some lights say at once that
 // they are there, and then tell each step of the way (BACK). What is left out on such grounds is said, with its time.
-// → the check with the steps left, own: how many recorded changes were theirs altogether, took: what was left out: [{ t, id, attr (null: its
-// state), v, to: what they had set, way: whether it was on its way there (false: it is just that) }]
+// (after 0.39.0b13) A color is on its way when it lies near the straight line from the one to the other, in one at least of the ways the light
+// tells it (red, green and blue; hue and saturation; x and y), and those that don't move say nothing: any part of it between was enough, so
+// green was a step from red to a brighter red, since its blue was 0 all along.
+// → the check with the steps left, own: how many recorded changes were theirs altogether, took: what was left out: [{ i: which step it was
+// of, t, id, attr (null: its state), v, to: what they had set, way: whether it was on its way there (false: it is just that), set: when they
+// set it, { t, lid } }]
 const OWN_WAY = 60000, BACK = 10000, MOVING = { opening: ['open'], closing: ['closed', 'open'], locking: ['locked'], unlocking: ['unlocked'] };
-const WAYS = new Set(['brightness', 'color_temp', 'color_temp_kelvin', 'hs_color', 'rgb_color', 'rgbw_color', 'rgbww_color', 'xy_color', 'current_position', 'current_tilt_position', 'percentage', 'volume_level']);
-// a number between two (none is 0: a light that was off), and of a color one of its parts at least, since they don't all go one way
+const WAYS = new Set(['brightness', 'color_temp', 'color_temp_kelvin', 'current_position', 'current_tilt_position', 'percentage', 'volume_level']);
+// a number between two (none is 0: a light that was off)
 const between = (a, v, b) => {
-  if (Array.isArray(v)) return v.some((x, i) => between(Array.isArray(a) ? a[i] : null, x, Array.isArray(b) ? b[i] : null));
   const [x, y, z] = [a, v, b].map((n) => (n == null ? 0 : typeof n === 'number' ? n : NaN));
   return v != null && Math.min(x, z) <= y && y <= Math.max(x, z);
 };
+// the ways a light tells its color, each as a point: parts of 1. (Hue goes round, the shorter way; without any saturation it is nothing, and is
+// the other's. A light that was off was black, which only the parts of light can say)
+const PARTS = (n) => (a, v, b) => [a || Array(n).fill(0), v, b].map((c) => c.map((x) => x / 255));
+const COLORS = {
+  rgb_color: PARTS(3), rgbw_color: PARTS(4), rgbww_color: PARTS(5), xy_color: (a, v, b) => [a, v, b],
+  hs_color: (a, v, b) => {
+    if (!a) return [a, v, b];
+    const gray = (c) => c[1] < 5, h0 = gray(a) ? b[0] : a[0], turn = (h) => h0 + ((h - h0 + 540) % 360) - 180, at = (h, s) => [h / 180, s / 100];
+    return [at(h0, a[1]), at(gray(v) ? h0 : turn(v[0]), v[1]), at(gray(b) ? h0 : turn(b[0]), b[1])];
+  },
+};
+const nums = (c, n) => Array.isArray(c) && (n == null || c.length === n) && c.every((x) => typeof x === 'number');
+function onLine(k, a, v, b) {
+  if (!nums(b) || !nums(v, b.length) || (a != null && !nums(a, b.length))) return false;
+  const [p, q, r] = COLORS[k](a, v, b);
+  if (!p) return false;
+  const way = r.map((x, i) => x - p[i]), all = way.reduce((n, x) => n + x * x, 0), f = way.reduce((n, x, i) => n + x * (q[i] - p[i]), 0) / all;
+  if (!(all > 0) || f < 0 || f > 1) return false;
+  return Math.hypot(...q.map((x, i) => x - p[i] - f * way[i])) <= Math.max(0.02, Math.min(0.1, Math.sqrt(all) / 4));
+}
 export async function cmpOwnOut(c, o, written) {
   const steps = [], taken = new Set(), rows = new Map(), took = [];
   let t = c.at, own = 0;
@@ -205,21 +228,23 @@ export async function cmpOwnOut(c, o, written) {
     const e = eng.log.filter((x) => x.kind === 'state' && x.key === id && (k == null ? String(x.from) !== String(x.to) : !!x.attrs && k in x.attrs)).pop();
     if (!e || e.by === 'you') return null;
     const call = eng.log.find((x) => x.id === e.cause), over = Number(((call && call.data) || {}).transition);
-    return { t: e.t, till: e.t + OWN_WAY + (over > 0 ? over * 1000 : 0) };
+    return { t: e.t, lid: e.id, till: e.t + OWN_WAY + (over > 0 ? over * 1000 : 0) };
   };
   // whether one that isn't what they set is on its way there
   const onWay = (eng, id, k, i, x) => {
     const list = rows.get(id), at = list[i].t, v = valOf(list[i].s, k), w = setBy(eng, id, k), is = (r) => same(valOf(r.s, k), x);
     if (!w || at > w.till || !list.slice(i + 1).some((r) => r.t <= w.till && is(r))) return false;
     if (k == null) return (MOVING[v] || []).includes(String(x)) && !eng._named(v) && !list.slice(0, i).some((r) => r.t >= w.t && is(r));
-    const old = list.filter((r) => r.t < w.t).pop(), from = old ? valOf(old.s, k) : ((c.start[id] || {}).attributes || {})[k];
-    return WAYS.has(k) && between(from, v, x) && (at <= w.t + BACK || !list.slice(0, i).some((r) => r.t >= w.t && is(r)));
+    const old = list.filter((r) => r.t < w.t).pop(), was = (q) => (old ? valOf(old.s, q) : ((c.start[id] || {}).attributes || {})[q]);
+    // (the color as they set it, and in its other ways as the light told it once it was there)
+    const there = COLORS[k] && list.slice(i + 1).find(is), way = !COLORS[k] ? WAYS.has(k) && between(was(k), v, x) : Object.keys(COLORS).some((q) => onLine(q, was(q), valOf(list[i].s, q), q === k ? x : valOf(there.s, q)));
+    return way && (at <= w.t + BACK || !list.slice(0, i).some((r) => r.t >= w.t && is(r)));
   };
   // what of a recorded change isn't theirs, as a step; null: nothing
   const others = (eng, s) => {
     const now = eng.get(s.id), list = rows.get(s.id), i = list.findIndex((r) => r.s === s), had = i ? list[i - 1].s : c.start[s.id] || {}, A = s.attrs || {}, was = (i ? had.attrs : had.attributes) || {}, out = [];
     if (!now) return s;
-    const theirs = (k, v, x, way) => { if (setBy(eng, s.id, k)) out.push({ t: list[i].t, id: s.id, attr: k, v, to: x, way }); };
+    const theirs = (k, v, x, way) => { const w = setBy(eng, s.id, k); if (w) out.push({ i: c.steps.indexOf(s), t: list[i].t, id: s.id, attr: k, v, to: x, way, set: { t: w.t, lid: w.lid } }); };
     if (String(now.state) !== String(s.state)) { if (!onWay(eng, s.id, null, i, now.state)) return s; theirs(null, s.state, now.state, true); }
     else if (String(had.state) !== String(s.state)) theirs(null, s.state, now.state, false);
     const left = {};
@@ -243,27 +268,45 @@ export async function cmpOwnOut(c, o, written) {
 }
 // (0.39.0b13) what the record itself says of a rule, whoever did it: c: the check as recorded, before anything is left out; id → r (runRule),
 // for each rule it broke. A replay goes by who did what, which is worked out; that the light was on for an hour is not
-export function cmpRecorded(c, end) {
-  const log = [], now = new Map(Object.entries(c.start || {}).map(([id, s]) => [id, { state: s.state, attributes: s.attributes || {} }]));
+// (after 0.39.0b13) took: with what was left out as the replays have it: not when it was recorded, but as they set it, there at once
+function recordOf(c, end, took = []) {
+  const all = [], now = new Map(Object.entries(c.start || {}).map(([id, s]) => [id, { state: s.state, attributes: s.attributes || {} }])), out = new Set(took.map((x) => x.i + '|' + (x.attr || '')));
   let t = c.at;
   c.steps.forEach((s, i) => {
     if (s.op === 'advance') t += s.ms;
     if (s.op !== 'set' || s.press) return;
     const was = now.get(s.id) || { state: null, attributes: {} }, state = s.state == null ? was.state : String(s.state), attributes = s.whole ? s.attrs || {} : Object.assign({}, was.attributes, s.attrs || {});
-    log.push({ id: i, kind: 'state', key: s.id, t, from: was.state, to: state, attrs: Object.fromEntries([...new Set([...Object.keys(was.attributes), ...Object.keys(attributes)])].filter((k) => canon(was.attributes[k]) !== canon(attributes[k])).map((k) => [k, k in attributes ? attributes[k] : null])) });
+    const attrs = [...new Set([...Object.keys(was.attributes), ...Object.keys(attributes)])].filter((k) => canon(was.attributes[k]) !== canon(attributes[k]) && !out.has(i + '|' + k)).map((k) => [k, k in attributes ? attributes[k] : null]);
+    all.push({ key: s.id, t, to: state === was.state || out.has(i + '|') ? null : state, attrs: Object.fromEntries(attrs) });
     now.set(s.id, { state, attributes });
   });
+  const put = new Map(took.map((x) => [[x.id, x.attr || '', x.set.lid].join('|'), x]));
+  [...put.values()].sort((a, b) => a.set.lid - b.set.lid).forEach((x) => all.push({ key: x.id, t: x.set.t, to: x.attr ? null : String(x.to), attrs: x.attr ? { [x.attr]: x.to } : {} }));
+  // (of one moment: what was recorded, then what they did about it)
+  all.sort((a, b) => a.t - b.t);
+  const at = new Map(Object.entries(c.start || {}).map(([id, s]) => [id, s.state])), log = all.map((e, i) => { const from = at.has(e.key) ? at.get(e.key) : null, to = e.to == null ? from : e.to; at.set(e.key, to); return { id: i + 1, kind: 'state', key: e.key, t: e.t, from, to, attrs: e.attrs }; });
   const lanes = ruleLanes(log, c.at, (id) => (c.start || {})[id] || null);
   return new Map(c.expect.map((x, i) => [i, isRule(x) && ruleEnts(x).length ? runRule(x, lanes, end || t) : null]).filter(([, r]) => r && !r.ok && r.at != null));
 }
-// ... put beside what the two runs came to: one that neither of them broke (r.rec: when it was, in the record). It can be told when the
-// automations were others then. It can't when a value of what the rule is about was left out as on its way somewhere: that is a guess
-export function cmpRecordPut(one, recorded, took) {
+export const cmpRecorded = (c, end) => recordOf(c, end);
+// ... put beside what the two runs came to: one that neither of them broke (r.rec: when it was, in the record; c: the check as recorded).
+// (after 0.39.0b13) Whether it is what the replays take for granted that makes the difference is tried, not worked out from when things were:
+// the record is asked again with what was left out as they have it. Broken there all the same, the automations were others then, and the
+// answer stands. Not broken there, it hangs on whose change it was, or on how long the thing took, and that can't be told. (It went by
+// whether a change left out lay in the time the rule was broken, and one from just before, still so all through it, was passed over)
+// r.rec.as: what they took for granted, of what the rule is about: { id, attr, to, t: from when, way: there is a change that may have been
+// somebody's, brief: it is only the moment a device takes to answer (LAG), which decides nothing }, or null: the automations were others
+const LAG = 2;
+export function cmpRecordPut(one, c, took) {
+  const recorded = cmpRecorded(c), taken = took.length ? recordOf(c, null, took) : recorded;
   one.rows.forEach((r) => {
-    const b = recorded.get(r.i);
+    const b = recorded.get(r.i), a = taken.get(r.i);
     if (!b || !['same', 'idle'].includes(r.outcome)) return;
-    r.rec = Object.assign({}, b, { guess: took.some((x) => x.way && x.t >= b.at && x.t <= b.to && ((x.id === r.x.id && x.attr === (r.x.attr || null)) || (x.id === r.x.other && x.attr === (r.x.otherAttr || null)))) });
-    if (r.rec.guess) r.outcome = 'cant';
+    const x = r.x, of = took.filter((y) => y.set.t <= b.to && ((y.id === x.id && y.attr === (x.attr || null)) || (y.id === x.other && y.attr === (x.otherAttr || null)))), last = of[of.length - 1];
+    const as = last && (!a || a.n < b.n || a.at > b.at) ? { id: last.id, attr: last.attr, to: last.to, t: last.set.t, way: of.some((y) => y.way && y.set.lid === last.set.lid) } : null;
+    if (as) as.brief = !as.way && x.secs != null && !recordOf(Object.assign({}, c, { expect: [Object.assign({}, x, { secs: x.secs + LAG })] })).size;
+    r.rec = Object.assign({}, b, { as });
+    if (as && !as.brief) r.outcome = 'cant';
   });
   one.outcome = cmpWorst(one.rows.map((r) => r.outcome));
   return one;

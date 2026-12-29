@@ -188,3 +188,10 @@ Earlier ones are with the thing they are about.
      (`tests/diff/templated.js`): facts written by hand from its source are generated from its classes instead, converters included.
   2. *A guess that decides an answer without a word* (whose change was it) → the guess is made as narrow as the thing allows, is shown, and
      where a verdict rests on it the verdict is "can't tell". Ask of every rule of thumb: what would it say if it were wrong?
+- **Five findings, one cause** (after 0.39.0b13: an outside audit of it). *An answer went by something that stood in for the thing it was
+  about*: whether a guess mattered, by when it was; how a day went, by how it ended; whose act it was, by what came next in time; how many
+  scenarios, by how many times; whether a color lay between two, by any one part of it. Each was right in the cases it was written for. →
+  Go by the thing itself: try the answer with and without the guess (`cmpRecordPut`), tell a run by its key and cause (`callsOf`), count a set of
+  scenarios, compare the whole (`wholeSig`, `onLine`). **"The same", "no difference" and "n of m" say what they were held to**: before
+  writing one, name what could differ and not be seen. Going through the code for more: a shake's "made no difference" had it too, and
+  the sandbox left a light's RGBW color as it was.

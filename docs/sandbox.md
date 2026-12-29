@@ -310,7 +310,8 @@ It then says, most important first (**No trouble found** when there is nothing w
   does. These are the fewest that between them run every piece. **A day with nothing done** comes first where the function does something
   on any day: when each piece runs and what it changes ("8:00 AM, Count filter down: Filter counter 65 → 64"). Each scenario after it
   says only what goes differently from that ("Filter is due also runs. Filter counter ends at 0 instead of 64."), with **All that
-  happens** under a fold. **Show** plays it in the sandbox, step by step on the board, so you can watch
+  happens** under a fold. What ends the same but took longer, or came at another time, is said as well ("Porch lamp is on for 17 h 28 min
+  instead of 1 h"). **Show** plays it in the sandbox, step by step on the board, so you can watch
   what happens and why. **Keep as a check** saves one as a [saved check](testing.md) expecting what came of it: it is played
   again whenever the function changes, and you are told when it no longer ends that way. **Keep all** asks first: each by the name
   it will have, with what must run and what must be so then, and a tick to leave one out. A check holds what happens now, right or
@@ -322,7 +323,8 @@ It then says, most important first (**No trouble found** when there is nothing w
   that run only what your checks run already are under a fold, and are ticked out of **Keep the new ones**.
 - **What it takes to run each piece**, by piece.
 - **Rules it seems to keep**: what answered what in every scenario ("When Hall motion becomes on, Hall light must be on within
-  10 s"), offered only when at least two scenarios show it and none breaks it. **Add** makes one a rule of the function;
+  10 s"), offered only when at least two scenarios show it and none breaks it. Something that happens three times in one scenario is
+  shown by one. **Add** makes one a rule of the function;
   **Add all** adds every one; **Edit** opens the rules' editor on one, to change its time or what it is about before it is
   added. They are guesses at what you mean: add the ones you do. A rule is read from what changed: a state, or, where the
   state stayed as it was, the attribute that did; those about states come first. A thermostat whose fan was turned on stays "heat": the rule offered is
@@ -351,12 +353,15 @@ than one order and with different waits between, the same ones every time. It ne
 - how many sequences it tried, across how many inputs, and how many of all the combinations of their values that is, with how things
   are now counted as one of them. **What was tried** lists each input with its values, and marks those that weren't seen and are only
   named by what runs here;
-- the ways they ended, the most common first, each by what goes differently from a day with nothing done, with a scenario to **Show**;
+- the ways they ended, the most common first, each by what goes differently from a day with nothing done, with a scenario to **Show**.
+  What is said is of that scenario. The others end the same way, and where they took longer or shorter over it that is said beside it
+  ("All 8 end this way, but the time varies: Porch lamp is on for 16 h 52 min to 17 h 7 min"), with **Show the longest** or **Show the
+  shortest**;
 - **what the order, or the time between, decided**: the same things set that ended two ways, as the smallest such set, with
   both scenarios ("guest mode on, then motion: the welcome runs. Motion, then guest mode: it doesn't"). Only what ends differently is
   said. Where one thing was set at two times, it says when, and what ran in between ("Set Filter counter to 90 at 7:00 AM, before
   Count filter down runs");
-- what made no difference: it was left out of a few scenarios, which ended the same.
+- what made no difference: it was left out of a few scenarios, which went the same: the same runs, at the same times, and the same end.
 
 Whatever a shake reaches counts for the pieces and the rules like any other scenario.
 

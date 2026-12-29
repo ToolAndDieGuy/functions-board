@@ -19131,8 +19131,8 @@
  {
   "name": "shake: how a scenario ended isn't counted",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "    m.n++; if (sc.cost < m.sc.cost) m.sc = sc;",
-  "replace": "    if (sc.cost < m.sc.cost) m.sc = sc;",
+  "find": "    m.n++; spanOf(m.span, sc);",
+  "replace": "    spanOf(m.span, sc);",
   "suite": "explore",
   "expect": "every scenario is played and gathered by how it ended"
  },
@@ -20772,8 +20772,8 @@
  {
   "name": "explore, board: a scenario is told by all that runs, not by what goes differently",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "return (plain ? all : this._sbxExDiffHtml(s, real))",
-  "replace": "return (true ? all : this._sbxExDiffHtml(s, real))",
+  "find": "return (plain ? all : this._sbxExDiffHtml(s, real) ||",
+  "replace": "return (true ? all : this._sbxExDiffHtml(s, real) ||",
   "suite": "board-explore",
   "expect": "and each other scenario says only what goes differently from it",
   "only": "runs every day"
@@ -25907,8 +25907,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 3;",
-  "replace": "export const ANSWERS = 4;",
+  "find": "export const ANSWERS = 4;",
+  "replace": "export const ANSWERS = 5;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -27428,16 +27428,16 @@
  {
   "name": "compare: a fan mode is on the way to another (0.39.0b13, C02)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "return WAYS.has(k) && between(from, v, x)",
-  "replace": "return (!WAYS.has(k) || between(from, v, x))",
+  "find": "!COLORS[k] ? WAYS.has(k) && between(was(k), v, x)",
+  "replace": "!COLORS[k] ? (!WAYS.has(k) || between(was(k), v, x))",
   "suite": "compare",
   "expect": "nor is one fan mode on the way to another"
  },
  {
   "name": "compare: brighter than it was set is on the way there (0.39.0b13, C02)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "WAYS.has(k) && between(from, v, x) &&",
-  "replace": "WAYS.has(k) &&",
+  "find": "!COLORS[k] ? WAYS.has(k) && between(was(k), v, x)",
+  "replace": "!COLORS[k] ? WAYS.has(k)",
   "suite": "compare",
   "expect": "brighter than what it was set to"
  },
@@ -27452,7 +27452,7 @@
  {
   "name": "compare: a rule broken on the way didn't come up (0.39.0b13, C02)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (r.rec.guess) r.outcome = 'cant';",
+  "find": "    if (as && !as.brief) r.outcome = 'cant';",
   "replace": "",
   "suite": "compare",
   "expect": "a rule broken in the record"
@@ -27460,8 +27460,8 @@
  {
   "name": "checks: one stopped on its way isn't said to be (0.39.0b13)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "return cut ? { part: true, did:",
-  "replace": "return false ? { part: true, did:",
+  "find": "return over.length ? { part: 'stopped' in did, did } : null;",
+  "replace": "return over.length ? { did } : null;",
   "suite": "rules",
   "expect": "one that was stopped on its way says that it had started"
  },
@@ -27524,5 +27524,121 @@
   "replace": "    if (false) await",
   "suite": "explore",
   "expect": "has the same length of time with nothing done"
+ },
+ {
+  "name": "compare: the record is asked again with nothing put in the place of what was left out (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "taken = took.length ? recordOf(c, null, took) : recorded;",
+  "replace": "taken = recorded;",
+  "suite": "compare",
+  "expect": "what the recorded rule was broken by"
+ },
+ {
+  "name": "compare: only a change left out while the rule was broken counts (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "const x = r.x, of = took.filter((y) => y.set.t <= b.to &&",
+  "replace": "const x = r.x, of = took.filter((y) => y.t >= b.at && y.set.t <= b.to &&",
+  "suite": "compare",
+  "expect": "what the recorded rule was broken by"
+ },
+ {
+  "name": "compare: the moment a device takes to answer makes it untellable (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (as) as.brief = !as.way &&",
+  "replace": "if (as) as.brief = false &&",
+  "suite": "compare",
+  "expect": "only took long to get there"
+ },
+ {
+  "name": "compare: a color is on its way wherever it lies (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "return Math.hypot(...q.map((x, i) => x - p[i] - f * way[i])) <=",
+  "replace": "return true || Math.hypot(...q.map((x, i) => x - p[i] - f * way[i])) <=",
+  "suite": "compare",
+  "expect": "with white beside it"
+ },
+ {
+  "name": "compare: a hue doesn't go round (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "turn = (h) => h0 + ((h - h0 + 540) % 360) - 180",
+  "replace": "turn = (h) => h",
+  "suite": "compare",
+  "expect": "a hue that goes on past 359"
+ },
+ {
+  "name": "sandbox: a light isn't given its white (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "'rgb_color', 'rgbw_color', 'rgbww_color',",
+  "replace": "'rgb_color',",
+  "suite": "compare",
+  "expect": "with white beside it"
+ },
+ {
+  "name": "checks: a run is given what another of the same automation did (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "e.key === run.key && e.cause === run.cause",
+  "replace": "e.key === run.key",
+  "suite": "rules",
+  "expect": "isn't given what the next run did"
+ },
+ {
+  "name": "suggest: how often it happened is counted, not in how many scenarios (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "b.runs.add(ri);",
+  "replace": "b.runs.add(b.runs.size);",
+  "suite": "explore",
+  "expect": "three times in one scenario is one scenario"
+ },
+ {
+  "name": "explore: how long something was so says nothing (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "  let held = !long ? [] :",
+  "replace": "  let held = true ? [] :",
+  "suite": "explore",
+  "expect": "a lamp on for nineteen hours"
+ },
+ {
+  "name": "shake: the times of those that end alike aren't gathered (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "    m.n++; spanOf(m.span, sc);",
+  "replace": "    m.n++;",
+  "suite": "explore",
+  "expect": "those that end alike are one line"
+ },
+ {
+  "name": "compare, board: the headline doesn't say it is the record (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "wRow && wRow.rec ? T('cmp_s_cant_rec') : T('cmp_s_cant')",
+  "replace": "T('cmp_s_cant')",
+  "suite": "board-compare",
+  "expect": "the headline, the badge and what is under it say one thing",
+  "only": "0.39.0b14"
+ },
+ {
+  "name": "checks, board: what the run that finished did isn't said (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "finished: T('chk_g_finished') + first('finished')",
+  "replace": "finished: T('chk_g_finished')",
+  "suite": "board-panel",
+  "expect": "each run's own first act",
+  "only": "0.39.0b14"
+ },
+ {
+  "name": "explore, board: a longer day isn't told (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "if (!vs) d.held.forEach((x) => {",
+  "replace": "if (vs && d.held) d.held.forEach((x) => {",
+  "suite": "board-explore",
+  "expect": "for how long the lamp is on",
+  "only": "0.39.0b14"
+ },
+ {
+  "name": "explore, board: how far the times lie apart isn't said (0.39.0b14)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "        if (!w) return '';",
+  "replace": "        if (w || !w) return '';",
+  "suite": "board-explore",
+  "expect": "the time varies among them",
+  "only": "0.39.0b14"
  }
 ]

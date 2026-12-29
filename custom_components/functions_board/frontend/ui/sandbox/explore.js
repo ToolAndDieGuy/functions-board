@@ -11,7 +11,8 @@ const asideKey = (id) => 'nostart|' + id;
 export const sandboxPartExplore = {
     // ---- what a search is given
     // the engine of each scenario: a new one from the same start; nothing is asked (a question is answered no, and counted)
-    _sbxExMk(g, seen) { return () => new Sandbox(Object.assign({}, g.opts, { onLog: null, onPause: null, ask: () => Promise.resolve(false), seen: seen || null })); },
+    // (now: every scenario of a search begins at the one moment, or two of them held beside each other differ by how long the search had taken)
+    _sbxExMk(g, seen, now) { return () => new Sandbox(Object.assign({}, g.opts, now ? { now } : {}, { onLog: null, onPause: null, ask: () => Promise.resolve(false), seen: seen || null })); },
     // the pieces to find a way to start: the function's own that are on (one turned off can't start, and is said)
     _sbxExPieces(g) {
       const mine = g.opts.items.filter((x) => !x.outside && x.cfg), off = (x) => x.id.startsWith('automation.') && (g.opts.states[x.id] || {}).state === 'off';
@@ -41,7 +42,7 @@ export const sandboxPartExplore = {
     _sbxExOf(g) { return canon([g.label, this._ver ? this._ver.id : '', g.opts.items.filter((x) => !x.outside).map((x) => x.id).sort(), this._cfgGen || 0]); },
     _sbxExNew(g, o = {}) {
       const p = this._sbxExPieces(g), here = o.from === 'here' && g.rec.steps.length ? g.rec.steps.slice() : null;
-      return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, at: g.rec.at, start: g.rec.start, items: g.rec.items.slice(), real: g.eng.real,
+      return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, now: g.opts.now || Date.now(), at: g.rec.at, start: g.rec.start, items: g.rec.items.slice(), real: g.eng.real,
         kept: new Map(), sug: [], shake: null, label: g.label, of: this._sbxExOf(g) };
     },
     _sbxExDone(g, x) {
@@ -96,7 +97,7 @@ export const sandboxPartExplore = {
       try {
         const vars = await this._sbxExVars(g), seen = Object.fromEntries(vars.vars.filter((v) => v.changes).map((v) => [v.id, v.vals]));
         x.ins = vars.ins;
-        await sbxReach(this._sbxExMk(g, seen), x.ex, { budget: o.more ? MORE_MS : FIND_MS, tz: g.opts.tz, prefix: x.prefix, only: x.only, seed: 1 + x.ex.tried,
+        await sbxReach(this._sbxExMk(g, seen, x.now), x.ex, { budget: o.more ? MORE_MS : FIND_MS, tz: g.opts.tz, prefix: x.prefix, only: x.only, seed: 1 + x.ex.tried,
           stopped: () => g.exStop || this._sbx !== g, breathe: (ms = 0) => this._clock.sleep(ms), onProgress: () => { x.i = x.ex.tried; if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); } });
       } catch (e) { this._toast(T('sbx_ex_failed', { e: errText(e) })); g.ex = null; this._renderSbx(); return; }
       if (this._sbx !== g) return;
@@ -115,7 +116,7 @@ export const sandboxPartExplore = {
       this._renderSbx();
       this._sbxExTick(g, x);
       try {
-        const vars = await this._sbxExVars(g), seen = Object.fromEntries(vars.vars.filter((v) => !v.attr && v.changes).map((v) => [v.id, v.vals])), mk = this._sbxExMk(g, seen);
+        const vars = await this._sbxExVars(g), seen = Object.fromEntries(vars.vars.filter((v) => !v.attr && v.changes).map((v) => [v.id, v.vals])), mk = this._sbxExMk(g, seen, x.now);
         x.ins = vars.ins;
         if (!vars.vars.length) x.shake = { none: true };
         else {
@@ -287,6 +288,20 @@ export const sandboxPartExplore = {
         else if (x.idle) says.push(n ? T('sbx_ex_d_instead_n', { name, v, was }) : T('sbx_ex_d_instead', { name, v, was }));
         else says.push(T('sbx_ex_d_goes', { name, v, was }));
       });
+      // (what ends the same, and was so for longer, or at another time: a lamp on all day and one on for an hour both end off. Of two endings
+      // of the same things only what ends differently is told)
+      const dur = (a, b) => { const f = [a, b].map((x) => this._cmpFor(x)); return f[0] === f[1] ? [a, b].map((x) => this._cmpFor(x, true)) : f; };
+      const whens = (a, b) => { const f = [a, b].map((x) => this._sbxExWhen(x, s.at, false)); return (f[0] === f[1] ? [a, b].map((x) => this._sbxExWhen(x, s.at)) : f).map((x) => esc(x)); };
+      if (!vs) d.held.forEach((x) => {
+        const name = x.attr ? `<b title="${esc(x.id)}">${esc(this._subjName(x.id, x.attr))}</b>` : nm(x.id), v = val(x, x.state), at = num(x.state), moved = x.t != null && x.t0 != null && Math.abs(x.t - x.t0) >= 1000, [t, was] = moved ? whens(x.t, x.t0) : [];
+        if (Math.abs(x.ms - x.was) >= 1000) {
+          const [f, g] = dur(x.ms, x.was);
+          says.push(moved ? (at ? T('sbx_ex_d_for_from_n', { name, v, d: f, was: g, t, t0: was }) : T('sbx_ex_d_for_from', { name, v, d: f, was: g, t, t0: was })) : at ? T('sbx_ex_d_for_n', { name, v, d: f, was: g }) : T('sbx_ex_d_for', { name, v, d: f, was: g }));
+        } else if (moved) says.push(at ? T('sbx_ex_d_from_n', { name, v, t, t0: was }) : T('sbx_ex_d_from', { name, v, t, t0: was }));
+        else says.push(P('sbx_ex_d_goes_n', x.n, { name, v, was: x.n0 }));
+      });
+      if (!vs) d.moved.forEach((x) => { const [t, was] = whens(x.t, x.was); says.push(T('sbx_ex_d_at', { name: nm(x.id), t, was })); });
+      if (!vs) d.said.forEach((id) => says.push(T('sbx_ex_d_said', { name: nm(id) })));
       if (!vs && s.ms > 864e5 + 6e4 && o.did.length) says.push(esc(T('sbx_ex_d_long', { d: this._cmpFor(s.ms) })));
       if (!says.length && d.more.length) says.push(T('sbx_ex_d_runs', { names: this._sbxExNames(d.more) }));
       return says.map((x) => `<span class="sbxol">${x}</span>`).join('');
@@ -312,7 +327,7 @@ export const sandboxPartExplore = {
     // no saved check runs. (Stopped before there was anything to tell it beside: all of it)
     _sbxExOutHtml(s, real, adds = null) {
       const all = this._sbxExDidHtml(s.did, s.at), plain = s.none || !s.idle;
-      return (plain ? all : this._sbxExDiffHtml(s, real)) + (adds && adds.length ? `<span class="sbxol"><span class="sbxk">${T('sbx_ex_o_new')}</span> ${this._sbxExNames(adds)}</span>` : '')
+      return (plain ? all : this._sbxExDiffHtml(s, real) || `<span class="sbxol">${T('sbx_sh_same')}</span>`) + (adds && adds.length ? `<span class="sbxol"><span class="sbxk">${T('sbx_ex_o_new')}</span> ${this._sbxExNames(adds)}</span>` : '')
         + (plain ? '' : fold({ key: 'did', cls: 'sbxall', title: T('sbx_ex_d_all'), body: all }));
     },
     // (0.39.0b11) what a shake tried: each input with the values it was given, those nobody saw said apart; how much of all there was
@@ -425,6 +440,14 @@ export const sandboxPartExplore = {
       // the shake
       const sh = x.shake, two = (a, b) => this._sbxExTwo(r.all.get(a.key), r.all.get(b.key), r.inert), day = r.idle && r.idle.did.length ? fold({ key: 'sh-day', title: T('sbx_sh_nothing_set'), body: this._sbxExDidHtml(r.idle.did, r.idle.at) }) : '';
       const ended = (o) => { const s = r.all.get(o.key); return s.idle ? this._sbxExDiffHtml(s, x.real) || T('sbx_sh_same') : this._sbxExDidHtml(s.did, s.at); };
+      // (they are told by one of them; the others end the same way, and may have taken longer or shorter over it)
+      const wide = (o) => {
+        const w = o.wide;
+        if (!w) return '';
+        const name = w.attr ? `<b title="${esc(w.id)}">${esc(this._subjName(w.id, w.attr))}</b>` : this._sbxExNames([w.id]), v = esc(w.attr ? this._valLow(this._subjVal(w.id, w.attr, w.state)) : this._stLow(w.id, w.state)), same = this._cmpFor(w.lo) === this._cmpFor(w.hi), [lo, hi] = [w.lo, w.hi].map((ms) => this._cmpFor(ms, same)), at = w.state !== '' && isFinite(Number(w.state));
+        const t = at ? T('sbx_sh_wide_n', { name, v, lo, hi }) : T('sbx_sh_wide', { name, v, lo, hi });
+        return `<span class="sbxol sbxwide">${w.n === o.n ? T('sbx_sh_wide_all', { n: o.n }) : T('sbx_sh_wide_some', { n: w.n })} ${t}</span>`;
+      };
       const shake = !sh ? '' : sh.none ? `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p class="muted">${T('sbx_sh_none')}</p></div>`
         : `<div class="sbxsec" data-key="shake"><h4 class="sbexh">${T('sbx_sh_h')}</h4><p>${esc(P('sbx_sh_tried', sh.cover.seqs, { inputs: P('sbx_sh_inputs', sh.vars.length) }))}${sh.cover.seqs < sh.of ? ' ' + T('sbx_sh_short', { of: sh.of }) : ''}</p>`
           + (sh.read ? '' : `<p class="muted">${T('sbx_sh_nohist')}</p>`) + fold({ key: 'sh-what', title: T('sbx_sh_what_h'), body: this._sbxShWhat(sh) })
@@ -434,7 +457,7 @@ export const sandboxPartExplore = {
             title: `${two(a, b)[0]}<span class="sbxvs">${this._sbxExDiffHtml(r.all.get(a.key), x.real, r.all.get(b.key))}</span>`,
             sub: `<span class="sbxbut">${T('sbx_sh_but')}</span> ${two(a, b)[1]}<span class="sbxvs">${this._sbxExDiffHtml(r.all.get(b.key), x.real, r.all.get(a.key))}</span>`,
             actions: acts(btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_sh_show_a'), data: { k: a.key } }), btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: T('sbx_sh_show_b'), data: { k: b.key } })) })).join('') : `<p class="muted">${T('sbx_sh_order_none')}</p>`)
-          + `<p class="muted sbxended">${esc(P('sbx_sh_out_h', r.outcomes.length))} ${T('sbx_sh_beside')}</p>${day}` + r.outcomes.slice(0, 8).map((o, i) => row({ key: 'o-' + i, cls: 'sbxout', lead: `<span class="fbn">${o.n}</span>`, title: ended(o), sub: `${T('sbx_sh_eg')} ${this._sbxExStepsHtml(r.all.get(o.key).steps, r.inert)}`, actions: acts(show(o.key)) })).join('')
+          + `<p class="muted sbxended">${esc(P('sbx_sh_out_h', r.outcomes.length))} ${T('sbx_sh_beside')}</p>${day}` + r.outcomes.slice(0, 8).map((o, i) => row({ key: 'o-' + i, cls: 'sbxout', lead: `<span class="fbn">${o.n}</span>`, title: ended(o), sub: `${T('sbx_sh_eg')} ${this._sbxExStepsHtml(r.all.get(o.key).steps, r.inert)}${wide(o)}`, actions: acts(show(o.key), o.wide && o.wide.far !== o.key ? btn({ kind: 'text', act: 'sbx-ex-show', icon: 'mdi:play-outline', text: o.wide.more ? T('sbx_sh_show_long') : T('sbx_sh_show_short'), data: { k: o.wide.far } }) : null) })).join('')
           + (r.outcomes.length > 8 ? `<p class="muted">${esc(P('sbx_sh_out_more', r.outcomes.length - 8))}</p>` : '')
           + '</div>';
       // what it couldn't tell

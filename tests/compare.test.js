@@ -275,12 +275,12 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   {
     const AWAY = 'input_boolean.away', TH = 'climate.study', A = 'automation.a', LAMP = 'light.den', T1 = C.startedAt, sec = (n) => T1 + n * 1000;
     // a period of history: rows: [[second, state, attributes]] of an entity; what the saved automation did there is left out, the rest is played on both
-    const hist = async (id, rows, acts, { start = [], expect = [], first, states = {}, cond, rec } = {}) => {
+    const hist = async (id, rows, acts, { start = [], expect = [], first, states = {}, cond, rec, also = {} } = {}) => {
       const R = (t, s, a) => ({ s, a: a || {}, lu: sec(t) / 1000 }), items = (x) => [{ id: A, cfg: { triggers: [{ trigger: 'time', at: hms(first) }], conditions: cond ? [cond] : [], actions: x } }];
-      const H = L.sbxHistory({ [id]: rows.map((r) => R(...r)) }, { inputs: [id], outputs: [], autos: [A], from: T1, to: sec(600) }), o = opts(Object.assign({ [id]: S(rows[0][1], rows[0][2]), [A]: S('on') }, states));
+      const H = L.sbxHistory(Object.fromEntries(Object.entries(Object.assign({ [id]: rows }, also)).map(([k, l]) => [k, l.map((r) => R(...r))])), { inputs: [id, ...Object.keys(also)], outputs: [], autos: [A], from: T1, to: sec(600) }), o = opts(Object.assign({ [id]: S(rows[0][1], rows[0][2]), [A]: S('on') }, Object.fromEntries(Object.entries(also).map(([k, l]) => [k, S(l[0][1], l[0][2])])), states));
       const raw = { id: 'h', name: '', at: T1, start: Object.assign({}, H.start, states), items: [A], steps: H.steps, answers: [], expect }, c = await L.cmpOwnOut(raw, Object.assign({}, o, { items: items(acts[0]) }), new Set([id]));
       const r = L.cmpPut(c, await L.cmpRun(c, o, { items: items(acts[0]) }), await L.cmpRun(c, o, { items: items(acts[1] || acts[0]) }));
-      return { own: c.own, took: c.took, sets: c.steps.filter((s) => s.op === 'set').map((s) => [s.state, s.attrs]), r: rec ? L.cmpRecordPut(r, L.cmpRecorded(raw), c.took) : r };
+      return { own: c.own, took: c.took, sets: c.steps.filter((s) => s.op === 'set').map((s) => [s.state, s.attrs]), r: rec ? L.cmpRecordPut(r, raw, c.took) : r };
     };
     const hms = (n) => { const p = L.tzParts(sec(n), C.ZONE); return [p.h, p.mi, p.s].map((x) => String(x).padStart(2, '0')).join(':'); };
     const heat = (fan, more) => Object.assign({ fan_mode: fan, temperature: 20 }, more), fanTo = (m) => [{ action: 'climate.set_fan_mode', target: { entity_id: TH }, data: { fan_mode: m } }], dim = (n) => [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: n } }];
@@ -313,9 +313,32 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     check('0.39.0b13 (C02) what is left out is said, with when, and whether it is just that or on its way', back.took.filter((x) => x.attr === 'brightness').map((x) => [(x.t - T1) / 1000, x.v, x.to, x.way].join(':')).join() === '30.1:128:128:false,31:40:128:true,32:128:128:false', back.took);
     // what the record itself says of a rule, whoever did it
     const bright = [{ k: 'atmost', id: LAMP, attr: 'brightness', is: '40', secs: 5 }], recd = await hist(LAMP, [[0, 'on', { brightness: 10 }], [31, 'on', { brightness: 40 }], [50, 'on', { brightness: 128 }]], [dim(128)], { first: 30, expect: bright, rec: true });
-    check('0.39.0b13 (C02) a rule broken in the record by what was taken for the automation\'s own way can\'t be told: it never "didn\'t come up"', recd.r.outcome === 'cant' && !!recd.r.rows[0].rec && recd.r.rows[0].rec.guess === true && recd.r.rows[0].rec.at === sec(31) && recd.r.rows[0].rec.to === sec(50), [recd.r.outcome, recd.r.rows]);
+    check('0.39.0b13 (C02) a rule broken in the record by what was taken for the automation\'s own way can\'t be told: it never "didn\'t come up"', recd.r.outcome === 'cant' && !!recd.r.rows[0].rec && !!recd.r.rows[0].rec.as && recd.r.rows[0].rec.as.way === true && recd.r.rows[0].rec.at === sec(31) && recd.r.rows[0].rec.to === sec(50), [recd.r.outcome, recd.r.rows]);
     const other = await hist(LAMP, [[0, 'off'], [30.1, 'on', { brightness: 128 }], [31, 'on', { brightness: 40 }], [50, 'on', { brightness: 128 }]], [dim(128)], { first: 300, expect: [{ k: 'atmost', id: LAMP, is: 'on', secs: 5 }], rec: true });
     check('0.39.0b13 (C02) ... and one that a version breaks as recorded is said once', other.r.outcome === 'already' && !other.r.rows[0].rec, [other.r.outcome, other.r.rows]);
+    // (after 0.39.0b13, an outside audit, D01) what the replays take for granted decides, not when the change left out was: away came on at 33
+    {
+      const soon = (secs) => [{ k: 'within', id: LAMP, attr: 'brightness', is: '128', other: AWAY, otherIs: 'on', secs }], away = { [AWAY]: [[0, 'off'], [33, 'on']] };
+      const said = async (rows, secs, more = {}) => { const x = await hist(LAMP, [[0, 'on', { brightness: 10 }], ...rows.map(([t, b, a]) => [t, 'on', Object.assign({ brightness: b }, a)])], [more.acts || dim(128)], Object.assign({ first: 30, expect: soon(secs), rec: true, also: away }, more)), q = x.r.rows[0]; return [x.r.outcome, q.rec ? (q.rec.as ? (q.rec.as.way ? 'way' : q.rec.as.brief ? 'brief' : 'slow') : 'other') : '-', x.r.edited.res[0].ok].join(); };
+      const from = { before: await said([[31, 60], [59, 128]], 5), at31: await said([[31, 40], [39, 128]], 2), at34: await said([[34, 40], [39, 128]], 2) }, end = await said([[30.2, 128], [31, 60]], 5);
+      check('0.39.0b14 (D01) a value left out from before Away turned on, and still so, is what the recorded rule was broken by: it can\'t be told, as with one from after it', Object.values(from).every((x) => x === 'cant,way,true'), from);
+      check('0.39.0b14 (D01) ... one that never went on to what they set is on no way there: it is played, and the rule was broken already', end === 'already,-,false', end);
+      const calm = { over: await said([[31, 40], [32, 128]], 2), other: await said([[30.2, 128, { color_temp_kelvin: 3000 }], [31, 128, { color_temp_kelvin: 3500 }], [40, 128, { color_temp_kelvin: 4000 }]], 2, { acts: [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: 128, color_temp_kelvin: 4000 } }] }) };
+      check('0.39.0b14 (D01) ... one that was over before Away turned on, or of something the rule isn\'t about, changes nothing', Object.values(calm).every((x) => x === 'same,-,true'), calm);
+      const late = { slow: await said([[45, 128]], 5), brief: await said([[39, 128]], 5) };
+      check('0.39.0b14 (D01) ... a light that only took long to get there can\'t be told either; the moment a device takes to answer decides nothing', late.slow === 'cant,slow,true' && late.brief === 'same,brief,true', late);
+    }
+    // (D05) a color is on its way when all of it is
+    {
+      const RED = [200, 0, 0], paint = (k, v) => [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { [k]: v } }];
+      const seen = async (k, a, mid, b, more) => { const x = await hist(LAMP, [[0, 'on', { [k]: a }], [31, 'on', { [k]: mid }], [60, 'on', { [k]: b }]], [paint(k, b), paint(k, more || a)], { first: 30, expect: [{ k: 'atmost', id: LAMP, attr: k, is: L.attrStr(mid), secs: 5 }], rec: true }); return [x.sets.map((q) => JSON.stringify(q[1][k])).join(' '), JSON.stringify(x.r.edited.eng.get(LAMP).attributes[k]), x.r.outcome].join(' | '); };
+      const green = [await seen('rgb_color', [50, 0, 0], [0, 200, 0], RED), await seen('rgb_color', [50, 0, 0], [0, 200, 1], RED)];
+      check('0.39.0b14 (D05) green isn\'t a step from red to a brighter red, whatever its blue: it stays in both versions, and the rule was broken already', green[0].startsWith('[0,200,0]') && green[1].startsWith('[0,200,1]') && green.every((x) => x.endsWith('already')), green);
+      const mid = await seen('rgb_color', [50, 0, 0], [125, 0, 0], RED);
+      check('0.39.0b14 (D05) ... a red between them is one: left out, and the edited version ends as it set it', mid === ' | [50,0,0] | cant', mid);
+      const white = [await seen('rgbw_color', [0, 0, 0, 50], [0, 0, 0, 120], [0, 0, 0, 200]), await seen('rgbw_color', [0, 0, 0, 50], [0, 200, 0, 120], [0, 0, 0, 200])], hue = [await seen('hs_color', [350, 100], [359, 100], [10, 100]), await seen('hs_color', [350, 100], [180, 100], [10, 100])];
+      check('0.39.0b14 (D05) ... so with white beside it, and with a hue that goes on past 359', white[0].startsWith(' |') && white[1].startsWith('[0,200,0,120]') && hue[0].startsWith(' |') && hue[1].startsWith('[180,100]'), [white, hue]);
+    }
     // (B05) open at 45 and open at 100 are both "open"
     const CV = 'cover.blind', move = (id, n) => [{ action: `${id.split('.')[0]}.set_${id.split('.')[0]}_position`, target: { entity_id: id }, data: { position: n } }];
     const pos = async (id, from, a, b) => {
