@@ -356,7 +356,7 @@ than one order and with different waits between, the same ones every time. It ne
 - the ways they ended, the most common first, each by what goes differently from a day with nothing done, with a scenario to **Show**.
   What is said is of that scenario. The others end the same way, and where they took longer or shorter over it that is said beside it
   ("All 8 end this way, but the time varies: Porch lamp is on for 16 h 52 min to 17 h 7 min"), with **Show the longest** or **Show the
-  shortest**;
+  shortest**. How long something was on is counted whoever turned it on, and **Show** plays all of the time that is told of;
 - **what the order, or the time between, decided**: the same things set that ended two ways, as the smallest such set, with
   both scenarios ("guest mode on, then motion: the welcome runs. Motion, then guest mode: it doesn't"). Only what ends differently is
   said. Where one thing was set at two times, it says when, and what ran in between ("Set Filter counter to 90 at 7:00 AM, before

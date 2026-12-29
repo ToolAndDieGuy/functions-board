@@ -325,7 +325,15 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
       check('0.39.0b14 (D01) ... one that never went on to what they set is on no way there: it is played, and the rule was broken already', end === 'already,-,false', end);
       const calm = { over: await said([[31, 40], [32, 128]], 2), other: await said([[30.2, 128, { color_temp_kelvin: 3000 }], [31, 128, { color_temp_kelvin: 3500 }], [40, 128, { color_temp_kelvin: 4000 }]], 2, { acts: [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: 128, color_temp_kelvin: 4000 } }] }) };
       check('0.39.0b14 (D01) ... one that was over before Away turned on, or of something the rule isn\'t about, changes nothing', Object.values(calm).every((x) => x === 'same,-,true'), calm);
-      const late = { slow: await said([[45, 128]], 5), brief: await said([[39, 128]], 5) };
+      // (after 0.39.0b14, an outside audit, E01) that moment is measured from the command, not from the rule
+      const still = (secs) => [{ k: 'apart', id: LAMP, attr: 'brightness', is: '10', other: AWAY, otherIs: 'on', secs }], at90 = { [AWAY]: [[0, 'off'], [90, 'on']] };
+      const far = { strict: await said([[91, 128]], 0, { expect: still(0), also: at90 }), six: await said([[96, 128]], 5, { also: at90 }), eight: await said([[98, 128]], 5, { also: at90 }), nine: await said([[39, 128]], 5), ten: await said([[595, 128]], 5, { also: { [AWAY]: [[0, 'off'], [585, 'on']] } }) };
+      check('0.39.0b15 (E01) seen a minute after the command, a change within two seconds of what the rule allows is no device\'s moment: it can\'t be told', Object.values(far).every((x) => x === 'cant,slow,true'), far);
+      const now = { [AWAY]: [[0, 'off'], [29, 'on']] }, soonAfter = { zero: await said([[30.4, 128]], 0, { expect: still(0), also: { [AWAY]: [[0, 'off'], [30.2, 'on']] } }), some: await said([[30.4, 128]], 1, { expect: still(1), also: now }) };
+      check('0.39.0b15 (E01) ... and "not even for a moment" has none of its own, where a rule with a time has', soonAfter.zero === 'cant,slow,true' && soonAfter.some === 'same,brief,true', soonAfter);
+      const took = async (t1) => (await hist(LAMP, [[0, 'on', { brightness: 10 }], [t1, 'on', { brightness: 128 }]], [dim(128)], { first: 30 })).took.filter((x) => x.attr === 'brightness').map((x) => x.late).join();
+      check('0.39.0b15 (E01) ... what is left out says so when it was only seen much later', (await took(30.4)) === 'false' && (await took(500)) === 'true', [await took(30.4), await took(500)]);
+      const late = { slow: await said([[45, 128]], 5), brief: await said([[40.4, 128]], 0, { first: 40, also: {}, expect: [{ k: 'atmost', id: LAMP, attr: 'brightness', is: '10', secs: 40 }] }) };
       check('0.39.0b14 (D01) ... a light that only took long to get there can\'t be told either; the moment a device takes to answer decides nothing', late.slow === 'cant,slow,true' && late.brief === 'same,brief,true', late);
     }
     // (D05) a color is on its way when all of it is

@@ -853,6 +853,21 @@ test('0.39.0b14 A check on an automation that ran twice says of each run what th
   done();
 });
 
+// an outside audit (E05): of two that were stopped, one had turned the light on and the other off, and only the first was told
+test('0.39.0b15 A check on an automation stopped twice says what each did, and counts those that did the same', async ({ browser, fake }) => {
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i), P = 'automation.fb_twice', L = 'light.bed_light', G = 'input_boolean.fb_guest', H = 'input_boolean.fb_hold', st = (state) => ({ state, attributes: {} });
+  for (const [id, n] of [[G, 'Guest mode'], [H, 'Hold']]) await fake.setState(id, 'off', { friendly_name: n, editable: true });
+  await addPiece(page, fake, P, { alias: 'Twice', description: '', mode: 'single', triggers: [{ trigger: 'state', entity_id: G }], conditions: [], actions: [{ if: [{ condition: 'state', entity_id: G, state: 'on' }], then: [{ action: 'light.turn_on', target: { entity_id: L } }], else: [{ action: 'light.turn_off', target: { entity_id: L } }] }, { stop: 'Done' }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  const s = (id, state) => ({ op: 'set', id, state }), w = { op: 'advance', ms: 5000 };
+  await el(page, (b, [l, c]) => fbSeed(b, l, [c]), [lid, { id: 'p2', name: 'Twice', at: 1767000000000, items: [P], start: { 'sun.sun': { state: 'below_horizon', attributes: {} }, [G]: st('off'), [H]: st('on'), [L]: st('off') }, steps: [s(G, 'on'), w, s(G, 'off'), w, s(G, 'on'), w], answers: [], expect: [{ k: 'notran', id: P }] }]);
+  await el(page, (b) => b._openChecks());
+  const row = await until(() => el(page, (b) => { const x = b.shadowRoot.querySelector('.fchk .ckr.ck-bad'); return x ? x.textContent.replace(/\s+/g, ' ').trim() : null; }), 10000);
+  check('0.39.0b15 (E05) both are told, the one that was twice with how often', /it started, and was stopped on its way \(first it did [^;]*turn_on[^;]*Bed Light[^;]*, 2 times; another time it started, and was stopped on its way \(first it did [^;]*turn_off[^;]*Bed Light/i.test(row || ''), row);
+  if (process.env.FB_SHOT) for (const v of [360, 1440]) { await page.setViewportSize({ width: v, height: 900 }); await page.waitForTimeout(400); await page.screenshot({ path: `/tmp/e05-${v}.png` }); }
+  done();
+});
+
 // 0.39.0b11 a page ran a check on what is another now and hadn't heard of it yet: the integration doesn't take that, and the page let it
 // stand as its own answer, which no other device had
 test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little later, until it is', async ({ browser, fake }) => {

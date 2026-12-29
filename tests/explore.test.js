@@ -126,6 +126,21 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const same = async (steps, a, b, more = []) => { const e1 = L.reachNew(a.map((x) => x.id)); await L.sbxShakeRun(mkOf(a), e1, [steps], { tz: TZ }); const s1 = [...L.reachResult(e1).all.values()].find((x) => x.idle); return s1 && L.outcomeDiff(s1, s1.idle, home); };
     const quiet = await same([at(TEMP, '25'), w(24 * H)], its), q = quiet && [quiet.held, quiet.moved, quiet.said, quiet.more, quiet.fewer, quiet.times, quiet.ends].map((x) => x.length).join('');
     check('0.39.0b14 (D02) ... and one that did nothing to it has nothing to say', q === '0000000', [q, quiet]);
+    // (after 0.39.0b14, an outside audit, E03, E04) who set it is one thing, and how long it was so another; and it is shown for as long as it is said to be
+    {
+      const only = [dawn], play = async (acts, more) => { const e1 = L.reachNew([dawn.id]); await L.sbxShakeRun(mkOf(only, more), e1, [acts], { tz: TZ }); const s1 = [...L.reachResult(e1).all.values()].find((x) => x.steps.some((y) => y.op === 'set')); return { s: s1, d: L.outcomeDiff(s1, s1.idle, home), ms: s1.steps.reduce((a, y) => a + (y.ms || 0), 0) }; }, hrs = (n) => Math.round(n / 36e4) / 10;
+      const hand = await play([at(LAMP, 'on'), w(24 * H)]), mot = await play([at(MOTION, 'on'), w(24 * H)]), x = hand.d.held[0], y = mot.d.held[0], idleH = (z) => hrs(z.s.ms) - 18;
+      check('0.39.0b15 (E03) a lamp put on by hand was on all day, though what puts it on didn\'t run', !!x && x.id === LAMP && x.state === 'on' && hrs(x.ms) === hrs(hand.s.ms) && hrs(x.was) === idleH(hand) && hand.d.fewer.join() === dawn.id, [x, hand.s && hand.s.ms, hand.d]);
+      check('0.39.0b15 (E04) ... and what is played to show it lasts as long as what is said of it', hrs(y.ms) === hrs(mot.s.ms) && mot.ms === mot.s.ms && hand.ms === hand.s.ms && hrs(mot.ms) >= 24, [mot.ms, mot.s.ms, hand.ms]);
+      const long = L.cleanCheck({ id: 'c', name: 'c', at: T0, items: [dawn.id], start: withOn(only), steps: mot.s.steps, answers: [], expect: [{ k: 'atmost', id: LAMP, is: 'on', secs: 20 * 3600 }] }), r20 = await L.runCheck(long, opts(withOn(only), only));
+      check('0.39.0b15 (E04) ... so a rule that is broken in its twentieth hour is, when it is kept as a check', !r20.ok && Math.round((r20.res[0].at - T0) / H) >= 0 && r20.res[0].to - r20.res[0].at > 20 * H, r20.res);
+      // the other way about: on at first, and off by hand before what turns it off
+      const lit = Object.assign({}, home, { [LAMP]: S('on') }), e2 = L.reachNew([seven.id]); await L.sbxShakeRun(mkOf([seven], lit), e2, [[at(LAMP, 'off'), w(24 * H)]], { tz: TZ });
+      const s2 = [...L.reachResult(e2).all.values()].find((q) => q.steps.some((z) => z.op === 'set')), d2 = L.outcomeDiff(s2, s2.idle, lit).held[0];
+      check('0.39.0b15 (E03) ... and one put off by hand was off all day, where it is off from seven on', !!d2 && d2.state === 'off' && hrs(d2.ms) === hrs(s2.ms) && hrs(d2.was) === hrs(s2.ms) - 19, [d2, s2 && s2.ms]);
+      const short = [...rd.all.values()].filter((q) => q.steps.length), len = (q) => q.steps.reduce((a, z) => a + (z.ms || 0), 0);
+      check('0.39.0b15 (E04) ... one in which all is over before the end still ends a minute after', short.length > 0 && short.every((q) => len(q) < q.ms), short.map((q) => [len(q), q.ms]));
+    }
     // once or twice on, both ending off
     const flick = auto('flick', { triggers: [on(MOTION, 'on')], actions: [call('light.turn_on', LAMP), { delay: 1800 }, call('light.turn_off', LAMP)] }), noon = auto('noon', { triggers: [{ trigger: 'time', at: '13:00:00' }], actions: [call('light.turn_on', LAMP), { delay: 1800 }, call('light.turn_off', LAMP)] });
     const twice = await same([w(5 * H), at(MOTION, 'on'), w(19 * H)], [flick, noon]);

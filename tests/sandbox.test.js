@@ -1731,4 +1731,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const ch = (ha, by) => !!lib.sbxRefuse('timer', 'change', tmr, { now, duration: by }, 'Timer', ha);
     check('0.38.0rc24 a timer changed to more than it was started with is refused before 2026.12, and taken from 2026.12', ch('2026.11.1', '0:01:00') && !ch('2026.12.0', '0:01:00') && !ch('2026.11.1', '0:00:20'), [ch('2026.11.1', '0:01:00'), ch('2026.12.0', '0:01:00'), ch('2026.11.1', '0:00:20')]);
   }
+  // 0.39.0b15 (an outside audit, E02) by Home Assistant's own arithmetic; all of it is held to the real one in tests/diff/test_lights.py
+  {
+    const to = (d, b = 20, st = 'on') => { const [s, a] = lib.sbxEffect('light', 'turn_on', { state: st, attributes: { brightness: b } }, d, ''); return s === 'off' ? s : a.brightness == null ? a.rgb_color : a.brightness; };
+    const pct = [30, 50, 70, 90, 100, 0].map((n) => to({ brightness_pct: n })).join(), step = [to({ brightness_step_pct: 10 }), to({ brightness_step: -300 }), to({ brightness_step: 20 }, 250), to({ brightness_step_pct: 50 }, 20, 'off')].join(), named = JSON.stringify([to({ color_name: 'Dark Red' }), to({ color_name: 'no such' }), to({ white: 90 }), lib.sbxEffect('fan', 'turn_on', { state: 'off', attributes: {} }, { preset_mode: 'auto' }, '')[1].preset_mode]);
+    check('0.39.0b15 (E02) a light\'s brightness in percent is rounded as Home Assistant does: 50% is 128', pct === '76,128,178,230,255,off', pct);
+    check('0.39.0b15 (E02) ... so much brighter or darker than it is, and a color by name, are what they come to there', step === '46,off,255,128' && named === '[[139,0,0],[255,255,255],90,"auto"]', [step, named]);
+  }
 })();

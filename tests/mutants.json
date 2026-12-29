@@ -25907,8 +25907,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 4;",
-  "replace": "export const ANSWERS = 5;",
+  "find": "export const ANSWERS = 5;",
+  "replace": "export const ANSWERS = 6;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -27460,8 +27460,8 @@
  {
   "name": "checks: one stopped on its way isn't said to be (0.39.0b13)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "return over.length ? { part: 'stopped' in did, did } : null;",
-  "replace": "return over.length ? { did } : null;",
+  "find": "part: over.some((e) => e.outcome === 'stopped'), did:",
+  "replace": "part: undefined, did:",
   "suite": "rules",
   "expect": "one that was stopped on its way says that it had started"
  },
@@ -27494,8 +27494,8 @@
  {
   "name": "checks, screen: one stopped on its way reads as never begun (0.39.0b13)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "stopped: more && more.part ? ",
-  "replace": "stopped: more && more.gone ? ",
+  "find": "(g === 'stopped' && more && more.part ?",
+  "replace": "(g === 'stopped' && more && more.gone ?",
   "suite": "board-panel",
   "only": "0.39.0b13 A check on an automation stopped",
   "expect": "one stopped on its way: it started"
@@ -27528,8 +27528,8 @@
  {
   "name": "compare: the record is asked again with nothing put in the place of what was left out (0.39.0b14)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "taken = took.length ? recordOf(c, null, took) : recorded;",
-  "replace": "taken = recorded;",
+  "find": "taken = took.length ? recordOf(c, null, took) : recorded,",
+  "replace": "taken = recorded,",
   "suite": "compare",
   "expect": "what the recorded rule was broken by"
  },
@@ -27544,8 +27544,8 @@
  {
   "name": "compare: the moment a device takes to answer makes it untellable (0.39.0b14)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (as) as.brief = !as.way &&",
-  "replace": "if (as) as.brief = false &&",
+  "find": "brief: x.secs > 0 && !lag.get(r.i) }",
+  "replace": "brief: false }",
   "suite": "compare",
   "expect": "only took long to get there"
  },
@@ -27617,8 +27617,8 @@
  {
   "name": "checks, board: what the run that finished did isn't said (0.39.0b14)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "finished: T('chk_g_finished') + first('finished')",
-  "replace": "finished: T('chk_g_finished')",
+  "find": "const t = say(d.how) + first(d);",
+  "replace": "const t = say(d.how) + (d.how === 'finished' ? '' : first(d));",
   "suite": "board-panel",
   "expect": "each run's own first act",
   "only": "0.39.0b14"
@@ -27640,5 +27640,87 @@
   "suite": "board-explore",
   "expect": "the time varies among them",
   "only": "0.39.0b14"
+ },
+ {
+  "name": "compare: any change they had set counts as the moment a device takes (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "!x.way && x.t - x.set.t <= LAG",
+  "replace": "!x.way",
+  "suite": "compare",
+  "expect": "seen a minute after the command"
+ },
+ {
+  "name": "compare: a rule with no time to spare is given two seconds (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "brief: x.secs > 0 && ",
+  "replace": "brief: ",
+  "suite": "compare",
+  "expect": "not even for a moment"
+ },
+ {
+  "name": "compare: one first seen much later isn't said to be (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "late: !way && list[i].t > w.till &&",
+  "replace": "late: false &&",
+  "suite": "compare",
+  "expect": "only seen much later"
+ },
+ {
+  "name": "compare, screen: how much later it was seen isn't said (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "x.late ? T('cmp_took_late'",
+  "replace": "x.gone ? T('cmp_took_late'",
+  "suite": "board-compare",
+  "expect": "so does the change that was left out",
+  "only": "0.39.0b15"
+ },
+ {
+  "name": "checks: of two that ended the same way only the first is told (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "ents: (c && c.ents) || [] }, k = canon(x)",
+  "replace": "ents: (c && c.ents) || [] }, k = x.how",
+  "suite": "rules",
+  "expect": "each keep what they did first"
+ },
+ {
+  "name": "checks, screen: how many did the same isn't said (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "return d.n > 1 ?",
+  "replace": "return d.n > 99 ?",
+  "suite": "board-panel",
+  "expect": "both are told",
+  "only": "0.39.0b15"
+ },
+ {
+  "name": "sandbox: a percentage is rounded another way than Home Assistant's (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "pyRound((255 * (num(d.brightness_pct) || 0)) / 100, 0)",
+  "replace": "Math.round(((num(d.brightness_pct) || 0) * 255) / 100 + 0.01)",
+  "suite": "sandbox",
+  "expect": "50% is 128"
+ },
+ {
+  "name": "sandbox: a brighter step is passed over (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "if (d.brightness_step != null || d.brightness_step_pct != null)",
+  "replace": "if (false)",
+  "suite": "sandbox",
+  "expect": "so much brighter or darker"
+ },
+ {
+  "name": "explore: what a hand set isn't timed (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "[...lanes.keys()].map((k) =>",
+  "replace": "[...mine].map((k) =>",
+  "suite": "explore",
+  "expect": "put on by hand was on all day"
+ },
+ {
+  "name": "explore: what is shown ends before what is said of it (0.39.0b15)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "lasts(sc, idle) ? sc.t0 + sc.ms :",
+  "replace": "false ? sc.t0 + sc.ms :",
+  "suite": "explore",
+  "expect": "lasts as long as what is said of it"
  }
 ]

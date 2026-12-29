@@ -195,3 +195,10 @@ Earlier ones are with the thing they are about.
   scenarios, compare the whole (`wholeSig`, `onLine`). **"The same", "no difference" and "n of m" say what they were held to**: before
   writing one, name what could differ and not be seen. Going through the code for more: a shake's "made no difference" had it too, and
   the sandbox left a light's RGBW color as it was.
+- **Five findings, most of them in the last round's own fixes** (after 0.39.0b14: an outside audit of it). *A stand-in was put right, and what
+  replaced it had one of its own*: the moment a device takes was read off the rule's limit, how long a lamp was on off who had turned it on,
+  what Show plays off when the last thing happened, a run off the way it ended. → **Measure a thing where it is** (command to record, the
+  state itself, each run). **What is shown lasts as long as what is said of it.** For a fix, ask of the new code what the audit asked of the
+  old: which case would give the same number for another reason? And a tolerance is tried with a rule that has none.
+  The fifth (50% of a light is 128, not 127) was arithmetic written by hand. Of a service the sandbox acts out, *every* field is held to Home
+  Assistant's own (`tests/diff/test_lights.py`): steps, color names and white had been passed over without a word.

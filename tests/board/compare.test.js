@@ -276,6 +276,24 @@ test('0.39.0b14 Compare on history: a rule the record had broken by a value left
   done();
 });
 
+// an outside audit (E01): the light was first seen as it was told to be ten minutes after it was told, and "not even for a moment" still passed
+test('0.39.0b15 Compare on history: a change seen ten minutes after the command isn\'t the moment a device takes, and a rule with no time to spare has none', async ({ browser, fake }) => {
+  const { page } = await ready(browser, fake, [{ id: 'fn-rules', name: 'Rules', at: 1, items: [], start: {}, answers: [], steps: [{ op: 'next' }], expect: [{ k: 'apart', id: LIGHT, attr: 'brightness', is: '20', other: AWAY, otherIs: 'on', secs: 0 }] }], undefined, Object.assign(cfg('05:30:00'), { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { brightness: 200 } }] }));
+  fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  const n = new Date(), dawn = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + 5.5 * 3600;
+  fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 20 }, lu: from / 1000 }, { s: 'on', a: { brightness: 200 }, lu: dawn + 601 }], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }, { s: 'on', a: {}, lu: dawn + 600 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
+  await time(page, '05:00');
+  await open(page); await over(page);
+  const h = { head: (await say(page, '.cmpv'))[0] || '', row: (await say(page, '.cmpr'))[0] || '', took: await say(page, '.cmptook li') };
+  check('0.39.0b15 (E01) the headline, the badge and what is under it: it can\'t be told, and the record had it so only ten minutes after', /Can.t tell/.test(h.head) && /Can.t tell/.test(h.row) && !/Still passes|time a device takes/.test(h.head + h.row) && /It was recorded so only 10 min.* later: it may have taken that long, or somebody else did it\./.test(h.row), h);
+  check('0.39.0b15 (E01) ... and so does the change that was left out', h.took.length === 1 && /What they had set, but only 10 min.* later/.test(h.took[0]), h.took);
+  if (process.env.FB_SHOT) for (const w of [360, 412, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(400); await page.screenshot({ path: `/tmp/e01-${w}.png` }); }
+  check('0.39.0b15 (E01) ... no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
 test('0.39.0 Compare from the function\'s own Edit, and a step taken out: what changed is all there', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [checkOf('quiet', 'Quiet morning', false)]);
   await el(page, (b, k) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.actions = [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }]; b._tuneDraw(); return k; }, K);

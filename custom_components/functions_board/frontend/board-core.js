@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, REC_IDLE_MS, Recorder, Renders, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, Renders, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
 // what the script domain does itself: every other action of it is a script's own
@@ -1347,11 +1347,14 @@ export class FunctionsBoard extends HTMLElement {
     }
     // what the runs of an automation came to, as a check found them ('stopped', 'error, running', 'none')
     // (0.39.0b13) more: how a check found it. One stopped on its way did run, up to there; what it did first is said where it shouldn't have run,
-    // of each way its runs ended by itself
+    // of each run by itself (after 0.39.0b14: also of two that ended the same way), those that went alike together
     _ranGot(got, more, k) {
-      const first = (how) => { const d = k === 'notran' && more && more.did ? more.did[how] : undefined; return d ? ' ' + T('chk_g_did', { what: esc([d.svc, d.ents.map((e) => this._boxName(e)).join(', ')].filter(Boolean).join(' \u2192 ')) }) : d === null && how === 'stopped' ? ' ' + T('chk_g_did_none') : ''; };
-      const W = { none: T('chk_g_none'), finished: T('chk_g_finished') + first('finished'), stopped: more && more.part ? T('chk_g_part') + first('stopped') : T('chk_g_stopped'), error: T('chk_g_error') + first('error'), cancelled: T('chk_g_cancelled') + first('cancelled'), running: T('chk_g_running') };
-      return [...new Set(String(got).split(', '))].map((g) => W[g] || esc(g)).map((t, i) => (i ? T('chk_g_again', { t }) : t)).join('; ');
+      const W = { none: T('chk_g_none'), finished: T('chk_g_finished'), stopped: T('chk_g_stopped'), error: T('chk_g_error'), cancelled: T('chk_g_cancelled'), running: T('chk_g_running') };
+      const how = String(got).split(', '), did = k === 'notran' && more && Array.isArray(more.did) ? more.did : [], say = (g) => (g === 'stopped' && more && more.part ? T('chk_g_part') : W[g] || esc(g));
+      const first = (d) => (d.svc ? ' ' + T('chk_g_did', { what: esc([d.svc, d.ents.map((e) => this._boxName(e)).join(', ')].filter(Boolean).join(' \u2192 ')) }) : d.how === 'stopped' ? ' ' + T('chk_g_did_none') : '');
+      const told = did.slice(0, 4).map((d) => { const t = say(d.how) + first(d); return d.n > 1 ? T('chk_g_times', { t, n: d.n }) : t; }), left = did.slice(4).reduce((n, d) => n + d.n, 0);
+      const rest = [...new Set(how)].filter((g) => !did.some((d) => d.how === g)).map(say);
+      return told.concat(rest).map((t, i) => (i ? T('chk_g_again', { t }) : t)).concat(left ? [P('chk_g_more', left)] : []).join('; ');
     }
     // the function's own layout, not a version's open in a tab
     _liveLayout(label) { return this._data.layouts[label] || this._layout(label); }

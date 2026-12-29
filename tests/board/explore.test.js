@@ -72,7 +72,7 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   // one kept
   await press(page, /Guest welcome[^.]* run\./, 'sbx-ex-keep');
   const one = await until(() => el(page, (b, l) => { const c = b._checksOf(l)[0], r = c && b._checkResOf(l).get(c.id); return r ? { name: c.name, steps: c.steps.filter((s) => s.op !== 'advance').map((s) => s.id + '=' + s.state), expect: c.expect, ok: r.ok, n: b._checksOf(l).length } : null; }, lid), 15000).catch(() => null);
-  check('0.39.0 a scenario kept is a saved check of it: its steps, what it left changed, what ran and what its conditions stopped, and it passes as things are', !!one && one.n === 1 && one.steps.join() === `${GUEST}=on,${MOTION}=on` && JSON.stringify(one.expect) === JSON.stringify([{ k: 'state', id: LAMP, state: 'on' }, { k: 'attr', id: LAMP, attr: 'brightness', state: '77' }, { k: 'ran', id: 'automation.fb_guest' }, { k: 'ran', id: 'automation.fb_on' }, { k: 'stopped', id: 'automation.fb_never' }]) && one.ok === true && /Set Guest mode to on, Set Hall motion to on/.test(one.name), one);
+  check('0.39.0 a scenario kept is a saved check of it: its steps, what it left changed, what ran and what its conditions stopped, and it passes as things are', !!one && one.n === 1 && one.steps.join() === `${GUEST}=on,${MOTION}=on` && JSON.stringify(one.expect) === JSON.stringify([{ k: 'state', id: LAMP, state: 'on' }, { k: 'attr', id: LAMP, attr: 'brightness', state: '76' }, { k: 'ran', id: 'automation.fb_guest' }, { k: 'ran', id: 'automation.fb_on' }, { k: 'stopped', id: 'automation.fb_never' }]) && one.ok === true && /Set Guest mode to on, Set Hall motion to on/.test(one.name), one);
   const kept = await rowOf(page, /Guest welcome[^.]* run\./);
   check('0.39.0 ... it says Kept, and can\'t be kept twice', /Kept/.test(kept.text) && kept.acts.join() === 'sbx-ex-show:Show' && /Kept 1 check\./.test(await toastSaid(page, /Kept/) || ''), kept);
   // (0.39.0b8) deleted under Checks, it can be kept again
@@ -332,6 +332,29 @@ test('0.39.0b14 Shake it: what ends alike is told by its example, with for how l
   check('0.39.0b14 (D02) ... and that the time varies among them, where it does', s.eg.every((e, i) => !!e[4] === /the time varies/.test(s.rows[i])) && s.rows.some((x) => /the time varies(:| in them:) Porch lamp is on for .+ to .+\./.test(x) && /Show the (longest|shortest)/.test(x)), s);
   if (process.env.FB_SHOT) for (const w of [360, 412, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(500); await D(page, (b) => { const y = b._$.drawer.querySelector('.sbxended'); if (y) y.scrollIntoView({ block: 'start' }); }); await page.screenshot({ path: `/tmp/d02-${w}.png` }); }
   check('0.39.0b14 (D02) ... no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// an outside audit (E03, E04): a lamp put on by hand was said to be on for no time, and Show played nine hours less than it told of
+test('0.39.0b15 Shake it: a lamp put on by hand is on for as long as it was, and Show plays all of the time it tells of', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page } = await imported(browser), P = 'binary_sensor.porch_motion', V = 'light.porch', O = 'binary_sensor.porch_door', at = (t) => ({ trigger: 'time', at: t });
+  await fake.setState(P, 'off', { friendly_name: 'Porch motion', device_class: 'motion' }); await fake.setState(V, 'off', { friendly_name: 'Porch lamp' }); await fake.setState(O, 'off', { friendly_name: 'Porch door', device_class: 'door' });
+  await loadFunction(fake, { automation: [{ id: 'm1', alias: 'Motion or dawn', mode: 'single', triggers: [{ trigger: 'state', entity_id: P, to: 'on' }, at('06:00:00')], conditions: [{ condition: 'state', entity_id: V, state: 'off' }], actions: [{ action: 'light.turn_on', target: { entity_id: V } }] }] }, 'Porch');
+  const now = Date.now() / 1000;
+  fake.history = Object.fromEntries([P, O].map((k) => [k, ['off', 'on', 'off'].map((s, i) => ({ s, lu: now - 6 * 86400 + i * 3600, a: {} }))]));
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => [...b._$.side.querySelectorAll('*')].some((x) => /Porch/.test(x.textContent)) || null), 8000).catch(() => null);
+  await openFn(page, /Porch/);
+  await openEx(page); await shakeIt(page); await found(page, 'shake');
+  const s = await D(page, (b) => { const r = b._sbx.ex.res; return { rows: [...b._$.drawer.querySelectorAll('.sbex [data-key="shake"] .sbxout')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), eg: r.outcomes.map((o) => { const x = r.all.get(o.key), h = x.held['light.porch']; return { key: o.key, ms: x.ms, on: h && h.in.on ? h.in.on.ms : 0, own: !!(h && h.own), hand: x.steps.some((y) => y.op === 'set' && y.id === 'light.porch' && y.state === 'on') }; }) }; });
+  const byHand = s.eg.findIndex((e) => e.hand && !e.own), far = s.eg.find((e) => e.on > 20 * 3600e3);
+  check('0.39.0b15 (E03) one put on by hand, so that nothing had to run, is told with the time it was on', byHand >= 0 && s.eg[byHand].on > 0 && /Porch lamp is on for \d.* instead of /.test(s.rows[byHand]) && !s.rows.some((x) => /is on for (0 s|0:00)/.test(x)), s);
+  const show = async (key) => { await D(page, (b, k) => b._sbxExShow(k), key); return until(() => D(page, (b) => { const g = b._sbx; return !g.busy && g.rec.steps.length ? g.eng.now - g.ex.at : null; }), 8000); };
+  const played = far ? await show(far.key) : null;
+  check('0.39.0b15 (E04) Show plays for as long as the row tells of', !!far && Math.abs(played - far.ms) < 1000, [played, far]);
+  if (process.env.FB_SHOT) for (const w of [360, 412, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(500); await page.screenshot({ path: `/tmp/e04-${w}.png` }); }
+  check('0.39.0b15 (E03) ... no errors', page.logs.length === 0, page.logs);
   done();
 });
 

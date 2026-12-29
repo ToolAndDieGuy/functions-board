@@ -102,7 +102,8 @@ function spanOf(span, sc) {
   const g = span.get(sc.ms) || { n: 0, first: null, by: new Map() }, ms = (k, v) => { const h = sc.held[k]; return (h && h.in[v] && h.in[v].ms) || 0; };
   Object.entries(sc.held).forEach(([k, h]) => Object.keys(h.in).forEach((v) => {
     // (new here: those before had it for no time)
-    if (v !== h.was && !g.by.has(k + '|' + v)) { const x = { ms: g.first ? 0 : ms(k, v), sc: g.first || sc }; g.by.set(k + '|' + v, { k, id: h.id, attr: h.attr, state: v, lo: x, hi: x }); }
+    if (v !== h.was && !g.by.has(k + '|' + v)) { const x = { ms: g.first ? 0 : ms(k, v), sc: g.first || sc }; g.by.set(k + '|' + v, { k, id: h.id, attr: h.attr, state: v, own: false, lo: x, hi: x }); }
+    if (h.own && v !== h.was) g.by.get(k + '|' + v).own = true;
   }));
   g.by.forEach((q) => { const x = { ms: ms(q.k, q.state), sc }; if (x.ms < q.lo.ms) q.lo = x; if (x.ms > q.hi.ms) q.hi = x; });
   g.first = g.first || sc; g.n++;
@@ -111,7 +112,7 @@ function spanOf(span, sc) {
 // the thing whose time varies the most among them, a state before a value of it → { id, attr, state, lo, hi, n: how many took as long, far: the scenario
 // furthest from the one they are told by, more: that is the longest }, or null: they all took as long as each other
 function widest(m) {
-  const g = m.span.get(m.sc.ms), far = (q) => q.hi.ms - q.lo.ms, q = g && [...g.by.values()].filter((x) => far(x) >= 1000).sort((a, b) => !!a.attr - !!b.attr || far(b) - far(a))[0];
+  const g = m.span.get(m.sc.ms), far = (q) => q.hi.ms - q.lo.ms, q = g && [...g.by.values()].filter((x) => x.own && far(x) >= 1000).sort((a, b) => !!a.attr - !!b.attr || far(b) - far(a))[0];
   if (!q) return null;
   const h = m.sc.held[q.k], mine = (h && h.in[q.state] && h.in[q.state].ms) || 0, more = q.hi.ms - mine >= mine - q.lo.ms;
   return { id: q.id, attr: q.attr, state: q.state, lo: q.lo.ms, hi: q.hi.ms, n: g.n, far: (more ? q.hi : q.lo).sc, more };
@@ -130,7 +131,10 @@ async function reachIdle(mk, ex, base, halt) {
 const idleOf = (ex, eng) => { ex.idle.set(eng.now - eng.t0, { out: reachLook(eng).out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 }); };
 // a scenario as it is shown and kept: its steps up to a minute after the last thing the function did (whole: or after the
 // last thing done to it, when that is later: a shake's scenario is all of what it set)
-export const reachSteps = (sc, whole) => seekTrim(sc.steps, sc.t0, (whole ? Math.max(sc.stop, sc.lastT) : sc.stop) + AFTER);
+// (after 0.39.0b14) ... or all of it, where something the function sets, in it or in a day with nothing done, isn't as it began at the end: how
+// long it is so is only shown by playing that long (a lamp said to be on for a day was shown for fifteen hours)
+const lasts = (sc, idle) => Object.entries(sc.held || {}).some(([k, h]) => h.lasting && (h.own || !!((idle && idle.held[k]) || {}).own));
+export const reachSteps = (sc, whole, idle) => seekTrim(sc.steps, sc.t0, lasts(sc, idle) ? sc.t0 + sc.ms : (whole ? Math.max(sc.stop, sc.lastT) : sc.stop) + AFTER);
 
 // what a search over these configs tries besides what can be done (seek.js), with what a day alone can't come to: another
 // day of the week when one is asked for, and sunrise and sunset when the sun is read
@@ -337,7 +341,7 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
 
 // what a search came to, as it is shown: each scenario worth keeping once, with what it reaches
 export function reachResult(ex) {
-  const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, held: sc.held, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
+  const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole, ex.idle.get(sc.ms)), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, held: sc.held, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
   const pieces = [...ex.targets.values()].map((t) => {
     const s = t.sc ? add(t.sc, t.level === 2 ? t.id : null) : null;
     return { id: t.id, level: t.level, looked: !!t.looked, none: !!t.none, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.slice(2)) };

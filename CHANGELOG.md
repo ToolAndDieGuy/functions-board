@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+What an outside review found in 0.39.0b14, most of it in what that version had just changed.
+
+### Changed
+
+- **Compare on recorded history says how much later** a light, or anything else, was seen as your automations had set it, both under the rule and in
+  the list of what was left out.
+- **A failed check on an automation that ran more than once tells each run**, also of runs that ended the same way: "first it did light.turn_on, 2
+  times; another time ... first it did light.turn_off". Only the first of them was told.
+
+### Fixed
+
+- **Compare on recorded history** said "Still passes" for a rule that has no time to spare ("not even for a moment"), and for a change seen minutes
+  after your automation asked for it, when it came within 2 seconds of the rule's limit. The 2 seconds a device takes to answer are now counted from the
+  command. Anything later is **Can't tell**.
+- **A light's brightness in percent** comes to what Home Assistant makes of it: 50% is 128, where the sandbox had 127. That was enough for something
+  that starts above 50% to start in the one and not in the other. A check saved from the sandbox that expects one of the old numbers (77 for 30%, 127 for
+  50%, 179 for 70%, 229 for 90%) fails now, and says what it is: record it again.
+- **The sandbox plays "so much brighter or darker"** (`brightness_step`, `brightness_step_pct`), **a color by name**, **white**, and a fan turned on with a preset.
+  It passed over them. A saved check that uses one is run again.
+- **Shake it** said a lamp somebody turned on by hand was on "for 0 s". It says for how long it was on, whoever turned it on.
+- **Show plays all of the time that is told of.** An example said to have the lamp on for 24 hours stopped after about 15, and so did a check made from
+  it, so a rule such as "at most 20 hours" passed there.
+
 ## 0.39.0b14 (2026-12-29)
 
 0.39.0b14 has what an outside review found in 0.39.0b13: five places where an answer went by something that stood in for what it was about (when a

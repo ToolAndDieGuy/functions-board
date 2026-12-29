@@ -1,7 +1,8 @@
 // The sandbox: what an action does to an entity's state, and what Home Assistant refuses.
 import { toList } from '../constants.js';
 import { T } from '../i18n.js';
-import { durMs, haAtLeast, parseHMS, pyFloat } from './values.js';
+import { colorRgb } from './colors.js';
+import { durMs, haAtLeast, parseHMS, pyFloat, pyRound } from './values.js';
 
 // what Home Assistant refuses (0.11.2, found by the differential test): the call is made, fails, and the run stops
 // there; cfg marks an error continue_on_error doesn't carry on from (Home Assistant only carries on from its own
@@ -102,12 +103,20 @@ export function sbxEffect(dom, svc, cur, d, nowIso) {
     case 'light.turn_on': {
       const at = {};
       if (d.brightness != null) at.brightness = num(d.brightness);
-      if (d.brightness_pct != null) at.brightness = Math.round((num(d.brightness_pct) || 0) * 2.55);
+      // (after 0.39.0b14) worked out by the steps Home Assistant's own code takes, in their order: 50% is 128 there, and a light over 50% started what
+      // 127 didn't. So much brighter or darker, and a color by its name, were passed over
+      if (d.brightness_pct != null) at.brightness = pyRound((255 * (num(d.brightness_pct) || 0)) / 100, 0);
+      if (d.brightness_step != null || d.brightness_step_pct != null) {
+        const now = isOn ? num(A.brightness) || 0 : 0;
+        at.brightness = Math.max(0, Math.min(255, d.brightness_step != null ? now + (num(d.brightness_step) || 0) : pyRound(((pyRound((now / 255) * 100, 0) + (num(d.brightness_step_pct) || 0)) / 100) * 255, 0)));
+      }
+      if (d.white != null && d.white !== true) at.brightness = num(d.white);
+      if (d.color_name != null) at.rgb_color = colorRgb(d.color_name);
       ['color_temp_kelvin', 'rgb_color', 'rgbw_color', 'rgbww_color', 'hs_color', 'xy_color', 'effect'].forEach((k) => { if (d[k] != null) at[k] = d[k]; });
       if (at.brightness === 0) return ['off', {}];
       return ['on', at];
     }
-    case 'fan.turn_on': return ['on', d.percentage != null ? { percentage: num(d.percentage) } : {}];
+    case 'fan.turn_on': return ['on', Object.assign(d.percentage != null ? { percentage: num(d.percentage) } : {}, d.preset_mode != null ? { preset_mode: String(d.preset_mode) } : {})];
     case 'fan.set_percentage': { const p = num(d.percentage); return p == null ? null : [p > 0 ? 'on' : 'off', { percentage: p }]; }
     case 'climate.turn_on': return [toList(A.hvac_modes).find((x) => x !== 'off') || 'heat', {}];
     case 'climate.set_hvac_mode': return d.hvac_mode == null ? null : [String(d.hvac_mode), {}];

@@ -215,7 +215,8 @@ rule about the state: that is the one way this is not backward compatible, and o
 are for. **A scenario is told beside the same time with nothing done** (after 0.39.0b12: a function that does much on any day had ten
 cards that read alike): `reachIdle` keeps in `ex.idle` what goes on by itself for each length of time a scenario took, `outcomeDiff(a, idle,
 real)` (`outcome.js`) is what goes differently, and `_sbxExDiffHtml` says it. (after 0.39.0b13) That is more than how it ends: `heldIn(eng)` is how
-long, how often and from when each thing the function set was in each state, `outcomeDiff` gives what differs of it (`held`, `moved`, `said`; only of two
+long, how often and from when each thing that changed was in each state (`own`: the function set it; who set a thing never decides how long it was so; `lasting`: it
+isn't at the end as it began, so `reachSteps` plays the whole time, as what is said of it is measured over that), `outcomeDiff` gives what differs of it (`held`, `moved`, `said`; only of two
 that took as long), and "made no difference" goes by all of it (`wholeSig`). A shake's line is told by one scenario of many: `o.wide` is how far
 the others lie from it. Every scenario of a search starts at one moment (`x.now`), or two would differ by how long the search had taken. `didBy(eng)` is each piece with when it ran and what it
 changed (`_sbxExDidHtml`: the day itself, and **All that happens**). A shake uses the same: how it ended beside nothing done, and two
@@ -307,8 +308,10 @@ they are there and then tell the way. What is left out is said (`took`), and the
 rules over it, whoever did what, and `cmpRecordPut` makes a rule broken there by a guess "can't tell", never "didn't come up".
 (after 0.39.0b13) **Whether the guess decides is tried, not worked out from its time**: the record is asked again with what was left out put
 as the replays have it (`recordOf(c, end, took)`: there at once, when the automation set it). Broken there as well, the guess decides
-nothing. Otherwise `r.rec.as` says what was taken for granted (`way`: it may have been somebody's; else it was only slow; `brief`: within
-`LAG`, 2 s, which leaves the verdict be). A color is on its way when it lies near the line between the two (`onLine`), in one of the ways the
+nothing. Otherwise `r.rec.as` says what was taken for granted (`way`: it may have been somebody's; else it was only seen later, `late` ms
+after). **A device's moment is measured, command to record, for each change** (after 0.39.0b14; `quick`, `LAG` 2 s): `brief`, which leaves the verdict be,
+is when the record with only the quick ones put in place is unbroken, and the rule has a time (`secs > 0`). It was taken from the rule's own limit, which
+knows nothing of the device: ten minutes passed for a moment. A color is on its way when it lies near the line between the two (`onLine`), in one of the ways the
 light tells it (`COLORS`; hue goes round).
 
 ## 0.39.0b12: a search on a real function, over a real connection

@@ -388,7 +388,7 @@ export const comparePart = {
       if (!as) return T('cmp_rec_other');
       if (as.brief) return T('cmp_rec_brief');
       const name = `<b title="${esc(as.id)}">${esc(this._subjName(as.id, as.attr))}</b>`, to = `<b>${esc(as.attr ? this._valLow(this._subjVal(as.id, as.attr, attrStr(as.to))) : this._stLow(as.id, String(as.to)))}</b>`, t = esc(this._cmpWhen(as.t, one));
-      return as.way ? T('cmp_rec_guess', { name, to, t }) : T('cmp_rec_slow', { name, to, t });
+      return as.way ? T('cmp_rec_guess', { name, to, t }) : as.late == null ? T('cmp_rec_unseen', { name, to, t }) : T('cmp_rec_slow', { name, to, t, d: esc(this._cmpFor(as.late)) });
     },
     // one expectation: its outcome, what it is, and when it was broken in which version
     // (calm: a thing that comes out otherwise and is no fault: said without the word for one)
@@ -564,7 +564,7 @@ export const comparePart = {
       const l = one.history.took || [];
       if (!l.length) return '';
       const val = (x, v) => (v == null ? T('cmp_val_none') : esc(String(this._subjVal(x.id, x.attr, x.attr ? attrStr(v) : v)))), li = l.slice().sort((a, b) => b.way - a.way || a.t - b.t).slice(0, TOOK);
-      return fold({ key: 'took', title: esc(P('cmp_took_h', l.length)), body: `<p class="muted">${T('cmp_took_lead')}</p><ul class="cmptook">${li.map((x, i) => `<li data-key="${i}"><span class="cmpt">${esc(this._cmpWhen(x.t, one))}</span> <b title="${esc(x.id)}">${esc(this._subjName(x.id, x.attr))}</b>: ${val(x, x.v)}. ${x.way ? T('cmp_took_way', { to: val(x, x.to) }) : T('cmp_took_did')}</li>`).join('')}${l.length > li.length ? `<li>${esc(T('and_more', { n: l.length - li.length }))}</li>` : ''}</ul>` });
+      return fold({ key: 'took', title: esc(P('cmp_took_h', l.length)), body: `<p class="muted">${T('cmp_took_lead')}</p><ul class="cmptook">${li.map((x, i) => `<li data-key="${i}"><span class="cmpt">${esc(this._cmpWhen(x.t, one))}</span> <b title="${esc(x.id)}">${esc(this._subjName(x.id, x.attr))}</b>: ${val(x, x.v)}. ${x.way ? T('cmp_took_way', { to: val(x, x.to) }) : x.late ? T('cmp_took_late', { d: esc(this._cmpFor(x.t - x.set.t)) }) : T('cmp_took_did')}</li>`).join('')}${l.length > li.length ? `<li>${esc(T('and_more', { n: l.length - li.length }))}</li>` : ''}</ul>` });
     },
     _cmpWhat(c, one, many) {
       const f = one.first, h = one.history;
