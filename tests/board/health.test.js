@@ -245,6 +245,27 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
 
 // 0.35.0: an attribute an entity hasn't had in the recorder's history (a trigger's and a condition's attribute), with
 // the one it likely meant; an attribute it has had, and one Home Assistant names for that kind, aren't reported
+// 0.39.0b12, found by the weekly job that presses everything: a helper nothing uses, in a function, had three buttons, and Home health
+// wasn't drawn at all
+test('0.39.0b12 Home health: a helper nothing uses that is in a function is listed, with the way to it in its menu', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser), lid = await openFn(page, /garage/i), H = 'input_boolean.nobodys';
+  await fake.setState(H, 'off', { friendly_name: 'Nobody\'s', editable: true });
+  fake.entities.set(H, { entity_id: H, id: 'reg-nobodys', unique_id: 'nobodys', platform: 'input_boolean', labels: [lid], area_id: null, device_id: null, name: null, original_name: 'Nobody\'s', categories: {}, options: {}, disabled_by: null, hidden_by: null, entity_category: null });
+  await fake.emit('entity_registry_updated', { action: 'create', entity_id: H });
+  await el(page, (b) => b._reload()); await until(() => el(page, (b, h) => (b._entMap.has(h) && b._hass.states[h] ? true : null), H), 8000);
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const ROW = `.page .fbsec[data-key="orph"] .fbrow[data-key="orph-${H}"]`;
+  const row = await until(() => el(page, (b, h) => { const r = b._$.page.querySelector(`.fbrow[data-key="orph-${h}"]`); return r ? [...r.querySelectorAll('button')].map((x) => x.dataset.act).join() : null; }, H), 20000).catch(() => null);
+  check('0.39.0b12 a helper nothing uses, in a function: its row has two buttons and a menu', row === 'hh-settings,hh-dis,hh-more', [row, page.logs]);
+  if (row) await fbq(page, ROW + ' [data-act="hh-more"]').click();
+  const menu = await until(() => el(page, (b) => { const l = [...b.shadowRoot.querySelectorAll('.menu button')].map((x) => x.textContent.trim()); return l.length ? l : null; }), 5000).catch(() => null);
+  if (menu) await page.locator('functions-board .menu button').first().click();
+  const at = await until(() => el(page, (b, h) => (b._data.ui.current && !b._$.page.offsetParent && b._sel === h ? b._data.ui.current : null), H), 8000).catch(() => null);
+  check('0.39.0b12 ... whose way leads to it on the board', !!menu && menu.length === 1 && at === lid, { menu, at, logs: page.logs });
+  check('0.39.0b12 a helper nothing uses: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.35.0 Home health: an attribute an entity hasn\'t had in the recorder\'s history', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

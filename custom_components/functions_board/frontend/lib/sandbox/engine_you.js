@@ -351,7 +351,9 @@ export const engineYou = {
           this._etargets(t, spec).forEach((id) => {
             const ds = spec.d[id.split('.')[0]] || {}, st = this.get(id), A = (st && st.attributes) || {};
             const attr = ds.attr && !(ds.attr === 'is_closed' && id.startsWith('cover.')) ? ds.attr : null;
-            const th = (t.options || {}).threshold || {}, lim = (c) => (c == null ? null : typeof c === 'object' ? (c.number != null ? c.number : c.entity || null) : c);
+            const th = (t.options || {}).threshold || {}, own = spec.u && spec.u[this._eUnit(st)];
+            // (0.39.0b12: in the unit the entity has: either side of 50 °C is either side of 122 for one in °F)
+            const lim = (c) => (c == null ? null : typeof c === 'object' ? (c.number != null ? (own && spec.u[c.unit_of_measurement] ? Math.round(((this._eIn(spec, parseFloat(c.number), c.unit_of_measurement) - own[1]) / own[0]) * 1e4) / 1e4 : c.number) : c.entity || null) : c);
             switch (spec.k) {
               case 'target': case 'transition': toList(sbxTo(spec, t)).forEach((v) => add(id, attr, v, trig)); toList(spec.from).forEach((v) => add(id, attr, v, T('sbx_v_from', { name }))); slot(id, attr); break;
               case 'cover': add(id, null, id.startsWith('cover.') ? (ds.tv ? 'closed' : 'open') : ds.tv, trig); break;

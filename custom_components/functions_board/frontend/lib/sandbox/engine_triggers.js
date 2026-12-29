@@ -105,10 +105,14 @@ export const engineTriggers = {
     if (v == null && ds.attr === 'is_closed') return st.state === 'closed' ? true : ['open', 'opening', 'closing'].includes(st.state) ? false : null;
     return v;
   },
-  _eThr(t, v) {
+  // (0.39.0b12) a number in the unit the trigger compares in, for one that has one (spec.u: from Home Assistant's own converters): 105 °F
+  // isn't above 50 °C. null: in a unit it can't be compared by. An entity that doesn't say its unit is taken as it is
+  _eIn(spec, n, unit) { const u = spec && spec.u, c = u && unit != null ? u[unit] : null; return n == null || !u || unit == null ? n : c ? n * c[0] + c[1] : null; },
+  _eUnit(st) { const A = (st && st.attributes) || {}; return A.temperature_unit != null ? A.temperature_unit : A.unit_of_measurement; },
+  _eThr(t, v, spec) {
     if (v == null || !isFinite(v)) return false;
     const th = (t.options || {}).threshold || {}, type = th.type || 'any';
-    const lim = (c) => (c == null ? null : typeof c === 'number' ? c : c.number != null ? parseFloat(c.number) : c.entity ? this._limit(c.entity) : null);
+    const lim = (c) => (c == null ? null : typeof c === 'number' ? c : c.number != null ? this._eIn(spec, parseFloat(c.number), c.unit_of_measurement) : c.entity ? this._eIn(spec, this._limit(c.entity), this._eUnit(this.get(c.entity))) : null);
     if (type === 'any') return true;
     if (type === 'above') { const l = lim(th.value); return l != null && v > l; }
     if (type === 'below') { const l = lim(th.value); return l != null && v < l; }
@@ -127,7 +131,7 @@ export const engineTriggers = {
         if (spec.btn) return this._btnValid(spec, t, id, st);
         if (spec.evt === 'options') return has((t.options || {}).event_type, st.attributes.event_type);
         return Array.isArray(spec.evt) ? spec.evt.includes(st.attributes.event_type) : true;
-      case 'num_changed': case 'num_crossed': { const n = parseFloat(v); return this._eThr(t, isFinite(n) ? n : null); }
+      case 'num_changed': case 'num_crossed': { const n = parseFloat(v); return this._eThr(t, isFinite(n) ? this._eIn(spec, n, this._eUnit(st)) : null, spec); }
       case 'cover': { const ds = spec.d[id.split('.')[0]] || {}; return v === ds.tv || String(v) === String(ds.tv); }
       case 'counter': {
         const n = parseFloat(st.state), A = st.attributes || {};

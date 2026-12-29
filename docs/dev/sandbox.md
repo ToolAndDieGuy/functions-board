@@ -293,6 +293,8 @@ took five seconds, the first round had no limit, and what there had been no time
   state and for as long as it asks. A script goes by its callers, with the branch the call is in (`reachCallers`). Chance comes after.
 - **What can be done is all that can start something** (`inputs()`): with a new trigger followed by the sandbox comes the way to set it off there, or
   Explore calls every automation that has it stuck.
+- **A trigger that compares in one unit** (temperature, power, gases) has its units in the generated table (`u`: unit → [times, plus], asked of
+  Home Assistant's own converters by `gen_sandbox_triggers.py`); `_eIn` and `_eUnit` use them, for what is judged and for what Explore tries.
 - **Templates are compared with Home Assistant** (`tests/diff/templated.js`, `test_templated.py`; `tests/tpl/test_sandbox_templates.py`). Until then no comparison
   had one, and three faults in how variables and lists were worked out were as old as the sandbox. The weekly reference home explores every
   function with 80 ms on each answer, and holds it to nine pieces in ten.

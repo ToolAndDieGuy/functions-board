@@ -27254,5 +27254,46 @@
   "replace": "if k not in (\"t\", \"who\")} == what:",
   "suite": "backend",
   "expect": "test_a_webhook_once_for_all_it_starts_and_when_conditions_stop_it"
+ },
+ {
+  "name": "health: a third button on a helper nothing uses (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "[btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } }), ...this._hhDisBtn('orphans'",
+  "replace": "[btn({ kind: 'text', act: 'go', text: 'x' }), btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } }), ...this._hhDisBtn('orphans'",
+  "suite": "board-health",
+  "expect": "a helper nothing uses, in a function: its row has two buttons and a menu",
+  "only": "0.39.0b12 Home health"
+ },
+ {
+  "name": "kit: a rule broken takes the screen with it (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "const against = (what) => console.error(`Functions Board: ${what}`);",
+  "replace": "const against = (what) => { throw new Error(what); };",
+  "suite": "kit",
+  "expect": "row: two actions at most"
+ },
+ {
+  "name": "kit: a rule broken goes unsaid (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "const against = (what) => console.error(`Functions Board: ${what}`);",
+  "replace": "const against = () => {};",
+  "suite": "kit",
+  "expect": "row: two actions at most"
+ },
+ {
+  "name": "sandbox: a threshold's unit is nobody's (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
+  "find": "return n == null || !u || unit == null ? n :",
+  "replace": "return true ? n :",
+  "suite": "explore",
+  "expect": "a threshold in another unit is compared as Home Assistant does"
+ },
+ {
+  "name": "inputs: a threshold is tried as its bare number (0.39.0b12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "(own && spec.u[c.unit_of_measurement] ?",
+  "replace": "(false ?",
+  "suite": "explore",
+  "expect": "Explore tries either side of it in the unit the sensor has"
  }
 ]

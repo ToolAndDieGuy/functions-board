@@ -377,6 +377,8 @@ a line that names something leads to it, and there is one way back.
 - **`select('is_state', 'on')`, `map('states')` and their like** read your home and not the sandbox. So did a template that goes through
   every light, for what a saved check had recorded.
 - **Triggers on a mode picked in their options** (a thermostat's, a humidifier's, a water heater's) never went off in the sandbox.
+- **A threshold in another unit** (a trigger "above 50 °C" on a sensor in °F, or kW on one in W) was compared as a bare number in the sandbox, so
+  105 °F set it off. It is converted as Home Assistant does, and Explore tries the right numbers for it.
 - A long name no longer runs off the side of the sandbox's **Next** button.
 - **A saved check's pass outlived the automation it was of.** An automation taken out of the function left its checks passing, and an
   answer held up on its way could put an old pass over a newer failure. An answer is now of just the automations the function has, of
@@ -397,6 +399,7 @@ a line that names something leads to it, and there is one way back.
 - **Two automations that pull one thing two ways**: "it has happened" could rest on nothing more than the word "time" in the logbook, or on
   an event whose name differs in its capitals. Those are "close together" now.
 - **Home health** said that nothing names what's gone when an automation couldn't be read.
+- **Home health didn't open** when a helper that nothing uses was in a function. It lists it now, with the way to it in its **⋮** menu.
 - A check's result could be kept as the answer for a configuration it had never run with, when something was saved while it ran, or
   when a script it calls was changed later.
 - With a board open, how a check came out after a change wasn't always told to your other devices: they went on saying what it had come

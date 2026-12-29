@@ -3,7 +3,8 @@
 // a footer's left or a row, one primary, a reason spoken with a primary that's off, attributes escaped.
 const { btn, dialog, dialogFoot, seg, tabs, field, row, tag, section, fold, toggle, html, raw, page } = require('./lib/board-lib');
 const { check } = require('./lib/check');
-const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+// (0.39.0b12) a rule broken is said in the log, and what was asked for is made all the same: never a screen that isn't there
+const refuses = (fn) => { const was = console.error, said = []; console.error = (m) => said.push(String(m)); try { const x = fn(); return said.length === 1 && /^Functions Board: /.test(said[0]) && typeof x === 'string' && x.length > 0; } catch (e) { return false; } finally { console.error = was; } };
 
 {
   const b = btn({ kind: 'primary', text: 'Save', act: 'x-save', data: { id: 'a"b' } });
@@ -18,8 +19,8 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
       out === '<p title="a&lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;">a&lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;</p><u>k</u><i>a&lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;</i><s>1</s>a&lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;0', out);
     check('html`…`: what it gives goes into a component as it is', /<span class="fbrt"><b>a&lt;b&gt;/.test(row({ title: html`<b>${n}</b>` })), row({ title: html`<b>${n}</b>` }));
   }
-  check('btn: no kind it doesn\'t know', throws(() => btn({ kind: 'big', text: 'x' })));
-  check('btn: an icon button needs a name, which is its tooltip and spoken', throws(() => btn({ kind: 'icon', icon: 'mdi:close' }))
+  check('btn: no kind it doesn\'t know', refuses(() => btn({ kind: 'big', text: 'x' })));
+  check('btn: an icon button needs a name, which is its tooltip and spoken', refuses(() => btn({ kind: 'icon', icon: 'mdi:close' }))
     && /title="Close" aria-label="Close"/.test(btn({ kind: 'icon', icon: 'mdi:close', label: 'Close' })) && !/<span>/.test(btn({ kind: 'icon', icon: 'mdi:close', label: 'Close', text: 'x' })));
   check('btn: off is really off', / disabled>/.test(btn({ text: 'Go', disabled: true })));
   check('btn: a danger button is filled on its confirm step only', /fbb-danger fbb-confirm/.test(btn({ kind: 'danger', text: 'Delete', confirm: true })) && !/fbb-confirm/.test(btn({ kind: 'danger', text: 'Delete' })));
@@ -35,7 +36,7 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
   check('dialogFoot: Cancel then one primary, on the right; Cancel is a text button beside a primary', /<div class="dftr">.*fbb-text" data-act="modal-cancel"><span>Cancel<\/span>.*fbb-primary/.test(f), f);
   check('dialogFoot: a primary that\'s off says why, spoken with it', /<span class="dreason" id="fbdlgwhy">Pick both first<\/span>/.test(f) && /aria-describedby="fbdlgwhy" disabled/.test(f), f);
   check('dialogFoot: Close when nothing is pending, none at all when asked', /<span>Close<\/span>/.test(dialogFoot({ cancel: 'close' })) && !/modal-cancel/.test(dialogFoot({ cancel: false })));
-  check('dialogFoot: two actions on the left at most', throws(() => dialogFoot({ left: ['a', 'b', 'c'] })) && /<div class="dftl">ab<\/div>/.test(dialogFoot({ left: ['a', 'b'] })));
+  check('dialogFoot: two actions on the left at most', refuses(() => dialogFoot({ left: ['a', 'b', 'c'] })) && /<div class="dftl">ab<\/div>/.test(dialogFoot({ left: ['a', 'b'] })));
 }
 {
   const s = seg({ act: 'scope', value: 'home', label: 'Look in', options: [['fn', 'This function'], ['home', 'Whole home', 'Every automation']] });
@@ -47,19 +48,19 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
   check('field: the label above its control, a hint under it', field({ label: 'Name', control: '<input>', hint: 'h' }) === '<label class="fbfld"><span class="fbl">Name</span><input><span class="fbh">h</span></label>');
   const r = row({ key: 'k"1', title: 'T', sub: 'S', meta: tag('Missing', 'red'), actions: ['a'] });
   check('row: matched by its key, a title and a line under it, trailing meta and actions', /^<div class="fbrow" data-key="k&quot;1"><span class="fbrm"><span class="fbrt">T<\/span><span class="fbrs">S<\/span><\/span><span class="fbrx"><span class="fbtag fbtag-red">Missing<\/span><\/span><span class="fbra">a<\/span><\/div>$/.test(r), r);
-  check('row: two actions at most (the rest in a menu)', throws(() => row({ title: 't', actions: ['a', 'b', 'c'] })));
+  check('row: two actions at most (the rest in a menu)', refuses(() => row({ title: 't', actions: ['a', 'b', 'c'] })));
   check('section: a sentence-case title over what\'s in it', section({ title: 'Steps', body: 'b' }) === '<section class="fbsec"><h4>Steps</h4>b</section>');
 }
 {
   const r = row({ title: 't', actions: ['a', 'b'], more: 'm' });
   check('row: two actions in sight, then its ⋯ (the rest in a menu)', /<span class="fbra">abm<\/span>/.test(r), r);
-  check('row: a row to pick has no ⋯ either', throws(() => row({ title: 't', act: 'x', more: 'm' })));
+  check('row: a row to pick has no ⋯ either', refuses(() => row({ title: 't', act: 'x', more: 'm' })));
 }
 {
   const s = toggle({ on: false, act: 'tune-on', label: 'Switch "x" on', data: { p: '["a",0]' } });
   check('toggle: a switch with its state and its name, spoken and as its tooltip', /^<button type="button" role="switch" class="fbsw" aria-checked="false" aria-label="Switch &quot;x&quot; on" title="Switch &quot;x&quot; on" data-act="tune-on" data-p="\[&quot;a&quot;,0\]">/.test(s), s);
   check('toggle: on, and off when it can\'t be changed', /aria-checked="true"/.test(toggle({ on: 1, label: 'x' })) && / disabled>/.test(toggle({ on: true, label: 'x', disabled: true })));
-  check('toggle: a switch needs a name', throws(() => toggle({ on: true })));
+  check('toggle: a switch needs a name', refuses(() => toggle({ on: true })));
   const fo = fold({ title: 'How', body: '<p>b</p>', key: 'k"1', cls: 'x' });
   check('fold: its title opens it, closed until it is asked for, its key escaped', fo === '<details class="fbfold x" data-key="k&quot;1"><summary>How</summary><p>b</p></details>' && fold({ title: 'T', body: '' }) === '<details class="fbfold"><summary>T</summary></details>', fo);
   // (0.37.0) a page's frame: the tool's own class kept, a lead its description, help beside it; a view under the

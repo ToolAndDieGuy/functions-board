@@ -718,7 +718,9 @@ export const healthPart = {
       const missed = this._lookedMissed(looked);
       const line = (id, i, was) => row({
         key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(T('hh_orphan_sub', { where: this._hhWhere(id) })),
-        actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : [], this._hhDisBtn('orphans', id, esc(this._nameOf(id)), was)),
+        actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } }), ...this._hhDisBtn('orphans', id, esc(this._nameOf(id)), was)],
+        // (0.39.0b12: the way to it on the board is in the menu: with Dismiss it was a third button, and the page wasn't drawn at all)
+        more: this._hhMoreBtn('orph-' + id, this._hhFns(id).slice(0, 1).map((l) => ({ act: 'go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: l } })), esc(this._nameOf(id))),
       });
       const body = (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? `<h4 class="hhsub">${P('hh_orphan_n', orphans.length)}</h4>` + orphans.map((id, i) => line(id, i)).join('') : this._hhNone(T('hh_orphan_none')));
       // (0.34.0) blueprints nothing uses

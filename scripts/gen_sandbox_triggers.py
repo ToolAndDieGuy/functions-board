@@ -14,7 +14,7 @@ board has for it, and is named, so a missing package never quietly drops trigger
 Kinds: target (to a state), transition (from one set of states to another), origin (away from a state), stateless
 (any update: buttons, events), num_changed / num_crossed (a number, with options.threshold), cover (opened/closed,
 by is_closed for covers and on/off for binary sensors). Per domain: attr, the attribute tracked instead of the
-state; dc, the device classes it applies to; tv, the cover family's target value. A few triggers with rules of their
+state; dc, the device classes it applies to; u, for one that compares in one unit, what turns each other into it; tv, the cover family's target value. A few triggers with rules of their
 own are written by hand in the board (SBX_ETRIG_OWN).
 """
 
@@ -51,6 +51,18 @@ def _vals(v):
     if v is None:
         return None
     return [v] if isinstance(v, (str, bool)) else sorted(v, key=str)
+
+
+def _units(cls) -> dict[str, list[float]] | None:
+    """(0.39.0b12) For a trigger that compares in one unit whatever the entity's and the threshold's are: what turns each unit it takes into
+    that one, as [times, plus], asked of Home Assistant's own converter."""
+    if not issubclass(cls, et.EntityNumericalStateTriggerWithUnitBase):
+        return None
+    conv, base, out = cls._unit_converter, cls._base_unit, {}
+    for unit in sorted(str(u) for u in conv.VALID_UNITS if u is not None):
+        plus = conv.convert(0.0, unit, base)
+        out[unit] = [float(f"{conv.convert(1.0, unit, base) - plus:.12g}"), float(f"{plus:.12g}")]
+    return out
 
 
 def main() -> None:
@@ -95,6 +107,8 @@ def main() -> None:
                 entry["to"] = to
             if (fr := _vals(getattr(cls, "_from_states", None) or getattr(cls, "_from_state", None))) is not None:
                 entry["from"] = fr
+            if units := _units(cls):
+                entry["u"] = units
             table[key] = entry
     src = BOARD.read_text()
     m = re.search(r"/\* SBX_ETRIG:start \*/(.*?)/\* SBX_ETRIG:end \*/", src, flags=re.S)

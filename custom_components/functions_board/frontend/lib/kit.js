@@ -22,13 +22,17 @@ export function html(strings, ...vals) {
 const KINDS = new Set(['primary', 'secondary', 'text', 'danger', 'icon']);
 const dataAttrs = (data) => Object.entries(data || {}).filter(([, v]) => v != null).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
 
+// (0.39.0b12) a screen that breaks one of these rules: an error in the browser's log, which every test of the board fails on, and the
+// screen is there all the same. It threw, and one row with a button too many took the whole of Home health with it
+const against = (what) => console.error(`Functions Board: ${what}`);
+
 // A button. kind: primary (filled; one per dialog at most), secondary (outlined), text, danger (outlined red; filled
 // on its confirm step with `confirm: true`) or icon (its name in `label`, shown as a tooltip and spoken).
 // `reason` says why a disabled button is off: it's shown beside it by dialogFoot, and spoken with the button.
 export function btn({ text = '', html: markup, act, icon, kind = 'secondary', disabled = false, title, label, data, cls = '', id, describedby, confirm = false, pressed } = {}) {
-  if (!KINDS.has(kind)) throw new Error(`btn: no kind ${kind}`);
+  if (!KINDS.has(kind)) { against(`btn: no kind ${kind}`); kind = 'text'; }
   const name = kind === 'icon' ? (label || title) : label;
-  if (kind === 'icon' && !name) throw new Error('btn: an icon button needs a label');
+  if (kind === 'icon' && !name) against('btn: an icon button needs a label');
   const tip = title || (kind === 'icon' ? name : '');
   return `<button type="button" class="fbb fbb-${kind}${confirm ? ' fbb-confirm' : ''}${cls ? ' ' + cls : ''}"`
     + (act ? ` data-act="${esc(act)}"` : '') + dataAttrs(data) + (id ? ` id="${esc(id)}"` : '')
@@ -84,7 +88,7 @@ export function dialogOpen({ cls = '', icon, title, lead, wide = false, help } =
 // A dialog's footer: at most two secondary actions on the left (text buttons), then Cancel (or Close when nothing is
 // pending: cancel 'close'; none: false) and at most one primary on the right. A primary that's off says why (`reason`).
 export function dialogFoot({ left = [], cancel = 'cancel', primary, reason } = {}) {
-  if (left.length > 2) throw new Error('dialogFoot: two actions on the left at most');
+  if (left.length > 2) against('dialogFoot: two actions on the left at most');
   const why = reason ? `<span class="dreason" id="fbdlgwhy">${reason}</span>` : '';
   const p = primary ? btn(Object.assign({ kind: 'primary' }, primary, reason ? { describedby: 'fbdlgwhy' } : {})) : '';
   const c = cancel ? btn({ kind: primary ? 'text' : 'secondary', act: 'modal-cancel', text: cancel === 'close' ? T('close') : T('cancel') }) : '';
@@ -117,8 +121,8 @@ export function field({ label, control, hint, cls = '' }) {
 // A row to pick (`act`): the whole row is a button, `pressed` when it's the one picked (no actions inside it then).
 // A row with a checkbox leading (`label: true`) is its label, so a click anywhere on it ticks it.
 export function row({ key, lead = '', title, sub, meta = '', actions = [], more = '', cls = '', act, data, pressed, label = false }) {
-  if (actions.length > 2) throw new Error('row: two actions at most (the rest go in a menu)');
-  if (act && (actions.length || more)) throw new Error('row: a row to pick has no actions inside it');
+  if (actions.length > 2) against('row: two actions at most (the rest go in a menu)');
+  if (act && (actions.length || more)) against('row: a row to pick has no actions inside it');
   const tag = act ? 'button' : label ? 'label' : 'div';
   return `<${tag}${act ? ' type="button"' : ''} class="fbrow${act ? ' fbpick' : ''}${pressed ? ' on' : ''}${cls ? ' ' + cls : ''}"${key != null ? ` data-key="${esc(key)}"` : ''}`
     + (act ? ` data-act="${esc(act)}" aria-pressed="${!!pressed}"` : '') + dataAttrs(data) + '>'
@@ -129,7 +133,7 @@ export function row({ key, lead = '', title, sub, meta = '', actions = [], more 
 // A switch, for something on or off at once (0.24.0: a step of an automation switched off in the Tune panel): a button
 // with role switch, its state in aria-checked, its name spoken and shown as its tooltip.
 export function toggle({ on, act, label, data, disabled = false, cls = '' }) {
-  if (!label) throw new Error('toggle: a switch needs a name');
+  if (!label) against('toggle: a switch needs a name');
   return `<button type="button" role="switch" class="fbsw${cls ? ' ' + cls : ''}" aria-checked="${!!on}" aria-label="${esc(label)}" title="${esc(label)}"`
     + (act ? ` data-act="${esc(act)}"` : '') + dataAttrs(data) + (disabled ? ' disabled' : '') + '><span class="fbswk"></span></button>';
 }

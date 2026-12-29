@@ -297,4 +297,14 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     check('0.39.0b12 (B07) each scenario found, kept as a check, passes on what it was found on', Object.values(got).every((x) => x.startsWith('true,0,')), got);
     check('0.39.0b12 (B07) ... of a run that was stopped it expects that, and of one that ended in an error nothing; a color is a value like any other', got.finished === 'true,0,ran+state' && got.stopped === 'true,0,state+stopped' && got['stopped at once'] === 'true,0,stopped' && got.error === 'true,0,state' && got.waiting === 'true,0,ran+state' && got.condition === 'true,0,state+stopped' && got.color === 'true,0,attr:rgb_color=[20,30,40]+ran+state', got);
   }
+  // 0.39.0b12: a threshold in °C on a sensor in °F, which the weekly reference home has: it called this stuck
+  {
+    const T = 'sensor.attic', hot = auto('hot', { triggers: [{ trigger: 'temperature.crossed_threshold', target: { entity_id: T }, options: { threshold: { type: 'above', value: { number: 50, unit_of_measurement: '°C' } } } }], actions: [call('fan.turn_on', FAN)] });
+    const st = Object.assign({ [T]: S('70', { device_class: 'temperature', unit_of_measurement: '°F' }) }, home), more = { haVersion: '2026.12.3' }, mk = mkOf([hot], st, more), e = mk();
+    await e.start(); await e.userSet(T, '105'); const cool = e.log.filter((x) => x.kind === 'trigger').length; await e.userSet(T, '123');
+    check('0.39.0b12 a threshold in another unit is compared as Home Assistant does: 105 °F isn\'t above 50 °C, and 123 °F is', cool === 0 && e.log.filter((x) => x.kind === 'trigger').length === 1, [cool, e.log.filter((x) => x.kind === 'trigger').length]);
+    const ex = L.reachNew([hot.id]); await L.sbxReach(mk, ex, { budget: 3000, tz: TZ });
+    const p = L.reachResult(ex).pieces[0], vals = mk().inputs().ents.find((x) => x.id === T).vals.map((x) => x.v);
+    check('0.39.0b12 ... and Explore tries either side of it in the unit the sensor has', p.level === 2 && vals.join() === '123,122', [p, vals]);
+  }
 })();
