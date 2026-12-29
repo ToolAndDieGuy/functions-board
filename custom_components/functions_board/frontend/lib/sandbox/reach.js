@@ -8,12 +8,12 @@
 import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
 import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
 import { sbxStep } from './effects.js';
-import { durMs, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
+import { durMs, numWhole, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
 import { didBy, endOf, endStates, leftBy } from './outcome.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
-const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20;
+const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20, MIXED = 60;
 
 // what one scenario came to: which automations and scripts something started, which got past their conditions, what they left
 // changed, and what the sandbox couldn't tell
@@ -126,6 +126,8 @@ const innerOf = (eng) => new Set((eng.inputs().runs || []).filter((x) => x.inner
 export function reachNeeds(cfg, get, when = null) {
   const sets = new Map(), wait = [];
   const set = (id, v, attr) => { if (typeof id === 'string' && EXACT_RE.test(id) && v != null && !/\{[{%]/.test(String(v)) && !sets.has(id + '|' + (attr || ''))) sets.set(id + '|' + (attr || ''), attr ? { op: 'set', id, state: null, attrs: { [attr]: v } } : { op: 'set', id, state: String(v) }); };
+  // (0.39.0b13: a limit that is an entity's is that entity's number)
+  const limit = (x) => (typeof x === 'string' && EXACT_RE.test(x) ? numWhole((get(x) || {}).state) : numWhole(x));
   const walk = (c, no) => {
     if (typeof c === 'string') { if (!no) sbxTplStates(c).forEach(([id, v]) => set(id, v)); return; }
     if (!c || typeof c !== 'object' || c.enabled === false) return;
@@ -134,7 +136,7 @@ export function reachNeeds(cfg, get, when = null) {
     else if (type === 'or') { if (subs.length) walk(subs[0], no); }
     else if (type === 'not') subs.forEach((x) => walk(x, !no));
     else if (type === 'state') toList(c.entity_id).forEach((id) => { const v = toList(c.state).map(String); set(id, !no ? v[0] : v.includes(String((get(id) || {}).state)) && !c.attribute ? sbxOtherOf(get(id), v[0]) : null, c.attribute); });
-    else if (type === 'numeric_state' && !no) toList(c.entity_id).forEach((id) => { const a = Number(c.above), b = Number(c.below), A = c.above != null && isFinite(a), B = c.below != null && isFinite(b); set(id, A && B ? (a + b) / 2 : A ? sbxStep(a, true) : B ? sbxStep(b, false) : null, c.attribute); });
+    else if (type === 'numeric_state' && !no) toList(c.entity_id).forEach((id) => { const a = limit(c.above), b = limit(c.below), A = a != null, B = b != null; set(id, A && B ? (a + b) / 2 : A ? sbxStep(a, true) : B ? sbxStep(b, false) : null, c.attribute); });
     else if (type === 'template' && !no) sbxTplStates(c.value_template).forEach(([id, v]) => set(id, v));
     else if (type === 'time' && !no) { const m = /^(\d{1,2}):(\d{2})/.exec(String(c.after || '')); if (m) wait.push({ wait: (+m[1] * 60 + +m[2] + 1) * 60000, clock: true });
       const days = toList(c.weekday), wd = when && days.length ? tzParts(when.now, when.tz).wd : -1, k = wd < 0 ? 0 : [0, 1, 2, 3, 4, 5, 6].find((d) => days.includes(WD[(wd + d) % 7]));
@@ -245,6 +247,11 @@ export async function sbxReach(mk, ex, o = {}) {
   }
   // 5. and with the time that is left, anything at all
   if (wanted() && !done()) await sbxSeek(mk, never, base({ singles: false, max: 2000, budget: left(), stopped: () => done() || !wanted() }));
+  // (0.39.0b13) and some more though all is found: the rules it seems to keep (suggest.js) are read from what these show, and one that a
+  // single scenario shows isn't offered. They came from the scenarios made up while a piece was still looked for; once every
+  // piece was found by the first few, there was nothing to read them from, and none was offered
+  const few = MIXED - (ex.tried - ex.singles.done);
+  if (few > 0 && ex.singles.all && !o.only && !halt()) await sbxSeek(mk, never, base({ singles: false, max: few, budget: Math.max(1500, Math.min(5000, left())), stopped: halt }));
   // (a script that something here calls, and no scenario got there: run by itself, so that what it does is seen)
   const byHand = (probe.inputs().runs || []).filter((x) => x.inner && open().some((t) => t.id === x.id));
   if (byHand.length && !halt()) await sbxSeek(mk, never, base({ singles: false, random: false, plans: byHand.map((x) => [runStep(x)]), max: byHand.length, budget: 3000, stopped: halt }));

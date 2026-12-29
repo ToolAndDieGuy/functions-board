@@ -12,7 +12,7 @@ A saved check looks at how things end. A **rule** says what must always hold: *t
 
 ## Adding one
 
-On the function's **Checks** tab, **Rules** are listed under the checks: choose **Add a rule**. The same button is where a
+On the function's **Checks** tab, and on the sandbox's, **Rules** are listed under the checks: choose **Add a rule**. The same button is where a
 rule is missed: in [Compare](compare.md) when there is none to hold a change to, and in the sandbox's Explore. The dialog, **Rules for
 every check of** your function, says where they are held. The rule is a sentence with a control where each part of it is. The first
 control picks the kind, under what you want of it: something that must never be, or something that must happen, and by when.

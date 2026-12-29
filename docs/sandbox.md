@@ -412,7 +412,8 @@ sent.
 **Triggers**: state, numeric state, event, MQTT, time, time pattern, template, zone and sun triggers (with `for:` and
 offsets), device triggers on an entity (followed as the state trigger they stand for), and Home Assistant's
 per-entity triggers (`light.turned_on`, `door.opened`, `lock.unlocked`, `event.received`, `button.pressed`, thresholds
-and the rest) by the same rules as Home Assistant's own; plus webhooks, tags, calendars, Assist, Home Assistant
+and the rest) by the same rules as Home Assistant's own, with its units: a limit of 50 °C is 122 for a sensor in °F, and a
+light's brightness is in percent; plus webhooks, tags, calendars, Assist, Home Assistant
 starting and stopping, and device triggers you press.
 
 **Conditions**: state, numeric state, template, time, trigger, zone, sun, device (on an entity), and `and`, `or`, `not`.

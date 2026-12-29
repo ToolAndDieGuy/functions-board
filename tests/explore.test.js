@@ -167,6 +167,15 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   check('shake: two combinations that come to the same thing once cut down are one finding', ex4.orders.of === 2 && L.reachResult(ex4).orders.length === 1 && L.reachResult(ex4).ordersIn === 1, [ex4.orders.of, ex4.orders.list.map((f) => f.ids)]);
 
   // ---- rules it seems to keep
+  {
+    // (0.39.0b13) every piece found by the first few scenarios, a script by hand among them: the search still plays enough to read rules from
+    const hand = { id: 'script.by_hand', cfg: { sequence: [call('fan.turn_on', FAN)] } }, press = auto('press', { triggers: [{ trigger: 'state', entity_id: 'input_button.go' }], actions: [call('fan.toggle', FAN)] });
+    const its = [lightOn, hand, press], hm = Object.assign({}, home, { 'input_button.go': S('2026-01-01T00:00:00+00:00') }), exR = L.reachNew(its.map((x) => x.id));
+    await L.sbxReach(mkOf(its, hm), exR, { budget: 20000, tz: TZ });
+    const got = L.suggestRules(exR.runs, withOn(its, hm), []);
+    check('0.39.0b13 suggest: rules are offered though every piece was found at once', L.reachResult(exR).pieces.every((p) => p.level === 2) && got.some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.other === MOTION), [exR.tried, got.map((s) => s.x)]);
+    check('0.39.0b13 suggest: the moment a button was pressed is nothing to make a rule of', exR.runs.some((r) => r.log.some((e) => e.key === 'input_button.go')) && !got.some((s) => s.x.other === 'input_button.go'), got.map((s) => s.x));
+  }
   const sug = L.suggestRules(ex.runs, withOn(items), []);
   const has = (x) => sug.some((s) => Object.entries(x).every(([k, v]) => s.x[k] === v));
   check('suggest: what answers what, read from the scenarios: the light comes on with motion', has({ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }), sug.map((s) => s.x));
@@ -325,5 +334,25 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const ex = L.reachNew([hot.id]); await L.sbxReach(mk, ex, { budget: 3000, tz: TZ });
     const p = L.reachResult(ex).pieces[0], vals = mk().inputs().ents.find((x) => x.id === T).vals.map((x) => x.v);
     check('0.39.0b12 ... and Explore tries either side of it in the unit the sensor has', p.level === 2 && vals.join() === '123,122', [p, vals]);
+    // 0.39.0b13 (an outside audit): the same limit as another entity's, and every other number a trigger compares in a way of its own
+    const LIM = 'sensor.lim', C = { device_class: 'temperature', unit_of_measurement: '°C' };
+    const tries = async (trigger, id, own, value, lim, type = 'above') => {
+      const it = auto('x', { triggers: [{ trigger, target: { entity_id: id }, options: { threshold: { type, value } } }], actions: [call('fan.turn_on', FAN)] }), make = mkOf([it], Object.assign({ [id]: own }, lim ? { [LIM]: lim } : null, home), more), one = make(), in1 = one.inputs(), x = L.reachNew([it.id]);
+      await L.sbxReach(make, x, { budget: 2500, tz: TZ });
+      const l = in1.lims.find((y) => y.by === it.id);
+      return { vals: (in1.ents.find((y) => y.id === id) || { vals: [] }).vals.map((v) => v.v).join(), level: L.reachResult(x).pieces[0].level, why: l && (l.above || l.below).why, unfit: l && l.unfit, tried: l && l.tried.join(), own: l && (l.above || l.below).own, at: in1.ents.some((y) => y.id === LIM) };
+    };
+    const F = S('70', { device_class: 'temperature', unit_of_measurement: '°F' }), cross = 'temperature.crossed_threshold', of = { entity: LIM };
+    const lit = await tries(cross, T, F, { number: 50, unit_of_measurement: '°C' }), by = await tries(cross, T, F, of, S('50', C));
+    check('0.39.0b13 (C03) a limit that is another entity\'s is tried in the sensor\'s own unit, just as one written there; and it is something to set too', lit.vals === '123,122' && by.vals === lit.vals && by.level === 2 && by.tried === '123,122' && by.own === 50 && by.at && !lit.at, [lit, by]);
+    const no = { gone: await tries(cross, T, F, of, null), nan: await tries(cross, T, F, of, S('unknown', C)), unit: await tries(cross, T, F, of, S('50', { unit_of_measurement: '%' })), own: await tries(cross, T, S('70', { device_class: 'temperature' }), { number: 50, unit_of_measurement: '°C' }) };
+    check('0.39.0b13 (C03) ... one that can\'t be told says why, and nothing is made up to try', no.gone.why === 'gone' && no.nan.why === 'nan' && no.unit.why === 'unit' && no.own.unfit === true && Object.values(no).every((x) => !x.vals && x.level === 0), no);
+    const lamp = await tries('light.brightness_crossed_threshold', 'light.den', S('on', { brightness: 20 }), { number: 50 }), tv = await tries('media_player.volume_crossed_threshold', 'media_player.den', S('playing', { volume_level: 0.9 }), { number: 40 }, null, 'below'), full = await tries('light.brightness_crossed_threshold', 'light.den', S('on', { brightness: 20 }), { number: 100 });
+    check('0.39.0b13 a light\'s brightness and how loud something plays are tried as they have them, for a limit in percent; past 100 % there is nothing', lamp.vals === '128' && lamp.level === 2 && tv.vals === '0.3,0.4' && tv.level === 2 && full.vals === '255' && full.level === 0, [lamp, tv, full]);
+    const need = L.reachNeeds({ conditions: [{ condition: 'numeric_state', entity_id: T, above: LIM }] }, (id) => (id === LIM ? S('50', {}) : null));
+    check('0.39.0b13 what a condition asks for goes by another entity\'s number too', need.length === 1 && need[0].state === '51', need);
+    // to the degree: met isn't crossed, in whatever unit
+    const exact = await Promise.all([['°F', '122', 50], ['°F', '68', 20], ['K', '323.15', 50]].map(async ([u, v, n]) => { const it = auto('x', { triggers: [{ trigger: cross, target: { entity_id: T }, options: { threshold: { type: 'above', value: { number: n, unit_of_measurement: '°C' } } } }], actions: [] }), q = mkOf([it], { [T]: S('1', { device_class: 'temperature', unit_of_measurement: u }) }, more)(); await q.start(); await q.userSet(T, v); return q.log.filter((x) => x.kind === 'trigger').length; }));
+    check('0.39.0b13 (C05) a limit met to the degree in another unit isn\'t passed', exact.join() === '0,0,0', exact);
   }
 })();

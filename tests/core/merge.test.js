@@ -78,16 +78,14 @@ test('Another board with the function open that goes: merged, it is where the pi
   const { board, another } = await start(TWO({ entities: { [LAMP]: { state: 'off', name: 'Porch lamp' }, 'light.attic': { state: 'off', name: 'Attic lamp' } }, functions: { Porch: [AUTO, LAMP, BOTH], Attic: ['light.attic'] } }));
   const two = (await another()).board;
   await two.open('Attic');
-  await board.askMerge('Porch', 'Attic'); await board.merge();
-  await two.look(3);
-  check('merged: it is in the one that has its pieces now, not the first of the list', (await two.title()) === 'Porch' && /^Attic isn't a function any more\. What was in it is in Porch\./.test((await two.said()) || ''), [await two.title(), await two.said()]);
-  await board.hide('Porch');
-  await two.look(3);
-  check('off the list: on Home. One piece that another function has too isn\'t where the rest went', (await two.title()) === 'Home' && /^Porch isn't a function any more\.$/.test(((await two.said()) || '').trim()), [await two.title(), await two.said()]);
+  const into = /^Attic isn't a function any more\. What was in it is in Porch\./, gone = (n) => new RegExp(`^${n} isn't a function any more\\.$`);
+  const merged = await two.hears(async () => { await board.askMerge('Porch', 'Attic'); await board.merge(); }, into);
+  check('merged: it is in the one that has its pieces now, not the first of the list', (await two.title()) === 'Porch' && into.test(merged || ''), [await two.title(), merged]);
+  const off = await two.hears(() => board.hide('Porch'), gone('Porch'));
+  check('off the list: on Home. One piece that another function has too isn\'t where the rest went', (await two.title()) === 'Home' && gone('Porch').test(off || ''), [await two.title(), off]);
   await two.open('Garage');
-  await board.hide('Garage');
-  await two.look(3);
-  check('the last one: the first screen, and why', (await two.firstScreen()) && /^Garage isn't a function any more\.$/.test(((await two.said()) || '').trim()), [await two.firstScreen(), await two.title(), await two.said()]);
+  const last = await two.hears(() => board.hide('Garage'), gone('Garage'));
+  check('the last one: the first screen, and why', (await two.firstScreen()) && gone('Garage').test(last || ''), [await two.firstScreen(), await two.title(), last]);
 });
 
 // (0.39.0b10: what was said of the change was gone as soon as where the function went was)

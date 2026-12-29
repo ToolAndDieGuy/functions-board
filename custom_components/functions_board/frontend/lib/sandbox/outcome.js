@@ -55,6 +55,12 @@ export function runsOf(id, log, going = []) {
   const over = all.filter((e) => e.started != null && (e.outcome !== 'cancelled' || e.acted));
   return { began: over.map((e) => ({ t: e.started })).concat(still.map((g) => ({ t: g.t }))).sort((p, q) => p.t - q.t), over, still, ends: all.map((e) => e.outcome), finished: n('finished'), stopped: n('stopped') };
 }
+// (0.39.0b13) one that was taken on and stopped on its way, for a check it fails: { part: it was, did: the first thing it had done, { svc,
+// ents } or null }. "Its conditions stopped it", which is said of one that never began, read as though nothing had happened
+export function cutOf(id, log, going) {
+  const cut = runsOf(id, log, going).over.find((e) => e.outcome === 'stopped'), call = cut && log.find((e) => e.kind === 'call' && e.key === id && e.t >= cut.started);
+  return cut ? { part: true, did: call ? { svc: call.svc, ents: call.ents || [] } : null } : null;
+}
 // ... as what a check can expect of it, by the same account, so that what is offered of a run is true of it: it ran to the end, or it was
 // stopped before; null: neither can be said (still going, ended in an error, cancelled)
 export function endOf(id, log, going) {

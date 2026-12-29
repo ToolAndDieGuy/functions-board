@@ -118,9 +118,9 @@ test('0.11.1 the sandbox: what the automations read, with values either side of 
     return { hidden: at.hidden, opts, vals: [...r.querySelector('.sbval-sel').options].map((o) => o.value), picked: r.querySelector('.sbval-sel').value };
   });
   check('0.11.1 an attribute a trigger reads (brightness) can be picked beside the state', !br.hidden && br.opts.join() === ',brightness', br);
-  check('0.11.1 ... with 49 (below 50) picked', br.picked === '49' && br.vals.includes('50'), br);
+  check('0.11.1 ... with 127 (below 50 %, which is 127.5 of 255) picked', br.picked === '127' && !br.vals.includes('49'), br);
   await fbq(page, '.drawer [data-act="sbx-set"]').click(); await settle();
-  check('0.11.1 Set brightness 49: the light keeps its state, the attribute changes, the trigger fires', (await D((b) => [b._sbx.eng.get('light.garage_light').state, b._sbx.eng.get('light.garage_light').attributes.brightness])).join() === 'on,49' && (await fired('automation.fb_dim')) === 1);
+  check('0.11.1 Set brightness 127: the light keeps its state, the attribute changes, the trigger fires', (await D((b) => [b._sbx.eng.get('light.garage_light').state, b._sbx.eng.get('light.garage_light').attributes.brightness])).join() === 'on,127' && (await fired('automation.fb_dim')) === 1);
   // a ZHA button, Home Assistant starting, a webhook, a tag, a sentence
   const rows = await D((b) => [...b._$.drawer.querySelectorAll('.sbctl .sbl')].map((x) => x.textContent));
   check('0.11.1 rows for a device\'s button, the webhook, the tag, Assist and HA, as the function has them', ['Press', 'Webhook', 'Tag', 'Assist', 'HA'].every((x) => rows.includes(x)) && !rows.includes('Calendar'), rows);

@@ -357,6 +357,25 @@ test('0.39.0 Explore on a phone, opened from Checks: its answer is in sight, and
 
 // 0.39.0b12: on a function full of templates, over a phone's connection, Explore played a scenario in five seconds and none of its rounds had an
 // end. Each template was a call of its own, made when the one before it was answered
+test('0.39.0b13 Explore says which limit stood in the way of what it found no way to start', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake), LIM = 'sensor.fb_lim', WARM = 'sensor.fb_warm', cross = (id, value) => [{ trigger: 'temperature.crossed_threshold', target: { entity_id: id }, options: { threshold: { type: 'above', value } } }];
+  await fake.setState(WARM, '70', { friendly_name: 'Den temperature', device_class: 'temperature', unit_of_measurement: '°F' });
+  await fake.setState(LIM, 'unknown', { friendly_name: 'Highest', device_class: 'temperature', unit_of_measurement: '°C' });
+  const mk = (id, alias, triggers) => addPiece(page, fake, 'automation.fb_' + id, { alias, description: '', mode: 'single', conditions: [], triggers, actions: lamp('turn_on') }, [lid]);
+  await mk('nan', 'Too warm', cross(WARM, { entity: LIM }));
+  await mk('gone', 'Far too warm', cross(WARM, { entity: 'sensor.fb_nobody' }));
+  await mk('full', 'Too bright', [{ trigger: 'light.brightness_crossed_threshold', target: { entity_id: LAMP }, options: { threshold: { type: 'above', value: { number: 100 } } } }]);
+  await fake.setState(LAMP, 'on', { friendly_name: 'Hall light', brightness: 40 });
+  await D(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => D(page, (b) => (b._model && ['nan', 'gone', 'full'].every((x) => b._model.nodes.has('automation.fb_' + x))) || null), 8000);
+  await explore(page);
+  const lims = await txt(page, '.sbex .sbxlim');
+  check('0.39.0b13 a limit that is another entity: no number now, or not there, by name', lims.some((x) => x === 'A limit it goes by has no number now: Highest.') && lims.some((x) => /^A limit it goes by isn't there: .*fb.nobody\.$/i.test(x)), lims);
+  check('0.39.0b13 ... and what was tried against one that is a number, as the entity has it', lims.some((x) => /^Hall light.*was tried at .*: it starts above 100 %\.$/.test(x)), lims);
+  if (process.env.FB_SHOT) for (const w of [360, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await D(page, (b) => { b._$.drawer.querySelectorAll('details').forEach((x) => { x.open = true; }); const y = b._$.drawer.querySelector('.sbxlim'); if (y) y.scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(400); await page.screenshot({ path: `/tmp/ex${w}.png` }); }
+  done();
+});
+
 test('0.39.0b12 Explore over a slow connection: templates asked together and once each, and an end to it whatever they take', async ({ browser, fake }) => {
   test.setTimeout(240000);
   const { page, lid } = await ready(browser, fake);

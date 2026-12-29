@@ -129,6 +129,10 @@ export function numWhole(v) {
   const n = parseFloat(t);
   return isFinite(n) ? n : null;
 }
+// (0.39.0b13) a number taken through steps, one after the other, as Home Assistant takes it from one unit to another ([['-', 32], ['/', 1.8]]):
+// in its order, and none put together, since 122 °F is 50 °C to the last digit only that way. And back again
+export const numSteps = (n, steps) => steps.reduce((x, [op, k]) => (op === '+' ? x + k : op === '-' ? x - k : op === '*' ? x * k : op === '/' ? x / k : k / x), n);
+export const numBack = (n, steps) => steps.reduceRight((x, [op, k]) => (op === '+' ? x - k : op === '-' ? x + k : op === '*' ? x / k : op === '/' ? x * k : k / x), n);
 export function parseHMS(v) {
   const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(v == null ? '' : v).trim());
   return m ? [+m[1], +m[2], +(m[3] || 0)] : null;

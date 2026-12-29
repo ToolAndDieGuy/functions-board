@@ -14,7 +14,7 @@ board has for it, and is named, so a missing package never quietly drops trigger
 Kinds: target (to a state), transition (from one set of states to another), origin (away from a state), stateless
 (any update: buttons, events), num_changed / num_crossed (a number, with options.threshold), cover (opened/closed,
 by is_closed for covers and on/off for binary sensors). Per domain: attr, the attribute tracked instead of the
-state; dc, the device classes it applies to; u, for one that compares in one unit, what turns each other into it; tv, the cover family's target value. A few triggers with rules of their
+state; dc, the device classes it applies to; tv, the cover family's target value; for a number, how it is read (_numeric). A few triggers with rules of their
 own are written by hand in the board (SBX_ETRIG_OWN).
 """
 
@@ -53,16 +53,94 @@ def _vals(v):
     return [v] if isinstance(v, (str, bool)) else sorted(v, key=str)
 
 
-def _units(cls) -> dict[str, list[float]] | None:
+class _Noted(float):
+    """(0.39.0b13) A number that notes what is done to it, one step after the other."""
+
+    steps: list[list]
+
+    def _then(self, op: str, value: float, other: float) -> _Noted:
+        out = _Noted(value)
+        out.steps = [*getattr(self, "steps", []), [op, float(other)]]
+        return out
+
+    def __add__(self, other):
+        return self._then("+", float(self) + other, other)
+
+    __radd__ = __add__
+
+    def __sub__(self, other):
+        return self._then("-", float(self) - other, other)
+
+    def __mul__(self, other):
+        return self._then("*", float(self) * other, other)
+
+    __rmul__ = __mul__
+
+    def __truediv__(self, other):
+        return self._then("/", float(self) / other, other)
+
+    def __rtruediv__(self, other):
+        return self._then("into", other / float(self), other)
+
+
+def _steps(fn, name: str) -> list[list]:
+    """What a function of Home Assistant's does to a number: the very steps, in its order, since a sum worked out another way comes out a
+    hair beside it (122 °F as 50.000000000032 °C, which is above 50). Fails where they don't say all of it."""
+    noted = _Noted(7.0)
+    noted.steps = []
+    steps = getattr(fn(noted), "steps", None)
+    for x in (0.0, 1.0, 32.0, 122.0, -40.0, 0.1, 1234.567):
+        if x == 0.0 and any(op == "into" for op, _ in steps or []):
+            continue
+        y = x
+        for op, n in steps or []:
+            y = y + n if op == "+" else y - n if op == "-" else y * n if op == "*" else y / n if op == "/" else n / y
+        if steps is None or y != fn(x):
+            raise SystemExit(f"{name}: what Home Assistant does to a number couldn't be read as steps")
+    # (times one, and over one, change nothing)
+    return [s for s in steps if not (s[0] in "*/" and s[1] == 1.0)]
+
+
+def _units(cls) -> dict[str, list] | None:
     """(0.39.0b12) For a trigger that compares in one unit whatever the entity's and the threshold's are: what turns each unit it takes into
-    that one, as [times, plus], asked of Home Assistant's own converter."""
+    that one, asked of Home Assistant's own converter."""
     if not issubclass(cls, et.EntityNumericalStateTriggerWithUnitBase):
         return None
-    conv, base, out = cls._unit_converter, cls._base_unit, {}
-    for unit in sorted(str(u) for u in conv.VALID_UNITS if u is not None):
-        plus = conv.convert(0.0, unit, base)
-        out[unit] = [float(f"{conv.convert(1.0, unit, base) - plus:.12g}"), float(f"{plus:.12g}")]
-    return out
+    conv, base = cls._unit_converter, cls._base_unit
+    return {unit: _steps(conv.converter_factory(unit, base), f"{conv.__name__} {unit}") for unit in sorted(str(u) for u in conv.VALID_UNITS if u is not None)}
+
+
+def _numeric(cls, entry: dict) -> None:
+    """(0.39.0b13) How a trigger on a number reads it: u, by unit; vu, the one unit it takes from a state; as, what it does to the number itself
+    (a light's brightness is compared in percent); ua, of a domain, the attribute that says the unit; full, that an entity without the
+    attribute isn't one of all; only, the one entity it is ever about."""
+    from homeassistant.core import State  # noqa: PLC0415
+    from homeassistant.helpers.trigger import TriggerConfig  # noqa: PLC0415
+
+    if units := _units(cls):
+        entry["u"] = units
+    elif isinstance(cls._valid_unit, str):
+        entry["vu"] = str(cls._valid_unit)
+    one = cls(None, TriggerConfig(key="x", target={"entity_id": []}, options={"threshold": {"type": "any"}}))
+    if only := (one._target or {}).get("entity_id"):
+        entry["only"] = only[0]
+    if units:
+        for dom, spec in entry["d"].items():
+            unit = one._get_entity_unit(State(f"{dom}.x", "1", {"unit_of_measurement": "uom", "temperature_unit": "tu"}))
+            if unit == "tu":
+                spec["ua"] = "temperature_unit"
+            elif unit != "uom":
+                raise SystemExit(f"{cls.__name__}: where the unit of a {dom} comes from isn't known here")
+    if cls._get_tracked_value not in (et.EntityNumericalStateTriggerBase._get_tracked_value, et.EntityNumericalStateTriggerWithUnitBase._get_tracked_value):
+        base = et.EntityNumericalStateTriggerBase
+        was = base._get_tracked_value
+        try:
+            base._get_tracked_value = lambda self, state: state
+            entry["as"] = _steps(lambda x: cls._get_tracked_value(one, x), cls.__name__)
+        finally:
+            base._get_tracked_value = was
+    if cls._should_include is not et.EntityTriggerBase._should_include:
+        entry["full"] = True
 
 
 def main() -> None:
@@ -107,8 +185,8 @@ def main() -> None:
                 entry["to"] = to
             if (fr := _vals(getattr(cls, "_from_states", None) or getattr(cls, "_from_state", None))) is not None:
                 entry["from"] = fr
-            if units := _units(cls):
-                entry["u"] = units
+            if kind.startswith("num_"):
+                _numeric(cls, entry)
             table[key] = entry
     src = BOARD.read_text()
     m = re.search(r"/\* SBX_ETRIG:start \*/(.*?)/\* SBX_ETRIG:end \*/", src, flags=re.S)

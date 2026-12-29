@@ -109,6 +109,18 @@ test('0.39.0 Rules are the function\'s own: made with no saved check, and held o
 
 // 0.39.0b3 a verdict carries what it rests on: a rule that had nothing to say in a check didn't come up, which is no pass; a
 // function's rule says in how many of its saved checks it came up
+test('0.39.0b13 Rules in the sandbox: its Checks tab lists them, and leads to their editor', async ({ browser, fake }) => {
+  const { page } = await ready(browser, fake, undefined, { one: true });
+  await el(page, async (b, x) => { await fbRules(b, b._data.ui.current, [x]); }, { k: 'atmost', id: LAMP, is: 'on', secs: 1800 });
+  await el(page, (b) => b._openSandbox());
+  await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
+  const said = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.sbchk .fnrules'); return s ? { rules: s.querySelectorAll('.ckrule').length, acts: [...s.querySelectorAll('[data-act]')].map((x) => x.dataset.act) } : null; }), 5000).catch(() => null);
+  check('0.39.0b13 the sandbox\'s Checks tab lists the function\'s rules too, with Edit rules and Add a rule', !!said && said.rules === 1 && said.acts.filter((x) => x === 'rules-edit').length === 2, said);
+  if (said) await fbq(page, '.drawer .sbchk .fnrules [data-act="rules-edit"]').first().click();
+  check('0.39.0b13 ... and Edit rules opens on the rule', await until(() => el(page, (b) => b._$.modal.querySelectorAll('.ckrl').length === 1 || null), 5000).catch(() => false));
+  done();
+});
+
 test('0.39.0 Rules: a rule that didn\'t come up is said so, and a check of nothing else is no pass', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake, undefined, { one: true });
   const soon = { k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }, base = { at: T0, items: [EV], start: { 'sun.sun': SUN, [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, answers: [] };

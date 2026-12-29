@@ -244,6 +244,21 @@ test('0.39.0b12 Compare on history: a brightness set by hand is kept in both ver
   done();
 });
 
+test('0.39.0b13 Compare on history says what it left out and why, and what the record says of a rule', async ({ browser, fake }) => {
+  const { page } = await ready(browser, fake, [{ id: 'fn-rules', name: 'Rules', at: 1, items: [], start: {}, answers: [], steps: [{ op: 'next' }], expect: [{ k: 'atmost', id: LIGHT, attr: 'brightness', is: '60', secs: 5 }] }], undefined, Object.assign(cfg('05:30:00'), { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { brightness: 200 } }] }));
+  fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  const n = new Date(), dawn = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + 5.5 * 3600;
+  fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 20 }, lu: from / 1000 }, { s: 'on', a: { brightness: 200 }, lu: dawn + 0.2 }, { s: 'on', a: { brightness: 60 }, lu: dawn + 2 }, { s: 'on', a: { brightness: 200 }, lu: dawn + 30 }], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
+  await time(page, '05:00'); await open(page); await over(page);
+  const h = { rows: await say(page, '.cmpr'), took: await say(page, '.cmptook li'), title: (await say(page, '.cmpwhat ~ details summary, .cmpw1 details summary, .cmpone details summary')).join('|'), all: (await say(page, '.cmp')).join(' ') };
+  check('0.39.0b13 (C02) each change left out is there with its time and why', h.took.length === 3 && h.took.some((x) => /05:30:02 .*Bed Light.*Taken for a step on its way to/.test(x)) && h.took.some((x) => /Just what they had set\./.test(x)), h);
+  check('0.39.0b13 (C02) ... and a rule it broke then can\'t be told: the record had it broken, by what may have been somebody\'s', h.rows.some((x) => /Can.t tell/.test(x) && /In what was recorded, it was broken: .*it may have been somebody's/.test(x)), h);
+  if (process.env.FB_SHOT) for (const w of [360, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await el(page, (b) => { b._$.drawer.querySelectorAll('details').forEach((x) => { x.open = true; }); const y = b._$.drawer.querySelector('.cmptook'); if (y) y.scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(400); await page.screenshot({ path: `/tmp/cmp${w}.png` }); await el(page, (b) => { const y = b._$.drawer.querySelector('.cmpr'); if (y) y.scrollIntoView({ block: 'start' }); }); await page.screenshot({ path: `/tmp/cmpr${w}.png` }); }
+  done();
+});
+
 test('0.39.0 Compare from the function\'s own Edit, and a step taken out: what changed is all there', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [checkOf('quiet', 'Quiet morning', false)]);
   await el(page, (b, k) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.actions = [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }]; b._tuneDraw(); return k; }, K);

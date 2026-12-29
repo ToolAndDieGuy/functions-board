@@ -1,4 +1,4 @@
-style {200179 chars, #84a2dd12}
+style {200209 chars, #ef71929e}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -633,6 +633,13 @@ Related, not in this function. Select it to add it."
                 button.fbb.fbb-text data-act="chk-import" title="Import a check someone shared (pasted as text)" type="button"
                   ha-icon icon="mdi:import"
                   span | Import
+            section.fnrules aria-labelledby="fbckrules" data-key="fnrules"
+              div.frhead
+                h4 | Rules
+                  span.muted | none yet. What must always hold here, whatever is tried
+                button.fbb.fbb-text data-act="rules-edit" data-add="1" type="button"
+                  ha-icon icon="mdi:plus"
+                  span | Add a rule
       button.shgrip.side aria-expanded="false" aria-label="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" data-act="sheet-size" title="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" type="button"
         i
       div.page hidden

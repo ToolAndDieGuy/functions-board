@@ -1195,8 +1195,8 @@
  {
   "name": "sandbox: no value past an above threshold",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "if (a != null) { add(id, attr, sbxStep(a, true),",
-  "replace": "if (a != null) { add(id, attr, sbxStep(a, false),",
+  "find": "side(above, true); side(below, false);",
+  "replace": "side(above, false); side(below, false);",
   "suite": "sandbox",
   "expect": "CO2 above 1100"
  },
@@ -1206,7 +1206,7 @@
   "find": "const attr = ds.attr && !(ds.attr === 'is_closed' && id.startsWith('cover.')) ? ds.attr : null;",
   "replace": "const attr = null;",
   "suite": "sandbox",
-  "expect": "brightness below 50"
+  "expect": "brightness below 40 %"
  },
  {
   "name": "sandbox: a press fires every button",
@@ -1597,8 +1597,8 @@
  {
   "name": "board: saved checks replay without the helpers' rules",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "scene: (id) => this._sceneCfg(id), derived };",
-  "replace": "scene: (id) => this._sceneCfg(id), derived: {} };",
+  "find": "prec: (id) => this._placesOf(id), derived };",
+  "replace": "prec: (id) => this._placesOf(id), derived: {} };",
   "suite": "board-sandbox",
   "only": "0.11.2 a saved check replays a helper",
   "expect": "a saved check replays a threshold helper"
@@ -11235,8 +11235,8 @@
  {
   "name": "checks: a whole state is merged (0.37.2, N11)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "null, true, null, whole ? { whole: true } : null); r(); }); });",
-  "replace": "null, true, null, null); r(); }); });",
+  "find": "null, true, null, whole ? { whole: true } : null); } finally",
+  "replace": "null, true, null, null); } finally",
   "suite": "sandbox",
   "expect": "N11 replayed, a change to a state with no attributes"
  },
@@ -19027,8 +19027,8 @@
  {
   "name": "explore: at a threshold only, not past it",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "if (b != null) { add(id, attr, sbxStep(b, false),",
-  "replace": "if (b != null) { add(id, attr, b,",
+  "find": "put(step(v, up), up ?",
+  "replace": "put(v, up ?",
   "suite": "explore",
   "expect": "a trigger on any change is tried with the numbers its conditions name"
  },
@@ -25142,9 +25142,9 @@
   "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "else if (cur && !this._page) this._fnLeftSoon(2500);",
   "replace": "",
-  "suite": "core-merge",
-  "only": "Another board with the function open",
-  "expect": "off the list, on Home; it says why each time"
+  "suite": "board-shell",
+  "only": "0.39.0b13 A function another board",
+  "expect": "0.39.0b13 taken off the list elsewhere"
  },
  {
   "name": "header: a phone's icon goes whenever there is something to undo (0.39.0b10)",
@@ -25907,8 +25907,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 2;",
-  "replace": "export const ANSWERS = 3;",
+  "find": "export const ANSWERS = 3;",
+  "replace": "export const ANSWERS = 4;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -27063,8 +27063,8 @@
  {
   "name": "checks: doesn't run is only not to the end (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "return { ok: !r.began.length, got };",
-  "replace": "return { ok: !r.finished, got };",
+  "find": "ok: !r.began.length, got }",
+  "replace": "ok: !r.finished, got }",
   "suite": "rules",
   "expect": "ran once, never ran, runs to the end"
  },
@@ -27111,8 +27111,8 @@
  {
   "name": "compare: a light on its way is dimmed by a hand (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (!gets(k, (r) => canon((r.attrs || {})[k]) === canon(x))) left[k] = v;",
-  "replace": "left[k] = v;",
+  "find": "else if (onWay(eng, s.id, k, i, x)) theirs(k, v, x, true); else left[k] = v;",
+  "replace": "else left[k] = v;",
   "suite": "compare",
   "expect": "a light on its way to the brightness it was given"
  },
@@ -27283,18 +27283,222 @@
  {
   "name": "sandbox: a threshold's unit is nobody's (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
-  "find": "return n == null || !u || unit == null ? n :",
-  "replace": "return true ? n :",
+  "find": "const how = spec.u ? spec.u[unit] || (!by && unit == null ? [] : null) :",
+  "replace": "const how = spec.u ? [] :",
   "suite": "explore",
-  "expect": "a threshold in another unit is compared as Home Assistant does"
+  "expect": "one that can't be told says why"
  },
  {
   "name": "inputs: a threshold is tried as its bare number (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "(own && spec.u[c.unit_of_measurement] ?",
-  "replace": "(false ?",
+  "find": "at: x.n == null ? null : this._eOwn(spec, id, st, x.n) }",
+  "replace": "at: x.own }",
   "suite": "explore",
   "expect": "Explore tries either side of it in the unit the sensor has"
+ },
+ {
+  "name": "explore: no more scenarios once every piece is found (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "  if (few > 0 && ex.singles.all",
+  "replace": "  if (false && ex.singles.all",
+  "suite": "explore",
+  "expect": "rules are offered though every piece was found at once"
+ },
+ {
+  "name": "suggest: a button's press is a state to make a rule of (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "(automation|script|scene|button|input_button|event)",
+  "replace": "(automation|script)",
+  "suite": "explore",
+  "expect": "the moment a button was pressed is nothing to make a rule of"
+ },
+ {
+  "name": "checks: the sandbox's list leaves the rules out (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const rules = this._ver ? '' : this._chkRulesHtml(label);",
+  "replace": "const rules = this._ver || o.sandbox ? '' : this._chkRulesHtml(label);",
+  "suite": "board-rules",
+  "expect": "the sandbox's Checks tab lists the function's rules too"
+ },
+ {
+  "name": "render: the zone isn't in the question (0.39.0b13, C01)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "[t, raw ? 1 : 0, at.tz || '', ",
+  "replace": "[t, raw ? 1 : 0, ",
+  "suite": "render",
+  "expect": "the same template in another time zone is another question"
+ },
+ {
+  "name": "render: two zones in one message (0.39.0b13, C01)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "if (!by.has(q.tz)) by.set(q.tz, []); by.get(q.tz).push(q);",
+  "replace": "if (!by.has(0)) by.set(0, []); by.get(0).push(q);",
+  "suite": "render",
+  "expect": "each message says the zone it is of"
+ },
+ {
+  "name": "render, server: the zone it was asked in is let go (0.39.0b13, C01)",
+  "file": "custom_components/functions_board/render.py",
+  "find": "return tz is None or tz == self.hass.config.time_zone",
+  "replace": "return True",
+  "suite": "backend",
+  "expect": "test_an_answer_is_told_in_the_zone_it_was_asked_in"
+ },
+ {
+  "name": "page: the zone isn't in the question (0.39.0b13, C01)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "[t, raw ? 1 : 0, at.tz || '', ",
+  "replace": "[t, raw ? 1 : 0, 0, ",
+  "suite": "core-saved",
+  "only": "0.39.0b13 The time zone changed",
+  "expect": "run again on the page that was open"
+ },
+ {
+  "name": "render: a unit isn't in the question (0.39.0b13, C04)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
+  "find": "p.shown ? [(s.attributes || {}).unit_of_measurement, placesOf(at, id)] : 0]",
+  "replace": "0]",
+  "suite": "render",
+  "expect": "asked for as it is shown is another question"
+ },
+ {
+  "name": "template: a state with its unit is the bare one (0.39.0b13, C04)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
+  "find": "fb_shown(e, r, with_unit) if r or with_unit else fb_s[e].state",
+  "replace": "fb_s[e].state",
+  "suite": "diff",
+  "expect": "as_text"
+ },
+ {
+  "name": "given: the places a sensor is shown to are left out (0.39.0b13, C04)",
+  "file": "custom_components/functions_board/reader.py",
+  "find": "places if places is not None else shown.get(\"suggested_display_precision\")",
+  "replace": "places",
+  "suite": "backend",
+  "expect": "test_how_many_places_a_sensor_is_shown_to_is_given"
+ },
+ {
+  "name": "inputs: a limit that is an entity's is its bare number (0.39.0b13, C03)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "at: x.n == null ? null : this._eOwn(spec, id, st, x.n) }",
+  "replace": "at: x.n == null ? null : x.from ? x.own : this._eOwn(spec, id, st, x.n) }",
+  "suite": "explore",
+  "expect": "a limit that is another entity's is tried in the sensor's own unit"
+ },
+ {
+  "name": "limit: an entity that's gone is only no number (0.39.0b13, C03)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
+  "find": "if (by && !st) return Object.assign(out, { why: 'gone' });",
+  "replace": "",
+  "suite": "explore",
+  "expect": "one that can't be told says why"
+ },
+ {
+  "name": "sandbox: a unit's steps are made one (0.39.0b13, C05)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": "export const numSteps = (n, steps) => steps.reduce(",
+  "replace": "export const numSteps = (n, steps, one) => !one && steps.length > 1 ? n * (numSteps(1, steps, 1) - numSteps(0, steps, 1)) + numSteps(0, steps, 1) : steps.reduce(",
+  "suite": "explore",
+  "expect": "a limit met to the degree"
+ },
+ {
+  "name": "sandbox: a light's brightness is compared as it is (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
+  "find": "unit !== spec.vu ? null : spec.as || [];",
+  "replace": "unit !== spec.vu ? null : [];",
+  "suite": "sandbox",
+  "expect": "brightness crossed above 80 %"
+ },
+ {
+  "name": "reach: a condition's limit is only a number (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "(typeof x === 'string' && EXACT_RE.test(x) ? numWhole((get(x) || {}).state) : numWhole(x))",
+  "replace": "numWhole(x)",
+  "suite": "explore",
+  "expect": "what a condition asks for goes by another entity's number too"
+ },
+ {
+  "name": "compare: on its way after it was there (0.39.0b13, C02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "(at <= w.t + BACK || !list.slice(0, i).some((r) => r.t >= w.t && is(r)))",
+  "replace": "true",
+  "suite": "compare",
+  "expect": "dimmed and back a while later is a hand's"
+ },
+ {
+  "name": "compare: a fan mode is on the way to another (0.39.0b13, C02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "return WAYS.has(k) && between(from, v, x)",
+  "replace": "return (!WAYS.has(k) || between(from, v, x))",
+  "suite": "compare",
+  "expect": "nor is one fan mode on the way to another"
+ },
+ {
+  "name": "compare: brighter than it was set is on the way there (0.39.0b13, C02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "WAYS.has(k) && between(from, v, x) &&",
+  "replace": "WAYS.has(k) &&",
+  "suite": "compare",
+  "expect": "brighter than what it was set to"
+ },
+ {
+  "name": "compare: a transition is no longer than a minute (0.39.0b13, C02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "OWN_WAY + (over > 0 ? over * 1000 : 0)",
+  "replace": "OWN_WAY",
+  "suite": "compare",
+  "expect": "for as long as it was told to take"
+ },
+ {
+  "name": "compare: a rule broken on the way didn't come up (0.39.0b13, C02)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (r.rec.guess) r.outcome = 'cant';",
+  "replace": "",
+  "suite": "compare",
+  "expect": "a rule broken in the record"
+ },
+ {
+  "name": "checks: one stopped on its way isn't said to be (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "return cut ? { part: true, did:",
+  "replace": "return false ? { part: true, did:",
+  "suite": "rules",
+  "expect": "one that was stopped on its way says that it had started"
+ },
+ {
+  "name": "sandbox: how high the sun is starts nothing (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
+  "find": "spec.only ? { entity_id: spec.only } : t.target",
+  "replace": "t.target",
+  "suite": "diff",
+  "expect": "how_high_the_sun_is"
+ },
+ {
+  "name": "explore, screen: the limit in the way isn't said (0.39.0b13, C03)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "return ((x.ins && x.ins.lims) || []).filter(",
+  "replace": "return [].filter(",
+  "suite": "board-explore",
+  "only": "0.39.0b13 Explore says which limit",
+  "expect": "a limit that is another entity: no number now"
+ },
+ {
+  "name": "compare, screen: what was left out isn't listed (0.39.0b13, C02)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "const l = one.history.took || [];",
+  "replace": "const l = [];",
+  "suite": "board-compare",
+  "only": "0.39.0b13 Compare on history says",
+  "expect": "each change left out is there with its time and why"
+ },
+ {
+  "name": "checks, screen: one stopped on its way reads as never begun (0.39.0b13)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "stopped: more && more.part ? ",
+  "replace": "stopped: more && more.gone ? ",
+  "suite": "board-panel",
+  "only": "0.39.0b13 A check on an automation stopped",
+  "expect": "one stopped on its way: it started"
  },
  {
   "name": "explore: a scenario beside nothing done says what ends the same",

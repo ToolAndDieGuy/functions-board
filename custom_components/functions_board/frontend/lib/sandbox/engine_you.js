@@ -4,7 +4,7 @@ import { ENTITY_RE, EXACT_RE, SBX_PRESS, TPL_RE, shorten, toList } from '../cons
 import { T } from '../i18n.js';
 import { SBX_DEV_IDENT, SBX_DEV_SKIP, SBX_PLATS, sbxDevCond, sbxDevZwave, sbxPressHits, sbxPressKey, sbxSay, sbxSentence, sbxTo, sbxZwId, sbxZwInt, sbxZwLabel, sbxZwMatch, sbxZwState } from './devices.js';
 import { sbxStep } from './effects.js';
-import { sbxAnyOf, sbxFieldsOf, sbxOtherOf, sbxPairOf, sbxTplNums, sbxTplStates } from './values.js';
+import { numSteps, sbxAnyOf, sbxFieldsOf, sbxOtherOf, sbxPairOf, sbxTplNums, sbxTplStates } from './values.js';
 import { sbxMqDef, sbxMqKey, sbxMqttSend } from './feeds.js';
 
 // what a state trigger with nothing named hears as a press (its state is when that was)
@@ -17,7 +17,7 @@ export const engineYou = {
   async userSet(id, state, attrs, whole) {
     this._fresh();
     const s = this.get(id);
-    await new Promise((r) => { this._task(async () => { await this.setState(id, state == null ? (s ? s.state : '') : String(state), attrs || {}, null, true, null, whole ? { whole: true } : null); r(); }); });
+    await new Promise((r) => { this._task(async () => { try { await this.setState(id, state == null ? (s ? s.state : '') : String(state), attrs || {}, null, true, null, whole ? { whole: true } : null); } finally { r(); } }); });
     await this.settle();
   },
   async userEvent(type, data) {
@@ -309,12 +309,31 @@ export const engineYou = {
       if (TPL_RE.test(sv) || x.vals.some((y) => y.v === sv)) return;
       x.vals.push({ v: sv, why });
     };
-    const lit = (x) => (x == null ? null : typeof x === 'number' ? String(x) : /^-?\d+(\.\d+)?$/.test(String(x).trim()) ? String(x).trim() : (() => { const n = this._limit(x); return n == null ? null : String(n); })());
-    const thr = (id, attr, above, below, name) => {
-      const a = lit(above), b = lit(below);
-      if (a != null) { add(id, attr, sbxStep(a, true), T('sbx_v_above', { a, name })); add(id, attr, a, T('sbx_v_at', { a, name })); }
-      if (b != null) { add(id, attr, sbxStep(b, false), T('sbx_v_below', { a: b, name })); add(id, attr, b, T('sbx_v_at', { a: b, name })); }
-      if (a == null && b == null) slot(id, attr);
+    // (0.39.0b13) either side of a limit, and at it. Which values those are is told with what the limit is, and why it can't be told
+    // (lims: what a search tried against it, and what it lacked; unfit: the entity's own unit isn't one the trigger goes by; cond: it is a condition's). A limit that is an entity's is something to set too
+    const lims = [];
+    const thr = (it, id, attr, above, below, { step = sbxStep, fits = () => true, unfit = false, cond = false } = {}) => {
+      const name = this._name(it.id), tried = [], put = (v, why) => { if (v == null || !fits(Number(v))) return; add(id, attr, v, why); tried.push(String(v)); };
+      // (said as the config has it, where that isn't how the entity does: 123, above 50 °C)
+      const side = (x, up) => { if (!x || x.at == null) return; const v = String(x.at), a = Number(v) === x.own ? v : `${x.own}${x.unit ? ' ' + x.unit : ''}`; put(step(v, up), up ? T('sbx_v_above', { a, name }) : T('sbx_v_below', { a, name })); put(v, T('sbx_v_at', { a, name })); };
+      side(above, true); side(below, false);
+      slot(id, attr);
+      [above, below].forEach((x) => { if (x && x.from) slot(x.from, null); });
+      if (above || below) lims.push({ by: it.id, id, attr: attr || null, above: above || null, below: below || null, tried, unfit, cond });
+    };
+    // (a limit written with digits after the point keeps them: 21.50 goes on to 21.51)
+    const plain = (x) => {
+      if (x == null || x === '') return null;
+      const from = typeof x === 'string' && EXACT_RE.test(x) ? x : null, n = this._limit(x), st = from ? this.get(from) : null;
+      return { n, at: n == null ? null : !from && typeof x === 'string' && /^-?\d+(\.\d+)?$/.test(x.trim()) ? x.trim() : n, from, own: n, unit: from ? ((st && st.attributes) || {}).unit_of_measurement || null : null, why: n != null ? null : from && !st ? 'gone' : 'nan' };
+    };
+    // a per-entity trigger's: worked out as the trigger compares it, and said as the entity would have it
+    const eThr = (it, t, spec, id, attr, st) => {
+      const own = this._eLims(spec, t), at = (x) => x && Object.assign(x, { at: x.n == null ? null : this._eOwn(spec, id, st, x.n) });
+      // (a light's brightness is a whole number; and what is told in percent goes from 0 to 100 of it)
+      const whole = attr === 'brightness', pct = spec.as && spec.vu === '%';
+      thr(it, id, attr, at(own.above), at(own.below), { step: whole ? (a, up) => String(up ? Math.floor(Number(a)) + 1 : Math.ceil(Number(a)) - 1) : sbxStep, unfit: !this._eSteps(spec, id, st),
+        fits: (n) => (!whole || Number.isInteger(n)) && (!pct || (numSteps(n, spec.as) >= 0 && numSteps(n, spec.as) <= 100)) });
     };
     const reads = (tpl) => { for (const m of String(tpl || '').matchAll(ENTITY_RE)) slot(m[0], null); };
     const zones = (id, z, name) => { toList(z).forEach((x) => { const zn = this._zoneName(x); if (zn) add(id, null, zn, T('sbx_v_zone', { zone: this._name(String(x)), name })); }); add(id, null, 'not_home', T('sbx_v_away', { name })); };
@@ -334,7 +353,7 @@ export const engineYou = {
           else whole.push([id, trig]);
         });
         if (p === 'state') toList(t.entity_id).forEach((id) => { toList(t.to).forEach((v) => add(id, t.attribute, v, trig)); toList(t.from).forEach((v) => add(id, t.attribute, v, T('sbx_v_from', { name }))); slot(id, t.attribute); });
-        else if (p === 'numeric_state') toList(t.entity_id).forEach((id) => thr(id, t.attribute, t.above, t.below, name));
+        else if (p === 'numeric_state') toList(t.entity_id).forEach((id) => thr(it, id, t.attribute, plain(t.above), plain(t.below)));
         else if (p === 'zone') toList(t.entity_id).forEach((id) => zones(id, t.zone, name));
         else if (p === 'template') reads(t.value_template);
         else if (p === 'time') toList(t.at).forEach((a) => { if (EXACT_RE.test(String(a))) slot(String(a), null); });
@@ -351,18 +370,10 @@ export const engineYou = {
           this._etargets(t, spec).forEach((id) => {
             const ds = spec.d[id.split('.')[0]] || {}, st = this.get(id), A = (st && st.attributes) || {};
             const attr = ds.attr && !(ds.attr === 'is_closed' && id.startsWith('cover.')) ? ds.attr : null;
-            const th = (t.options || {}).threshold || {}, own = spec.u && spec.u[this._eUnit(st)];
-            // (0.39.0b12: in the unit the entity has: either side of 50 °C is either side of 122 for one in °F)
-            const lim = (c) => (c == null ? null : typeof c === 'object' ? (c.number != null ? (own && spec.u[c.unit_of_measurement] ? Math.round(((this._eIn(spec, parseFloat(c.number), c.unit_of_measurement) - own[1]) / own[0]) * 1e4) / 1e4 : c.number) : c.entity || null) : c);
             switch (spec.k) {
               case 'target': case 'transition': toList(sbxTo(spec, t)).forEach((v) => add(id, attr, v, trig)); toList(spec.from).forEach((v) => add(id, attr, v, T('sbx_v_from', { name }))); slot(id, attr); break;
               case 'cover': add(id, null, id.startsWith('cover.') ? (ds.tv ? 'closed' : 'open') : ds.tv, trig); break;
-              case 'num_changed': case 'num_crossed':
-                if (th.type === 'above') thr(id, attr, lim(th.value), null, name);
-                else if (th.type === 'below') thr(id, attr, null, lim(th.value), name);
-                else if (th.type === 'between' || th.type === 'outside') thr(id, attr, lim(th.value_min), lim(th.value_max), name);
-                else slot(id, attr);
-                break;
+              case 'num_changed': case 'num_crossed': eThr(it, t, spec, id, attr, st); break;
               case 'stateless': {
                 const pc = spec.btn === 'pressed' ? parseInt((t.options || {}).press_count, 10) || 1 : 1;
                 if (pc > 1 && id.startsWith('event.')) { add(id, null, SBX_PRESS + 'multi_press#' + pc, T('sbx_v_press_n', { n: pc, name })); break; }
@@ -388,7 +399,7 @@ export const engineYou = {
       }, (c) => {
         const type = c.condition;
         if (type === 'state') toList(c.entity_id).forEach((id) => toList(c.state).forEach((v) => add(id, c.attribute, v, cond)));
-        else if (type === 'numeric_state') toList(c.entity_id).forEach((id) => thr(id, c.attribute, c.above, c.below, name));
+        else if (type === 'numeric_state') toList(c.entity_id).forEach((id) => thr(it, id, c.attribute, plain(c.above), plain(c.below), { cond: true }));
         else if (type === 'zone') toList(c.entity_id).forEach((id) => zones(id, c.zone, name));
         else if (type === 'template') { reads(c.value_template); tpls.push(c.value_template); }
         else if (typeof c === 'string') { reads(c); tpls.push(c); }
@@ -429,7 +440,7 @@ export const engineYou = {
       says: [...says].map(([v, name]) => ({ v, name })),
       ha: ['start', 'shutdown'].filter((x) => ha.has(x)),
       // (0.39.0b12) what comes from outside and is no entity's: an event, a message on MQTT; and scripts called from elsewhere
-      events: [...events.values()], mqtt: [...mqtt.values()], runs,
+      events: [...events.values()], mqtt: [...mqtt.values()], runs, lims,
       // Z-Wave values a trigger listens for (0.13.0): { dev, id, name } (name: the automation's)
       zwave: [...zw].map(([k, name]) => { const i = k.indexOf('|'); return { dev: k.slice(0, i), id: k.slice(i + 1), name }; }),
     };

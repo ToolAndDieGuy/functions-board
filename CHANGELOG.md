@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+What an outside review found in 0.39.0b12, and what else had the same cause. Most of it is about what a number or a time *means* in the
+sandbox: its unit, its scale, how it is rounded, and the time zone it is told in.
+
+### Added
+
+- **Explore says what limit stood in the way** when it finds no way to start something: which values it tried, on which side of the
+  limit, and whether the limit is another entity that is gone, has no number now, or is in a unit that can't be compared.
+- **Compare on recorded history says what it left out**, one by one: each change taken for your automations' own, with its time and why.
+- **A check whose automation was stopped halfway** says that it had started and, where it shouldn't have run, the first thing it did. It read as
+  though nothing had run.
+
 ### Changed
 
 - **Explore's scenarios say what is different about them.** What the function does on any day is told once, as a day: when each piece runs
@@ -11,7 +22,24 @@
 
 ### Fixed
 
-- A measurement in a sentence keeps its unit as it is written: a temperature read "68 °f".
+- **A light's brightness and a player's volume in a trigger** were compared as Home Assistant stores them (0 to 255, 0 to 1), not in
+  percent. "Brightness above 50 %" went off at 51 of 255.
+- **A limit that is another entity** in a temperature, power or similar trigger: Explore tried its number in the wrong unit, and found no
+  way to start it.
+- **A limit met exactly in another unit** (122 °F for 50 °C) counted as passed.
+- **A sensor with no unit, or one the trigger isn't for**, started it in the sandbox. In Home Assistant it doesn't.
+- **A number written another way** (20 and 20.0) counted as a change, and **the sun's elevation** never started anything.
+- **Templates that ask for a state with its unit or rounded** (`states('sensor.x', with_unit=True)`, `rounded=True`,
+  `state_with_unit`) got the bare state.
+- **The time zone changed while a board was open**: templates that go by the time kept their answers from the old zone.
+- **Compare took some changes made by hand for the automation's own**, and could then say that a rule didn't come up although it was broken.
+  A fan put on high and back on low within a minute was left out. Only something that really has steps on its way there (a brightness, a
+  position, a color) can be on its way now, and only until it has arrived. Where it is still a guess, the rule is "can't tell".
+- **Explore offers rules again.** Since 0.39.0b12 it stopped as soon as each automation and script had a way to run, which left too few
+  scenarios to read rules from, so **Rules it seems to keep** was missing for many functions. It now plays some more. Rules you had saved
+  were not touched.
+- **The sandbox's Checks tab lists the function's rules too**, with **Add a rule** and **Edit rules**, as the function's own Checks tab does.
+- **A measurement in a sentence** keeps its unit as it is written: a temperature read "68 °f".
 
 ## 0.39.0b12 (2026-12-29)
 

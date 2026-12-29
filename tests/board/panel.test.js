@@ -824,6 +824,20 @@ test('0.39.0 Nothing of one function is left on the next', async ({ browser, fak
   done();
 });
 
+// 0.39.0b13 (an outside audit) an automation that did something and was stopped by a condition after it: the check said that it was
+// stopped by its conditions, as of one that never began
+test('0.39.0b13 A check on an automation stopped on its way says that it had started, and what it did first', async ({ browser, fake }) => {
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i), P = 'automation.fb_part', L = 'light.bed_light', G = 'input_boolean.fb_guest', st = (state) => ({ state, attributes: {} });
+  await fake.setState(G, 'off', { friendly_name: 'Guest mode', editable: true });
+  await addPiece(page, fake, P, { alias: 'Half way', description: '', mode: 'single', triggers: [{ trigger: 'state', entity_id: G, to: 'on' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: L } }, { condition: 'state', entity_id: G, state: 'off' }, { action: 'light.turn_off', target: { entity_id: L } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await el(page, (b, [l, c]) => fbSeed(b, l, [c]), [lid, { id: 'p1', name: 'All the way', at: 1767000000000, items: [P], start: { 'sun.sun': { state: 'below_horizon', attributes: {} }, [G]: st('off'), [L]: st('off') }, steps: [{ op: 'set', id: G, state: 'on' }, { op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'notran', id: P }] }]);
+  await el(page, (b) => b._openChecks());
+  const row = await until(() => el(page, (b) => { const x = b.shadowRoot.querySelector('.fchk .ckr.ck-bad'); return x ? x.textContent.replace(/\s+/g, ' ').trim() : null; }), 10000);
+  check('0.39.0b13 one stopped on its way: it started, and what it did first', /it started, and was stopped on its way/.test(row || '') && /first it did [^)]*Bed Light/i.test(row || ''), row || await el(page, (b) => b.shadowRoot.querySelector('.drawer').textContent.slice(0, 900)));
+  done();
+});
+
 // 0.39.0b11 a page ran a check on what is another now and hadn't heard of it yet: the integration doesn't take that, and the page let it
 // stand as its own answer, which no other device had
 test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little later, until it is', async ({ browser, fake }) => {
@@ -832,17 +846,17 @@ test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little
   await el(page, (b, l) => fbSeed(b, l, [{ id: 'k1', name: 'Opens', at: 1, items: [], start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} }, 'input_boolean.garage_auto_close': { state: 'off', attributes: {} } }, steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], answers: [], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), lid);
   const sent = () => (fake.resultsSent || []).filter((r) => r.label === lid && r.ids.includes('k1'));
   await until(() => (sent().some((r) => r.took.includes('k1')) ? true : null), 8000);
+  // (0.39.0b13, an outside audit) what is taken first, on the Checks tab and at rest, before anything is another: opened after it, the tab ran
+  // the check itself, sometimes in time to be counted as the first try and sometimes not
+  await el(page, (b) => b._openChecks());
+  const stand = () => el(page, (b, l) => { const s = b._checkStand(l), $ = (q) => { const x = b.shadowRoot.querySelector('.fchk ' + q); return x ? x.textContent.replace(/\s+/g, ' ').trim() : ''; }; return { n: [s.ok, s.old, s.again, s.left].join(), sum: $('.cksum'), row: $('.ckr'), done: null }; }, lid);
+  const before = await until(async () => { const s = await stand(); return /^1,0,0,0/.test(s.n) && s.row ? s : null; }, 8000) || await stand();
   // something it was given is another in Home Assistant, which this page hasn't heard of
+  const from = sent().length;
   fake.givenNow = { [A]: 'f'.repeat(18) };
   // (0.39.0b12, an outside audit: B03) ... and from the first time it is told so it counts for nothing here: on the Checks tab, on Home, in what is told
-  await el(page, (b) => b._openChecks()); await page.waitForTimeout(300);
-  const stand = () => el(page, (b, l) => { const s = b._checkStand(l), $ = (q) => { const x = b.shadowRoot.querySelector('.fchk ' + q); return x ? x.textContent.replace(/\s+/g, ' ').trim() : ''; }; return { n: [s.ok, s.old, s.again, s.left].join(), sum: $('.cksum'), row: $('.ckr'), done: null }; }, lid);
-  const before = await stand();
-  const from = sent().length;
   await el(page, (b, l) => b._runChecks(l, null, true), lid);
-  await until(() => (sent().length >= from + 1 ? true : null), 8000);
-  await page.waitForTimeout(200);
-  const again = await stand();
+  const again = await until(async () => { const s = await stand(); return sent().length > from && !sent()[from].took.includes('k1') && !/^1/.test(s.n) ? s : null; }, 8000) || await stand();
   check('0.39.0b12 (B03) one that isn\'t taken is no pass from then on: "Saved settings changed. Checking again."', /^1,0/.test(before.n) && again.n === '0,1,1,0' && /Saved settings changed\. Checking again\./.test(again.sum) && !/on what is saved|Passes/.test(again.sum + again.row), { before, again });
   await until(() => (sent().length >= from + 2 ? true : null), 8000);
   const twice = sent().slice(from).map((r) => r.took.length);

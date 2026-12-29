@@ -1343,15 +1343,18 @@ export class FunctionsBoard extends HTMLElement {
       const state = x.k === 'state' || x.k === 'attr', name = `<b>${esc(state ? this._subjName(x.id, x.k === 'attr' ? x.attr : null) : this._checkName(x.id))}</b>`, say = (s) => esc(String(this._subjVal(x.id, x.k === 'attr' ? x.attr : null, s)).toLowerCase());
       if (got == null) return state ? T('chk_x_state', { name, state: say(x.state) }) : x.k === 'ran' ? T('chk_x_ran', { name }) : x.k === 'stopped' ? T('chk_x_stopped', { name }) : T('chk_x_notran', { name });
       // (0.39.0b10: "Garage open timer should end idle; it ended active", where it read "ends idle (got active)")
-      return `${state ? T('chk_w_state', { name, state: say(x.state) }) : x.k === 'ran' ? T('chk_w_ran', { name }) : x.k === 'stopped' ? T('chk_w_stopped', { name }) : T('chk_w_notran', { name })}; ${state ? (x.k === 'attr' && got === 'none' ? T('chk_g_noattr') : T('chk_g_state', { state: say(got) })) : this._ranGot(got)}`;
+      return `${state ? T('chk_w_state', { name, state: say(x.state) }) : x.k === 'ran' ? T('chk_w_ran', { name }) : x.k === 'stopped' ? T('chk_w_stopped', { name }) : T('chk_w_notran', { name })}; ${state ? (x.k === 'attr' && got === 'none' ? T('chk_g_noattr') : T('chk_g_state', { state: say(got) })) : this._ranGot(got, r, x.k)}`;
     }
     // what the runs of an automation came to, as a check found them ('stopped', 'error, running', 'none')
-    _ranGot(got) {
-      const W = { none: T('chk_g_none'), finished: T('chk_g_finished'), stopped: T('chk_g_stopped'), error: T('chk_g_error'), cancelled: T('chk_g_cancelled'), running: T('chk_g_running') };
+    // (0.39.0b13) more: how a check found it. One stopped on its way did run, up to there; what it did first is said where it shouldn't have run
+    _ranGot(got, more, k) {
+      const W = { none: T('chk_g_none'), finished: T('chk_g_finished'), stopped: more && more.part ? T('chk_g_part') + (k === 'notran' && more.did ? ' ' + T('chk_g_did', { what: esc([more.did.svc, more.did.ents.map((e) => this._boxName(e)).join(', ')].filter(Boolean).join(' \u2192 ')) }) : '') : T('chk_g_stopped'), error: T('chk_g_error'), cancelled: T('chk_g_cancelled'), running: T('chk_g_running') };
       return [...new Set(String(got).split(', '))].map((g) => W[g] || esc(g)).join(', ');
     }
     // the function's own layout, not a version's open in a tab
     _liveLayout(label) { return this._data.layouts[label] || this._layout(label); }
+    // (0.39.0b13) how many places after the point a sensor is shown to (its settings, or what its integration suggests); null: as it is
+    _placesOf(id) { const n = ((this._hass.entities || {})[id] || {}).display_precision; return n == null ? null : n; }
     _nameOf(id) { const st = this._hass.states[id], e = this._entMap.get(id); return (st && st.attributes.friendly_name) || (e && (e.name || e.original_name)) || id; }
     // Home Assistant's own names for its actions ("Create persistent notification"): its frontend loads them when a page
     // needs them, so a view that says an action in words asks first, once; without them the words come from its id
