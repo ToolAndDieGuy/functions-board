@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b11 (2026-12-29)
 
-This pre-release is about answers you can lean on: an answer says exactly what it is of, what you changed is told even when every
-check passes, and what nobody could have seen is never read as "didn't happen". It comes from two outside reviews, one of how useful
-the tools are in everyday use and one of the whole repository.
+0.39.0b11 is about answers you can lean on: an answer says exactly what it is of, what you changed is told even when every check
+passes, and what nobody could have seen is never read as "didn't happen". It comes from two outside reviews, one of how useful the
+tools are in everyday use and one of the whole repository. 0.39.0b10, just before it, is about the screens: what needs you comes first,
+a line that names something leads to it, and there is one way back.
 
 ### Added
 
@@ -26,60 +27,6 @@ the tools are in everyday use and one of the whole repository.
   is now also under Configuration.
 - **Who else goes by a setting** is said beside it in Edit ("also read by Porch light"), before you change it for all of them.
 - **After a merge**, the message says how many saved checks run on all of it now, and leads to them.
-
-### Changed
-
-- **What changed is said even when every check passes.** Edit's foot and Compare used to say "What happens is different". Now they say
-  what: *Still passes. Bed Light has brightness 220 instead of 40.* **See it** leads to where. A start that moved with nothing
-  coming of it is said too, and so is how many other functions it reaches where nothing was tried. A check that was broken already
-  no longer hides what your change does in the others, and each scenario in the list says what is different in it.
-- **Values are part of what an automation does**, everywhere: a brightness, a temperature, a fan mode. Compare tells two of them
-  apart, Explore's scenarios list them, and **Save as a check** offers them to expect.
-- **How a check came out is of everything its run was given**: the function's automations and rules, and also every script, scene,
-  helper and area it went through. If any of them changes, wherever that is done, the check is **to run again** and never counts as
-  passed. Because of this, each check has to run once more after this update; the board does it by itself where a function is open.
-- **Variations tell two things apart.** **Breaks a rule** is a fault found. **Depends on it** isn't: it is what the check is about (with
-  the door never opened, there is no reminder). Only a broken rule is cut down to its fewest steps. One you keep expects what came
-  of it there.
-- **Shake it says exactly what it tried**: how many sequences across how many inputs, each input with its values, which of those were
-  never seen but are named by your automations, and how many of all combinations that is. It now also shakes attributes.
-- **What wasn't known can't pass.** A rule that could have been broken while something was unavailable can't be told, and the check
-  says what wasn't known, and from when to when. What was seen to go wrong still counts, and is said first.
-- **Runs today** and the numbers in Home health no longer count a start that an automation's mode didn't let through.
-- **Dismiss** says how far it reaches: in this function or everywhere, and always on every board.
-- What **Undo** goes by is [written down](docs/troubleshooting.md#undo-says-changed-since-somewhere-else): how things are now,
-  not who touched them in between.
-- On a phone, what a dialog says of itself has the dialog's whole width, under its title. It was a narrow column beside the icon and the
-  buttons.
-
-### Fixed
-
-- A check's result could be kept as the answer for a configuration it had never run with, when something was saved while it ran, or
-  when a script it calls was changed later.
-- With a board open, how a check came out after a change wasn't always told to your other devices: they went on saying what it had come
-  to before.
-- A light put in an area that an automation acts on wasn't seen on the board, nor by the checks, until the board was opened again.
-- Compare followed a change into the first script it calls, and no further. It now goes the way the Map does.
-- "Exactly once" passed after two runs when a second start had cut the first one short (*restart* mode).
-- In History, and in what Home health and the function's entities count, two runs within two seconds of each other both got the end of
-  the first: one failure could show as none, or as two.
-- Two automations were said to be set off by the same thing when their sensors' names only began alike (`door_bell` and
-  `door_bell_test`), or when two different things happened in the same second.
-- A replay lost an automation's start when another automation's webhook or message came within a second of it.
-- A replay with more recorded than it can play stopped early without saying so. It now says up to when, and offers a shorter time.
-- "What the past week shows" in Edit counted changes the step wouldn't start on, and took time when a sensor was unavailable as time
-  the condition wasn't true.
-- "Ran far more often than it does" compared with days on which nobody was counting, and skipped a day when the clocks changed.
-- "This condition stopped the automation 300 times" was said of a week of which only the last part was kept. It now says since when.
-- If a file of the board is missing after an update that was cut off, Home Assistant's log now says which.
-
-## 0.39.0b10 (2026-12-29)
-
-0.39.0b10 is about the screens: what needs you comes first, a line that names something leads to it, and there is one way back. It
-comes from an outside review of how the board looks and reads, at a phone's width and a wide one.
-
-### Added
-
 - **One way back, everywhere.** Go somewhere from Home, Home health, Problems, Checks, History or a comparison, and the panel you arrive at
   has a way back that says where to ("Back to Home health"). It goes to the very line you pressed. From a page, the browser's Back
   does the same. So does the sandbox: opened to replay a check, to look for scenarios, to show a variation or a conflict, it leads
@@ -227,6 +174,28 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 
 ### Changed
 
+- **What changed is said even when every check passes.** Edit's foot and Compare used to say "What happens is different". Now they say
+  what: *Still passes. Bed Light has brightness 220 instead of 40.* **See it** leads to where. A start that moved with nothing
+  coming of it is said too, and so is how many other functions it reaches where nothing was tried. A check that was broken already
+  no longer hides what your change does in the others, and each scenario in the list says what is different in it.
+- **Values are part of what an automation does**, everywhere: a brightness, a temperature, a fan mode. Compare tells two of them
+  apart, Explore's scenarios list them, and **Save as a check** offers them to expect.
+- **How a check came out is of everything its run was given**: the function's automations and rules, and also every script, scene,
+  helper and area it went through. If any of them changes, wherever that is done, the check is **to run again** and never counts as
+  passed. Because of this, each check has to run once more after this update; the board does it by itself where a function is open.
+- **Variations tell two things apart.** **Breaks a rule** is a fault found. **Depends on it** isn't: it is what the check is about (with
+  the door never opened, there is no reminder). Only a broken rule is cut down to its fewest steps. One you keep expects what came
+  of it there.
+- **Shake it says exactly what it tried**: how many sequences across how many inputs, each input with its values, which of those were
+  never seen but are named by your automations, and how many of all combinations that is. It now also shakes attributes.
+- **What wasn't known can't pass.** A rule that could have been broken while something was unavailable can't be told, and the check
+  says what wasn't known, and from when to when. What was seen to go wrong still counts, and is said first.
+- **Runs today** and the numbers in Home health no longer count a start that an automation's mode didn't let through.
+- **Dismiss** says how far it reaches: in this function or everywhere, and always on every board.
+- What **Undo** goes by is [written down](docs/troubleshooting.md#undo-says-changed-since-somewhere-else): how things are now,
+  not who touched them in between.
+- On a phone, what a dialog says of itself has the dialog's whole width, under its title. It was a narrow column beside the icon and the
+  buttons.
 - **Home says which and why.** A function that needs a look says so in a line under its name, and the line opens it at that check, that
   automation's runs or its problems. What Home health found is one line, **Across the home**, that says "Nothing found" when nothing was.
   On a phone the list of functions starts in the top half of the screen. A function that hasn't run lately says that in place of
@@ -380,6 +349,33 @@ comes from an outside review of how the board looks and reads, at a phone's widt
 
 ### Fixed
 
+- A check's result could be kept as the answer for a configuration it had never run with, when something was saved while it ran, or
+  when a script it calls was changed later.
+- With a board open, how a check came out after a change wasn't always told to your other devices: they went on saying what it had come
+  to before.
+- A light put in an area that an automation acts on wasn't seen on the board, nor by the checks, until the board was opened again.
+- The settings of a helper changed in its form (a template helper's template, say) weren't noticed by a board that was open: its sandbox and
+  its checks went on with the old ones until the page was reloaded, and History had the edit only once something else changed.
+- A check could come out as "can't tell" only because you had looked at another function before. A run is now given its own function's helpers
+  and what those go by, and nothing else.
+- A helper that only a rule speaks of stood still in a check and in the sandbox, and the rule was held to that.
+- On a home with many functions, the integration's look at them kept Home Assistant from everything else for up to half a second. It
+  gets its turn between two functions now.
+- One automation with a number longer than Home Assistant can send (over 64 bits, unquoted) kept the integration from looking at any
+  function after its own: they had no status, and nothing about them was told.
+- Compare followed a change into the first script it calls, and no further. It now goes the way the Map does.
+- "Exactly once" passed after two runs when a second start had cut the first one short (*restart* mode).
+- In History, and in what Home health and the function's entities count, two runs within two seconds of each other both got the end of
+  the first: one failure could show as none, or as two.
+- Two automations were said to be set off by the same thing when their sensors' names only began alike (`door_bell` and
+  `door_bell_test`), or when two different things happened in the same second.
+- A replay lost an automation's start when another automation's webhook or message came within a second of it.
+- A replay with more recorded than it can play stopped early without saying so. It now says up to when, and offers a shorter time.
+- "What the past week shows" in Edit counted changes the step wouldn't start on, and took time when a sensor was unavailable as time
+  the condition wasn't true.
+- "Ran far more often than it does" compared with days on which nobody was counting, and skipped a day when the clocks changed.
+- "This condition stopped the automation 300 times" was said of a week of which only the last part was kept. It now says since when.
+- If a file of the board is missing after an update that was cut off, Home Assistant's log now says which.
 - A function's list kept an empty band at its top after a function with a saved version's tab open, and the strip over a version could lie
   over the first rows beside a panel. On a phone, the list's find row stayed open, and empty, in the next function.
 - **The function you have open goes, somewhere else.** Merged into another or taken off the list on another device, it left you in the
