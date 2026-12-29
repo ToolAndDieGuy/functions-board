@@ -135,6 +135,12 @@ class FakeHA {
     return row;
   }
   _iso() { return new Date(this._now()).toISOString(); }
+  // (0.39.0b11) a day of the home's, so many back (2026-12-28), in the home's own zone, as the integration names one. The machine a test
+  // runs on has a zone of its own: on GitHub it was tomorrow already from midnight in Greenwich until midnight in the home
+  day(back = 0) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: this.config.time_zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(this._now()).map((x) => [x.type, x.value]));
+    return new Date(Date.UTC(+p.year, p.month - 1, p.day - back)).toISOString().slice(0, 10);
+  }
 
   /* ---------- what the board sees ---------- */
   owner() { const u = this.users.find((x) => x.is_owner) || this.users[0] || { id: 'u1', name: 'Test Owner' }; return { id: u.id, name: u.name, is_admin: this.admin, is_owner: this.admin, credentials: [], mfa_modules: [] }; }
@@ -608,7 +614,7 @@ class FakeHA {
       // (0.39.0) what is not as usual, as the integration judges it (early.py): a test sets fake.early ({ found, failed, runs },
       // times in seconds)
       // (0.39.0) each automation's days (days.py): a test sets fake.activity ({ today, days: { id: { date: [ran, failed, secs, stopped, more] } } })
-      case 'functions_board/activity': { this._admin(); const a = clone(Object.assign({ now: Date.now() / 1000, today: new Date().toISOString().slice(0, 10), since: Date.now() / 1000, days: {} }, this.activity || {}));
+      case 'functions_board/activity': { this._admin(); const a = clone(Object.assign({ now: Date.now() / 1000, today: this.day(), since: Date.now() / 1000, days: {} }, this.activity || {}));
         // (asked for some automations: their stops one by one too, as the integration answers; a test sets fake.activity.stops)
         if (m.ids) { const only = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => m.ids.includes(k))); a.days = only(a.days); a.stops = only(a.stops); a.edited = only(a.edited); a.stops_cut = only(a.stops_cut); } else { delete a.stops; delete a.edited; delete a.stops_cut; }
         return a; }

@@ -1467,8 +1467,7 @@ test('0.39.0 Edit: what the past week shows under a step, said again as its valu
   await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
   const cu = await until(async () => { const e = await evs(); return /only the last few hundred/i.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
   check('0.39.0b11 earlier stops aren\'t kept any more: the count is since the first of those that are, and says so', /this was true 75% of the time\. Since [^.]*\d+:\d\d[^.]*, this condition stopped the automation once\. \(Only the last few hundred stops are kept\.\)$/.test(cu[3] || ''), cu);
-  const today = await el(page, () => new Date().toISOString().slice(0, 10));
-  fake.activity.stops_cut = {}; fake.activity.days = { [K]: { [today]: [0, 0, 0, 5, 1] } };
+  fake.activity.stops_cut = {}; fake.activity.days = { [K]: { [fake.day()]: [0, 0, 0, 5, 1] } };
   await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
   const al = await until(async () => { const e = await evs(); return /at least/.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
   check('0.39.0b11 ... more of them than anybody saw: at least so many', /This condition stopped the automation at least 4 times\.$/.test(al[3] || ''), al);

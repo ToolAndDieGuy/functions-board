@@ -441,7 +441,7 @@ test.afterAll(() => done());
 test('0.39.0 Home: a function\'s card shows what it did in two weeks, in bars and in words, and Home health says it for the whole home', async ({ browser, fake }) => {
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
-  const today = new Date().toISOString().slice(0, 10), day = (n) => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10);
+  const today = fake.day(), day = (n) => fake.day(n);
   // the garage ran more this week than last, with one run failed and a condition stopping it; the furnace filter ran once
   fake.activity = { today, days: {
     'automation.garage_start_open_timer': Object.fromEntries([[day(0), [6, 1, 12, 0, 0]], [day(1), [5, 0, 9, 0, 0]], [day(2), [4, 0, 8, 0, 0]], [day(9), [1, 0, 2, 0, 0]], [day(12), [1, 0, 2, 0, 0]], [day(40), [9, 0, 2, 0, 0]]]),
@@ -569,7 +569,7 @@ test('0.39.0 Home as rows: one function to a line with its three ways in, kept f
 // 0.39.0b8 one answer to "does it need a look": the count at the head, its filter, the order, the tag and the red of a figure
 test('0.39.0 Home: a function whose last run failed needs a look, by every place that says so', async ({ browser, fake }) => {
   const { page } = await imported(browser), garage = await openFn(page, /garage/i);
-  const today = new Date().toISOString().slice(0, 10), id = await el(page, (b) => b._hass.states['automation.garage_left_open'].attributes.id);
+  const today = fake.day(), id = await el(page, (b) => b._hass.states['automation.garage_left_open'].attributes.id);
   const run = (exec, min, error) => ({ domain: 'automation', item_id: id, run_id: 'r' + min, state: 'stopped', script_execution: exec, timestamp: { start: new Date(Date.now() - min * 60000).toISOString(), finish: new Date(Date.now() - min * 60000).toISOString() }, ...(error ? { error } : {}) });
   fake.traces = [run('finished', 90), run('error', 30, 'Door not reachable')];
   fake.activity = { today, days: { 'automation.garage_left_open': { [today]: [2, 1, 3, 0, 0] } } };

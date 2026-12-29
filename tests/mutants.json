@@ -26708,5 +26708,13 @@
   "suite": "board-versions",
   "only": "on its way out",
   "expect": "0.39.0b11 a function on its way out: nothing is asked of a function with no name, and nothing goes wrong"
+ },
+ {
+  "name": "a test names a day by the clock of the machine it runs on (0.39.0b11)",
+  "file": "tests/board/home.test.js",
+  "find": "  const today = fake.day(), day = (n) => fake.day(n);\n",
+  "replace": "  const today = new Date().toISOString().slice(0, 10), day = (n) => fake.day(n);\n",
+  "suite": "static",
+  "expect": "no board test names a day by the clock of the machine it runs on"
  }
 ]

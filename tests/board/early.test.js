@@ -9,7 +9,7 @@ const D = 86400, H = 3600;
 // 0.39.0b4 a day on which an automation ran far more often than on any day before it (early.py judges it from the day rows)
 test('0.39.0 Not as usual: a day far busier than its own', async ({ browser, fake }) => {
   const { page } = await imported(browser), garage = await openFn(page, /garage/i), now = Date.now() / 1000, iso = (t) => new Date(t * 1000).toISOString();
-  const day = (back) => { const d = new Date(Date.now() - back * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const day = (back) => fake.day(back);
   for (const [id, alias] of [['automation.fb_busy', 'Busy one'], ['automation.fb_woke', 'Woke up']]) {
     await addPiece(page, fake, id, { alias, triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [], actions: [] }, [garage]);
     await fake.setState(id, 'on', Object.assign({}, fake.states.get(id).attributes, { last_triggered: iso(now - H), current: 0 }));

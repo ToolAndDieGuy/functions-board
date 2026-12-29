@@ -1065,6 +1065,14 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+// (0.39.0b11) the board names days in the home's zone, so a test names one with the fake's day(): by the clock of the machine it runs on it
+// was right for nineteen hours of the day, and failed on GitHub for the other five
+{
+  const dir = path.join(ROOT, 'tests', 'board'), own = /new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)|\.getFullYear\(\)|\.getDate\(\)/;
+  const bad = fs.readdirSync(dir).filter((f) => /\.test\.js$/.test(f) || f === 'fake-ha.js').filter((f) => own.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  check('no board test names a day by the clock of the machine it runs on (fake.day)', bad.length === 0, bad);
+}
+
 // (0.39.0b11) HACS offers the first release of GitHub's list, which goes by the day of a release's commit and, within a day, by version with
 // its end as text. The job asks before it publishes. What each case came to is what GitHub did
 {
