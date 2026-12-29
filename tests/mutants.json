@@ -1206,7 +1206,7 @@
   "find": "const attr = ds.attr && !(ds.attr === 'is_closed' && id.startsWith('cover.')) ? ds.attr : null;",
   "replace": "const attr = null;",
   "suite": "sandbox",
-  "expect": "brightness below 50"
+  "expect": "brightness below 40 %"
  },
  {
   "name": "sandbox: a press fires every button",
@@ -25142,9 +25142,9 @@
   "file": "custom_components/functions_board/frontend/ui/saved.js",
   "find": "else if (cur && !this._page) this._fnLeftSoon(2500);",
   "replace": "",
-  "suite": "core-merge",
-  "only": "Another board with the function open",
-  "expect": "off the list, on Home; it says why each time"
+  "suite": "board-shell",
+  "only": "0.39.0b13 A function another board",
+  "expect": "0.39.0b13 taken off the list elsewhere"
  },
  {
   "name": "header: a phone's icon goes whenever there is something to undo (0.39.0b10)",

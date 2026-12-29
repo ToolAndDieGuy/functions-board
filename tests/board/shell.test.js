@@ -67,6 +67,20 @@ test('0.9.1 a simulated state stays marked when Home Assistant\'s word of it com
   check('0.9.1 simulated: no errors', page.logs.length === 0, page.logs);
 });
 
+// (0.39.0b13) on a Home Assistant that takes the function's device away with it, that says so too, and led there all the same
+test('0.39.0b13 A function another board takes off the list, and nothing but the list says so: it leads Home', async ({ browser, fake }) => {
+  const { page } = await imported(browser), label = await openFn(page, /garage/i);
+  fake.store.data = Object.assign({}, fake.store.data, { functions: fake.store.data.functions.filter((x) => x !== label) });
+  fake.store.revs = Object.assign({}, fake.store.revs, { functions: (fake.store.revs.functions || 0) + 1 });
+  fake.fnRev = (fake.fnRev || 0) + 1;
+  await fake.notifyStore({ what: 'functions', client: 'another' });
+  const now = () => el(page, (b) => ({ page: b._page && b._page.page, fns: b._data.functions, said: b._$.toast.hidden ? '' : b._$.toast.textContent }));
+  await until(async () => /any more/.test((await now()).said) || null, 8000).catch(() => null);
+  const end = await now();
+  check('0.39.0b13 taken off the list elsewhere: Home, and it is said', end.page === 'home' && /^Garage isn't a function any more\.$/.test(end.said), end);
+  done();
+});
+
 // (0.39.0b10) a function that goes by this board's own doing (its label is gone first, and the registries are read again before the rest of
 // the delete is done) isn't said to have gone somewhere else, over the message with Undo
 test('0.39.0b10 A function this board takes off itself isn\'t said to be gone while that is at work', async ({ browser }) => {

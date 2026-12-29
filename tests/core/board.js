@@ -16,6 +16,17 @@ class Board {
   async functions() { return (await this.$('.fns .fn[data-fn] .fnn').allInnerTexts()).map((x) => x.trim()); }
   // the message at the bottom, if one shows, and a button on it
   said() { return this._text('.toast'); }
+  // what this page says while something is done elsewhere, once what is said matches; else the last of it. (0.39.0b13: a message is gone after
+  // 4.5 seconds. Read when all had settled, on a slow machine, it had been said and was over)
+  async hears(does, re) {
+    let on = true, hit = null, last = null;
+    const ear = (async () => { while (on && !hit) { const x = await this.said(); if (x) { last = x; if (re.test(x)) hit = x; } await this.page.waitForTimeout(100); } })();
+    await does();
+    const end = Date.now() + 10000;
+    while (!hit && Date.now() < end) await this.page.waitForTimeout(100);
+    on = false; await ear; await this.home.settled();
+    return hit || last;
+  }
   // the name over what is open: a function's, a page's
   title() { return this._text('.title .ttl'); }
   // the first screen, to start from: there, and nothing over it
