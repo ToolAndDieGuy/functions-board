@@ -131,7 +131,9 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   doing) and plays a few again without each variable to say which made no difference (`inert`).
 - **What Explore offers to keep** (`lib/sandbox/suggest.js`): `outcomeExpect` (a scenario as a check's expectations) and
   `suggestRules` (within, at most, never together: read from the changes of state of the scenarios kept, offered when two
-  show one and none breaks it; rules about states come before those about an attribute). A piece with no way found is set aside in the home's store as `nostart|<entity>`
+  show one and none breaks it; rules about states come before those about an attribute). (0.39.0b13) They need scenarios
+  with several things done in them: `sbxReach` plays up to `MIXED` of those though every piece is found already. A button's or an
+  event's state is a moment, and no rule is made of one. A piece with no way found is set aside in the home's store as `nostart|<entity>`
   (`setaside.py`), by a mark of its triggers and conditions.
 - **What isn't a state, in history** (0.39.0, `lib/sandbox/past.js`, `pastevents.py`): Home Assistant's history commands give
   states only. `functions_board/past_events` reads the recorder's events of the kinds a function listens for (`sbxHears`), with

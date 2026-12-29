@@ -28,6 +28,10 @@ sandbox: its unit, its scale, how it is rounded, and the time zone it is told in
 - **Compare took some changes made by hand for the automation's own**, and could then say that a rule didn't come up although it was broken.
   A fan put on high and back on low within a minute was left out. Only something that really has steps on its way there (a brightness, a
   position, a color) can be on its way now, and only until it has arrived. Where it is still a guess, the rule is "can't tell".
+- **Explore offers rules again.** Since 0.39.0b12 it stopped as soon as each automation and script had a way to run, which left too few
+  scenarios to read rules from, so **Rules it seems to keep** was missing for many functions. It now plays some more. Rules you had saved
+  were not touched.
+- **The sandbox's Checks tab lists the function's rules too**, with **Add a rule** and **Edit rules**, as the function's own Checks tab does.
 
 ## 0.39.0b12 (2026-12-29)
 

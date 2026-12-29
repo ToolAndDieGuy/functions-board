@@ -13,7 +13,7 @@ import { endOf, leftBy } from './outcome.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
-const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20;
+const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20, MIXED = 60;
 
 // what one scenario came to: which automations and scripts something started, which got past their conditions, what they left
 // changed, and what the sandbox couldn't tell
@@ -235,6 +235,11 @@ export async function sbxReach(mk, ex, o = {}) {
   }
   // 5. and with the time that is left, anything at all
   if (wanted() && !done()) await sbxSeek(mk, never, base({ singles: false, max: 2000, budget: left(), stopped: () => done() || !wanted() }));
+  // (0.39.0b13) and some more though all is found: the rules it seems to keep (suggest.js) are read from what these show, and one that a
+  // single scenario shows isn't offered. They came from the scenarios made up while a piece was still looked for; once every
+  // piece was found by the first few, there was nothing to read them from, and none was offered
+  const few = MIXED - (ex.tried - ex.singles.done);
+  if (few > 0 && ex.singles.all && !o.only && !halt()) await sbxSeek(mk, never, base({ singles: false, max: few, budget: Math.max(1500, Math.min(5000, left())), stopped: halt }));
   // (a script that something here calls, and no scenario got there: run by itself, so that what it does is seen)
   const byHand = (probe.inputs().runs || []).filter((x) => x.inner && open().some((t) => t.id === x.id));
   if (byHand.length && !halt()) await sbxSeek(mk, never, base({ singles: false, random: false, plans: byHand.map((x) => [runStep(x)]), max: byHand.length, budget: 3000, stopped: halt }));

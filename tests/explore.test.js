@@ -155,6 +155,15 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   check('shake: two combinations that come to the same thing once cut down are one finding', ex4.orders.of === 2 && L.reachResult(ex4).orders.length === 1 && L.reachResult(ex4).ordersIn === 1, [ex4.orders.of, ex4.orders.list.map((f) => f.ids)]);
 
   // ---- rules it seems to keep
+  {
+    // (0.39.0b13) every piece found by the first few scenarios, a script by hand among them: the search still plays enough to read rules from
+    const hand = { id: 'script.by_hand', cfg: { sequence: [call('fan.turn_on', FAN)] } }, press = auto('press', { triggers: [{ trigger: 'state', entity_id: 'input_button.go' }], actions: [call('fan.toggle', FAN)] });
+    const its = [lightOn, hand, press], hm = Object.assign({}, home, { 'input_button.go': S('2026-01-01T00:00:00+00:00') }), exR = L.reachNew(its.map((x) => x.id));
+    await L.sbxReach(mkOf(its, hm), exR, { budget: 20000, tz: TZ });
+    const got = L.suggestRules(exR.runs, withOn(its, hm), []);
+    check('0.39.0b13 suggest: rules are offered though every piece was found at once', L.reachResult(exR).pieces.every((p) => p.level === 2) && got.some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.other === MOTION), [exR.tried, got.map((s) => s.x)]);
+    check('0.39.0b13 suggest: the moment a button was pressed is nothing to make a rule of', exR.runs.some((r) => r.log.some((e) => e.key === 'input_button.go')) && !got.some((s) => s.x.other === 'input_button.go'), got.map((s) => s.x));
+  }
   const sug = L.suggestRules(ex.runs, withOn(items), []);
   const has = (x) => sug.some((s) => Object.entries(x).every(([k, v]) => s.x[k] === v));
   check('suggest: what answers what, read from the scenarios: the light comes on with motion', has({ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }), sug.map((s) => s.x));
