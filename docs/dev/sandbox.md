@@ -212,8 +212,11 @@ on an entity by the search is of the kind it holds). An earlier pre-release boar
 rule about the state: that is the one way this is not backward compatible, and only among pre-releases.
 
 **Explore's scenarios and suggestions** (0.39.0b3): `.sbxwhat` says what a scenario is and what Show and Keep as a check
-are for; `_sbxExOutHtml(out, only)` is a scenario's outcome in labelled lines (`.sbxol`, `.sbxk`), `only` being the pieces
-no other listed scenario runs. A suggestion has `rules-edit-from` (its rule as JSON in `data-x`): `_rulesDlg(false, x)`
+are for. **A scenario is told beside the same time with nothing done** (after 0.39.0b12: a function that does much on any day had ten
+cards that read alike): `reachIdle` keeps in `ex.idle` what goes on by itself for each length of time a scenario took, `outcomeDiff(a, idle,
+real)` (`outcome.js`) is what goes differently, and `_sbxExDiffHtml` says it. `didBy(eng)` is each piece with when it ran and what it
+changed (`_sbxExDidHtml`: the day itself, and **All that happens**). A shake uses the same: how it ended beside nothing done, and two
+endings of the same things beside each other (`vs`; `_sbxExTwo` says when each was set where their steps read alike). A suggestion has `rules-edit-from` (its rule as JSON in `data-x`): `_rulesDlg(false, x)`
 opens the rules' editor with it as the last rule. It counts as added when the function has the same rule but for its time
 (`ruleSame`), so one changed and saved says Added.
 

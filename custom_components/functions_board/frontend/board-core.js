@@ -1173,7 +1173,9 @@ export class FunctionsBoard extends HTMLElement {
       const st = this._hass.states[k];
       try { return st && this._hass.formatEntityState ? this._hass.formatEntityState(Object.assign({}, st, { state: String(state) })) : String(state); } catch (e) { return String(state); }
     }
-    _stLow(k, state) { const s = String(this._fmtState(k, state)); return /^(input_)?(select|text)\./.test(k) ? s : s.toLowerCase(); }
+    _stLow(k, state) { const s = String(this._fmtState(k, state)); return /^(input_)?(select|text)\./.test(k) ? s : this._valLow(s); }
+    // a value as a sentence has it: in small letters, but for a measurement, whose unit is as it is written (it read "68 °f")
+    _valLow(s) { return /^[-+]?\d/.test(String(s)) ? String(s) : String(s).toLowerCase(); }
     // what the words of a condition are given (lib/stopped.js): an entity's name, or one attribute of it ("Zone fan mode"), and a state
     // of it, or a value of that attribute, as a sentence has them
     _condWords() { return [(k, a) => (a ? this._subjName(k, a) : this._boxName(k)), (k, s, a) => (a ? String(this._subjVal(k, a, s)).toLowerCase() : this._stLow(k, s))]; }

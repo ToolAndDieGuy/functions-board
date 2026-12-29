@@ -13,6 +13,13 @@ sandbox: its unit, its scale, how it is rounded, and the time zone it is told in
 - **A check whose automation was stopped halfway** says that it had started and, where it shouldn't have run, the first thing it did. It read as
   though nothing had run.
 
+### Changed
+
+- **Explore's scenarios say what is different about them.** What the function does on any day is told once, as a day: when each piece runs
+  and what it changes. Each scenario then says only what goes differently, in sentences, and all that happens is under a fold.
+- **Shake it says what decided it.** Two endings of the same things each say only what is their own, and when each was set where that is the
+  difference ("before Count filter down runs", "after Count filter down has run"). Both used to read the same.
+
 ### Fixed
 
 - **A light's brightness and a player's volume in a trigger** were compared as Home Assistant stores them (0 to 255, 0 to 1), not in
@@ -32,6 +39,7 @@ sandbox: its unit, its scale, how it is rounded, and the time zone it is told in
   scenarios to read rules from, so **Rules it seems to keep** was missing for many functions. It now plays some more. Rules you had saved
   were not touched.
 - **The sandbox's Checks tab lists the function's rules too**, with **Add a rule** and **Edit rules**, as the function's own Checks tab does.
+- **A measurement in a sentence** keeps its unit as it is written: a temperature read "68 °f".
 
 ## 0.39.0b12 (2026-12-29)
 

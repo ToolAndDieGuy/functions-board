@@ -4,6 +4,7 @@
 const { test } = require('./fixtures');
 const { fbq, until, suite, openFn } = require('./helpers');
 const { imported, el, addPiece, toastSaid, seen } = require('./common');
+const { loadFunction } = require('./yamlhome');
 const { check, done } = suite('board-explore');
 const MOTION = 'binary_sensor.fb_motion', LAMP = 'light.fb_hall', GUEST = 'input_boolean.fb_guest', TEMP = 'sensor.fb_temp', DOOR = 'cover.garage_door';
 const on = (to, more) => [Object.assign({ trigger: 'state', entity_id: MOTION, to }, more)], lamp = (svc, data) => [Object.assign({ action: 'light.' + svc, target: { entity_id: LAMP } }, data ? { data } : {})];
@@ -51,37 +52,37 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   await found(page);
   const head = (await txt(page, '.sbex .sbxhead'))[0], levels = await D(page, (b) => Object.fromEntries(b._sbx.ex.res.pieces.map((p) => [p.id.replace(/^[a-z]+\.(fb_)?/, ''), p.level])));
   check('0.39.0 every piece that can run has a way found: one already as its trigger names it, one that waits, one that needs two things', /^8 of 9 pieces have a way to run\. \d+ scenarios tried in /.test(head) && ['garage_closed_stop_timer', 'close_garage', 'off', 'guest', 'on'].every((k) => levels[k] === 2), { head, levels });
-  const off = await rowOf(page, /Runs Hall light off after motion/), guest = await rowOf(page, /Runs Guest welcome/);
-  check('0.39.0 a scenario is said in names and in order, cut to what it takes', /^Set Hall motion to on → Set Hall motion to offRuns /.test(off.text) && /Leaves Hall light → off/i.test(off.text) && /^Set Guest mode to on → Set Hall motion to onRuns Guest welcome · Hall light on with motion ?Leaves Hall light → on/i.test(guest.text), [off.text, guest.text]);
+  const off = await rowOf(page, /Hall light off after motion( & [^.]+)? runs?\./), guest = await rowOf(page, /Guest welcome[^.]* run\./);
+  check('0.39.0 a scenario is said in names and in order, cut to what it takes', !!off && !!guest && /^Set Hall motion to on → Set Hall motion to offHall light on with motion & Hall light off after motion run\.Hall light goes to on, and ends off again\./.test(off.text) && /^Set Guest mode to on → Set Hall motion to on(Guest welcome & Hall light on with motion|Hall light on with motion & Guest welcome) run\.Hall light goes from off to on\./.test(guest.text), [off, guest]);
   // (0.39.0b3) what a scenario is and what its two buttons are for is said above them, and each one's outcome is in labelled lines
-  const what = await D(page, (b) => { const w = b._$.drawer.querySelector('.sbex [data-key="scs"] .sbxwhat'); return w ? { p: w.querySelector('p').textContent, dt: [...w.querySelectorAll('dt')].map((x) => x.textContent.trim()), dd: [...w.querySelectorAll('dd')].map((x) => x.textContent.trim()) } : null; });
-  check('0.39.0 above the scenarios: what a scenario is, and what Show and Keep as a check each do for you', !!what && /^A scenario is something that can happen here/.test(what.p) && /fewest that, between them, run every piece/.test(what.p) && what.dt.join() === 'Show,Keep as a check' && /watch what happens and why\. Nothing in your home changes\.$/.test(what.dd[0]) && /played again whenever the function changes, and you are told when it no longer ends this way\.$/.test(what.dd[1]), what);
+  const what = await D(page, (b) => { const w = b._$.drawer.querySelector('.sbex [data-key="scs"] .sbxwhat'); return w ? { all: w.textContent, p: w.querySelector('p').textContent, dt: [...w.querySelectorAll('dt')].map((x) => x.textContent.trim()), dd: [...w.querySelectorAll('dd')].map((x) => x.textContent.trim()) } : null; });
+  check('0.39.0 above the scenarios: what a scenario is, and what Show and Keep as a check each do for you', !!what && /^A scenario is something that can happen here/.test(what.p) && /With nothing done, nothing here runs\./.test(what.all) && /fewest that, between them, run every piece/.test(what.p) && what.dt.join() === 'Show,Keep as a check' && /watch what happens and why\. Nothing in your home changes\.$/.test(what.dd[0]) && /played again whenever the function changes, and you are told when it no longer ends this way\.$/.test(what.dd[1]), what);
   const scsH = (await txt(page, '.sbex [data-key="scs"] .sbexh'))[0] || '', nSc = await D(page, (b) => b._sbx.ex.res.scenarios.length);
   check('0.39.0b8 ... headed by how many run how many of the pieces', scsH === `${nSc} scenarios run 8 of the 9 pieces`, scsH);
   // (0.39.0b12) the ways to go on are in sight, each a button: further, a shake, from the start
   const goOn = await D(page, (b) => [...b._$.drawer.querySelectorAll('.sbex .sbxgo [data-act]')].map((x) => x.textContent.trim()));
   check('0.39.0b12 ... and the ways to go on are in sight, Shake it among them', goOn.join() === 'Look further,Shake it,Start over', goOn);
-  const lines = await D(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] .fbrow')].find((x) => /Guest welcome/.test(x.textContent)); return r ? [...r.querySelectorAll('.sbxol')].map((x) => [x.querySelector('.sbxk').textContent, x.textContent.replace(/\s+/g, ' ').trim()]) : null; });
-  check('0.39.0 a scenario\'s outcome in labelled lines: what runs, what it leaves, and what only it runs', !!lines && lines.map((l) => l[0]).join() === 'Runs,Leaves,Only this one runs' && lines[2][1] === 'Only this one runs Guest welcome', lines);
+  const went = await D(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] .fbrow')].find((x) => /Guest welcome/.test(x.textContent)), f = r && r.querySelector('.sbxall'); return f ? { open: f.open, title: f.querySelector('summary').textContent, li: [...f.querySelectorAll('.sbxdid li .sbxdw')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), t: [...f.querySelectorAll('.sbxdt')].map((x) => x.textContent) } : null; });
+  check('0.39.0 all that happens in a scenario is under a fold: each piece in its order, when, and what it changed', !!went && !went.open && went.title === 'All that happens' && went.li.length === 2 && went.li.some((t) => /^Guest welcome\s?Hall light/.test(t)) && went.li.some((t) => /^Hall light on with motion\s?Hall light off → on/.test(t)) && went.t.every((t) => /^\d/.test(t)), went);
   const look = await txt(page, '.sbex .sbxf'), never = await rowOf(page, /Frost guard/);
   check('0.39.0 only what it found no way to is worth a look: started and stopped, by which condition, in how many scenarios, and not called proof', look.length === 1 && /^Frost guard is started, and its conditions stop it every time\.Never true: Hall temperature above 10 below 5\. In \d+ scenarios tried\. That isn't proof\./.test(never.text), look);
   check('0.39.0 ... it can be shown, and said to be intended', never.acts.join() === 'sbx-ex-show:Show,sbx-ex-meant:That\'s intended', never.acts);
   const ways = await D(page, (b) => { const f = b._$.drawer.querySelector('.sbex [data-key="ex-pieces"]'); return { title: f.querySelector('summary').textContent, rows: [...f.querySelectorAll('.fbrow')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()) }; });
   check('0.39.0 what it takes to run each piece is listed by piece, the least it takes', ways.title === 'What it takes to run each of the 8 pieces' && ways.rows.includes('Hall light off after motionSet Hall motion to on → Set Hall motion to offShow') && ways.rows.includes('Hall light on with motionSet Hall motion to onShow') && ways.rows.some((x) => /^Garage: closed, stop timerSet [^→]+ → Set [^→]+Show$/.test(x)), ways);
   // one kept
-  await press(page, /Runs Guest welcome/, 'sbx-ex-keep');
+  await press(page, /Guest welcome[^.]* run\./, 'sbx-ex-keep');
   const one = await until(() => el(page, (b, l) => { const c = b._checksOf(l)[0], r = c && b._checkResOf(l).get(c.id); return r ? { name: c.name, steps: c.steps.filter((s) => s.op !== 'advance').map((s) => s.id + '=' + s.state), expect: c.expect, ok: r.ok, n: b._checksOf(l).length } : null; }, lid), 15000).catch(() => null);
   check('0.39.0 a scenario kept is a saved check of it: its steps, what it left changed, what ran and what its conditions stopped, and it passes as things are', !!one && one.n === 1 && one.steps.join() === `${GUEST}=on,${MOTION}=on` && JSON.stringify(one.expect) === JSON.stringify([{ k: 'state', id: LAMP, state: 'on' }, { k: 'attr', id: LAMP, attr: 'brightness', state: '77' }, { k: 'ran', id: 'automation.fb_guest' }, { k: 'ran', id: 'automation.fb_on' }, { k: 'stopped', id: 'automation.fb_never' }]) && one.ok === true && /Set Guest mode to on, Set Hall motion to on/.test(one.name), one);
-  const kept = await rowOf(page, /Runs Guest welcome/);
+  const kept = await rowOf(page, /Guest welcome[^.]* run\./);
   check('0.39.0 ... it says Kept, and can\'t be kept twice', /Kept/.test(kept.text) && kept.acts.join() === 'sbx-ex-show:Show' && /Kept 1 check\./.test(await toastSaid(page, /Kept/) || ''), kept);
   // (0.39.0b8) deleted under Checks, it can be kept again
   await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
   await el(page, (b, l) => b._checkDel(b._checksOf(l)[0].id), lid);
   await until(() => el(page, (b, l) => (b._checksOf(l).length === 0 ? true : null), lid), 8000).catch(() => null);
   await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
-  const again = await until(async () => { const r = await rowOf(page, /Runs Guest welcome/); return r && !/Kept/.test(r.text) ? r : null; }, 5000).catch(() => null);
+  const again = await until(async () => { const r = await rowOf(page, /Guest welcome[^.]* run\./); return r && !/Kept/.test(r.text) ? r : null; }, 5000).catch(() => null);
   check('0.39.0b8 a kept scenario whose check is deleted can be kept again', !!again && again.acts.some((x) => x.startsWith('sbx-ex-keep:')), again);
-  if (again) await press(page, /Runs Guest welcome/, 'sbx-ex-keep');
+  if (again) await press(page, /Guest welcome[^.]* run\./, 'sbx-ex-keep');
   await until(() => el(page, (b, l) => (b._checksOf(l).length === 1 ? true : null), lid), 8000).catch(() => null);
   // all of them
   const n = await D(page, (b) => b._sbx.ex.res.scenarios.length), all = (await txt(page, '.sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]'))[0];
@@ -149,7 +150,7 @@ test('0.39.0 An attribute set with the state left as it was is said as that: on 
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_hob')) || null), 8000);
   await explore(page);
   const row = await D(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] .fbrow')].find((x) => /Hob on, fan on/.test(x.textContent)); return r ? [...r.querySelectorAll('.sbxol')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()) : null; });
-  check('0.39.0 a scenario that sets a fan mode says it sets that, not that it leaves the thermostat heat', !!row && row.some((l) => /^Sets Zone: fan mode → on$/i.test(l)) && !row.some((l) => /^Leaves .*Zone/.test(l)), row);
+  check('0.39.0 a scenario that sets a fan mode says it sets that, not that it leaves the thermostat heat', !!row && row.some((l) => /^Zone fan mode goes from auto to on\.$/.test(l)) && !row.some((l) => /heat/.test(l)), row);
   const sug = await txt(page, '.sbex [data-key="sug"] .fbrow');
   check('0.39.0 ... and no rule is suggested of the thermostat\'s state, which never changed', !sug.some((r) => /Zone must be heat/i.test(r)), sug);
   check('0.39.0 ... the rule suggested is of what did change: its fan mode on, soon after the hob comes on', sug.some((r) => /^When Hob becomes on, Zone fan mode must be on within 10 sShown by \d+ scenarios? of \d+, broken by none\.AddEdit$/.test(r)), sug);
@@ -188,7 +189,7 @@ test('0.39.0 Explore: a scenario shown, what was intended, and what was found is
   check('0.39.0 with something done here, it asks where to start from: the home as it is, by itself', from.join('|') === 'The home as it is now|The 1 thing done here' && (await D(page, (b) => b._$.drawer.querySelector('.sbxfrom [aria-checked="true"]').textContent)) === 'The home as it is now', from);
   await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
   await found(page);
-  await press(page, /Runs Guest welcome/, 'sbx-ex-show');
+  await press(page, /Guest welcome[^.]* run\./, 'sbx-ex-show');
   await until(() => el(page, (b) => (b._sbx.tab === 'tl' && !b._sbx.busy && b._sbx.rec.steps.length >= 2) || null), 15000);
   const shown = await D(page, (b, k) => ({ steps: b._sbx.rec.steps.filter((s) => s.op !== 'advance').map((s) => s.id + '=' + s.state), lamp: b._sbx.eng.get(k).state, ran: b._sbx.eng.log.some((e) => e.kind === 'run' && e.key === 'automation.fb_guest') }), LAMP);
   check('0.39.0 Show plays the scenario in the sandbox, from the start it was found from', shown.steps.join() === `${GUEST}=on,${MOTION}=on` && shown.lamp === 'on' && shown.ran, shown);
@@ -273,12 +274,41 @@ test('0.39.0 Shake it: every combination of what the function reads that changed
   check('0.39.0b11 ... and under a fold each input with the states it was put in, that it was every combination, and the most ways one was gone through', !folded.was && /^What was tried/.test(folded.text) && /Hall motion: \w+ · \w+/.test(folded.text) && /Garage Door: closed · open/.test(folded.text) && folded.text.includes('All 80 combinations of these were tried, counting how things are now.') && folded.text.includes(`up to ${sh.orders} orders or waits between them were tried`), folded);
   check('0.39.0 how they ended is gathered: every scenario is in one of the ways', sh.sum === sh.played && sh.ways >= 3 && new RegExp(`They ended ${sh.ways} ways, the most common first:`).test(text), [sh.sum, sh.played, sh.ways]);
   const ord = await rowOf(page, /But:/);
-  check('0.39.0 the same things set ending two ways is said, with both: auto-close on before the door opens closes it, on a quarter of an hour later it doesn\'t', /The order, or the time between, decided how \d+ combinations? ended/.test(text) && !!ord && /^Set Garage auto-close to on → Set Garage Door to open\s?Runs .*Close garage.*But: Set Garage Door to open → Clock \+15:00 → Set Garage auto-close to on/.test(ord.text) && ord.acts.join() === 'sbx-ex-show:Show one,sbx-ex-show:Show the other', ord);
+  check('0.39.0 the same things set ending two ways is said, with both: auto-close on before the door opens closes it, on a quarter of an hour later it doesn\'t', /The order, or the time between, decided how \d+ combinations? ended/.test(text) && !!ord && /^Set Garage auto-close to on → Set Garage Door to open\s?Close garage & Garage: closed, stop timer run\.Garage Door ends closed\.But: Set Garage Door to open → Clock \+15:00 → Set Garage auto-close to onClose garage & Garage: closed, stop timer don't run\.Garage Door ends open\./.test(ord.text) && ord.acts.join() === 'sbx-ex-show:Show one,sbx-ex-show:Show the other', ord);
   await press(page, /But:/, 'sbx-ex-show');
   await until(() => el(page, (b) => (b._sbx.tab === 'tl' && !b._sbx.busy && b._sbx.rec.steps.length >= 2) || null), 15000);
   check('0.39.0 ... and either can be played', (await D(page, (b) => b._sbx.rec.steps.filter((s) => s.op === 'set').length)) >= 2);
   check('0.39.0 what a shake reaches counts for the pieces like any other scenario', (await D(page, (b) => b._sbx.ex.res.pieces.filter((p) => p.level === 2).length)) >= 4);
   check('0.39.0 Shake: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// A function that does much on any day: every scenario read alike, all of it listed each time, and a shake's two endings both said
+// "Set the counter to 9", with nothing of when
+test('0.39.0 Explore on a function that runs every day: the day is told once, and each scenario, and each half of a shake, by what is its own', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page } = await imported(browser), at = (t) => [{ trigger: 'time', at: t }];
+  const daily = (id, alias, c) => ({ id, alias, mode: 'single', triggers: at('08:00:00'), conditions: [{ condition: 'numeric_state', entity_id: c, above: 0 }], actions: [{ action: 'counter.decrement', target: { entity_id: c } }] });
+  await loadFunction(fake, { automation: [daily('d1', 'Count filter down', 'counter.filter'), daily('d2', 'Count plant down', 'counter.plant'),
+    { id: 'n1', alias: 'Filter is due', mode: 'single', triggers: [{ trigger: 'numeric_state', entity_id: 'counter.filter', below: 1 }], conditions: [], actions: [{ action: 'persistent_notification.create', data: { message: 'due' } }] }],
+  script: { r1: { alias: 'Filter cleaned', mode: 'single', sequence: [{ action: 'counter.reset', target: { entity_id: 'counter.filter' } }] } } }, 'Reminders');
+  const cnt = (id, s, n, initial) => fake.setState(id, s, { friendly_name: n, initial, step: 1, minimum: 0, editable: true });
+  await cnt('counter.filter', '65', 'Filter counter', 90); await cnt('counter.plant', '8', 'Plant counter', 10);
+  const now = Date.now() / 1000;
+  fake.history = { 'counter.plant': ['9', '8'].map((s, i) => ({ s, lu: now - 6 * 86400 + i * 3600, a: {} })) };
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => [...b._$.side.querySelectorAll('*')].some((x) => /Reminders/.test(x.textContent)) || null), 8000).catch(() => null);
+  await openFn(page, /Reminders/);
+  await explore(page);
+  const cards = await D(page, (b) => [...b._$.drawer.querySelectorAll('.sbex [data-key="scs"] > .fbrow')].map((r) => ({ t: r.querySelector('.fbrt').textContent.trim(), li: [...r.querySelectorAll('.fbrs > .sbxdid li')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), says: [...r.querySelectorAll('.fbrs > .sbxol')].map((x) => x.textContent) })));
+  const day = cards[0] || { li: [] }, clean = cards.find((c) => /^Run Filter cleaned/.test(c.t)), due = cards.find((c) => /^Set Filter counter/.test(c.t));
+  check('0.39.0 what goes on with nothing done comes first: when, which piece, and what it changes', day.t === 'A day with nothing done' && day.li.length === 2 && day.li.some((t) => /^(08:00|8:00 AM).* ?Count filter down\s?Filter counter 65 → 64$/.test(t)) && day.says.length === 0, cards);
+  check('0.39.0 ... and each other scenario says only what goes differently from it', !!clean && clean.li.length === 0 && clean.says.join('|') === 'Filter counter ends at 89 instead of 64.' && !!due && due.says[0] === 'Filter is due also runs.' && !due.says.some((t) => /Plant/.test(t)), cards);
+  await shakeIt(page);
+  await found(page, 'shake');
+  const two = await rowOf(page, /Set Plant counter to 9 at .*But:/);
+  check('0.39.0 two endings of one thing set say when it was set, and what ran before it in the one and after it in the other', !!two && /^Set Plant counter to 9 at \S+( [AP]M)?( the next day)?, (before Count plant down runs|after Count plant down has run)Plant counter ends at [89]\.But: Set Plant counter to 9 at \S+( [AP]M)?( the next day)?, (before Count plant down runs|after Count plant down has run)Plant counter ends at [89]\./.test(two.text) && /before Count/.test(two.text) && /after Count/.test(two.text) && !/Filter/.test(two.text), two);
+  check('0.39.0 Explore on a function that runs every day: no errors', page.logs.length === 0, page.logs);
   done();
 });
 
