@@ -462,7 +462,7 @@ Related, not in this function. Select it to add it."
                     h4 | Reading what's gone
                       span.hhn | 0
                     p.vnote | What still names an entity Home Assistant doesn't have any more. One that several places name is one row, with all of them. (What only automations and scripts of one function name is in its Problems; of those in no function, under Configuration.)
-                    p.hhnone.muted | Nothing reads anything that's gone.
+                    p.hhnone.muted | No scene, helper or dashboard names anything that's gone, and nothing that's gone is named in several places.
                 details.fbfold.hhempty data-key="e-orph"
                   summary | Nothing uses
                   section.fbsec data-key="orph"
