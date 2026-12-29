@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b12 (2026-12-29)
+
+0.39.0b12 makes **Explore** work on a real function: it ends in its time, tries what it never tried, and **Shake it** has its button back.
+It also has what an outside review found in 0.39.0b11, most of it in answers that said a little more than they knew.
+
+0.39.0b11 is about answers you can lean on: an answer says exactly what it is of, what you changed is told even when every check
+passes, and what nobody could have seen is never read as "didn't happen". It comes from two outside reviews, one of how useful the
+tools are in everyday use and one of the whole repository. 0.39.0b10, just before it, is about the screens: what needs you comes first,
+a line that names something leads to it, and there is one way back.
 
 ### Added
 
@@ -11,60 +19,6 @@
   change, an event (a notification's button, say), an MQTT message, and something becoming unavailable. It called pieces started by
   these stuck, without ever having tried.
 - **Explore goes by what a piece's conditions ask for**, and looks for a script through whatever calls it, in place of trying at random.
-
-### Changed
-
-- **Explore ends in its time, whatever your home is like.** On a function with many templates, on a phone, one scenario could take five
-  seconds, and the first round had no end. Templates are now asked for together and each question once, and scenarios are played
-  side by side: hundreds in the time a dozen took. It says each second how far it is and which pieces it has a way for. Saved checks,
-  Compare and variations are quicker for it too.
-- **"No way found" is said only of what was looked for.** A piece there was no time for, or that nothing here can start, is said to be that.
-- **"Doesn't run", in a saved check, means that no run began.** It meant that none reached its end, so an automation that turned a pump on
-  and then hit a stop step passed as "doesn't run". The count of a rule and all three outcomes of a check go by one account of a run
-  now. "Is stopped by its conditions" is "is stopped before the end", which it always covered.
-- **A check that can't be confirmed says so.** When Home Assistant runs something else than what a check was just run on, it says *Saved
-  settings changed. Checking again.*, and leaves the count of passes at once. If the page can't read what is new, it says *Not
-  confirmed*, with what came of it there and **Try again**.
-- **Compare says how far** beside *Still passes*: "Study blind has current position 100 instead of 45".
-- **Your saved checks run once more** after this update: some answers of the sandbox are different now (below).
-
-### Fixed
-
-- **A script's or an automation's variables** that go by one another (`b: "{{ a + 1 }}"`) were worked out as if the others weren't there, and a
-  script's own variables went over the values it was called with. Both are as in Home Assistant now.
-- **`select('is_state', 'on')`, `map('states')` and their like** read your home and not the sandbox. So did a template that goes through
-  every light, for what a saved check had recorded.
-- **Triggers on a mode picked in their options** (a thermostat's, a humidifier's, a water heater's) never went off in the sandbox.
-- A long name no longer runs off the side of the sandbox's **Next** button.
-- **A saved check's pass outlived the automation it was of.** An automation taken out of the function left its checks passing, and an
-  answer held up on its way could put an old pass over a newer failure. An answer is now of just the automations the function has, of
-  which of them are on, and of your home's time zone.
-- **Compare on recorded history** left out what a hand did to a value while the state stayed as it was (a fan put on high under a thermostat
-  on *heat*), and said that nothing came up. It keeps that, says how many of the recorded changes were your automations' own, and doesn't take a
-  light on its way to its brightness for somebody dimming it.
-- **A blind opened to 100 % instead of 45 %** was "exactly the same", since both are open. So was a setpoint of 0 beside *off*.
-- **A rule about an attribute** could pass because more than twelve attributes changed at once, and one about a device that was unavailable
-  passed on the last value it had. The first is held to all of them; the second can't be told, and says from when to when.
-- **What Explore offers to keep** always passes on what it was found on: a run that was stopped is kept as that. A color is kept too.
-- **A run waiting in a queue** counts from when it joined the queue, as in Home Assistant. Where a rule broke moved with how long the
-  scenario went on.
-- **The Map and "Other functions"** stopped at the third helper in a row, without a word. They go through all of them.
-- **Under a replay**, from when messages and webhook calls are kept wasn't said, and a start it had no room for was counted. An MQTT message that
-  many automations listen for could be played twice in a very large function.
-- **A webhook opened to more kinds of call**: that earlier ones weren't recorded is said.
-- **Two automations that pull one thing two ways**: "it has happened" could rest on nothing more than the word "time" in the logbook, or on
-  an event whose name differs in its capitals. Those are "close together" now.
-- **Home health** said that nothing names what's gone when an automation couldn't be read.
-
-## 0.39.0b11 (2026-12-29)
-
-0.39.0b11 is about answers you can lean on: an answer says exactly what it is of, what you changed is told even when every check
-passes, and what nobody could have seen is never read as "didn't happen". It comes from two outside reviews, one of how useful the
-tools are in everyday use and one of the whole repository. 0.39.0b10, just before it, is about the screens: what needs you comes first,
-a line that names something leads to it, and there is one way back.
-
-### Added
-
 - **One problem, start to finish**: a [worked example](docs/worked-example.md) in the documentation. A light that blinded somebody,
   through History, Edit, Compare, a saved check and the ways back.
 - **Explore starts with what no saved check runs.** Those scenarios come first and say which pieces they are about. The ones that
@@ -230,6 +184,19 @@ a line that names something leads to it, and there is one way back.
 
 ### Changed
 
+- **Explore ends in its time, whatever your home is like.** On a function with many templates, on a phone, one scenario could take five
+  seconds, and the first round had no end. Templates are now asked for together and each question once, and scenarios are played
+  side by side: hundreds in the time a dozen took. It says each second how far it is and which pieces it has a way for. Saved checks,
+  Compare and variations are quicker for it too.
+- **"No way found" is said only of what was looked for.** A piece there was no time for, or that nothing here can start, is said to be that.
+- **"Doesn't run", in a saved check, means that no run began.** It meant that none reached its end, so an automation that turned a pump on
+  and then hit a stop step passed as "doesn't run". The count of a rule and all three outcomes of a check go by one account of a run
+  now. "Is stopped by its conditions" is "is stopped before the end", which it always covered.
+- **A check that can't be confirmed says so.** When Home Assistant runs something else than what a check was just run on, it says *Saved
+  settings changed. Checking again.*, and leaves the count of passes at once. If the page can't read what is new, it says *Not
+  confirmed*, with what came of it there and **Try again**.
+- **Compare says how far** beside *Still passes*: "Study blind has current position 100 instead of 45".
+- **Your saved checks run once more** after this update: some answers of the sandbox are different now (below).
 - **What changed is said even when every check passes.** Edit's foot and Compare used to say "What happens is different". Now they say
   what: *Still passes. Bed Light has brightness 220 instead of 40.* **See it** leads to where. A start that moved with nothing
   coming of it is said too, and so is how many other functions it reaches where nothing was tried. A check that was broken already
@@ -405,6 +372,31 @@ a line that names something leads to it, and there is one way back.
 
 ### Fixed
 
+- **A script's or an automation's variables** that go by one another (`b: "{{ a + 1 }}"`) were worked out as if the others weren't there, and a
+  script's own variables went over the values it was called with. Both are as in Home Assistant now.
+- **`select('is_state', 'on')`, `map('states')` and their like** read your home and not the sandbox. So did a template that goes through
+  every light, for what a saved check had recorded.
+- **Triggers on a mode picked in their options** (a thermostat's, a humidifier's, a water heater's) never went off in the sandbox.
+- A long name no longer runs off the side of the sandbox's **Next** button.
+- **A saved check's pass outlived the automation it was of.** An automation taken out of the function left its checks passing, and an
+  answer held up on its way could put an old pass over a newer failure. An answer is now of just the automations the function has, of
+  which of them are on, and of your home's time zone.
+- **Compare on recorded history** left out what a hand did to a value while the state stayed as it was (a fan put on high under a thermostat
+  on *heat*), and said that nothing came up. It keeps that, says how many of the recorded changes were your automations' own, and doesn't take a
+  light on its way to its brightness for somebody dimming it.
+- **A blind opened to 100 % instead of 45 %** was "exactly the same", since both are open. So was a setpoint of 0 beside *off*.
+- **A rule about an attribute** could pass because more than twelve attributes changed at once, and one about a device that was unavailable
+  passed on the last value it had. The first is held to all of them; the second can't be told, and says from when to when.
+- **What Explore offers to keep** always passes on what it was found on: a run that was stopped is kept as that. A color is kept too.
+- **A run waiting in a queue** counts from when it joined the queue, as in Home Assistant. Where a rule broke moved with how long the
+  scenario went on.
+- **The Map and "Other functions"** stopped at the third helper in a row, without a word. They go through all of them.
+- **Under a replay**, from when messages and webhook calls are kept wasn't said, and a start it had no room for was counted. An MQTT message that
+  many automations listen for could be played twice in a very large function.
+- **A webhook opened to more kinds of call**: that earlier ones weren't recorded is said.
+- **Two automations that pull one thing two ways**: "it has happened" could rest on nothing more than the word "time" in the logbook, or on
+  an event whose name differs in its capitals. Those are "close together" now.
+- **Home health** said that nothing names what's gone when an automation couldn't be read.
 - A check's result could be kept as the answer for a configuration it had never run with, when something was saved while it ran, or
   when a script it calls was changed later.
 - With a board open, how a check came out after a change wasn't always told to your other devices: they went on saying what it had come
