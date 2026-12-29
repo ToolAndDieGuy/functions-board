@@ -55,6 +55,26 @@ async def test_one_that_takes_too_long_is_refused(hass: HomeAssistant) -> None:
     assert time.monotonic() - began < 5
 
 
+async def test_an_answer_is_told_in_the_zone_it_was_asked_in(hass: HomeAssistant) -> None:
+    """0.39.0b13 (an outside audit, C01): once the home's zone is another, there is no answer, and none a page would keep; one changed
+    while a template was tried in a worker is one of these. A page from before says no zone, and is answered as it was."""
+    await hass.config.async_set_time_zone("America/New_York")
+    one, text, item = render.Renderer(hass), "{{ as_local(as_datetime('2026-01-12T09:50:00Z')).hour }}", [{"t": 0, "v": {}}]
+    assert await one.render("", [text], item, "America/New_York") == [{"r": 4}]
+    await hass.config.async_set_time_zone("UTC")
+    lost = await one.render("", [text], item, "America/New_York")
+    assert lost[0]["why"] == "zone" and lost[0]["late"] is True and "r" not in lost[0]
+    assert await one.render("", [text], item, "UTC") == await one.render("", [text], item) == [{"r": 9}]
+    will = Template.async_render_will_timeout
+
+    async def moves(self, *a, **k):
+        await hass.config.async_set_time_zone("America/New_York")
+        return await will(self, *a, **k)
+
+    with patch.object(Template, "async_render_will_timeout", moves):
+        assert (await one.render("", [text + " "], item, "UTC"))[0].get("why") == "zone"
+
+
 async def test_the_command(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token: str) -> None:
     """Asked by the board; not by one who isn't an administrator, nor more than its most at once."""
     assert await async_setup_component(hass, "http", {})
@@ -63,6 +83,8 @@ async def test_the_command(hass: HomeAssistant, hass_ws_client, hass_read_only_a
     await ws.send_json_auto_id({"type": "functions_board/template_render", "templates": ["{{ a + 1 }}"], "items": [{"t": 0, "v": {"a": 1}}]})
     got = await ws.receive_json()
     assert got["success"] and got["result"] == {"rows": [{"r": 2}]}
+    await ws.send_json_auto_id({"type": "functions_board/template_render", "templates": ["{{ 1 }}"], "items": [{"t": 0, "v": {}}], "tz": "Asia/Tokyo"})
+    assert (await ws.receive_json())["result"]["rows"][0]["why"] == "zone"
     await ws.send_json_auto_id({"type": "functions_board/template_render", "templates": ["{{ 1 }}"], "items": [{"t": 0, "v": {}}] * (render.MAX_ITEMS + 1)})
     assert not (await ws.receive_json())["success"]
     other = await hass_ws_client(hass, hass_read_only_access_token)

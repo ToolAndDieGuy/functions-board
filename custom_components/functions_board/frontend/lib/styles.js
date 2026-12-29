@@ -1707,9 +1707,9 @@ button.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-
 .cmp .cmpch{display:flex;flex-direction:column;gap:var(--fb-s2)}
 .cmp .cmpval{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s3)}
 .cmp .cmpvn{display:flex;flex-direction:column;min-width:0}
-.cmp .cmpvn b,.cmp .cmpvh b,.cmp .cmpunk b,.cmp .cmpon b,.cmp .cmpabout b,.cmp .cmpvs b,.cmp .cmpm b,.sbcmp b{font-weight:var(--fb-w-strong)}
+.cmp .cmpvn b,.cmp .cmpvh b,.cmp .cmpunk b,.cmp .cmptook b,.cmp .cmpon b,.cmp .cmpabout b,.cmp .cmpvs b,.cmp .cmpm b,.sbcmp b{font-weight:var(--fb-w-strong)}
 .cmp .cmpvt{color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
-.cmp .cmpmore,.cmp .cmpunk ul{margin:0;padding-left:var(--fb-s5);display:flex;flex-direction:column;gap:var(--fb-s1)}
+.cmp .cmpmore,.cmp .cmpunk ul,.cmp .cmptook{margin:0;padding-left:var(--fb-s5);display:flex;flex-direction:column;gap:var(--fb-s1)}
 .cmp .cmpsrcs{display:flex;flex-wrap:wrap;gap:var(--fb-s2)}
 /* (the answer: the one tinted surface of the page) */
 .cmpv{display:flex;align-items:flex-start;gap:var(--fb-s3);padding:var(--fb-s3) var(--fb-s4);border-radius:var(--fb-r2);background:color-mix(in srgb,var(--fb-blue) 10%,transparent);font-size:var(--fb-t-lg)}

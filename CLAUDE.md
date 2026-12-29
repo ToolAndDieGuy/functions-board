@@ -15,7 +15,8 @@ whole home. Published through HACS. Read this before changing anything.
   edits in History, what each automation did day by day, merging functions. Then a round for each outside review: b8
   (usability), b9 (saved work is changed in one place, and answers say what they are of), b10 (one way to go anywhere
   and back, and what needs you first), b11 (answers say what they rest on), b12 (Explore on a full function over a
-  slow connection; the causes b11 fixed, gone through one by one). **It is being tried on a real home. No other new
+  slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
+  rounding and time zone). **It is being tried on a real home. No other new
   feature goes into 0.39.**
 - **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not

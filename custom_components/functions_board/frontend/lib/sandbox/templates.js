@@ -6,9 +6,12 @@
 // the ends of a template rendered as text (_sbxTpl's opt.raw)
 export const SBX_RAW = '\u27eafb\u27eb';
 export const SBX_PRELUDE = [
-  "{%- macro _fb_obj(e, returns) -%}{%- if e in fb_s -%}{%- set s = fb_s[e] -%}{%- do returns({'entity_id': e, 'domain': e.split('.')[0], 'object_id': e.split('.')[1], 'name': s.attributes.get('friendly_name', e), 'state': s.state, 'attributes': s.attributes, 'last_changed': as_datetime(s.last_changed), 'last_updated': as_datetime(s.last_updated), 'last_reported': as_datetime(s.last_updated)}) -%}{%- elif e is string and '.' in e -%}{%- do returns(states[e.split('.')[0]][e.split('.')[1]]) -%}{%- endif -%}{%- endmacro -%}",
+  // (0.39.0b13) a state as Home Assistant shows it: a sensor's number to the places its settings give it (dp), and its unit after it
+  "{%- macro _fb_shown(e, rounded, with_unit, returns) -%}{%- set s = fb_s[e] -%}{%- set ns = namespace(v=s.state) -%}{%- if rounded and e.startswith('sensor.') and s.dp is defined and is_number(s.state) -%}{%- set ns.v = ('%.' ~ s.dp ~ 'f') | format(s.state | float) -%}{%- if ns.v.startswith('-') and ns.v | float == 0 -%}{%- set ns.v = ns.v[1:] -%}{%- endif -%}{%- endif -%}{%- set u = s.attributes.get('unit_of_measurement') if with_unit else none -%}{%- do returns(ns.v ~ ' ' ~ u if u else ns.v) -%}{%- endmacro -%}",
+  '{%- set fb_shown = _fb_shown | as_function -%}',
+  "{%- macro _fb_obj(e, returns) -%}{%- if e in fb_s -%}{%- set s = fb_s[e] -%}{%- do returns({'entity_id': e, 'domain': e.split('.')[0], 'object_id': e.split('.')[1], 'name': s.attributes.get('friendly_name', e), 'state': s.state, 'state_with_unit': fb_shown(e, true, true), 'attributes': s.attributes, 'last_changed': as_datetime(s.last_changed), 'last_updated': as_datetime(s.last_updated), 'last_reported': as_datetime(s.last_updated)}) -%}{%- elif e is string and '.' in e -%}{%- do returns(states[e.split('.')[0]][e.split('.')[1]]) -%}{%- endif -%}{%- endmacro -%}",
   '{%- set fb_obj = _fb_obj | as_function -%}',
-  "{%- macro _fb_states(e, rounded=False, with_unit=False, returns=None) -%}{%- if e in fb_s -%}{%- do returns(fb_s[e].state) -%}{%- else -%}{%- do returns(states(e, rounded=rounded, with_unit=with_unit)) -%}{%- endif -%}{%- endmacro -%}",
+  "{%- macro _fb_states(e, rounded=None, with_unit=False, returns=None) -%}{%- set r = with_unit if rounded is none else rounded -%}{%- if e in fb_s -%}{%- do returns(fb_shown(e, r, with_unit) if r or with_unit else fb_s[e].state) -%}{%- else -%}{%- do returns(states(e, rounded=r, with_unit=with_unit)) -%}{%- endif -%}{%- endmacro -%}",
   '{%- set fb_states = _fb_states | as_function -%}',
   "{%- macro _fb_is_state(e, v, returns) -%}{%- set x = fb_s[e].state if e in fb_s else states(e) -%}{%- do returns(x in v if (v is iterable and v is not string) else x == v) -%}{%- endmacro -%}",
   '{%- set fb_is_state = _fb_is_state | as_function -%}',

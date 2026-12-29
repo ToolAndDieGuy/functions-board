@@ -269,6 +269,19 @@ export const sandboxPartExplore = {
     },
     // (0.39.0b11) what a shake tried: each input with the values it was given, those nobody saw said apart; how much of all there was
     // that comes to; and what was left as it is
+    // (0.39.0b13) of a piece no way was found for: the limits its triggers go by, with what was tried against each, or why one can't be
+    // told as things are. "No way found" of a sensor in °F and a limit in °C left nobody able to see which of the two was at fault
+    _sbxExLims(x, id, cond) {
+      const nm = (k, a) => `<b title="${esc(k)}">${esc(this._subjName(k, a || null))}</b>`, unit = (u) => (u == null ? T('sbx_ex_lim_nounit') : esc(u));
+      const say = (s, up) => { const l = `${esc(String(s.own))}${s.unit ? ' ' + esc(s.unit) : ''}`, w = s.from ? `${l} (${nm(s.from)})` : l; return up ? T('sbx_ex_lim_above', { l: w }) : T('sbx_ex_lim_below', { l: w }); };
+      const why = (s) => { const name = s.from ? nm(s.from) : ''; return !name ? T('sbx_ex_lim_bad') : s.why === 'gone' ? T('sbx_ex_lim_gone', { name }) : s.why === 'unit' ? T('sbx_ex_lim_unit', { name, unit: unit(s.unit) }) : T('sbx_ex_lim_nan', { name }); };
+      return ((x.ins && x.ins.lims) || []).filter((l) => l.by === id && l.cond === cond).map((l) => {
+        const sides = [[l.above, true], [l.below, false]].filter(([s]) => s), bad = sides.filter(([s]) => s.why), name = nm(l.id, l.attr);
+        if (bad.length) return bad.map(([s]) => why(s)).join(' ');
+        if (l.unfit) return T('sbx_ex_lim_unfit', { name, unit: unit(((this._hass.states[l.id] || {}).attributes || {}).unit_of_measurement) });
+        return cond || !l.tried.length ? '' : T('sbx_ex_lim_tried', { name, vals: l.tried.map((v) => esc(String(this._subjVal(l.id, l.attr, v)))).join(', '), lim: sides.map(([s, up]) => say(s, up)).join(', ') });
+      }).filter(Boolean).map((t) => `<p class="sbxlim">${t}</p>`).join('');
+    },
     _sbxShName(k) { const [id, attr] = k.split('|'); return esc(this._subjName(id, attr)); },
     _sbxShWhat(sh) {
       const c = sh.cover, nm = (k) => this._sbxShName(k), val = (v, x) => esc(String(this._subjVal(v.id, v.attr, x)).toLowerCase());
@@ -326,7 +339,8 @@ export const sandboxPartExplore = {
         const title = p.level ? T('sbx_ex_blocked', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` }) : T('sbx_ex_nostart', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` });
         const sub = p.level ? (never.length ? T('sbx_ex_blocked_c', { c: never.map((c) => `<i>${c}</i>`).join('; ') }) : T('sbx_ex_blocked_n')) + ' ' + esc(P('sbx_ex_in_n', r.tried))
           : isFinite(ran) ? T('sbx_ex_nostart_ran', { t: esc(dayText(ran, { year: true })) }) : esc(P('sbx_ex_in_n', r.tried));
-        const line = result({ key: 'p-' + p.id, how: 'look', cls: 'sbxf k-never', title, say: sub, actions: [!meant && p.key ? show1(p.key) : null],
+        const lims = this._sbxExLims(x, p.id, !!p.level);
+        const line = result({ key: 'p-' + p.id, how: 'look', cls: 'sbxf k-never', title, say: lims + sub, actions: [!meant && p.key ? show1(p.key) : null],
           apart: [meant ? btn({ kind: 'text', act: 'sbx-ex-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k: p.id }, label: T('cfl_back_a', { what: this._boxName(p.id) }) }) : meantBtn(p.id)] });
         (meant ? aside : look).push(line);
       });
@@ -378,7 +392,7 @@ export const sandboxPartExplore = {
       r.unknown.forEach((u) => cant.push(row({ key: 'u-' + u.svc, lead: '<ha-icon icon="mdi:help-circle-outline"></ha-icon>', title: esc(T('sbx_ex_unknown', { svc: u.svc, name: this._boxName(u.by) })), actions: acts(show(u.key)) })));
       if (r.asked) cant.push(`<p>${esc(P('sbx_ex_asked', r.asked))}</p>`);
       if (x.off.length) cant.push(`<p>${T('sbx_ex_off', { list: x.off.map(nm).join(', ') })}</p>`);
-      if (none.length) cant.push(`<p>${P('sbx_ex_none', none.length, { list: none.map((p) => nm(p.id)).join(', ') })}</p>`);
+      if (none.length) cant.push(`<p>${P('sbx_ex_none', none.length, { list: none.map((p) => nm(p.id)).join(', ') })}</p>${none.map((p) => this._sbxExLims(x, p.id, false)).join('')}`);
       if (slots || ins.zwave.length) cant.push(`<p>${esc(T('sbx_ex_not_tried', { what: [slots ? P('sbx_ex_nt_say', slots) : '', ins.zwave.length ? P('sbx_ex_nt_zw', ins.zwave.length) : ''].filter(Boolean).join(', ') }))}</p>`);
       const cantHtml = cant.length ? fold({ key: 'ex-cant', title: T('sbx_ex_cant_h'), body: cant.join('') }) : '';
       const asideHtml = aside.length ? fold({ key: 'ex-meant', title: P('cfl_meant_n', aside.length), body: aside.join('') }) : '';

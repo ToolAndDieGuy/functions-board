@@ -275,11 +275,12 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   {
     const AWAY = 'input_boolean.away', TH = 'climate.study', A = 'automation.a', LAMP = 'light.den', T1 = C.startedAt, sec = (n) => T1 + n * 1000;
     // a period of history: rows: [[second, state, attributes]] of an entity; what the saved automation did there is left out, the rest is played on both
-    const hist = async (id, rows, acts, { start = [], expect = [], first, states = {}, cond } = {}) => {
+    const hist = async (id, rows, acts, { start = [], expect = [], first, states = {}, cond, rec } = {}) => {
       const R = (t, s, a) => ({ s, a: a || {}, lu: sec(t) / 1000 }), items = (x) => [{ id: A, cfg: { triggers: [{ trigger: 'time', at: hms(first) }], conditions: cond ? [cond] : [], actions: x } }];
       const H = L.sbxHistory({ [id]: rows.map((r) => R(...r)) }, { inputs: [id], outputs: [], autos: [A], from: T1, to: sec(600) }), o = opts(Object.assign({ [id]: S(rows[0][1], rows[0][2]), [A]: S('on') }, states));
-      const c = await L.cmpOwnOut({ id: 'h', name: '', at: T1, start: Object.assign({}, H.start, states), items: [A], steps: H.steps, answers: [], expect }, Object.assign({}, o, { items: items(acts[0]) }), new Set([id]));
-      return { own: c.own, sets: c.steps.filter((s) => s.op === 'set').map((s) => [s.state, s.attrs]), r: L.cmpPut(c, await L.cmpRun(c, o, { items: items(acts[0]) }), await L.cmpRun(c, o, { items: items(acts[1] || acts[0]) })) };
+      const raw = { id: 'h', name: '', at: T1, start: Object.assign({}, H.start, states), items: [A], steps: H.steps, answers: [], expect }, c = await L.cmpOwnOut(raw, Object.assign({}, o, { items: items(acts[0]) }), new Set([id]));
+      const r = L.cmpPut(c, await L.cmpRun(c, o, { items: items(acts[0]) }), await L.cmpRun(c, o, { items: items(acts[1] || acts[0]) }));
+      return { own: c.own, took: c.took, sets: c.steps.filter((s) => s.op === 'set').map((s) => [s.state, s.attrs]), r: rec ? L.cmpRecordPut(r, L.cmpRecorded(raw), c.took) : r };
     };
     const hms = (n) => { const p = L.tzParts(sec(n), C.ZONE); return [p.h, p.mi, p.s].map((x) => String(x).padStart(2, '0')).join(':'); };
     const heat = (fan, more) => Object.assign({ fan_mode: fan, temperature: 20 }, more), fanTo = (m) => [{ action: 'climate.set_fan_mode', target: { entity_id: TH }, data: { fan_mode: m } }], dim = (n) => [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: n } }];
@@ -298,6 +299,23 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     // a light that fades up reports what lies between: its own way, not a hand's; a hand's later is one
     const fade = await hist(LAMP, [[0, 'off'], [30.1, 'on', { brightness: 5 }], [31, 'on', { brightness: 60 }], [32, 'on', { brightness: 128 }], [300, 'on', { brightness: 10 }]], [dim(128), dim(220)], { first: 30 });
     check('0.39.0b12 (B04) ... a light on its way to the brightness it was given isn\'t dimmed by anybody: the edited one gets its own; a hand\'s later does it to both', JSON.stringify(fade.sets) === '[[null,{"brightness":10}]]' && fade.own === 3 && L.cmpValued(fade.r).some((v) => v.attr === 'brightness' && v.saved === '128' && v.edited === '220'), [fade.sets, fade.own, L.cmpValued(fade.r)]);
+    // 0.39.0b13 (an outside audit, C02): who did it, once what the automation set was there
+    const over = (last, more = []) => hist(TH, [[0, 'heat', heat('auto')], [10.1, 'heat', heat('low')], [20, 'heat', heat('high')], [last, 'heat', heat('low')], ...more], [fanTo('low'), fanTo('auto')], { first: 10, expect: rule }), late = [await over(45), await over(69), await over(71)];
+    check('0.39.0b13 (C02) a fan put on high after it was on what the automation set is a hand\'s, and so is the way back, however soon', late.every((x, i) => x.own === 1 && x.r.outcome === 'already' && x.r.rows[0].saved.at === sec(20) && x.r.rows[0].saved.to === sec([45, 69, 71][i])), late.map((x) => [x.own, x.sets, x.r.outcome]));
+    const first = await hist(TH, [[0, 'heat', heat('auto')], [15, 'heat', heat('high')], [30, 'heat', heat('low')]], [fanTo('low'), fanTo('auto')], { first: 10, expect: rule });
+    check('0.39.0b13 (C02) ... nor is one fan mode on the way to another, before that', JSON.stringify(first.sets[0]) === '[null,{"fan_mode":"high"}]' && first.r.outcome === 'already', [first.sets, first.r.outcome]);
+    const back = await hist(LAMP, [[0, 'off'], [30.1, 'on', { brightness: 128 }], [31, 'on', { brightness: 40 }], [32, 'on', { brightness: 128 }], [50, 'on', { brightness: 60 }], [55, 'on', { brightness: 128 }]], [dim(128), dim(220)], { first: 30 });
+    check('0.39.0b13 (C02) a light that says at once it is there and then tells the way is on its own way; dimmed and back a while later is a hand\'s', back.own === 3 && back.sets.map((x) => x[1].brightness).join() === '60,128', [back.own, back.sets]);
+    const past = await hist(LAMP, [[0, 'on', { brightness: 20 }], [31, 'on', { brightness: 250 }], [32, 'on', { brightness: 128 }]], [dim(128)], { first: 30 });
+    check('0.39.0b13 (C02) ... and brighter than what it was set to isn\'t on the way there', past.sets.length === 2 && past.sets[0][1].brightness === 250, past.sets);
+    const slow = await hist(LAMP, [[0, 'off'], [100, 'on', { brightness: 60 }], [330, 'on', { brightness: 128 }]], [[{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: 128, transition: 300 } }]], { first: 30 });
+    check('0.39.0b13 (C02) ... for as long as it was told to take', slow.sets.length === 0 && slow.own === 2, slow.sets);
+    check('0.39.0b13 (C02) what is left out is said, with when, and whether it is just that or on its way', back.took.filter((x) => x.attr === 'brightness').map((x) => [(x.t - T1) / 1000, x.v, x.to, x.way].join(':')).join() === '30.1:128:128:false,31:40:128:true,32:128:128:false', back.took);
+    // what the record itself says of a rule, whoever did it
+    const bright = [{ k: 'atmost', id: LAMP, attr: 'brightness', is: '40', secs: 5 }], recd = await hist(LAMP, [[0, 'on', { brightness: 10 }], [31, 'on', { brightness: 40 }], [50, 'on', { brightness: 128 }]], [dim(128)], { first: 30, expect: bright, rec: true });
+    check('0.39.0b13 (C02) a rule broken in the record by what was taken for the automation\'s own way can\'t be told: it never "didn\'t come up"', recd.r.outcome === 'cant' && !!recd.r.rows[0].rec && recd.r.rows[0].rec.guess === true && recd.r.rows[0].rec.at === sec(31) && recd.r.rows[0].rec.to === sec(50), [recd.r.outcome, recd.r.rows]);
+    const other = await hist(LAMP, [[0, 'off'], [30.1, 'on', { brightness: 128 }], [31, 'on', { brightness: 40 }], [50, 'on', { brightness: 128 }]], [dim(128)], { first: 300, expect: [{ k: 'atmost', id: LAMP, is: 'on', secs: 5 }], rec: true });
+    check('0.39.0b13 (C02) ... and one that a version breaks as recorded is said once', other.r.outcome === 'already' && !other.r.rows[0].rec, [other.r.outcome, other.r.rows]);
     // (B05) open at 45 and open at 100 are both "open"
     const CV = 'cover.blind', move = (id, n) => [{ action: `${id.split('.')[0]}.set_${id.split('.')[0]}_position`, target: { entity_id: id }, data: { position: n } }];
     const pos = async (id, from, a, b) => {

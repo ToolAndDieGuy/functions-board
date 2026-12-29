@@ -266,6 +266,7 @@ class FakeHA {
     if (name === 'zone') return textMark(canon(this.config.time_zone));
     if (name.startsWith('on:')) return textMark(canon((this.states.get(name.slice(3)) || {}).state !== 'off'));
     if (name.startsWith('reg:')) { const e = [...this.entities.values()].find((x) => x.id === name.slice(4)); return e ? textMark(canon(e.entity_id)) : null; }
+    if (name.startsWith('dp:')) return null;  // (no sensor here says how many places it is shown to)
     const [dom, oid] = name.split('.'), st = this.states.get(name);
     const cfg = dom === 'automation' ? this.autoByEntity[name] || (st && this.autos[st.attributes.id]) : dom === 'script' ? this.scripts[oid] || (this.scriptByEntity && this.scriptByEntity[name]) : undefined;
     return cfg === undefined && !/^(automation|script)$/.test(dom) ? was : cfg && st ? textMark(canon(cfg)) : null;

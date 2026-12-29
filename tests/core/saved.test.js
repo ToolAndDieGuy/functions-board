@@ -201,6 +201,26 @@ test('0.39.0b12 An answer is of which automations are on, and of the home\'s tim
   check('... and run again they say so', (await both()) === 'failed,true failed,true', await both());
 });
 
+test('0.39.0b13 The time zone changed with a board open: a template that asks for the time is asked again', async ({ start }) => {
+  const TEN_TO = Date.parse('2026-01-12T09:50:00Z');
+  const MOTION = 'binary_sensor.den', EARLY = { alias: 'Early', triggers: [{ trigger: 'state', entity_id: MOTION, to: 'on' }], conditions: ['{{ now().hour == 4 }}'], actions: [{ action: 'light.turn_on', target: { entity_id: DEN } }] };
+  const { home, board, another } = await start(plain({ automations: { early: EARLY }, entities: { [DEN]: { state: 'off', name: 'Den' }, [MOTION]: { state: 'off', name: 'Den motion' } }, functions: { Morning: ['automation.early'] } }));
+  const lit = { id: 'z1', name: 'Lit at four', answers: [], expect: [{ k: 'state', id: DEN, state: 'on' }], at: TEN_TO, items: ['automation.early'], start: { [DEN]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 1000 }] };
+  await home.saveCheck('Morning', lit);
+  await board.open('Morning');
+  const how = async () => { const r = await answer(home, 'z1'); return [r.how, r.current].join(); };
+  await board.checks(); await home.settled();
+  check('ten to five in the morning in New York: it runs', (await how()) === 'ok,true', await how());
+  const zone = async (tz) => { await home.zone(tz); await home.later(15); return how(); };
+  const utc = await zone('UTC'), shown = await board.checksShown();
+  check('ten to ten where it is UTC now: run again on the page that was open, it doesn\'t', utc === 'failed,true' && shown[0].how === 'fails', { utc, shown });
+  check('... and back again, it does', (await zone('America/New_York')) === 'ok,true', await how());
+  await zone('UTC');
+  const two = await another();
+  await two.board.open('Morning');
+  check('another board says the same', (await two.board.checks())[0].how === 'fails', await two.board.checksShown());
+});
+
 test('0.39.0b11 An answer that comes after the configuration changed is none, and one there is by then stays', async ({ start }) => {
   const { home, board, another } = await start(MORNING());
   await kitchen(home);

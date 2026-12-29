@@ -13,6 +13,7 @@ import subprocess
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.functions_board.render import Renderer
 
@@ -39,6 +40,12 @@ async def test_templated(hass: HomeAssistant, freezer, mock_hass_config: None, m
     """The sandbox does what Home Assistant does, step by step."""
     sc = SCENARIOS[i]
     await hass.config.async_set_time_zone("America/New_York")
+    # (0.39.0b13) how many places Home Assistant shows of a sensor, as its settings have it
+    reg = er.async_get(hass)
+    for eid, places in sc.get("dp", {}).items():
+        dom, obj = eid.split(".", 1)
+        assert reg.async_get_or_create(dom, "test", obj, suggested_object_id=obj).entity_id == eid
+        reg.async_update_entity_options(eid, "sensor", {"display_precision": places})
     # (the home has the scenario's entities, each as something else: whatever reads the home itself comes to something wrong)
     for eid in sc["states"]:
         hass.states.async_set(eid, "elsewhere", {"friendly_name": "elsewhere"})

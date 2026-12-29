@@ -207,7 +207,7 @@ export const sandboxPart = joinPart('sandbox', {
         states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote,
         tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
         name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()), onLog: () => this._sbxLogged(),
-        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), actText: (a) => this._actText(a),
+        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), prec: (id) => this._placesOf(id), actText: (a) => this._actText(a),
         onPause: () => this._renderSbx(),
         derived, devMqtt: dt.mqtt, pressMore: (t) => this._pressMore(t), zwave: zw, devOf: (e) => this._devOfEnt(e),
       };
@@ -643,7 +643,7 @@ export const sandboxPart = joinPart('sandbox', {
       if (this._asFn == null) this._asFn = await this._sbxAsFn();
       if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
       if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
-      return this._renders.render(t, vars, { get: (id) => states[id], changed: new Map(Object.entries(states)), now: Date.now() });
+      return this._renders.render(t, vars, { get: (id) => states[id], changed: new Map(Object.entries(states)), now: Date.now(), tz: this._hass.config && this._hass.config.time_zone, o: { prec: (id) => this._placesOf(id) } });
     },
     // what the sandbox can't know, answered by you
     _sbxAsk(q) {

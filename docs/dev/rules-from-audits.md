@@ -181,3 +181,10 @@ Earlier ones are with the thing they are about.
      evidence is made, and one on what is looked at travels with the answer.
   And from Explore: **a tool is measured on a full function over a slow connection**, not on six pieces next to the server; and a feature
   that people use has a button where they start.
+- **Five findings, two causes** (0.39.0b13: an outside audit of 0.39.0b12).
+  1. *A value passed on without what it means* (its unit, its scale, its rounding, its zone) → it is read in one place, which hands on both
+     the number as compared and as written, and says why when it can't. Going through everything of the kind found six more that nobody
+     had reported, brightness in percent among them. **When one kind of trigger has a unit wrong, hold all of them to Home Assistant's core**
+     (`tests/diff/templated.js`): facts written by hand from its source are generated from its classes instead, converters included.
+  2. *A guess that decides an answer without a word* (whose change was it) → the guess is made as narrow as the thing allows, is shown, and
+     where a verdict rests on it the verdict is "can't tell". Ask of every rule of thumb: what would it say if it were wrong?

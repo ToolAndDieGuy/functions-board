@@ -8,7 +8,7 @@
 import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
 import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
 import { sbxStep } from './effects.js';
-import { durMs, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
+import { durMs, numWhole, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
 import { endOf, leftBy } from './outcome.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
@@ -114,6 +114,8 @@ const innerOf = (eng) => new Set((eng.inputs().runs || []).filter((x) => x.inner
 export function reachNeeds(cfg, get, when = null) {
   const sets = new Map(), wait = [];
   const set = (id, v, attr) => { if (typeof id === 'string' && EXACT_RE.test(id) && v != null && !/\{[{%]/.test(String(v)) && !sets.has(id + '|' + (attr || ''))) sets.set(id + '|' + (attr || ''), attr ? { op: 'set', id, state: null, attrs: { [attr]: v } } : { op: 'set', id, state: String(v) }); };
+  // (0.39.0b13: a limit that is an entity's is that entity's number)
+  const limit = (x) => (typeof x === 'string' && EXACT_RE.test(x) ? numWhole((get(x) || {}).state) : numWhole(x));
   const walk = (c, no) => {
     if (typeof c === 'string') { if (!no) sbxTplStates(c).forEach(([id, v]) => set(id, v)); return; }
     if (!c || typeof c !== 'object' || c.enabled === false) return;
@@ -122,7 +124,7 @@ export function reachNeeds(cfg, get, when = null) {
     else if (type === 'or') { if (subs.length) walk(subs[0], no); }
     else if (type === 'not') subs.forEach((x) => walk(x, !no));
     else if (type === 'state') toList(c.entity_id).forEach((id) => { const v = toList(c.state).map(String); set(id, !no ? v[0] : v.includes(String((get(id) || {}).state)) && !c.attribute ? sbxOtherOf(get(id), v[0]) : null, c.attribute); });
-    else if (type === 'numeric_state' && !no) toList(c.entity_id).forEach((id) => { const a = Number(c.above), b = Number(c.below), A = c.above != null && isFinite(a), B = c.below != null && isFinite(b); set(id, A && B ? (a + b) / 2 : A ? sbxStep(a, true) : B ? sbxStep(b, false) : null, c.attribute); });
+    else if (type === 'numeric_state' && !no) toList(c.entity_id).forEach((id) => { const a = limit(c.above), b = limit(c.below), A = a != null, B = b != null; set(id, A && B ? (a + b) / 2 : A ? sbxStep(a, true) : B ? sbxStep(b, false) : null, c.attribute); });
     else if (type === 'template' && !no) sbxTplStates(c.value_template).forEach(([id, v]) => set(id, v));
     else if (type === 'time' && !no) { const m = /^(\d{1,2}):(\d{2})/.exec(String(c.after || '')); if (m) wait.push({ wait: (+m[1] * 60 + +m[2] + 1) * 60000, clock: true });
       const days = toList(c.weekday), wd = when && days.length ? tzParts(when.now, when.tz).wd : -1, k = wd < 0 ? 0 : [0, 1, 2, 3, 4, 5, 6].find((d) => days.includes(WD[(wd + d) % 7]));
