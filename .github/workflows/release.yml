@@ -62,7 +62,11 @@ jobs:
             if [ "${passed:-0}" -lt 1 ]; then echo "::error::Validate has not passed on $(git rev-parse --short HEAD) yet: wait for it, then run this again"; exit 1; fi
             if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then echo "::error::main has moved on since $(git rev-parse --short HEAD): run this again on its tip"; exit 1; fi
           fi
-          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "out=yes" >> "$GITHUB_OUTPUT"; echo "v$v is out already"; else echo "out=no" >> "$GITHUB_OUTPUT"; fi
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "out=yes" >> "$GITHUB_OUTPUT"; echo "v$v is out already"; exit 0; fi
+          # (0.39.0b11) one that would come under an older one in GitHub's list isn't offered by HACS, and can't be taken back
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" > releases.json
+          python3 scripts/release_order.py "$v" "$(git show -s --format=%cI HEAD)" < releases.json || { echo "::error::$v would not be the first of the list of releases (see above)"; exit 1; }
+          echo "out=no" >> "$GITHUB_OUTPUT"
       # (0.38.0) a full release has notes of its own, short (docs/releases/<version>.md): Home Assistant shows them when it
       # offers the update, and the CHANGELOG's section can run to hundreds of lines. A pre-release has the section
       - name: Its notes, its own or from the CHANGELOG

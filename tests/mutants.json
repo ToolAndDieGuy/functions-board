@@ -22842,6 +22842,30 @@
   "expect": "release.yml: every release is published with the zip"
  },
  {
+  "name": "release: the day a version is listed by is the one it is published on (0.39.0b11)",
+  "file": "scripts/release_order.py",
+  "find": "    mine = rank(version, at)\n",
+  "replace": "    mine = rank(version, datetime.now(UTC).isoformat())\n",
+  "suite": "static",
+  "expect": "a version that GitHub would list under an older one is refused"
+ },
+ {
+  "name": "release: b10 is taken to come after b9 (0.39.0b11)",
+  "file": "scripts/release_order.py",
+  "find": "not m.group(4), m.group(4))",
+  "replace": "not m.group(4), int(re.sub(r\"\\D\", \"\", m.group(4)) or 0))",
+  "suite": "static",
+  "expect": "a version that GitHub would list under an older one is refused"
+ },
+ {
+  "name": "release: nobody asks where it will be listed (0.39.0b11)",
+  "file": ".github/workflows/release.yml",
+  "find": "(see above)\"; exit 1; }",
+  "replace": "(see above)\"; }",
+  "suite": "static",
+  "expect": "release.yml asks that before it makes anything"
+ },
+ {
   "name": "release: a zip of another version is published",
   "file": "scripts/release_zip.py",
   "find": "        if said != version:",

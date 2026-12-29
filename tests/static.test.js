@@ -1065,6 +1065,26 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+// (0.39.0b11) HACS offers the first release of GitHub's list, which goes by the day of a release's commit and, within a day, by version with
+// its end as text. The job asks before it publishes. What each case came to is what GitHub did
+{
+  const cp = require('child_process'), rel = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  const L = (...l) => JSON.stringify(l.map(([tag_name, created_at]) => ({ tag_name, created_at })));
+  const ask = (v, at, list) => { try { return cp.execFileSync('python3', ['scripts/release_order.py', v, at], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'], input: list }).toString().trim(); } catch (e) { return 'refused: ' + String(e.stderr || e).trim(); } };
+  const nines = [['v0.39.0b9', '2026-12-28T07:58:58Z'], ['v0.39.0b8', '2026-12-28T01:47:20Z'], ['v0.38.2', '2026-12-25T00:13:28Z']];
+  const said = {
+    b10: ask('0.39.0b10', '2026-12-28T12:32:07-05:00', L(...nines)),   // published on the 29th, and under b9 and b8
+    evening: ask('0.39.0b10', '2026-12-28T19:05:00-05:00', L(...nines)),   // the 29th in UTC
+    after: ask('0.39.0b11', '2026-12-29T10:00:00Z', L(['v0.39.0b10', '2026-12-29T00:05:00Z'], ...nines)),
+    full: ask('0.39.0', '2026-12-29T12:00:00Z', L(['v0.39.0b11', '2026-12-29T10:00:00Z'])), third: ask('0.38.10', '2026-12-29T12:00:00Z', L(['v0.38.9', '2026-12-29T10:00:00Z'])),
+    older: ask('0.38.3', '2026-12-29T12:00:00Z', L(['v0.39.0b11', '2026-12-29T10:00:00Z'])),
+  };
+  const first = (x) => / will be the first of the list$/.test(x);
+  check('a version that GitHub would list under an older one is refused before it is published', /^refused: .*would be under v0\.39\.0b9, v0\.39\.0b8 /.test(said.b10) && /^refused: .*would be under v0\.39\.0b11 /.test(said.older) && [said.evening, said.after, said.full, said.third].every(first), said);
+  const at = rel.indexOf('python3 scripts/release_order.py "$v" "$(git show -s --format=%cI HEAD)"');
+  check('release.yml asks that before it makes anything', at > 0 && at < rel.indexOf('python3 scripts/release_zip.py') && at < rel.indexOf('gh release create') && /release_order\.py[^\n]*\|\| \{ [^\n]*exit 1; \}/.test(rel), at);
+}
+
 {
   // (0.38.0rc9) the Blueprints page's list is the blueprint files themselves: each file, whole, is in the module
   // (scripts/gen_blueprints.py writes it), and nothing else is

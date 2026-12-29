@@ -12,8 +12,11 @@ POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches -f ref=<branc
 release until the maintainer has tried the pre-release on a real home. **Never number a pre-release from one digit
 into two on the same UTC day** (b9 then b10): GitHub lists a day's releases by version with the letters-and-digits
 tail compared as text, so b10 comes below b9, and HACS takes the top of that list as the newest (0.37.0b10 was never
-offered; the same code went out again as 0.37.0rc1). After a release, check that its tag is first in `gh api
-repos/{owner}/{repo}/releases --jq '.[0].tag_name'`.
+offered; the same code went out again as 0.37.0rc1). **The day is the one the commit was made on**, not the one it is
+published on (0.39.0b11: b10, committed on the 28th and published a minute into the 29th, came below b9 and b8): make the
+version's commit on the later day (`git commit --amend --no-edit --date now`), and let Validate pass on that one. The release
+job asks before it publishes (`scripts/release_order.py`), and refuses one that wouldn't be first. After a release, check
+that its tag is first in `gh api repos/{owner}/{repo}/releases --jq '.[0].tag_name'`.
 A release by hand from `main` (0.37.1) needs Validate passed on that commit and the commit to be `main`'s tip: a static
 rule holds `release.yml` to it.
 
