@@ -136,7 +136,7 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/diagnostics", "anonymise": True},
         {"type": "functions_board/template_parse", "template": "{{ 1 }}"},
         {"type": "functions_board/template_env"},
-        {"type": "functions_board/template_render", "templates": [], "items": []},
+        {"type": "functions_board/bench", "home": "h", "sets": {}, "plays": []},
         {"type": "functions_board/snapshots"},
         {"type": "functions_board/snapshot_get", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_delete", "snapshot_id": "x"},

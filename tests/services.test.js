@@ -57,6 +57,40 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     const was = await held({ 'switch.x': S('off'), 'automation.b': S('off') }, [act('vendor.go', 'switch.x'), act('automation.turn_on', 'automation.b'), act('switch.turn_on', 'switch.x')], [{ k: 'notran', id: 'automation.b' }], { triggers: [{ trigger: 'state', entity_id: 'switch.x', from: 'off', to: 'on' }], actions: [seen] });
     check('0.39.0b16 ... and a trigger from "off" to "on" can\'t be told where it wasn\'t known to be off', cannot(was), was);
   }
+  // what each kind of device settles by itself once it is told something: told → what it is then, what of it isn't known, what is
+  {
+    const T = [
+      ['fan', 'off', { percentage: 0, preset_mode: null, preset_modes: ['auto'], supported_features: 57 }, 'turn_on', null, 'on', 'percentage,preset_mode', ''],
+      ['fan', 'off', { percentage: 0, preset_mode: null, preset_modes: ['auto'], supported_features: 57 }, 'turn_on', { percentage: 40 }, 'on', '', 'percentage'],
+      ['fan', 'on', { percentage: 40, preset_mode: 'auto', preset_modes: ['auto'], supported_features: 57 }, 'set_percentage', { percentage: 60 }, 'on', 'preset_mode', 'percentage'],
+      ['climate', 'off', { hvac_modes: ['off', 'heat'], hvac_action: 'off', temperature: 20, supported_features: 401 }, 'set_hvac_mode', { hvac_mode: 'heat' }, 'heat', 'hvac_action', 'temperature'],
+      ['climate', 'heat', { hvac_modes: ['off', 'heat'], hvac_action: 'heating', temperature: 20, supported_features: 401 }, 'set_hvac_mode', { hvac_mode: 'off' }, 'off', '', 'hvac_action'],
+      ['climate', 'heat', { hvac_modes: ['off', 'heat'], preset_mode: 'home', preset_modes: ['home', 'away'], temperature: 20, supported_features: 401 }, 'set_preset_mode', { preset_mode: 'away' }, 'heat', 'temperature', 'preset_mode'],
+      ['cover', 'opening', { current_position: 40, supported_features: 15 }, 'stop_cover', null, 'open', 'current_position', ''],
+      ['cover', 'open', { current_position: 40, supported_features: 15 }, 'stop_cover', null, 'open', '', 'current_position'],
+      ['valve', 'opening', { current_position: 40, supported_features: 15 }, 'stop_valve', null, 'open', 'current_position', ''],
+      ['media_player', 'playing', { volume_level: 0.4, volume_step: 0.1, supported_features: 1476 }, 'volume_up', null, 'playing', 'volume_level', 'media_title'],
+      ['media_player', 'off', { supported_features: 22461 }, 'turn_on', null, 'on', '', 'state'],
+      ['humidifier', 'off', { humidity: 40, mode: 'eco', available_modes: ['eco', 'baby'], supported_features: 1 }, 'set_mode', { mode: 'baby' }, 'off', 'humidity', 'mode'],
+      ['siren', 'off', { supported_features: 31 }, 'turn_on', { duration: 5 }, null, 'state', ''],
+      ['siren', 'off', { supported_features: 31 }, 'turn_on', null, 'on', '', 'state'],
+      ['vacuum', 'docked', { fan_speed: 'low', supported_features: 13308 }, 'send_command', { command: 'dance' }, null, 'state,fan_speed', ''],
+      ['lawn_mower', 'mowing', { supported_features: 7 }, 'dock', null, null, 'state', ''],
+      ['water_heater', 'eco', { operation_list: ['off', 'eco'], operation_mode: 'eco', supported_features: 11 }, 'turn_off', null, 'off', '', 'state'],
+      ['water_heater', 'off', { operation_list: ['off', 'eco'], operation_mode: 'off', supported_features: 11 }, 'turn_on', null, null, 'state', ''],
+      ['lock', 'locked', { supported_features: 1 }, 'open', null, 'open', '', 'state'],
+    ];
+    const got = await Promise.all(T.map(async ([dom, state, attrs, svc, data, to, vague, known]) => {
+      const id = `${dom}.x`, e = await play({ [id]: S(state, attrs) }, [act(`${dom}.${svc}`, id, data)]), is = (k) => e.isVague(id, k === 'state' ? '' : k), of = (l) => l.split(',').filter(Boolean);
+      const now = (e.get(id) || {}).state;
+      return (to == null || now === to) && of(vague).every(is) && !of(known).some(is) && !e.log.some((x) => x.kind === 'run' && x.outcome === 'error') ? null : [`${id} ${svc}`, now, of(vague).filter((k) => !is(k)), of(known).filter(is), e.dim[id] || null, (e.log.find((x) => x.outcome === 'error') || {}).why];
+    }));
+    check('0.39.0b16 what each kind of device settles by itself, once told something, isn\'t known, and what it was told is', got.every((x) => x === null), got.filter(Boolean));
+    // it answers late, not at all, or goes away (chosen for it): on its way until then
+    const how = async (id, state, attrs, svc, b, ms) => { const e = new Sandbox(opts(Object.assign({}, GO, { [id]: S(state, attrs) }), autos([act(svc, id)]))); await e.start(); await e.setBehave(id, b, ms); await e.userSet('input_boolean.go', 'on'); const at = e.get(id).state; await e.advance(60000); return `${at},${e.get(id).state}`; };
+    const late = [await how('cover.x', 'closed', { current_position: 0, supported_features: 15 }, 'cover.open_cover', 'slow', 20000), await how('switch.x', 'off', {}, 'switch.turn_on', 'slow', 20000), await how('switch.x', 'off', {}, 'switch.turn_on', 'fails'), await how('lock.x', 'unlocked', {}, 'lock.lock', 'fails'), await how('switch.x', 'off', {}, 'switch.turn_on', 'unavailable')];
+    check('0.39.0b16 ... one that answers late is on its way until then, one that doesn\'t stays as it was, a lock jams, and one that goes away is gone', late.join(' ') === 'opening,open off,on off,off jammed,jammed unavailable,unavailable', late);
+  }
   // whom a call is for
   {
     const F = { 'cover.x': S('closed', { current_position: 0, is_closed: true }), 'lock.x': S('locked'), 'switch.x': S('off'), 'switch.gone': S('unavailable'), 'light.y': S('off'), 'group.g': S('off', { entity_id: ['switch.x', 'light.y'] }), 'fan.x': S('off', { supported_features: 32 }), 'fan.y': S('off', { supported_features: 49, percentage: 0 }), 'script.s': S('off'), 'scene.z': S('unknown', { entity_id: ['light.y'] }) };
@@ -72,12 +106,31 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     check('0.39.0b16 a call for nobody is refused, and one for all of a kind is for every one of the home\'s, named or not', st(nobody, 'input_boolean.seen') === 'off' && [st(all, 'switch.x'), st(all, 'switch.other'), st(all, 'input_boolean.seen')].join() === 'on,on,on', [st(nobody, 'input_boolean.seen'), st(all, 'switch.x'), st(all, 'switch.other')]);
     const lost = [await held(F, [act('script.gone'), seen], SEEN), await held(F, [act('script.turn_on', 'script.gone'), seen], SEEN), await held(F, [act('automation.trigger', 'automation.none'), seen], SEEN), await held(F, [act('scene.turn_on', 'scene.z')], [isState('light.y', 'off')]), await held(F, [act('scene.turn_on', 'scene.z'), seen], SEEN)];
     check('0.39.0b16 a script, an automation or a scene that can\'t be read leaves what it would do untold', lost.slice(0, 4).every(cannot) && lost[4] === 'passes', lost);
+    // (they are in the home, and nobody could read them, or they are another function's: what is known of them is only whether they are on)
+    const G = Object.assign({}, F, { 'script.far': S('off'), 'automation.far': S('on'), 'automation.near': S('on') }), far = await play(G, [act('automation.turn_off', 'automation.far'), act('automation.toggle', 'automation.near'), act('script.far'), seen]);
+    const told = [await held(G, [act('script.far'), seen], SEEN), await held(G, [act('script.turn_on', 'script.far'), seen], SEEN), await held(G, [act('automation.trigger', 'automation.far'), seen], SEEN), await held(G, [act('automation.turn_off', 'automation.far'), seen], SEEN)];
+    check('0.39.0b16 an automation of the home that isn\'t played here is off once it is turned off, and a script that isn\'t stops nothing', [st(far, 'automation.far'), st(far, 'automation.near'), st(far, 'input_boolean.seen')].join() === 'off,off,on', [st(far, 'automation.far'), st(far, 'automation.near'), st(far, 'input_boolean.seen')]);
+    check('0.39.0b16 ... what one of them would do that is started can\'t be told', told.slice(0, 3).every((x) => /it can't say what it does/.test(x)) && told[3] === 'passes', told);
   }
   // what the engine does itself, and what it hands back
   {
     const F = { 'light.x': S('on', { supported_color_modes: ['brightness'], color_mode: 'brightness', brightness: 50 }), 'cover.x': S('open', { current_position: 100, is_closed: false }), 'input_datetime.d': S('2026-01-01 08:00:00', { has_date: true, has_time: true, timestamp: 0 }), 'counter.c': S('0', { step: 1 }) }, st = (e, id) => e.get(id);
     const snap = await play(F, [{ action: 'scene.create', data: { scene_id: 'before', snapshot_entities: ['light.x', 'cover.x'] } }, act('light.turn_off', 'light.x'), act('cover.close_cover', 'cover.x'), act('scene.turn_on', 'scene.before')]);
     check('0.39.0b16 a scene made on the way puts back what it was made of', [st(snap, 'light.x').state, st(snap, 'light.x').attributes.brightness, st(snap, 'cover.x').state].join() === 'on,50,open' && !Object.keys(snap.dim).length, [st(snap, 'light.x'), st(snap, 'cover.x').state]);
+    // run by hand or by another automation, it is Home Assistant that says what the trigger was: none, so no id is met, whatever it is called
+    const ids = ['manual', 'trigger', 'undefined', 'null', 'None', 'automation'], pick = { triggers: ids.map((id) => ({ trigger: 'event', event_type: 'go_' + id, id })), actions: [{ choose: [{ conditions: [{ condition: 'trigger', id: ids }], sequence: [act('input_boolean.turn_off', 'light.x')].concat(seen) }], default: [act('light.turn_off', 'light.x')] }] };
+    const by = async (go) => { const e = new Sandbox(opts(Object.assign({}, GO, F), autos([act('automation.trigger', 'automation.b')], pick))); await e.start(); await go(e); return `${st(e, 'light.x').state},${st(e, 'input_boolean.seen').state}`; };
+    const forced = [await by((e) => e.userRun('automation.b', false)), await by((e) => e.userSet('input_boolean.go', 'on')), await by((e) => e.userCall('automation.trigger', { skip_condition: false }, ['automation.b']))], real = [await by((e) => e.userEvent('go_manual')), await by((e) => e.userRun('automation.b', true, 0))];
+    check('0.39.0b16 a run nobody triggered meets no trigger id, one that a trigger started or stands for does', forced.every((x) => x === 'off,off') && real.every((x) => x === 'on,on'), [forced, real]);
+    // a helper somebody sets by hand goes on from there: a counter counts from it, a timer said to be idle never ends
+    const hand = new Sandbox(opts(Object.assign({}, GO, { 'counter.c': S(2, { step: 1 }), 'timer.t': S('active', { duration: '0:05:00', finishes_at: new Date(T0 + 300000).toISOString() }) }), autos([act('counter.increment', 'counter.c')], { triggers: [{ trigger: 'event', event_type: 'timer.finished' }], actions: [seen] })));
+    await hand.start(); const due = hand.pending().length; await hand.userSet('counter.c', '7'); await hand.userSet('timer.t', 'idle'); await hand.userSet('input_boolean.go', 'on'); await hand.advance(600000);
+    check('0.39.0b16 a helper set by hand goes on from what it was set to', due === 1 && [st(hand, 'counter.c').state, st(hand, 'timer.t').state, st(hand, 'input_boolean.seen').state].join() === '8,idle,off', [due, st(hand, 'counter.c'), st(hand, 'timer.t'), st(hand, 'input_boolean.seen')]);
+    // started over while it was in its last step: the first run didn't get to its end, whatever Home Assistant's trace calls it
+    const over = new Sandbox(opts(Object.assign({}, GO), [{ id: 'automation.a', cfg: { mode: 'restart', triggers: [sw('input_boolean.go', 'on')], actions: [{ delay: { minutes: 5 } }] } }])); await over.start();
+    for (const to of ['on', 'off', 'on']) await over.userSet('input_boolean.go', to); await over.advance(600000);
+    const ends = over.log.filter((x) => x.kind === 'run').map((x) => x.outcome).join();
+    check('0.39.0b16 a run started over in its last step is told as cancelled, and the one after it as finished', ends === 'cancelled,finished' && over.log.some((x) => x.kind === 'note' && x.code === 'restart'), ends);
     const vars = await play(F, [act('automation.trigger', 'automation.b', { variables: { n: 7 } })], { triggers: [], actions: [seen] }, { full: true }), got = (vars.log.find((x) => x.kind === 'call' && x.key === 'automation.b') || {}).vars;
     check('0.39.0b16 what automation.trigger hands on is there in the run', !!got && got.n === 7, got);
     const at = await play(F, [act('input_datetime.set_datetime', 'input_datetime.d', { timestamp: 1767323045 })], null, { tz: 'America/New_York' }), half = await play(F, [act('input_datetime.set_datetime', 'input_datetime.d', { time: '9:30' })]);

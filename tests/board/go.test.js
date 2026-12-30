@@ -6,7 +6,7 @@ const { check, done } = suite('board-go');
 
 const DOOR = 'cover.garage_door', TIMER = 'timer.garage_open';
 // a saved check of the garage: the door is opened, and the timer is (or, wrongly, isn't) running then
-const mk = (id, name, end) => ({ id, name, at: 1, items: [], answers: [], start: { [DOOR]: { state: 'closed', attributes: {} }, [TIMER]: { state: 'idle', attributes: {} } }, steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: DOOR, state: 'open' }], expect: [{ k: 'state', id: TIMER, state: end }] });
+const mk = (id, name, end) => ({ id, name, at: 1, items: [], answers: [], start: { [DOOR]: { state: 'closed', attributes: {} }, [TIMER]: { state: 'idle', attributes: { duration: '0:15:00' } } }, steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: DOOR, state: 'open' }], expect: [{ k: 'state', id: TIMER, state: end }] });
 const seed = (page, lid, list) => el(page, async (b, [l, cs]) => { cs.forEach((c) => { c.start['sun.sun'] = b._hass.states['sun.sun']; }); await fbSeed(b, l, cs); await b._runChecks(l, null, true); }, [lid, list]);
 const home = async (page) => { await el(page, (b) => { b._closeDrawer(); b._showPage({ page: 'home', parts: [] }); }); await until(() => el(page, (b) => (b._page && b._page.page === 'home' && b._$.page.querySelector('.hcard')) || null), 8000); };
 const mode = (page, m) => until(() => el(page, (b, x) => (b._dw.state && b._dw.state.mode === x && !b._page ? true : null), m), 10000).catch(() => null);

@@ -2,12 +2,15 @@
 
 ## Unreleased
 
-0.39.0b16 has what an outside review found in 0.39.0b15, and what lay behind the findings of the last rounds: the sandbox now reads every action by
-Home Assistant's own list of what each takes, and where it doesn't know what an action comes to it says so, and nothing that goes by it passes.
-0.39.0b15 wasn't published: this has all of it. A second review, of this version before it went out, found six places where a strong word
-("passes", "exactly the same", "shown by") was what was left when a short telling found nothing to say: each now comes from everything there is.
+**The sandbox is now Home Assistant itself.** Until now it was written for the board by hand, some 4,000 lines that did what Home Assistant does, and most of what
+outside reviews found in the last six rounds was a place where it did a little less, and answered all the same. That copy is gone. A scenario is now
+played by the Home Assistant you have installed, started a second time beside your own, sealed off, with stand-ins for your devices and a clock of its own. Triggers,
+conditions, templates, waits, modes, scripts, helpers, scenes and actions do there what they do at home, because it is the same code.
+And what came of a run is now said in one place, which every screen asks: Checks, Compare, Explore, Keep, Try variations and Versions can't answer one question two ways any more.
 
-A third review, of the same version, found five more places where an answer was stronger than what it rested on:
+It has what outside reviews found in 0.39.0b15 and in this version before it went out. 0.39.0b15 wasn't published: this has all of it.
+
+The answers that were stronger than what they rested on:
 
 - **Compare on recorded history now has every start made by a call**, for automations with a time or state trigger too. It asked
   the recorder only about automations whose trigger it can't see, so pressing Run on any other was missing from both versions, and
@@ -18,13 +21,19 @@ A third review, of the same version, found five more places where an answer was 
   under a rule it has just shown broken. A rule about two things being on together points to the step where that began. What
   the scenario itself sets has its place in that order too: a message moved before a wait goes out before what the wait is for.
 - **Explore no longer offers what it couldn't know.** A scenario in which something was decided by a value the sandbox doesn't
-  have (the brightness a light profile sets, say) is listed as "Couldn’t tell what comes of this", with the reason and Show, and
+  have (what an integration's own action came to, say) is listed as "Couldn’t tell what comes of this", with the reason and Show, and
   doesn't count towards a suggested rule. A saved check already said "couldn't tell" there; Explore, its suggestions and a
-  recorded check now ask the same question in the same place.
+  recorded check now ask the same question in the same place. A rule it couldn't look at is said to be one, by name and with why, and isn't
+  counted with those that held.
 - **Keep checks before it saves.** What you keep from Explore is run as the saved checks it will become; if one can't be
-  confirmed, nothing is saved and it says which.
+  confirmed, nothing is saved and it says which. One kept to show a broken rule has to break it again.
 - **The Checks panel follows the integration.** A "Passes" that the integration no longer keeps left the open panel only when
   it was opened again.
+- **Whose doing a recorded change was** is found however long before the period that run began, for a script or an automation, called directly or through
+  others. A run that began hours before was a stranger's, so its call was played as if by hand. Where the recorder has already let go of the start, Compare says that
+  it can't tell.
+- **What broke a rule is the thing that did**, never something that happened in the same second. A message at the same moment as the break was named as its cause.
+- **What came of a kept check is told by one word everywhere.** A saved result that couldn't be told was a failure on one screen and "couldn't tell" on another.
 
 Saved checks run once more after this update.
 
@@ -33,10 +42,9 @@ Saved checks run once more after this update.
 - **What isn't known in the sandbox is told apart from what is.** An action of an integration's own, a scene it can't read, a thermostat only told to
   turn on: what comes of those isn't known, the Timeline says so, and a check that something in it goes by says **can't tell**, with what it
   was. Such a check could pass. It is known again as soon as it is set.
-- **The documentation lists every action the sandbox does** ([The actions it does](docs/sandbox.md#the-actions-it-does)), and what of each is left out.
-- **The sandbox does more**: a thermostat's humidity and swing, a cover's tilt, a fan's direction, steps and presets, a humidifier's humidity and mode, a player's
-  source, shuffle, repeat and volume steps, away mode, a list's options, a scene made on the way (to put lights back as they were), and what a
-  script answers.
+- **The sandbox does everything Home Assistant does with an automation or a script**, with no list of what is supported: every trigger and condition of its own, template and
+  device ones included, every step, and helpers, groups, scenes and MQTT entities. `closest()` and `distance()` read the sandbox's own places, where they read your real home.
+- **An automation Home Assistant wouldn't take isn't taken in the sandbox**, and the board says why.
 
 ### Changed
 
@@ -54,6 +62,8 @@ Saved checks run once more after this update.
   stays as recorded, and the answer says that it can't tell what your change would have done then.
 - **An action is refused as Home Assistant refuses it**, and the run stops there: a value it doesn't take, one that is missing, a mode the thing hasn't got, a
   fan with no speeds told one, a call with nothing to do it to. The sandbox went on as if it had worked.
+- **The sandbox takes memory of its own while it is used**, about 200 MB, given back a quarter of an hour after. It starts when you open it or a saved check runs, which takes a few seconds the
+  first time.
 - **What is unavailable is passed over**, as in Home Assistant. The sandbox turned it on.
 - **`homeassistant.turn_on` does nothing to a cover, a valve or a lock**, as in Home Assistant, which has no such action for them. The sandbox opened or locked
   them. A group is its members.
@@ -75,9 +85,6 @@ Saved checks run once more after this update.
   when an older answer arrives late.
 - **Compare on recorded history says whose value it is** that the record is held to: the saved version's, where the edited one sets another, or at another time.
 - **Two answers about the same checks can't come in the wrong order any more**: each says which look at them it is of.
-- **What an action comes to is what Home Assistant would show**, down to the attributes: a number reads 0.8 and not 0.7999999999999999, a valve says it is closed, a
-  player that is off tells nothing of what it plays, a list that has nothing chosen steps back to its last, and a value of the wrong kind stops the run. Held to
-  Home Assistant by thousands of made-up actions.
 - **Explore and Shake it tell apart what they took for the same**: a message sent sooner or later, a second time on at another moment, an automation that began and is still
   waiting, or was stopped before it did anything. What is shown of a scenario goes on until all that is said of it has happened, and a rule about something whose
   state wasn't known isn't offered. Found by thousands of made-up pairs of runs, which now hold each of these claims to what the runs did.
@@ -85,6 +92,7 @@ Saved checks run once more after this update.
   check stayed gone. The same for a function taken off the list, or its layout.
 - **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
   (`timestamp`).
+- **A check keeps a select's options however many there are.** A long list was left out of what a check starts from, so the check could tell a select to be none of them.
 
 ## 0.39.0b15 (2026-12-29)
 

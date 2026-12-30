@@ -605,7 +605,7 @@ test('0.39.0 Home: a check added or changed on another board, a row dismissed th
   await fake.setState('input_boolean.hz_a', 'off', { friendly_name: 'HZ by hand' });
   await fake.setState('input_boolean.hz_b', 'off', { friendly_name: 'HZ other' });
   fake.aside = {};
-  const door = (id, name, state) => ({ id, name, at: Date.now(), start: { 'sun.sun': { state: 'above_horizon', attributes: {} }, 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state }] });
+  const door = (id, name, state) => ({ id, name, at: Date.now(), start: { 'sun.sun': { state: 'above_horizon', attributes: {} }, 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state }] });
   await el(page, (b, [l, c]) => fbSeed(b, l, [c]), [garage, door('hz1', 'Door starts the timer', 'active')]);
   await el(page, async (b, l) => { await b._runChecks(l, null, true); b._store._answers.delete('home'); await b._showPage({ page: 'home', parts: [] }); }, garage);
   // (what a card says of its checks: the line of why it needs a look, else the last word at its foot)

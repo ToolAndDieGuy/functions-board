@@ -438,24 +438,29 @@ BANNED_MODULES = (
 # (0.39.0, the maintainer's word: keep a record of the MQTT messages that start automations) the one exception: listening, through Home
 # Assistant's own MQTT, in the one file that does it. Never sending
 LISTENS = ("heard.py: homeassistant.components.mqtt", "heard.py: homeassistant.components.mqtt.async_subscribe")
+# (0.39.0b16) the sandbox's process: Home Assistant's own code for messages on MQTT and webhooks runs in it, with every kind of socket taken
+# away before any of it is loaded. These of its files run there and nowhere else (the check below); the rest of bench/ is held as all is
+SEALED = {f"bench/{x}.py" for x in ("calls", "child", "clock", "feeds", "home", "mqtt", "play", "record", "things", "triggers", "zwave")}
+INSIDE = ("homeassistant.components.mqtt", "homeassistant.components.webhook")
 BANNED_CALLS = ("open_connection", "create_connection", "start_server", "async_get_clientsession", "get_async_client", "async_create_clientsession")
 
 
 def _imports_and_calls() -> tuple[list[str], list[str]]:
     mods, calls = [], []
     for py in sorted(INTEGRATION.rglob("*.py")):
+        name = py.relative_to(INTEGRATION).as_posix()
         tree = ast.parse(py.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                mods += [f"{py.name}: {a.name}" for a in node.names]
+                mods += [f"{name}: {a.name}" for a in node.names]
             elif isinstance(node, ast.ImportFrom):
                 base = "." * node.level + (node.module or "")
-                mods.append(f"{py.name}: {base}")
-                mods += [f"{py.name}: {base}.{a.name}" for a in node.names]
+                mods.append(f"{name}: {base}")
+                mods += [f"{name}: {base}.{a.name}" for a in node.names]
             elif isinstance(node, ast.Attribute) and node.attr in BANNED_CALLS:
-                calls.append(f"{py.name}: .{node.attr}")
+                calls.append(f"{name}: .{node.attr}")
             elif isinstance(node, ast.Name) and node.id in BANNED_CALLS:
-                calls.append(f"{py.name}: {node.id}")
+                calls.append(f"{name}: {node.id}")
     return mods, calls
 
 
@@ -463,9 +468,24 @@ def test_python_imports_nothing_that_reaches_the_network() -> None:
     """A5: no HTTP client, socket, mail, DNS or cloud module, and none of Home Assistant's web sessions."""
     mods, calls = _imports_and_calls()
     assert len(mods) > 20  # the walk found the imports
-    bad = [m for m in mods if m not in LISTENS and any(m.split(": ", 1)[1] == b or m.split(": ", 1)[1].startswith(b + ".") for b in BANNED_MODULES)]
-    assert bad == [] and calls == [], (bad, calls)
+    of = lambda m, names: any(m.split(": ", 1)[1] == b or m.split(": ", 1)[1].startswith(b + ".") for b in names)  # noqa: E731
+    bad = [m for m in mods if m not in LISTENS and of(m, BANNED_MODULES) and not (m.split(":")[0] in SEALED and of(m, INSIDE))]
+    # (the one that takes the sockets away names them)
+    assert bad == ["bench/child.py: socket"] and calls == ["bench/child.py: .create_connection"], (bad, calls)
     assert not re.search(r"async_publish|\bpublish\(", (INTEGRATION / "heard.py").read_text(encoding="utf-8"))
+
+
+def test_what_runs_sealed_runs_nowhere_else() -> None:
+    """A5 (0.39.0b16): what of the sandbox may load Home Assistant's MQTT is loaded by its own process alone, after that has no socket left."""
+    there = {p.relative_to(INTEGRATION).as_posix() for p in (INTEGRATION / "bench").glob("*.py")}
+    out_here = {"bench/__init__.py", "bench/host.py", "bench/home_of.py", "bench/marks.py", "bench/given.py"}
+    assert there == SEALED | out_here
+    mods, _ = _imports_and_calls()
+    sealed = {f[6:-3] for f in SEALED}
+    reached = [m for m in mods if m.split(":")[0] not in SEALED and set(re.split(r"[ .:]+", m.split(": ", 1)[1])) & sealed and (m.startswith("bench/") or "bench" in m.split(": ", 1)[1])]
+    assert reached == [], reached
+    main = (INTEGRATION / "bench" / "child.py").read_text(encoding="utf-8").partition("def main()")[2]
+    assert main.index("_seal()") < main.index("import home") and "homeassistant" not in main.partition("_seal()")[0]
 
 
 def test_manifest_keeps_it_local() -> None:

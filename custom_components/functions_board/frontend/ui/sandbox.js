@@ -1,4 +1,4 @@
-import { sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { newsOf, sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -114,7 +114,7 @@ export const sandboxPart = joinPart('sandbox', {
       m.innerHTML = dialog({ help: 'sandbox#what-it-is-and-what-it-isnt',
         cls: 'sbxdlg', icon: 'mdi:flask-outline', title: T('sbxi_title'), lead: T('sbxi_lead'),
         body: `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('sbxi_bottom')}</span></div>`
-          + fold({ title: T('sbxi_limits_h'), body: `<ol class="sbxl">${li([T('sbxi_l_board'), T('sbxi_l_devices'), T('sbxi_l_calls'), T('sbxi_l_triggers'), T('sbxi_l_ask'), T('sbxi_l_tpl'), T('sbxi_l_nodered'), T('sbxi_l_copy'), T('sbxi_l_time')])}</ol>` })
+          + fold({ title: T('sbxi_limits_h'), body: `<ol class="sbxl">${li([T('sbxi_l_board'), T('sbxi_l_devices'), T('sbxi_l_calls'), T('sbxi_l_triggers'), T('sbxi_l_ask'), T('sbxi_l_nodered'), T('sbxi_l_copy'), T('sbxi_l_time')])}</ol>` })
           + `<label class="chk"><input type="checkbox" name="sbxwhole"${this._data.ui.sbxWhole ? ' checked' : ''}>${T('sbxi_whole')}</label>`
           + `<label class="chk"><input type="checkbox" name="sbxskip"${this._data.ui.sbxIntro === false ? ' checked' : ''}>${T('sbxi_skip')}</label>`,
         // already open: the dialog is to read again, and its button keeps the ticks
@@ -215,8 +215,10 @@ export const sandboxPart = joinPart('sandbox', {
       g.tab = (dw && dw.tab0) || 'tl';
       if (dw && dw.tab0) { g.view = 'see'; delete dw.tab0; }
       if (check) { g.split = true; g.view = 'see'; }
-      this._sbx = g;
-      try { await g.eng.start(); } catch (e) { this._sbxFailed(g, e); }
+      // (nothing can be done on it until Home Assistant's engine has taken the configs: the buttons of the one before it wait too)
+      this._sbx = g; g.busy = true;
+      if (this._$.drawer.querySelector('.sbctl button')) this._renderSbx();
+      try { await g.eng.start(); } catch (e) { this._sbxFailed(g, e); } finally { g.busy = false; }
     },
     // an action in a few words, for step-through and coverage
     _actText(a) {
@@ -682,7 +684,7 @@ export const sandboxPart = joinPart('sandbox', {
     },
     // what one thing you did came to, in a sentence: what it started, what it changed, what it left waiting
     _sbxSum(act) {
-      const g = this._sbx, log = g.eng.log.filter((e) => e.id >= act.a && e.id <= act.b), nm = (k) => this._boxName(k);
+      const g = this._sbx, log = newsOf(g.eng.log).filter((e) => e.id >= act.a && e.id <= act.b), nm = (k) => this._boxName(k);
       const started = [...new Set(log.filter((e) => e.kind === 'trigger').map((e) => e.key))];
       const changed = new Map();
       // (each as it came out of it: the state it was left in, where that changed; where it stayed as it was, what of it did.

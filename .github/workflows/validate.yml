@@ -86,6 +86,13 @@ jobs:
         run: node tests/affected.js --ci "$BASE"
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || (github.event_name == 'push' && github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/')) && 'origin/main' || 'all' }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      # (0.39.0b16) the sandbox is Home Assistant's own core in a process of its own: whatever plays a scenario needs it
+      - name: Home Assistant, which the sandbox runs (tests/setup.sh python)
+        run: sh tests/setup.sh python
       - name: Syntax
         run: find custom_components/functions_board/frontend -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Self-test, rules, library
@@ -140,6 +147,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      # (0.39.0b16) the sandbox is Home Assistant's own core in a process of its own: whatever plays a scenario needs it
+      - name: Home Assistant, which the sandbox runs (tests/setup.sh python)
+        run: sh tests/setup.sh python
       - name: Node packages
         run: npm ci --no-audit --no-fund
       - name: Playwright's Chromium (cached by its version)

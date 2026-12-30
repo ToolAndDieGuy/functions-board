@@ -99,7 +99,7 @@ better.
 
 ## The sandbox did something my home wouldn't
 
-The sandbox is held to Home Assistant's own core by tests on every change, but it can't know everything ([What it can't
+The sandbox runs Home Assistant's own engine, but it can't know everything ([What it can't
 show you](sandbox.md#what-it-cant-show-you)): devices answer at once, values don't drift, integrations' own logic and
 Node-RED flows don't run. If it's none of those, please report it: the steps you took and the automations' YAML are what
 helps. Each difference found becomes a test of its own.
@@ -209,3 +209,14 @@ Home Assistant's [blueprints](https://www.home-assistant.io/docs/automation/usin
   that needs nothing from your setup: what Import got right or wrong, what the board showed you, what you tried in the
   sandbox.
 - **Questions and ideas**: [Discussions](https://github.com/ToolAndDieGuy/functions-board/discussions).
+
+## "The sandbox gave no answer"
+
+The sandbox runs in a process of its own beside Home Assistant ([what that is](sandbox.md#what-it-is-and-what-it-isnt)). It couldn't be started, or didn't answer
+in 45 seconds. What the message says after the colon is why.
+
+- **It takes about 200 MB of memory** while it is used. On a machine that has none left it is ended by the system: close other things, or try again
+  later.
+- **The first time after an update** takes longest: Home Assistant is loaded once more. Try it again.
+- If it keeps happening, please report it with a diagnostics file, which says how the sandbox's process ended. Nothing in your home depends on it: automations go on as
+  always, and saved checks say **couldn't tell** meanwhile.

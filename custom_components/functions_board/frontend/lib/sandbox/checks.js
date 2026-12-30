@@ -101,6 +101,9 @@ export const expEnts = (x) => (isRule(x) ? ruleEnts(x) : x && (x.k === 'state' |
 // needed to say anything of it (what the run read, what its expectations and the function's rules name); and, while there is room,
 // the rest of the function's pieces. (A rule's entity was left out, so every such check asked to be recorded again, for ever; and
 // one recorded again lost a state it had, of a piece no longer on the board.)
+// (0.39.0b16) what one of these is set up with, which its state says beside what it is: how long a timer runs, what a select can be. Home
+// Assistant goes by it for whatever it is told to do
+const setUp = (id) => ({ timer: 'duration', select: 'options', input_select: 'options' })[id.split('.')[0]];
 // states: the home's as the run started; had, rec: { id: { state, attributes } }; need, more: ids
 // → { start, unknown: the ones needed that nothing knows }
 export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } = {}) {
@@ -108,8 +111,8 @@ export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } 
   const keep = (k, v) => {
     if (!EXACT_RE.test(k) || start[k] || !v) return;
     const attributes = {};
-    // (big attributes left out)
-    Object.entries(v.attributes || {}).forEach(([n, x]) => { try { if (JSON.stringify(x).length <= 400) attributes[n] = x; } catch (e) { /* not kept */ } });
+    // (big attributes left out, but not what the thing is set up with: a select without its options can be told to be none of them)
+    Object.entries(v.attributes || {}).forEach(([n, x]) => { try { if (JSON.stringify(x).length <= (n === setUp(k) ? 3000 : 400)) attributes[n] = x; } catch (e) { /* not kept */ } });
     start[k] = { state: String(v.state), attributes };
   };
   Object.entries(had).forEach(([k, v]) => keep(k, v));
@@ -191,7 +194,13 @@ export async function playCheck(c, o, live) {
   const states = Object.assign({}, live);
   // (0.36.4, D10) the states as they were captured, attributes and all (none captured: none), at the check's own time
   const when = new Date(c.at).toISOString();
-  Object.entries(c.start).forEach(([k, v]) => { states[k] = Object.assign({}, live[k] || {}, { state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }); });
+  // (what one was set up with and its capture left out, a select with a long list of options, is the home's now: said below, once it is told to do something)
+  const lent = new Set();
+  Object.entries(c.start).forEach(([k, v]) => {
+    const attributes = Object.assign({}, v.attributes), of = setUp(k), here = of && ((live[k] || {}).attributes || {})[of];
+    if (here != null && attributes[of] == null) { attributes[of] = here; lent.add(k); }
+    states[k] = Object.assign({}, live[k] || {}, { state: v.state, attributes, last_changed: when, last_updated: when });
+  });
   const answers = c.answers.slice();
   let unsure = null;
   const eng = new Sandbox(Object.assign({}, o, {
@@ -223,7 +232,7 @@ export async function playCheck(c, o, live) {
   // on what it was before, the home's now (a "from", a number crossing a line, the same state set again), whatever the change. Turning it the
   // other way once can't show that (18 and 19 both miss a "from 20"), so such a check is unsure. Something set that no trigger listens to is
   // the check's own: a pass
-  const prevDep = [...eng.heard].filter((id) => !mine(id));
+  const prevDep = [...eng.heard].filter((id) => !mine(id)).concat([...lent].filter((id) => eng.log.some((e) => e.kind === 'call' && (e.ents || []).includes(id))));
   // (0.39.0b4) the runs that had begun and weren't over as it ended: how such a run ends isn't known yet. One that is to run to
   // the end or to be stopped, with nothing over that says so, can't be told (never "got none": it is running)
   const going = sbxGoing(eng);

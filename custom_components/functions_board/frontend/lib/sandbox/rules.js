@@ -55,7 +55,6 @@ export const ruleSubjects = (x) => (isRule(x) ? [...(x.k === 'times' && ruleCoun
 export const ruleEnts = (x) => ruleSubjects(x).map((s) => s.id);
 // (0.39.0b16) what of it was unknown at any point of this run (engine_vague.js): [its subjects]. Any, and it can't be told of it
 export const ruleDim = (eng, x) => ruleSubjects(x).filter((s) => eng.everVague(s.id, s.attr));
-export const ruleVague = (eng, x) => ruleDim(eng, x).length > 0;
 
 // (0.39.0b3) a number as it is typed into a form, read in one place: → { v }, what it comes to in whole `unit`s (seconds
 // of a rule's time: unit 1, 60 or 3600; a count: 1; a wait's milliseconds: 1000), or { bad }, what is wrong with it:

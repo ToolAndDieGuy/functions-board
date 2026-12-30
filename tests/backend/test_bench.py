@@ -141,6 +141,55 @@ async def test_one_without_an_end(hass: HomeAssistant, host: Host) -> None:
     assert "error" not in out and "binary_sensor.door" in lines(out, "state")
 
 
+def alive(group: int) -> bool:
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+async def gone(group: int) -> bool:
+    for _ in range(50):
+        if not alive(group):
+            return True
+        await asyncio.sleep(0.1)
+    return False
+
+
+async def test_it_ends_with_all_it_started(hass: HomeAssistant, host: Host) -> None:
+    """A scenario is played in a copy of the process: ended for taking too long, the copy goes too. One that ends by itself says with what."""
+    forever = {"triggers": [{"trigger": "event", "event_type": "go"}], "conditions": ["{% for a in range(99999) %}{% for b in range(99999) %}{% endfor %}{% endfor %}"], "actions": []}
+    ok = a_set({"automation.lamp": LAMP}, {"binary_sensor.door": {"state": "off"}})
+    play = {"set": "ok", "steps": OPEN}
+    # (the first of a set is played in the process itself, the ones after it in a copy)
+    await host.play("h", {"ok": ok, "s": a_set({"automation.x": forever})}, [{"set": "s", "steps": []}])
+    (w,) = [w for w in host.workers if w.proc]
+    group = w.proc.pid
+    with patch.object(host_module, "LIMIT", 1), patch.object(host_module._Worker.ask, "__defaults__", (1,)):
+        (out,) = await host.play("h", {}, [{"set": "s", "steps": [{"do": "event", "type": "go"}]}])
+    assert "no answer" in out["error"] and await gone(group)
+    # nobody asks it any more (Home Assistant went without a word): it goes by itself
+    assert "error" not in (await host.play("h", {}, [play]))[0]
+    group = w.proc.pid
+    w.proc.stdin.close()
+    assert await gone(group)
+    # ... and whoever asks next is answered by a new one, as after the system ended it
+    assert "error" not in (await host.play("h", {}, [play]))[0]
+    os.killpg(w.proc.pid, 9)
+    assert "error" not in (await host.play("h", {}, [play]))[0]
+    told = host.counts()
+    assert (told["played"], told["processes"]) == (5, 1) and told["no_answer"] == {"no answer in 1 seconds": 1, "its process ended (0)": 1, "its process ended (-9)": 1}, told
+    # (what a scenario's own fault says may name what is in the home)
+    with patch.object(host_module._Worker, "_line", return_value={"error": "KeyError: light.of_somebody", "trace": ""}):
+        assert "somebody" in (await host.play("h", {}, [play]))[0]["error"]
+    assert host.counts()["no_answer"]["it failed"] == 1 and "somebody" not in str(host.counts())
+    # one that ends whatever process it is asked of is said to: no third try
+    with patch.object(host_module._Worker, "_line", side_effect=host_module.Ended("its process ended (-9)")):
+        (out,) = await host.play("h", {}, [play])
+    assert out == {"error": "its process ended (-9)"} and host.counts()["no_answer"]["its process ended (-9)"] == 3
+
+
 async def test_it_is_sealed(hass: HomeAssistant, host: Host) -> None:
     """It is given none of Home Assistant's environment (its keys are there), and has no way out."""
     seen: dict[str, Any] = {}
@@ -174,6 +223,10 @@ async def test_the_command(hass: HomeAssistant, hass_ws_client, hass_read_only_a
     other = await hass_ws_client(hass, hass_read_only_access_token)
     await other.send_json_auto_id(ask)
     assert (await other.receive_json())["error"]["code"] == "unauthorized"
+    # (the diagnostics file says how it goes: numbers, and nothing of what was played)
+    await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": False})
+    told = (await ws.receive_json())["result"]["sandbox"]
+    assert told["played"] == 1 and told["no_answer"] == {} and told["slowest_ms"] > 0 and set(told) == {"played", "slowest_ms", "no_answer", "processes", "at_most"}
     procs = [w.proc for w in hass.data[DATA_KEY].bench.workers]
     assert await hass.config_entries.async_unload(entry.entry_id)
     for p in procs:
@@ -188,6 +241,30 @@ async def test_an_update_before_the_restart(hass: HomeAssistant, tmp_path) -> No
     one = await hass.async_add_executor_job(copied, tmp_path)
     assert (one / "child.py").read_bytes() == (host_module.SOURCE / "child.py").read_bytes()
     assert [p.name for p in tmp_path.iterdir()] == [one.name] and await hass.async_add_executor_job(copied, tmp_path) == one
+
+
+async def test_a_kind_that_cant_be_set_up(hass: HomeAssistant, tmp_path) -> None:
+    """A version of Home Assistant whose lights don't come up here: said, what is done to one isn't known from then on, and all else is played."""
+    await a_home(hass)
+
+    async def turn_on(_: Any) -> None:
+        """The home has it."""
+
+    hass.services.async_register("light", "turn_on", turn_on)
+    one = await hass.async_add_executor_job(copied, tmp_path)
+    file = one / "home.py"
+    was = file.read_text(encoding="utf-8")
+    at = "            if await async_setup_component(self.hass, domain, config):\n"
+    assert was.count(at) == 1
+    file.write_text(was.replace(at, '            if domain == "light":\n                raise RuntimeError("not today")\n' + at), encoding="utf-8")
+    host = Host(hass, one)
+    cfg = {**LAMP, "actions": [*LAMP["actions"], {"event": "after"}]}
+    (out,) = await host.play("h", {"s": a_set({"automation.lamp": cfg}, {"binary_sensor.door": {"state": "off"}})}, [{"set": "s", "steps": OPEN}])
+    proc = host.workers[0].proc
+    host.close()
+    await proc.wait()
+    assert out["without"] == {"light": "RuntimeError: not today"} and {"light.ceiling", "light.lamp"} <= out["dim"].keys() and "light.other" not in out["dim"]
+    assert [e["key"] for e in out["log"] if e["kind"] == "event"] == ["event:after"] and not out["broken"]
 
 
 HELPERS = {

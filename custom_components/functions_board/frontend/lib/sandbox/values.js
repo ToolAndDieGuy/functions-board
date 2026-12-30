@@ -155,44 +155,6 @@ export const fmtDurLong = (ms) => {
   const h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   return `${d}d ${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`;
 };
-// a template's result as a condition reads it (Home Assistant's result_as_boolean)
-export function asBool(v) {
-  if (typeof v === 'boolean') return v;
-  if (typeof v === 'number') return v !== 0;
-  if (typeof v === 'string') return ['1', 'true', 'yes', 'on', 'enable'].includes(v.trim().toLowerCase());
-  return false;
-}
-// part of an event's data matching what a trigger asks for
-export function subsetOf(want, got) {
-  if (want == null) return true;
-  if (typeof want !== 'object' || Array.isArray(want)) return canon(want) === canon(got) || String(want) === String(got);
-  if (!got || typeof got !== 'object') return false;
-  return Object.entries(want).every(([k, v]) => subsetOf(v, got[k]));
-}
-export const PYNUM_RE = /^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/;
-// Python's round(x, d): the float's exact value rounded, an exact tie to even (multiplying by 10^d first would make
-// ties of numbers that aren't: 4.45 is 4.4500000000000002, which rounds to 4.5); and a float as Home Assistant writes
-// it in a state (20.0, 21.5)
-export function pyRound(x, d) {
-  const s = Math.abs(x).toFixed(Math.min(100, d + 25)), i = s.indexOf('.');
-  if (/^50*$/.test(s.slice(i + 1 + d))) {
-    const cut = Number(s.slice(0, i + 1 + d)), last = Number(d === 0 ? s[i - 1] : s[i + d]);
-    return Math.sign(x) * (last % 2 ? Number((cut + Math.pow(10, -d)).toFixed(d)) : cut);
-  }
-  return Number(x.toFixed(d));
-}
-// (0.39.0b16, found by the generated calls) to fifteen digits, as it writes them: 0.7 and 0.1 are 0.8
-export function pyFloat(v) {
-  const n = Number(v.toPrecision(15)), e = n === 0 ? 0 : Math.floor(Math.log10(Math.abs(n)));
-  if (e < -4 || e >= 15) { const [m, x] = n.toExponential().split('e'); return `${m}e${x[0]}${x.slice(1).padStart(2, '0')}`; }
-  return Object.is(n, -0) ? '-0.0' : Number.isInteger(n) ? n.toFixed(1) : String(n);
-}
-// Python's str.isnumeric (digits only), int() and float() of a payload, and how Home Assistant writes the number
-export const pyNumber = (p) => {
-  const t = String(p).replace(/_/g, '').trim();
-  if (/^[+-]?(inf(inity)?|nan)$/i.test(t)) return null;
-  return PYNUM_RE.test(t) ? Number(t) : null;
-};
 // Python's ==, for what a Z-Wave value can be: True is 1, 1 is 1.0, a number is never the same as text
 export const sbxPyEq = (a, b) => { const n = (x) => (typeof x === 'boolean' ? +x : x); const x = n(a), y = n(b); return typeof x === typeof y && x === y; };
 // a choice picked on the Press row: a number-like value as a number, as the automation editor stores it

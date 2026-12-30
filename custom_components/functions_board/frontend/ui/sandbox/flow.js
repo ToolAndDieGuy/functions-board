@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): what one thing set off, step by step on the board: the arrows lit, the bar that steps through it.
-import { clock, esc, flowCrossings, flowPath, fmtDur, lessMotion, OUTCOME, sbxTopic, shorten, SVC_RE, T, tlLit, tlLitAt, tlStep } from '../../lib/index.js';
+import { clock, esc, flowCrossings, flowPath, fmtDur, lessMotion, newsOf, OUTCOME, sbxTopic, shorten, SVC_RE, T, tlLit, tlLitAt, tlStep } from '../../lib/index.js';
 
 export const sandboxPartFlow = {
     // ---- the flow view: what one thing you did set off, step by step on the board. Each step lights its arrow (or
@@ -26,7 +26,7 @@ export const sandboxPartFlow = {
     },
     _flowBuild(act) {
       const g = this._sbx, eng = g.eng, vis = this._visibleKeys(), E = this._visEdges();
-      const by = new Map(eng.log.map((e) => [e.id, e])), es = eng.log.filter((e) => e.id >= act.a && e.id <= act.b && e.kind !== 'note');
+      const by = new Map(eng.log.map((e) => [e.id, e])), es = newsOf(eng.log).filter((e) => e.id >= act.a && e.id <= act.b && e.kind !== 'note');
       // a board box for a key: itself, the MQTT box a topic is under (zigbee2mqtt/lamp for zigbee2mqtt/lamp/set), the
       // device box of an entity the board shows only as its device (an action on a device runs on its entities,
       // 0.11.1), the area, floor or label box it was reached through, or a temporary one

@@ -17,9 +17,8 @@ whole home. Published through HACS. Read this before changing anything.
   and back, and what needs you first), b11 (answers say what they rest on), b12 (Explore on a full function over a
   slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
-  same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: a service is read by Home
-  Assistant's own list, what isn't known is no pass, and whether an answer stands is one machine; then, from two reviews of it
-  before it went out: a strong word has evidence of its own, and whoever would call a run good asks one function). b14 and b15 weren't published. **It is being tried on a real home. No other new
+  same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: **the sandbox is Home Assistant's own core**, run sealed off in a process of its own, where it was a copy written by hand; **one
+  place says what came of a run**, the judge; whether an answer stands is one machine; and a strong word has evidence of its own). b14 and b15 weren't published. **It is being tried on a real home. No other new
   feature goes into 0.39.**
 - **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
@@ -64,7 +63,7 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 4. **The map**: after changing which part of the board calls which, `node scripts/gen_registry.js` (see Parts and the
    registry, `docs/dev/structure.md`).
 
-**Twelve rules that end most faults here** (0.39.0b9 to b16: what the outside reviews found had a dozen causes between them):
+**Rules that end most faults here** (0.39.0b9 to b16: what the outside reviews found had a dozen causes between them):
 
 - **The board's own data is changed through one door** (`functions_board/change`: `boarddata.py`; the page's side is
   `_boardChange` in `ui/saved.js`). A change names each thing and what it was read as, all of it happens or none, and
@@ -80,11 +79,15 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 - **"Nobody saw it" is never "it didn't happen".** A count, or a "never", is said with the time it is known for.
 - **A limit on what is shown never sits where the evidence is made**, and a limit on what is looked at travels with the
   answer. A log cut to twelve attributes made rules pass.
-- **What isn't known is never a pass, and a fix adds no guess.** What the sandbox can't know is marked by whoever leaves it so,
-  and noted as it is read (`engine_vague.js`). No threshold or rule of thumb unless the answer says it is one and a
-  verdict resting on it is "can't tell" (the table in `docs/dev/sandbox.md`); no second telling of something Home
-  Assistant knows without a generated check that holds it to Home Assistant; no claim about every case held by a few
+- **What isn't known is never a pass, and a fix adds no guess.** What the sandbox can't know is marked by whoever leaves it so (`bench/things.py`,
+  `bench/calls.py`), and noted as it is read, by the state machine itself. No threshold or rule of thumb unless the answer says it is one and a
+  verdict resting on it is "can't tell" (the table in `docs/dev/sandbox.md`); no claim about every case held by a few
   (`tests/claims.test.js`: a claim about runs is a property there).
+- **Never write down again what Home Assistant does.** The sandbox plays a scenario on its own core (`bench/`); beside it, ask Home Assistant. What is missing on the
+  bench is set up there from Home Assistant's code, or the answer says that it isn't known. What the board writes itself is what only the board knows: what may be tried, how it is told, what a rule
+  means. (Six rounds of outside findings were a hand-written copy doing a little less than Home Assistant.)
+- **What came of a run is the judge's to say** (`lib/sandbox/judge.js`, `b._judge`), in one word, whoever asks. No screen works out by itself whether a check passed, a rule held or a run
+  can be gone by; the static test holds them to it.
 - **A strong word is never an else.** "The same", "passes", "theirs", "shown by": each has evidence of its own, from all there
   is, and is never what is left when a short telling found nothing. Two runs are the same by `allOf` and `allDiff`
   (`lib/sandbox/outcome.js`; `cmpSame`, `cmpDiffers`), not by what is shown of them; a board's own run stands while it is the run the
@@ -92,7 +95,7 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 - **A tool is measured on a full function over a slow connection** (the weekly reference home: 80 ms on every answer),
   not on six pieces beside the server.
 - **One reader of a thing, one place for a question.** Before writing a second, look for the first and widen it. What a
-  run did is `lib/sandbox/outcome.js`'s to say, whether all it went by was known `lib/sandbox/known.js`'s, why one stopped
+  run did is `lib/sandbox/outcome.js`'s to say, what came of it `lib/sandbox/judge.js`'s, whether all it went by was known `lib/sandbox/known.js`'s, why one stopped
   `lib/stopped.js`'s, and which of two tellings of a thing are one `lib/pairs.js`'s and `pairs.py`'s. When two tools disagree, look for the second description before the fault.
 - **Going somewhere is `ui/go.js`'s.** A place is plain data; a part says how its own panel is opened (`places` in its
   plug); whoever leads there leaves the way back. No screen opens another by steps of its own.
@@ -234,6 +237,10 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     `putback.py` (`PutBack`: a snapshot put back), `pause.py` (`Pause`: the pause's facts and its one reconciler),
     `kept.py` (`KeptItems`: a copy of what is deleted), `unfinished.py` (an automation made again only in part says so
     in its own config), `gateway.py` (`Gateway`: the one place this side changes Home Assistant).
+  - **the bench** (0.39.0b16; `docs/dev/sandbox.md`): the sandbox's engine, `bench/`. Beside Home Assistant: `host.py` (starts the processes, hands out scenarios, ends them), `home_of.py`
+    (what the home is like), `given.py` (what an answer rests on) and `marks.py` (a value's fingerprint). In the sealed process alone, never imported beside Home Assistant: `child.py` (its way in and out),
+    `clock.py`, `home.py` (a home set up from Home Assistant's own core), `play.py` (a scenario's steps), `record.py` (what happened, written down), `things.py` (stand-ins for devices), `calls.py`
+    (actions of what isn't here), `feeds.py` (sun, zones, scenes, groups, helpers), `triggers.py` (doors for what only comes from outside), `mqtt.py`, `zwave.py`.
   - **in Home Assistant** (0.38.0): `entities.py` (`Hub`, `View`: how each function stands, for the entities and the
     board; it also tells boards when a check's answer no longer counts or a helper was set up again), its platforms
     `select.py`, `switch.py`, `button.py`, `sensor.py`, `binary_sensor.py`, `event.py` (thin), `changes.py` (what
@@ -252,8 +259,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     doing each recorded change was), `traces.py` (one way to the runs it
     keeps traces of), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
     automation held to its own usual).
-  - **what is worked out for the board**: `render.py` (0.39.0b12: `Renderer`, the templates of simulated runs, many at a
-    time, each text compiled once), `sources.py` (derived helper sources/rules, plus optional `include_templates`
+  - **what is worked out for the board**: `sources.py` (derived helper sources/rules, plus optional `include_templates`
     for Template Studio), `zwave.py` (a Z-Wave device's values, read from the node Z-Wave JS holds, including
     multi-endpoint child devices), `missing.py` (a Repair per function whose automations or scripts use an entity,
     device, area, floor or label that's gone, by `refs_of`, never a config read or a simulation; automations turned off
@@ -315,12 +321,10 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     - **the canvas**: `geometry.js` (`arrowGeo`, `orthoAll`, `focusSet`, `setCurved`, `setStyle`), `arrows.js` (how
       arrows look, the board's and the Map's), `frames.js`, `bundles.js`, `connectors.js`, `sections.js`, `clean.js`
       (`cleanLayout`).
-    - **the sandbox** (`sandbox/`; `docs/dev/sandbox.md`): `engine.js` (`class Sandbox`, with `engine_*.js`) on
-      `values.js`, `templates.js`, `feeds.js`, `devices.js`, `effects.js` (with `lights.js`, `colors.js`), `asked.js` (a call read
-      by the generated `services.js`), `engine_vague.js` (what isn't known, and who went by it) and `known.js` (whether all a run went by was known: asked by
-      everyone who would call what came of it so); `render.js` (`Renders`, a service: the one
-      place that asks Home Assistant for a simulated run's templates, together and each question once); `checks.js` (`cleanCheck`, `runCheck`),
-      `rules.js` (what a run is held to all the way through), `outcome.js` (what a run did and how it ended, for everyone who asks),
+    - **the sandbox** (`sandbox/`; `docs/dev/sandbox.md`): `bench.js` (`Bench`, a service: the one way to ask the integration to play scenarios), `engine.js` (`class Sandbox`: a scenario, and what the
+      bench said of it; with `engine_you.js`, what can be done here, `engine_triggers.js`, `engine_vague.js`, what isn't known of the end), `told.js` (what happened, in words), `judge.js` (`Judge`, a service:
+      **what came of a run**, for every screen) on `known.js` (whether all a run went by was known), `checks.js` (`cleanCheck`, `runCheck`),
+      `rules.js` (what a run is held to all the way through) and `outcome.js` (what a run did and how it ended); `values.js`, `feeds.js`, `devices.js` (topics, a device's triggers, as the page reads them);
       `compare.js` (an edit against what is saved); `replay.js` and `past.js` (recorded history); `explore.js`,
       `reach.js`, `seek.js`, `shake.js`, `suggest.js` and `vary.js` (looking for scenarios).
     - **the other tools**: `tune.js`, `steps.js` and `setting.js` (Edit: values in place, a step in Home Assistant's own
@@ -346,7 +350,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   - `tests/board/yamlhome.js`: a function written as Home Assistant YAML (the Diagnostics dialog's "YAML of a function",
     read into JSON) loaded into the fake under a label of its own, with a state for everything it names; for layout work
     on shapes like a real home's. Its fixtures are invented; a real home's YAML stays out of the repo.
-- `scripts/`: `bump.js` (version), `gen_sandbox_services.py` (what each service takes; `--check` weekly), `gen_registry.js` (the registry's log; `--check`, `--prune`), `release_zip.py` (the
+- `scripts/`: `bump.js` (version), `gen_registry.js` (the registry's log; `--check`, `--prune`), `release_zip.py` (the
   zip HACS installs, compared with the commit) and `release_order.py` (whether a version would be first in GitHub's
   list), both run by the release job, `gen_sandbox_triggers.py` (`docs/dev/sandbox.md`), `gen_entity_states.py` and
   `gen_entity_attrs.py` (Home health's facts about Home Assistant; `--check` weekly), `gen_template_catalog.py`,

@@ -4,68 +4,101 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
 
 [The other notes](README.md) · [How to work here](../../CLAUDE.md)
 
-- **Where it is** (after 0.38.2, `lib/sandbox/`, 14 modules in place of one of 3,400 lines): `engine.js` is `class Sandbox`
-  (its state, the clock and the work in hand, the start, the triggers read), with its methods by what they do in
-  `engine_you.js` (what the person does, and could), `engine_states.js` (states, events, MQTT, what follows),
-  `engine_triggers.js`, `engine_runs.js` (runs, templates, conditions) and `engine_actions.js`. Beside it: `values.js`
-  (limits, times, values as Python has them), `feeds.js` (helpers that follow, MQTT), `effects.js` (what an action does),
-  `asked.js` (what a call says, read by the generated `services.js`), `engine_vague.js` (what isn't known), `lights.js` and `colors.js` (a light told to turn on),
-  `devices.js` (per-entity, device and Z-Wave triggers; the generated `SBX_ETRIG`), `render.js` (`Renders`: what is asked of Home Assistant), `templates.js` (`sbxRewrite`,
-  `SBX_PRELUDE`), `checks.js`, `replay.js` (history), `explore.js` (coverage, and the steps a search does), `reach.js`, `shake.js`, `suggest.js` (Explore). One engine: the files are mixed
-  into one class, and a name in two of them is refused.
-- **Sandbox.** `class Sandbox` runs a function's automations and scripts on a copy of the states with its own clock.
-  Templates go to Home Assistant (`render.js`, 0.39.0b12 below) with `sbxRewrite()` renaming the state functions to `as_function`
-  stand-ins (`SBX_PRELUDE`) that read the sandbox's states (`fb_s`) and clock (`fb_t`). `SBX_ETRIG` is generated from
-  Home Assistant's own per-entity trigger classes: rerun `venv314/bin/python scripts/gen_sandbox_triggers.py` after
-  moving to a newer Home Assistant. Triggers with rules of their own are written by hand in `SBX_ETRIG_OWN` (0.20.1:
-  2026.12's `button.pressed` on event buttons with `press_count`, `button.held` repeating on the sandbox clock,
-  `button.hold_ended`); `since` keeps them off on an older Home Assistant (`haAtLeast`, from the board's
-  `hass.config.version` as `o.haVersion`). The order things happen in (0.11.2) is Home Assistant's: `_dispatch()` is
-  its event bus, so a state change or event made while another is being handed out waits in a queue until that one is
-  done, except a state change made while an event is handed out, which Home Assistant hands out at once (`evOut`,
-  0.16.1). Handing one out fires its triggers in order; for each, the automation's variables and conditions are looked
-  at first (`_triggered`), then its mode, then its run goes as far as it goes at once (to its first wait, an MQTT
-  publish or its end, `_parked`) before the next trigger. Only the waits listening when a change happened hear it
-  (`_listening`), and a wait it satisfies goes on after the handing out. In general (0.11.3) a run that awaits (woken
-  from a delay or a wait, after `mqtt.publish`, restarted while the old run stops) goes on only after the work in
-  hand: the handing out, or every timer due at that moment, which `advance` runs as one round (`_later`). 0.30.1
-  (#128): turns of the loop are counted where Home Assistant's tasks hand back (`_yield`): a nested sequence that
-  waited (`_nest`: a choose's or an if's branch, a sequence step, a repeat's pass) `NEST_TURNS` (3), a parallel step's
-  branches `PAR_TURNS` (2) more, an MQTT publish `PUB_TURNS` (4); the next queued run starts through `_later`; an MQTT
-  message's triggers are handed out like an event's (`evOut`). 0.39.0b8: everything that waits for a turn is in one queue
-  (`_soon`; `_later` is it, when something is in hand), so turns count the same after a change's handing out as in a round of
-  timers (a publish's four were one there), and an event is handed out as it is fired, never held back behind a change:
-  only what it starts waits its turn. The diff harness's mocked broker hands a publish back
-  on the loop's next turn (`_broker_echo_later`), as a broker does, not inside the publish. `tests/diff` holds all of
-  this to Home Assistant's core: when it finds a difference, put the smallest scenario that shows it in
-  `tests/diff/corpus.js` with the fix, and a check in `tests/sandbox.test.js`. Helpers that follow what they read
-  (0.11.2): `functions_board/sources` gives a template, min/max, threshold or group helper's `rule` (read from the
-  live entity, like the template listeners); the board passes them as `derived` (`_followRules`, which asks for any
-  it's missing) and the engine applies Home Assistant's rules (`sbxFollow`, `pyRound`) in `_onState` before the
-  automations hear the change. Whole home (`_data.ui.sbxWhole`, `_sbxReach`) adds the automations outside the function
-  that start from what it reads or changes, marked `outside` in the items (left out of coverage). A replay from
-  history (`_sbxHistory`) starts a sandbox from the states at a period's start (`sbxHistory`, from
-  `history/history_during_period`), replays the inputs' real changes as steps and compares outputs and runs
-  (`last_triggered` against each run's `started`) with `sbxCompare`. A device's own triggers (0.13.0): the Press row
-  offers every one of the function's devices has (the device boxes, its entities' devices, those its device triggers
-  name), from `device_automation/trigger/list` and `/capabilities`, kept in the store as `'dtrig:<device>'`
-  (`_readDevTrig`); those with an entity are left to the Set row, and one asking for a setting with no list of choices
-  (Z-Wave value updated) is left out (`sbxDevPressable`). A press with a choice starts every trigger whose settings it
-  has (`sbxPressHits`). An MQTT device trigger is rewritten into the MQTT trigger Home Assistant attaches for it
-  (`sbxDevMqtt`, from the device's `mqtt/device/debug_info`), and its press is sent as the message (`sbxMqttSend`).
-  The fake answers these from `devTrig` in `garage.json`. Z-Wave values (0.13.0): `functions_board/zwave_values`
-  (`zwave.py`) reads a Z-Wave device's values from the node the loaded Z-Wave JS integration holds (no Z-Wave JS
-  import), each with its states and the entities that show it (`'zw:<device>'` in the store, a minute). The Z-Wave row
-  reports one (`userZwave`): a stateful value is updated (`zwave_js.value_updated` triggers, from/to coerced as HA's
-  `VALUE_SCHEMA`, `sbxZwMatch`; its entities follow, `sbxZwState`); a stateless one (a scene button) is the
-  `zwave_js_value_notification` event and its event entity. Z-Wave device triggers are rewritten into what HA attaches
-  for them (`sbxDevZwave`: events, or the value-updated trigger). A state Notification (door open) fires no
-  `zwave_js_notification` event in Z-Wave JS, so not here either. `tests/e2e/sandbox.test.js` makes the mock nodes
-  report for real and compares HA's trigger data with the sandbox's. MQTT entities (0.11.3) follow their topics:
-  `functions_board/sources` gives each its topics and a rule (`sources.py` `_mqtt`, read from the entity as Home
-  Assistant's MQTT platforms use it) and the engine applies a message to them after the MQTT triggers (`_mqttEnts`).
-  The board asks for every MQTT entity on it, member or not, draws an arrow from each of its exact topics' boxes into
-  it, and a publish to a literal topic is an arrow to that topic's box.
+## The sandbox is Home Assistant (0.39.0b16)
+
+Until 0.39.0b16 the sandbox was written by hand: 4,000 lines of JavaScript that did what Home Assistant does. Every verdict was that copy agreeing
+with itself, and most findings of six outside audits were a place where it did a little less than Home Assistant and answered all the same. So
+the copy is gone. A scenario is played by **Home Assistant's own core**: its bus, state machine, triggers, conditions, scripts, templates, services,
+automations and helpers, of the very version that is installed. **Nobody writes down again what Home Assistant does**: when something there is
+missing here, it is set up from Home Assistant's own code, or the answer says that it isn't known.
+
+**Three parts, and who may talk to whom.**
+
+| Part | Where | What it does |
+|---|---|---|
+| The bench | `bench/child.py` and what it imports | plays scenarios, in a process of its own. Asked on standard input, answers on standard output, a line of JSON each. Knows nothing of the board |
+| The host | `bench/host.py`, `bench/home_of.py` (beside Home Assistant), `functions_board/bench` in `ws_engine.py` | says what the home is like, starts the processes, hands out the work, ends one that doesn't answer |
+| The page | `lib/sandbox/bench.js` (`Bench`, a service: `b._bench`), `engine.js` (`class Sandbox`, a thin client) | says the scenario; keeps the log, the states and what isn't known as they come back |
+
+**Sealed.** Every kind of socket is taken from the process before Home Assistant is imported (`child.py`); it gets Home Assistant's Python and packages and
+nothing of its environment (that holds keys); it writes nothing to disk; it is a session of its own, ended with all it started (`killpg`). Nothing of the real
+`hass` object is ever in it: only what `home_of.py` read, as JSON.
+
+**A clock of its own** (`clock.py`): the loop's time stands still while anything is left to do, and then is the next timer's. `time.time`, `time.monotonic` and
+`dt_util.utcnow` are all it. A day takes as long as its work, in the order it would, and the same scenario comes out the same, line for line (`PYTHONHASHSEED=0`: the
+order of a set is chance otherwise). A scenario starts at a whole second, as Home Assistant's own time triggers go by those.
+
+**A scenario is its home, its configs and its steps, and nothing else.** So nothing is kept that couldn't be made again: `home` (what the installation is
+like, named by its mark), `set` (the configs, the clock, and every state the configs name or that isn't as the home has it), `play` (the steps, the answers the
+person gave, how much of the log the page has already). A home is set up once for a set, and each scenario runs in a copy of the process (`os.fork`, about 20 ms
+instead of 100); an open sandbox (`sid`) keeps its own and goes on from where it is. `LIVE` of them at a time, `HOMES` and `SETS` kept.
+
+**What is made up is only the outside of a home**, each in one file, on Home Assistant's own base classes: devices (`things.py`: a stand-in does what it is told, at
+once, and says what of itself nobody can know then), the services of what isn't here (`calls.py`: taken, sent nowhere, and what it may have changed isn't known from
+then on), MQTT's broker (`mqtt.py`: Home Assistant's own client, triggers and entities on a broker that hands each message straight back), Z-Wave's values (`zwave.py`), and
+the doors for what only comes from elsewhere (`triggers.py`: a remote's button, a calendar). Which triggers need a door is read from each integration's manifest,
+so one Home Assistant adds works, or has a door, without a word here. Helpers, groups, the sun, zones and scenes are Home Assistant's own (`feeds.py`), going on from how
+the home had them.
+
+**What happened is written down, not worked out** (`record.py`): a line for each thing, from Home Assistant's own traces, bus and contexts, and what each came
+of, by a contextvar that Python hands on to everything started from there, timers included. `told.js` puts each line in words from the config at its place
+(`path`: `action/2/choose/0/conditions/1`). A wrong word there can't make a wrong verdict: nothing goes by the words.
+
+**What isn't known is Home Assistant's to run into.** A thing nobody can know is a value of its own kind in the state machine (`Dim`): whatever reads it, by whatever way,
+is noted by the state machine itself, with what it was about. The page has the same list (`engine_vague.js`), for what *it* asks of the end. What is
+taken for granted, on purpose, and said in the docs: a device does what it is told, at once, and a code is the right one.
+
+**What an answer rests on** is told by the bench (`bench/given.py`), and held against how things are now by the integration (`reader.py` `given_now`), **by the same
+functions**: so the two can't mean something else by one name. See "What an answer is of" below. `bench/marks.py` makes the marks for both.
+
+**When something is missing or wrong on the bench**: write the smallest scenario that shows it into `tests/diff/corpus.js` and see it differ from Home Assistant run its usual
+way. Then look for what of Home Assistant isn't set up as it would be. Never teach the bench a rule.
+
+- **`tests/diff`** plays each scenario twice, on the bench and in Home Assistant's own test core with real timers mocked, and compares step by step: 212 written ones,
+  and as many random homes as are asked for. It can't prove Home Assistant right, which is the point: it proves that sealing it off changed nothing.
+- **Every stand-in is told all its services take** (`tests/backend/test_bench_things.py`), by Home Assistant's own list of them (`services.yaml`), so an action a later version adds is
+  tried by itself: a device that says nothing of itself, one that says all, one that is unavailable or not known. Home Assistant may refuse; the stand-in never stumbles. What each
+  settles by itself then, and so isn't known, is a table in `tests/services.test.js`. (The first run found three that stumbled and one action missing.)
+- **A process that ended** (the system took its memory back) is started again for whoever asks next, once; the second time they are told. The diagnostics file has the counts
+  (`Host.counts`: scenarios played, the slowest, how each without an answer ended), and nothing of what was played.
+- **Between versions**: what the bench uses inside Home Assistant (traces, the script engine's hooks, `async_setup` of helpers) can be renamed. It is all named in `record.py`,
+  `home.py` and `triggers.py`; the weekly jobs `minimum` and `beta` run `test_bench.py` and the diffs on the oldest version supported and on the next one.
+- **The page's side of it** reads configs only to know what could be *tried*: `inputs()` (`engine_you.js`), the limits of a trigger (`engine_triggers.js`), the table of
+  Home Assistant's per-entity triggers (`devices.js`, generated: `venv314/bin/python scripts/gen_sandbox_triggers.py` after moving to a newer Home Assistant). If that is
+  wrong, Explore looks in the wrong place: it can't say that something happened.
+- **Tests** ask the bench the same way: `benched(o)` (`tests/lib/bench.js`) for a Node suite, `playOn(home)` behind the fake Home Assistant for the board's. They need the
+  Python the backend tests use (`sh tests/setup.sh python`). `FB_BENCH_LOG=1` shows what the process says; `FB_BENCH_TEE=<file>` keeps what it was asked, to play again.
+
+**A press and a device's triggers** (0.13.0). The Press row offers every trigger one of the function's devices has (the device boxes, its entities' devices, those its device
+triggers name), from `device_automation/trigger/list` and `/capabilities`, kept in the store as `'dtrig:<device>'` (`_readDevTrig`); those with an entity are left to the
+Set row, and one asking for a setting with no list of choices is left out (`sbxDevPressable`). Z-Wave values: `functions_board/zwave_values` (`zwave.py`) reads them from the node
+the loaded Z-Wave JS integration holds, each with its states and the entities that show it (`'zw:<device>'` in the store, a minute). The fake answers these from
+`devTrig` in `garage.json`. MQTT entities follow their topics on the bench by Home Assistant's own discovery of them; the board draws an arrow from each of their exact
+topics' boxes into them.
+
+**Whole home** (`_data.ui.sbxWhole`, `_sbxReach`) adds the automations outside the function that start from what it reads or changes, marked `outside` in the items (left out
+of coverage). **A replay from history** (`_sbxHistory`) starts a sandbox from the states at a period's start (`sbxHistory`, from `history/history_during_period`), replays the
+inputs' real changes as steps and compares outputs and runs (`last_triggered` against each run's `started`) with `sbxCompare`.
+
+## What came of a run: the judge (0.39.0b16)
+
+`lib/sandbox/judge.js` (`Judge`, `b._judge`) is the one place that says what came of a run. Checks, Keep, Compare, Versions, Variations, coverage and Explore ask it, and show what
+they are told. Before, each put together what a check is run with, ran it and read the answer in its own way, and each forgot something another had thought of (an outside
+audit of `6ad80177`, 3 to 5: Keep saved what Checks failed a moment later; a rule Explore couldn't look at was one that held; Compare told a message to be what broke
+a rule, because it shared its second).
+
+- **One word**: `says`. Of an expectation: `ok`, `broken`, `idle` (it never came up) or `cant` (it can't be told). Of a check: `pass`, `fail`, `idle` or `cant`. It is made in
+  `rules.js` (`rowSays`) and `checks.js` (`runCheck`) and read everywhere else; `howStands` is the word a check is shown, kept and counted by.
+- `held(label, c)`: a check as it is run, with the function's rules. `open(label, checks)`: what they run with, read once for all, and a mark of what they rest on.
+  `hear(i)` plays one; `side(i, …)` plays it on another version of its configs; `stands()` is asked before anything heard is written down.
+- `hearRule(eng, x)`: one rule on a run that is no check yet, and what it couldn't be told for (`about`: `gone`, `vague`, `short`, `unknown`). `tally` counts the words
+  over many scenarios: a rule is said to have held in the scenarios it *was judged* in.
+- **What broke a rule is an entry of the log** (`lid`), never a time: two things can happen in one second.
+- The static test holds the screens to it: no `runCheck`, `cmpRun` or `runRule` outside, and no word worked out from other fields. `tests/judge.test.js` plays made-up runs and
+  asks each way in: the same word, the same moment.
+
+## Checks, rules and searches
+
 - **Saved checks** (0.9.0; own store in 0.14.0): `cleanCheck()` and `runCheck()` in `lib/sandbox/checks.js`; checks are kept
   per function in `.storage/functions_board.checks` (`checks.py`, `functions_board/checks`; changed through
   `functions_board/change`: changing-home-assistant.md, "The board's own data"). The open sandbox records into
@@ -73,17 +106,13 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   failing ones join the problems (`c_failed`, `c_unsure`). **How each stands** (0.39.0b9) is one thing, `_checkResOf(label)`:
   this page's own result while it is of the check, the rules, the pieces and the configs there are now (`_checkWith`), else what
   another board found on just that, which the integration keeps with what it was of (`check_results`, `Checks.ran`,
-  `said`; below, "A check's answer and what it was given"). A check with neither has no answer, and nothing may call it passed. The engine passes itself to `tpl(template, vars, engine)`,
-  so templates read the states of the engine that asked. **Never simulate in a second engine** (0.16.1 removed one): a
-  check is only as good as the sandbox that runs it, and the sandbox is held to Home Assistant's core by `tests/diff`.
+  `said`; below, "A check's answer and what it was given"). A check with neither has no answer, and nothing may call it passed. **Never simulate in a second engine.**
   Where they show (0.37.0): the function's **Checks** tab (`_openChecks`) and the sandbox's own **Checks** tab
   (`.sbchk`, a tab pane beside Timeline, States, Explore and Coverage, with its count; **Save as a check** is in the
   `.sbrec` row beside Undo), both from `_checksHtml`.
 - **Truthful results** (0.36.4, an audit): `runCheck` returns `gaps` (`cut`, `partly`, `action`, `halted`, `missing`,
-  `trigger`) from the engine's log (`gap` on a log entry; `eng.unfollowed`, automations with a trigger it doesn't
-  follow) and is unsure on any, worded by `chk_gap_*`; a check replays its captured attributes (none: none) at its own
-  time; `cleanCheck` keeps `cut` (over `CHECK_MAX`, `checkOver`) and the board refuses to save one (`chk_too_big`);
-  `sbxRewrite` leaves `{% raw %}` blocks. `_runChecks` returns `{ n, done, failed, unsure }`. (0.39.0b9: a rules record this
+  `trigger`) from the engine's log (`gap` on a log entry) and is unsure on any, worded by `chk_gap_*`; a check replays its captured attributes (none: none) at its own
+  time; `cleanCheck` keeps `cut` (over `CHECK_MAX`, `checkOver`) and the board refuses to save one (`chk_too_big`). `_runChecks` returns `{ n, done, failed, unsure }`. (0.39.0b9: a rules record this
   board can't take in whole makes every check held to it unsure, `_fnRulesCut`.) `_usesRead` reads live configs
   (`_liveConfig`, never a version tab's) and sets `looked.complete` (every config, the helpers' sources unless capped,
   every dashboard: `_readDashboards`' `missed`); orphans only when complete, `_impactFor`'s `incomplete` keeps a piece
@@ -109,7 +138,7 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   itself, then several with waits between them (the waits and times of day written in the configs, `sbxSeekOf`; what is due next,
   a moment before or after), each on for a day, until `goal(eng)` finds something, and cuts it to the fewest steps. The numbers
   are the same every time (`sbxRandom`), so the same search finds the same thing. A rule is one goal (`seekRule`; Explore, after its
-  own tries), a conflict another (`conflictGoal`, `lib/conflict.js`). It stops at a number of tries and a time;
+  own tries; it asks the judge), a conflict another (`conflictGoal`, `lib/conflict.js`). It stops at a number of tries and a time;
   finding nothing proves nothing, and the words say so. A search with more than one thing to find gives a goal that is never
   met and looks at every scenario itself (`onRun`; `only`, `prefix`, `plans`, `singles`, `random`, `bare`, `shrink`).
 - **Explore** (0.39.0, rebuilt: `lib/sandbox/reach.js`, `ui/sandbox/explore.js`) is that kind of search. There is no explorer of
@@ -143,9 +172,12 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   recorder's to say, never how near another was.** One that names nothing was made by a call, and the integration says whose run made
   it, by the context its own came from: `caller` (who began that run), `via` (all that had begun in it by then: the automation, and
   each script it went through; which of them made the call nothing records) and `before` (that run began before the period; looked
-  for by its context however long ago, not only in the hour before). `sbxPast` goes by that: a call made in the run of one of these
-  automations, through nothing but these, is each version's own to make (an edit can take it out), and is `unread` when that run
-  began before the period; one that went through a script that isn't here is `unread` (played, it could be made twice; left out, not
+  for by its context however long ago). (0.39.0b16) "Whose run was this context?" is one question there, for starts, for events and for
+  changes, with one place that answers it (`_Runs`), from **all** that began in the context: asked of what had begun lately, a script
+  that ran a moment ago hid the automation that had called it hours earlier. `lost`: it was made before the oldest event the recorder
+  still has, so what began it may be gone: not known. `sbxPast` goes by that: a call made in the run of one of these
+  automations, through nothing but these, is each version's own to make (an edit can take it out), and is `called` (not known) when that run
+  began before the period; one that went through a script that isn't here is `called` too (played, it could be made twice; left out, not
   at all); a call a script made that somebody started, or a run of something else, is played, as one by hand is. A start from the
   integration's own list of runs (`unattributed`: the recorder couldn't be read) is `unread`: nothing says what it was.
   `sbxHistory` puts them among the changes. `sbxOwn` drops an event or a message the sandbox made itself; a start it never drops.
@@ -302,38 +334,9 @@ Decided without the maintainer, cheap to change: at most three other values a th
 (`_cflId`: `_entMap.get(e).id`, the entity ID where the registry has none), so a rename of it is no other question; the
 key's three entities follow a rename in `setaside.py`. `conflictMeant` also takes a mark signed by entity IDs (b1 to b3).
 
-## 0.39.0b16: the edge of what the sandbox knows
+## Numbers that stand for something nobody knows
 
-Two thirds of the findings of four audits lay in the fix of the one before, and most were of one kind: the sandbox did *part* of what an action
-says, and answered as if it had done all of it. So what an action says, and what isn't known afterwards, are each one thing now.
-
-**A call is read by Home Assistant's own list** (`services.js`, 144 services, written by `scripts/gen_sandbox_services.py` from the schemas a set-up
-Home Assistant has; `--check` weekly; a part of a schema the script doesn't know is an error in it). `asked(svc, data, who)` gives each field as a value, as
-Python reads it, or what is refused (`bad`), or the fields the list hasn't got (`odd`: a newer Home Assistant's, maybe: the gap `field`). Nobody
-else reads a call's fields. `needs` is what an entity has to be able to do (`cant`): named itself, the call stops; as one of an area, it is passed over.
-
-**Every field makes a difference or is in `LEAVES` with why** (`effects.js`). `tests/services.test.js` gives each field of each service two values and
-looks whether anything comes out otherwise. When Home Assistant adds a field, regenerating the list makes that test name it: decide what it does. The same test
-says which services aren't done (three), and holds the list in `docs/sandbox.md` to it (`FB_DOCS=1 node tests/services.test.js` writes it).
-
-**What a call comes to is held to Home Assistant by calls nobody wrote** (`tests/diff/test_services.py`): made up from the same list, told to a thing of every kind
-here and to Home Assistant's own service, and the state and every attribute held beside each other after each. 2,500 with the suite, 20,000 a week. A difference
-ends in one of three ways: it is put right, what can't be known is said to be so (`vague`), or the service isn't done. The first run found fifteen kinds: a state is
-written to fifteen digits (`pyFloat`), a valve says `is_closed` too, a player that is off tells nothing of what it plays, a thermostat shows tenths, a light that
-comes on has an effect nobody knows. The devices are stand-ins that are at once what they were told; what a real one makes of it besides is nobody's to know.
-
-**What isn't known is kept by the engine and noted as it is read** (`engine_vague.js`). An effect says what of its outcome it can't know (`{ vague }`: `''` the state,
-an attribute's name, `media_*`, `*`); a service that isn't done leaves its entities unknown whole (`_blur`). `get(id)`, which everything that goes by an
-entity asks, hands out what is known and notes in `leaned` what was read that isn't: **a new reader needs to know nothing of it**. `_now(id)` is for
-what *sets* an entity (it reads what is there to put something on it), and for the list of what a check read. What was handed to a trigger (`old`, `nu`) keeps what
-was known when it was read. A template is noted by its text (`_asks`, the one way to ask for one), as it is given more than it reads. A helper worked out from what isn't known
-isn't known (`_apart`, `_follow`), nor is a toggle or a step (`sbxTaint`: the effect is tried with other values there, and what comes out otherwise isn't
-known). `checks.js` makes a gap of each (`vague`, `answer`), and a rule can't be told of what was unknown at any point (`everVague`). Explore proposes nothing about it.
-
-**What is taken for granted**, on purpose, and said in the docs: a device does what it is told, at once (a player turned on is `on`, an alarm armed is armed), and a code is
-the right one. An action that names no entity and isn't known is listed, and no more: what it does may be anything.
-
-**Numbers that stand for something nobody knows.** A fix may add one only where the answer says it is a guess and a verdict that rests on it is "can't tell". Those there are:
+A fix may add one only where the answer says it is a guess and a verdict that rests on it is "can't tell". Those there are:
 
 | | What it says | What stands behind it |
 |---|---|---|
@@ -350,18 +353,8 @@ the right one. An action that names no entity and isn't known is listed, and no 
 From an outside audit of 0.39.0b12: five findings, all real, four of them one cause. A number, a text or a time was passed on without
 what it is told in, and each place that needed to know worked it out again, or didn't.
 
-**A trigger's number is read in one place** (`engine_triggers.js`): `_eNum` (an entity's number, as the trigger compares it), `_eLim` (a limit,
-written there or another entity's: `n` as compared, `own` as written, `why` it can't be told: `gone`, `nan`, `unit`), `_eOwn` (a compared
-number, back in the entity's own unit). Whether it fires, whether it changed, what Explore tries (`inputs()`, its `lims`) and what the screen
-says all ask these. `SBX_ETRIG` has, from Home Assistant's own classes: `u` (for each unit the *steps* of its converter, in their order: put
-together into a factor and an offset, 122 °F was 50.00000000000001 °C), `vu` (the one unit it takes), `as` (steps for a value on a scale of its
-own: brightness, volume), `ua` (the attribute that has the unit), `full` (an entity without the attribute isn't counted for `behavior: all`),
-`only` (a trigger with no target: the sun's).
-
-**A template's question has all that its answer goes by** (`render.js`): the zone is in the key and goes with the message, and `render.py`
-answers `why: "zone"` when the home is in another by then (looked at before and after, since a template tried in a worker lets the loop go on).
-The unit and the places shown are in the key only where the template can ask for them (`tplReads().shown`). The places are the registry's
-(`_placesOf`, `o.prec`), and `given` has them as `dp:<entity>`.
+(What a trigger compares, in which unit, and what a template's answer goes by were settled here for the hand-written engine. Home Assistant's own converters and
+templates do both now. What is left of it on the page is `_eNum` and `_eLim` in `engine_triggers.js`, for the values Explore tries.)
 
 **Whose a recorded change was is asked first** (0.39.0b16). Home Assistant keeps the context each state was made in, and the recorder keeps it with the
 state: the run's own, also for what a device reports within five seconds, or a person's. `pastevents.py` `_whose` reads it for the entities the function sets
@@ -394,12 +387,7 @@ light tells it (`COLORS`; hue goes round).
 Explore was measured on a garage of six pieces on the machine Home Assistant ran on. On a function full of templates, from a phone, each scenario
 took five seconds, the first round had no limit, and what there had been no time for was called stuck. What came of it:
 
-- **Templates have one place** (`lib/sandbox/render.js`, `Renders`; the integration's side is `render.py`, `functions_board/template_render`). Whoever
-  simulates asks `_sbxTpl`. What is asked in one turn of the page goes in one message, and a question isn't asked twice. A question is the
-  template with all it can read (`tplReads`): what can't be told to read only what it names is `loose`, asked every time and given every
-  state that isn't as the home has it now (`home()`). **A function a template may call goes in `PURE` only when it reads nothing but its
-  arguments.** When in doubt it is loose: slower, never wrong.
-- **Scenarios are played side by side** (`sbxSeek`, `WIDE`) where a config has a template, and taken in in the order they were made up, so what
+- **Scenarios are played side by side** (`sbxSeek`, `WIDE`), what is asked in one turn of the page in one message, and taken in in the order they were made up, so what
   is found is what one by one finds. Every wait on an answer races the end (`up`): no round is longer than its time, and Stop stops.
 - **A round says how far it came** (`singles.done`), and the next search goes on from there. A piece is `looked` for, or `none` (nothing that can
   be done here starts it), or not yet: only the first can be called stuck.
@@ -407,11 +395,7 @@ took five seconds, the first round had no limit, and what there had been no time
   state and for as long as it asks. A script goes by its callers, with the branch the call is in (`reachCallers`). Chance comes after.
 - **What can be done is all that can start something** (`inputs()`): with a new trigger followed by the sandbox comes the way to set it off there, or
   Explore calls every automation that has it stuck.
-- **A trigger that compares in one unit** (temperature, power, gases) has its units in the generated table (`u`: unit → [times, plus], asked of
-  Home Assistant's own converters by `gen_sandbox_triggers.py`); 0.39.0b13, above, for how they are used now.
-- **Templates are compared with Home Assistant** (`tests/diff/templated.js`, `test_templated.py`; `tests/tpl/test_sandbox_templates.py`). Until then no comparison
-  had one, and three faults in how variables and lists were worked out were as old as the sandbox. The weekly reference home explores every
-  function with 80 ms on each answer, and holds it to nine pieces in ten.
+- The weekly reference home explores every function with 80 ms on each answer, and holds it to nine pieces in ten.
 
 ## 0.39.0b12: what an answer is of, what a run did, what is known
 
@@ -493,9 +477,9 @@ counted towards a rule, what the same scenario saved as a check couldn't tell. `
 it is held to was asked, before its log is cut down, and `asked` and `gaps` stay with what is kept of the run. `evidenceComplete`
 is asked before anything is called an outcome, a way to run a piece, or a scenario that shows a rule; a run with no such record is
 not complete. One that isn't stays to be looked at (Show), with its reason, and can't be kept. The static test holds what the
-engine notes of it (`leaned`, `unanswered`) to that one reader. **Keep** runs what it is about to save as the checks they will be
-(`runCheck`, on their own start and steps) and saves all or nothing: what Explore's run showed and what the check will say are two
-runs. And what the Checks panel shows of a function is drawn again by one function (`_checkViewsChanged`) wherever its answers may
+engine notes of it (`leaned`, `unanswered`) to that one reader. **Keep** hears what it is about to save as the checks they will be
+(the judge: on their own start and steps, and held to the function's rules) and saves all or nothing: what Explore's run showed and what the
+check will say are two runs. One that breaks another rule of the function is shown first, with which and how, and kept if the person says so. And what the Checks panel shows of a function is drawn again by one function (`_checkViewsChanged`) wherever its answers may
 have changed: after a run here, after the integration answered, and when the board's data came in.
 
 **Order within one instant** matters for rules and comparisons. Keep the log order when comparing semantic entries.

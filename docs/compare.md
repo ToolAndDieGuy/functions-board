@@ -102,8 +102,8 @@ is shorter than that, so that it can be read: a color told one way, how long a l
 Where the two versions differ only in what doesn't show, the answer says so: *Nothing the sandbox shows in the home. It isn't exactly the same,
 though*, and lists each thing, as saved and with your change:
 
-- **Asked for differently.** *Dawn light asks for light.turn_on differently. As saved: Bed Light · profile: relax. With your change: Bed Light ·
-  profile: energize.* Where the sandbox can't know what that comes to (a profile is in a file of Home Assistant's that it can't read), it says
+- **Asked for differently.** *Dawn light asks for light.turn_on differently. As saved: Bed Light · transition: 2. With your change: Bed Light ·
+  transition: 30.* Where the sandbox can't know what that comes to (how a lamp fades is the lamp's to say), it says
   which values it doesn't know, and that it can't show what this changes. Where it can, it says that what comes of it is the same: 50 percent
   and 128 of 255 are the same brightness, asked for in two ways.
 - **A run that goes differently**: it is over later, or ends another way, with nothing else done. While it runs the automation is busy,

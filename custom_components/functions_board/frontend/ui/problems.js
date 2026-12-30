@@ -186,7 +186,7 @@ export const problemsPart = {
       if (!g || !g.rec || !g.rec.steps.length || this._ver) return;
       const c = of && of.c, had = c ? c.expect.map((x) => canon(x)) : [];
       const sug = (c ? c.expect.map((x) => ({ x, on: true })) : []).concat(this._checkSuggest().filter((s) => !had.includes(canon(s.x))).map((s) => (c ? { x: s.x, on: false } : s)));
-      this._chkDraft = { label: g.label, nid: uid(), sug, of: of || null, newer: '', name: c ? c.name : unhtml(this._chkStepText(g.rec.steps[0])), rec: g.rec, real: g.eng.real, reads: [...g.eng.reads], going: [...new Set(sbxGoing(g.eng).map((x) => x.key))] };
+      this._chkDraft = { label: g.label, nid: uid(), sug, of: of || null, newer: '', name: c ? c.name : unhtml(this._chkStepText(g.rec.steps[0])), rec: g.rec, real: g.eng.real, reads: g.eng.hangsOn, going: [...new Set(sbxGoing(g.eng).map((x) => x.key))] };
       this._checkSaveDraw();
       const n = this._$.modal.querySelector('input[name="ckname"]'); if (n) { n.focus(); n.select(); }
     },

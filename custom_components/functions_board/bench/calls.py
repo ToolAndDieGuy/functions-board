@@ -8,6 +8,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, valid_entity_id
 from homeassistant.helpers import service as service_helper, target as target_helper
+from homeassistant.helpers.entity_component import EntityComponent
 
 from .given import targets as named_targets
 from .record import CAUSE, Blind, Record, Run, plain, who
@@ -75,6 +76,8 @@ def stand_in(hass: HomeAssistant, rec: Record, dom: str, svc: str, response: Sup
 
     async def handle(call: ServiceCall) -> Any:
         line = rec.line(CAUSE.get())
+        if dom == "script":  # (one of the home's whose config nobody could read: what it does is anybody's guess)
+            _unread(rec, rec.script_of(svc))
         if dom not in MESSAGES and name not in NOTHING and svc != "reload":
             try:
                 got = targets(hass, dict(call.data))
@@ -91,6 +94,28 @@ def stand_in(hass: HomeAssistant, rec: Record, dom: str, svc: str, response: Sup
     hass.services.async_register(dom, svc, handle, supports_response=response)
 
 
+def _unread(rec: Record, eid: str) -> None:
+    rec.add("note", eid, code="missing", warn=True, gap="missing", why=None)
+
+
+def _elsewhere(hass: HomeAssistant, rec: Record, call: ServiceCall, here: set[str]) -> None:
+    """Automations and scripts of the home that aren't played here: one turned off is off, and what one would do that is started isn't known."""
+    if call.data.get("entity_id") == "all":
+        ents = set(hass.states.async_entity_ids(call.domain))
+    else:
+        got = targets(hass, dict(call.data))
+        ents = got.referenced | got.indirectly_referenced
+    for e in sorted(ents - here):
+        st = hass.states.bare(e) if e.partition(".")[0] == call.domain else None
+        if st is None or st.state == "unavailable":
+            continue
+        if call.service == "turn_off" or (call.domain == "automation" and call.service in ("turn_on", "toggle")):
+            to = "off" if call.service == "turn_off" or (call.service == "toggle" and st.state == "on") else "on"
+            hass.states.async_set(e, to, st.attributes, context=call.context)
+        else:
+            _unread(rec, e)
+
+
 def install() -> None:
     """Hang on to how Home Assistant finds whom a call is for, and tells each of them. Once, in the bench's process."""
     resolve, single = service_helper._resolve_entity_service_call_entities, service_helper._handle_single_entity_call  # noqa: SLF001
@@ -98,6 +123,8 @@ def install() -> None:
     async def resolved(hass: HomeAssistant, registered: Any, call: ServiceCall, *args: Any, **kwargs: Any) -> Any:
         rec = Record.now
         out = await resolve(hass, registered, call, *args, **kwargs)
+        if rec is not None and call.domain == "automation":
+            _elsewhere(hass, rec, call, {x.entity_id for x in out or ()})
         if rec is not None and rec.on and call.data.get("entity_id") != "all":
             for e in sorted(targets(hass, dict(call.data)).referenced):
                 if e.partition(".")[0] == call.domain and not any(x.entity_id == e for x in out or ()):
@@ -128,6 +155,16 @@ def install() -> None:
             rec.clear(eid, {""})
         return out
 
+    # (a script's own services find theirs in another way)
+    extract = EntityComponent.async_extract_from_service
+
+    async def extracted(self: Any, call: ServiceCall, *args: Any, **kwargs: Any) -> Any:
+        out = await extract(self, call, *args, **kwargs)
+        if (rec := Record.now) is not None and self.domain == "script" and call.domain == "script":
+            _elsewhere(self.hass, rec, call, {x.entity_id for x in out})
+        return out
+
+    EntityComponent.async_extract_from_service = extracted  # type: ignore[method-assign]
     service_helper._resolve_entity_service_call_entities, service_helper._handle_single_entity_call = resolved, one  # noqa: SLF001
 
 

@@ -248,3 +248,17 @@ Earlier ones are with the thing they are about.
   The weekly 20,000 pairs then failed on the order check itself, with 8 pairs: it lined up what the function did and left out what the scenario set, so a message
   moved before a wait was "exactly the same" where the scenario ended that wait at the very same time. The oracle, written as what to leave *out*, had the scenario's
   steps in; the code, written as what to take *in*, didn't. → `allOf` is all of it, the scenario's steps too.
+- **Five more, and the copy is gone** (an outside audit of `6ad80177`, the b16 candidate with everything above in it). All five were real: a run by hand had a trigger of the
+  sandbox's own making; the hour before the period was where the search for a caller ended, for one of the three ways it was asked; Keep saved what the check then failed; a rule
+  Explore couldn't look at was one that held; Compare named a message as what broke a rule because it shared its second. Five fixes would have been the seventh round of them. What lay
+  behind all of the rounds was two things, both by construction. *The sandbox was a second Home Assistant, written by hand*, so every verdict was that copy agreeing with
+  itself, and whatever it did a little less was found by somebody else. *And a verdict was nobody's*: each screen put its inputs together, ran and read them in its own way, so
+  each forgot something another had thought of. → **The sandbox is Home Assistant's own core** (`bench/`, sandbox.md): there is nothing left to be a little less. **One place says what
+  came of a run** (`judge.js`), and the static test keeps every screen from saying it by itself. **One question is asked one way** (whose run was this call: `_Runs` in
+  `pastevents.py`, by its context, however long ago, and *not known* once the recorder has let go of its beginning). This overturns an earlier "no" to running Home Assistant's
+  engine, which weighed what it would cost to build and not what the copy went on costing.
+  *What the real one showed at once*, each of which the copy had been wrong about without anyone asking: a run that is stopped in its last step is said to be finished
+  (`Run.cut` keeps what stopped it); an action of an integration that isn't loaded is refused, not passed over; a timer told nothing runs for no time at all, so what a thing is *set up
+  with* is part of what a check starts from (`setUp`, `checks.js`).
+  → **Never write down again what Home Assistant does.** Ask it, on the bench or beside it. What the board writes itself is what only the board knows: what may be tried, how it
+  is told, what a rule means.

@@ -43,7 +43,7 @@ def _seal() -> None:
     def no(*_: object, **__: object) -> None:
         raise OSError("the bench has no network")
 
-    for name in ("connect", "connect_ex", "bind", "sendto"):
+    for name in ("connect", "connect_ex", "bind", "sendto", "sendmsg"):
         setattr(socket.socket, name, no)
     socket.getaddrinfo = socket.create_connection = no  # type: ignore[assignment]
 

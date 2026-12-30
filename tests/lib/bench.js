@@ -70,7 +70,7 @@ function benchFor(o = {}, spec = {}) {
     // (all of it said in one go, each set with what is played on it: what is asked at the same time by another suite's scenario comes after)
     const got = [], told = Object.entries(sets).map(([key, play]) => {
       const text = [play.items, play.scripts, play.derived, play.scenes];
-      const home = Object.assign({ config: Object.assign({ time_zone: o.tz || 'America/New_York', latitude: 40.7128, longitude: -74.006 }, spec.config), states: {}, reg: regOf(o, text, spec.options), services: servicesOf(text) }, spec.home);
+      const home = Object.assign({ config: Object.assign({ time_zone: o.tz || 'America/New_York', latitude: 40.7128, longitude: -74.006 }, spec.config), states: {}, reg: regOf(o, text, spec.options), services: Object.assign(servicesOf(text), { script: Object.keys(o.states || {}).filter((x) => x.startsWith('script.')).map((x) => x.slice(7)) }) }, spec.home);
       return [key, [{ op: 'home', key, spec: home }, { op: 'set', key, home: key, play }]];
     });
     const by = new Map(told);

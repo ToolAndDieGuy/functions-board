@@ -630,8 +630,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.13.0 ... its event entity shows the key, which starts the trigger on it', (sb.get(EV).attributes || {}).event_type === 'KeyPressed' && b('j') === 'on' && kinds(sb, 'event').some((e) => e.text === 'zwave_js_value_notification' && e.data.value === 'KeyPressed' && e.data.value_raw === 0));
     await sb.userZwave('kp', '3-91-0-scene-001', 2);
     check('0.13.0 ... held: the device trigger waiting for it starts', b('h') === 'on');
-    check('0.13.0 Home Assistant\'s reading of from and to', lib.sbxZwCoerce('on') === true && lib.sbxZwCoerce('255') === 255 && lib.sbxZwCoerce('0xff') === 255 && lib.sbxZwCoerce('ff') === 255 && lib.sbxZwCoerce('Secured') === 'Secured' && lib.sbxZwCoerce('1.5') === 1.5
-      && lib.sbxZwMatch(true, 'x', 1) && !lib.sbxZwMatch('1', 'x', '1') && lib.sbxZwMatch(['Secured', 0], 'Unsecured', 0) && lib.sbxZwMatch(undefined, 'a', 1) && lib.sbxZwMatch('*', 'a', 1));
+    check('0.13.0 Home Assistant\'s reading of from and to', lib.sbxZwCoerce('on') === true && lib.sbxZwCoerce('255') === 255 && lib.sbxZwCoerce('0xff') === 255 && lib.sbxZwCoerce('ff') === 255 && lib.sbxZwCoerce('Secured') === 'Secured' && lib.sbxZwCoerce('1.5') === 1.5);
     check('0.13.0 a trigger whose property key reads as a number ("001") is the value keyed 1, as in Home Assistant', lib.sbxZwId(3, 91, undefined, 'scene', lib.sbxZwInt('001')) === '3-91-0-scene-1');
     // a check keeps a value reported and replays it
     const c = lib.cleanCheck({ id: 'z1', at: at('20:00'), steps: [{ op: 'zwave', dev: 'lk', id: '2-98-0-currentMode', value: 255 }], expect: [{ k: 'state', id: LOCK, state: 'locked' }, { k: 'state', id: 'input_boolean.a', state: 'on' }] });
@@ -1578,6 +1577,23 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   const unc = (r, id) => !r.ok && r.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes(id));
   check('0.37.1 a third review (25): an outcome that hangs on a state it didn\'t capture (a toggle, a count, a trigger\'s from) is unsure, the home either way (it passed or failed with no doubt said); captured, a pass',
     unc(t1, 'light.a') && unc(t2, 'light.a') && unc(c1, 'counter.c') && unc(f1, 'light.a') && k1.ok, { t1: [t1.ok, t1.gaps], t2: [t2.ok, t2.gaps], c1: [c1.ok, c1.gaps], f1: [f1.ok, f1.gaps], k1: [k1.ok, k1.gaps] });
+  // (0.39.0b16) what a timer or a select is set up with and a capture left out (a long list of options was): the home's now, so what one was told
+  // to do hangs on it. One only read is the check's own. And what a check starts from has it from now on, however long
+  const many = Array.from({ length: 60 }, (_, i) => `Scene number ${i}`), pickItems = [{ id: 'automation.pick', cfg: { triggers: [{ trigger: 'state', entity_id: 'light.a', to: 'on' }], conditions: [{ condition: 'state', entity_id: 'input_select.m', state: many[0] }], actions: [{ action: 'input_select.select_option', target: { entity_id: 'input_select.m' }, data: { option: many[7] } }, { action: 'timer.start', target: { entity_id: 'timer.t' } }] } }];
+  const live = { 'light.a': S('off'), 'input_select.m': S(many[3], { options: many }), 'timer.t': S('idle', { duration: '0:05:00' }) };
+  const pick = (start, steps, expect) => runCheck(lib.cleanCheck({ id: 't5', at: 1000, start, steps, expect }), o(live, pickItems));
+  const on = [{ op: 'set', id: 'light.a', state: 'on' }], was = lib.checkStart(Object.assign({}, live, { 'input_select.m': S(many[0], { options: many }) }), { need: Object.keys(live) }).start;
+  const told = [{ k: 'state', id: 'input_select.m', state: many[7] }, { k: 'state', id: 'timer.t', state: 'active' }];
+  const p1 = await pick({ 'light.a': { state: 'off' }, 'input_select.m': { state: many[0] }, 'timer.t': { state: 'idle' } }, on, told), p2 = await pick(was, on, told);
+  const p3 = await pick({ 'light.a': { state: 'off' }, 'input_select.m': { state: many[1] }, 'timer.t': { state: 'idle' } }, on, [{ k: 'notran', id: 'automation.pick' }]);
+  check('0.39.0b16 what a select or a timer is set up with, left out of a check\'s capture: the home\'s is gone by, and said, once it is told to do something; not where it is only read',
+    p1.res.every((r) => r.ok) && unc(p1, 'input_select.m') && unc(p1, 'timer.t') && p3.ok, { p1: [p1.res, p1.gaps], p3: [p3.ok, p3.gaps] });
+  check('0.39.0b16 ... a check made now keeps a select\'s options, however many: a pass', p2.ok && was['input_select.m'].attributes.options.length === 60, [p2.res, p2.gaps]);
+  // (0.39.0b16) the sun moves 340 times a day by itself: shown where something came of it, there for a rule to go by all the same
+  const sky = new Sandbox(o({ 'light.a': S('off'), 'sun.sun': S('above_horizon', { elevation: 10, azimuth: 80 }) }, [{ id: 'automation.low', cfg: { triggers: [{ trigger: 'numeric_state', entity_id: 'sun.sun', attribute: 'elevation', below: -2 }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }] } }]));
+  await sky.start(); await sky.advance(864e5);
+  const all = sky.log.filter((e) => e.key === 'sun.sun'), shown = lib.newsOf(sky.log).filter((e) => e.key === 'sun.sun'), went = shown.filter((e) => e.from === e.to);
+  check('0.39.0b16 the sun moving is shown where it rose, set or started something, and not the other hundreds of times a day', all.length > 200 && shown.length <= 4 && went.length === 1 && sky.log.some((e) => e.kind === 'trigger' && e.cause === went[0].id), [all.length, shown.map((e) => [e.from, e.to, e.attrs])]);
   // (32) a time no date can hold: said for that check, the next one still runs
   const res = [];
   for (const at of [1e20, -1e20, 0]) {

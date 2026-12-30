@@ -57,7 +57,7 @@
   `_twCx`, `_twCxRun`). *What a template needs from a run*: `tplExplain(…, { have })` returns `needs` (run variables
   and unset names); **Use its last run** (`tx-vars-run`: `trace/list`, `trace/get`, the trace's `changed_variables`)
   and **Type them** (`tx-vars-type`). *What if* (`tx-wi-open`, `tx-wi-run`, `WI_MAX` 8): `_sbxTplIf(t, states, vars)`
-  renders through the sandbox's stand-ins (`SBX_PRELUDE`, `sbxRewrite`, `fb_s`). *Goals* in `GOAL_GROUPS`; `BETTER`
+  renders it on the bench, in a home that has those states (`Sandbox.render`). *Goals* in `GOAL_GROUPS`; `BETTER`
   names Home Assistant's own helper for a goal (`tw-better` opens `/config/helpers/add?domain=…`, on the `window.open`
   allow-list). *Back to the questions* (`_twMode`): guided at once, the answers applied when `_twRead` gives a spec,
   else `tw_cant_answers`. *Traps* (`lib/tpl/lint.js`): `attr_math`, `default_none`, `map_default` (each with a fix)

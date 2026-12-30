@@ -164,26 +164,8 @@ export function sbxZwCoerce(v) {
   if (/^(0x)?[0-9a-f]+$/.test(w)) return parseInt(w.replace(/^0x/, ''), 16);
   return v;
 }
-export function sbxZwMatch(m, label, raw) {
-  if (m === undefined || m === null || m === '*') return true;
-  if (Array.isArray(m)) return m.map(sbxZwCoerce).some((x) => sbxPyEq(x, label) || sbxPyEq(x, raw));
-  const x = sbxZwCoerce(m);
-  return x === '*' || sbxPyEq(x, label) || sbxPyEq(x, raw);
-}
 // a value's state label (its states map), else the raw value
 export const sbxZwLabel = (v, raw) => { const s = (v.states || []).find((x) => sbxPyEq(x[0], raw) || String(x[0]) === String(raw)); return s ? s[1] : raw; };
-// the state of an entity that shows a value, as Home Assistant's Z-Wave platform works it out (binary sensor, sensor,
-// select, switch, lock); null for one the sandbox leaves as it is
-export function sbxZwState(entityId, v, raw, stateKey) {
-  const dom = entityId.split('.')[0];
-  if (!['binary_sensor', 'sensor', 'switch', 'lock', 'select'].includes(dom)) return null;
-  if (raw == null) return 'unknown';
-  if (dom === 'binary_sensor') return (stateKey != null ? parseInt(raw, 10) === +stateKey : !!raw) ? 'on' : 'off';
-  if (dom === 'switch') return raw ? 'on' : 'off';
-  if (dom === 'lock') { if (v.cc === 98 && raw === 254) return 'unknown'; return sbxPyEq(raw, v.cc === 98 ? 255 : 1) ? 'locked' : 'unlocked'; }
-  const l = sbxZwLabel(v, raw);
-  return typeof l === 'boolean' ? (l ? 'True' : 'False') : String(l);
-}
 // a Z-Wave device trigger, as Home Assistant attaches it (its device_trigger.py): a scene button or a Notification as
 // the event the integration fires, a value updated as the zwave_js.value_updated trigger
 export function sbxDevZwave(t) {
@@ -208,26 +190,6 @@ export function sbxDevZwave(t) {
     return Object.assign(out, keep);
   }
   return null;
-}
-// an Assist sentence template as a pattern: [optional words], (one|or|another), {slot}; slots come back by name
-export function sbxSentence(tpl) {
-  const names = [];
-  let src = '', i = 0;
-  const s = String(tpl).toLowerCase().trim();
-  for (; i < s.length; i++) {
-    const ch = s[i];
-    if (ch === '{') { const j = s.indexOf('}', i); const n = s.slice(i + 1, j < 0 ? s.length : j).split(':')[0].trim(); names.push(n); src += '(.+?)'; i = j < 0 ? s.length : j; }
-    else if (ch === '[') src += '(?:';
-    else if (ch === ']') src += ')?';
-    else if (ch === '(') src += '(?:';
-    else if (ch === ')') src += ')';
-    else if (ch === '|') src += '|';
-    else if (ch === ' ') src += '\\s*';
-    else src += ch.replace(/[.*+?^$\\/]/g, '\\$&');
-  }
-  let re = null;
-  try { re = new RegExp('^\\s*' + src + '\\s*[.!?]?\\s*$', 'i'); } catch (e) { re = null; }
-  return { names, match: (said) => { if (!re) return null; const m = re.exec(String(said).toLowerCase().trim()); if (!m) return null; const slots = {}; names.forEach((n, k) => { slots[n] = m[k + 1]; }); return slots; } };
 }
 export function sbxSay(tpl) {
   let s = String(tpl), prev;

@@ -104,6 +104,9 @@ export class Sandbox {
     paused.forEach((k) => { if (!this.paused.has(k)) { this.paused.set(k, true); if (this.o.onPause) this.o.onPause(k); } });
     if (this.o.onLog) this.log.slice(from).forEach((e) => this.o.onLog(e));
   }
+  // what came of it hangs on, of the home: what was read, and what a trigger listens to (whether one fires hangs on what it was before). This is
+  // what a check made of it has to capture (checks.js asks for just these)
+  get hangsOn() { return [...new Set([...this.reads, ...this.heard])]; }
   // one more thing done, after all that was. (Breakpoints set since are told with it.) One that got no answer wasn't done
   _do(step) {
     const go = async () => {

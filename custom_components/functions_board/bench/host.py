@@ -46,6 +46,10 @@ class BenchError(Exception):
     """There is no answer, and why."""
 
 
+class Ended(BenchError):
+    """Its process ended by itself."""
+
+
 def copied(cache: Path) -> Path:
     """The bench as this run of the integration has it: an update writes over the files here before Home Assistant is restarted."""
     files = {p.name: p.read_bytes() for p in sorted(SOURCE.glob("*.py"))}
@@ -107,13 +111,23 @@ class _Worker:
         except TimeoutError as err:
             self.end()
             raise BenchError(f"no answer in {round(limit)} seconds") from err
+        except ValueError as err:
+            self.end()
+            raise BenchError("its answer is too long") from err
         except BaseException:  # (whoever asked has gone: what comes would be taken for the answer to the next)
             self.end()
             raise
         if not line:
-            self.end()
-            raise BenchError("its process ended")
+            raise Ended(await self._gone())
         return json_loads(line)
+
+    async def _gone(self) -> str:
+        """It ended by itself: with what, for whoever has to find out why (-9: the machine had no memory left for it)."""
+        proc = self.proc
+        self.end()
+        with contextlib.suppress(TimeoutError):
+            return f"its process ended ({await asyncio.wait_for(proc.wait(), 2)})" if proc is not None else "its process ended"
+        return "its process ended"
 
     async def ask(self, message: bytes, limit: float = LIMIT) -> Any:
         """A line sent, and the one that answers it."""
@@ -124,8 +138,7 @@ class _Worker:
             self.proc.stdin.write(message + b"\n")
             await self.proc.stdin.drain()
         except OSError as err:
-            self.end()
-            raise BenchError("its process ended") from err
+            raise Ended(await self._gone()) from err
         got = await self._line(limit)
         if "error" in got:
             _LOGGER.debug("The bench: %s\n%s", got["error"], got.get("trace"))
@@ -149,6 +162,7 @@ class Host:
         self.at: OrderedDict[str, _Worker] = OrderedDict()  # a scenario someone goes on with → the process it stands in
         self.workers: list[_Worker] = []
         self.most = how_many()
+        self.told: dict[str, Any] = {"played": 0, "slowest_ms": 0, "no_answer": {}}  # since Home Assistant started, for the diagnostics
         self._later: CALLBACK_TYPE | None = None
         self._stop: Callable[[], None] | None = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._stopping)
 
@@ -185,28 +199,49 @@ class Host:
         w = self._for(play.get("sid"), key)
         w.waiting += 1
         self._busy()
+        began = self.hass.loop.time()
         try:
             async with w.lock:
                 message = json_bytes({"op": "play", **play})
                 for again in (False, True):
-                    if of[0] not in w.has:
-                        await w.ask(home)
-                        w.has.add(of[0])
-                    if key not in w.has:
-                        await w.ask(of[1])
-                        w.has.add(key)
-                    out = await w.ask(message)
+                    try:
+                        if of[0] not in w.has:
+                            await w.ask(home)
+                            w.has.add(of[0])
+                        if key not in w.has:
+                            await w.ask(of[1])
+                            w.has.add(key)
+                        out = await w.ask(message)
+                    except Ended as err:
+                        # (it may have ended long before this was asked of it: once more, in a new one)
+                        if again:
+                            raise
+                        self._no(str(err))
+                        continue
                     # (it has let go of one longest unused: said again, once)
                     if not out.get("gone") or again:
                         return out
                     w.has -= {of[0], key}
         except BenchError as err:
-            return {"error": str(err)}
+            return self._no(str(err))
         except OSError as err:
-            return {"error": f"its process can't be started: {err}"}
+            return self._no(f"its process can't be started: {err}")
         finally:
             w.waiting -= 1
+            self.told["played"] += 1
+            self.told["slowest_ms"] = max(self.told["slowest_ms"], round((self.hass.loop.time() - began) * 1000))
         return {"gone": True}
+
+    def _no(self, why: str) -> dict[str, Any]:
+        # (what it says of a scenario of its own can name what is in the home: that it said something is all that is counted)
+        kind = why if why.startswith(("no answer in ", "its process ", "its answer ")) else "it failed"
+        self.told["no_answer"][kind] = self.told["no_answer"].get(kind, 0) + 1
+        return {"error": why}
+
+    @callback
+    def counts(self) -> dict[str, Any]:
+        """How it went since Home Assistant started: numbers, and nothing of what was played."""
+        return {**self.told, "processes": sum(w.proc is not None for w in self.workers), "at_most": self.most}
 
     @callback
     def _busy(self) -> None:

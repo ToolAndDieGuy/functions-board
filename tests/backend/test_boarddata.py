@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.functions_board import DATA_KEY
+from custom_components.functions_board.bench.marks import mark_of
 from custom_components.functions_board.boarddata import change, change_now, layout_mark
 from custom_components.functions_board.const import CHECK_ANSWERS
 from custom_components.functions_board.prints import mark
@@ -642,7 +643,7 @@ async def test_a_helper_set_up_again_is_told_and_looked_at(hass: HomeAssistant, 
         return out
 
     def names() -> dict[str, str | None]:
-        return {**_set(hass, *own), rule: board.reader._mark_of(rule_of(hass, warm))}
+        return {**_set(hass, *own), rule: mark_of(rule_of(hass, warm))}
 
     # one nobody asked about, and that nothing goes by, comes and goes: nobody is told
     hass.states.async_set("geo_location.somewhere", "12")
@@ -762,4 +763,4 @@ async def test_how_many_places_a_sensor_is_shown_to_is_given(hass: HomeAssistant
     one = (await board.reader.given_now(names))[names[0]]
     reg.async_update_entity_options(warm, "sensor", {"suggested_display_precision": 1, "display_precision": 0})
     none = (await board.reader.given_now(names))[names[0]]
-    assert one == board.reader._mark_of(1) and none == board.reader._mark_of(0) and one != none
+    assert one == mark_of(1) and none == mark_of(0) and one != none

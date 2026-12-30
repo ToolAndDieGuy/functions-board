@@ -107,7 +107,7 @@ test('0.39.0 History has the edits and the checks among the runs, says what an e
 
 test('0.39.0 A function\'s checks run after an edit are put in its history when they say something new', async ({ browser, fake }) => {
   const { page } = await imported(browser), lid = await openFn(page, /garage/i);
-  await el(page, async (b, l) => { await fbSeed(b, l, [{ id: 'c1', name: 'Nothing moves', at: Date.parse('2026-01-12T12:00:00Z'), start: { 'sun.sun': { state: 'below_horizon', attributes: {} }, 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }] }]); return b._runChecks(l, null, true); }, lid);
+  await el(page, async (b, l) => { await fbSeed(b, l, [{ id: 'c1', name: 'Nothing moves', at: Date.parse('2026-01-12T12:00:00Z'), start: { 'sun.sun': { state: 'below_horizon', attributes: {} }, 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }] }]); return b._runChecks(l, null, true); }, lid);
   await until(() => (((fake.fnlog || {})[lid] || []).length ? true : null), 8000).catch(() => null);
   const one = ((fake.fnlog || {})[lid] || []).map((r) => [r.kind, r.ok.length]);
   await el(page, (b, l) => b._runChecks(l, null, true), lid);

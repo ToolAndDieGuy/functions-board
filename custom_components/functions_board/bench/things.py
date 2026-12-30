@@ -306,6 +306,7 @@ class Fan(Thing, FanEntity):
 
 class Humidifier(Thing, HumidifierEntity):
     FEATURES = HumidifierEntityFeature
+    _attr_available_modes = None  # (its base class has none of its own for one that says nothing)
 
     def _from(self, state, a):
         self._attr_is_on = None if state in GONE else state == "on"
@@ -401,6 +402,7 @@ class Mower(Thing, LawnMowerEntity):
     async def async_start_mowing(self): self._is(activity=LawnMowerActivity.MOWING)
     async def async_pause(self): self._is(activity=LawnMowerActivity.PAUSED)
     async def async_dock(self): self._is([""], activity=LawnMowerActivity.DOCKED)
+    async def async_stop(self): self._is(activity="idle")
 
 
 # what a player says of what it plays: nothing, while it is off, and how it comes back only it knows
@@ -416,10 +418,12 @@ class Player(Thing, MediaPlayerEntity):
             if k in a:
                 setattr(self, "_attr_" + k, a[k])
 
-    def _dark(self): return DARK if self._attr_state == MediaPlayerState.OFF else ()
+    # (standing by was a state of its own until Home Assistant 2026.12)
+    def _asleep(self): return self._attr_state in (None, "off", "standby")
+    def _dark(self): return DARK if self._asleep() else ()
     def _of(self, *vague, **attrs): self._is([*self._dark(), *vague], **attrs)
 
-    async def async_turn_on(self): self._of(state=MediaPlayerState.ON) if self._attr_state in (MediaPlayerState.OFF, MediaPlayerState.STANDBY) else self._is()
+    async def async_turn_on(self): self._of(state=MediaPlayerState.ON) if self._asleep() else self._is()
     async def async_turn_off(self): self._is(state=MediaPlayerState.OFF)
     async def async_mute_volume(self, mute): self._is(is_volume_muted=mute)
     async def async_set_volume_level(self, volume): self._is(volume_level=volume)
@@ -527,6 +531,7 @@ class DateTime(Thing, DateTimeEntity):
 
 class Vacuum(Thing, StateVacuumEntity):
     FEATURES = VacuumEntityFeature
+    _attr_fan_speed_list: list[str] = []
 
     def _from(self, state, a):
         self._attr_activity = VacuumActivity(state) if state in list(VacuumActivity) else None

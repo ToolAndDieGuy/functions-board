@@ -104,7 +104,7 @@ export const conflictPart = {
         await eng.start();
         for (const s of r.steps) await sbxDoStep(eng, s);
         await eng.settle();
-        Object.assign(r, { at: now, states, reads: [...eng.reads] });
+        Object.assign(r, { at: now, states, reads: eng.hangsOn });
       } else if (near) r.near = near;
     },
     // (0.39.0) made to happen by Explore, in the whole function: what its own look goes by too, when that one found nothing

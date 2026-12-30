@@ -74,7 +74,7 @@ export function reachHarvest(ex, r, o = {}) {
   // (fewer things done is better; then fewer steps before the last of them, then less time waited)
   const lastAct = r.steps.reduce((a, s, i) => (s.op !== 'advance' ? i : a), -1);
   const waited = r.steps.slice(0, lastAct + 1).reduce((a, s) => a + (s.op === 'advance' ? s.ms : 0), 0);
-  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads], did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 };
+  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: eng.hangsOn, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 };
   ex.tried++;
   look.sc = sc;
   if (look.loop) { if (!ex.loops.length) ex.loops.push(sc); else if (sc.cost < ex.loops[0].cost) ex.loops[0] = sc; }
@@ -398,5 +398,3 @@ export function reachFirst(scenarios, pieces, had) {
   }
   return out.concat(left.map((s) => ({ s, adds: [] })));
 }
-// the things a search can do, by itself (what the screen says it will try)
-export const reachActs = (ins) => sbxTries(ins).slice(1).map((x) => x.step);

@@ -25,13 +25,15 @@ automation or move the clock forward, and watch what the function would do, step
 
 ## What it is, and what it isn't
 
-The sandbox runs the function's own automations and scripts on **a copy of your states**, with **a clock of its own**.
-Templates are rendered by Home Assistant itself, reading the sandbox's states and clock. Everything is played on the
-board as it happens.
+The sandbox runs the function's own automations and scripts on **a copy of your states**, with **a clock of its own**, in **Home
+Assistant's own engine**: the very version you have installed, started a second time beside your own and sealed off. So a trigger, a
+condition, a template, a wait or a script's mode does there what it does at home, because it is the same code. Everything is played on
+the board as it happens.
 
-**Nothing here reaches your home.** The sandbox reads your states once when it opens, and asks Home Assistant to render
-templates, which only reads. It never calls a service, fires an event, publishes to MQTT or sets a state: no device
-moves and no notification is sent.
+**Nothing here reaches your home.** That second Home Assistant is a separate process that can open no connection, writes nothing to
+disk and is handed only what it needs to know: your states and the function's configs. It has no devices, only stand-ins that do as they are
+told. No device moves, no notification is sent, nothing is published to MQTT. It is started when you open the sandbox (or a saved check
+runs), takes about 200 MB of memory while it is used, and ends by itself a quarter of an hour after.
 
 Use it to:
 
@@ -289,10 +291,13 @@ changed" when the state is the same). Each is editable in
 place (**Set…**), and **Put back** returns it to your home's value.
 
 **Couldn’t tell what comes of this** means the sandbox had to rely on something it couldn’t determine.
-For example, a lighting profile may set the brightness that a later condition reads. Use **Show** to inspect the steps.
+For example, a thermostat told only to turn on may have picked a mode that a later condition reads. Use **Show** to inspect the steps.
 The scenario contributes no support to a suggested rule. When you keep examples, the board replays the checks with
 their captured inputs and selected expectations. If it can’t confirm one, the whole selection stays unsaved.
 A scenario chosen to demonstrate a broken rule should still break that rule on replay.
+
+**Couldn’t check this rule** is a rule of yours that no scenario could tell anything of, with why: what it is about isn't there, or isn't known
+here. It isn't counted with the rules that held.
 
 **Explore** finds what nobody thought to try: a piece that never gets to run, a way to break a rule, two automations that pull
 one thing two ways. It looks for a way to make each automation and script of the function run. It does each thing that could happen
@@ -413,48 +418,41 @@ has more on using checks well.
 
 ## When it asks you
 
-Some things the sandbox can't know by itself: an integration's own condition, or a template Home Assistant couldn't
-render. It asks in the drawer, and your answer is used for that step. A run's result is only as good as your answer.
-An answer is taken as you type it: `21.5`, `on` or `true`, or JSON for a list or a set of values. Data for a step
-(a Run's fields, an event's, a webhook's body) is JSON or `key: value` lines, and data it can't read is said, not
-sent.
+An integration's own condition can't be looked up here: only that integration knows. The sandbox asks it in the drawer, and your answer is
+used for that step. A run's result is only as good as your answer. An answer is taken as you type it: `21.5`, `on` or `true`, or JSON for a
+list or a set of values. Data for a step (a Run's fields, an event's, a webhook's body) is JSON or `key: value` lines, and data it can't
+read is said, not sent.
 
 ## What it follows
 
-**Triggers**: state, numeric state, event, MQTT, time, time pattern, template, zone and sun triggers (with `for:` and
-offsets), device triggers on an entity (followed as the state trigger they stand for), and Home Assistant's
-per-entity triggers (`light.turned_on`, `door.opened`, `lock.unlocked`, `event.received`, `button.pressed`, thresholds
-and the rest) by the same rules as Home Assistant's own, with its units: a limit of 50 °C is 122 for a sensor in °F, and a
-light's brightness is in percent; plus webhooks, tags, calendars, Assist, Home Assistant
-starting and stopping, and device triggers you press.
+**Everything Home Assistant itself does with an automation or a script**: every trigger, condition and action of its own, templates, waits,
+run modes, variables, `continue_on_error`, and what a script answers. There is no list of what is supported, because nothing of it was written
+again for the sandbox. An automation Home Assistant wouldn't take isn't taken here either, and the board says why.
 
-**Conditions**: state, numeric state, template, time, trigger, zone, sun, device (on an entity), and `and`, `or`, `not`.
+**What comes from outside is yours to do.** A remote's button, a tag, a webhook, a sentence to Assist, a calendar's event and Home Assistant
+starting or stopping have their own rows in [Send an event](#send-an-event) and Press.
 
-**Actions**: service calls on helpers, lights, switches, covers, locks, climate, timers, counters, selects and more
-([all of them](#the-actions-it-does)), read by Home Assistant's own list of what each takes; scenes, also ones made on the way;
-`mqtt.publish`; scripts; `choose`, `if`, `repeat`, `parallel`, `sequence`, `variables`, `wait_template`,
-`wait_for_trigger` (any of those triggers), `delay`, `stop` (and what a script answers), `event`, `continue_on_error`; and the run modes (single,
-restart, queued, parallel) with `max`.
+**Helpers are Home Assistant's own too**: toggles, numbers, selects, texts, dates, counters and timers, and the ones that follow something
+else: template helpers, min/max, threshold, and groups of lights, switches and binary sensors. MQTT entities follow their topics, with
+`off_delay` and `expire_after`. The sun rises, zones count who is in them, and a scene made in Home Assistant's editor sets what it holds.
 
-**Helpers that follow what they read**: template sensors and binary sensors, min/max sensors, threshold sensors and
-binary sensors, light and switch groups, by the same rules, rounding and hysteresis as Home Assistant's own, before any
-automation hears the change. MQTT entities follow their topics through their own templates, with `off_delay` and
-`expire_after`.
+**Devices are stand-ins** that do what they are told, at once: alarm panels, buttons, climate, covers, valves, fans, humidifiers, lawn mowers,
+lights, locks, media players, numbers, remotes, selects, sirens, switches, texts, dates and times, vacuums and water heaters. Whether an action is
+right for one (a mode the thermostat hasn't got, a brightness that is no number) is for Home Assistant to say, as at home, and a run it
+refuses stops there. An entity that is unavailable is passed over.
 
-Notifications, TTS and log messages are listed as messages. Any other call is listed as one it would make, and what it may
-have changed [isn't known from then on](#what-isnt-known). A change that sets off more than 2,000 steps is stopped as a loop.
+Notifications, TTS and log messages are listed as messages. Any other call, one to an integration, is listed as one it would make, and what
+it may have changed [isn't known from then on](#what-isnt-known). A change that sets off more than 2,000 steps is stopped as a loop.
 
 ## What it can't show you
 
-- **Only the automations and scripts on this board run**, unless you tick Whole home. Node-RED flows, alerts and an
-  integration's own logic never run, so a chain through them stops at the edge.
+- **Only the automations and scripts on this board run**, unless you tick Whole home. Node-RED flows, alerts and an integration's own logic never
+  run, so a chain through them stops at the edge.
 - **Devices answer at once**, unless the Device row says otherwise. Values don't change by themselves: a temperature
-  stays where it is until you set it. Helpers worked out from something else (a derivative, a utility meter,
-  statistics) stay as they are unless you set them.
-- **Some calls aren't done here**: device actions and services the sandbox doesn't know are listed as calls it would make.
-  A scene made in Home Assistant's editor does set what it holds; one set up in YAML is listed as a call. What they may have
-  changed isn't known afterwards (below).
-- **Templates that read locations** (`closest()`, `distance()`) read your real home, and are marked *partly real*.
+  stays where it is until you set it. Helpers worked out over time (a derivative, a utility meter, statistics, a filter) stay as they are
+  unless you set them.
+- **An integration's own actions aren't done here**: they are listed as calls the run would make. What they may have changed isn't known
+  afterwards (below).
 - **Time only moves when you move it.** Everything else happens at once, so races between automations that depend on
   real timing won't show.
 
@@ -463,9 +461,9 @@ of your home will do it.
 
 ## What isn't known
 
-Some of what an action does can't be told here: an action of an integration's own, a scene set up in YAML, which mode a thermostat
-goes to when it's only told to turn on, how bright a light is that comes on by a profile, what a player plays. The sandbox still
-shows what it had, and a line on the Timeline says what isn't known: *"What Hall thermostat comes to isn't known here: its state."*
+Some of what an action does can't be told here: an integration's own action, which mode a thermostat goes to when it's only told to turn on,
+what a player plays, where a cover is that was stopped on its way. The sandbox still shows what it had, and a line on the Timeline says
+what isn't known: *"What Hall thermostat comes to isn't known here: its state."*
 
 - **It counts only where something goes by it.** A condition, a trigger, a template, a helper or a check that reads it can't be told
   from this run, and a saved check says **can't tell**, with what it was. If nothing reads it, nothing is said against the check.
@@ -475,54 +473,14 @@ shows what it had, and a line on the Timeline says what isn't known: *"What Hall
 - **An action nobody can say the reach of** (one the sandbox doesn't know that names no entity, `shell_command` or `rest_command`) is
   listed, and that is all that is said of it.
 
-**An action is refused as Home Assistant refuses it**, and the run stops there: a value that isn't one the action takes
-(`temperature: warm`), one that has to be there and isn't, a mode the thermostat hasn't got, a fan with no speeds told one. Something in an
-action that Home Assistant's own list doesn't have (it may be a newer one's) makes a check that runs it **can't tell**. An entity that is
-unavailable is passed over, as there.
-
-## The actions it does
-
-Every value an action takes makes a difference here, but those in the last column. This list is written from the sandbox itself
-(Home Assistant 2026.12), and a test holds the two together.
-
-<!-- actions -->
-| Kind | Done | Listed only | Left out |
-|---|---|---|---|
-| `alarm_control_panel` | `alarm_arm_away`, `alarm_arm_custom_bypass`, `alarm_arm_home`, `alarm_arm_night`, `alarm_arm_vacation`, `alarm_disarm`, `alarm_trigger` |  | `code` |
-| `automation` | `toggle`, `trigger`, `turn_off`, `turn_on` |  |  |
-| `button` | `press` |  |  |
-| `climate` | `set_fan_mode`, `set_humidity`, `set_hvac_mode`, `set_preset_mode`, `set_swing_horizontal_mode`, `set_swing_mode`, `set_temperature`, `toggle`, `turn_off`, `turn_on` |  |  |
-| `counter` | `decrement`, `increment`, `reset`, `set_value` |  |  |
-| `cover` | `close_cover`, `close_cover_tilt`, `open_cover`, `open_cover_tilt`, `set_cover_position`, `set_cover_tilt_position`, `stop_cover`, `stop_cover_tilt`, `toggle`, `toggle_cover_tilt` |  | `speed` |
-| `fan` | `decrease_speed`, `increase_speed`, `oscillate`, `set_direction`, `set_percentage`, `set_preset_mode`, `toggle`, `turn_off`, `turn_on` |  |  |
-| `humidifier` | `set_humidity`, `set_mode`, `toggle`, `turn_off`, `turn_on` |  |  |
-| `input_boolean` | `toggle`, `turn_off`, `turn_on` |  |  |
-| `input_button` | `press` |  |  |
-| `input_datetime` | `set_datetime` |  |  |
-| `input_number` | `decrement`, `increment`, `set_value` |  |  |
-| `input_select` | `select_first`, `select_last`, `select_next`, `select_option`, `select_previous`, `set_options` |  |  |
-| `input_text` | `set_value` |  |  |
-| `light` | `toggle`, `turn_off`, `turn_on` |  | `flash`, `transition` |
-| `lock` | `lock`, `open`, `unlock` |  | `code` |
-| `media_player` | `clear_playlist`, `media_next_track`, `media_pause`, `media_play`, `media_play_pause`, `media_previous_track`, `media_seek`, `media_stop`, `play_media`, `repeat_set`, `select_sound_mode`, `select_source`, `shuffle_set`, `toggle`, `turn_off`, `turn_on`, `volume_down`, `volume_mute`, `volume_set`, `volume_up` | `join`, `unjoin`: not done | `extra`, `media`, `media_content_id`, `media_content_type` |
-| `number` | `set_value` |  |  |
-| `remote` | `toggle`, `turn_off`, `turn_on` | `delete_command`, `learn_command`, `send_command`: changes nothing it tells | `activity` |
-| `select` | `select_first`, `select_last`, `select_next`, `select_option`, `select_previous` |  |  |
-| `siren` | `toggle`, `turn_off`, `turn_on` |  | `tone`, `volume_level` |
-| `switch` | `toggle`, `turn_off`, `turn_on` |  |  |
-| `text` | `set_value` |  |  |
-| `timer` | `cancel`, `change`, `finish`, `pause`, `start` |  |  |
-| `vacuum` | `clean_area`, `clean_spot`, `pause`, `return_to_base`, `set_fan_speed`, `start`, `stop` | `locate`: changes nothing it tells; `send_command`: not done | `cleaning_area_id` |
-| `valve` | `close_valve`, `open_valve`, `set_valve_position`, `stop_valve`, `toggle` |  |  |
-| `water_heater` | `set_away_mode`, `set_operation_mode`, `set_temperature`, `turn_off`, `turn_on` |  |  |
-<!-- /actions -->
+Two things are taken for granted: that a device does what it is told, and that a code in an action is the right one.
 
 ## How close to Home Assistant it is
 
-When one change starts several runs, they go as they would in Home Assistant: conditions are checked before a mode looks
-at the runs already going; each run goes as far as it can at once before the next trigger is looked at; a change made
-meanwhile waits its turn; a run woken inside a branch goes on after one woken at the top at the same moment.
+It *is* Home Assistant: the engine you have installed, not a copy of it written for the board. (Until 0.39 it was such a copy, and most of what
+was found wrong in it was a place where it did a little less than Home Assistant, and answered all the same.) Update Home Assistant, and the sandbox has the
+new one from its next start.
 
-This is tested on every change to the board: a test runs the same small homes in the sandbox and in Home Assistant's own
-core, step by step, and compares the calls and states; each week it also tries 1,000 random homes. When the two
-disagree, the difference is fixed in the sandbox and kept as a case of its own.
+What the board adds is the outside of a home (the stand-ins, the clock, the rows you press), so that is what is tested on every change: over 200
+small homes are played in the sandbox and in a Home Assistant that isn't sealed off, step by step, and every call and every state compared; each week it does
+the same with 1,000 random homes, on the oldest Home Assistant the board supports, the newest, and the next one.

@@ -161,27 +161,32 @@ test('sandbox', async ({ browser }) => {
   const rows = await fbq(page, '.drawer .sbtl .dbrow').count();
   check('the timeline shows every step', rows >= 12, rows);
 
-  // templates: Home Assistant renders them from the sandbox's states
-  const t1 = await el(page, (b) => b._sbxTpl("{{ is_state('cover.garage_door', 'closed') and is_state('input_boolean.garage_auto_close', 'on') }}", {}));
-  check('a template reads the sandbox\'s states, rendered by Home Assistant', t1.ok && t1.value === true && t1.partly.length === 0, t1);
-  const t2 = await el(page, (b) => b._sbxTpl("{{ (now() - states.cover.garage_door.last_changed).total_seconds() | int }}", {}));
+  // templates: Home Assistant's own, on the sandbox's states and clock
+  const tpl = (t) => el(page, (b, x) => b._sbx.eng.render(x), t);
+  const t1 = await tpl("{{ is_state('cover.garage_door', 'closed') and is_state('input_boolean.garage_auto_close', 'on') }}");
+  check('a template reads the sandbox\'s states, rendered by Home Assistant', t1.ok && t1.value === true, t1);
+  const t2 = await tpl("{{ (now() - states.cover.garage_door.last_changed).total_seconds() | int }}");
   check('... and its clock: the door closed 0 s ago on the sandbox clock', t2.ok && t2.value === 0, t2);
-  const t3 = await el(page, (b) => b._sbxTpl("{{ states | selectattr('entity_id', 'eq', 'input_boolean.garage_auto_close') | map(attribute='state') | list }}", {}));
-  check('every state at once (states | ...) reads the sandbox\'s too', t3.ok && JSON.stringify(t3.value) === '["on"]' && t3.partly.length === 0, t3);
-  const t3b = await el(page, (b) => b._sbxTpl("{% set e = 'cover.' ~ 'garage_door' %}{{ states[e].state }} {{ states['cover'] | selectattr('entity_id', 'eq', e) | map(attribute='state') | first }}", {}));
+  const t3 = await tpl("{{ states | selectattr('entity_id', 'eq', 'input_boolean.garage_auto_close') | map(attribute='state') | list }}");
+  check('every state at once (states | ...) reads the sandbox\'s too', t3.ok && JSON.stringify(t3.value) === '["on"]', t3);
+  const t3b = await tpl("{% set e = 'cover.' ~ 'garage_door' %}{{ states[e].state }} {{ states['cover'] | selectattr('entity_id', 'eq', e) | map(attribute='state') | first }}");
   check('a state looked up by a variable (states[e]) reads the sandbox\'s', t3b.ok && t3b.value === 'closed closed', t3b);
-  const t3c = await el(page, (b) => b._sbxTpl("{{ closest('zone.home') }}", {}));
-  check('locations are marked partly real', t3c.partly.includes('closest'), t3c);
-  const t4 = await el(page, (b) => b._sbxTpl('{{ this is not a template', {}));
-  check('one Home Assistant can\'t render comes back as not rendered', !t4.ok, t4);
+  const t3c = await tpl("{{ distance('zone.home') < 1 }}");
+  check('0.39.0b16 where home is, is the home\'s own', t3c.ok && t3c.value === true, t3c);
+  const t4 = await tpl('{{ this is not a template');
+  check('one Home Assistant can\'t render comes back as not rendered', !t4.ok && /TemplateSyntaxError|expected/i.test(t4.err), t4);
 
+  // the same sandbox with other configs for some of its pieces, back at its start with nothing done
+  const withConfigs = (cfgs) => el(page, async (b, c) => { const g = b._sbx; g.opts = { ...g.opts, items: g.opts.items.map((x) => (c[x.id] ? { ...x, cfg: c[x.id] } : x)) }; await b._sbxRewind(0); }, cfgs);
   // what it can't know, it asks
   // (an integration's own device condition: sun, zone and entity device conditions are worked out since 0.11.1)
-  const asked = el(page, (b) => { const e = b._sbx.eng; const run = { item: { id: 'automation.garage_left_open' }, vars: {}, cause: null }; return e._cond({ condition: 'device', device_id: 'fbx', domain: 'zha', type: 'is_device_ringing' }, run); });
+  await withConfigs({ 'automation.garage_left_open': { triggers: [{ trigger: 'event', event_type: 'fb_probe' }], conditions: [{ condition: 'device', device_id: 'fbx', domain: 'zha', type: 'is_device_ringing' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch_light' } }] } });
+  const asked = el(page, (b) => b._sbxDo((x) => x.userRun('automation.garage_left_open', true, 0)));
   await fbq(page, '.drawer .sbq [data-v="1"]').waitFor({ timeout: 5000 });
   check('an integration\'s own device condition: the question shows in the drawer', /device/i.test(await fbq(page, '.drawer .sbq').textContent()));
   await fbq(page, '.drawer .sbq [data-v="1"]').click();
-  check('... and your answer is used', (await asked).ok === true);
+  await asked;
+  check('... and your answer is used', await el(page, (b) => b._sbx.eng.log.some((e) => e.kind === 'cond' && e.ok === true) && b._sbx.eng.log.some((e) => e.kind === 'call' && e.svc === 'light.turn_on')));
 
   // run as if a chosen trigger fired: the trigger picker follows the automation picked
   await fbq(page, '.drawer .sbrun').selectOption('automation.garage_start_open_timer');
@@ -203,10 +208,9 @@ test('sandbox', async ({ browser }) => {
 
   // a run shaped like a light flashing over MQTT: an event trigger, a check on something not on the board, a script
   // that publishes to the light's /set topic and waits. The automation and script stand in for the garage ones
-  await el(page, (b) => {
-    const e = b._sbx.eng;
-    e.add('automation.garage_left_open', { triggers: [{ trigger: 'event', event_type: 'fb_probe' }], conditions: [{ condition: 'template', value_template: "{{ states('zone.home') not in ['unavailable'] }}" }], actions: [{ action: 'script.close_garage' }] });
-    e.add('script.close_garage', { sequence: [{ action: 'mqtt.publish', data: { topic: 'zigbee2mqtt/Garage Lamp/set', payload: '{"effect":"blink"}' } }, { delay: { seconds: 3 } }] });
+  await withConfigs({
+    'automation.garage_left_open': { triggers: [{ trigger: 'event', event_type: 'fb_probe' }], conditions: [{ condition: 'template', value_template: "{{ states('zone.home') not in ['unavailable'] }}" }], actions: [{ action: 'script.close_garage' }] },
+    'script.close_garage': { sequence: [{ action: 'mqtt.publish', data: { topic: 'zigbee2mqtt/Garage Lamp/set', payload: '{"effect":"blink"}' } }, { delay: { seconds: 3 } }] },
   });
   await el(page, (b) => b._sbxDo((x) => x.userRun('automation.garage_left_open', true, 0)));
   const fx = await until(() => el(page, (b) => { const f = b._flow; return f && f.at === f.steps.length - 1 ? { steps: f.steps.map((s) => [s.e.kind, s.box, s.links.map((l) => [l.a, l.b, !!l.edge])]), wait: [...b._$.flow.querySelectorAll('.fwait')].map((x) => x.textContent), arrows: b._$.flowx.querySelectorAll('path.fx').length, marks: b._$.flowx.querySelectorAll('g.cres.ok').length, bar: [...b._$.litbar.querySelectorAll('.fstep')].map((x) => x.title).join(' | ') } : null; }), 20000);
@@ -290,7 +294,7 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const settle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 10000);
-  check('0.11.3 the sandbox follows the lock\'s topic', await el(page, (b, k) => b._sbx.eng.mq.has(k), LOCK));
+  check('0.11.3 the sandbox follows the lock\'s topic', await el(page, (b, k) => (b._sbx.opts.derived[k] || {}).how === 'mqtt', LOCK));
   // the publishing automation run in the sandbox: its message moves the lock, which starts the other one
   await el(page, (b) => b._sbx.eng.userRun('automation.garage_say_the_shed_is_unlocked', false)); await settle();
   const after = await el(page, (b, a) => ({ lock: b._sbx.eng.get(a.LOCK).state, light: b._sbx.eng.get(a.LIGHT).state, ran: b._sbx.eng.log.some((e) => e.kind === 'trigger' && e.key === 'automation.garage_when_the_shed_unlocks') }), { LOCK, LIGHT });

@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): the sandbox's tabs: the timeline, the states, Explore, coverage.
-import { attrOnly, attrsText, btn, condText, effectOf, esc, fmtDur, fmtDurLong, P, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
+import { attrOnly, attrsText, btn, condText, effectOf, esc, fmtDur, fmtDurLong, newsOf, P, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
 
 export const sandboxPartPanes = {
     // (0.39.0b3) attributes of an entity as Home Assistant words them ("Fan mode → On"), and a recorded change in words after
@@ -102,14 +102,13 @@ export const sandboxPartPanes = {
       // a note about a problem the board knows (a trigger that starts both ways, 0.11.1) can be dismissed from here;
       // one dismissed, or ignored for good, isn't said again
       const off = this._ver ? new Set() : new Set((this._layout(this._data.ui.current).dismissed || []).map((x) => x.k));
-      const log = eng.log.filter((e) => !(e.pk && off.has(e.pk)));
+      const log = newsOf(eng.log).filter((e) => !(e.pk && off.has(e.pk)));
       // each thing you did starts with a sentence of what came of it
-      const sums = new Map((g.acts || []).filter((a) => a.sum).map((a) => [a.a, a.sum]));
+      const sums = (g.acts || []).filter((a) => a.sum), upTo = (id) => { let h = ''; while (sums.length && sums[0].a <= id) { const a = sums.shift(); h += `<div class="sbsum" data-key="sum-${a.a}"><ha-icon icon="mdi:text-short"></ha-icon><span>${esc(a.sum)}</span></div>`; } return h; };
       const kept = this._sbxKeptNow();
-      this._put(box, log.length ? log.map((e) => {
-        const sum = sums.has(e.id) ? `<div class="sbsum" data-key="sum-${e.id}"><ha-icon icon="mdi:text-short"></ha-icon><span>${esc(sums.get(e.id))}</span></div>` : '';
-        return sum + this._sbxRow(e, eng, g, fl, fnum, icon) + (g.sel === e.id && g.selYou && e.vars ? this._sbxVarsHtml(e) : '');
-      }).join('') : `<div class="muted pad">${T('sbx_empty')}${kept ? `<p>${btn({ kind: 'secondary', act: 'sbx-redo', icon: 'mdi:replay', text: P('sbx_redo', kept.steps.length) })}</p>` : ''}</div>`);
+      this._put(box, log.length || sums.length ? log.map((e) => {
+        return upTo(e.id) + this._sbxRow(e, eng, g, fl, fnum, icon) + (g.sel === e.id && g.selYou && e.vars ? this._sbxVarsHtml(e) : '');
+      }).join('') + upTo(Infinity) : `<div class="muted pad">${T('sbx_empty')}${kept ? `<p>${btn({ kind: 'secondary', act: 'sbx-redo', icon: 'mdi:replay', text: P('sbx_redo', kept.steps.length) })}</p>` : ''}</div>`);
       if (atEnd || !g.scrolled) { box.scrollTop = box.scrollHeight; g.scrolled = true; }
       this._paintFlow();
     },

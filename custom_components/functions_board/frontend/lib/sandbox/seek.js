@@ -44,7 +44,7 @@ export const sbxSeekOf = (cfgs, tz) => ({ waits: sbxWaitsIn(cfgs), times: sbxTim
 // onRun({ eng, steps, hit }) after each, shrink: ms for cutting down what was found, bare: the plans have the prefix in them
 // → { found: null | { steps, hit, eng }, tried, all: whether every single thing was tried }
 // (0.39.0b12) Where a config has a template, Home Assistant is asked for it, and a scenario spends its time waiting: then several are
-// played side by side (WIDE of them, or o.wide), and what they ask goes together (render.js). They are taken in one by one in the order they
+// played side by side (WIDE of them, or o.wide), and they are asked for together (bench.js). They are taken in one by one in the order they
 // were made up, so what is found is what one by one would find. Out of time or stopped, those not over are dropped, and not counted.
 // from: how many of the single things are done already (another search went on to there); done: how many are now
 const WIDE = 24, GRACE = 1500, LONG = 15000;

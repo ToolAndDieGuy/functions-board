@@ -491,6 +491,8 @@ async def async_build(
         # (0.39.0) the list of what was changed about each function (fnlog.py): how many, never what
         # (0.39.0) what started automations and isn't recorded: how many, never what
         "heard": board.heard.counts() if getattr(board, "heard", None) else None,
+        # (0.39.0b16) the sandbox's processes: how many scenarios, how long the longest took, how one that gave no answer ended; never what was played
+        "sandbox": board.bench.counts() if getattr(board, "bench", None) else None,
         "log": board.log.counts() if getattr(board, "log", None) else None,
         # (0.39.0) what people set aside across the home (setaside.py): how many of each kind, never of what
         "set_aside": {k: len(board.aside.of(k)) for k in KINDS} if getattr(board, "aside", None) else None,

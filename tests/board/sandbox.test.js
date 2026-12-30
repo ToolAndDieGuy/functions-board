@@ -427,7 +427,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const D = (fn, arg) => el(page, fn, arg);
-  await D((b, label) => fbSeed(b, label, [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [],
+  await D((b, label) => fbSeed(b, label, [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], answers: [],
       steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }],
       expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }]), garage);
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
@@ -1119,6 +1119,7 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   await fake.setState('cover.garage_door', 'closed', { friendly_name: 'Garage Door', current_position: 0 });
   await addPiece(page, fake, 'automation.fb_garage_dark', { alias: 'Garage in the dark', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], actions: [{ delay: '00:00:01' }] }, [garage]);
   await openFn(page, /garage/i);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_garage_dark')) || null), 8000);
   // a check captured with the door open and no attributes at all
   await el(page, (b, l) => fbSeed(b, l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);

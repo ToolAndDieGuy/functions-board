@@ -27,6 +27,11 @@ export function stepAt(cfg, path) {
   return at == null ? null : at;
 }
 
+// what there is to show of a log. The sun moves every few minutes, 340 times a day: that it did is shown where something came of it
+export function newsOf(log) {
+  const led = new Set(log.map((e) => e.cause));
+  return log.filter((e) => !(e.kind === 'state' && e.key === 'sun.sun' && e.from === e.to && e.by !== 'you' && !led.has(e.id)));
+}
 export const engineTold = {
   // a line as the page keeps it: what it came with, and its words, worked out when they are read (a search never does)
   _line(e) {

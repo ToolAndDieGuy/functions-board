@@ -79,8 +79,8 @@ threshold, picking another light, switching off one step for a while. [Edit](doc
 ## The sandbox: try it on a copy of your home
 
 The [sandbox](docs/sandbox.md) runs a function on a copy of your states with its own clock: open the door, skip ahead
-15 minutes, watch it close, step by step on the board. Templates are worked out by Home Assistant itself, from the
-sandbox's states. Nothing is sent to your devices.
+15 minutes, watch it close, step by step on the board. It is played by Home Assistant's own engine, started a second time, sealed
+off, with stand-ins for your devices. Nothing is sent to the real ones.
 
 ![The sandbox beside the Garage board: what to do picked from one list, the clock under it, and a timeline of what each thing done led to, in words](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/sandbox.png)
 
@@ -273,12 +273,12 @@ your flows beside the rest of a function. [More](docs/node-red.md).
 **What if I take it out?** The page leaves the sidebar and your automations keep running as before. The labels it
 made stay, as ordinary labels you can delete under **Settings → Areas, labels & zones → Labels**.
 
-**Does the sandbox change anything?** No. It reads (your states, and what it needs to know about your devices) and
-asks Home Assistant to render templates. It never calls a service, fires an event or sets a state.
+**Does the sandbox change anything?** No. It reads your states and what it needs to know about your devices, and plays the rest in a
+process of its own that can open no connection and has none of your devices in it.
 
-**How do I know the sandbox is right?** Every scenario in its test corpus is run in the sandbox and in Home
-Assistant's own core, step by step, and the calls and states compared; a thousand random homes are run the same way
-every week. Where it can't follow something (a device action, a service it doesn't know), it says so in the timeline.
+**How do I know the sandbox is right?** It is Home Assistant's own engine, of the version you have, not a copy of it. That sealing
+it off changes nothing is tested too: over 200 scenarios, and a thousand random homes every week, are played there and in an ordinary Home Assistant, step
+by step, and the calls and states compared. What nobody can know (what an integration's own action comes to), it says it doesn't.
 
 **Does it work on a phone, or with a keyboard or a screen reader?** Yes to all three, and as a dashboard card:
 [accessibility](docs/accessibility.md), [the card](docs/board.md#as-a-dashboard-card).

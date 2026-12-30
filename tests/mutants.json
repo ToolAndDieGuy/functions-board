@@ -1054,8 +1054,8 @@
  {
   "name": "sandbox: a dismissed note is said again",
   "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
-  "find": "      const log = eng.log.filter((e) => !(e.pk && off.has(e.pk)));",
-  "replace": "      const log = eng.log;",
+  "find": "!(e.pk && off.has(e.pk))",
+  "replace": "true",
   "suite": "board-problems",
   "only": "0.11.1 a trigger that starts",
   "expect": "the note isn't shown any more"
@@ -1135,14 +1135,6 @@
   "replace": "const attr = null;",
   "suite": "sandbox",
   "expect": "brightness below 40 %"
- },
- {
-  "name": "sandbox: optional words required",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
-  "find": "    else if (ch === ']') src += ')?';",
-  "replace": "    else if (ch === ']') src += ')';",
-  "suite": "sandbox",
-  "expect": "optional words can be left out"
  },
  {
   "name": "sandbox: other triggers not offered to fire",
@@ -1256,14 +1248,6 @@
   "replace": "",
   "suite": "diff",
   "expect": "not_from"
- },
- {
-  "name": "sandbox: Python's round without its exact ties",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
-  "find": "  if (/^50*$/.test(s.slice(i + 1 + d))) {",
-  "replace": "  if (Number.isInteger(x * Math.pow(10, d) * 2) && !Number.isInteger(x * Math.pow(10, d))) {",
-  "suite": "sandbox",
-  "expect": "Python's round"
  },
  {
   "name": "board: the sandbox doesn't ask for the rules it's missing",
@@ -5083,10 +5067,66 @@
  {
   "name": "checks: captured empty attributes filled from now (0.36.4, D10)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "{ state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }",
-  "replace": "{ state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (o.states[k] || {}).attributes || {}, last_changed: when, last_updated: when }",
+  "find": "const attributes = Object.assign({}, v.attributes),",
+  "replace": "const attributes = Object.assign({}, Object.keys(v.attributes || {}).length ? {} : (live[k] || {}).attributes, v.attributes),",
   "suite": "sandbox",
   "expect": "D10 a state captured with no attributes"
+ },
+ {
+  "name": "checks: what a select or a timer is set up with, gone by without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "attributes[of] = here; lent.add(k); }",
+  "replace": "attributes[of] = here; }",
+  "suite": "sandbox",
+  "expect": "left out of a check's capture: the home's is gone by, and said"
+ },
+ {
+  "name": "checks: what a select or a timer is set up with, said where nothing was told to it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "[...lent].filter((id) => eng.log.some((e) => e.kind === 'call' && (e.ents || []).includes(id)))",
+  "replace": "[...lent]",
+  "suite": "sandbox",
+  "expect": "left out of a check's capture: the home's is gone by, and said"
+ },
+ {
+  "name": "checks: a select's many options left out of what a check starts from (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "(n === setUp(k) ? 3000 : 400)",
+  "replace": "400",
+  "suite": "sandbox",
+  "expect": "a check made now keeps a select's options"
+ },
+ {
+  "name": "sandbox: the sun's every move shown (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/told.js",
+  "find": "e.by !== 'you' && !led.has(e.id)));",
+  "replace": "e.by !== 'you' && false));",
+  "suite": "sandbox",
+  "expect": "the sun moving is shown where it rose, set or started something"
+ },
+ {
+  "name": "bench: an automation played nowhere here stays on when it is turned off (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "            hass.states.async_set(e, to, st.attributes, context=call.context)",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "an automation of the home that isn't played here is off once it is turned off"
+ },
+ {
+  "name": "bench: a script nobody could read, started without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "            _unread(rec, rec.script_of(svc))",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "what one of them would do that is started can't be told"
+ },
+ {
+  "name": "bench: script.turn_on of one that isn't here, without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "self.domain == \"script\" and call.domain == \"script\"",
+  "replace": "False",
+  "suite": "services",
+  "expect": "what one of them would do that is started can't be told"
  },
  {
   "name": "checks: a check cut to the limits replayed as whole (0.36.4, D23)",
@@ -19599,6 +19639,15 @@
   "only": "A conflict looked into"
  },
  {
+  "name": "conflict, board: a check made of one keeps only what was read, not what its triggers listen to (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "reads: eng.hangsOn }",
+  "replace": "reads: [...eng.reads] }",
+  "suite": "board-rules",
+  "expect": "which fails while the other one wins, and could tell",
+  "only": "A conflict looked into"
+ },
+ {
   "name": "conflict, board: close together in the logbook isn't said",
   "file": "custom_components/functions_board/frontend/ui/conflict.js",
   "find": "      r.seen = past.seen; r.nearSeen = past.near;",
@@ -26655,14 +26704,6 @@
   "replace": "false",
   "suite": "confirm",
   "expect": "one check, every order"
- },
- {
-  "name": "calls: a number is written to its last digit (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
-  "find": "Number(v.toPrecision(15)), e =",
-  "replace": "v, e =",
-  "suite": "diff",
-  "expect": "test_calls_of_every_service"
  },
  {
   "name": "claims: of two that ended the same way only the first is told (0.39.0b16)",
