@@ -506,6 +506,12 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   await tab('tune');
   await fbq(page, '.drawer .tune .tfindr').waitFor({ timeout: 8000 });
   check('0.37.0 ... and Tune from there is the function\'s Tune again', (await at()).mode === 'tune' && await el(page, (b) => !!b._dw.state.fn));
+  // (0.39.0b16) ... and while Edit shows, a check that comes to fail is still counted on the Problems tab: the Checks list, which
+  // counts as it is drawn, isn't there to do it (the weekly mutants run: with one way to draw what shows the checks, the count on
+  // the Checks tab's own delete no longer told whether this was done)
+  await el(page, async (b, l) => { const ok = b._checksOf(l).find((c) => c.id === 'fpok'); await fbSeed(b, l, [ok, Object.assign({}, ok, { id: 'fpbad2', name: 'Expects the wrong thing again', expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] })]); await b._runChecks(l, null, true); }, garage);
+  const t4b = (await until(async () => { const v = await at(); return /problems\(1\)/.test(v.tabs) ? v : null; }, 8000)) || (await at());
+  check('0.39.0b16 while Edit shows, a check that comes to fail is counted on the Problems tab', t4b.mode === 'tune' && /problems\(1\)/.test(t4b.tabs) && /checks\(2\)$/.test(t4b.tabs), t4b);
   // a version shown on the board has no saved checks of its own: no Checks tab there
   const vt = await el(page, (b) => { const v = b._ver; b._ver = { id: 'x' }; const t = b._inspFnTabs().join(); b._ver = v; return t; });
   check('0.37.0 a version shown on the board has Tune and Problems, no Checks tab', vt === 'tune,problems', vt);

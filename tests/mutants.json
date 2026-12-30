@@ -8146,7 +8146,7 @@
   "replace": "    },\n    // a check played",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
-  "expect": "0.37.0 deleted there, the list and both tabs' counts follow"
+  "expect": "0.39.0b16 while Edit shows, a check that comes to fail is counted on the Problems tab"
  },
  {
   "name": "fn panel: a failed check doesn't say what it expected (0.37.0)",
@@ -8176,13 +8176,13 @@
   "expect": "0.37.0 the toolbar's Tune opens the function's panel on Tune"
  },
  {
-  "name": "fn panel: the Checks list isn't drawn again when a check goes (0.37.0)",
+  "name": "fn panel: the Checks list isn't drawn again when its checks were run (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "      // (0.37.0) the function's Checks tab lists them too\n      this._checksDraw();\n",
   "replace": "",
   "suite": "board-panel",
   "only": "0.37.0 The function's panel",
-  "expect": "0.37.0 deleted there, the list and both tabs' counts follow"
+  "expect": "0.37.0 the Checks tab lists the function.s saved checks, each run on the configs as they are"
  },
  {
   "name": "fn panel: a version has a Checks tab (0.37.0)",
