@@ -24,6 +24,7 @@ function start() {
 }
 function tell(m) {
   if (!child) start();
+  if (process.env.FB_BENCH_TEE) { m.id = n + 1; fs.appendFileSync(process.env.FB_BENCH_TEE, JSON.stringify(m) + '\n'); }  // (to play it again: child.py < that file)
   return new Promise((r) => { m.id = ++n; wait.set(m.id, r); child.ref(); if (process.env.FB_BENCH_RAW) console.log('>', JSON.stringify(m).slice(0, 300)); child.stdin.write(JSON.stringify(m) + '\n'); });
 }
 // what the configs name of areas, labels, floors and devices, and of entities by their registry id, as registries

@@ -167,7 +167,7 @@ export const sandboxPart = joinPart('sandbox', {
       more.forEach((k, i) => { if (moreCfgs[i]) { ids.push(k); cfgs.push(moreCfgs[i]); } });
       const g = { label, asks: [], pre: check ? check.answers.slice() : [], outside, extra: extra || null };
       // what you do from here, so the run can be kept as a check: the states it starts from, the clock, the steps
-      const now = check ? check.at : Date.now(), states = Object.assign({}, this._hass.states);
+      const now = check ? check.at : Math.ceil(Date.now() / 1000) * 1000, states = Object.assign({}, this._hass.states);
       extras.forEach((x) => {
         if (x.cfg && !states[x.id]) states[x.id] = { entity_id: x.id, state: 'off', attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' }, last_changed: new Date(now).toISOString(), last_updated: new Date(now).toISOString(), context: {} };
         if (x.state) states[x.id] = x.state;

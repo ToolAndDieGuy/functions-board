@@ -19,6 +19,7 @@ import logging
 import os
 from pathlib import Path
 import shutil
+import signal
 import sys
 from typing import Any
 
@@ -94,7 +95,8 @@ class _Worker:
         env["PYTHONHASHSEED"] = "0"
         self.has = set()
         self.proc = await asyncio.create_subprocess_exec(
-            sys.executable, str(self.source / "child.py"), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=env, limit=LINE
+            sys.executable, str(self.source / "child.py"), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=env, limit=LINE,
+            start_new_session=True,  # (a scenario is played in a copy of the process: they are ended together)
         )
         await self._line(READY)
 
@@ -134,7 +136,7 @@ class _Worker:
         proc, self.proc, self.has = self.proc, None, set()
         if proc is not None and proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):
-                proc.kill()
+                os.killpg(proc.pid, signal.SIGKILL)
 
 
 class Host:
