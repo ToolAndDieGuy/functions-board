@@ -27,11 +27,16 @@ nothing of its environment (that holds keys); it writes nothing to disk; it is a
 **A clock of its own** (`clock.py`): the loop's time stands still while anything is left to do, and then is the next timer's. `time.time`, `time.monotonic` and
 `dt_util.utcnow` are all it. A day takes as long as its work, in the order it would, and the same scenario comes out the same, line for line (`PYTHONHASHSEED=0`: the
 order of a set is chance otherwise). A scenario starts at a whole second, as Home Assistant's own time triggers go by those.
+**It takes the place of the whole process's clock**, so what is in the sealed list of `test_privacy.py` is loaded in the bench's own process and no other: `clock.py` refuses
+anywhere else. (A backend test loaded one to read a table, and time stood still for every test after it.)
 
 **A scenario is its home, its configs and its steps, and nothing else.** So nothing is kept that couldn't be made again: `home` (what the installation is
 like, named by its mark), `set` (the configs, the clock, and every state the configs name or that isn't as the home has it), `play` (the steps, the answers the
 person gave, how much of the log the page has already). A home is set up once for a set, and each scenario runs in a copy of the process (`os.fork`, about 20 ms
 instead of 100); an open sandbox (`sid`) keeps its own and goes on from where it is. `LIVE` of them at a time, `HOMES` and `SETS` kept.
+**A home whose settings, registries or actions changed is another home**, and it is the host that hears of it (`MOVED`, `host.py`), not whoever asks: what was put
+together before is let go of, and an open sandbox is played from its start in the new one (`anew`). (Until then it stayed as first put together for as long as the process
+lived: a time zone changed in Home Assistant wasn't in the sandbox.) The configs and states are of the set, so a change of those never needed it.
 
 **What is made up is only the outside of a home**, each in one file, on Home Assistant's own base classes: devices (`things.py`: a stand-in does what it is told, at
 once, and says what of itself nobody can know then), the services of what isn't here (`calls.py`: taken, sent nowhere, and what it may have changed isn't known from

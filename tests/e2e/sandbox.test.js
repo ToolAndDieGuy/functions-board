@@ -294,7 +294,7 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const settle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 10000);
-  check('0.11.3 the sandbox follows the lock\'s topic', await el(page, (b, k) => (b._sbx.opts.derived[k] || {}).how === 'mqtt', LOCK));
+  check('0.11.3 the sandbox follows the lock\'s topic', await el(page, (b, k) => ((b._sbx.opts.derived[k] || {}).rule || {}).kind === 'mqtt', LOCK));
   // the publishing automation run in the sandbox: its message moves the lock, which starts the other one
   await el(page, (b) => b._sbx.eng.userRun('automation.garage_say_the_shed_is_unlocked', false)); await settle();
   const after = await el(page, (b, a) => ({ lock: b._sbx.eng.get(a.LOCK).state, light: b._sbx.eng.get(a.LIGHT).state, ran: b._sbx.eng.log.some((e) => e.kind === 'trigger' && e.key === 'automation.garage_when_the_shed_unlocks') }), { LOCK, LIGHT });
