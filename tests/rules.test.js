@@ -339,6 +339,12 @@ const seek = (states, items, goal, more = {}, o = opts(Object.assign(autoOn(item
     const c4 = L.findConflicts([A2, B2].map((x) => ({ id: x.id, cfg: x.cfg, refs: refs(x) })), () => [])[0], e2 = new L.Sandbox(opts(Object.assign(autoOn([A2, B2]), lit), [A2, B2]));
     await e2.start(); await e2.advance(40000); await e2.userSet(DOOR, 'on'); await e2.advance(30000);
     check('conflict: a time of one\'s own isn\'t the time they share', !!c4 && c4.cause === 'time@07:01:00' && e2.log.filter((e) => e.kind === 'call').length === 2 && L.conflictGoal(c4)(e2) === null && !!L.conflictNear(c4)(e2), e2.log.filter((e) => e.kind === 'call').map((e) => [e.t - T0, e.svc]));
+    // an event the two share, come twice: on at the first, off at the second (the door keeps them apart each time)
+    const ring = { trigger: 'event', event_type: 'bell' }, A3 = auto('a', Object.assign({}, A2.cfg, { triggers: [ring] })), B3 = auto('b', Object.assign({}, B2.cfg, { triggers: [ring] }));
+    const c5 = L.findConflicts([A3, B3].map((x) => ({ id: x.id, cfg: x.cfg, refs: refs(x) })), () => [])[0], e3 = new L.Sandbox(opts(Object.assign(autoOn([A3, B3]), lit), [A3, B3], { brief: true }));
+    await e3.start(); await e3.userEvent('bell', {}); await e3.advance(5000); await e3.userSet(DOOR, 'on'); await e3.userEvent('bell', {}); await e3.settle();
+    const h5 = c5 && L.conflictGoal(c5)(e3), n4 = L.conflictNear(c4)(e2), K = JSON.stringify;
+    check('0.39.0b16 conflict: an event they share, come twice, is what they share, and each says what set it off: an event by its name, a time by the clock', !!h5 && h5.same === false && K(h5.first.trig) === K({ key: 'event:bell', to: null }) && K(h5.then.trig) === K(h5.first.trig) && !!n4 && K([n4.first.trig, n4.then.trig]) === K([{ key: 'time@07:00:30', to: null }, { key: 'time@07:01:00', to: null }]), [c5, h5, n4]);
     // the first check's "started again in between": two occurrences of what they share, each setting both off
     check('conflict: two occurrences of what they share (a second motion while the first one\'s turning off is still to come) is the conflict, though not one occurrence', !!twice.found && twice.found.hit.same === false);
     // the logbook

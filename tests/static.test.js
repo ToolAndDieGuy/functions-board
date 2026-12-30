@@ -1155,6 +1155,10 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   // (0.39.0b16) a suite that ends its own process loses the checks its runner had yet to start: two were written, and had never run
   const ends = fs.readdirSync(__dirname).filter((f) => f.endsWith('.test.js') && f !== 'static.test.js' && /\bprocess\.exit\(/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
   check('0.39.0b16 no Node suite ends itself: it ends once its last check has run', ends.length === 0, ends);
+  // (0.39.0b16) a run's variables are in its log only where they were asked for (full), and no search asks: what is read of a line anywhere but in the
+  // sandbox's own list of them is something every line has. (What a time or an event set off was read from them, and was nobody's)
+  const varsBy = mainFiles.filter((f) => /\be\.vars\b/.test(f.text.replace(/^\s*\/\/.*$/gm, ''))).map((f) => f.rel);
+  check('0.39.0b16 a run\'s variables are read by the sandbox\'s own list alone', varsBy.join() === 'ui/sandbox/panes.js', varsBy);
   // (0.39.0b16) what came of a run is said by the judge (lib/sandbox/judge.js), in one word that is read and never worked out again: a screen that
   // played a check or held a run to a rule by itself forgot something another had thought of, once for each screen (an outside audit, 3 to 5)
   const HEARS = { runCheck: ['checks', 'compare', 'judge'], playCheck: ['checks', 'compare'], cmpRun: ['compare', 'judge'], runRule: ['checks', 'compare', 'judge', 'rules', 'suggest'], evidenceComplete: ['checks', 'judge', 'known', 'reach', 'suggest'], rowSays: ['checks', 'rules'] };

@@ -15,7 +15,7 @@ import { hearRule, newTally, tally } from './judge.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
-const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20, MIXED = 60;
+const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20, MIXED = 60, SIDE = 6;
 
 // what one scenario came to: which automations and scripts something started, which got past their conditions, what they left
 // changed, and what the sandbox couldn't tell
@@ -147,16 +147,27 @@ function widest(m) {
   const h = m.sc.held[q.k], mine = (h && h.in[q.state] && h.in[q.state].ms) || 0, more = q.hi.ms - mine >= mine - q.lo.ms;
   return { id: q.id, attr: q.attr, state: q.state, lo: q.lo.ms, hi: q.hi.ms, n: g.n, far: (more ? q.hi : q.lo).sc, more };
 }
+// (0.39.0b16) searches that are nothing to each other go side by side, SIDE of them: each spends its time waiting for the bench, and over a phone's connection most of it. One
+// after another they took all the time there was on a big function, and what came last wasn't looked for. What they come to is taken in in the order of the list, whichever
+// was over first, so it is what one by one gives. one(x, i, take) → a promise of what it came to: take(f), for what a run tells, done in its turn; over(x, what, i): in its turn too
+export async function abreast(list, one, over = () => {}) {
+  const held = list.map(() => []), ends = new Map();
+  let at = 0, next = 0, failed = null;
+  const turn = () => { for (; at < list.length; at++) { held[at].splice(0).forEach((f) => f()); if (!ends.has(at)) return; over(list[at], ends.get(at), at); } };
+  const lane = async () => { while (next < list.length && !failed) { const i = next++; try { ends.set(i, await one(list[i], i, (f) => { held[i].push(f); turn(); })); turn(); } catch (e) { failed = failed || { e }; } } };
+  await Promise.all(Array.from({ length: Math.min(SIDE, list.length) }, lane));
+  if (failed) throw failed.e;
+}
 const actsOf = (steps) => canon(steps.filter((s) => s.op !== 'advance'));
 // what goes on with nothing done (but what every scenario begins with), for as long as each scenario found took: what they are told
 // beside. A day of it is played already where each thing was done by itself; any other length is played here
 async function reachIdle(mk, ex, base, halt) {
   ex.base = actsOf(base.prefix || []);
   const before = (base.prefix || []).reduce((n, s) => n + (s.op === 'advance' ? s.ms : 0), 0);
-  for (const ms of new Set([Math.max(DAY, before + 36e5), ...[...ex.targets.values()].filter((t) => t.sc).map((t) => t.sc.ms), ...[...ex.outcomes.values()].sort((a, b) => b.n - a.n).slice(0, 8).map((m) => m.sc.ms)])) {
-    if (halt()) return;
-    if (!ex.idle.has(ms)) await sbxSeek(mk, () => null, Object.assign({}, base, { singles: false, random: false, plans: [ms > DAY && ms - before > 36e5 ? [{ wait: ms - before - 36e5 }] : []], max: 1, budget: 5000, stopped: halt, onRun: (r) => idleOf(ex, r.eng) }));
-  }
+  const times = new Set([Math.max(DAY, before + 36e5), ...[...ex.targets.values()].filter((t) => t.sc).map((t) => t.sc.ms), ...[...ex.outcomes.values()].sort((a, b) => b.n - a.n).slice(0, 8).map((m) => m.sc.ms)]);
+  await abreast([...times].filter((ms) => !ex.idle.has(ms)), async (ms, k, take) => {
+    if (!halt()) await sbxSeek(mk, () => null, Object.assign({}, base, { singles: false, random: false, plans: [ms > DAY && ms - before > 36e5 ? [{ wait: ms - before - 36e5 }] : []], max: 1, budget: 5000, stopped: halt, onRun: (r) => take(() => idleOf(ex, r.eng)) }));
+  });
 }
 const idleOf = (ex, eng) => { const { out } = reachLook(eng); if (evidenceComplete(out.evidence)) ex.idle.set(eng.now - eng.t0, { out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 }); };
 // a scenario as it is shown and kept: its steps up to a minute after the last thing the function did (whole: or after the
@@ -255,7 +266,7 @@ export async function sbxReach(mk, ex, o = {}) {
   const of = reachSeekOf(o.cfgs || [...probe.items.values()].map((x) => x.cfg), o.tz, probe.real);
   // (scripts something here calls: run by hand they are reached too, and any other way there is the better one)
   const inner = innerOf(probe);
-  const base = (more) => Object.assign({}, of, { prefix: o.prefix, breathe: o.breathe, seed: (o.seed || 1) + ex.tried, onProgress: () => { if (o.onProgress) o.onProgress(ex); },
+  const base = (more) => Object.assign({}, of, { probe, prefix: o.prefix, breathe: o.breathe, seed: (o.seed || 1) + ex.tried, onProgress: () => { if (o.onProgress) o.onProgress(ex); },
     onRun: (r) => reachHarvest(ex, r, { cfgOf, inner }), stopped: done }, more);
   const goalOf = (t, lvl) => (eng) => { const l = reachLook(eng), h = reachedBy(l, t.id), until = evidenceComplete(l.evidence) ? l.last : h.t; return h.level >= lvl ? { t: until, until } : null; };
   const never = () => null, open = () => [...ex.targets.values()].filter((t) => t.level < 2 && (!o.only || t.id === o.only));
@@ -274,7 +285,7 @@ export async function sbxReach(mk, ex, o = {}) {
   if (wanted() && !done()) {
     const sets = new Map();
     acts.forEach((s) => { if (s.op === 'set' && s.state != null && !s.attrs) { if (!sets.has(s.id)) sets.set(s.id, []); sets.get(s.id).push(s); } });
-    const now = (id) => String((probe.get(id) || {}).state), flips = [], waits = [1000, ...of.waits.filter((w) => w < DAY).slice(0, 2).map((w) => w + 1000)];
+    const now = (id) => String((probe.shown(id) || {}).state), flips = [], waits = [1000, ...of.waits.filter((w) => w < DAY).slice(0, 2).map((w) => w + 1000)];
     waits.forEach((w, wi) => [true, false].forEach((back) => sets.forEach((l, id) => l.forEach((a) => l.forEach((b) => {
       if (a === b || (String(b.state) === now(id)) !== back || (wi && !back)) return;
       flips.push([a, { wait: w }, b]);
@@ -285,25 +296,28 @@ export async function sbxReach(mk, ex, o = {}) {
   const reads = (id) => { const text = JSON.stringify(cfgOf(id) || {}), ids = new Set((text.match(ENTITY_RE) || [])), loose = /"(event|device|mqtt|webhook|tag|conversation|calendar|homeassistant)"/.test(text); return (s) => (s.op === 'set' ? ids.has(s.id) : loose); };
   // (looked: it was looked for by itself, or everything that can be done to it was. Until then "no way found" would only say that the time
   // ran out. none: nothing that starts it or that it asks about can be done here at all, so there was nothing to look with)
-  for (const t of open()) {
-    if (!ex.singles.all) break;
+  // of n searches side by side the i-th: its share of the time that is left (as many again go on beside it), so many scenarios on their way at once, and chances of its own
+  const share = (i, n) => ({ budget: Math.max(1500, left() / (Math.ceil((n - i) / SIDE) + 1)), shrink: 1500, wide: Math.max(SIDE, Math.ceil(24 / n)), seed: seed0 + i });
+  const seed0 = (o.seed || 1) + ex.tried, still = ex.singles.all ? open() : [];
+  await abreast(still, async (t, i, take) => {
     // (a script goes by what its callers go by, two calls up)
     const by = reachCallers(t.id, probe.items), up = by.concat(by.filter((c) => c.id.startsWith('script.')).flatMap((c) => reachCallers(c.id, probe.items).map((d) => ({ id: d.id, cfg: { triggers: d.cfg.triggers, conditions: d.cfg.conditions.concat(c.cfg.conditions) } }))));
     const all = [reads(t.id), ...up.map((c) => reads(c.id))], only = (s) => all.some((f) => f(s)), n = acts.filter(only).length;
     t.none = !n;
-    if (!n || done()) continue;
-    const goal = goalOf(t, 2);
-    const r = await sbxSeek(mk, goal, base({ only, singles: false, plans: (up.length ? up : [{ id: t.id, cfg: cfgOf(t.id) }]).flatMap((c) => reachPlans(c.cfg, acts.filter(reads(c.id)), (id) => probe.get(id), { now: probe.now, tz: o.tz })), max: 150, budget: Math.max(1500, left() / (open().length + 1)), shrink: 1500 }));
-    t.tried = (t.tried || 0) + r.tried;
-    if (r.tried >= Math.min(LOOKED, n)) t.looked = true;
-  }
+    if (!n || done()) return null;
+    const r = await sbxSeek(mk, goalOf(t, 2), base({ only, singles: false, plans: (up.length ? up : [{ id: t.id, cfg: cfgOf(t.id) }]).flatMap((c) => reachPlans(c.cfg, acts.filter(reads(c.id)), (id) => probe.shown(id), { now: probe.now, tz: o.tz })), max: 150, onRun: (x) => take(() => reachHarvest(ex, x, { cfgOf, inner })), ...share(i, still.length) }));
+    return { tried: r.tried, looked: r.tried >= Math.min(LOOKED, n) };
+  }, (t, r) => { if (r) { t.tried = (t.tried || 0) + r.tried; if (r.looked) t.looked = true; } });
   // 4. what it was given to find, each with what it is about
-  for (const g of ex.goals) {
-    if (done() || g.found) continue;
-    const r = await sbxSeek(mk, (eng) => { const hit = g.goal(eng); return hit && evidenceComplete(reachLook(eng).evidence) ? hit : null; }, base({ sets: g.sets, singles: false, max: 300, budget: Math.max(1500, left() / (ex.goals.filter((x) => !x.found).length + 1)), shrink: 1500 }));
+  const goals = ex.goals.filter((g) => !g.found);
+  await abreast(goals, async (g, i, take) => {
+    if (done()) return null;
+    return sbxSeek(mk, (eng) => { const hit = g.goal(eng); return hit && evidenceComplete(reachLook(eng).evidence) ? hit : null; }, base({ sets: g.sets, singles: false, max: 300, onRun: (x) => take(() => reachHarvest(ex, x, { cfgOf, inner })), ...share(i, goals.length) }));
+  }, (g, r) => {
+    if (!r) return;
     g.tried += r.tried;
     if (r.found && (!g.found || r.found.steps.length <= g.found.steps.length)) g.found = { steps: r.found.steps, hit: r.found.hit, acts: r.found.steps.filter((s) => s.op !== 'advance').length, at: r.found.eng.t0 };
-  }
+  });
   // 5. and with the time that is left, anything at all
   if (wanted() && !done()) await sbxSeek(mk, never, base({ singles: false, max: 2000, budget: left(), stopped: () => done() || !wanted() }));
   // (0.39.0b13) and some more though all is found: the rules it seems to keep (suggest.js) are read from what these show, and one that a
@@ -316,11 +330,12 @@ export async function sbxReach(mk, ex, o = {}) {
   if (byHand.length && !halt()) await sbxSeek(mk, never, base({ singles: false, random: false, plans: byHand.map((x) => [runStep(x)]), max: byHand.length, budget: 3000, stopped: halt }));
   // a way found by chance is cut down too: played again without each thing, kept when it still reaches the same
   const trim = Date.now() + Math.max(3000, budget * 0.3);
-  for (const t of ex.targets.values()) {
-    if (halt() || Date.now() > trim || !t.sc || t.sc.acts < 2 || t.sc.cut) continue;
-    await sbxSeek(mk, goalOf(t, t.level), base({ singles: false, random: false, plans: [seekPlan(reachSteps(t.sc))], bare: true, max: 40, budget: 2500, shrink: 1500, stopped: halt }));
-    if (t.sc) t.sc.cut = true;
-  }
+  const long = [...ex.targets.values()].filter((t) => t.sc && t.sc.acts > 1 && !t.sc.cut).map((t) => ({ t, goal: goalOf(t, t.level), plan: seekPlan(reachSteps(t.sc)) }));
+  await abreast(long, async ({ goal, plan }, i, take) => {
+    if (halt() || Date.now() > trim) return false;
+    await sbxSeek(mk, goal, base({ singles: false, random: false, plans: [plan], bare: true, max: 40, budget: 2500, shrink: 1500, stopped: halt, onRun: (x) => take(() => reachHarvest(ex, x, { cfgOf, inner })) }));
+    return true;
+  }, ({ t }, cut) => { if (cut && t.sc) t.sc.cut = true; });
   // (found only in one that can't be gone by to its end: as much of it as can be, where that has the piece in it, is a scenario to keep)
   const part = [...ex.targets.values()].filter((t) => t.sc && t.sc.out.uncertain && t.at < t.sc.sure.t).map((t) => seekPlan(seekTrim(t.sc.steps, t.sc.t0, Math.min(t.at + AFTER, t.sc.sure.t - 1))));
   if (part.length && !halt()) await sbxSeek(mk, never, base({ singles: false, random: false, plans: part, bare: true, short: true, max: part.length, budget: 3000, stopped: halt }));
@@ -338,18 +353,18 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
   const began = Date.now(), probe = mk();
   await probe.start();
   const cfgOf = (id) => (probe.items.get(id) || {}).cfg, before = ex.tried, sigs = [], inner = innerOf(probe);
-  const of = Object.assign({}, reachSeekOf(o.cfgs || [...probe.items.values()].map((x) => x.cfg), o.tz, probe.real), { prefix: o.prefix, breathe: o.breathe, singles: false, random: false, stopped: o.stopped });
+  const of = Object.assign({}, reachSeekOf(o.cfgs || [...probe.items.values()].map((x) => x.cfg), o.tz, probe.real), { probe, prefix: o.prefix, breathe: o.breathe, singles: false, random: false, stopped: o.stopped });
   await sbxSeek(mk, () => null, Object.assign({}, of, { plans, max: plans.length, budget: o.budget || 60000,
     onProgress: () => { if (o.onProgress) o.onProgress(ex); }, onRun: (r) => { sigs.push(allOf(reachHarvest(ex, r, { cfgOf, shake: !o.plain }))); } }));
   const played = ex.tried - before;
   if (o.ids && played >= plans.length) {
     const inert = [];
-    for (const id of o.ids) {
+    await abreast(o.ids, async (id, n, take) => {
       const with1 = plans.map((p, i) => ({ p, i })).filter((x) => x.p.some((s) => s.op === 'set' && setKey(s) === id)), pick = with1.filter((x, j) => j % Math.max(1, Math.floor(with1.length / 6)) === 0).slice(0, 6), got = [];
-      if (pick.length < 3) continue;
-      await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(allOf(reachHarvest(ex, r, { cfgOf, inner }))); } }));
-      if (got.length === pick.length && got.every((g, j) => g != null && g === sigs[pick[j].i])) inert.push(id);
-    }
+      if (pick.length < 3) return false;
+      await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => take(() => { got.push(allOf(reachHarvest(ex, r, { cfgOf, inner }))); }) }));
+      return () => got.length === pick.length && got.every((g, j) => g != null && g === sigs[pick[j].i]);
+    }, (id, same) => { if (same && same()) inert.push(id); });
     ex.inert = inert;
     // the same things set, ending two ways: each such pair of scenarios is cut down, one thing at a time left out of both,
     // for as long as the two still end differently. What is left is what the order, or the time between, decides

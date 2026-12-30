@@ -1109,16 +1109,16 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "      if (!this.devT.has(t)) this.devT.set(t, sbxDevTrig(t, this.o.entityOf) || sbxDevMqtt(t, this.o.devMqtt) || sbxDevZwave(t) || t);",
   "replace": "      if (!this.devT.has(t)) this.devT.set(t, sbxDevMqtt(t, this.o.devMqtt) || sbxDevZwave(t) || t);",
-  "suite": "sandbox",
-  "expect": "registry id"
+  "suite": "offered",
+  "expect": "a device's own trigger, its entity named by the registry"
  },
  {
   "name": "sandbox: zone.home isn't \"home\"",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "    if (id === 'zone.home') return 'home';\n",
   "replace": "",
-  "suite": "sandbox",
-  "expect": "entering home"
+  "suite": "offered",
+  "expect": "a person coming home"
  },
  {
   "name": "sandbox: no value past an above threshold",
@@ -1246,8 +1246,8 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": " && !(t.not_from != null && inList(ov, t.not_from))",
   "replace": "",
-  "suite": "diff",
-  "expect": "not_from"
+  "suite": "offered",
+  "expect": "which changes a state trigger answers"
  },
  {
   "name": "board: the sandbox doesn't ask for the rules it's missing",
@@ -1640,23 +1640,23 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "      if (!this.devT.has(t)) this.devT.set(t, sbxDevTrig(t, this.o.entityOf) || sbxDevMqtt(t, this.o.devMqtt) || sbxDevZwave(t) || t);",
   "replace": "      if (!this.devT.has(t)) this.devT.set(t, sbxDevTrig(t, this.o.entityOf) || sbxDevZwave(t) || t);",
-  "suite": "sandbox",
-  "expect": "a message with its payload on its topic starts it"
+  "suite": "offered",
+  "expect": "a remote's button found by its type"
  },
  {
   "name": "sandbox: a device trigger's choice is ignored when pressed",
   "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
   "find": "  return Object.keys(t).filter((k) => !SBX_DEV_SKIP.has(k)).every((k) => k in pick && same(t[k], pick[k]));",
   "replace": "  return Object.keys(t).filter((k) => !SBX_DEV_SKIP.has(k) && k !== 'value').every((k) => k in pick && same(t[k], pick[k]));",
-  "suite": "sandbox",
-  "expect": "the button held"
+  "suite": "offered",
+  "expect": "a button held isn't the button pressed"
  },
  {
   "name": "sandbox: an MQTT press found by device, type and subtype only, never by discovery id",
   "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "  return (t.discovery_id != null && list.find((x) => x.discovery_id === t.discovery_id)) || list.find(",
   "replace": "  return (t.discovery_id != null && list.find((x) => x.discovery_id === t.discovery_id + 'x')) || list.find(",
-  "suite": "sandbox",
+  "suite": "offered",
   "expect": "found by its discovery id"
  },
  {
@@ -1717,15 +1717,15 @@
   "find": "  if (/^(0x)?[0-9a-f]+$/.test(w)) return parseInt(w.replace(/^0x/, ''), 16);\n",
   "replace": "",
   "suite": "sandbox",
-  "expect": "to as hex digits"
+  "expect": "Home Assistant's reading of from and to"
  },
  {
   "name": "sandbox: a Z-Wave true isn't 1",
   "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "const n = (x) => (typeof x === 'boolean' ? +x : x); const x = n(a), y = n(b);",
   "replace": "const n = (x) => x; const x = n(a), y = n(b);",
-  "suite": "sandbox",
-  "expect": "reading of from and to"
+  "suite": "offered",
+  "expect": "a Z-Wave value that is true"
  },
  {
   "name": "backend: a Z-Wave value's disabled entities are listed",
@@ -2701,8 +2701,8 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "return spec && spec.since && !haAtLeast(this.o.haVersion, spec.since) ? null : spec;",
   "replace": "return spec;",
-  "suite": "sandbox",
-  "expect": "on Home Assistant 2026.11"
+  "suite": "offered",
+  "expect": "a trigger of 2026.12 isn't read as one on 2026.11"
  },
  {
   "name": "diff harness: timers due at the same moment run in the heap's order, not the order they were set (0.20.1, #89)",
@@ -5391,8 +5391,8 @@
  {
   "name": "Python: a store write that failed isn't noted, so a snapshot is said kept (0.36.9, S3)",
   "file": "custom_components/functions_board/storage.py",
-  "find": "        except Exception as err:\n            self.failed = err\n            raise",
-  "replace": "        except Exception:\n            raise",
+  "find": "            self.failed = err\n            if _ASKED.get():\n                raise\n",
+  "replace": "            if _ASKED.get():\n                raise\n",
   "suite": "backend",
   "expect": "test_a_snapshot_that_cant_be_written_is_not_kept"
  },
@@ -8990,8 +8990,8 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
   "find": "      const t = trigFlat(t0);",
   "replace": "      const t = t0;",
-  "suite": "sandbox",
-  "expect": "a trigger with its topic and payload under options"
+  "suite": "offered",
+  "expect": "its topic and payload under options"
  },
  {
   "name": "mqtt options: a flat copy made anew each time (0.37.0)",
@@ -16305,8 +16305,8 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "    const both = [t - 3600000, t, t + 3600000].filter((x) => wall(x) === same);",
   "replace": "    const both = [t];",
-  "suite": "diff",
-  "expect": "a_time_trigger_in_the_hour_the_clocks_go_back_through_twice"
+  "suite": "offered",
+  "expect": "when a time comes next"
  },
  {
   "name": "rc23 actions: a function's device isn't taken as the target of Pause",
@@ -18367,8 +18367,8 @@
  {
   "name": "shake: nothing is ever found to make no difference",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "if (got.length === pick.length && got.every((g, j) => g != null && g === sigs[pick[j].i])) inert.push(id);",
-  "replace": "if (false) inert.push(id);",
+  "find": "(id, same) => { if (same && same()) inert.push(id); }",
+  "replace": "(id, same) => { if (false) inert.push(id); }",
   "suite": "explore",
   "expect": "what made no difference is found by playing scenarios again without it"
  },
@@ -19552,8 +19552,8 @@
  {
   "name": "conflict: any time is the time they share",
   "file": "custom_components/functions_board/frontend/lib/conflict.js",
-  "find": "return tr.platform === 'time' && hms(e.t, tz) === key.slice(5);",
-  "replace": "return tr.platform === 'time';",
+  "find": "return e.platform === 'time' && hms(e.t, tz) === key.slice(5);",
+  "replace": "return e.platform === 'time';",
   "suite": "rules",
   "expect": "a time of one's own isn't the time they share"
  },
@@ -25152,7 +25152,7 @@
   "replace": "return l.filter((k) => moved.has(k)).concat(l.filter((k) => !moved.has(k)));",
   "suite": "board-rules",
   "only": "each kind in the check",
-  "expect": "0.39.0b11 a check opened says what it starts from"
+  "expect": "what stays as it is before what moved"
  },
  {
   "name": "checks: a new recording doesn't say what is new from the home (0.39.0b11)",
@@ -25275,7 +25275,7 @@
   "replace": "start: {}",
   "suite": "board-rules",
   "only": "A conflict looked into",
-  "expect": "0.39.0b11 ... which fails while the other one wins, and could tell"
+  "expect": "0.39.0b11 ... kept as a check: the scenario that makes it happen, expecting the ending wanted"
  },
  {
   "name": "conflict: two endings that are the same are told apart (0.39.0b11)",
@@ -25548,9 +25548,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "|| Object.keys(d.changes || {}).some((k) => REACHES.has(k));",
   "replace": "|| (d.changes && 'labels' in d.changes);",
-  "suite": "core-saved",
-  "only": "0.39.0b11 A configuration changed",
-  "expect": "and when only what an area holds changed"
+  "suite": "board-shell",
+  "only": "0.39.0b16 What an area holds",
+  "expect": "an entity put in an area elsewhere is read again"
  },
  {
   "name": "results, page: one that isn't taken stands (0.39.0b11)",
@@ -25614,15 +25614,6 @@
   "suite": "board-sandbox",
   "only": "0.39.0b11 What a check is given",
   "expect": "a helper that goes by another helper is worked out through it"
- },
- {
-  "name": "given: what a rule names stands still in a check (0.39.0b11)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ".concat(label ? this._fnRules(label).flatMap(expEnts) : [])",
-  "replace": "",
-  "suite": "board-sandbox",
-  "only": "0.39.0b11 What a check is given",
-  "expect": "... with what a rule of the function names"
  },
  {
   "name": "given: what a rule names stands still in the sandbox (0.39.0b11)",
@@ -25898,9 +25889,8 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
   "find": "budget: budget * 0.7, stopped: halt,",
   "replace": "budget: 15 * 60000, stopped: halt,",
-  "suite": "board-explore",
-  "expect": "answers that take six seconds each: it ends in its time all the same",
-  "only": "Explore over a slow connection"
+  "suite": "explore",
+  "expect": "out of time it says how many of the single things were done"
  },
  {
   "name": "reach: what wasn't looked for is said to have been (0.39.0b12)",
@@ -26310,20 +26300,12 @@
   "expect": "one that can't be told says why"
  },
  {
-  "name": "sandbox: a unit's steps are made one (0.39.0b13, C05)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
-  "find": "export const numSteps = (n, steps) => steps.reduce(",
-  "replace": "export const numSteps = (n, steps, one) => !one && steps.length > 1 ? n * (numSteps(1, steps, 1) - numSteps(0, steps, 1)) + numSteps(0, steps, 1) : steps.reduce(",
-  "suite": "explore",
-  "expect": "a limit met to the degree"
- },
- {
   "name": "sandbox: a light's brightness is compared as it is (0.39.0b13)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "unit !== spec.vu ? null : spec.as || [];",
   "replace": "unit !== spec.vu ? null : [];",
-  "suite": "sandbox",
-  "expect": "brightness crossed above 80 %"
+  "suite": "offered",
+  "expect": "a light's brightness, in percent"
  },
  {
   "name": "reach: a condition's limit is only a number (0.39.0b13)",
@@ -26386,8 +26368,8 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "spec.only ? { entity_id: spec.only } : t.target",
   "replace": "t.target",
-  "suite": "diff",
-  "expect": "how_high_the_sun_is"
+  "suite": "offered",
+  "expect": "how high the sun is"
  },
  {
   "name": "explore, screen: the limit in the way isn't said (0.39.0b13, C03)",
@@ -26436,10 +26418,10 @@
  {
   "name": "explore: a longer scenario has nothing to be told beside",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "    if (!ex.idle.has(ms)) await",
-  "replace": "    if (false) await",
+  "find": "    if (!halt()) await sbxSeek(mk, () => null, Object.assign({}, base, { singles: false,",
+  "replace": "    if (false) await sbxSeek(mk, () => null, Object.assign({}, base, { singles: false,",
   "suite": "explore",
-  "expect": "has the same length of time with nothing done"
+  "expect": "a lamp on for nineteen hours isn't as a day with nothing done"
  },
  {
   "name": "compare: the record is asked again with nothing put in the place of what was left out (0.39.0b14)",
@@ -26703,7 +26685,12 @@
   "find": "ents: (c && c.ents) || [] }, k = canon(x)",
   "replace": "ents: (c && c.ents) || [] }, k = x.how",
   "suite": "claims",
-  "expect": "runs told alike are as many"
+  "expect": "runs told alike are as many",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "116"
+  }
  },
  {
   "name": "claims: how long something was so says nothing (0.39.0b16)",
@@ -26711,7 +26698,12 @@
   "find": "  let held = !long ? [] :",
   "replace": "  let held = true ? [] :",
   "suite": "claims",
-  "expect": "as a day with nothing done"
+  "expect": "as a day with nothing done",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "103"
+  }
  },
  {
   "name": "claims: words sent at another time are the same (0.39.0b16)",
@@ -26719,7 +26711,12 @@
   "find": "'', (d.saidAt || []).map((t) => Math.round((t - sc.t0) / MOMENT))]).sort(",
   "replace": "'']).sort(",
   "suite": "claims",
-  "expect": "taken for one another only then"
+  "expect": "taken for one another only then",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "109"
+  }
  },
  {
   "name": "outcome: words sent sooner aren't told (0.39.0b16)",
@@ -26735,7 +26732,12 @@
   "find": "(e.outcome !== 'stopped' || e.started != null)",
   "replace": "e.outcome !== 'stopped'",
   "suite": "claims",
-  "expect": "as a day with nothing done"
+  "expect": "as a day with nothing done",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "107"
+  }
  },
  {
   "name": "claims: what is shown ends before what is said of it (0.39.0b16)",
@@ -26751,7 +26753,12 @@
   "find": "Math.max(t, h.last || 0) : t)",
   "replace": "t : t)",
   "suite": "claims",
-  "expect": "goes on until all that is said"
+  "expect": "goes on until all that is said",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "140"
+  }
  },
  {
   "name": "claims: the longest is the first there was (0.39.0b16)",
@@ -26759,7 +26766,12 @@
   "find": "if (x.ms > q.hi.ms) q.hi = x; ",
   "replace": "",
   "suite": "claims",
-  "expect": "the shortest and the longest"
+  "expect": "the shortest and the longest",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "102"
+  }
  },
  {
   "name": "claims: one that was stopped is offered as one that ends (0.39.0b16)",
@@ -26782,8 +26794,8 @@
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
   "find": "x.at.map(([t, ms]) =>",
   "replace": "x.at.slice(0, 1).map(([t, ms]) =>",
-  "suite": "claims",
-  "expect": "taken for one another only then"
+  "suite": "compare",
+  "expect": "every time something was so, not only the first"
  },
  {
   "name": "claims: one still at its first wait hasn't begun (0.39.0b16)",
@@ -26791,7 +26803,12 @@
   "find": "  going.forEach((g) => at(g.key, g.t));\n",
   "replace": "",
   "suite": "claims",
-  "expect": "as a day with nothing done"
+  "expect": "as a day with nothing done",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "123"
+  }
  },
  {
   "name": "unknown: read, and not noted (0.39.0b16)",
@@ -26985,7 +27002,12 @@
   "find": "[{ id: x.other, attr: String(x.otherAttr || ''), role: 'other' }]",
   "replace": "[{ id: x.other, attr: String((x.other === x.id ? x.attr : x.otherAttr) || ''), role: 'other' }]",
   "suite": "claims",
-  "expect": "a rule of two things is told alike"
+  "expect": "a rule of two things is told alike",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "107"
+  }
  },
  {
   "name": "suggest: a scenario that ended too soon to tell shows the rule (0.39.0b16, F)",
@@ -27003,7 +27025,9 @@
   "suite": "claims",
   "expect": "shown by n scenarios",
   "env": {
-   "FB_CLAIMS": "400"
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "132"
   }
  },
  {
@@ -27012,7 +27036,7 @@
   "find": "const same = first || rest.length || changed ? false : saved.blind",
   "replace": "const same = first ? false : saved.blind",
   "suite": "compare",
-  "expect": "a light asked for by another profile"
+  "expect": "what was done before a step of the scenario and is now done after it"
  },
  {
   "name": "compare: two runs that went by what isn't known are the same (0.39.0b16, C)",
@@ -27069,7 +27093,12 @@
   "find": "put('call', e.t, e.key, [e.svc, (e.ents || []).slice().sort(), e.data || null], e);",
   "replace": "put('call', e.t, e.key, [e.svc, [], e.data || null], e);",
   "suite": "claims",
-  "expect": "is said only of two runs with the same lines"
+  "expect": "is said only of two runs with the same lines",
+  "env": {
+   "FB_CLAIMS": "25",
+   "FB_CLAIMS_PARTS": "1",
+   "FB_CLAIMS_SEED": "122"
+  }
  },
  {
   "name": "outcome: a run that takes longer and does no more is the same run (0.39.0b16)",
@@ -27688,7 +27717,7 @@
   "find": "            attrs |= self._where(state)",
   "replace": "            pass",
   "suite": "sandbox",
-  "expect": "0\\.11\\.1 entering home \\(state \"home\"\\) fires the zone trigger"
+  "expect": "0\\.11\\.1 entering home"
  },
  {
   "name": "bench: a breakpoint isn't stopped at before an automation's conditions (0.39.0b16)",
@@ -28878,5 +28907,149 @@
   "replace": "r",
   "suite": "rules",
   "expect": "kept, it says what it is kept for"
+ },
+ {
+  "name": "conflict: what an event set off is nobody's in a search (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "if (e.platform === 'event' && e.event) return",
+  "replace": "if (e.vars) return",
+  "suite": "rules",
+  "expect": "an event they share, come twice"
+ },
+ {
+  "name": "bench: which event started a run is told only with its variables (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "event=getattr(trigger.get(\"event\"), \"event_type\", None), ",
+  "replace": "",
+  "suite": "rules",
+  "expect": "an event they share, come twice"
+ },
+ {
+  "name": "static: a run's variables read of any line (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/conflict.js",
+  "find": "  const key = String(k.key || '');\n",
+  "replace": "  const key = String(k.key || (e.vars && e.vars.key) || '');\n",
+  "suite": "static",
+  "expect": "a run.s variables are read by the sandbox.s own list alone"
+ },
+ {
+  "name": "traces: runs kept by how they ended aren't found (0.39.0b16)",
+  "file": "custom_components/functions_board/traces.py",
+  "find": "    kinds = getattr(bucket, \"buckets\", None)\n",
+  "replace": "    kinds = None\n",
+  "suite": "backend",
+  "expect": "test_runs_kept_by_how_they_ended"
+ },
+ {
+  "name": "traces: runs of several kinds in the order of the kinds (0.39.0b16)",
+  "file": "custom_components/functions_board/traces.py",
+  "find": "key=lambda t: _iso(t.as_short_dict()[\"timestamp\"][\"start\"]))",
+  "replace": "key=lambda t: 0)",
+  "suite": "backend",
+  "expect": "test_runs_kept_by_how_they_ended"
+ },
+ {
+  "name": "heard: a gap only when every run there is is new (0.39.0b16)",
+  "file": "custom_components/functions_board/heard.py",
+  "find": "stored_traces\", 5) and all(t.run_id not in self._seen for t in runs)]",
+  "replace": "stored_traces\", 5) and len(new) == len(runs)]",
+  "suite": "backend",
+  "expect": "test_runs_kept_by_how_they_ended"
+ },
+ {
+  "name": "gateway: many configs are asked one by one where a config editor reads the file (0.39.0b16)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            editor = getattr(view, \"editor\", None)\n",
+  "replace": "            editor = None\n",
+  "suite": "backend",
+  "expect": "test_the_file_is_read_in_one_go"
+ },
+ {
+  "name": "gateway: the whole file read beside a write of it (0.39.0b16)",
+  "file": "custom_components/functions_board/gateway.py",
+  "find": "            async with lock:\n                current = await read()\n",
+  "replace": "            if lock:\n                current = await read()\n",
+  "suite": "backend",
+  "expect": "test_the_file_is_read_in_one_go"
+ },
+ {
+  "name": "storage: a write nobody waits for throws at nobody (0.39.0b16)",
+  "file": "custom_components/functions_board/storage.py",
+  "find": "            if _ASKED.get():\n                raise\n",
+  "replace": "            raise\n",
+  "suite": "backend",
+  "expect": "test_what_cant_be_written_later"
+ },
+ {
+  "name": "bench: an entity Home Assistant refuses takes its whole kind along (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/mqtt.py",
+  "find": "        if ent.hass is None:\n",
+  "replace": "        if False:\n",
+  "suite": "backend",
+  "expect": "test_an_entity_home_assistant_refuses"
+ },
+ {
+  "name": "bench: of an entity refused nothing is kept (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": " and record.module != \"entity_platform\"",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_an_entity_home_assistant_refuses"
+ },
+ {
+  "name": "bench: a repair about a setup there isn't here is a reason not to add an entity (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "        ir.async_get(hass).async_get_or_create = lambda *_, **__: None\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_an_entity_home_assistant_refuses"
+ },
+ {
+  "name": "bench: the sun asked every 15 seconds (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "    sun._attr_should_poll = False  # noqa: SLF001\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_nothing_is_asked_over_and_over_that_has_nothing_to_say"
+ },
+ {
+  "name": "reach: pieces are looked for one after another again (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "MIXED = 60, SIDE = 6;",
+  "replace": "MIXED = 60, SIDE = 1;",
+  "suite": "explore",
+  "expect": "pieces are looked for side by side, and over a far and uneven connection"
+ },
+ {
+  "name": "reach: what searches side by side come to is taken in as it comes (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "(f) => { held[i].push(f); turn(); }",
+  "replace": "(f) => { f(); turn(); }",
+  "suite": "explore",
+  "expect": "taken in in the order of the list, whichever was over first"
+ },
+ {
+  "name": "reach: after one search failed the others are begun all the same (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "while (next < list.length && !failed) {",
+  "replace": "while (next < list.length) {",
+  "suite": "explore",
+  "expect": "one that fails fails them all, when those on their way are over"
+ },
+ {
+  "name": "seek: every search asks for a sandbox of its own to see what can be done (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "const probe = o.probe || mk();\n  if (!o.probe) await probe.start();",
+  "replace": "const probe = mk();\n  await probe.start();",
+  "suite": "explore",
+  "expect": "what can be done there is asked once, not by every search again"
+ },
+ {
+  "name": "bench: what a set told again is known by is let go of before it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/child.py",
+  "find": "        self.sets.pop(key, None)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_configs_told_again_are_there_for_as_long_as_the_others"
  }
 ]

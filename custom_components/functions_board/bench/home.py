@@ -276,6 +276,8 @@ class Stage:
         dr.async_setup(hass)
         for reg in (ar, cr, dr, er, fr, ir, lr, restore_state):
             await reg.async_load(hass)
+        # (what a home should see to is said to nobody here, and is about a setup there isn't: 2027.1 wants to know whose, or doesn't add the entity it is about)
+        ir.async_get(hass).async_get_or_create = lambda *_, **__: None
         hass.set_state(CoreState.running)
 
     def _registries(self) -> None:

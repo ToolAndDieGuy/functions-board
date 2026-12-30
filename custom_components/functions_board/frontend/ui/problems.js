@@ -720,7 +720,7 @@ export const problemsPart = {
       };
       const itemsList = await Promise.all(ids1.map((ids) => itemsFor(ids)));
       const derived = await this._followRules(label, [...new Map(itemsList.flat().map((x) => [x.id, x.cfg])), ...also.map((x) => [x.id, x.cfg])],
-        list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))).concat(label ? this._fnRules(label).flatMap(expEnts) : []), this._hass.states);
+        list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))), this._hass.states);
       const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
       const o = { bench: this._bench, given: true, states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()),

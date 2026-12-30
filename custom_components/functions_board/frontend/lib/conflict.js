@@ -31,19 +31,19 @@ export const conflictMeant = (c, aside, idOf) => { const r = (aside || {})[confl
 // or at most a lead: said apart, as "close together", and never as "it happens".
 const causesIn = (c) => (c.causes && c.causes.length ? c.causes : [{ key: c.cause, to: c.to || [] }]);
 const hms = (ms, tz) => { const q = tzParts(ms, tz); return [q.h, q.mi, q.s].map((x) => String(x).padStart(2, '0')).join(':'); };
-// a trigger as the sandbox logged it firing, against one shared cause
+// a trigger as the sandbox logged it firing, against one shared cause. (0.39.0b16: by what every line of one says, whatever the run was asked
+// to tell. It was read from the run's variables, which a search doesn't ask for: what a time or an event set off was then nobody's)
 const firedBy = (e, k, tz) => {
-  const tr = (e.vars && e.vars.trigger) || {}, key = String(k.key || '');
-  if (key.startsWith('time@')) return tr.platform === 'time' && hms(e.t, tz) === key.slice(5);
-  if (key.startsWith('event:')) return tr.platform === 'event' && !!tr.event && tr.event.event_type === key.slice(6);
+  const key = String(k.key || '');
+  if (key.startsWith('time@')) return e.platform === 'time' && hms(e.t, tz) === key.slice(5);
+  if (key.startsWith('event:')) return e.platform === 'event' && e.event === key.slice(6);
   return e.ent === key && (!(k.to || []).length || e.to == null || k.to.map(String).includes(String(e.to)));
 };
 
 // ... and as one is written
 const trigOf = (e, tz) => {
-  const tr = (e.vars && e.vars.trigger) || {};
-  if (tr.platform === 'time') return { key: 'time@' + hms(e.t, tz), to: null };
-  if (tr.platform === 'event' && tr.event) return { key: 'event:' + tr.event.event_type, to: null };
+  if (e.platform === 'time') return { key: 'time@' + hms(e.t, tz), to: null };
+  if (e.platform === 'event' && e.event) return { key: 'event:' + e.event, to: null };
   return e.ent ? { key: e.ent, to: e.to == null ? null : [String(e.to)] } : null;
 };
 // in a run of the sandbox: each time one of the two told it → [{ who, t, lid, from, shared, trig }], in order. from: the one

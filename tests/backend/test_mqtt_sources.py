@@ -131,7 +131,4 @@ async def test_a_message_does_in_the_sandbox_what_it_does_at_home(hass: HomeAssi
             now = hass.states.get(eid)
             assert told[eid] == [_said(now.state), json.loads(json_dumps(now.attributes))], (eid, topic, payload)
     finally:
-        procs = [w.proc for w in host.workers if w.proc]
-        host.close()
-        for proc in procs:
-            await proc.wait()
+        await host.close()

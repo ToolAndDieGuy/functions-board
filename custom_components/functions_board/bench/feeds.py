@@ -337,7 +337,11 @@ async def _sun(stage: Any) -> None:
     from homeassistant.components.sun.entity import Sun  # noqa: PLC0415
 
     stage.hass.states.drop("sun.sun")
-    await EntityComponent(_LOG, "sun", stage.hass).async_add_entities([Sun(stage.hass)])
+    sun = Sun(stage.hass)
+    # (it says each change of its own when it comes. Asked every 15 seconds besides, it has nothing to be asked for and says the same again: of a day that
+    # was most of what a scenario took)
+    sun._attr_should_poll = False  # noqa: SLF001
+    await EntityComponent(_LOG, "sun", stage.hass).async_add_entities([sun])
     stage._as_it_was(["sun.sun"])  # noqa: SLF001
 
 

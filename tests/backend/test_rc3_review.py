@@ -61,14 +61,13 @@ async def test_the_slow_look_reads_each_file_once(hass, tmp_path, monkeypatch):
     await hass.async_block_till_done()
     h.hub._stopped = False  # (0.38.0rc25: stopped, the look gave up after its first function and counted that one)
     counts = {"file": 0, "uses": 0}
-    view = h.gw._view_behind("automation")
-    read = view.read_config
+    read = fb_home.files._read
 
-    async def count_read(hass_):
-        counts["file"] += 1
-        return await read(hass_)
+    def count_read(path):
+        counts["file"] += path.endswith("automations.yaml")
+        return read(path)
 
-    monkeypatch.setattr(view, "read_config", count_read)
+    monkeypatch.setattr(fb_home.files, "_read", count_read)
     real_uses = h.reader.uses
 
     async def count_uses():

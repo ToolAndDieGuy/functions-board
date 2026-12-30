@@ -46,7 +46,7 @@ sys.path.insert(0, str(ROOT))
 
 from homeassistant import bootstrap, config as conf_util, core, loader  # noqa: E402
 from homeassistant.auth.const import GROUP_ID_ADMIN  # noqa: E402
-from homeassistant.components.config.view import BaseEditConfigView  # noqa: E402
+from homeassistant.components.config import view as config_view  # noqa: E402
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError  # noqa: E402
 from homeassistant.helpers import entity_registry as er, label_registry as lr, restore_state  # noqa: E402
 
@@ -204,7 +204,8 @@ class Host:
 
         core.ServiceRegistry.async_call = async_call  # type: ignore[method-assign]
         for method in ("post", "delete"):
-            real = getattr(BaseEditConfigView, method)
+            edits = getattr(config_view, "EditConfigView", None) or config_view.BaseEditConfigView  # (one class of them all from Home Assistant 2027.1)
+            real = getattr(edits, method)
 
             async def handle(view: Any, request: Any, config_key: str, *, _real: Any = real, _method: str = method) -> Any:
                 def refused(why: str | None) -> Any:
@@ -212,7 +213,7 @@ class Host:
 
                 return await at(f"{'store' if _method == 'post' else 'delete'} {view.name.split(':')[2]}", lambda: _real(view, request, config_key), refused)
 
-            setattr(BaseEditConfigView, method, handle)
+            setattr(edits, method, handle)
         # (these answer at once, so they can only refuse)
         for cls, method, point in ((lr.LabelRegistry, "async_create", "make label"), (lr.LabelRegistry, "async_delete", "delete label"), (er.EntityRegistry, "async_update_entity", "change entity")):
 

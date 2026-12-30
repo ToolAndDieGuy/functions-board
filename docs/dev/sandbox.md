@@ -132,7 +132,8 @@ way. Then look for what of Home Assistant isn't set up as it would be. Never tea
   Home Assistant's per-entity triggers (`devices.js`, generated: `venv314/bin/python scripts/gen_sandbox_triggers.py` after moving to a newer Home Assistant). If that is
   wrong, Explore looks in the wrong place: it can't say that something happened.
 - **Tests** ask the bench the same way: `benched(o)` (`tests/lib/bench.js`) for a Node suite, `playOn(home)` behind the fake Home Assistant for the board's. They need the
-  Python the backend tests use (`sh tests/setup.sh python`). `FB_BENCH_LOG=1` shows what the process says; `FB_BENCH_TEE=<file>` keeps what it was asked, to play again.
+  Python the backend tests use (`sh tests/setup.sh python`). `FB_BENCH_LOG=1` shows what the process says; `FB_BENCH_TEE=<file>` keeps what it was asked, to play again;
+  `FB_BENCH_CACHE=<folder>` keeps its answers, for a suite run many times over while only the page's side changes (never of a run that failed; of another `bench/`, none counts).
 
 **A press and a device's triggers** (0.13.0). The Press row offers every trigger one of the function's devices has (the device boxes, its entities' devices, those its device
 triggers name), from `device_automation/trigger/list` and `/capabilities`, kept in the store as `'dtrig:<device>'` (`_readDevTrig`); those with an entity are left to the
@@ -466,6 +467,10 @@ took five seconds, the first round had no limit, and what there had been no time
   state and for as long as it asks. A script goes by its callers, with the branch the call is in (`reachCallers`). Chance comes after.
 - **What can be done is all that can start something** (`inputs()`): with a new trigger followed by the sandbox comes the way to set it off there, or
   Explore calls every automation that has it stuck.
+- **And searches that are nothing to each other go side by side** (0.39.0b16: `abreast`, `SIDE` of them): one piece after another, each over four or five trips to the bench, took all the time there was, and
+  on a machine a little slower a third of the pieces weren't looked for. What each comes to is taken in in the order of the list, so it is what one by one gives (a check holds it to that over an uneven
+  connection). Who has a sandbox started hands it on (`probe`). **Where a scenario's time goes is measured on the bench, not guessed**: play what the page asked again through `child.py` under a profiler. Four
+  fifths of it was the sun, asked every 15 seconds of a day how it is, which it tells by itself; nothing on the bench may be asked over and over that has nothing to be asked for (`test_bench_life.py`).
 - The weekly reference home explores every function with 80 ms on each answer, and holds it to nine pieces in ten.
 
 ## 0.39.0b12: what an answer is of, what a run did, what is known

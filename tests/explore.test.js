@@ -391,13 +391,40 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     await L.sbxReach(slow, ex, { budget: 2000, tz: TZ, breathe: (ms) => new Promise((q) => setTimeout(q, ms || 0)) });
     check('0.39.0b12 seek: several are on their way at once, in one message', most >= 3 && ex.tried > 20, [most, ex.tried]);
     check('0.39.0b12 reach: it ends in about the time it was given', Date.now() - t0 < 9000, Date.now() - t0);
-    const never1 = far(3000);
-    const cut = L.reachNew([guest.id]), nap = (ms) => new Promise((q) => setTimeout(q, ms || 0));
+    // (a bench that comes to one after another, a second and a half each)
+    const cut = L.reachNew([guest.id]), nap = (ms) => new Promise((q) => setTimeout(q, ms || 0)), o1 = opts(withOn(items), items), play = o1.bench.play.bind(o1.bench), never1 = mkOf(items, home, null, o1);
+    let nth = 0;
+    o1.bench.play = async (...x) => { const n = nth++, r = await play(...x); await nap(n * 1500); return r; };
     await L.sbxReach(never1, cut, { budget: 300, tz: TZ, breathe: nap });
     const first = Object.assign({}, cut.singles), pc = L.reachResult(cut).pieces[0];
     await L.sbxReach(slow, cut, { budget: 4000, tz: TZ, breathe: nap });
     check('0.39.0b12 reach: out of time it says how many of the single things were done, and calls nothing looked for', !first.all && first.done < first.n && !pc.looked && !pc.none, [first, pc]);
     check('0.39.0b12 ... and looking further goes on from there', cut.singles.all && cut.singles.done === cut.singles.n && L.reachResult(cut).pieces[0].level === 2, cut.singles);
+  }
+  // 0.39.0b16: searches that are nothing to each other go side by side, and what they come to is taken in in their order
+  {
+    const nap = (ms) => new Promise((q) => setTimeout(q, ms)), took = [];
+    let now = 0, most = 0;
+    await L.abreast([50, 5, 30, 1, 20, 5, 1, 10], async (ms, i, take) => {
+      most = Math.max(most, ++now);
+      for (let k = 0; k < 2; k++) { await nap(ms); take(() => took.push(`${i}.${k}`)); }
+      now--; return ms;
+    }, (ms, what, i) => took.push(`${i}=${what}`));
+    check('0.39.0b16 side by side: what each comes to is taken in in the order of the list, whichever was over first', took.join(' ') === [50, 5, 30, 1, 20, 5, 1, 10].map((ms, i) => `${i}.0 ${i}.1 ${i}=${ms}`).join(' ') && most > 3 && most < 8, [took.join(' '), most]);
+    const did = [], failed = await L.abreast([0, 1, 2, 3, 4, 5, 6, 7, 8], async (x) => { did.push(x); await nap(x === 1 ? 1 : 30); if (x === 1) throw new Error('no bench'); did.push('over ' + x); }).then(() => 'none', (e) => e.message);
+    check('0.39.0b16 side by side: one that fails fails them all, when those on their way are over, and no more are begun', failed === 'no bench' && did.filter((x) => typeof x === 'number').length === 6 && did.filter((x) => typeof x !== 'number').length === 5, [failed, did]);
+    // eight pieces, each with two conditions to be met first: over a bench that is far away as many are looked for at once, and what is found is the same
+    const NAMES = [...'abcdefgh'], its = NAMES.map((n) => auto('p' + n, { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'state', entity_id: 'input_boolean.' + n, state: 'on' }, { condition: 'state', entity_id: GUEST, state: 'on' }], actions: [call('fan.turn_on', FAN)] }));
+    const st = Object.assign(Object.fromEntries(NAMES.map((n) => ['input_boolean.' + n, S('off')])), home), looked = async (wait) => {
+      const o = opts(withOn(its, st), its), ask = o.bench.o.ask, on1 = { now: 0, most: 0, all: 0, bare: 0 };
+      o.bench.o.ask = async (m) => { on1.all++; on1.bare += m.plays.filter((p) => !p.plan && !(p.steps || []).length).length; on1.most = Math.max(on1.most, ++on1.now); await nap(wait(on1.all)); const r = await ask(m); on1.now--; return r; };
+      const ex = L.reachNew(its.map((x) => x.id));
+      await L.sbxReach(mkOf(its, st, null, o), ex, { budget: 20000, tz: TZ, breathe: (ms) => nap(ms || 0) });
+      return { on1, found: L.reachResult(ex).pieces.map((p) => [p.id, p.level, p.key]), tried: ex.tried };
+    };
+    const near = await looked(() => 0), far = await looked((n) => 20 + (n * 37) % 50);
+    check('0.39.0b16 reach: pieces are looked for side by side, and over a far and uneven connection the same is found, after as many scenarios', far.on1.most >= 4 && near.found.length === 8 && near.found.every(([, l]) => l === 2) && JSON.stringify([near.found, near.tried]) === JSON.stringify([far.found, far.tried]), [near, far]);
+    check('0.39.0b16 reach: what can be done there is asked once, not by every search again', near.on1.bare === 1 && far.on1.bare === 1, [near.on1, far.on1]);
   }
   // a shake of what never changed: the states the configs name
   {

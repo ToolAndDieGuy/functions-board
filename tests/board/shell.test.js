@@ -1387,4 +1387,21 @@ test('0.39.0 A message stands clear of what is at the bottom, and of a panel, on
   await page.context().close();
 });
 
+test('0.39.0b16 What an area holds changed elsewhere: the board reads it, though nothing of it is a box here', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await until(() => el(page, (b) => (b._model && !b._busyLoading) || null), 5000);
+  await sleep(1500);
+  const id = await el(page, (b) => b._ents.map((e) => e.entity_id).find((k) => /^light\./.test(k) && !b._model.nodes.has(k))), area = fake.areas[0].area_id, was = await el(page, (b, k) => b._entMap.get(k).area_id || null, id);
+  const reads = () => fake.calls.filter((c) => c.type === 'config/entity_registry/list').length, n0 = reads();
+  await ws(page, { type: 'config/entity_registry/update', entity_id: id, icon: 'mdi:lamp' });
+  await sleep(1800);
+  const n1 = reads();
+  await ws(page, { type: 'config/entity_registry/update', entity_id: id, area_id: area });
+  const now = await until(() => el(page, (b, a) => ((b._entMap.get(a[0]) || {}).area_id === a[1] ? a[1] : null), [id, area]), 6000);
+  check('0.39.0b16 an entity put in an area elsewhere is read again, no box of it here', !!id && was !== area && now === area, [id, was, now]);
+  check('0.39.0b16 ... and another icon for it isn\'t worth that', n1 === n0, [n0, n1]);
+  check('0.39.0b16 what an area holds: no errors', page.logs.length === 0, page.logs);
+});
+
 test.afterAll(() => done());

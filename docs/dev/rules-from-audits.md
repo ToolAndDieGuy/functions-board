@@ -273,6 +273,10 @@ Earlier ones are with the thing they are about.
   that read the sandbox as an answer does, so that looking at a thing made the run one that can't be told (`get` and `shown`); the anonymizer, which
   told what a check keeps of an attribute as it stood (`recorded`: every string is somebody's words but those Home Assistant has); and a suite that ended itself with two checks still to run, which nobody
   missed (a static rule).
+  *And what the mutants said of the tests*: with the copy deleted, thirty-five older breaks went unseen. Their checks played a scenario, and Home Assistant now decides what comes of one; the code they broke is
+  what the page *offers* to be done. That has a suite of its own now, which holds every offer to what Home Assistant starts on (`tests/offered.test.js`). One of the thirty-five was a fault: what a time or an
+  event sets off was read from a run's variables, and a search asks for none, so two automations started by one bell were told as started by nothing they share. → **What is read of a log's line is on every
+  line, whatever the run was asked to tell** (a static rule).
   *Verdicts on what else it suggested*: ages in a check as the times of day they were, **no**: the same check at another hour would be another scenario, so it is for how long. A check from before treated as if everything in
   it had just become so, **no**: that is what it did, and it is a guess; it can't tell, where that matters, until recorded again. Container or `seccomp` isolation, **no**: Home Assistant runs where neither can be counted on, and
   the audit hook goes with every copy of the process.

@@ -448,6 +448,10 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
       const held = async (edited) => { const x = await hist(LAMP, [[0, 'on', { brightness: 10 }], [45, 'on', { brightness: 128 }]], [dim(128), edited], { first: 30, expect: still(5), rec: true, also: away }), as = (x.r.rows[0].rec || {}).as || {}; return [as.both, as.then, as.to].join(); };
       const whose = { same: await held(dim(128)), value: await held(dim(100)), time: await held([{ delay: 1 }, ...dim(128)]) };
       check('0.39.0b16 (F04) what the record is held to is both versions\' only where both set that value at that moment; else it is said what the edited one has then', whose.same === 'true,128,128' && whose.value === 'false,100,128' && whose.time === 'false,10,128', whose);
+      { // of a lamp that comes on again and again, only the third time is another: two scenarios, though the first of everything is the same in both
+        const blink = (third) => { const at = { on: [[0, 5000], [20000, 5000], [third, 5000]], off: [[5000, 15000], [25000, 15000], [45000, 5000]] }; return { t0: 0, did: [], held: { 'light.l': { id: 'light.l', own: true, in: { on: { at: at.on }, off: { at: at.off } } } } }; };
+        check('0.39.0b16 what a scenario came to is every time something was so, not only the first', L.wholeSig(blink(40000)) === L.wholeSig(blink(40400)) && L.wholeSig(blink(40000)) !== L.wholeSig(blink(43000)));
+      }
       const late = { slow: await said([[45, 128]], 5), brief: await said([[40.4, 128]], 0, { first: 40, also: {}, expect: [{ k: 'atmost', id: LAMP, attr: 'brightness', is: '10', secs: 40 }] }) };
       check('0.39.0b14 (D01) ... a light that only took long to get there can\'t be told either; the moment a device takes to answer decides nothing', late.slow === 'cant,slow,true' && late.brief === 'same,brief,true', late);
     }

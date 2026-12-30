@@ -47,12 +47,13 @@ export const sbxSeekOf = (cfgs, tz) => ({ waits: sbxWaitsIn(cfgs), times: sbxTim
 // (0.39.0b12) Where a config has a template, Home Assistant is asked for it, and a scenario spends its time waiting: then several are
 // played side by side (WIDE of them, or o.wide), and they are asked for together (bench.js). They are taken in one by one in the order they
 // were made up, so what is found is what one by one would find. Out of time or stopped, those not over are dropped, and not counted.
+// probe: a sandbox of the same, started, where whoever asks has one (each asked for its own, one round trip more)
 // from: how many of the single things are done already (another search went on to there); done: how many are now
 const WIDE = 24, GRACE = 1500, LONG = 15000;
 export async function sbxSeek(mk, goal, o = {}) {
   const max = o.max || 400, until = Date.now() + (o.budget || 8000), rnd = sbxRandom(o.seed || 1), pick = (l) => l[Math.floor(rnd() * l.length)];
-  const probe = mk();
-  await probe.start();
+  const probe = o.probe || mk();
+  if (!o.probe) await probe.start();
   const wide = o.wide || WIDE;
   let acts = sbxTries(probe.inputs()).slice(1).map((x) => x.step);
   const has = new Set(acts.map((s) => (s.op === 'set' && s.state != null ? s.id + '=' + s.state : '')));

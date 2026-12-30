@@ -67,6 +67,7 @@ Saved checks run once more after this update.
 
 ### Changed
 
+- **Explore comes to the end of a big function**, also from a phone: it looks for a way to several pieces side by side, where it took them one after another and could run out of time.
 - **Compare on recorded history asks Home Assistant whose each change was**, where it went by what the change looked like. Your own change stays, for both versions, even
   where it is just what your automation had set, and a lamp that makes 127 of 128 did as it was told. What nobody recorded an origin for (a wall switch) is still
   taken by its looks, and counted apart ([Whose change it was](docs/compare.md#whose-change-it-was)).
@@ -92,6 +93,10 @@ Saved checks run once more after this update.
 
 ### Fixed
 
+- **Ready for Home Assistant 2027.1.** Its first beta keeps the record of an automation's runs, and reads your automations from their file, another way. On it the board no longer heard
+  which MQTT messages, webhooks and sentences had started something, and read a home's automations one at a time, which is slow in a big one. Both are followed, on every version from 2026.11.1.
+- **One MQTT entity Home Assistant refuses no longer takes the others with it** in the sandbox: it is named as missing, and the rest hear their messages.
+- **What the board couldn't write to its own files is in Home Assistant's log**, whichever write it was.
 - **One thing that can't be known no longer throws out what happened before it.** Explore on a function with a thermostat said of half of its pieces that nothing was found to
   start them, since what the thermostat measures at the end isn't known. What ran before that did run, and is offered.
 - **An attribute that is a time is one in the sandbox**, as it is to your templates at home (`last_triggered`, a schedule's `next_event`), where it was a text. One attribute that can't

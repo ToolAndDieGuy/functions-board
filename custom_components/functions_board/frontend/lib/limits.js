@@ -6,7 +6,10 @@ import { T } from './i18n.js';
 export const CHECK_MAX = { start: 300, steps: 100, answers: 50, expect: 100, items: 300 };
 // ... and one of its starting states, in characters of JSON (lib/sandbox/start.js): an attribute up to this long is always kept, one longer when the run went
 // by its entity, a list of options (what a select is set up with) either way, and all of them together up to START_BYTES. What isn't kept is named
-export const START_MAX = CHECK_MAX.start, START_ATTR = 400, START_SET_UP = 3000, START_BYTES = 32000;
+export const START_MAX = CHECK_MAX.start;
+export const START_ATTR = 400;
+export const START_SET_UP = 3000;
+export const START_BYTES = 32000;
 // one function's layout: the lists in it, by where they are
 export const LAYOUT_MAX = { pins: 200, 'panel.groups': 50, 'panel.presets': 30, dismissed: 500, tools: 100 };
 // (0.39.0b11) the things one run of a check can have been given and still be told to the integration (one that acts on a whole big home

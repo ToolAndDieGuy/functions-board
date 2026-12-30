@@ -1148,7 +1148,9 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   const { page, ctx } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   await fake.setState('cover.garage_door', 'closed', { friendly_name: 'Garage Door', current_position: 0 });
-  await addPiece(page, fake, 'automation.fb_garage_dark', { alias: 'Garage in the dark', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], actions: [{ delay: '00:00:01' }] }, [garage]);
+  // (what it reads is put together as it runs: no box, and nothing in its config that names it)
+  await fake.setState('binary_sensor.fb_dark', 'on', { friendly_name: 'Dark outside' });
+  await addPiece(page, fake, 'automation.fb_garage_dark', { alias: 'Garage in the dark', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [{ condition: 'template', value_template: "{{ is_state('binary_sensor.' ~ 'fb_dark', 'on') }}" }], actions: [{ delay: '00:00:01' }] }, [garage]);
   await openFn(page, /garage/i);
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_garage_dark')) || null), 8000);
@@ -1159,11 +1161,10 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
   const got = await el(page, async (b, l) => { const c = b._checksOf(l)[0]; await b._sbxNew(l, c, b._sbx.extra, b._dw.state); const s = b._sbx.eng.get('cover.garage_door'); return { state: s.state, attrs: s.attributes, changed: s.last_changed }; }, garage);
   check('0.37.2 replayed from a check: its captured state, with no attributes (the live ones were put in), at the check\'s own time', got.state === 'open' && !('current_position' in got.attrs) && Date.parse(got.changed) < Date.now() - 3600e3, got);
-  // (N23) a run recorded and saved as a check captures what it read that isn't a box (the sun its condition reads), so
-  // replayed later it reads the sun as it was, and isn't unsure for it
+  // (N23) a run recorded and saved as a check captures what it read that isn't a box, so replayed later it reads that as it was, and isn't
+  // unsure for it. (The sun stood here: it is a box now, and at some hours of the day it moved by itself in the minute before it was read)
   await el(page, (b) => fbSeed(b, b._model.label, []));
   await el(page, async (b, l) => { await b._sbxNew(l, null, null, b._dw.state); }, garage);
-  const sunWas = await el(page, (b) => b._hass.states['sun.sun'] && b._hass.states['sun.sun'].state);
   const saved = await el(page, async (b, l) => {
     const e = b._sbx.eng;
     await e.advance(60000); b._sbxRec({ op: 'advance', ms: 60000 });
@@ -1176,9 +1177,9 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
     if (!c) return { none: true };
     await b._runChecks(l, null, true);
     const x = b._checkResOf(l).get(c.id);
-    return { sun: c.start['sun.sun'] && c.start['sun.sun'].state, read: e.reads.has('sun.sun'), unsure: x && x.unsure };
+    const D = 'binary_sensor.fb_dark'; return { was: c.start[D] && c.start[D].state, read: e.reads.has(D), box: b._model.nodes.has(D), unsure: x && x.unsure };
   }, garage);
-  check('0.37.2 a check saved from a run captures what it read off the board (the sun), as it was', saved && saved.read && saved.sun === sunWas, saved);
+  check('0.37.2 a check saved from a run captures what it read off the board, as it was', !!saved && saved.read && !saved.box && saved.was === 'on', saved);
   check('0.37.2 ... and replayed, it isn\'t unsure for it', saved && !/sun\.sun/.test(saved.unsure || ''), saved);
   await ctx.close();
 });

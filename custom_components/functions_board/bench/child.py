@@ -105,14 +105,14 @@ class Bench:
 
     def __init__(self) -> None:
         self.homes: dict[str, Any] = {}
-        self.sets: dict[str, tuple[str, dict[str, Any]]] = {}
+        # a set of configs → its home, itself, and what of the home was gone by that wasn't sent with it, as told already
+        self.sets: dict[str, tuple[str, dict[str, Any], set[str]]] = {}
         self.live: dict[str, Any] = {}
         self.ready: dict[str, Any] = {}  # a set → a scenario on it with nothing done yet
         # the sets played on before. The first scenario on one is played here, and what Python and Home Assistant work out once is worked out for
         # all the copies after it
         self.again: set[str] = set()
         self.settled = False
-        self.found: dict[str, set[str]] = {}  # configs → what of the home was gone by that they were not sent with, as told already
 
     def home(self, m: dict[str, Any]) -> Any:
         from functions_bench.home import Home  # noqa: PLC0415
@@ -130,10 +130,8 @@ class Bench:
         if (old := self.ready.pop(key, None)) is not None:
             old.end()
         self.sets.pop(key, None)
-        self.sets[key] = (m["home"], m["play"])
-        self.found[key] = set()
+        self.sets[key] = (m["home"], m["play"], set())
         _room(self.sets, SETS)
-        _room(self.found, SETS)
         for gone in [k for k in self.ready if k not in self.sets]:
             self.ready.pop(gone).end()
         self.again &= self.sets.keys()
@@ -214,7 +212,7 @@ class Bench:
             out["rendered"] = s.render(m["render"])
         if m.get("given"):
             out["given"] = given(s.stage)
-        out["found"] = s.found(self.found[m["set"]])
+        out["found"] = s.found(self.sets[m["set"]][2])
         return out
 
     def _apart(self, m: dict[str, Any]) -> dict[str, Any]:
@@ -245,7 +243,7 @@ class Bench:
         if "error" in got:
             raise PlayError(got["error"], got["trace"])
         out: dict[str, Any] = got["out"]
-        self.found[m["set"]].update(out["found"])
+        self.sets[m["set"]][2].update(out["found"])
         return out
 
     def drop(self, m: dict[str, Any]) -> Any:

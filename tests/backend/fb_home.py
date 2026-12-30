@@ -29,6 +29,11 @@ from homeassistant.setup import async_setup_component
 
 from custom_components.functions_board import DATA_KEY
 
+try:  # (what Home Assistant reads its files of automations, scripts and scenes with: `_read(path)` in it. Its config editor from 2027.1, the view of its API before)
+    from homeassistant.helpers import config_editor as files
+except ImportError:
+    from homeassistant.components.config import view as files  # noqa: F401
+
 CONFIG = """
 automation: !include automations.yaml
 automation by_hand:

@@ -76,6 +76,9 @@ test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', a
   // nothing here asks the sun, and a light told to turn on isn't asked what it was)
   const from = (await saw(page, 'drawer', '.ckr .ckfrom1'))[0] || '';
   check('0.39.0b11 a check opened says what it starts from: when, and what its run went by', /^Starts \w{3}, \w{3} \d+(, \d{4})?, \d\d:\d\d with Away: off$/.test(from), from);
+  const order = await el(page, (b) => { const at = {}, k = ['light.a', 'light.b', 'light.c', 'light.d', 'automation.e']; k.forEach((id) => { at[id] = { state: 'off' }; });
+    return b._checkFrom({ start: at, steps: [{ op: 'set', id: 'light.c' }] }, { eng: { reads: new Set(k.filter((id) => id !== 'light.d')) }, log: [{ kind: 'state', key: 'light.a' }] }).join(); });
+  check('0.39.0b16 ... of what its run read, what stays as it is before what moved; nothing a step sets, and no automation', order === 'light.b,light.a', order);
   check('0.39.0 ... each is said under its check, in words', lines.length === 4 && lines[0] === 'Bed Light must not stay on for longer than 30 min' && /^When Hall motion becomes .+, Bed Light must be on within 10 s/.test(lines[1]) && /^Evening light must run exactly once/.test(lines[2]) && /^Nothing here may change Bed Light while Hall motion is/.test(lines[3]), lines);
   // (0.39.0b3) ... and each that isn't broken says what its answer rests on: how often it came up, what was counted
   check('0.39.0 ... one that held says how often it came up; a count says what was counted; a broken one says only how', lines[0] === 'Bed Light must not stay on for longer than 30 min' && / within 10 s Came up once, and held\.$/.test(lines[1]) && lines[2] === 'Evening light must run exactly once It happened once.', lines);

@@ -37,6 +37,7 @@ from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterable
 import contextlib
 import contextvars
+import functools
 import json
 import time
 from typing import Any
@@ -324,17 +325,20 @@ class Gateway:
             raise Refused("failed", f"Home Assistant answered {status} for {dom} {key}")
         return data
 
-    def _view_behind(self, dom: str) -> Any:
-        """The view Home Assistant's handler was made for (it holds the view, and the view's own method), or None
-        when it isn't to be found there with the parts a whole read needs."""
+    def _view_behind(self, dom: str) -> tuple[asyncio.Lock, Any, Any] | None:
+        """What Home Assistant reads and writes its file of these with, from behind its own handler (it holds the view, and the view's own method): the lock it
+        does so under, what reads the whole file and what finds one in it. Up to 2026.12 that is the view, from 2027.1 the config editor it is given. None when
+        neither has the parts a whole read needs."""
         for cell in getattr(self._view(dom, "GET"), "__closure__", None) or ():
             try:
                 held = cell.cell_contents
             except ValueError:
                 continue
             view = getattr(held, "__self__", held)
-            if all(callable(getattr(view, n, None)) for n in ("read_config", "_get_value")) and isinstance(getattr(view, "mutation_lock", None), asyncio.Lock):
-                return view
+            editor = getattr(view, "editor", None)
+            for lock, read, find in ((getattr(view, "mutation_lock", None), getattr(view, "read_config", None), getattr(view, "_get_value", None)), (getattr(editor, "_lock", None), getattr(editor, "_async_read", None), getattr(editor, "_get_value", None))):
+                if isinstance(lock, asyncio.Lock) and callable(read) and callable(find):
+                    return (lock, read, find) if editor is not None else (lock, functools.partial(read, self.hass), functools.partial(find, self.hass))
         return None
 
     async def config_stored_many(self, dom: str, keys: list[str]) -> dict[str, dict[str, Any] | None]:
@@ -346,9 +350,10 @@ class Gateway:
         if view is None:
             return {k: await self.config_stored(dom, k) for k in keys}
         try:
-            async with view.mutation_lock:
-                current = await view.read_config(self.hass)
-                found = {k: view._get_value(self.hass, current, k) for k in keys}  # noqa: SLF001
+            lock, read, find = view
+            async with lock:
+                current = await read()
+                found = {k: find(current, k) for k in keys}
             out: dict[str, dict[str, Any] | None] = {}
             for k, v in found.items():
                 # (as the view answers: what it would send, read back)

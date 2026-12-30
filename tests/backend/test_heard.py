@@ -3,14 +3,19 @@ webhooks and sentences, heard without changing how Home Assistant answers them."
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 import time
+from types import SimpleNamespace
 
 import pytest
+from homeassistant.components.trace.const import DATA_TRACE
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry, async_fire_mqtt_message
 
 from custom_components.functions_board import heard as heard_mod
+from custom_components.functions_board.traces import kept_of, runs_of
 
 DOMAIN = "functions_board"
 AUTOS = [
@@ -124,6 +129,33 @@ async def test_a_run_by_hand_is_no_webhook_and_a_gap_is_said(hass: HomeAssistant
     assert [x["data"]["i"] for x in got["items"]] == [1, 2, 3, 4, 5]
 
 
+async def test_runs_kept_by_how_they_ended_are_all_read_in_their_order_and_a_gap_is_one_kinds(hass: HomeAssistant) -> None:
+    """0.39.0b16: from Home Assistant 2027.1 the runs of an automation are kept so many of each kind (still going, finished, stopped, failed), where they were one list. None was
+    found there, so nothing of what started a run was kept. Each kind has its own gap: one that is full of runs not read yet may have let some go."""
+    h, _ = await _home(hass, mqtt=False)
+    now, unread = time.time(), "automation.shut"
+
+    def run(n: int, *, no: bool = False) -> SimpleNamespace:
+        at = datetime.fromtimestamp(now + n, UTC)
+        return SimpleNamespace(run_id=f"r{n}", not_triggered=no, _config={"trace": {"stored_traces": 2}}, as_short_dict=lambda: {"timestamp": {"start": at}},
+                               as_extended_dict=lambda: {"trace": {"trigger/0": [{"changed_variables": {"trigger": {"platform": "webhook", "webhook_id": "hook-a", "json": {"n": n}}}}]}})
+
+    kinds = {"running": [run(5)], "not_triggered": [run(1, no=True)], "finished": [run(2), run(4)], "aborted": [run(3)]}
+    uid = er.async_get(hass).async_get(unread).unique_id
+    hass.data[DATA_TRACE][f"automation.{uid}"] = SimpleNamespace(buckets={k: {t.run_id: t for t in v} for k, v in kinds.items()})
+    assert [t.run_id for t in runs_of(hass, uid)] == ["r2", "r3", "r4", "r5"] and [len(x) for x in kept_of(hass, uid)] == [1, 2, 1]
+    assert runs_of(hass, "nobody") == [] and runs_of(hass, None) == []
+    h.since[f"trace|{unread}"] = now - 9
+    h._read_one(unread, f"automation.{uid}")
+    assert h.since[f"trace|{unread}"] == pytest.approx(now + 2, rel=0, abs=0.01)
+    # ... and of one kind that is full, one read before and one that wasn't: nothing went by unread
+    kinds["finished"] = [run(4), run(6)]
+    hass.data[DATA_TRACE][f"automation.{uid}"] = SimpleNamespace(buckets={k: {t.run_id: t for t in v} for k, v in kinds.items()})
+    h._read_one(unread, f"automation.{uid}")
+    assert h.since[f"trace|{unread}"] == pytest.approx(now + 2, rel=0, abs=0.01) and "r6" in h._seen
+    del hass.data[DATA_TRACE][f"automation.{uid}"]  # (Home Assistant writes them down as it stops)
+
+
 async def test_limits_and_the_option(hass: HomeAssistant, mock_hass_config: None, mqtt_mock_entry, monkeypatch) -> None:
     monkeypatch.setattr(heard_mod, "MAX_TOPIC", 3)
     await mqtt_mock_entry()
@@ -152,5 +184,5 @@ async def test_what_is_kept_is_there_after_a_restart(hass: HomeAssistant, hass_s
     h, _ = await _home(hass)
     got = _ask(h, "button")
     assert [x["payload"] for x in got["items"]] == ["single"]
-    assert got["since"]["automation.button"]["mqtt"] == pytest.approx(now - 7 * 86400)
+    assert got["since"]["automation.button"]["mqtt"] == pytest.approx(now - 7 * 86400, rel=0, abs=5)
     assert "mqtt|gone" not in h.since

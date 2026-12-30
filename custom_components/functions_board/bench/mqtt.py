@@ -158,6 +158,13 @@ async def _entities(stage: Any, entry: Any, domain: str, all_: list[tuple[str, M
         await platform.async_add_entities([ent])
         if old is not None:
             reg[eid] = old
+        if ent.hass is None:
+            # (it isn't there, and Home Assistant went on without it. Why, it logged: record.py, Stumbles)
+            stage.rec.lost.setdefault(eid, next((why for said, why in stage.rec.stumbled if eid in said), ""))
+            if home is not None:
+                states.put(home)
+            continue
+        if old is not None:
             as_shown(ent, old)
         now = states.bare(eid)
         mine: dict[str, Any] = {eid: (now.state, dict(now.attributes)) if now else ("unknown", {})}

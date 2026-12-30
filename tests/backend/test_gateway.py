@@ -7,6 +7,7 @@ here before a home finds out. Run from the repo root: sh tests/run.sh --only bac
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,6 +23,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.functions_board.gateway import Gateway, Refused
+from fb_home import files
 
 CONFIG = """
 automation: !include automations.yaml
@@ -118,16 +120,15 @@ async def test_many_configs_are_one_read_of_the_file(hass: HomeAssistant, tmp_pa
     gw, _ = await _home(hass, tmp_path)
     await gw.config_save("script", "s_one", {"alias": "S one", "sequence": []})
     await hass.async_block_till_done()
-    view = gw._view_behind("automation")
-    assert view is not None and gw._view_behind("script") is not None and gw._view_behind("scene") is not None
+    assert all(gw._view_behind(dom) is not None for dom in ("automation", "script", "scene"))
     reads: list[str] = []
-    read = view.read_config
+    read = files._read
 
-    async def counted(h):
+    def counted(path):
         reads.append("read")
-        return await read(h)
+        return read(path)
 
-    monkeypatch.setattr(view, "read_config", counted)
+    monkeypatch.setattr(files, "_read", counted)
     many = await gw.config_stored_many("automation", ["a1", "nope"])
     assert reads == ["read"]
     assert many == {"a1": await gw.config_stored("automation", "a1"), "nope": None} and many["a1"]["alias"] == "A one"
@@ -140,12 +141,46 @@ async def test_many_configs_are_one_read_of_the_file(hass: HomeAssistant, tmp_pa
     assert await gw.config_stored_many("automation", ["a1", "nope"]) == many and len(reads) == 2
 
     # a file that can't be read is refused, never "nothing there"
-    async def broken(h):
+    def broken(path):
         raise HomeAssistantError("the file is not YAML")
 
     monkeypatch.undo()
-    monkeypatch.setattr(view, "read_config", broken)
+    monkeypatch.setattr(files, "_read", broken)
     assert await _refused(gw.config_stored_many("automation", ["a1"])) == "failed"
+
+
+async def test_the_file_is_read_in_one_go_whoever_reads_it(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """0.39.0b16: Home Assistant 2027.1 has its views read and write by a config editor they are given. Whichever it is, what reads the whole file and the lock it does
+    so under are found, and many configs are one read. (Whole homes were read one file a config there, without a word.)"""
+    gw, _ = await _home(hass, tmp_path)
+    reads: list[bool] = []
+
+    class Editor:
+        def __init__(self) -> None:
+            self._lock = asyncio.Lock()
+
+        async def _async_read(self) -> list[dict]:
+            reads.append(self._lock.locked())
+            return [{"id": "a1", "alias": "By the editor"}]
+
+        def _get_value(self, data: list[dict], key: str) -> dict | None:
+            return next((x for x in data if x["id"] == key), None)
+
+    class View:
+        def __init__(self) -> None:
+            self.editor = Editor()
+
+        async def get(self, request: object, config_key: str) -> None:
+            raise AssertionError("asked one by one")
+
+    def handler(view: View):
+        async def handle(request: object) -> None:
+            await view.get(request, "")
+
+        return handle
+
+    monkeypatch.setattr(gw, "_view", lambda dom, method, made=handler(View()): made)
+    assert await gw.config_stored_many("automation", ["a1", "nope"]) == {"a1": {"id": "a1", "alias": "By the editor"}, "nope": None} and reads == [True]
 
 
 async def test_a_config_home_assistant_refuses_is_refused_and_nothing_is_written(hass: HomeAssistant, tmp_path: Path) -> None:

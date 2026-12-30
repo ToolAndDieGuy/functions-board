@@ -35,7 +35,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .soon import Soon
 from .storage import Kept
-from .traces import runs_of
+from .traces import began, kept_of, runs_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -332,28 +332,26 @@ class Heard:
     @callback
     def _read_one(self, eid: str, key: str, keep: bool = True) -> None:
         """The runs of one automation not read yet: what each one's trigger brought."""
-        runs = runs_of(self.hass, key.partition(".")[2])
-        new = [t for t in runs if t.run_id not in self._seen]
+        kinds = kept_of(self.hass, key.partition(".")[2])
+        new = [t for t in runs_of(self.hass, key.partition(".")[2]) if t.run_id not in self._seen]
+        # a kind of which all that is kept is new, and no more is kept: some before them may have gone unread
+        full = [runs for runs in kinds if len(runs) >= (getattr(runs[0], "_config", None) or {}).get("trace", {}).get("stored_traces", 5) and all(t.run_id not in self._seen for t in runs)]
         for trace in new:
             self._seen[trace.run_id] = None
             while len(self._seen) > 5000:
                 self._seen.popitem(last=False)
         if not keep or not new:
             return
-        since, first = self.since.get(f"trace|{eid}"), None
+        since = self.since.get(f"trace|{eid}")
         for trace in new:
-            full = trace.as_extended_dict()
-            start = full["timestamp"]["start"]
-            when = start.timestamp() if hasattr(start, "timestamp") else None
             # (one restored from before the restart was read before it, or is from before listening)
-            if when is None:
+            if (when := began(trace)) is None:
                 continue
-            first = when if first is None else first
-            brought = next((el["changed_variables"]["trigger"] for path, els in (full.get("trace") or {}).items() if path.split("/")[0] == "trigger" for el in els if isinstance((el.get("changed_variables") or {}).get("trigger"), dict)), None)
+            brought = next((el["changed_variables"]["trigger"] for path, els in (trace.as_extended_dict().get("trace") or {}).items() if path.split("/")[0] == "trigger" for el in els if isinstance((el.get("changed_variables") or {}).get("trigger"), dict)), None)
             if brought is not None:
                 self._brought(eid, when, brought)
-        # every run there was is new: some before them may have gone unread
-        if since is not None and first is not None and len(new) == len(runs) and len(runs) >= (getattr(runs[0], "_config", None) or {}).get("trace", {}).get("stored_traces", 5) and first > since:
+        first = max((t for runs in full if (t := next((w for w in map(began, runs) if w is not None), None)) is not None), default=None)
+        if since is not None and first is not None and first > since:
             self.since[f"trace|{eid}"] = first
             self._save()
 

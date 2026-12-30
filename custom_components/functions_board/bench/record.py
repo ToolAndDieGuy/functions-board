@@ -552,11 +552,12 @@ class Names(Context):
 
 class Stumbles(logging.Handler):
     """Home Assistant takes what goes wrong in one entity as that one's own: it logs it and goes on without it. Here that would be a home with a piece
-    missing and nothing said, so what it logs with an error it has no word for (anything but a refusal of its own) is kept."""
+    missing and nothing said, so what it logs with an error it has no word for (anything but a refusal of its own) is kept; and of an entity that isn't
+    added, any."""
 
     def emit(self, record: logging.LogRecord) -> None:
         err = (record.exc_info or (None, None))[1]
-        if err is None or Record.now is None or isinstance(err, HomeAssistantError):
+        if err is None or Record.now is None or (isinstance(err, HomeAssistantError) and record.module != "entity_platform"):
             return
         # (a config or an action's data it doesn't take: it has gone from one library for that to another. And the bench's own ways to end a run
         # early, for a question or for good, are no fault)
@@ -584,7 +585,7 @@ def install() -> None:
             trigger = dict(variables or {}).get("trigger") or {}
             run.vars = variables
             to = trigger.get("to_state")
-            run.cause = rec.add("trigger", run.key, cause=CAUSE.get(), idx=trigger.get("idx"), platform=trigger.get("platform"), ent=trigger.get("entity_id"), to=_quietly(lambda: to.state) if to is not None else None,
+            run.cause = rec.add("trigger", run.key, cause=CAUSE.get(), idx=trigger.get("idx"), platform=trigger.get("platform"), event=getattr(trigger.get("event"), "event_type", None), ent=trigger.get("entity_id"), to=_quietly(lambda: to.state) if to is not None else None,
                                 info=None if rec.brief else _quietly(lambda: {k: plain(v) for k, v in trigger.items() if k not in ("from_state", "to_state")}), frm=_quietly(lambda: trigger["from_state"].state) if trigger.get("from_state") is not None else None,
                                 by=who(), vars=rec.snap({"trigger": trigger}) if rec.full else None)
             if path != "trigger":

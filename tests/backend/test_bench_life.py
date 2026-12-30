@@ -222,3 +222,68 @@ tell(len(stages)); tell([i for i, r in enumerate(stages) if (s := r()) is not No
     # (one: Python has the last thing it was handed at hand)
     assert made >= 60 and len(kept) <= 1, (made, kept)
     assert held[0] <= held[1] + 1, held
+
+
+def test_configs_told_again_are_there_for_as_long_as_the_others() -> None:
+    """0.39.0b16: what a set of configs is known by goes with it. It was kept beside it, and let go of in another order: one told a second time was played with half of
+    it gone, sixty sets later."""
+    got = inside("""
+b = child.Bench()
+b.home({"key": "h", "spec": {"config": {"time_zone": "UTC"}, "states": {"light.a": {"state": "off", "attributes": {}}}, "reg": {}, "services": {}}})
+def told(key):
+    b.set({"key": key, "home": "h", "play": {"items": [], "now": 1770000000000, "states": {}}})
+def played(key):
+    try:
+        return b.play({"op": "play", "set": key, "steps": []}).get("gone", "played")
+    except Exception as err:
+        return repr(err)
+for i in range(child.SETS):
+    told(f"s{i}")
+told("s0"); told("more")
+tell([played("s0"), played("s0"), played("s1"), played("more")])
+""")[0]
+    assert got == ["played", "played", True, "played"]
+
+
+def test_an_entity_home_assistant_refuses_is_missing_and_said_and_the_others_are_there() -> None:
+    """0.39.0b16: refused as it is added, an entity isn't there, and Home Assistant goes on without it. Here one was enough for none of MQTT to be there (2027.1's
+    beta refused a device tracker over a repair it wanted to link to a setup), and of a refusal nothing was kept."""
+    out = inside("""
+from homeassistant.components.mqtt.entity import MqttEntity
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
+own = MqttEntity.async_added_to_hass
+async def added(self):
+    ir.async_create_issue(self.hass, "mqtt", "old", config_entry_id="bench", is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="old")
+    if self.entity_id == "sensor.bad":
+        raise HomeAssistantError("not this one")
+    await own(self)
+MqttEntity.async_added_to_hass = added
+ids = ["sensor.bad", "sensor.good"]
+b = child.Bench()
+b.home({"key": "h", "spec": {"config": {"time_zone": "UTC"}, "states": {e: {"state": "1", "attributes": {}} for e in ids}, "reg": {}, "services": {}}})
+b.set({"key": "s", "home": "h", "play": {"items": [], "now": 1770000000000, "states": {}, "derived": {e: {"rule": {"kind": "mqtt", "config": {"name": e, "state_topic": "t/" + e}, "topics": ["t/" + e]}, "reads": []} for e in ids}}})
+out = b.play({"op": "play", "set": "s", "steps": [{"do": "mqtt", "topic": "t/" + e, "payload": "7"} for e in ids]})
+tell([out["without"], out["lost"], {k: v["state"] for k, v in out["changed"].items()}])
+""")[0]
+    assert out == [{}, {"sensor.bad": "HomeAssistantError: not this one"}, {"sensor.good": "7"}]
+
+
+def test_nothing_is_asked_over_and_over_that_has_nothing_to_say() -> None:
+    """0.39.0b16: Home Assistant asks an entity how it is every 15 seconds unless the entity says not to, and the sun doesn't, though it tells every change itself. A day with the
+    sun in it was 5,760 times nothing: four fifths of what such a scenario took. Over that day it does what it did."""
+    polled, sun, helpers = inside("""
+from homeassistant.helpers import entity_platform as ep
+kinds = {"zone.work": ("0", {"latitude": 52.1, "longitude": 5.1, "radius": 100}), "person.a": ("home", {}), "timer.t": ("idle", {"duration": "0:01:00"}), "counter.c": ("1", {}), "input_boolean.b": ("off", {}), "input_number.n": ("1", {"min": 0, "max": 9}),
+         "input_datetime.d": ("07:00:00", {"has_time": True, "has_date": False}), "scene.s": ("unknown", {}), "group.g": ("off", {"entity_id": ["input_boolean.b"]}), "binary_sensor.d": ("off", {}), "light.a": ("off", {}), "sun.sun": ("above_horizon", {}), "automation.a": ("on", {})}
+cfg = {"triggers": [{"trigger": "sun", "event": "sunset"}, {"trigger": "state", "entity_id": [k for k in kinds if not k.startswith("automation")]}], "actions": [{"action": "light.toggle", "target": {"entity_id": "light.a"}}]}
+b = child.Bench()
+b.home({"key": "h", "spec": {"config": {"time_zone": "UTC", "latitude": 52, "longitude": 5}, "states": {e: {"state": s, "attributes": a} for e, (s, a) in kinds.items()}, "reg": {}, "services": {}}})
+b.set({"key": "s", "home": "h", "play": {"items": [{"id": "automation.a", "cfg": cfg}], "now": 1770120000000, "states": {}}})
+out = b.play({"op": "play", "set": "s", "sid": "x", "steps": [{"do": "advance", "ms": 86_400_000}]})
+hass = b.live["x"].stage.hass
+there = [e for l in hass.data[ep.DATA_ENTITY_PLATFORM].values() for p in l for e in p.entities.values()]
+tell([e.entity_id for e in there if e.should_poll and not hasattr(e, "async_update") and not hasattr(e, "update")])
+tell([e["to"] for e in out["log"] if e["kind"] == "state" and e["key"] == "sun.sun" and e["to"] != e["from"]]); tell(sorted({e.entity_id.partition(".")[0] for e in there}))
+""")
+    assert polled == [] and sun == ["below_horizon", "above_horizon"] and {"sun", "zone", "group", "automation"} <= {*helpers}, (polled, sun, helpers)

@@ -344,4 +344,7 @@ It says so in its log, once for each place, with the integration's name on it an
 ours, so the weekly run on the beta finds the next one.
 
 What differs between the Home Assistants supported is known in one place each: **its devices in `devices.py`** (`all_devices`, `entries_of`:
-entries or ids, one config entry or several; a static rule keeps them there), its form fields in the gateway's `_fields`.
+entries or ids, one config entry or several; a static rule keeps them there), its form fields in the gateway's `_fields`,
+the runs it keeps traces of in `traces.py` (`kept_of`: before 2027.1 a run's last few, from then some of each way they ended), and its config files read in one go in the gateway's
+`_view_behind` (the view itself, or from 2027.1 the editor behind it). And two things 2027.1 only showed, which were wrong before: **a write nobody waits for says so in the log when it fails, and is thrown at nobody**
+(`storage.py`), and **one entity Home Assistant refuses isn't a reason to go without its whole kind** (`bench/mqtt.py`; `Stumbles` counts it).

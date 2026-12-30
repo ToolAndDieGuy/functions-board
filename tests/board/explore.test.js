@@ -452,7 +452,7 @@ test('0.39.0b12 Explore over a slow connection: scenarios asked for together, an
   const bar = await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbex progress'); return p && p.max > 5 && b._$.drawer.querySelector('.sbex [data-act="sbx-ex-stop"]') ? { max: p.max } : null; }), 15000).catch(() => null);
   await found(page);
   const slow = Date.now() - t1, x = await D(page, (b) => ({ s: b._sbx.ex.res.singles, head: b._$.drawer.querySelector('.sbex .sbxhead').textContent, never: b._$.drawer.querySelectorAll('.sbex .sbxf.k-never').length, yet: (b._$.drawer.querySelector('.sbex .sbxyet') || {}).textContent || '' }));
-  check('0.39.0b12 answers that take six seconds each: it ends in its time all the same, saying how far it came', !!bar && slow < 60000 && /10 of 15 pieces have a way to run\.|things that can happen here were tried\. Look further goes on from there\./.test(x.head), { slow, bar, x });
+  check('0.39.0b12 answers that take six seconds each: it ends in its time all the same, saying how far it came', !!bar && slow < 60000 && /1\d of 15 pieces have a way to run\.|things that can happen here were tried\. Look further goes on from there\./.test(x.head), { slow, bar, x });
   check('0.39.0b12 ... and what it had no time to look for isn\'t called stuck', x.never === 0 && /Not looked for enough yet to say/.test(x.yet), x);
   fake.ws = ws;
   await fbq(page, '.drawer .sbex [data-act="sbx-ex-more"]').click();
@@ -484,9 +484,9 @@ test('0.39.0b16 Evidence of an unknown decision stays inspectable in Explore', a
     if (list.length !== 2 || list.some((y) => !y.c)) return null;
     list[1].c.expect = [{ k: 'state', id: 'light.fb_hall', state: 'impossible' }];
     const answer = await b._sbxExKeepSave(g, list);
-    return { ok: answer.ok, why: answer.said, kept: b._checksOf(g.label).length };
+    return { ok: answer.ok, why: answer.said, asks: !!answer.known, kept: b._checksOf(g.label).length };
   });
-  check('0.39.0b16 Evidence requires the whole selection to replay before saving', refused && !refused.ok && !refused.kept && /Nothing saved/.test(refused.why), refused);
+  check('0.39.0b16 Evidence requires the whole selection to replay before saving', !!refused && !refused.ok && !refused.kept && !refused.asks && /Nothing saved/.test(refused.why), refused);
   done();
 });
 

@@ -6,6 +6,7 @@
 //   playOn(home) → what answers functions_board/bench for a whole home (the board suites' fake): home() is what home_of.py makes of a real one,
 //   read once for each home a page names, as the integration reads it.
 const { spawn } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
@@ -77,7 +78,22 @@ const said = (r) => {
   const wrong = r.error || (r.out.stumbled || []).join('; ');
   return wrong ? { error: process.env.FB_BENCH_LOG && r.trace ? wrong + '\n' + r.trace : wrong } : r.out;
 };
+// FB_BENCH_CACHE=<folder>: what it answered is kept there, and is the answer when the same is asked again. A scenario comes out the same every time, so
+// this is for trying many breaks of what reads one (lib/sandbox/outcome.js, rules.js, reach.js) on the same thousands of them; whose seeds to run
+// a break with (tests/mutants.json, env) is found so. Another bench or Home Assistant keeps its answers apart
+const KEPT = process.env.FB_BENCH_CACHE || '';
+const sha = (x) => crypto.createHash('sha256').update(x).digest('hex').slice(0, 40);
+const whose = () => { const dir = path.join(ROOT, 'custom_components', 'functions_board', 'bench'); return (whose.of = whose.of || sha([fs.realpathSync(python()), ...fs.readdirSync(dir).filter((f) => f.endsWith('.py')).sort().map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))].join('\n'))); };
+async function keptOr(what, ask) {
+  const dir = path.join(KEPT, whose().slice(0, 12)), file = path.join(dir, sha(what) + '.json');
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { /* not asked before */ }
+  const got = await ask();
+  if (got.error || got.out.gone) return got;
+  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + process.pid, JSON.stringify(got)); fs.renameSync(file + process.pid, file);
+  return got;
+}
 function benchFor(o = {}, spec = {}) {
+  const known = new Map(), toldIt = new Set();
   const ask = async ({ sets, plays }) => {
     // (all of it said in one go, each set with what is played on it: what is asked at the same time by another suite's scenario comes after)
     const got = [], told = Object.entries(sets).map(([key, play]) => {
@@ -86,6 +102,14 @@ function benchFor(o = {}, spec = {}) {
       return [key, [{ op: 'home', key, spec: home }, { op: 'set', key, home: key, play }]];
     });
     const by = new Map(told);
+    if (KEPT) {
+      // (by what is played and on what, not by the name either went by here. A set is told once, and to the process only once something is asked of it)
+      by.forEach((l, k) => { toldIt.delete(k); known.set(k, [l, sha(JSON.stringify(l.map((m) => Object.assign({}, m, { key: '', home: '' }))))]); });
+      return { plays: (await Promise.all(plays.map((p) => (!known.has(p.set) ? { out: { gone: true } } : keptOr(known.get(p.set)[1] + JSON.stringify(Object.assign({}, p, { set: '', sid: '' })), () => {
+        if (!toldIt.has(p.set)) { toldIt.add(p.set); known.get(p.set)[0].forEach((m) => tell(m)); }
+        return tell(Object.assign({ op: 'play' }, p));
+      }))))).map(said) };
+    }
     [...new Set(plays.map((p) => p.set))].forEach((k) => { (by.get(k) || []).forEach((m) => tell(m)); plays.forEach((p, i) => { if (p.set === k) got[i] = tell(Object.assign({ op: 'play' }, p)); }); });
     return { plays: (await Promise.all(got)).map(said) };
   };
