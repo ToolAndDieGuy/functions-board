@@ -29051,5 +29051,23 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_configs_told_again_are_there_for_as_long_as_the_others"
+ },
+ {
+  "name": "checks: what is still being played can be kept (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (!g || g.busy || !g.rec || !g.rec.steps.length || this._ver) return;",
+  "replace": "if (!g || !g.rec || !g.rec.steps.length || this._ver) return;",
+  "suite": "board-rules",
+  "expect": "what is still being played can",
+  "only": "looks for a way to break"
+ },
+ {
+  "name": "checks: Save as a check is there to press while something is played (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "const can = !this._ver && !g.busy && !!g.rec",
+  "replace": "const can = !this._ver && !!g.rec",
+  "suite": "board-rules",
+  "expect": "Save as a check waits for it on the Checks tab",
+  "only": "looks for a way to break"
  }
 ]

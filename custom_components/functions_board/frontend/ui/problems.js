@@ -172,7 +172,7 @@ export const problemsPart = {
       const d = this._$.drawer, box = d.querySelector('.sbchk'), g = this._sbx;
       if (!box || !g) return;
       const label = g.label, list = this._ver ? [] : this._checksOf(label), res = this._checkResOf(label);
-      const can = !this._ver && !!g.rec && g.rec.steps.length > 0, sig = [list.map((c) => c.id + c.name + (res.has(c.id) ? res.get(c.id).at : '')).join(), can].join('|');
+      const can = !this._ver && !g.busy && !!g.rec && g.rec.steps.length > 0, sig = [list.map((c) => c.id + c.name + (res.has(c.id) ? res.get(c.id).at : '')).join(), can].join('|');
       const tab = d.querySelector('.sbtabs [data-tab="chk"]');
       if (tab) { tab.hidden = !!this._ver; const n = tab.querySelector('.fbn'); if (n) { n.textContent = list.length || ''; n.hidden = !list.length; } }
       if (soft && box.dataset.sig === sig) return;
@@ -183,7 +183,8 @@ export const problemsPart = {
     // over, while it is still that)
     _checkSaveDlg(of) {
       const g = this._sbx;
-      if (!g || !g.rec || !g.rec.steps.length || this._ver) return;
+      // (0.39.0b16, found by answers that come late: while something is played there, what there is of it is no scenario yet)
+      if (!g || g.busy || !g.rec || !g.rec.steps.length || this._ver) return;
       const c = of && of.c, had = c ? c.expect.map((x) => canon(x)) : [];
       const sug = (c ? c.expect.map((x) => ({ x, on: true })) : []).concat(this._checkSuggest().filter((s) => !had.includes(canon(s.x))).map((s) => (c ? { x: s.x, on: false } : s)));
       // (the rules this very run breaks: one it is kept for is broken again as the check is heard, and that is no news)

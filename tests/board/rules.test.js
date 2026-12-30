@@ -613,6 +613,7 @@ test('0.39.0b16 A check is played again as it is kept before it is saved: what i
   check('0.39.0b16 ... so Checks says what the sandbox did: it passes', ran === 'pass', ran);
   // too long to be kept
   await fake.setState(FC, '1', rain(2000));
+  await until(() => el(page, (b, k) => b._hass.states[k].attributes.forecast.length === 2000 || null, FC), 5000);
   await saveRun(page);
   await fbq(page, '.modal [data-act="chk-save-go"]').click();
   const no = await until(async () => { const t = await dval(page); return /can.t tell/.test(t) ? t : null; }, 15000).catch(() => null), n = await el(page, (b, l) => b._checksOf(l).length, lid);
@@ -681,8 +682,15 @@ test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, a
   const f = (await saw(page, 'drawer', '.sbxf.k-rule'))[0] || '', held = (await saw(page, 'drawer', '.sbxheld'))[0];
   check('0.39.0 a way to break a rule no one thing breaks is found, and said: the rule, when, and what it takes', /A way to break a rule\. Bed Light must not be on while Away is on/.test(f) && /broken from/.test(f) && /Set Away to on/.test(f) && /Set Hall motion to on/.test(f), f);
   check('0.39.0 ... the rule it found no way to break is counted, with how many it tried, and not called safe', /No way found to break the other rule, in \d+ scenarios\. That isn't proof/.test(held), held);
-  await fbq(page, '.drawer .sbxf.k-rule [data-act="sbx-ex-show"]').click();
-  await until(() => el(page, (b, k) => (b._sbx.eng.get(k[0]).state === 'on' && b._sbx.eng.get(k[1]).state === 'on') || null, [LAMP, AWAY]), 8000).catch(() => null);
+  const early = await el(page, async (b) => {
+    b._$.drawer.querySelector('.sbxf.k-rule [data-act="sbx-ex-show"]').click();
+    const g = b._sbx;
+    for (let i = 0; i < 2000 && !(g.busy && g.rec.steps.length); i++) await new Promise((q) => setTimeout(q, 1));
+    b._checkSaveDlg();
+    return [g.busy && g.rec.steps.length > 0, b._$.modal.hidden];
+  });
+  check('0.39.0b16 what is still being played can\'t be kept yet', early.join() === 'true,true', early);
+  await until(() => el(page, (b, k) => (b._sbx.tab === 'tl' && b._sbx.eng.get(k[0]).state === 'on' && b._sbx.eng.get(k[1]).state === 'on') || null, [LAMP, AWAY]), 8000).catch(() => null);
   const now = await el(page, (b, k) => [b._sbx.tab, ...k.map((x) => b._sbx.eng.get(x).state)], [LAMP, AWAY]);
   check('0.39.0 ... Show plays it in the sandbox', now.join() === 'tl,on,on', now);
   await el(page, (b) => b._checkSaveDlg());
@@ -691,6 +699,12 @@ test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, a
   await fbq(page, '.modal [data-act="chk-save-go"]').click();
   const res = await until(() => el(page, (b, l) => { const c = b._checksOf(l).slice(-1)[0], r = b._checkResOf(l).get(c.id); return b._checksOf(l).length === 3 && r ? { ok: r.ok, unsure: r.unsure } : null; }, lid), 10000).catch(() => null);
   check('0.39.0 ... and fails until what broke it is put right', !!res && !res.ok && !res.unsure, res);
+  const offered = await el(page, async (b) => {
+    const save = () => { const x = b._$.drawer.querySelector('.sbchk [data-act="chk-save"]'); return x && !x.disabled; }, before = save();
+    b._$.drawer.querySelector('.sbrec [data-act="sbx-again"]').click();
+    return [before, b._sbx.busy, save()];
+  });
+  check('0.39.0b16 ... and Save as a check waits for it on the Checks tab', offered.join() === 'true,true,false', offered);
   done();
 });
 
