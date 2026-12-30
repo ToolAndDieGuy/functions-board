@@ -54,8 +54,7 @@ export const savedPart = {
     _boardMoved(labels) {
       const cur = this._data.ui.current;
       if (labels.includes(cur) && this._data.functions.includes(cur)) {
-        this._renderChecks();
-        this._applyCheckProblems(cur);
+        this._checkViewsChanged(cur);
         if (this._sbx) this._renderSbx();
         this._checksSoon(cur);
       }

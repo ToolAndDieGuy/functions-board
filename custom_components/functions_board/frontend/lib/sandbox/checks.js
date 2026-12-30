@@ -1,6 +1,7 @@
 // The sandbox: saved checks: what one may hold, and one replayed.
 import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
-import { P, T } from '../i18n.js';
+import { evidenceComplete, evidenceReason, gapNames, runEvidence } from './evidence.js';
+import { T } from '../i18n.js';
 import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { vagueWords } from './engine_vague.js';
@@ -120,7 +121,7 @@ export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } 
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
-export const ANSWERS = 7;
+export const ANSWERS = 8;
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
 // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
@@ -149,7 +150,7 @@ export function cantSay(may, o) {
 const untold = (r) => !!(r.unsure && r.unsure.length);
 export const firstBad = (res) => { const l = res || [], i = l.findIndex((r) => !r.ok && !untold(r)); return i >= 0 ? i : l.findIndex((r) => !r.ok); };
 // what a gap is about, by name (0.39.0b8: "it reads input_boolean.vacation_mode"), the first four
-const gapNames = (ids, name) => ids.slice(0, 4).map((id) => (name ? name(id) : id)).join(', ') + (ids.length > 4 ? ', …' : '');
+
 export async function runCheck(c, o) {
   // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
   // check alone: it threw, and stopped every check after it
@@ -169,14 +170,7 @@ export async function runCheck(c, o) {
     }
   }
   const { gaps, res } = first;
-  let unsure = first.asked;
-  if (!unsure && gaps.length) {
-    const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';
-    const what = g.what || '';
-    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), field: () => T('chk_gap_field', { name, what }), answer: () => T('chk_gap_answer', { what }), halted: () => T('chk_gap_halted'),
-      missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), absent: () => T('chk_gap_absent', { what }) }[g.why] || (() => T('chk_gap_other'));
-    unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
-  } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
+  let unsure = evidenceReason(first, o.name);
   // (a rule something not known could have broken: no gap in what was followed, but no pass either)
   const may = !unsure && res.every((r) => r.ok || (r.unsure && r.unsure.length)) ? res.flatMap((r) => r.unsure || []) : [];
   if (may.length) unsure = cantSay(may, o);
@@ -185,7 +179,7 @@ export async function runCheck(c, o) {
   const idle = !unsure && res.length > 0 && res.every((r) => r.idle);
   if (idle) unsure = T('chk_idle');
   // (blind: the run itself couldn't be followed, so nothing that came of it is sure; a rule's unknown is that rule's alone)
-  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !!first.asked || gaps.length > 0, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going };
+  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !evidenceComplete(first), gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going };
 }
 // one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
 // one that looks at the run on its way (compare.js)
@@ -242,10 +236,6 @@ export async function playCheck(c, o, live) {
   const gap = (why, extra) => { if (!gaps.some((g) => g.why === why && g.id === (extra && extra.id))) gaps.push(Object.assign({ why }, extra || {})); };
   if (c.cut && c.cut.includes('unknown')) gap('unknown');
   if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });
-  eng.log.forEach((e) => {
-    if (e.gap) gap(e.gap, e.key ? Object.assign({ id: e.key }, e.what ? { what: e.what } : {}) : null);
-    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });
-  });
   // what an entity was as the run began (null: the home has none, and the check doesn't say)
   const began = (id) => (states[id] ? String(states[id].state) : null);
   const res = c.expect.map((x) => {
@@ -283,19 +273,10 @@ export async function playCheck(c, o, live) {
   const ruled = c.expect.flatMap(ruleEnts).filter((id) => uncaptured.has(id));
   const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep], ruled))].sort();
   if (unc.length) gap('uncaptured', { what: gapNames(unc, o.name), ids: unc });
-  // (after 0.38.2) ... and what a condition or a rule read that neither the check nor this home has: the scenario leaves out
-  // something that decides it, so what came of it says nothing (it passed)
-  const gone = new Set();
-  eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (EXACT_RE.test(id) && !states[id] && !eng.items.has(id) && !(setAt.has(id) && setAt.get(id) < i)) gone.add(id); }); });
-  c.expect.flatMap(ruleEnts).forEach((id) => { if (!states[id] && !setAt.has(id)) gone.add(id); });
-  // (0.39.0b16) ... and what it told to do something: Home Assistant passes over what isn't there, and so what was to come of it isn't known
-  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });
-  if (gone.size) gap('absent', { what: gapNames([...gone], o.name), ids: [...gone] });
   // (0.39.0b16) what isn't known here and something went by, whoever it was: the engine notes it as it is read (engine_vague.js), the
   // expectations above too. A rule is held to all of the run, so to whether it was unknown at any point of it
   c.expect.forEach((x) => ruleDim(eng, x).forEach((s) => gap('vague', { id: s.id, what: vagueWords(eng.wasVague.get(s.id)) })));
-  eng.leaned.forEach((of, id) => gap('vague', { id, what: vagueWords(of) }));
-  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));
+  const evidence = runEvidence(eng, { states, name: o.name, need: c.expect.flatMap(ruleEnts), extra: gaps, asked: unsure });
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
-  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now, going };
+  return { asked: evidence.asked, gaps: evidence.gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now, going };
 }

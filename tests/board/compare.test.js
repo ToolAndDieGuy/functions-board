@@ -682,3 +682,38 @@ test('0.39.0 Compare on history with no change in it: a rule broken all along is
   check('0.39.0b9 ... and where it was unavailable all day: can\'t tell, never "nothing"', /^Can.t tell/.test(d.v), d);
   done();
 });
+
+test('0.39.0b16 Evidence from recorded calls survives the whole comparison', async ({ browser, fake }) => {
+  const send = { action: 'notify.phone', data: { message: 'Open' } }, own = cfg('05:30:00');
+  own.actions = [send]; own.conditions[0].state = 'on';
+  const fn = { id: 'fn-rules', name: 'Rules', at: 1, items: [], start: {}, answers: [], steps: [{ op: 'next' }], expect: [{ k: 'atmost', id: LIGHT, is: 'on', secs: 5 }] };
+  const { page } = await ready(browser, fake, [fn], undefined, own);
+  fake.config.components = [...new Set([...(fake.config.components || []), 'history'])];
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
+  await until(() => el(page, (b) => b._hass.config.components.includes('history') || null), 5000);
+  fake.history = (from) => Object.fromEntries([LIGHT, AWAY, K].map((id) => [id, [{ s: id === K ? 'on' : 'off', a: {}, lu: from / 1000 }]]));
+  const t = Math.floor(Date.now() / 1000) - 3600, start = { id: K, t, source: '' };
+  fake.past = { starts: [start] };
+  await el(page, (b, x) => { const t = b._tune.cur.items[0]; t.draft = { ...t.draft, actions: x }; b._tuneDraw(); }, [send, { action: 'light.toggle', target: { entity_id: LIGHT } }]);
+  await open(page); await over(page);
+  const asked = fake.calls.some((c) => /past_events/.test(c.type) && c.msg.automations.includes(K)), single = (await say(page, '.cmp')).join();
+  check('0.39.0b16 Evidence requests a timed automation and plays its manual start', asked && /Newly broken/.test(single), single);
+  fake.past.starts.push({ ...start, t: t + 2 });
+  await el(page, (b) => b._cmpSet({ days: 3 })); await over(page);
+  const pair = (await say(page, '.cmp')).join();
+  check('0.39.0b16 Evidence keeps the second toggle two seconds later', /Still passes/.test(pair) && /2 s longer/.test(pair), pair);
+  done();
+});
+
+test('0.39.0b16 Evidence inside a single tick reaches the explanation', async ({ browser, fake }) => {
+  const off = { action: 'light.turn_off', target: { entity_id: LIGHT } }, on = { action: 'input_boolean.turn_on', target: { entity_id: AWAY } };
+  const ck = checkOf('c1', 'Dawn', false, [{ k: 'state', id: AWAY, state: 'on' }, { ...RULE, secs: 0 }]);
+  ck.start[LIGHT].state = 'on'; ck.steps = [{ op: 'advance', ms: 45 * 60000 }];
+  const { page } = await ready(browser, fake, [ck], undefined, { ...cfg('05:30:00'), actions: [off, on] });
+  await el(page, (b, x) => { const t = b._tune.cur.items[0]; t.draft = { ...t.draft, actions: x }; b._tuneDraw(); }, [on, off]);
+  await open(page); await over(page);
+  const text = (await say(page, '.cmp')).join(), entry = (await say(page, '.cmpm.bad')).join();
+  check('0.39.0b16 Evidence shows both orders without claiming equality', /Newly broken/.test(text) && /order changed.*Bed Light.*Away.*Away.*Bed Light/.test(text) && !/same things|exactly the same/i.test(text), text);
+  check('0.39.0b16 Evidence points to the transition that began the overlap', /Away → on/.test(entry) && !/Bed Light → off/.test(entry), entry);
+  done();
+});

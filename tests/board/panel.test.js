@@ -994,3 +994,30 @@ test('0.39.0b16 A check that was refused is no pass until a run of it is taken: 
   check('0.39.0b16 (F01) no errors', page.logs.filter((x) => !/no answer/.test(JSON.stringify(x))).length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.39.0b16 Evidence withdrawn by a later snapshot leaves the open panel', async ({ browser, fake }) => {
+  test.setTimeout(90000);
+  const { ctx, page } = await imported(browser), lid = await openFn(page, /garage/i), A = 'automation.garage_start_open_timer';
+  await el(page, (b, l) => fbSeed(b, l, [{ id: 'k1', name: 'Opens', at: 1, items: [], start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} }, 'input_boolean.garage_auto_close': { state: 'off', attributes: {} } }, steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], answers: [], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), lid);
+  const sent = () => (fake.resultsSent || []).filter((r) => r.label === lid).length;
+  const asked = () => fake.calls.filter((c) => c.type === 'functions_board/check_results').length;
+  const run = () => el(page, (b, l) => b._runChecks(l, null, true), lid);
+  const panel = () => el(page, (b) => b.shadowRoot.querySelector('.fchk').textContent);
+  await el(page, (b) => b._openChecks());
+  await until(async () => sent() && /Passes/.test(await panel()) || null, 10000);
+  const before = sent(), calls = asked();
+  let release;
+  fake.holdResults = new Promise((resolve) => { release = resolve; });
+  await run();
+  await until(() => asked() > calls || null, 8000);
+  fake.holdResults = null;
+  await run();
+  await until(() => sent() > before || null, 8000);
+  fake.givenNow = { [A]: 'f'.repeat(18) };
+  release();
+  await until(() => el(page, (b, l) => b._sync.results[l].k1.current === false && b._checkStand(l).old === 1 || null, lid), 8000);
+  const text = await panel();
+  check('0.39.0b16 Evidence withdrawal removes the open pass', !/Passes|on what is saved/.test(text) && /not run yet/i.test(text), text);
+  await ctx.close();
+  done();
+});

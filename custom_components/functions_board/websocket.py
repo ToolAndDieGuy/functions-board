@@ -936,7 +936,7 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
         # (its runs, a hundred of each automation at most: one that ran more often than that has earlier ones nobody can tell)
         if any(len(runs) >= RUNS and runs[0][0] > start for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked):
             out["left_out"] = sorted({*out["left_out"], "automation_triggered"})
-        out["starts"] = sorted(({"t": r[0], "id": eid, "source": ""} for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked for r in runs if start <= r[0] <= end), key=lambda x: x["t"])
+        out["starts"] = sorted(({"t": r[0], "id": eid, "source": "", "unattributed": True} for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked for r in runs if start <= r[0] <= end), key=lambda x: x["t"])
     out["heard"] = heard.between(msg["start"], msg["end"], msg["automations"]) if heard else {"items": [], "since": {}}
     out["whose"] = await async_whose(hass, msg["entities"], start, end)
     connection.send_result(msg["id"], out)

@@ -1,4 +1,4 @@
-import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
+import { evidenceComplete, runEvidence, analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
 
 // an answer the integration doesn't take, being of how things no longer are: run again after so long, three times as long each time, so often at most
 const LEFT_MS = 1500, LEFT_MAX = 4;
@@ -151,15 +151,17 @@ export const problemsPart = {
       const g = this._sbx, eng = g.eng, out = [];
       // what the function changed (whatever you set yourself is a step, not an outcome), as it ended: its state where that
       // changed, and each value it set (outcome.js): "the lamp ends on" passes however bright the automation makes it
-      const left = leftBy(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you'), (k) => eng.get(k));
+      const evidence = runEvidence(eng);
+      const left = leftBy(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you'), (k) => eng._now(k))
+        .map((x) => ({ id: x.id, state: eng.isVague(x.id, '') ? null : x.state, attrs: Object.fromEntries(Object.entries(x.attrs).filter(([k]) => !eng.isVague(x.id, k))) }));
       const runs = new Set(eng.log.filter((e) => e.kind === 'run').map((e) => e.key));
-      outcomeExpect({ states: left.filter((x) => x.state != null), attrs: left, ends: [...runs].map((k) => endOf(k, eng.log, sbxGoing(eng))).filter(Boolean) }).forEach((x) => out.push({ x, on: true }));
+      outcomeExpect({ evidence, states: left.filter((x) => x.state != null), attrs: left, ends: [...runs].map((k) => endOf(k, eng.log, sbxGoing(eng))).filter(Boolean) }).forEach((x) => out.push({ x, on: true }));
       // (0.39.0b4) one whose run isn't over has nothing to expect of it yet: not that it ran to the end, and not that it doesn't run
       const going = new Set(sbxGoing(eng).map((x) => x.key));
       [...this._model.nodes.values()].filter((n) => n.kind === 'member' && /^(automation|script)$/.test(n.domain) && !runs.has(n.key) && !going.has(n.key)).forEach((n) => out.push({ x: { k: 'notran', id: n.key }, on: false }));
       // (0.39.0) the function's rules, to be held to here too: one this run breaks, ticked (it is why it is worth keeping)
       const fnHas = new Set(this._fnRules(g.label).map((x) => canon(x)));
-      this._checkRules(g.label).filter((x) => !fnHas.has(canon(x))).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log, sbxGoing(eng)); out.push({ x, on: !r.ok && !r.unsure.length }); });
+      this._checkRules(g.label).filter((x) => !fnHas.has(canon(x))).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log, sbxGoing(eng)); out.push({ x, on: evidenceComplete(evidence) && !r.ok && !r.unsure.length }); });
       return out;
     },
     _renderChecks(soft) {
@@ -637,10 +639,12 @@ export const problemsPart = {
         conf.ran(c.id, { of, on, key: x.given ? canon([of, x.given]) : null, x: Object.assign(x, { of: c, at: Date.now() }) }); mine.add(c.id);
       }
       this._checksTell(label, mine, force);
-      this._applyCheckProblems(label);
-      if (this._sbx && this._sbx.label === label) this._renderChecks();
-      else this._checksDraw();
+      this._checkViewsChanged(label);
       return sum();
+    },
+    _checkViewsChanged(label) {
+      this._applyCheckProblems(label);
+      if (this._data.ui.current === label || (this._sbx && this._sbx.label === label)) this._renderChecks();
     },
     // (0.39.0b9) how a function's checks came out here, told to the integration, which keeps it for every board and for the function's
     // history: what is of how things are now. ran (check ids): those just run, unless it has the same already from a moment
@@ -662,11 +666,13 @@ export const problemsPart = {
     },
     async _checksTold(label, list, told) {
       // (drawn again whenever how one stands is another: with its answer, the integration's own list says already how it does)
-      const conf = this._chkConf(label), stand = () => list.map((c) => conf.waiting(c.id, this._ckText(c), this._checkWith(label))).join(), was = stand(), t = conf.told(list.map((c) => c.id)), r = await this._sync.checksRan(label, told);
+      const conf = this._chkConf(label), t = conf.told(list.map((c) => c.id)), r = await this._sync.checksRan(label, told);
       // (0.39.0b12) said to be of something else: no answer from this moment on, on any count (it stood as "Passes, on what is saved" for
       // as long as the page was open)
       conf.heard(t, (id) => (!r ? null : r.took.includes(id) ? 'took' : r.other.includes(id) ? 'other' : r.known ? 'not' : null), (id) => (r && r.runs ? r.runs[id] : null));
-      if (stand() !== was) { this._applyCheckProblems(label); if (this._data.ui.current === label) this._renderChecks(); }
+      // checksRan applies the whole label's snapshot, even for an older ticket. Its current
+      // answers can change independently of the waiting flags on the submitted checks.
+      this._checkViewsChanged(label);
       this._pageRefresh();
       // (something it was given is another in Home Assistant, and this board hadn't heard: all of it is read anew)
       const tries = conf.tries();

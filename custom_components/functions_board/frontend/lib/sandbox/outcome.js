@@ -72,6 +72,21 @@ export function allDiff(a, b) {
   const less = (from, of) => { const n = new Map(); of.forEach((x) => n.set(x.sig, (n.get(x.sig) || 0) + 1)); return from.filter((x) => { const k = n.get(x.sig) || 0; if (k) n.set(x.sig, k - 1); return !k; }); };
   const by = new Map(), at = (x) => { const k = [x.kind, x.t, x.key, x.kind === 'call' ? x.what[0] : ''].join('|'); if (!by.has(k)) by.set(k, { kind: x.kind, t: x.t, key: x.key, saved: [], edited: [] }); return by.get(k); };
   less(a, b).forEach((x) => at(x).saved.push(x)); less(b, a).forEach((x) => at(x).edited.push(x));
+  // Membership alone loses the intermediate states a zero-second rule can see.
+  // Align occurrences in trace order. A run is logged at completion, not at its start.
+  if (!by.size) {
+    const i = a.findIndex((x, n) => x.sig !== b[n].sig);
+    if (i >= 0) {
+      const time = (x) => x.e ? x.e.t : x.t, t = Math.min(time(a[i]), time(b[i]));
+      const tick = (list) => list.slice(i).filter((x) => time(x) === t);
+      let saved = tick(a), edited = tick(b);
+      // Prefer the first different state transition over the call that caused it.
+      const states = (list) => list.filter((x) => x.kind === 'state');
+      const p = states(saved), q = states(edited), j = p.findIndex((x, n) => q[n] && x.sig !== q[n].sig);
+      if (j >= 0) { saved = p.slice(j); edited = q.slice(j); }
+      return [{ kind: 'order', t, key: a[i].key, saved, edited }];
+    }
+  }
   return [...by.values()].sort((p, q) => p.t - q.t);
 }
 // what of these entries is left at the end, by entity: [{ id, state: as it ended (null: its state was left as it was), attrs: { name:

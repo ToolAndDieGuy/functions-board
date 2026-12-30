@@ -288,6 +288,12 @@ A change that leaves the state as it was says what did change: *Thermostat: Fan 
 changed" when the state is the same). Each is editable in
 place (**Set…**), and **Put back** returns it to your home's value.
 
+**Couldn’t confirm this scenario** means the sandbox had to rely on something it couldn’t determine.
+For example, a lighting profile may set the brightness that a later condition reads. Use **Show** to inspect the steps.
+The scenario contributes no support to a suggested rule. When you keep examples, the board replays the checks with
+their captured inputs and selected expectations. If it can’t confirm one, the whole selection stays unsaved.
+A scenario chosen to demonstrate a broken rule should still break that rule on replay.
+
 **Explore** finds what nobody thought to try: a piece that never gets to run, a way to break a rule, two automations that pull
 one thing two ways. It looks for a way to make each automation and script of the function run. It does each thing that could happen
 here by itself (every value Set offers, every button, event, message, webhook, tag and sentence, a script run as something outside the

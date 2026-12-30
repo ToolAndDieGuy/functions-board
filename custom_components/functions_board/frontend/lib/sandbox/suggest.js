@@ -2,6 +2,7 @@
 // which of its automations ran. And rules the function seems to keep: read from what it did in every scenario tried, offered
 // only when none of them breaks it and at least two show it. They are offers: a rule is the person's word for what must hold,
 // and what held in so many scenarios is only a good guess at it.
+import { evidenceComplete } from './evidence.js';
 import { EXACT_RE, canon } from '../constants.js';
 import { cleanRule, ruleLanes, runRule, ruleStates } from './rules.js';
 import { attrStr, numWhole } from './values.js';
@@ -10,7 +11,7 @@ import { attrStr, numWhole } from './values.js';
 // a check of it expects: the state it left something in, and each value it set with it or by itself (a brightness, a fan mode;
 // 0.39.0b12: a color too, which is a list of numbers and was left out without a word)
 const one = (v) => v != null && attrStr(v).length <= 255;
-export const outcomeExpect = (out) => [
+export const outcomeExpect = (out) => !evidenceComplete(out.evidence) ? [] : [
   ...out.states.map((x) => ({ k: 'state', id: x.id, state: x.state })),
   ...(out.attrs || []).flatMap((a) => Object.entries(a.attrs).filter(([, v]) => one(v)).map(([attr, v]) => ({ k: 'attr', id: a.id, attr, state: attrStr(v) }))),
   ...(out.ends || []),
@@ -43,6 +44,7 @@ export function suggestRules(runs, real, have = [], o = {}) {
   const dim = (r, id, a) => !!r.vague && r.vague(id, a || '');
   const said = (r, e) => (moved(e) ? (exact(e.to) ? [{ attr: null, to: String(e.to) }] : []) : Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) }))).filter((y) => !dim(r, e.key, y.attr));
   runs.forEach((r, ri) => {
+    if (!evidenceComplete(r.evidence)) return;
     const log = r.log;
     log.forEach((e, i) => {
       if (!e.you || !ok(e.key)) return;
@@ -80,6 +82,7 @@ export function suggestRules(runs, real, have = [], o = {}) {
   const holds = (x, seen) => {
     let n = 0, open = 0;
     for (const [ri, r] of runs.entries()) {
+      if (!evidenceComplete(r.evidence)) { open++; continue; }
       if (dim(r, x.id, x.attr) || (x.other && dim(r, x.other, x.otherAttr))) return null;
       const res = runRule(x, laneOf(r), r.end, []);
       if (res.unsure.length) open++; else if (!res.ok) return null; else if (!res.idle && seen.has(ri)) n++;

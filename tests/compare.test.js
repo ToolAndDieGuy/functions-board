@@ -41,6 +41,12 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
       const c = L.cleanCheck({ id: 'c', name: 'c', at: T1, items: [M], start: st, answers: [], steps: steps || [{ op: 'set', id: MO, state: 'on' }, { op: 'advance', ms: 3000 }], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
       return L.cmpPut(c, await L.cmpRun(c, o, { items: a }), await L.cmpRun(c, o, { items: b }));
     };
+    {
+      const a = { action: 'light.turn_off', target: { entity_id: LAMP } }, b = { action: 'input_boolean.turn_on', target: { entity_id: VACATION } };
+      const day = { lamp: 'on', more: { [VACATION]: S('off') } };
+      const swapped = await put(mk([a, b]), mk([b, a]), day), control = await put(mk([a, b]), mk([a, b]), day);
+      check('0.39.0b16 Evidence preserves order without an overlap expectation', swapped.same === false && L.cmpDiffers(swapped) && swapped.first?.kind === 'order' && swapped.first.root === M && swapped.first.key === VACATION && control.same === true, swapped.rest);
+    }
     const vals = (r) => L.cmpValued(r).map((v) => `${v.key} ${v.attr} ${v.saved}>${v.edited}`).join(', ');
     const off = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 220 })])), was = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 220 })]), { lamp: 'on' });
     check('values: a light turned on at another brightness passes "ends on", and the brightness is told, whether it was off or on before', [off, was].every((r) => r.outcome === 'same' && r.diffs.length === 1 && vals(r) === `${LAMP} brightness 40>220` && L.cmpMoved(r).side === 'vals'), [vals(off), vals(was), off.outcome]);
@@ -226,6 +232,23 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     const [a, b] = [await L.cmpRun(c, o, { items }), await L.cmpRun(c, o, { items: edited || items })];
     return { pe, h, c, r: L.cmpPut(c, a, b), lamp: (side) => L.cmpLane(L.cmpPut(c, a, b), side, LAMP).map((x) => `${(x.t - EV0) / 1000}:${x.s}`).join() };
   };
+  {
+    const target = { id: 'automation.toggle', cfg: { triggers: [{ trigger: 'time', at: '19:30:00' }], actions: [{ action: 'light.toggle', target: { entity_id: LAMP } }] } };
+    const ask = L.sbxHears([target, press, tagged, mq(), target, { id: 'script.test', cfg: {} }]);
+    check('0.39.0b16 Evidence requests all automation starts once per ID', ask.ask.join() === [target.id, press.id, tagged.id, mq().id].join(), ask.ask);
+    const start = (at, extra) => ({ id: target.id, t: sec(at), source: '', ...extra });
+    const counts = [];
+    for (const delta of [0, 0.007, 0.1, 2, 3, 4]) {
+      const proof = await played([target], { starts: [start(1), start(1 + delta)] });
+      counts.push([proof.h.starts, proof.c.steps.filter((s) => s.op === 'run').length, proof.r.edited.log.filter((e) => e.kind === 'call' && e.svc === 'light.toggle').length]);
+    }
+    check('0.39.0b16 Evidence each occurrence is retained even at the same instant', counts.every((x) => x.join() === '2,2,2'), counts);
+    const caller = { id: 'automation.outer', cfg: { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ action: 'automation.trigger', target: { entity_id: target.id } }] } };
+    const nested = await played([caller, target], { events: [{ t: sec(10), type: 'go' }], starts: [start(10, { caller: caller.id }), start(10.01)] }, [{ ...caller, cfg: { ...caller.cfg, actions: [] } }, target]);
+    check('0.39.0b16 Evidence replays only the external occurrence when the draft removes a nested call', nested.h.starts === 1 && nested.lamp('saved') === '0:off,10:on,10.01:off' && nested.lamp('edited') === '0:off,10.01:on', [nested.lamp('saved'), nested.lamp('edited')]);
+    const unproven = [null, { starts: [start(1, { unattributed: true })] }, { left_out: ['automation_triggered'] }, { starts: [start(1, { caller: target.id, before: true })] }].map((r) => L.sbxPast(r, L.sbxHears([target]), [target]));
+    check('0.39.0b16 Evidence never turns a missing source into a manual call', unproven.every((p) => p.unknown.length && !p.starts.length), unproven);
+  }
   const p1 = await played([press, mq()], past);
   check('past: a recorded press starts what it started; one of their own isn\'t played again; an MQTT button\'s start is, at its time', p1.lamp('saved') === '0:off,60:on,90:off' && p1.h.n === 2 && p1.pe.unknown.length === 0, [p1.lamp('saved'), p1.h.steps]);
   const slow = { id: 'automation.press', cfg: Object.assign({}, press.cfg, { triggers: [{ trigger: 'event', event_type: 'remote', event_data: { button: 'c' } }] }) };

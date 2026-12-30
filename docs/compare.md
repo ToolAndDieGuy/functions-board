@@ -113,6 +113,11 @@ though*, and lists each thing, as saved and with your change:
 Two runs in which something went by a value the sandbox doesn't know aren't called the same either, even with nothing to tell them apart:
 the answer is that it can't tell.
 
+When two actions run at the same time, their order can matter. Suppose a light is on. Turning it off and then
+turning Away on keeps them apart. Reverse the two actions and they overlap for an instant. Compare shows the order
+in each version even if both end in exactly the same state. With an overlap limit of zero, the rule points to the
+step where both first became on.
+
 ## Whose change it was
 
 A change your automation made is left out, since each version makes its own. A change you made, or another automation, happens to both. So for
@@ -125,7 +130,9 @@ of an automation or a script, or a person who did it in Home Assistant.
   was another one then, or something started it that the record doesn't name), the change stays, for both, and the answer is **Can't tell**
   where it hangs on it: *did something in these days at a moment when nothing starts it in the replay*.
 - **Run by hand, or by a call**: Home Assistant records that start, without a trigger. It is played at its moment, for both versions, and
-  without the automation's conditions, as Home Assistant runs it. If your change is to those conditions, it says that they may have been asked.
+  without the automation's conditions, as Home Assistant normally runs it. If your change is to those conditions, it says that they may have been asked.
+  Two direct calls stay separate even at the same time. When the recorder links a call to another automation being replayed,
+  each version makes its own call. This lets an edit take the call out. A run list without a recorded cause leaves the answer uncertain.
 - **Recorded as yours, or another automation's**: it stays, for both, even where it is just what your automation had set.
 - **Nobody recorded whose it was**: a wall switch, a remote that isn't Home Assistant's, or a device that answers more than 5 seconds after it was
   told. Then it goes by what the change looks like: it is just what your automation had set, or a step on its way there. That is a guess, and is

@@ -44,7 +44,7 @@ def _rows(session: Any, types: tuple[str, ...], start: float, end: float, limit:
 
     return list(
         session.execute(
-            select(Events.time_fired_ts, EventTypes.event_type, EventData.shared_data, Events.context_id_bin)
+            select(Events.time_fired_ts, EventTypes.event_type, EventData.shared_data, Events.context_id_bin, Events.context_parent_id_bin)
             .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
             .outerjoin(EventData, Events.data_id == EventData.data_id)
             .where(EventTypes.event_type.in_(types), Events.time_fired_ts >= start, Events.time_fired_ts <= end)
@@ -87,7 +87,8 @@ def _read(hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[st
         until = min((x for x in (short, late) if x is not None), default=None)
         by: dict[bytes, str] = {}
         starts: list[dict[str, Any]] = []
-        for ts, _kind, text, ctx in runs:
+        began: dict[bytes, float] = {}
+        for ts, _kind, text, ctx, parent in runs:
             data = _data(text) or {}
             eid = data.get("entity_id")
             if not isinstance(eid, str):
@@ -95,10 +96,17 @@ def _read(hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[st
             # (the automation that began it: a script it calls shares its context and comes after)
             if ctx is not None:
                 by.setdefault(ctx, eid)
+                began.setdefault(ctx, ts)
             if eid in automations and ts >= start:
-                starts.append({"t": ts, "id": eid, "source": str(data.get("source") or "")})
+                row = {"t": ts, "id": eid, "source": str(data.get("source") or "")}
+                # Resolve the parent here. No recorder context IDs leave Home Assistant.
+                if not row["source"] and parent in by:
+                    row["caller"] = by[parent]
+                    if began[parent] < start:
+                        row["before"] = True
+                starts.append(row)
         events: list[dict[str, Any]] = []
-        for ts, kind, text, ctx in got:
+        for ts, kind, text, ctx, _parent in got:
             data = _data(text)
             one: dict[str, Any] = {"t": ts, "type": kind, "data": data or {}}
             if data is None:
