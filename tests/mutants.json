@@ -28668,5 +28668,14 @@
   "suite": "core-restart",
   "only": "A Home Assistant that was stopped does nothing more",
   "expect": "nothing that the one before the restart had still to do"
+ },
+ {
+  "name": "core host: every Home Assistant that was stopped is kept, with all it was (0.39.0b16)",
+  "file": "tests/core/host.py",
+  "find": "            memory.cache_clear()",
+  "replace": "            pass",
+  "suite": "core-restart",
+  "only": "A Home Assistant that was stopped does nothing more",
+  "expect": "nor is what it was kept"
  }
 ]

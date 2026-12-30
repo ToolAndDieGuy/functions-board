@@ -27,6 +27,8 @@ What a person or a page would do goes over the core's own websocket, not through
 from __future__ import annotations
 
 import asyncio
+import functools
+import gc
 import json
 import logging
 import os
@@ -92,6 +94,22 @@ class Host:
             handle.cancel()
             self.was.add(handle)
         self.due.clear()
+        # What in this process remembers answers forgets them here too: such a memory holds what it was asked of. The web server's
+        # (aiohttp's, of which handlers go with which app) has no limit, since a process has one app, so it held every core a page had
+        # asked anything of, with all that core was: the stopped cores of four workers stood at 12 GB on GitHub's machine, which shut
+        # down under them three times. Then what the core was is given back now, once nobody here holds it (left to Python, that
+        # comes when it comes: its 3.14 collected a little at a time until 3.14.5)
+        for memory in [o for o in gc.get_objects() if isinstance(o, functools._lru_cache_wrapper)]:
+            memory.cache_clear()
+        if self.hass is hass:
+            self.hass = None
+            del hass
+            gc.collect()
+
+    async def cores(self) -> int:
+        """How many cores there are in this process: the one in use, and the one Home Assistant itself still points at."""
+        gc.collect()
+        return sum(1 for o in gc.get_objects() if isinstance(o, core.HomeAssistant))
 
     async def stopped(self) -> int:
         """How much of the cores that were stopped is still to happen."""
@@ -255,6 +273,8 @@ class Host:
             await self.go(point)
         if hass is not None:
             await self.stop(hass)
+            del hass  # (held here until now)
+            gc.collect()
         if self.dir is not None:
             shutil.rmtree(self.dir, ignore_errors=True)
             self.dir = None

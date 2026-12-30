@@ -78,9 +78,13 @@ of them weekly (their seeds are the job's; one name's number plays it again: `FB
 One process has every core of a worker in its turn, and Home Assistant leaves what a core still had to do later (its looks now and
 then, a write a while after a change) to its process ending. So `host.py` takes that off the loop when a core stops (`stop`,
 0.39.0b16): until then every stopped core went on working beside the next ones, forty of them at the end, and wrote into a folder
-already removed or, after `restart()`, into the folder of the core that followed. The weekly step of the random sequences says
-every half minute how the machine stands (load, memory, by kind of process): GitHub's machine was lost in that step, twice in a
-row, with nothing in the log to say what had run out.
+already removed or, after `restart()`, into the folder of the core that followed. And it empties what the process remembers of
+answers given (every `lru_cache`): the web server's memory of which handlers go with which app has no limit, since a process has
+one app, and it held every core a page had asked anything through, with all that core was. GitHub's machine was lost in the
+weekly step of the random sequences three times in a row, with nothing in the log to say what had run out, so that step says
+every half minute how the machine stands (load, memory, by kind of process). The third time it said: 12.5 GB of 16 in the test
+cores. When memory grows in a long-lived test process, look at who holds the old ones (`gc.get_referrers`, or empty one memory
+at a time and count) before blaming the collector: Python 3.14.4's was the first suspect here, and was not it.
 
 The real-HA suites run on Playwright Test (`tests/playwright.config.js`, one suite at a time, one worker), with
 `tests/e2e/fixtures.js`: each test starts from a snapshot of what tests may change in Home Assistant (UI automations,

@@ -27,6 +27,11 @@ test('A Home Assistant that was stopped does nothing more', async ({ start }) =>
   const left = await home.stopped();
   check('nothing that the one before the restart had still to do is left to happen', left === 0, left);
   check('... and the one started after it is there, with its automations on', on(home) === 'start open stop', on(home));
+  // (the page asks each one something, and the web server in Home Assistant remembers every app it was asked through, without limit: that held
+  // each stopped one with all it was, 15 MB and more, until GitHub's machine had no memory left under four hundred of them)
+  await home.restart(); await home.restart();
+  const kept = await home.cores();
+  check('... nor is what it was kept: after three restarts there is the one in use, and at most one more', kept <= 2, kept);
 });
 
 test('A version made active just before a power cut is so after it', async ({ start }) => {

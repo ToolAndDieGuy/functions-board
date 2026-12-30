@@ -10,9 +10,10 @@ const { FakeHA, HAError } = require('../board/fake-ha');
 const ROOT = path.join(__dirname, '..', '..');
 
 // one process a test worker, kept between tests (only its first core is slow), and a new one after so many cores. Every core there was
-// stayed, about 15 MB each: four hundred in a row (the random sequences of the weekly jitter job) came to 6 GB of old cores beside the
-// browsers, and GitHub's machine shut down under them twice. (0.39.0b16) They stayed because they went on working: what a stopped core had
-// left on the loop for later held it (host.py, `stop`, takes that off now). About 2 MB of each is still kept, so the new process stays
+// stayed, 15 MB and more each: four hundred in a row (the random sequences of the weekly jitter job) came to 12 GB of old cores beside the
+// browsers, and GitHub's machine shut down under them five times in all. (0.39.0b16) Two things held them, both left by Home Assistant to
+// its process ending: what a stopped core still had to do later, and the web server's memory of every app a page had asked something
+// through. host.py's `stop` ends both. About 3 MB a test still stays, so the new process after forty stays too
 const CORES = 40;
 class Host {
   constructor() { this.log = []; this.cores = 0; this.begin(); }
@@ -123,6 +124,8 @@ class Core extends FakeHA {
   async recorded() { await this.settled(); await this.host.ask('record'); }
   // how much of the Home Assistants that were stopped here is still to happen (none: each went as its process ending takes it)
   stopped() { return this.host.ask('stopped'); }
+  // how many Home Assistants there are in the tests' process (two at most: the one in use, and one it still points at itself)
+  cores() { return this.host.ask('cores'); }
   // the page's files from the address this Home Assistant gives them, so what these suites open is what a browser is sent:
   // the page and its worker as one file each (joined.py)
   async _file(rel) {
