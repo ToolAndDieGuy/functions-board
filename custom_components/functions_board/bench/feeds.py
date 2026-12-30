@@ -14,6 +14,7 @@ from homeassistant.setup import async_setup_component
 
 from .mqtt import as_shown
 from .record import Record
+from .things import _tells
 
 _LOG = logging.getLogger(__name__)
 # worked out from other entities, as an integration's own platform
@@ -72,12 +73,14 @@ class Feeds:
         here = [eid for eid, rule in self.rules.items() if own is None or eid in own or rule.get("on")]
         self.stage.worked_out(eid for eid in self.rules if eid not in here)
         self.stage._as_it_was(here)  # noqa: SLF001
+        states = self.stage.hass.states
+        states.worked.update(self.rules)
         for eid, rule in self.rules.items():
             # (one that only changes some way past its limit goes on from the side the home had it on)
             if rule["kind"] == "threshold" and (st := self.stage.began.get(eid)) is not None and (ent := self._entity(eid)) is not None:
                 ent._attr_is_on = {"on": True, "off": False}.get(st.state)  # noqa: SLF001
-                if "_state" in vars(ent):
-                    ent._state = ent._attr_is_on  # noqa: SLF001
+                ent._state_position = st.attributes.get("position", ent._state_position)  # noqa: SLF001
+                states.told[eid] = _tells(ent)
 
     def _entity(self, eid: str) -> Any:
         comp = self.stage.hass.data[DATA_INSTANCES].get(eid.partition(".")[0])
@@ -122,8 +125,8 @@ async def outside(stage: Any, named: set[str]) -> None:
         stage._as_it_was(["sun.sun"])  # noqa: SLF001
     if "persistent_notification" in named:
         await async_setup_component(hass, "persistent_notification", {})
-    if "group" in named:
-        await _groups(stage)
+    # (whether the configs name one or not: a check may be of a group's state, and so may what is shown)
+    await _groups(stage)
     if "scene" in named:
         await _scenes(stage)
     if '"conversation"' in stage.text:
@@ -135,6 +138,7 @@ async def _groups(stage: Any) -> None:
     confs = {e.partition(".")[2]: {"name": e.partition(".")[2], "entities": list(stage.began[e].attributes["entity_id"])} for e in ids}
     if confs:
         await stage._made("group", confs, ids)  # noqa: SLF001
+        stage.hass.states.worked.update(ids)
 
 
 async def _scenes(stage: Any) -> None:

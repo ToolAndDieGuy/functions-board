@@ -1,4 +1,4 @@
-style {200209 chars, #ef71929e}
+style {200234 chars, #d692f6d4}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -494,7 +494,7 @@ Related, not in this function. Select it to add it."
                     span.srt | Fails:
                     b | Garage open timer
                 p.ckfrom1.evid
-                  span | Starts <day>, <date>, <time> with <day>: below_horizon · Garage open timer: idle
+                  span | Starts <day>, <date>, <time>
                 p.cksteps1.evid
                   span | Set Garage Door to open
                 div.racts

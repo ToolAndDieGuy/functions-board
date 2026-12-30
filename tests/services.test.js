@@ -133,6 +133,29 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     for (const to of ['on', 'off', 'on']) await over.userSet('input_boolean.go', to); await over.advance(600000);
     const ends = over.log.filter((x) => x.kind === 'run').map((x) => x.outcome).join();
     check('0.39.0b16 a run started over in its last step is told as cancelled, and the one after it as finished', ends === 'cancelled,finished' && over.log.some((x) => x.kind === 'note' && x.code === 'restart'), ends);
+    // what a run waits for is named among what is to come, and what it hangs on is asked of what isn't known, though it isn't told a thing
+    const waits = await play({ 'light.x': S('on') }, [{ delay: { minutes: 5 } }]), next = waits.pending();
+    check('0.39.0b16 what a run waits for is among what is to come', next.length === 1 && next[0].key === 'automation.a' && next[0].at === T0 + 300000, next);
+    const onIt = await held({ 'vendor_thing.x': S('ready') }, [{ wait_template: "{{ is_state('vendor_thing.x', 'done') }}" }, seen], [isState('input_boolean.seen', 'off')], { triggers: [sw('input_boolean.go', 'on')], actions: [act('vendor.run', 'vendor_thing.x')] });
+    const later = await held({ 'vendor_thing.x': S('ready') }, [{ wait_template: "{{ is_state('vendor_thing.x', 'done') }}" }, seen], [isState('input_boolean.seen', 'off')], { triggers: [], actions: [] });
+    check('0.39.0b16 a run that waits for something whose state isn\'t known any more can\'t be told', cannot(onIt) && later === 'passes', [onIt, later]);
+    const own = async (then) => { const e = await play({ 'light.x': S('on', { supported_color_modes: ['onoff'], color_mode: 'onoff' }) }, [then, { condition: 'state', entity_id: 'light.x', state: 'on' }, seen], null, { resolve: (t) => (t === 'device:d1' ? ['light.x'] : []) }); return [st(e, 'input_boolean.seen').state, [...e.leaned.keys()].join()].join(); };
+    const theirs = [await own({ device_id: 'd1', domain: 'mystery', type: 'beep' }), await own({ variables: { n: 1 } })];
+    check('0.39.0b16 what an integration\'s own action did to its device isn\'t known, and who goes by it is noted', theirs[0] === 'on,light.x' && theirs[1] === 'on,', theirs);
+    // a threshold that changes only some way past its limit goes on from the side the home had it on
+    const hot = async (was, to) => { const e = await play({ 'sensor.t': S('25.4'), 'binary_sensor.hot': S(was) }, [], null, { derived: { 'binary_sensor.hot': { reads: ['sensor.t'], rule: { kind: 'threshold', entity: 'sensor.t', lower: null, upper: 25, hysteresis: 1 } } } }); await e.userSet('sensor.t', to); return st(e, 'binary_sensor.hot').state; };
+    const sides = [await hot('on', '25.2'), await hot('off', '25.2'), await hot('on', '23')].join();
+    check('0.39.0b16 a threshold stays on the side the home had it on until it is well past its limit', sides === 'on,off,off', sides);
+    // ... and one the home had otherwise than it works out here is what it works out as soon as what it goes by moves, whether a config names it or not
+    const warm = async (rule, was, id = 'binary_sensor.w') => { const e = await play({ 'input_boolean.m': S('off'), 'binary_sensor.m': S('off'), [id]: S(was, rule ? {} : { entity_id: ['input_boolean.m', 'binary_sensor.m'] }) }, [], null, rule ? { derived: { [id]: { reads: ['binary_sensor.m'], rule } } } : {}); const first = st(e, id).state; await e.userSet('binary_sensor.m', 'unknown'); await e.userSet('binary_sensor.m', 'off'); return `${first}>${st(e, id).state}`; };
+    const as = [await warm({ kind: 'group', entities: ['binary_sensor.m'], all: false }, 'on'), await warm(null, 'on', 'group.g')].join();
+    check('0.39.0b16 a helper goes by what it works out, whatever the home had it at', as === 'on>off,on>off', as);
+    const off = await play({ 'automation.b': S('off') }, [], { initial_state: true, triggers: [sw('input_boolean.go', 'on')], actions: [seen] }), on = await play({}, [], { initial_state: false, triggers: [sw('input_boolean.go', 'on')], actions: [seen] });
+    check('0.39.0b16 an automation is on or off as the home has it, whatever its config says of a start', st(off, 'input_boolean.seen').state === 'off' && st(on, 'input_boolean.seen').state === 'on', [st(off, 'input_boolean.seen').state, st(on, 'input_boolean.seen').state]);
+    // what comes of nothing is said: something set to what it was, and something told what it can't take now
+    const same = await play({ 'light.x': S('unavailable'), 'input_boolean.z': S('on') }, [act('light.turn_on', 'light.x')]); await same.userSet('input_boolean.z', 'on');
+    const codes = same.log.filter((x) => x.kind === 'note').map((x) => `${x.code} ${x.key}`).join();
+    check('0.39.0b16 something unavailable is passed over, something set to what it was stays, and both are said', codes === 'pass_unav light.x,already input_boolean.z', codes);
     // the chances a scenario takes are its own: the same ones whether it is played alone or by turns with another
     const dice = async (x) => { const e = new Sandbox(opts(Object.assign({}, GO, { 'input_number.n': S('0', { min: 0, max: 1e6, step: 1, mode: 'box' }) }), autos([act('input_number.set_value', 'input_number.n', { value: '{{ range(100000) | random }}' })]).concat(x))); await e.start(); return e; };
     const roll = async (e) => { await e.userSet('input_boolean.go', 'on'); await e.userSet('input_boolean.go', 'off'); return st(e, 'input_number.n').state; }, alone = await dice([]), one = await dice([]), two = await dice([{ id: 'automation.b', cfg: { triggers: [], actions: [] } }]);

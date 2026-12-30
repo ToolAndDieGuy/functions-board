@@ -38,7 +38,9 @@ once, and says what of itself nobody can know then), the services of what isn't 
 then on), MQTT's broker (`mqtt.py`: Home Assistant's own client, triggers and entities on a broker that hands each message straight back), Z-Wave's values (`zwave.py`), and
 the doors for what only comes from elsewhere (`triggers.py`: a remote's button, a calendar). Which triggers need a door is read from each integration's manifest,
 so one Home Assistant adds works, or has a door, without a word here. Helpers, groups, the sun, zones and scenes are Home Assistant's own (`feeds.py`), going on from how
-the home had them.
+the home had them. **What an entity here says as it is set up is no change** (`States.told`): how the home has it stands, until the entity says something else. For
+one worked out from others (`States.worked`: helpers, groups) that ends with the set-up: what it says from then on it is, though it said the same before (a threshold on at home
+and off as made here stayed on for good). Every group of the home is set up, named by a config or not: a check can be of its state.
 
 **What happened is written down, not worked out** (`record.py`): a line for each thing, from Home Assistant's own traces, bus and contexts, and what each came
 of, by a contextvar that Python hands on to everything started from there, timers included. `told.js` puts each line in words from the config at its place

@@ -79,6 +79,7 @@ class Scenario:
         if hasattr(script_helper, "SCRIPT_BREAKPOINT_HIT"):
             async_dispatcher_connect(self.stage.hass, script_helper.SCRIPT_BREAKPOINT_HIT, self._stopped_at)
         self.stage.rec.start()
+        random.setstate(chance(0))  # (from here on they are the scenario's: how many were taken in setting up is no part of it)
 
     def end(self) -> None:
         """Let go of it all: what is still under way is stopped where it is."""

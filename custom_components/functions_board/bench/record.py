@@ -409,11 +409,12 @@ class States(StateMachine):
     """Home Assistant's states, each reading of them noted. What an entity here says of itself is taken for what became of it, not for how
     it is: the home's own has more to say (its icon, what it can do), and that stands as the home had it."""
 
-    __slots__ = ("by_hand", "listens", "told")
+    __slots__ = ("by_hand", "listens", "told", "worked")
 
     def __init__(self, bus: EventBus, loop: Any) -> None:
         super().__init__(bus, loop)
         self.told: dict[str, tuple[str, dict[str, Any]]] = {}  # what each entity here said of itself last
+        self.worked: set[str] = set()  # those worked out from others: what one of these says it is, it is, though it said so before
         self.listens: Any = None  # entity → does anything listen to it?
         self.by_hand = False  # what is set next is all there is to say, whatever the entity here holds
 
@@ -451,13 +452,13 @@ class States(StateMachine):
     def async_set_internal(self, entity_id: str, new_state: str, attributes: Any, *args: Any, **kwargs: Any) -> None:
         attributes, old = dict(attributes or {}), self._states_data.get(entity_id)
         was = dict(old.attributes) if old else {}
-        by_hand, self.by_hand = self.by_hand, False
+        by_hand, self.by_hand, rec = self.by_hand, False, Record.now
         if not by_hand and (told := self.told.get(entity_id)) is not None:
             self.told[entity_id] = (new_state, attributes)
             if old is not None:
                 attributes = {**{k: v for k, v in was.items() if k not in told[1] or k in attributes}, **{k: v for k, v in attributes.items() if k not in told[1] or told[1][k] != v}}
-                new_state = old.state if new_state == told[0] else new_state
-        rec = Record.now
+                if new_state == told[0] and not (entity_id in self.worked and rec is not None and rec.on):
+                    new_state = old.state
         if rec is None or not rec.on:
             super().async_set_internal(entity_id, new_state, attributes, *args, **kwargs)
             return
