@@ -33,22 +33,36 @@ def _broker(hass: Any) -> Any:
             """(there is nobody to tell)"""
 
         async def async_publish(self, topic: str, payload: Any, qos: int = 0, retain: bool = False, **_: Any) -> None:
-            self.say(topic, payload)
-            # (what published it goes on once the broker has answered)
+            # (it comes back from the broker after a while, however short: whatever was at hand is done first)
+            line, raw = self.told(topic, payload)
+            token = CAUSE.set(line)
+            try:
+                hass.loop.call_soon(self.hand, topic, raw)
+            finally:
+                CAUSE.reset(token)
+            # (and what published it goes on once the broker has answered)
             for _i in range(3):
                 await asyncio.sleep(0)
 
         def say(self, topic: str, payload: Any) -> None:
+            """A message comes in."""
+            line, raw = self.told(topic, payload)
+            token = CAUSE.set(line)
+            try:
+                self.hand(topic, raw)
+            finally:
+                CAUSE.reset(token)
+
+        def told(self, topic: str, payload: Any) -> tuple[int | None, bytes]:
             rec = Record.now
             raw = payload if isinstance(payload, bytes) else b"" if payload is None else str(payload).encode()
             line = rec.add("mqtt", f"mqtt:{topic}", text=topic, payload=raw.decode("utf-8", "replace"), by=who()) if rec is not None and rec.on else None
             if rec is not None and rec.on:
                 rec.sent = True
-            token = CAUSE.set(line)
-            try:
-                self._async_mqtt_on_message(None, None, SimpleNamespace(topic=topic, payload=raw, qos=0, retain=False, timestamp=Clock.now, mid=0, properties=SimpleNamespace(), _topic=topic.encode()))
-            finally:
-                CAUSE.reset(token)
+            return line, raw
+
+        def hand(self, topic: str, raw: bytes) -> None:
+            self._async_mqtt_on_message(None, None, SimpleNamespace(topic=topic, payload=raw, qos=0, retain=False, timestamp=Clock.now, mid=0, properties=SimpleNamespace(), _topic=topic.encode()))
 
     return Broker
 

@@ -27,7 +27,7 @@ function tell(m) {
   return new Promise((r) => { m.id = ++n; wait.set(m.id, r); child.ref(); if (process.env.FB_BENCH_RAW) console.log('>', JSON.stringify(m).slice(0, 300)); child.stdin.write(JSON.stringify(m) + '\n'); });
 }
 // what the configs name of areas, labels, floors and devices, and of entities by their registry id, as registries
-function regOf(o, text) {
+function regOf(o, text, options) {
   const ents = new Map(), reg = { areas: [], floors: [], labels: [], devices: [], entities: [] }, ent = (id) => { if (!ents.has(id)) ents.set(id, { entity_id: id, labels: [] }); return ents.get(id); };
   const seen = new Set();
   const walk = (x) => {
@@ -51,6 +51,7 @@ function regOf(o, text) {
   walk(text);
   if (o.devOf) Object.keys(o.states || {}).forEach((e) => { const d = o.devOf(e); if (d) ent(e).device_id = d; });
   (o.zwave ? Object.keys(o.zwave) : []).forEach((d) => { if (!reg.devices.some((x) => x.id === d)) reg.devices.push({ id: d, name: d }); });
+  Object.entries(options || {}).forEach(([id, x]) => { ent(id).options = x; });
   reg.entities = [...ents.values()];
   return reg;
 }
@@ -64,7 +65,7 @@ function benchFor(o = {}, spec = {}) {
     // (all of it said in one go, each set with what is played on it: what is asked at the same time by another suite's scenario comes after)
     const got = [], told = Object.entries(sets).map(([key, play]) => {
       const text = [play.items, play.scripts, play.derived, play.scenes];
-      const home = Object.assign({ config: Object.assign({ time_zone: o.tz || 'America/New_York', latitude: 40.7128, longitude: -74.006 }, spec.config), states: {}, reg: regOf(o, text), services: servicesOf(text) }, spec.home);
+      const home = Object.assign({ config: Object.assign({ time_zone: o.tz || 'America/New_York', latitude: 40.7128, longitude: -74.006 }, spec.config), states: {}, reg: regOf(o, text, spec.options), services: servicesOf(text) }, spec.home);
       return [key, [{ op: 'home', key, spec: home }, { op: 'set', key, home: key, play }]];
     });
     const by = new Map(told);

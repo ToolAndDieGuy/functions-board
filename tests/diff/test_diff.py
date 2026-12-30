@@ -2,12 +2,12 @@
 
 Every scenario in tests/diff/corpus.js (and, weekly, random ones from tests/diff/random.js) runs twice: in the
 sandbox (tests/diff/sandbox.js, run by this file through node) and here, in a real Home Assistant core with its
-real helpers and automations and a frozen clock moved a second at a time. After every step the two must agree on
+real helpers and automations and a frozen clock moved a second at a time. (Since 0.39.0b16 the sandbox is Home Assistant's
+core too, sped through on a clock of its own: this holds that to one that is run as its own tests run it.) After every step the two must agree on
 the calls made (service and entities) and the state of every entity in the scenario.
 
 MQTT entities (0.11.3) are set up here by MQTT discovery on pytest-homeassistant's mocked broker, which hands what's
-published straight back; before the steps, the rule functions_board/sources gives for each must be the one the
-sandbox was given.
+published straight back.
 
     sh tests/run.sh --only '^diff$'                         # the corpus
     FB_DIFF_RANDOM=200 FB_DIFF_SEED=7 ... pytest tests/diff  # plus 200 random scenarios (weekly)
@@ -20,17 +20,17 @@ import json
 import os
 import pathlib
 import subprocess
+import sys
 import time
 
 import pytest
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant import common as pytest_homeassistant_common
 from pytest_homeassistant.common import async_fire_mqtt_message, async_fire_time_changed
-
-from custom_components.functions_board.sources import async_sources
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HELPERS = ("input_boolean", "counter", "input_number", "input_select", "timer")
@@ -45,10 +45,8 @@ def _load() -> dict:
         args = ["node", str(ROOT / "tests" / "diff" / "sandbox.js"), out]
         if os.environ.get("FB_DIFF_RANDOM"):
             args += ["--random", os.environ["FB_DIFF_RANDOM"], "--seed", os.environ.get("FB_DIFF_SEED", "1")]
-        # (0.38.0rc24) the sandbox stands in for the Home Assistant it runs beside: this one
-        from homeassistant.const import __version__ as ha  # noqa: PLC0415
-
-        subprocess.run(args, check=True, cwd=ROOT, env={**os.environ, "FB_HA_VERSION": ha})
+        # (the sandbox is of the Home Assistant it runs beside: this one)
+        subprocess.run(args, check=True, cwd=ROOT, env={**os.environ, "FB_PYTHON": sys.executable})
     with open(out, encoding="utf-8") as f:
         return json.load(f)
 
@@ -105,10 +103,6 @@ def _derived(derived: dict) -> dict:
     return conf
 
 
-# a command topic for the MQTT platforms that must have one (the sandbox's rule doesn't read it)
-_COMMAND = ("switch", "lock", "select", "number", "light")
-
-
 def _broker_echo_later(hass: HomeAssistant, monkeypatch) -> None:
     """(#128) A broker hands a published message back over the network, after what Home Assistant has in hand; the
     mocked one hands it back inside the publish, so a condition looked at later in the same handing out saw what a
@@ -122,13 +116,11 @@ def _broker_echo_later(hass: HomeAssistant, monkeypatch) -> None:
 
 
 async def _mqtt(hass: HomeAssistant, mqtt_mock_entry, ents: dict) -> None:
-    """The scenario's MQTT entities, by discovery, in its order; then their rules, as functions_board/sources says."""
+    """The scenario's MQTT entities, by discovery, in its order."""
     await mqtt_mock_entry()
     for eid, x in ents.items():
         dom, obj = eid.split(".", 1)
         cfg = dict(x["config"], name=obj, unique_id="fbdiff_" + obj, default_entity_id=eid)
-        if dom in _COMMAND and "command_topic" not in cfg:
-            cfg["command_topic"] = cfg["state_topic"] + "/set"
         async_fire_mqtt_message(hass, f"homeassistant/{dom}/{obj}/config", json.dumps(cfg))
         # each made before the next is announced: they subscribe in the corpus's order, as the sandbox has them (a
         # platform set up for the first of its kind can take a while)
@@ -137,11 +129,8 @@ async def _mqtt(hass: HomeAssistant, mqtt_mock_entry, ents: dict) -> None:
             if hass.states.get(eid) is not None:
                 break
             await asyncio.sleep(0.01)
-    got = (await async_sources(hass, list(ents)))
-    for eid, x in ents.items():
+    for eid in ents:
         assert hass.states.get(eid) is not None, f"MQTT discovery made no {eid}"
-        rule = (got.get(eid) or {}).get("rule")
-        assert rule == x["rule"], f"{eid}: functions_board/sources says\n{json.dumps(rule)}\nthe corpus gave the sandbox\n{json.dumps(x['rule'])}"
 
 
 async def _run_core(hass: HomeAssistant, freezer, mqtt_mock_entry, sc: dict, start: str, tz: str) -> list:
@@ -299,10 +288,17 @@ async def test_scenario(hass: HomeAssistant, freezer, mock_hass_config: None, mq
     """The sandbox does what Home Assistant does, step by step."""
     assert not sc.get("error"), sc.get("error")
     _broker_echo_later(hass, monkeypatch)
+    # (0.39.0b13) how many places Home Assistant shows of a sensor, as its settings have it
+    reg = er.async_get(hass)
+    for eid, places in sc.get("dp", {}).items():
+        dom, obj = eid.split(".", 1)
+        assert reg.async_get_or_create(dom, "test", obj, suggested_object_id=obj).entity_id == eid
+        reg.async_update_entity_options(eid, "sensor", {"display_precision": places})
     core = await _run_core(hass, freezer, mqtt_mock_entry, sc, sc.get("start") or DATA["start"], sc.get("tz") or DATA["tz"])
     diffs = []
     for i, (step, a, b) in enumerate(zip(sc["steps"], sc["sandbox"], core)):
-        if a["calls"] != b["calls"]:
+        # (a script called by name: Home Assistant's call names no entity, and the sandbox says the script)
+        if [c.split(" ")[0] + " " if c.startswith("script.") else c for c in a["calls"]] != b["calls"]:
             diffs.append(f"step {i + 1} ({_say(step)}): calls: sandbox {a['calls']}, Home Assistant {b['calls']}")
         bad = [k for k in b["states"] if not _same(a["states"].get(k), b["states"][k])]
         if bad:
