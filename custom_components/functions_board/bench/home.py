@@ -20,7 +20,7 @@ from homeassistant import config_entries, core, loader
 from homeassistant.components import blueprint, light
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Context, CoreState, HomeAssistant, State
-from homeassistant.helpers import area_registry as ar, category_registry as cr, condition, device_registry as dr, entity, entity_registry as er, floor_registry as fr, issue_registry as ir, label_registry as lr, restore_state, storage, translation, trigger
+from homeassistant.helpers import area_registry as ar, category_registry as cr, condition, device_registry as dr, entity, entity_registry as er, floor_registry as fr, issue_registry as ir, label_registry as lr, restore_state, script, storage, translation, trigger
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.entity_platform import DATA_DOMAIN_ENTITIES
 from homeassistant.setup import async_setup_component
@@ -51,6 +51,9 @@ def install() -> None:
         cls.async_populate = _nothing
     restore_state.RestoreEntity.async_get_last_state = _last_state
     restore_state.RestoreEntity.async_get_last_extra_data = _nothing
+    # (a script let go of tidies up after itself, whenever Python gets to it: in the middle of another scenario, of one that has ended. There is nothing to tidy)
+    with contextlib.suppress(AttributeError):
+        del script.Script.__del__
     record.install()
     calls.install()
     triggers.install()

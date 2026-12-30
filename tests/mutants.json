@@ -28390,5 +28390,13 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: a script of a scenario that is over is taken for one of this one (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "        del script.Script.__del__",
+  "replace": "        pass",
+  "suite": "rules",
+  "expect": "the suite ran to the end"
  }
 ]
