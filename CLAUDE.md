@@ -18,8 +18,8 @@ whole home. Published through HACS. Read this before changing anything.
   slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: a service is read by Home
-  Assistant's own list, what isn't known is no pass, and whether an answer stands is one machine). b14 and b15 weren't
-  published. **It is being tried on a real home. No other new
+  Assistant's own list, what isn't known is no pass, and whether an answer stands is one machine; then, from a review of it
+  before it went out: a strong word has evidence of its own). b14 and b15 weren't published. **It is being tried on a real home. No other new
   feature goes into 0.39.**
 - **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
@@ -64,7 +64,7 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 4. **The map**: after changing which part of the board calls which, `node scripts/gen_registry.js` (see Parts and the
    registry, `docs/dev/structure.md`).
 
-**Eleven rules that end most faults here** (0.39.0b9 to b16: what the outside reviews found had a dozen causes between them):
+**Twelve rules that end most faults here** (0.39.0b9 to b16: what the outside reviews found had a dozen causes between them):
 
 - **The board's own data is changed through one door** (`functions_board/change`: `boarddata.py`; the page's side is
   `_boardChange` in `ui/saved.js`). A change names each thing and what it was read as, all of it happens or none, and
@@ -84,6 +84,10 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
   verdict resting on it is "can't tell" (the table in `docs/dev/sandbox.md`); no second telling of something Home
   Assistant knows without a generated check that holds it to Home Assistant; no claim about every case held by a few
   (`tests/claims.test.js`: a claim about runs is a property there).
+- **A strong word is never an else.** "The same", "passes", "theirs", "shown by": each has evidence of its own, from all there
+  is, and is never what is left when a short telling found nothing. Two runs are the same by `allOf` and `allDiff`
+  (`lib/sandbox/outcome.js`; `cmpSame`, `cmpDiffers`), not by what is shown of them; a board's own run stands while it is the run the
+  integration keeps (`Confirms.stands`). What tells a thing in short may change what is shown, never what is so.
 - **A tool is measured on a full function over a slow connection** (the weekly reference home: 80 ms on every answer),
   not on six pieces beside the server.
 - **One reader of a thing, one place for a question.** Before writing a second, look for the first and widen it. What a

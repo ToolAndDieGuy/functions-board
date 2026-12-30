@@ -21,13 +21,15 @@ const lists = (a, out = []) => { // every list of actions in a config
   walk(a.actions);
   return out;
 };
-const send = () => ({ action: 'notify.phone', data: { message: pick(['one', 'two', 'three']) } });
+const send = () => (maybe(0.3) ? { action: 'notify.send_message', target: { entity_id: ['notify.a', pick(['notify.b', 'notify.c'])] }, data: { message: pick(['one', 'two']) } } : { action: 'notify.phone', data: { message: pick(['one', 'two', 'three']) } });
+// (what a light is asked for: mostly a brightness; now and then a color with a white channel, or a profile, which nothing here can look up)
+const WHITE = [[0, 0, 0, 255], [255, 255, 255, 0]], asked = () => (maybe(0.12) ? { rgbw_color: pick(WHITE) } : maybe(0.08) ? { profile: pick(['relax', 'energize']) } : { brightness: pick([1, 40, 128, 255]) });
 function dress(sc) {
   const s = JSON.parse(JSON.stringify({ states: sc.states, automations: sc.automations, steps: sc.steps }).replace(/input_boolean\.[yz]/g, (m) => LAMPS[m]));
   // (some start by the clock, so that a day with nothing done has something in it)
   Object.values(s.automations).forEach((a) => { if (maybe(0.4)) a.triggers.push({ trigger: 'time', at: `12:0${pick([0, 1, 2])}:${pick(['20', '45'])}` }); });
   Object.values(s.automations).forEach((a) => lists(a).forEach((l) => {
-    l.forEach((x) => { if (x.target && /^light\./.test(x.target.entity_id)) { x.action = x.action.replace('input_boolean', 'light'); if (/turn_on$/.test(x.action) && maybe(0.6)) x.data = { brightness: pick([1, 40, 128, 255]) }; } });
+    l.forEach((x) => { if (x.target && /^light\./.test(x.target.entity_id)) { x.action = x.action.replace('input_boolean', 'light'); if (/turn_on$/.test(x.action) && maybe(0.6)) x.data = asked(); } });
     if (maybe(0.15)) l.splice(Math.floor(rnd() * (l.length + 1)), 0, send());
     if (maybe(0.08)) l.push({ stop: 'enough' });
   }));
@@ -37,7 +39,9 @@ function dress(sc) {
     if (maybe(0.15)) a.actions.unshift({ wait_for_trigger: [{ trigger: 'state', entity_id: of, to: 'on' }], timeout: { seconds: 30 } }, send());
     if (maybe(0.15)) a.actions.unshift({ if: [{ condition: 'state', entity_id: of, state: 'on' }], then: [{ action: 'light.turn_on', target: lamp }], else: [{ action: 'light.turn_off', target: lamp }] });
   });
-  Object.keys(s.states).forEach((id) => { if (id.startsWith('light.')) s.states[id][1] = Object.assign({}, LAMP, s.states[id][0] === 'on' ? { brightness: 90, color_mode: 'brightness' } : {}); });
+  const rgbw = maybe(0.3);
+  Object.keys(s.states).forEach((id) => { if (id.startsWith('light.')) s.states[id][1] = Object.assign({}, LAMP, rgbw ? { supported_color_modes: ['rgbw'] } : {}, s.states[id][0] === 'on' ? (rgbw ? { brightness: 90, color_mode: 'rgbw', rgbw_color: [9, 9, 9, 9] } : { brightness: 90, color_mode: 'brightness' }) : {}); });
+  ['a', 'b', 'c'].forEach((k) => { s.states['notify.' + k] = ['unknown']; });
   return s;
 }
 const S = (state, attributes) => ({ state: String(state), attributes: attributes || {}, last_changed: new Date(T0 - 36e5).toISOString(), last_updated: new Date(T0 - 36e5).toISOString() });
@@ -58,6 +62,14 @@ const EDITS = {
   order: (a) => { const l = pick(lists(a)); if (l.length < 2) return null; const i = Math.floor(rnd() * (l.length - 1)); l.splice(i, 2, l[i + 1], l[i]); return l; },
   twice: (a) => { const l = pick(lists(a)), i = Math.floor(rnd() * l.length); l.splice(i, 0, copy(l[i])); return l; },
   mode: (a) => { const m = pick(['single', 'restart', 'queued', 'parallel'].filter((x) => x !== (a.mode || 'single'))); a.mode = m; return m; },
+  // (0.39.0b16, an outside audit, C and D: each of these was "exactly the same" once, because what tells a run in short left it out)
+  profile: (a) => { const l = lists(a).flat().filter((x) => x.action === 'light.turn_on'); if (!l.length) return null; const x = pick(l); x.data = { profile: (x.data || {}).profile === 'relax' ? 'energize' : 'relax' }; return x; },
+  white: (a) => { const l = lists(a).flat().filter((x) => x.action === 'light.turn_on'); if (!l.length) return null; const x = pick(l), was = JSON.stringify((x.data || {}).rgbw_color); x.data = { rgbw_color: WHITE.find((w) => JSON.stringify(w) !== was) }; return x; },
+  whom: (a) => { const l = lists(a).flat().filter((x) => x.action === 'notify.send_message'); if (!l.length) return null; const x = pick(l), ids = x.target.entity_id; ids[ids.length - 1] = ['notify.b', 'notify.c'].find((k) => k !== ids[ids.length - 1]); return x; },
+  // (asked of another lamp, which may be just as the first one was: then nothing comes of either, and it was still asked of another)
+  of: (a) => { const l = lists(a).flat().filter((x) => x.target && /^light\.[yz]$/.test(x.target.entity_id)); if (!l.length) return null; const x = pick(l); x.target = { entity_id: x.target.entity_id === 'light.y' ? 'light.z' : 'light.y' }; return x; },
+  // (the same thing asked for in another way: what comes of it is the same, what was asked isn't)
+  asked: (a) => { const l = lists(a).flat().filter((x) => x.action === 'light.turn_on' && (x.data || {}).brightness === 255); if (!l.length) return null; const x = pick(l); x.data = { brightness_pct: 100 }; return x; },
 };
 const DOES = {
   later: (l) => { const w = l.map((s, i) => (s.op === 'advance' ? i : -1)).filter((i) => i >= 0); if (w.length < 2) return null; const [i, j] = [pick(w.slice(0, -1)), w[w.length - 1]], ms = Math.min(pick([1000, 7000, 30000]), l[j].ms - 1000); if (i === j || ms <= 0) return null; l[i].ms += ms; l[j].ms -= ms; return ms; },
@@ -66,6 +78,8 @@ const DOES = {
   not: (l) => { const s = l.map((x, i) => (x.op !== 'advance' ? i : -1)).filter((i) => i >= 0); if (!s.length) return null; return l.splice(pick(s), 1); },
   // (by hand, what the function sets too)
   hand: (l) => { const x = { op: 'set', id: pick(['light.y', 'light.z', 'input_boolean.x']), state: pick(['on', 'off']) }; if (maybe(0.5)) l.push({ op: 'advance', ms: 70000 }, x, { op: 'advance', ms: 5000 }); else l.splice(Math.floor(rnd() * l.length), 0, x); return x; },
+  // (it ends a moment after the last thing done: what a rule gives time for isn't over then)
+  short: (l) => { const i = l.map((s) => s.op).lastIndexOf('advance'); if (i < 1 || i !== l.length - 1 || l[i].ms <= 2000) return null; l[i].ms = pick([1000, 2000]); return l[i]; },
   nothing: (l) => { const ms = l.reduce((n, x) => n + (x.op === 'advance' ? x.ms : 0), 0); l.splice(0, l.length, { op: 'advance', ms }); return ms; },
 };
 const change = (of, on) => { for (let i = 0; i < 30; i++) { const k = pick(Object.keys(of)), what = of[k](on); if (what) return k; } return null; };
@@ -96,6 +110,13 @@ function readRuns(log, id) {
   return log.filter((e) => e.kind === 'run' && e.key === id && e.started != null && !(e.outcome === 'cancelled' && !e.acted)).sort((a, b) => a.started - b.started || a.id - b.id)
     .map((e) => { const c = log.find((x) => x.kind === 'call' && x.key === id && x.cause === e.cause); return [e.started, e.outcome, c ? c.svc + ' ' + (c.ents || []).join() : null]; });
 }
+// ... and ALL of it, for "the same": every line of the log that is something done (a state changed, something asked of Home Assistant, an event,
+// a message, a run that began), with everything it has but what only says where in the log it is and why it came about. Written as what to leave
+// out, so that anything a line gets later counts here before anyone thinks of it
+const ASIDE = ['id', 'cause', 'follows', 'vars', 'why', 'text', 'partly'];
+const canonOf = (v) => (Array.isArray(v) ? v.map(canonOf) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonOf(v[k])])) : v);
+const wholeOf = (log) => log.filter((e) => ['state', 'call', 'event', 'mqtt'].includes(e.kind) || (e.kind === 'run' && e.started != null))
+  .map((e) => JSON.stringify(canonOf(Object.fromEntries(Object.entries(e).filter(([k]) => !ASIDE.includes(k)).concat(e.kind === 'call' ? [['ents', (e.ents || []).slice().sort()]] : []))))).sort();
 const near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x[0] - b[i][0]) < 1000 && JSON.stringify(x.slice(1)) === JSON.stringify(b[i].slice(1)));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // (what it was for less than a second on the way to something else is how long it took to say so)
@@ -116,6 +137,8 @@ const wrong = {}, seen = {};
 const NAMES = {
   same: 'Compare: where nothing is said to happen differently, everything was as in the other version, at the same times',
   self: 'Compare: a version beside itself does nothing differently, and what it passes it still passes',
+  exact: '"exactly the same" is said only of two runs with the same lines in their logs: all that was done, asked and sent, of whom and with what',
+  sides: 'a rule of two things is told alike whichever of them is written first',
   idle: '"as a day with nothing done" is said only of a scenario in which all the function sets was so at the same times',
   mark: '... and two scenarios are taken for one another only then',
   ended: 'runs told alike are as many, ended alike and began with the same',
@@ -137,9 +160,10 @@ async function pairOf(h) {
   const one = L.cmpPut(c, A, B), [a, b] = [A, B].map((r) => laneOf(r.log, states, T0)), pair = () => ({ how, id, saved: h.automations[id], edited: edited[id], steps, states: h.states });
   // (one that goes round for ever is stopped, and "can't tell" is what is said of it)
   const holds = (rows, ...l) => rows.every((r) => (l.some((x) => x.eng.halted) ? r.outcome === 'cant' : r.outcome === 'same' || r.outcome === 'already'));
-  if (!one.first) claim('same', same(a.by, b.by) && same(a.sent, b.sent) && holds(one.rows, A, B), pair);
+  if (!L.cmpDiffers(one)) claim('same', same(a.by, b.by) && same(a.sent, b.sent) && holds(one.rows, A, B), pair);
+  if (one.same === true) claim('exact', same(wholeOf(A.log), wholeOf(B.log)), () => Object.assign({ only: [[A, B], [B, A]].map(([p, q]) => { const l = wholeOf(q.log); return wholeOf(p.log).filter((x) => !l.includes(x)).slice(0, 3); }) }, pair()));
   const self = L.cmpPut(c, A, A2);
-  claim('self', !self.first && holds(self.rows, A), pair);
+  claim('self', !L.cmpDiffers(self) && self.same !== false && holds(self.rows, A), pair);
   /* ---- how its runs ended */
   for (const k of items) {
     const key = 'automation.' + k, [x, y] = [A, B].map((r) => L.endedOf(key, r.log, r.going)), [p, q] = [A, B].map((r) => runsIn(r.log, key).map((z) => z.slice(1)));
@@ -170,9 +194,20 @@ async function pairOf(h) {
   const laneAt = (x) => L.ruleLanes(x.eng.log, T0, (k) => states[k] || null), up = (x, r) => L.runRule(r, laneAt(x), x.end, []);
   L.suggestRules(ex.runs, states).forEach((s) => {
     const res = got.map((x) => up(x, s.x));
-    claim('shown', s.of === got.length && s.n <= res.filter((r) => !r.idle).length, () => Object.assign({ rule: s, came: res.filter((r) => !r.idle).length }, told(got)));
+    // (0.39.0b16, an outside audit, F: one that ended before the rule's time was up showed nothing, and was counted)
+    const came = res.filter((r) => r.ok && !r.idle && !(r.unsure || []).length).length, open = res.filter((r) => (r.unsure || []).length).length;
+    if (open) seen.open = (seen.open || 0) + 1;
+    claim('shown', s.of === got.length && s.n <= came && s.open === open, () => Object.assign({ rule: s, came, open }, told(got)));
     claim('rule', res.every((r) => r.ok || (r.unsure || []).length), () => Object.assign({ rule: s }, told(got)));
   });
+  /* ---- a rule of two things, and the same with its sides changed over (0.39.0b16, an outside audit, B: both of one entity, one of them its brightness).
+     Whether it holds, and what of it can't be told, are the same either way. Whether it came up is not: it comes up while the second is so */
+  {
+    const SIDES = [['light.y', null, 'on'], ['light.y', 'brightness', '128'], ['light.z', null, 'on'], ['light.z', 'brightness', '40'], ['light.y', 'brightness', '90']];
+    const [p, q] = [pick(SIDES), pick(SIDES)], x = pick(got), side = (s, o) => Object.assign({ [o ? 'other' : 'id']: s[0], [o ? 'otherIs' : 'is']: s[2] }, s[1] ? { [o ? 'otherAttr' : 'attr']: s[1] } : {});
+    const said = async (m, n) => { const r = await L.runCheck(L.cleanCheck(Object.assign({}, c, { steps: x.l, expect: [Object.assign({ k: 'apart', secs: 5 }, side(m, false), side(n, true))] })), o); return [r.res.length === 1 && r.res[0].ok, (r.res[0].unsure || []).length > 0, (r.gaps || []).filter((g) => g.why === 'vague').map((g) => g.id).sort().join()]; };
+    if (!x.eng.halted && !(p[0] === q[0] && p[1] === q[1])) { const [u, v] = [await said(p, q), await said(q, p)]; if (u[1] || u[2]) seen.unsure = (seen.unsure || 0) + 1; claim('sides', same(u, v), () => Object.assign({ sides: [p, q], said: [u, v] }, told([x]))); }
+  }
   /* ---- what is shown of each, the shortest and the longest, and a check of it */
   const ends = new Map();
   got.forEach((x) => { const k = L.sigOf(x.look.out); if (!ends.has(k)) ends.set(k, []); ends.get(k).push(x); });

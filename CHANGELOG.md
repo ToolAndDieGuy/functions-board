@@ -4,7 +4,8 @@
 
 0.39.0b16 has what an outside review found in 0.39.0b15, and what lay behind the findings of the last rounds: the sandbox now reads every action by
 Home Assistant's own list of what each takes, and where it doesn't know what an action comes to it says so, and nothing that goes by it passes.
-0.39.0b15 wasn't published: this has all of it.
+0.39.0b15 wasn't published: this has all of it. A second review, of this version before it went out, found six places where a strong word
+("passes", "exactly the same", "shown by") was what was left when a short telling found nothing to say: each now comes from everything there is.
 
 ### Added
 
@@ -21,6 +22,15 @@ Home Assistant's own list of what each takes, and where it doesn't know what an 
 - **Compare on recorded history asks Home Assistant whose each change was**, where it went by what the change looked like. Your own change stays, for both versions, even
   where it is just what your automation had set, and a lamp that makes 127 of 128 did as it was told. What nobody recorded an origin for (a wall switch) is still
   taken by its looks, and counted apart ([Whose change it was](docs/compare.md#whose-change-it-was)).
+- **Compare says "exactly the same" only when everything is.** It went by what it shows of a run: the states that changed, the first one a message is for, a
+  color told one way. So a light asked for by another profile, a color that differs only in its white channel, and a message to two other people were each
+  "exactly the same". It now goes by all of both runs: everything done, everything asked of Home Assistant, of whom and with what, and when each run was over.
+  Where only that differs it says **Nothing the sandbox shows in the home. It isn't exactly the same, though**, and lists what, with what the sandbox can't know
+  of it ([When nothing shows](docs/compare.md#when-nothing-shows)).
+- **Compare on recorded history gives a recorded run to a start in the replay only when it is that start**: at the same moment, or early by just as much as
+  what set it off. It took the nearest start up to a minute before, so an automation run by hand a while after its own trigger had its doing left out of both
+  versions. A start by hand that Home Assistant recorded is now played, without its conditions, as in Home Assistant; what a run did that no start accounts for
+  stays as recorded, and the answer says that it can't tell what your change would have done then.
 - **An action is refused as Home Assistant refuses it**, and the run stops there: a value it doesn't take, one that is missing, a mode the thing hasn't got, a
   fan with no speeds told one, a call with nothing to do it to. The sandbox went on as if it had worked.
 - **What is unavailable is passed over**, as in Home Assistant. The sandbox turned it on.
@@ -33,6 +43,13 @@ Home Assistant's own list of what each takes, and where it doesn't know what an 
 - **A light is told what it can do, as Home Assistant tells it**: a brightness beside a white level, a color for a light that has only some of the ways to tell
   one, a step of brightness that isn't a whole number. A color set one way is told in all of them, so a trigger on the hue hears a color set by name.
 - **A light that goes off has no brightness and no color**, and comes back with those it had.
+- **A board no longer shows "Passes" beside a failure the integration keeps.** A board that never heard of a change (its connection dropped the message) went
+  on showing its own run for as long as it was open, while every other board showed the failure found on what there is now. What a board shows of its own run
+  now goes by which run the integration keeps: once that is another one, its own is put aside, everything is read again and the check run once more.
+- **A rule about two things of one entity** (a light is on, and its own brightness) asks each side by its own attribute. Both were asked by the first side's, so
+  a rule could pass on a brightness nobody knew, depending on which side was written first.
+- **"Shown by 2 of 2 scenarios" counts only scenarios that show the rule.** One that ended before the rule's time was up shows nothing, and was counted. It is
+  now told apart: "In 1 other it can't be told".
 - **A check that was refused is no pass until a run of it has been taken**: not while the next one is on its way, not when its answer is lost, and not
   when an older answer arrives late.
 - **Compare on recorded history says whose value it is** that the record is held to: the saved version's, where the edited one sets another, or at another time.

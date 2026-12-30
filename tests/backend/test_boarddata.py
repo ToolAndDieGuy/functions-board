@@ -312,6 +312,18 @@ async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistan
     got = await _ask(ws, "check_results", label=label, rows=rows, **given)
     assert got["took"] == ["a", "b"] and {k: (r["how"], r["current"]) for k, r in got["results"].items()} == {"a": ("ok", True), "b": ("failed", True)} and got["results"]["b"]["why"] == "it stays on"
     assert (await _ask(ws, "checks"))["results"][label]["a"]["current"] is True
+    # (0.39.0b16, an outside audit, A) which run is kept is told with it, so a board can tell its own run from one it never heard of. The same
+    # run told again is that run still, and no news to the other boards; one that came out otherwise is another, and is
+    run = {k: r["run"] for k, r in got["results"].items()}
+    heard: list[Any] = []
+    real, board.notify = board.notify, lambda h, c: heard.append(c)
+    again = await _ask(ws, "check_results", label=label, rows=rows, **given)
+    assert all(isinstance(v, str) and v for v in run.values()) and run["a"] != run["b"], "0.39.0b16 the run that is kept has a mark of its own"
+    assert again["took"] == ["a", "b"] and {k: r["run"] for k, r in again["results"].items()} == run and not [c for c in heard if c["what"] == "results"], "0.39.0b16 a run told again is no news"
+    other = await _ask(ws, "check_results", label=label, rows=[{**rows[0], "how": "failed", "why": "it stays off"}], **given)
+    assert other["results"]["a"]["run"] != run["a"] and other["results"]["b"]["run"] == run["b"] and [c["what"] for c in heard if c["what"] == "results"] == ["results"], "0.39.0b16 a run that came out otherwise is another, and the boards hear of it"
+    board.notify = real
+    assert (await _ask(ws, "check_results", label=label, rows=rows, **given))["results"]["a"]["run"] == run["a"]
     # a check that is another now: told as one from before, and an answer about it as it was isn't taken
     assert change(hass, board, [{"op": "check", "label": label, "id": "a", "on": m["a"], "to": ck("a", "Comes on", at=2)}])["done"]
     now = await _ask(ws, "checks", label=label)

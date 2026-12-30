@@ -187,6 +187,16 @@ class Board {
   // ---- the function's saved checks (Edit's panel, its Checks): each with how it stands; its menu; the rules above them
   async checks() { if (!(await this.$('.drawer .fchk').count())) { await this._click('.tools [data-act="fn-tune"]'); await this._click('.drawer .ibar.ifn button:has-text("Checks")'); } return this.checksShown(); }
   async checksShown() { return this.$('.drawer .fchk .ckr').evaluateAll((l) => l.map((r) => ({ name: r.querySelector('.ckn').textContent, how: { ok: 'passes', bad: 'fails', unsure: 'can\'t say', none: 'not run' }[(/\bck-(ok|bad|unsure|none)\b/.exec(r.className) || [])[1]], says: r.querySelector('.ckhow').textContent }))); }
+  // (0.39.0b16) from here on this page hears of no change to a configuration, as when the event is lost on its way to it
+  async deaf() { await this.page.locator('functions-board').evaluate((b) => { b._configChanged = () => {}; }); }
+  // the first check's row once it shows this (what another board found comes when that board has told it), or null if it never does
+  async checkShows(how) {
+    const end = Date.now() + 20000;
+    let r = null;
+    while (Date.now() < end) { r = (await this.checksShown())[0]; if (r && r.how === how) break; r = null; await this.page.waitForTimeout(200); }
+    await this.home.settled();
+    return r;
+  }
   async rules() { return (await this.$('.drawer .fnrules .fnrl li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()); }
   // the function's rules in their dialog: one added to them; saved (null), or why not (the dialog stays)
   async addRule() { await this._click('.drawer .fnrules [data-act="rules-edit"][data-add="1"]'); const s = this.$('.modal .cked li').last().locator('select'); for (let i = 0; i < await s.count(); i++) if (!(await s.nth(i).inputValue()) && (await s.nth(i).locator('option').count()) > 1) await this._done(s.nth(i).selectOption({ index: 1 })); }

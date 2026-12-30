@@ -21,18 +21,59 @@ const again = (state, k, v) => v === 0 && AGAIN[k] === state;
 // whether an attribute says something beside this state
 export const tells = (state, k, v) => !IDLE.has(k) && !again(state, k, v);
 // (after 0.39.0b15) a light tells one color in many ways, and all of them change together: the one people read says it (its white, where it has
-// one; else red, green and blue), and the others say it again. A home's own light says the same as one here now, so both are read so
-const SAME = ['rgb_color', 'rgbww_color', 'rgbw_color', 'hs_color', 'xy_color', 'color_mode'];
+// one; else red, green and blue), and the others say it again. A home's own light says the same as one here now, so both are read so.
+// (0.39.0b16, an outside audit, D) That is how an effect is SHOWN, and it was also how two were held to be the same: with red, green and blue first,
+// a light all on its white channel and one all on its colors were both "white", and Compare said that nothing differs. The way that tells the most
+// is the one shown (with two whites, with one, then the colors alone), and whether two are the same goes by all of it (`all`, effectSig)
+const SAME = ['rgbww_color', 'rgbw_color', 'rgb_color', 'hs_color', 'xy_color', 'color_mode'];
 const once = (a) => { const by = a.color_temp_kelvin != null ? 'color_temp_kelvin' : SAME.find((k) => a[k] != null); return by && by !== 'color_mode' ? Object.fromEntries(Object.entries(a).filter(([k]) => k === by || !(SAME.includes(k) || k === 'color_temp_kelvin' || k === 'color_temp'))) : a; };
-// an entry of the log as what was done to its entity: { state, moved: another state than before, attrs: { name: value } }, or null
-// where nothing was
+// an entry of the log as what was done to its entity: { state, moved: another state than before, attrs: { name: value } as they are shown,
+// all: every one of them that says something }, or null where nothing was
 export function effectOf(e) {
   if (!e || e.kind !== 'state' || !EXACT_RE.test(e.key || '')) return null;
-  const moved = String(e.from) !== String(e.to), attrs = once(Object.fromEntries(Object.entries(e.attrs || {}).filter(([k, v]) => tells(String(e.to), k, v) && !(moved && v == null))));
-  return moved || (e.from != null && Object.keys(attrs).length) ? { state: String(e.to), moved, attrs } : null;
+  const moved = String(e.from) !== String(e.to), all = Object.fromEntries(Object.entries(e.attrs || {}).filter(([k, v]) => tells(String(e.to), k, v) && !(moved && v == null))), attrs = once(all);
+  return moved || (e.from != null && Object.keys(attrs).length) ? { state: String(e.to), moved, attrs, all } : null;
 }
-// ... as one text: two that are the same did the same
-export const effectSig = (f) => f.state + (Object.keys(f.attrs).length ? ' ' + canon(f.attrs) : '');
+// ... as one text: two that are the same did the same (by all of it, never by what is shown of it)
+export const effectSig = (f) => { const a = f.all || f.attrs; return f.state + (Object.keys(a).length ? ' ' + canon(a) : ''); };
+// (0.39.0b16, an outside audit, C) the calls of a run that left something unknown, and what: Map(the call's place in the log → [{ id, of: [what of
+// it] }]). What such a call comes to is known only by what it asks for, so whoever tells two runs apart has to go by that
+export function dimBy(log) {
+  const at = new Map(log.map((e) => [e.id, e])), out = new Map();
+  log.forEach((n) => {
+    if (n.kind !== 'note' || !n.vague) return;
+    let c = at.get(n.cause);
+    for (let i = 0; c && c.kind !== 'call' && i < 4; i++) c = at.get(c.cause);
+    if (c && c.kind === 'call') out.set(c.id, (out.get(c.id) || []).concat({ id: n.key, of: n.vague.slice() }));
+  });
+  return out;
+}
+// (0.39.0b16, an outside audit, C and D) ALL that came of a run, each thing whole and nothing told in short: what "the same" is said by, and
+// nothing else. Everything above tells a run so that it can be read (one way of saying a color, the first one a message is for, what a person
+// would notice), and each of those was also what decided whether two runs were the same: what the telling left out was "exactly the same".
+// → [{ kind: 'state' | 'call' | 'run' | 'event' | 'mqtt', t, key, what, sig, e: its entry, dim: of a call, what it left unknown }]
+//   state: every change the run made (not what the scenario set), with every attribute it came with; call: everything asked of Home Assistant,
+//   by whom, of whom (all of them) and with what; run: each run that was taken on, when, how it ended and when (going: those that aren't
+//   over. A run that takes longer and does nothing more is another run: in that time the automation is busy, which the next start meets)
+export function allOf(log, going = []) {
+  const out = [], dim = dimBy(log), put = (kind, t, key, what, e) => out.push(Object.assign({ kind, t, key, what, sig: canon([kind, t, key, what]), e }, kind === 'call' && dim.has(e.id) ? { dim: dim.get(e.id) } : {}));
+  log.forEach((e) => {
+    if (e.kind === 'state') { if (e.by !== 'you') put('state', e.t, e.key, [e.to == null ? null : String(e.to), e.attrs || null], e); }
+    else if (e.kind === 'call') put('call', e.t, e.key, [e.svc, (e.ents || []).slice().sort(), e.data || null], e);
+    else if (e.kind === 'run') { if (e.started != null) put('run', e.started, e.key, [e.outcome || null, e.t], e); }
+    else if (e.kind === 'event' || e.kind === 'mqtt') put(e.kind, e.t, e.key || '', [e.text || null, (e.kind === 'mqtt' ? e.payload : e.data) || null], e);
+  });
+  going.forEach((g) => put('run', g.t, g.key, [g.waiting ? 'waiting' : 'going', null], null));
+  return out;
+}
+// what of all that two runs don't share, by what it is of and when: [{ kind, t, key, saved: [of the one], edited: [of the other] }], first to last
+export function allDiff(a, b) {
+  // (each as often as it is there: the same thing done twice in one and once in the other is a difference)
+  const less = (from, of) => { const n = new Map(); of.forEach((x) => n.set(x.sig, (n.get(x.sig) || 0) + 1)); return from.filter((x) => { const k = n.get(x.sig) || 0; if (k) n.set(x.sig, k - 1); return !k; }); };
+  const by = new Map(), at = (x) => { const k = [x.kind, x.t, x.key, x.kind === 'call' ? x.what[0] : ''].join('|'); if (!by.has(k)) by.set(k, { kind: x.kind, t: x.t, key: x.key, saved: [], edited: [] }); return by.get(k); };
+  less(a, b).forEach((x) => at(x).saved.push(x)); less(b, a).forEach((x) => at(x).edited.push(x));
+  return [...by.values()].sort((p, q) => p.t - q.t);
+}
 // what of these entries is left at the end, by entity: [{ id, state: as it ended (null: its state was left as it was), attrs: { name:
 // value }, of those it changed }]. entries: the log's that count (the function's own, not what was set by hand); get(id) → it now
 export function leftBy(entries, get) {
@@ -79,15 +120,16 @@ export function endOf(id, log, going) {
 }
 
 // what each automation and script did in a run, in the order they began: [{ id, t: when it first did (null: not known), n: how many times,
-//   at: when each of them began, said: what it sent or asked for that the sandbox only lists (a message's words), as one text, saidAt: when each was,
+//   at: when each of them began, said: what it sent or asked for that the sandbox only lists (a message's words and whom it is for; 0.39.0b16: and what
+//   it asked for where what comes of that isn't known here), as one text, saidAt: when each was,
 //   sets: [{ id, path: the states it went through, from the one before, attrs: { name: value } as last set }] }]
 export function didBy(eng, going = []) {
-  const byId = new Map(eng.log.map((x) => [x.id, x])), by = new Map();
+  const byId = new Map(eng.log.map((x) => [x.id, x])), by = new Map(), dim = dimBy(eng.log);
   const at = (k, t) => { if (!by.has(k)) by.set(k, { id: k, t, said: [], saidAt: [], sets: new Map() }); return by.get(k); };
   const caller = (e) => { let c = byId.get(e.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
   eng.log.forEach((e) => {
     if (e.by === 'you') return;
-    if (e.kind === 'call' || (e.kind === 'run' && (e.outcome !== 'stopped' || e.started != null))) { const d = at(e.key, e.started != null ? e.started : e.t); if (e.kind === 'call' && (e.msg || e.unknown)) { d.said.push([e.svc, e.data || null]); d.saidAt.push(e.t); } return; }
+    if (e.kind === 'call' || (e.kind === 'run' && (e.outcome !== 'stopped' || e.started != null))) { const d = at(e.key, e.started != null ? e.started : e.t); if (e.kind === 'call' && (e.msg || e.unknown || dim.has(e.id))) { d.said.push([e.svc, e.data || null, (e.ents || []).slice().sort()]); d.saidAt.push(e.t); } return; }
     const f = e.kind === 'state' && !/^(automation|script)\./.test(e.key || '') ? effectOf(e) : null, k = f && caller(e);
     if (!k) return;
     const sets = at(k, e.t).sets, q = sets.get(e.key) || { id: e.key, path: [], attrs: {} };

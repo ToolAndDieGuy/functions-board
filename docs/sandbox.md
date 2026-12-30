@@ -324,7 +324,8 @@ It then says, most important first (**No trouble found** when there is nothing w
 - **What it takes to run each piece**, by piece.
 - **Rules it seems to keep**: what answered what in every scenario ("When Hall motion becomes on, Hall light must be on within
   10 s"), offered only when at least two scenarios show it and none breaks it. Something that happens three times in one scenario is
-  shown by one. **Add** makes one a rule of the function;
+  shown by one. A scenario that ended before the rule's time was up shows nothing, and isn't counted: *Shown by 2 of 5 scenarios. In 1
+  other it can't be told: the scenario ended before the rule's time was up.* **Add** makes one a rule of the function;
   **Add all** adds every one; **Edit** opens the rules' editor on one, to change its time or what it is about before it is
   added. They are guesses at what you mean: add the ones you do. A rule is read from what changed: a state, or, where the
   state stayed as it was, the attribute that did; those about states come first. A thermostat whose fan was turned on stays "heat": the rule offered is

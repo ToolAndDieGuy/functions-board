@@ -25,7 +25,7 @@ const sameRule = ruleSame;
 // runs: [{ t0, end, log: [{ id, t, key, from, to, you, set }] }] the changes of state of each scenario (you: the scenario set it;
 // set: an automation or script did). real: the states at the start. have: the rules there are already.
 // vague(id, attr): was that ever unknown in this scenario? (engine_vague.js: then it shows nothing of it, and a rule about it isn't offered)
-// → [{ x: a rule, n: how many scenarios show it, of: how many were looked at }], the likeliest first
+// → [{ x: a rule, n: how many scenarios show it, of: how many were looked at, open: in how many of those it couldn't be told to the end }], the likeliest first
 export function suggestRules(runs, real, have = [], o = {}) {
   // (a button's state is the moment it was pressed, and an event's the moment it came: nothing a rule can name)
   const ok = (id) => EXACT_RE.test(id) && !/^(automation|script|scene|button|input_button|event)\./.test(id);
@@ -73,18 +73,32 @@ export function suggestRules(runs, real, have = [], o = {}) {
     });
     open.forEach((v, k) => { if (k.endsWith('|' + ri)) { unbound.add(k.slice(0, k.lastIndexOf('|'))); open.delete(k); } });
   });
-  const holds = (x) => runs.every((r) => { if (dim(r, x.id, x.attr) || (x.other && dim(r, x.other, x.otherAttr))) return false; const res = runRule(x, laneOf(r), r.end, []); return res.ok || res.unsure.length > 0; });
+  // (0.39.0b16, an outside audit, F) the rule as it is offered, held to every scenario: null where one breaks it or shows nothing of what it is about.
+  // A scenario shows it where it came up there and was judged to the end. One that ended while something was still due (or in which it can't be told
+  // for another reason) is neither: it was counted as showing it, by what it had done before, and "shown by 2 of 2" was said of two that both ended so.
+  // seen: the scenarios in which the function was seen doing it (one where the lamp was on already keeps the rule, and shows nothing of the function)
+  const holds = (x, seen) => {
+    let n = 0, open = 0;
+    for (const [ri, r] of runs.entries()) {
+      if (dim(r, x.id, x.attr) || (x.other && dim(r, x.other, x.otherAttr))) return null;
+      const res = runRule(x, laneOf(r), r.end, []);
+      if (res.unsure.length) open++; else if (!res.ok) return null; else if (!res.idle && seen.has(ri)) n++;
+    }
+    return n >= (o.least || 2) ? { n, open } : null;
+  };
   const out = [];
   cands.forEach((c) => {
     if (c.runs.size < (o.least || 2)) return;
     const secs = c.x.k === 'apart' ? Math.max(5, nice(c.max) || 5) : nice(Math.max(c.max, 10));
     const x = secs == null ? null : cleanRule(Object.assign({}, c.x, { secs }));
-    if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: c.runs.size, of: runs.length });
+    const h = x && !have.some((y) => sameRule(y, x)) ? holds(x, c.runs) : null;
+    if (h) out.push({ x, n: h.n, of: runs.length, open: h.open });
   });
   bound.forEach((b, id) => {
     if (unbound.has(id) || b.runs.size < (o.least || 2)) return;
     const secs = nice(b.max * 1.2), x = secs == null ? null : cleanRule({ k: 'atmost', id, is: b.s, secs });
-    if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: b.runs.size, of: runs.length });
+    const h = x && !have.some((y) => sameRule(y, x)) ? holds(x, b.runs) : null;
+    if (h) out.push({ x, n: h.n, of: runs.length, open: h.open });
   });
   // one of each pair of entities at most (the answer to something is said once), the most often shown first
   // (0.39.0b8) and those about states before those about an attribute, which are read less easily and meant less often

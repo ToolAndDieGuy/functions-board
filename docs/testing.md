@@ -55,6 +55,10 @@ again.* and is run on what there is now. If the page can't read what is new afte
 of it there and **Try again**; that check is in no count of passes. (After an update of the board that looks at more
 than the one before, every check is to be run again once.)
 
+A board shows what it found itself only while that is the run the integration keeps. If another board has run the check since, on something
+this one never heard of (a phone that was asleep, a message lost on its way), this one puts its own aside, reads everything again and runs the
+check once more. So two boards open side by side don't say *Passes* and *Fails* of the same check.
+
 **What the three outcomes of a run mean.** *Runs to the end*: at least one run finished. *Is stopped before the end*: none finished, and one
 was stopped, by a condition or a stop step. *Doesn't run*: no run began. One that did something and was then stopped has run (the check says so and, where it shouldn't have run, the first thing it did), and so
 has one that waits its turn: it is the same count a [rule](rules.md) goes by ("runs at most 1 time").

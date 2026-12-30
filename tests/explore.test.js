@@ -213,6 +213,13 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   check('suggest: what answers what, read from the scenarios: the light comes on with motion', has({ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }), sug.map((s) => s.x));
   check('suggest: each is shown by at least two scenarios and broken by none', sug.every((s) => s.n >= 2 && s.of === ex.runs.length) && sug.length <= 8, sug);
   const once = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+  {
+    // (0.39.0b16, an outside audit, F) motion again two seconds before the scenario ends: whether the lamp answers that in time isn't known. Each of
+    // these was counted as showing the rule, by its first answer: "shown by 2 scenarios of 2"
+    const cut = (t0) => ({ t0, end: t0 + 100000, log: [...once(t0).log, { id: 3, t: t0 + 50000, key: LAMP, from: 'on', to: 'off', you: false, set: true }, { id: 4, t: t0 + 60000, key: MOTION, from: 'on', to: 'off', you: true, set: false }, { id: 5, t: t0 + 98000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] });
+    const lit = (l) => L.suggestRules(l, home, []).find((x) => x.x.k === 'within' && x.x.id === LAMP && x.x.other === MOTION), none = lit([cut(0), cut(500000)]), some = lit([cut(0), cut(500000), once(1000000), once(1500000)]), all = lit([once(0), once(500000)]);
+    check('0.39.0b16 (F) a scenario that ends before the rule\'s time is up shows nothing of the rule: two of those offer none, and beside two that do show it they are counted apart', !none && !!some && [some.n, some.of, some.open].join() === '2,4,2' && [all.n, all.of, all.open].join() === '2,2,0', [none, some, all]);
+  }
   check('suggest: one scenario alone doesn\'t make a rule; two that show it do', L.suggestRules([once(0)], home, []).length === 0 && L.suggestRules([once(0), once(500000)], home, []).some((x) => x.x.k === 'within' && x.x.id === LAMP && x.n === 2), L.suggestRules([once(0)], home, []));
   // (after 0.39.0b13, an outside audit, D04) scenarios are counted, not how often it happened in them
   {

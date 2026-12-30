@@ -435,7 +435,7 @@ export const sandboxPartExplore = {
       // (0.39.0b3) added: here, or since (opened with Edit, changed and saved: the function has that rule now, but for its time)
       const sugLeft = x.sug.filter((s) => !added(s)).length;
       const sug = x.sug.length && can ? `<div class="sbxsec" data-key="sug"><div class="sbxsh"><h4 class="sbexh">${esc(P('sbx_ex_rules_h', x.sug.length))}</h4>${sugLeft > 1 ? btn({ act: 'sbx-ex-rule', icon: 'mdi:ruler', text: P('sbx_ex_rule_all', sugLeft), data: { i: 'all' } }) : ''}</div><p class="muted">${T('sbx_ex_rules_lead')}</p>`
-        + x.sug.map((s, i) => row({ key: 'r-' + canon(s.x), cls: 'sbxrl', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(this._ruleSays(s.x)) + (added(s) ? ' ' + tag(T('sbx_ex_rule_added'), 'green') : ''), sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of })),
+        + x.sug.map((s, i) => row({ key: 'r-' + canon(s.x), cls: 'sbxrl', lead: '<ha-icon icon="mdi:ruler"></ha-icon>', title: esc(this._ruleSays(s.x)) + (added(s) ? ' ' + tag(T('sbx_ex_rule_added'), 'green') : ''), sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of }) + (s.open ? ' ' + P('sbx_ex_rule_open', s.open) : '')),
           actions: added(s) ? [] : acts(btn({ kind: 'text', act: 'sbx-ex-rule', icon: 'mdi:plus', text: T('sbx_ex_rule_add'), data: { i: String(i) }, label: T('sbx_ex_rule_add_a', { rule: this._ruleSays(s.x) }) }),
             btn({ kind: 'text', act: 'rules-edit-from', icon: 'mdi:pencil-outline', text: T('sbx_ex_rule_edit'), data: { x: JSON.stringify(s.x) }, label: T('sbx_ex_rule_edit_a', { rule: this._ruleSays(s.x) }) })) })).join('') + '</div>' : '';
       // the shake

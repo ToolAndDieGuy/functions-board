@@ -47,10 +47,15 @@ export const isRule = (x) => !!(x && Object.prototype.hasOwnProperty.call(RULE_K
 export const ruleParts = (x) => (isRule(x) ? [...RULE_KINDS[x.k].parts, 'attr', ...(RULE_KINDS[x.k].parts.includes('other') ? ['otherAttr'] : [])] : []);
 // what a `times` rule counts, by what it is about
 export const ruleCounts = (id) => (/^(automation|script)\./.test(id) ? 'run' : /^notify\./.test(id) ? 'sent' : 'state');
-// the entities whose states a rule goes by (a run or a message has none)
-export const ruleEnts = (x) => (isRule(x) ? [...(x.k === 'times' && ruleCounts(x.id) !== 'state' ? [] : [x.id]), ...(x.other ? [x.other] : [])] : []);
-// (0.39.0b16) was something it is about unknown at any point of this run (engine_vague.js)? Then it can't be told of it
-export const ruleVague = (eng, x) => ruleEnts(x).some((id) => eng.everVague(id, String((id === x.id ? x.attr : x.otherAttr) || '')));
+// (0.39.0b16, an outside audit, B) what a rule goes by, each as the side of it that it is: [{ id, attr: '' its state, or an attribute's name, role:
+// 'id' | 'other' }] (a run or a message has no state to go by). One entity can be both sides ("on" and "at 144" of one lamp), and whoever asked
+// which attribute goes with an id, by the id, was told the first side's for both: the rule passed on a brightness nobody knew
+export const ruleSubjects = (x) => (isRule(x) ? [...(x.k === 'times' && ruleCounts(x.id) !== 'state' ? [] : [{ id: x.id, attr: String(x.attr || ''), role: 'id' }]), ...(x.other ? [{ id: x.other, attr: String(x.otherAttr || ''), role: 'other' }] : [])] : []);
+// the entities those are of, for whoever has to have them at hand (the same one twice where it is both sides)
+export const ruleEnts = (x) => ruleSubjects(x).map((s) => s.id);
+// (0.39.0b16) what of it was unknown at any point of this run (engine_vague.js): [its subjects]. Any, and it can't be told of it
+export const ruleDim = (eng, x) => ruleSubjects(x).filter((s) => eng.everVague(s.id, s.attr));
+export const ruleVague = (eng, x) => ruleDim(eng, x).length > 0;
 
 // (0.39.0b3) a number as it is typed into a form, read in one place: → { v }, what it comes to in whole `unit`s (seconds
 // of a rule's time: unit 1, 60 or 3600; a count: 1; a wait's milliseconds: 1000), or { bad }, what is wrong with it:

@@ -5,6 +5,13 @@
    (Six faults in five rounds were each an order of these that nobody had pictured, with the marks for it spread over the page's code.
    So all of it is here, knows nothing of checks, time or the board, and tests/confirm.test.js plays every order there is.)
    What always holds:
+   - (0.39.0b16, an outside audit, A) What came of a check here and what the integration keeps of it are one question, asked here. The
+     integration says which run each one it keeps is, and which run it took this page's telling as. So: what came of a check here stands while
+     its telling is on the way; after that, only while the one kept is that very run and still counts, or nothing kept counts at all. Another
+     board's later run, or a change this page never heard of, ends it. Before, what came of it here was shown for as long as this page's own
+     picture of the home stayed as it was, whatever was kept: "Passes, run just now" beside a failure every other board had.
+   - A run put aside so is run again once, on everything read anew. One on just the same again says nothing new: it isn't told, and isn't
+     run again by itself (two boards that came to different answers on the same things would take turns for ever).
    - Refused, nothing that came of the check here stands until a run of it, told since, is taken for just what stands here.
    - A refusal ends taken, or 'left' for the person to try, and is said until then.
    - An answer to an older telling changes nothing once a later one was heard.
@@ -18,11 +25,36 @@ export class Confirms {
 
   // a run is over. of: the check as written; on: what it was run with, as this page knows it; key: what it is of altogether, as it is told
   // (null: it couldn't be run, which it says itself: that is told to nobody); x: what came of it. All text but x
-  ran(id, run) { this._one(id).run = run; }
+  // (due: it is still to be told and answered. One of just what the last was of is that run again, as the integration knows it)
+  ran(id, run) {
+    const r = this._one(id), was = r.run;
+    r.run = Object.assign(run, { due: run.key != null }, was && was.mark != null && run.key != null && was.key === run.key ? { mark: was.mark, again: true } : {});
+  }
   // what came of it last, whatever it is of ({ of, on, key, x }), or null
   last(id) { const r = this.at.ids.get(id); return (r && r.run) || null; }
-  // what stands here of the check as it is, with what there is now; null: nothing does
-  stands(id, of, on) { const r = this.last(id); return r && r.of === of && r.on === on && !(r.key != null && this.refused(id, of)) ? r : null; }
+  // what stands here of the check as it is, with what there is now; null: nothing does. kept: what the integration keeps of this check as it is
+  // written, { run: which run it is, current: whether it still counts }, or null where it keeps none (or there is no integration to ask)
+  stands(id, of, on, kept) {
+    const r = this.last(id);
+    if (!r || r.of !== of || r.on !== on || (r.key != null && this.refused(id, of))) return null;
+    if (kept && kept.run != null && r.key != null) {
+      // (the integration says which run this one is: it stands while the one kept is that very run, and counts. Once another is kept, this one
+      // was put aside, whether that other still counts or not. Told again and on its way, it is shown as any that is)
+      if (r.mark != null) { if (kept.run !== r.mark || (!r.due && kept.current !== true)) return null; }
+      // (which of the kept ones it is isn't known: on its way, it is shown. Never taken, it gives way to whatever is kept: that may be this very
+      // run, which counts no more, and it is run and told again to find out)
+      else if (!r.due) return null;
+    }
+    return r;
+  }
+  // what came of it here was put aside by another run that the integration keeps and counts: 'first' (what this page holds of the home may be
+  // old: all of it is read anew and the check run once more), 'same' (that was done, on just the same: nothing more to run or to tell), null
+  aside(id, of, kept) {
+    const r = this.last(id);
+    // (one that was refused is tried again by what is said of that, below: everything is read anew for it anyway)
+    if (!r || r.of !== of || r.mark == null || !kept || kept.current !== true || kept.run == null || kept.run === r.mark || this.refused(id, of)) return null;
+    return r.again ? 'same' : 'first';
+  }
   refused(id, of) { const q = this._q(id, of); return !!q && q.no; }
   // ... why not, when something came of it here: 'again' (it is tried again, or its answer is on the way), 'left' (tried as often as it
   // is), null (it wasn't refused, or what it is run with is another since it was left)
@@ -36,17 +68,19 @@ export class Confirms {
     return { n, rows: ids.map((id) => { const r = this._one(id); r.asked = n; if (this.refused(id, r.run.of)) Object.assign(r.q, { how: 'asked', on: r.run.on }); return [id, r.run]; }) };
   }
   // the answer to it. said(id): 'took'; 'other' (it is of something that is another now); 'not' (not taken, and it couldn't be compared);
-  // null (no answer, or one that could tell nothing: what was never refused may be right, and stays)
-  heard({ n, rows }, said) {
+  // null (no answer, or one that could tell nothing: what was never refused may be right, and stays). runOf(id): which run the integration
+  // took it as (null: it doesn't say)
+  heard({ n, rows }, said, runOf) {
     for (const [id, run] of rows) {
       const r = this._one(id), s = said(id);
       if (r.asked === n) r.asked = 0; // (no word of it is on its way any more, whatever came)
+      run.due = false; // (the run that was told, which may not be the one that stands here any more)
       if (n < r.heard || (!s && !this.refused(id, run.of))) continue;
       r.heard = n;
       if (r.q.of !== run.of) r.q = none(run.of);
       const q = r.q;
       // (taken for something else than what stands here: what stands is told with a telling of its own)
-      if (s === 'took') { if (!r.run || r.run.key === run.key) Object.assign(q, { no: false, tries: 0, how: null }); continue; }
+      if (s === 'took') { if (!r.run || r.run.key === run.key) { Object.assign(q, { no: false, tries: 0, how: null }); const m = r.run && runOf ? runOf(id) : null; if (m != null) Object.assign(r.run, { mark: m, again: false }); } continue; }
       if (s === 'other') q.no = true;
       q.on = (r.run || run).on;
       // (a later run of it is told already: its answer says)

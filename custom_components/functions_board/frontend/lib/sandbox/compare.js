@@ -2,8 +2,10 @@
 // twice by the one check runner (checks.js), on the saved configs and on the edited ones, and what came of the two is put side
 // by side: each expectation's outcome, the first thing that happens differently, and what each entity did.
 import { canon } from '../constants.js';
+import { pairUp } from '../pairs.js';
 import { playCheck, runCheck } from './checks.js';
-import { effectOf, effectSig, tells } from './outcome.js';
+import { allDiff, allOf, effectOf, effectSig, tells } from './outcome.js';
+import { vagueWords } from './engine_vague.js';
 import { OWN_NEAR, sbxOwn } from './past.js';
 import { isRule, ruleEnts, ruleLanes, runRule } from './rules.js';
 import { attrStr, localAt } from './values.js';
@@ -16,9 +18,16 @@ export const cmpWorst = (outs) => CMP_ORDER.find((o) => outs.includes(o)) || nul
 // (0.39.0b11) the scenario to look at first: where the change breaks something, can't be told, or fixes something; else one in which it
 // does something differently, whatever another says that isn't its doing (broken as saved too): that hid what the change does
 export function cmpFirst(ones) {
-  const at = (o) => (o.outcome ? CMP_ORDER.indexOf(o.outcome) : 9), by = ones.slice().sort((a, b) => at(a) - at(b) || !!b.first - !!a.first);
-  return by.find((o) => ['broken', 'cant', 'fixed'].includes(o.outcome)) || by.find((o) => o.first) || by[0] || null;
+  const at = (o) => (o.outcome ? CMP_ORDER.indexOf(o.outcome) : 9), by = ones.slice().sort((a, b) => at(a) - at(b) || !!b.first - !!a.first || cmpDiffers(b) - cmpDiffers(a));
+  return by.find((o) => ['broken', 'cant', 'fixed'].includes(o.outcome)) || by.find((o) => o.first) || by.find(cmpDiffers) || by[0] || null;
 }
+// (0.39.0b16, an outside audit, C and D) THE answer to "do the two versions do the same in this scenario?", for everyone who says so (Compare's verdict,
+// its details, Edit's line, a version held against now): true only where cmpPut found nothing at all in what came of the two and both were known all
+// the way. Before, each of them said "the same" where the first difference that could be put in words (`first`) was missing
+export const cmpDiffers = (one) => !!(one && (one.first || (one.rest && one.rest.length)));
+export const cmpSame = (ones) => ones.length > 0 && ones.every((o) => o.same === true);
+// what the calls of one side of a `rest` entry left unknown, in words ('' : nothing)
+export const cmpDimWords = (rows) => vagueWords(new Set((rows || []).flatMap((r) => (r.dim || []).flatMap((d) => d.of))));
 
 /* ---------- what a function did in a run */
 // everything it did that someone would notice, in order: a state it changed (not one the scenario set), a message sent, an
@@ -30,9 +39,11 @@ export function cmpEffects(log) {
     if (e.kind === 'state' && !/^(automation|script)\./.test(e.key || '')) {
       // (0.39.0b11) its state and the attributes that changed with it, together (outcome.js)
       const f = effectOf(e);
-      if (f) out.push({ t: e.t, key: e.key, sig: effectSig(f), state: f.state, attrs: f.attrs, lid: e.id, e });
+      if (f) out.push({ t: e.t, key: e.key, sig: effectSig(f), state: f.state, attrs: f.attrs, all: f.all, lid: e.id, e });
     }
-    else if (e.kind === 'call' && (e.msg || e.unknown)) out.push({ t: e.t, key: (e.ents && e.ents[0]) || e.svc, sig: e.svc + JSON.stringify(e.data || null), lid: e.id, e });
+    // (0.39.0b16, an outside audit, D) one for each it is sent to or asked of: told by the first of them only, a message to two people and one to
+    // two others were the same message
+    else if (e.kind === 'call' && (e.msg || e.unknown)) { const to = (e.ents || []).filter(Boolean); (to.length ? to : [e.svc]).forEach((key) => out.push({ t: e.t, key, sig: e.svc + JSON.stringify(e.data || null), lid: e.id, e })); }
     else if ((e.kind === 'event' && !/^timer\./.test(e.text || '')) || e.kind === 'mqtt') out.push({ t: e.t, key: e.key, sig: JSON.stringify(e.kind === 'mqtt' ? e.payload : e.data || null), lid: e.id, e });
   });
   return out;
@@ -101,6 +112,11 @@ export function cmpPut(c, saved, edited) {
   const idle = (i) => !!(saved.res[i] && edited.res[i] && saved.res[i].idle && edited.res[i].idle) && told(saved, i) && told(edited, i);
   const rows = c.expect.map((x, i) => ({ x, i, outcome: idle(i) ? 'idle' : cmpOutcome(told(saved, i), told(edited, i)), saved: saved.res[i], edited: edited.res[i], told: [told(saved, i), told(edited, i)] }));
   const diffs = cmpDiffs(saved.effects, edited.effects), first = diffs[0] || null;
+  // (0.39.0b16, an outside audit, C and D) "the same" is said by all that came of the two runs (outcome.js allOf), not by finding nothing in what is
+  // told of them: rest is what they don't share that `diffs` has no word for (what was asked for in another way, a run that began at another
+  // time), and same is true only with nothing in either, of two runs that were known all the way; null: nothing differs that can be told here
+  const rest = diffs.length ? [] : allDiff(allOf(saved.log, saved.going), allOf(edited.log, edited.going));
+  const same = diffs.length || rest.length ? false : saved.blind || edited.blind ? null : true;
   const at = c.at, end = Math.max(saved.end || at, edited.end || at);
   // what wasn't known, of either run: { id, from, until }
   const unknown = new Map();
@@ -111,7 +127,7 @@ export function cmpPut(c, saved, edited) {
   // (a run where nothing came up says so in each row: that isn't something it couldn't tell)
   const us = (r) => (r.idle ? null : r.unsure);
   return { id: c.id, name: c.name, at, end, rows, unsure: us(saved) || us(edited) || null, unknown: [...unknown].map(([id, u]) => Object.assign({ id, from: null, until: null }, u)),
-    diffs, first: first && Object.assign({}, first, cmpBy(first.edited.length ? edited.log : saved.log, (first.edited[0] || first.saved[0]).lid)),
+    diffs, rest, same, first: first && Object.assign({}, first, cmpBy(first.edited.length ? edited.log : saved.log, (first.edited[0] || first.saved[0]).lid)),
     outcome: cmpWorst(rows.map((r) => r.outcome)), saved, edited, c };
 }
 // (0.39.0b10) the first thing done differently, and what became of it: { side: which version does it then ('both': each something
@@ -136,7 +152,9 @@ export function cmpMoved(one) {
 export function cmpVals(one, a, b) {
   if (a.state == null || a.state !== b.state || a.key !== b.key) return [];
   const at = (v, x, attr) => { const l = cmpLane(one, v, x.key, attr).filter((s) => s.t < x.t || (s.t === x.t && (s.lid == null || s.lid <= x.lid))).pop(); return l ? l.s : null; };
-  return [...new Set([...Object.keys(a.attrs), ...Object.keys(b.attrs)])].sort().map((attr) => ({ attr, saved: at('saved', a, attr), edited: at('edited', b, attr) })).filter((v) => v.saved !== v.edited);
+  const of = (k) => [...new Set([...Object.keys(a[k] || {}), ...Object.keys(b[k] || {})])].sort().map((attr) => ({ attr, saved: at('saved', a, attr), edited: at('edited', b, attr) })).filter((v) => v.saved !== v.edited), shown = of('attrs');
+  // (0.39.0b16) as they are shown; and where those are the same and something else of them isn't, that
+  return shown.length ? shown : of('all');
 }
 // (0.39.0b11) what was done with other values in the two versions, the first of each entity's attributes: [{ key, attr, saved, edited, t }].
 // What a check doesn't expect passes whatever it is: this is what to say beside that
@@ -229,12 +247,20 @@ export async function cmpOwnOut(c, o, written) {
   c.steps.forEach((s) => { if (s.op === 'advance') t += s.ms; else if (s.op === 'set' && written.has(s.id)) rows.set(s.id, (rows.get(s.id) || []).concat({ s, t })); });
   const valOf = (s, k) => (k == null ? String(s.state) : (s.attrs || {})[k] ?? null), same = (a, b) => canon(a ?? null) === canon(b ?? null);
   const sets = (e, id, k) => e.kind === 'state' && e.key === id && e.by !== 'you' && (k == null ? String(e.from) !== String(e.to) : !!e.attrs && k in e.attrs);
-  // the run that made a recorded change, here: that automation's start nearest to when it did, which may be earlier (what sets it off here is
-  // told at once, where a device took its time), each standing for one → its place in the log, or null: it didn't come about
-  const pair = new Map(), runOf = (eng, who) => {
-    const k = who.by + '|' + who.run, near = (e) => Math.abs(e.t - who.run), used = new Set(pair.values());
+  // the run that made a recorded change, here → its start's place in the log, or null: none here is known to be that run. Each stands for one.
+  // (0.39.0b16, an outside audit, E) Known, not likely: a start of that automation at that very moment; or one that came earlier here by just as
+  // much as what set it off did (a switch of theirs that the record has seconds later, since a device takes its time: the row taken out for it
+  // says by how much). Before, it was the nearest start up to a minute earlier: a run by hand at 6:01:10 was taken for the one at 6:00:30, what it
+  // had set was left out of both versions, and what a person had done in between stayed, as though the run had never been
+  const pair = new Map(), apart = [], runOf = (eng, who) => {
+    const k = who.by + '|' + who.run, used = new Set(pair.values()), at = new Map(eng.log.map((x) => [x.id, x]));
     if (!pair.has(k)) {
-      const e = eng.log.filter((x) => x.kind === 'trigger' && x.key === who.by && !used.has(x.id) && x.t >= who.run - OWN_WAY && x.t <= who.run + OWN_NEAR && !eng.log.some((y) => y.kind === 'run' && y.cause === x.id && y.outcome === 'stopped' && y.started == null)).sort((a, b) => near(a) - near(b))[0];
+      const free = eng.log.filter((x) => x.kind === 'trigger' && x.key === who.by && !used.has(x.id) && !eng.log.some((y) => y.kind === 'run' && y.cause === x.id && y.outcome === 'stopped' && y.started == null));
+      // (what set it off here, and what that came of: where one of those is a change of theirs that the record has later, by how much)
+      const lag = (x) => { for (let i = 0, e = at.get(x.cause); e && i < 20; i++, e = at.get(e.cause)) { const y = took.find((z) => z.set.lid === e.id && z.t >= z.set.t); if (y) return y.t - y.set.t; } return null; };
+      // (two tellings of one run, the record's and the one here: lib/pairs.js)
+      const rec = { t: who.run }, one = (l, when) => pairUp([rec], l, OWN_NEAR, { t: (x) => (x === rec ? x.t : when(x)) }).get(rec) || null;
+      const e = one(free, (x) => x.t) || one(free.filter((x) => lag(x) != null && x.t >= who.run - OWN_WAY), (x) => x.t + lag(x));
       if (e) pair.set(k, e.id);
     }
     return pair.get(k) ?? null;
@@ -268,6 +294,9 @@ export async function cmpOwnOut(c, o, written) {
       // recorded as somebody's: theirs is what that very run set here as well; all else happened, to both. (What changed, and no more: with the
       // row's other values, what the saved ones had set would be set in the edited one too)
       const run = ours ? runOf(eng, s.who) : null, asSet = (k) => (run == null ? null : eng.log.filter((e) => sets(e, s.id, k) && within(eng, e.id, run)).pop() || null), e0 = moved ? asSet(null) : null;
+      // (theirs by the record, and no run here is known to be that one: it stays as it was recorded, for both, and that is said: what the edit
+      // would have done then isn't known)
+      if (ours && run == null && (moved || changed.length)) apart.push({ id: s.id, t: list[i].t, by });
       if (moved && !e0) return s;
       const theirs = (k, v, x, e) => add(k, v, x, !same(x, v), { t: e.t, lid: e.id }, { by });
       if (e0) theirs(null, s.state, e0.to, e0);
@@ -296,7 +325,7 @@ export async function cmpOwnOut(c, o, written) {
     if (s.op === 'advance' && last && last.op === 'advance') steps[steps.length - 1] = { op: 'advance', ms: last.ms + s.ms }; else steps.push(s);
     await go(eng, s);
   } }), o.states);
-  return Object.assign({}, c, { steps, own, told, took });
+  return Object.assign({}, c, { steps, own, told, took, apart });
 }
 // (0.39.0b13) what the record itself says of a rule, whoever did it: c: the check as recorded, before anything is left out; id → r (runRule),
 // for each rule it broke. A replay goes by who did what, which is worked out; that the light was on for an hour is not

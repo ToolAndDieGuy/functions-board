@@ -335,9 +335,11 @@ class Checks:
         return took, [r["id"] for r in asked if same[r["id"]] is False]
 
     def said(self, label: str, now: dict[str, str | None] | None, members: set[str]) -> dict[str, dict[str, Any]]:
-        """How each check came out when it was last run: {id: {of, rules, how, why?, at, ha, current}}. current: it is still of the
+        """How each check came out when it was last run: {id: {of, rules, how, why?, at, ha, current, run}}. current: it is still of the
         check, the rules and everything it was given, as they are now (now: the fingerprint of each, None while Home Assistant
-        starts; members: the function's automations and scripts). None: that can't be told."""
+        starts; members: the function's automations and scripts). None: that can't be told.
+        run (0.39.0b16, an outside audit, A): which run this is, as one mark of what it was of, what it was given, how it came out and why.
+        A board that has an answer of its own goes by it: its own stands only while the one kept here is that very run, and current."""
         marks, items = self.marks(label), {r["id"]: runs_in(r) for r in self.by_label.get(label, [])}
         out: dict[str, dict[str, Any]] = {}
         for cid, r in self.results.get(label, {}).items():
@@ -346,7 +348,7 @@ class Checks:
             stands: bool | None = r["of"] == marks[cid] and r.get("rules") == marks.get(RULES_ID)
             if stands:
                 stands = None if r.get("as") != CHECK_ANSWERS else self._same(self.given.get(label, {}).get(r["runs"] or ""), members | items[cid], now)
-            out[cid] = {k: r[k] for k in ("of", "rules", "how", "why", "at", "ha") if k in r} | {"current": stands}
+            out[cid] = {k: r[k] for k in ("of", "rules", "how", "why", "at", "ha") if k in r} | {"current": stands, "run": mark({k: r.get(k) for k in ("of", "rules", "runs", "as", "how", "why")})}
         return out
 
     async def async_migrate_from_layouts(self, layouts: Any) -> bool:

@@ -425,6 +425,9 @@ export class BoardSync {
   // how a check came out when it was last run, on whichever board, while that is still of the check, the rules and everything its run
   // was given (0.39.0b11: the integration says so, `current`; not known is no yes); else null
   resultOf(label, id) { const r = (this.results[label] || {})[id], m = this.marks[label] || {}; return r && r.current === true && r.of === m[id] && (r.rules || null) === (m[FN_RULES_ID] || null) ? r : null; }
+  // (0.39.0b16) what is kept of a check as it is written here, whether it still counts or not: { run: which run it is, current }, or null.
+  // For lib/confirm.js, which holds what came of the check in this page against it
+  keptOf(label, id) { const r = (this.results[label] || {})[id], m = this.marks[label] || {}; return r && r.run != null && r.of === m[id] && (r.rules || null) === (m[FN_RULES_ID] || null) ? { run: r.run, current: r.current === true } : null; }
   // how a function's checks came out here, kept for every board. rows: [{ id, how, why }], of the checks and the rules as
   // this board has them; given: what its run was handed ({ what: its mark }: _checksWith), sent once for all that had the same. (A
   // check another board changed meanwhile isn't taken, nor one run on what isn't there any more: this was of another) → which were
@@ -435,7 +438,8 @@ export class BoardSync {
     if (this.mode !== 'shared' || !sent.length) return null;
     const r = await this.link.ask({ type: 'functions_board/check_results', label, rows: sent, sets, answers: ANSWERS, rules: marks[FN_RULES_ID] || null, client: this.client() }, { optional: 'the answer shows here all the same; other boards don\'t have it', fallback: null });
     if (r && r.results && this._looks.take(label, r.look)) this._resultsTake(label, r.results, this._ms(r));
-    return r ? { took: r.took || [], other: r.other || [], known: r.known !== false } : null;
+    // (runs: which run each one taken is, as the integration kept it with this very answer, whatever was heard of since)
+    return r ? { took: r.took || [], other: r.other || [], known: r.known !== false, runs: Object.fromEntries((r.took || []).map((id) => [id, ((r.results || {})[id] || {}).run]).filter(([, m]) => m != null)) } : null;
   }
 }
 // a board's data from before saved checks had a place of their own: taken out of its layouts

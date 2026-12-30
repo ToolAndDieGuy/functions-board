@@ -119,9 +119,13 @@ export function sbxPast(past, hears, items, others = []) {
     if (!by.sure) say(h.id, 'method');
     events.push({ t: Math.round(h.t * 1000), step: heardStep(h, by.method) });
   });
-  const mineOf = new Map();
+  const mineOf = new Map(), hand = [];
   (past.starts || []).forEach((s) => {
     const cfg = cfgOf.get(s.id), own = cfg && sbxHears([{ id: s.id, cfg }]), list = own && own.blind.get(s.id);
+    // (0.39.0b16, an outside audit, E) started by hand, or by a call from somewhere: Home Assistant names nothing that set it off. No trigger of
+    // its own brings that about here, whichever it has, so the start is played (its conditions aren't asked then, as there). Left out, the run
+    // was missing from both versions, and what it had set was matched to another run of that automation, up to a minute before
+    if (cfg && String(s.id).startsWith('automation.') && !String(s.source || '')) { hand.push(s); return; }
     const by = list && startedBy(list, s.source, new Set(own.types));
     if (!by) return;
     if (!mineOf.has(s.id)) mineOf.set(s.id, []);
@@ -135,7 +139,11 @@ export function sbxPast(past, hears, items, others = []) {
     if (CARRIED.test(text)) say(s.id, 'carried');
     if (!by.sure && (/"condition": ?"trigger"/.test(text) || /trigger\.(id|idx|platform)\b/.test(text))) say(s.id, 'which');
   });
-  const asks = (cfg) => canon([cfg && (cfg.triggers || cfg.trigger), cfg && (cfg.conditions || cfg.condition)]);
+  hand.forEach((s) => starts.push({ t: Math.round(s.t * 1000), id: s.id, ti: null, hand: true }));
+  starts.sort((a, b) => a.t - b.t);
+  const asks = (cfg) => canon([cfg && (cfg.triggers || cfg.trigger), cfg && (cfg.conditions || cfg.condition)]), conds = (cfg) => canon((cfg && (cfg.conditions || cfg.condition)) || null);
+  // (whether its conditions were asked, by a call that says so, isn't kept: that matters where the edit is to them)
+  others.forEach((x) => { if (hand.some((s) => s.id === x.id) && cfgOf.get(x.id) && conds(x.cfg) !== conds(cfgOf.get(x.id))) say(x.id, 'hand'); });
   // all of what could start the edited one was listened for, all of the time: for the saved one's sake, so on the same topic, webhook,
   // sentences or button (another payload asked for on the same topic is fine: every message there was heard)
   const about = (x) => canon(x.plat === 'mqtt' ? [x.t.topic] : x.plat === 'webhook' ? [x.t.webhook_id] : x.plat === 'conversation' ? toList(x.t.command) : [x.t.device_id, x.t.type, x.t.subtype, x.t.discovery_id]);
@@ -160,7 +168,7 @@ export function sbxPast(past, hears, items, others = []) {
   return { events, starts, unknown };
 }
 // one of them as a step
-export const pastStep = (x) => (x.step ? x.step : x.id ? { op: 'run', id: x.id, conds: true, ti: x.ti } : x.type === 'tag_scanned' && x.data.tag_id != null ? Object.assign({ op: 'tag', tag: String(x.data.tag_id) }, x.data.device_id ? { device: x.data.device_id } : {}) : { op: 'event', type: x.type, data: x.data });
+export const pastStep = (x) => (x.step ? x.step : x.id ? { op: 'run', id: x.id, conds: !x.hand, ti: x.ti } : x.type === 'tag_scanned' && x.data.tag_id != null ? Object.assign({ op: 'tag', tag: String(x.data.tag_id) }, x.data.device_id ? { device: x.data.device_id } : {}) : { op: 'event', type: x.type, data: x.data });
 
 // whether the sandbox did by itself what this step would do again: an event it fired (a timer of its own finishing), an
 // automation it started. taken: a Set, so one of its own stands for one of the record's

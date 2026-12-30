@@ -93,6 +93,26 @@ The line above them counts the three: *This change reaches 3 other functions: 1 
 with no saved checks.* If part of the home couldn't be read, that is said too: a function that wasn't found isn't a function
 that isn't reached.
 
+## When nothing shows
+
+**Exactly the same** is said only when everything is: every state your automations changed and what it came with, everything they asked of
+Home Assistant (which action, of whom, with what), every event and message, and when each run began and was over. What Compare shows of a run
+is shorter than that, so that it can be read: a color told one way, how long a light was on. It doesn't decide by what it shows.
+
+Where the two versions differ only in what doesn't show, the answer says so: *Nothing the sandbox shows in the home. It isn't exactly the same,
+though*, and lists each thing, as saved and with your change:
+
+- **Asked for differently.** *Dawn light asks for light.turn_on differently. As saved: Bed Light · profile: relax. With your change: Bed Light ·
+  profile: energize.* Where the sandbox can't know what that comes to (a profile is in a file of Home Assistant's that it can't read), it says
+  which values it doesn't know, and that it can't show what this changes. Where it can, it says that what comes of it is the same: 50 percent
+  and 128 of 255 are the same brightness, asked for in two ways.
+- **A run that goes differently**: it is over later, or ends another way, with nothing else done. While it runs the automation is busy,
+  which the next start meets.
+- **Something only the log has**, such as an automation turned off.
+
+Two runs in which something went by a value the sandbox doesn't know aren't called the same either, even with nothing to tell them apart:
+the answer is that it can't tell.
+
 ## Whose change it was
 
 A change your automation made is left out, since each version makes its own. A change you made, or another automation, happens to both. So for
@@ -100,7 +120,12 @@ each recorded change of something your automations set, Compare asks Home Assist
 of an automation or a script, or a person who did it in Home Assistant.
 
 - **Recorded as your automations' doing**: left out, whatever the device made of it (a lamp told 128 that says 127, a cover halfway), as long as
-  that run comes about in the replay too. If it doesn't (you ran it by hand, or the automation was another one then), the change stays, for both.
+  that run comes about in the replay too: a start at that moment, or one that is early by just as much as what set it off (your automation
+  flips a switch, the record has the switch four seconds later, and a second automation starts from it). If no start is that run (the automation
+  was another one then, or something started it that the record doesn't name), the change stays, for both, and the answer is **Can't tell**
+  where it hangs on it: *did something in these days at a moment when nothing starts it in the replay*.
+- **Run by hand, or by a call**: Home Assistant records that start, without a trigger. It is played at its moment, for both versions, and
+  without the automation's conditions, as Home Assistant runs it. If your change is to those conditions, it says that they may have been asked.
 - **Recorded as yours, or another automation's**: it stays, for both, even where it is just what your automation had set.
 - **Nobody recorded whose it was**: a wall switch, a remote that isn't Home Assistant's, or a device that answers more than 5 seconds after it was
   told. Then it goes by what the change looks like: it is just what your automation had set, or a step on its way there. That is a guess, and is

@@ -543,6 +543,19 @@ test('0.39.0 Compare: a run still going when its check ends is said as that', as
   check('0.39.0b10 a run still going: no errors', page.logs.length === 0, page.logs);
 });
 
+// (0.39.0b16, an outside audit, C) the light asked for by another profile: nothing the sandbox shows differs, since it can't look a profile up. That
+// was "exactly the same in every scenario"
+test('0.39.0b16 Compare: asked for in another way, with nothing in the home to show for it, isn\'t "exactly the same"', async ({ browser, fake }) => {
+  const own = cfg('05:30:00', { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { profile: 'relax' } }] });
+  const { page } = await ready(browser, fake, [checkOf('quiet', 'Quiet morning', false)], undefined, own);
+  await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.actions[0].data.profile = 'energize'; b._tuneDraw(); });
+  await open(page); await over(page);
+  const at = { v: await say(page, '.cmpv'), no: await say(page, '.cmpno'), rest: await say(page, '.cmprest li'), all: await say(page, '.cmp') };
+  check('0.39.0b16 the answer doesn\'t say that nothing happens differently', at.v.length === 1 && !/happens is (exactly )?the same|The same things happen/.test(at.all.join(' ')) && /^Still passes/.test(at.v[0]) && /^Nothing the sandbox shows in the home\. It isn.t exactly the same, though:$/.test(at.no[0] || ''), at);
+  check('0.39.0b16 ... what was asked differently is said, both ways, with what the sandbox can\'t know of it', at.rest.length >= 1 && /Dawn light asks for light\.turn_on differently/.test(at.rest[0] || '') && /relax/.test(at.rest[0]) && /energize/.test(at.rest[0]) && /isn.t known in the sandbox \(brightness,/.test(at.rest[0]), at.rest);
+  check('0.39.0b16 asked for in another way: no errors', page.logs.length === 0, page.logs);
+});
+
 test('0.39.0 Compare on a phone: everything fits, and Save is in sight', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [checkOf('trip', 'Short trip', true, [{ k: 'state', id: LIGHT, state: 'on' }, RULE])], { viewport: { width: 390, height: 780 } });
   await time(page, '05:00'); await open(page); await over(page);

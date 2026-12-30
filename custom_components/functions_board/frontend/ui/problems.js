@@ -270,7 +270,8 @@ export const problemsPart = {
       if (!list.length) return out;
       const conf = this._chkConf(label), on = this._checkWith(label);
       list.forEach((c) => {
-        const r = conf.stands(c.id, this._ckText(c), on), k = r ? null : this._sync.resultOf(label, c.id);
+        // (0.39.0b16, an outside audit, A: one decision, in lib/confirm.js, on what came of it here and what the integration keeps)
+        const r = conf.stands(c.id, this._ckText(c), on, this._sync.keptOf(label, c.id)), k = r ? null : this._sync.resultOf(label, c.id);
         if (r) out.set(c.id, Object.assign(r.x, { of: c }));
         else if (k) out.set(c.id, { kept: true, ok: k.how === 'ok', unsure: k.how === 'unsure' ? k.why || T('chk_unsure_w') : null, why: k.why || '', res: [], at: k.at, ha: k.ha });
       });
@@ -620,7 +621,11 @@ export const problemsPart = {
       // tried again has its moment (_checksTold)
       const have = this._checkResOf(label), conf = this._chkConf(label), old = force ? list.filter((c) => this._checkNo(label, c) === 'left') : [];
       if (old.length) { this._heldOld(); old.forEach((c) => conf.afresh(c.id)); }
-      const todo = force ? list : list.filter((c) => (!have.has(c.id) || have.get(c.id).kept) && !conf.rests(c.id, this._ckText(c), this._checkWith(label)));
+      // (0.39.0b16, an outside audit, A) what came of one here was put aside by a run the integration keeps: this page may hold something old (it
+      // can miss a change), so all of it is read anew before that one is run again, once
+      const kept = (c) => conf.aside(c.id, this._ckText(c), this._sync.keptOf(label, c.id));
+      if (!force && list.some((c) => kept(c) === 'first')) this._heldOld();
+      const todo = force ? list : list.filter((c) => (!have.has(c.id) || have.get(c.id).kept) && kept(c) !== 'same' && !conf.rests(c.id, this._ckText(c), this._checkWith(label)));
       if (!todo.length) { this._checksTell(label); return sum(); }
       const on = this._checkWith(label), run = await this._checksWith(label, todo, given), mine = new Set();
       for (let idx = 0; idx < todo.length; idx++) {
@@ -648,10 +653,13 @@ export const problemsPart = {
     _checksTell(label, ran, force) {
       const on = this._checkWith(label), conf = this._chkConf(label), no = (c) => conf.refused(c.id, this._ckText(c));
       const own = (c) => { const r = conf.last(c.id); return r && r.of === this._ckText(c) && r.on === on && r.key != null ? r.x : null; };
-      const list = this._checksOf(label).filter((c) => own(c) && (ran ? ran.has(c.id) : !no(c) && !this._sync.resultOf(label, c.id)));
+      // (0.39.0b16, an outside audit, A) each run is told, also one that came out as the integration has it already: only its answer says which of
+      // the kept runs this one is, and what came of it here stands by that (lib/confirm.js). Not one that the integration's own put aside and
+      // that was run again on just the same (unless it is the person who asks): two boards would take turns
+      const aside = (c) => !force && conf.aside(c.id, this._ckText(c), this._sync.keptOf(label, c.id)) === 'same';
+      const list = this._checksOf(label).filter((c) => own(c) && !aside(c) && (ran ? ran.has(c.id) : !no(c) && !this._sync.resultOf(label, c.id)));
       const told = list.map((c) => { const x = own(c); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x), given: x.given }; });
-      const same = (x) => { const k = this._sync.resultOf(label, x.id); return !!k && k.how === x.how && (k.why || '') === x.why.slice(0, 300) && k.ha === (this._hass.config && this._hass.config.version) && Date.now() - k.at < TOLD_MS; };
-      if (!told.length || (ran && !force && told.every(same) && !list.some(no))) return;
+      if (!told.length) return;
       this._ha.quiet(this._checksTold(label, list, told), 'the answer shows here all the same', null);
     },
     async _checksTold(label, list, told) {
@@ -659,7 +667,7 @@ export const problemsPart = {
       const conf = this._chkConf(label), stand = () => list.map((c) => conf.waiting(c.id, this._ckText(c), this._checkWith(label))).join(), was = stand(), t = conf.told(list.map((c) => c.id)), r = await this._sync.checksRan(label, told);
       // (0.39.0b12) said to be of something else: no answer from this moment on, on any count (it stood as "Passes, on what is saved" for
       // as long as the page was open)
-      conf.heard(t, (id) => (!r ? null : r.took.includes(id) ? 'took' : r.other.includes(id) ? 'other' : r.known ? 'not' : null));
+      conf.heard(t, (id) => (!r ? null : r.took.includes(id) ? 'took' : r.other.includes(id) ? 'other' : r.known ? 'not' : null), (id) => (r && r.runs ? r.runs[id] : null));
       if (stand() !== was) { this._applyCheckProblems(label); if (this._data.ui.current === label) this._renderChecks(); }
       this._pageRefresh();
       // (something it was given is another in Home Assistant, and this board hadn't heard: all of it is read anew)

@@ -283,7 +283,7 @@ class FakeHA {
   _look() { this.looks = (this.looks || 0) + 1; return ['fake', this.looks]; }
   _checkSaid(label) {
     const marks = boarddata.marksOf(this.checks[label]), of = (id) => (this.checks[label] || []).find((c) => c.id === id);
-    return Object.fromEntries(Object.entries((this.checkResults || {})[label] || {}).filter(([id]) => marks[id]).map(([id, r]) => { const o = Object.assign({}, r, { current: r.of === marks[id] && r.rules === (marks['fn-rules'] || null) ? this._givenSame(label, of(id), r.given) : false }); delete o.given; return [id, o]; }));
+    return Object.fromEntries(Object.entries((this.checkResults || {})[label] || {}).filter(([id]) => marks[id]).map(([id, r]) => { const o = Object.assign({}, r, { current: r.of === marks[id] && r.rules === (marks['fn-rules'] || null) ? this._givenSame(label, of(id), r.given) : false, run: JSON.stringify([r.of, r.rules, Object.entries(r.given || {}).sort(), r.how]) }); delete o.given; return [id, o]; }));
   }
   async notifyStore(change) { await this._deliver((m) => m.type === 'functions_board/subscribe', change); }
 
@@ -645,6 +645,8 @@ class FakeHA {
         const same = new Map(asked.map((r) => [r, this._givenSame(label, this.checks[label].find((c) => c.id === r.id), m.sets[r.with])])), took = asked.filter((r) => same.get(r)), other = asked.filter((r) => same.get(r) === false).map((r) => r.id);
         (this.resultsSent = this.resultsSent || []).push({ label, ids: m.rows.map((r) => r.id), took: took.map((r) => r.id), sets: clone(m.sets) });
         this.checkResults = this.checkResults || {};
+        // (0.39.0b16) a run told again as it is kept already changes nothing for the other boards (websocket.py: news)
+        const had = this._checkSaid(label), stood = (s, id) => (s[id] ? s[id].run + s[id].current : null);
         if (took.length) this.checkResults[label] = Object.assign({}, this.checkResults[label], Object.fromEntries(took.map((r) => [r.id, Object.assign({ of: r.of, rules, given: m.sets[r.with], how: r.how, at: Date.now() / 1000, ha: this.config.version }, r.why ? { why: r.why.slice(0, 300) } : {})])));
         const said = this._checkSaid(label), names = Object.fromEntries((this.checks[label] || []).filter((c) => c.id !== 'fn-rules').map((c) => [c.id, c.name]));
         if (took.length && this.logDays !== 0 && Object.keys(names).every((id) => said[id] && said[id].current)) {
@@ -652,7 +654,7 @@ class FakeHA {
           const rows = ((this.fnlog || (this.fnlog = {}))[label] = this.fnlog[label] || []), last = rows.filter((r) => r.kind === 'checks').pop(), key = (r) => JSON.stringify(['ok', 'failed', 'unsure'].map((k) => (r[k] || []).map((x) => x.id).sort()));
           if (!last || key(last) !== key(row) || rows.slice(rows.indexOf(last) + 1).some((r) => r.kind === 'edited' || r.kind === 'version_made_active')) { rows.push(Object.assign({ id: 'k' + rows.length, at: Date.now() / 1000, kind: 'checks' }, row)); await this.notifyStore({ what: 'log', label, client: '' }); }
         }
-        if (took.length) await this.notifyStore({ what: 'results', label, client: m.client || '' });
+        if (took.some((r) => stood(had, r.id) !== stood(said, r.id))) await this.notifyStore({ what: 'results', label, client: m.client || '' });
         return clone({ now: Date.now() / 1000, known: true, took: took.map((r) => r.id), other, results: this._checkSaid(label), look: this._look() });
       }
       // functions merged (merging.py): a test gives the plan (fake.mergePlan: it, or (m) => it) and the answer; what a merge really

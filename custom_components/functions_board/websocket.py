@@ -994,16 +994,21 @@ async def ws_check_results(hass: HomeAssistant, connection: websocket_api.Active
     async with ch.looking:
         members = board.reader.pieces(label) if board.reader else set()
         now = await board.reader.given_now({k for one in msg["sets"] for k in one} | members | ch.names(label)) if board.reader else None
+        # (0.39.0b16) a board tells every run of its own, also one that came out as it is kept already: the answer says which of the kept
+        # runs it is, and what the board shows goes by that. Such a telling changes nothing for the others, and they aren't told of it
+        had = {cid: (r["run"], r["current"]) for cid, r in ch.said(label, now, members).items()}
         took, other = ch.ran(label, msg["rows"], msg.get("rules"), msg["sets"], msg["answers"], now, members, HA_VERSION)
         ch.looked()
         said, look = ch.said(label, now, members), ch.look()
+        news = any(had.get(r["id"]) != (said[r["id"]]["run"], said[r["id"]]["current"]) for r in took if r["id"] in said)
     if took:
         names = {r["id"]: str(r.get("name") or "")[:200] for r in ch.get(label)}
         # (the list says how all of them stand, once each has been run as it is now)
         if board.log is not None and all(cid in said and said[cid]["current"] for cid in names if cid != RULES_ID):
             board.log.checks(label, {how: [{"id": cid, "name": names[cid], **({"why": r["why"]} if r.get("why") else {})} for cid, r in said.items() if r["how"] == how] for how in HOW})
         board.note_stands(label, said)
-        board.notify(hass, {"what": "results", "label": label, "client": msg.get("client", "")})
+        if news:
+            board.notify(hass, {"what": "results", "label": label, "client": msg.get("client", "")})
     # (known: whether anything could be compared; not while Home Assistant starts, and then what wasn't taken may be right all the same.
     # other, 0.39.0b12: what is known to be of something that is another now, which is no answer on the board that ran it either)
     connection.send_result(msg["id"], {"now": time.time(), "known": now is not None, "took": [r["id"] for r in took], "other": other, "results": said, "look": look})

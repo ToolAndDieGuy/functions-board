@@ -269,6 +269,28 @@ test('0.39.0b11 An answer that comes after the configuration changed is none, an
   check('put back: what is kept from before that is no answer now (looked at again since, it passes)', last.current === false || last.how === 'ok', last);
 });
 
+// (0.39.0b16, an outside audit, A) a board that never hears of a change (the event is lost on its way) showed "Passes, run just now" for as long as
+// it was open, beside the failure every other board had: what came of a check there was shown whatever the integration kept of it
+test('0.39.0b16 What a board shows of its own run goes by what the integration keeps: a change it never heard of, and another board\'s run', async ({ start }) => {
+  const { home, board, another } = await start(MORNING());
+  await kitchen(home);
+  await home.saveCheck('Morning', LIT('c1', 'Den is lit'));
+  await board.open('Morning');
+  const first = (await board.checks())[0];
+  // (from here on this page hears of no change to a configuration)
+  await board.deaf();
+  const was = await home.stored('automation.dawn_light');
+  await home.store('automation.dawn_light', { alias: 'Dawn light', triggers: [{ trigger: 'time', at: '10:30:00' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.den' } }] });
+  const two = await another();
+  await two.board.open('Morning');
+  const there = (await two.board.checks())[0].how, here = await board.checkShows('fails');
+  check('0.39.0b16 a board that missed the change shows what another board found on what there is now, not its own "passes"', first.how === 'passes' && there === 'fails' && !!here && here.how === 'fails', { first, there, shown: await board.checksShown() });
+  // ... and the other way: put back, the other board finds that it passes, and this one says so
+  await home.store('automation.dawn_light', was);
+  const back = await board.checkShows('passes'), kept = await answer(home);
+  check('0.39.0b16 ... and put back, "passes" again, on both', !!back && back.how === 'passes' && !!kept && kept.how === 'ok' && kept.current === true && typeof kept.run === 'string' && (await two.board.checksShown())[0].how === 'passes', { shown: await board.checksShown(), kept });
+});
+
 test('A check that can\'t say, recorded again, captures what it needs, keeps what it had, and is asked for once', async ({ start }) => {
   const { home, board } = await start(HOME());
   // a rule about two things that aren't on the function's board, a check from before it, and in its start a piece that has left the function

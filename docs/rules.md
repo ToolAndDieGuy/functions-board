@@ -66,6 +66,9 @@ its conditions stopped), or a message sent. It can be exactly, at most or at lea
 - **Answered in time**: being so already counts, and so does being so for a moment.
 - Something unavailable or unknown might have been anything. Where that could have broken the rule, the check says it can't
   tell, and names it. It doesn't pass.
+- A rule can be about two things of one entity: *Bed Light must not be on while its brightness is 255*. Each side is asked by
+  itself, so a brightness the sandbox doesn't know (a light turned on with none given) makes the rule one it can't tell, whichever
+  side it is written on.
 - A run that ends before the time a rule allows is up can't be told either. Let the check run on for longer.
 - **A rule that had nothing to say didn't come up.** "When the motion comes on, the light must be on within 10 s" has nothing
   to say in a check where there is no motion. That breaks nothing, and it shows nothing: under the check its line says

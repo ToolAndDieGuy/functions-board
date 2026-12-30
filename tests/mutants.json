@@ -19171,16 +19171,16 @@
  {
   "name": "suggest: a rule the function has is offered again",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: c.runs.size, of: runs.length });",
-  "replace": "if (x && holds(x)) out.push({ x, n: c.runs.size, of: runs.length });",
+  "find": "const h = x && !have.some((y) => sameRule(y, x)) ? holds(x, c.runs) : null;",
+  "replace": "const h = x ? holds(x, c.runs) : null;",
   "suite": "explore",
   "expect": "a rule the function has already is not offered again"
  },
  {
   "name": "suggest: a rule a scenario breaks is offered",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "if (x && !have.some((h) => sameRule(h, x)) && holds(x)) out.push({ x, n: c.runs.size, of: runs.length });",
-  "replace": "if (x && !have.some((h) => sameRule(h, x))) out.push({ x, n: c.runs.size, of: runs.length });",
+  "find": "open++; else if (!res.ok) return null; else if (",
+  "replace": "open++; else if (",
   "suite": "explore",
   "expect": "nothing is offered that a scenario breaks"
  },
@@ -19300,8 +19300,8 @@
  {
   "name": "explore: an offered rule doesn't say how many scenarios show it",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of })),",
-  "replace": "sub: '',",
+  "find": "sub: esc(P('sbx_ex_rule_n', s.n, { of: s.of }) + (s.open ?",
+  "replace": "sub: esc('' + (s.open ?",
   "suite": "board-explore",
   "expect": "rules it seems to keep are read from what it did",
   "only": "finds a way to run each piece"
@@ -20755,8 +20755,8 @@
  {
   "name": "compare: whatever an attribute is set to is the same effect",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "f.state + (Object.keys(f.attrs).length ? ' ' + canon(f.attrs) : '')",
-  "replace": "f.state",
+  "find": "return f.state + (Object.keys(a).length ? ' ' + canon(a) : ''); };",
+  "replace": "return f.state; };",
   "suite": "compare",
   "expect": "a fan mode set to another value is a difference between two versions"
  },
@@ -25735,8 +25735,8 @@
  {
   "name": "outcome: a light turned on is just on, however bright (0.39.0b11, U02)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "{ state: String(e.to), moved, attrs } : null;",
-  "replace": "{ state: String(e.to), moved, attrs: moved ? {} : attrs } : null;",
+  "find": "? { state: String(e.to), moved, attrs, all } : null;",
+  "replace": "? { state: String(e.to), moved, attrs: moved ? {} : attrs, all: moved ? {} : all } : null;",
   "suite": "compare",
   "expect": "a light turned on at another brightness passes"
  },
@@ -25907,8 +25907,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 6;",
-  "replace": "export const ANSWERS = 7;",
+  "find": "export const ANSWERS = 7;",
+  "replace": "export const ANSWERS = 8;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -26301,7 +26301,7 @@
  {
   "name": "compare: one that was broken already is shown before what the change does (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "|| by.find((o) => o.first) || by[0] || null;",
+  "find": "|| by.find((o) => o.first) || by.find(cmpDiffers) || by[0] || null;",
   "replace": "|| by[0] || null;",
   "suite": "compare",
   "expect": "0.39.0b11 the scenario to look at first"
@@ -26327,8 +26327,8 @@
  {
   "name": "compare, board: a scenario doesn't say what the change does in it (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "${many && !on && x.first ? `<p",
-  "replace": "${many && !on && x.first && on ? `<p",
+  "find": "${many && !on && cmpDiffers(x) ? `<p",
+  "replace": "${many && !on && cmpDiffers(x) && on ? `<p",
   "suite": "board-compare",
   "only": "0.39.0b11 Compare: a check that was broken already",
   "expect": "0.39.0b11 ... a scenario that isn't the one shown says what the change does in it"
@@ -27750,16 +27750,16 @@
  {
   "name": "checks, page: refused, the next run of it stands before it is taken (0.39.0b16, F01)",
   "file": "custom_components/functions_board/frontend/lib/confirm.js",
-  "find": "  ran(id, run) { this._one(id).run = run; }",
-  "replace": "  ran(id, run) { const r = this._one(id); r.run = run; r.q.no = false; }",
+  "find": "    r.run = Object.assign(run, { due: run.key != null },",
+  "replace": "    r.q.no = false; r.run = Object.assign(run, { due: run.key != null },",
   "suite": "confirm",
   "expect": "what was refused never stands"
  },
  {
   "name": "checks, page: taken for something else, what was refused stands (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/confirm.js",
-  "find": "if (!r.run || r.run.key === run.key) Object",
-  "replace": "Object",
+  "find": "if (!r.run || r.run.key === run.key) { Object.assign(q,",
+  "replace": "if (true) { Object.assign(q,",
   "suite": "confirm",
   "expect": "what was refused never stands"
  },
@@ -27930,14 +27930,6 @@
   "replace": "  map: (v, m) => (v && ",
   "suite": "services",
   "expect": "a map is a map"
- },
- {
-  "name": "claims: a brightness is left out of what was done (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
-  "find": "export const effectSig = (f) => f.state + (",
-  "replace": "export const effectSig = (f) => f.state + (true ? '' : ",
-  "suite": "claims",
-  "expect": "nothing is said to happen differently"
  },
  {
   "name": "claims: of two that ended the same way only the first is told (0.39.0b16)",
@@ -28118,8 +28110,8 @@
  {
   "name": "unknown: a rule about it holds (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "eng.everVague(id, String(",
-  "replace": "false && eng.everVague(id, String(",
+  "find": "ruleSubjects(x).filter((s) => eng.everVague(s.id, s.attr));",
+  "replace": "ruleSubjects(x).filter((s) => false && eng.everVague(s.id, s.attr));",
   "suite": "services",
   "expect": "0.39.0b16 ... nor a rule about it"
  },
@@ -28372,12 +28364,12 @@
   "expect": "a lamp that makes 127 of 128"
  },
  {
-  "name": "compare: a run that didn't come about here counts as done again (0.39.0b16)",
+  "name": "compare: a run in the record is the nearest start within a minute (0.39.0b16, E)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "x.t >= who.run - OWN_WAY &&",
-  "replace": "",
+  "find": "pairUp([rec], l, OWN_NEAR, {",
+  "replace": "pairUp([rec], l, OWN_WAY, {",
   "suite": "compare",
-  "expect": "nor is one more run of it, by hand"
+  "expect": "what a run did that no run here is known to be"
  },
  {
   "name": "compare: known to be theirs, and still maybe somebody's (0.39.0b16)",
@@ -28468,5 +28460,201 @@
   "suite": "backend",
   "only": "test_boarddata",
   "expect": "test_shared_cases"
+ },
+ {
+  "name": "rules: both sides of a rule go by the first one's attribute (0.39.0b16, B)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "[{ id: x.other, attr: String(x.otherAttr || ''), role: 'other' }]",
+  "replace": "[{ id: x.other, attr: String((x.other === x.id ? x.attr : x.otherAttr) || ''), role: 'other' }]",
+  "suite": "sandbox",
+  "expect": "a rule of a light's state and its own brightness"
+ },
+ {
+  "name": "claims: both sides of a rule go by the first one's attribute (0.39.0b16, B)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "[{ id: x.other, attr: String(x.otherAttr || ''), role: 'other' }]",
+  "replace": "[{ id: x.other, attr: String((x.other === x.id ? x.attr : x.otherAttr) || ''), role: 'other' }]",
+  "suite": "claims",
+  "expect": "a rule of two things is told alike"
+ },
+ {
+  "name": "suggest: a scenario that ended too soon to tell shows the rule (0.39.0b16, F)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "if (res.unsure.length) open++; else if",
+  "replace": "if (res.unsure.length) { if (seen.has(ri)) n++; } else if",
+  "suite": "explore",
+  "expect": "a scenario that ends before the rule's time is up"
+ },
+ {
+  "name": "claims: a scenario that ended too soon to tell shows the rule (0.39.0b16, F)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "if (res.unsure.length) open++; else if",
+  "replace": "if (res.unsure.length) { open++; if (seen.has(ri)) n++; } else if",
+  "suite": "claims",
+  "expect": "shown by n scenarios"
+ },
+ {
+  "name": "compare: the same is what is left when nothing told differs (0.39.0b16, C)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "const same = diffs.length || rest.length ? false : saved.blind",
+  "replace": "const same = diffs.length ? false : saved.blind",
+  "suite": "compare",
+  "expect": "a light asked for by another profile"
+ },
+ {
+  "name": "compare: two runs that went by what isn't known are the same (0.39.0b16, C)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "? false : saved.blind || edited.blind ? null : true;",
+  "replace": "? false : true;",
+  "suite": "compare",
+  "expect": "two runs that went by what isn't known are not"
+ },
+ {
+  "name": "claims: all that came of two runs isn't looked at (0.39.0b16, C)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "const rest = diffs.length ? [] : allDiff(",
+  "replace": "const rest = true ? [] : allDiff(",
+  "suite": "claims",
+  "expect": "is said only of two runs with the same lines"
+ },
+ {
+  "name": "compare, board: asked for differently is the same on the screen (0.39.0b16, C)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "const rest = diffs.length ? [] : allDiff(",
+  "replace": "const rest = true ? [] : allDiff(",
+  "suite": "board-compare",
+  "only": "0.39.0b16 Compare: asked",
+  "expect": "0.39.0b16 the answer doesn't say that nothing happens differently"
+ },
+ {
+  "name": "outcome: a color is told by its red, green and blue first (0.39.0b16, D)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "const SAME = ['rgbww_color', 'rgbw_color', 'rgb_color',",
+  "replace": "const SAME = ['rgb_color', 'rgbw_color', 'rgbww_color',",
+  "suite": "compare",
+  "expect": "all on its white channel"
+ },
+ {
+  "name": "outcome: two things done are the same by what is shown of them (0.39.0b16, D)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "const a = f.all || f.attrs; return f.state",
+  "replace": "const a = f.attrs; return f.state",
+  "suite": "compare",
+  "expect": "two things done are the same by all they came with"
+ },
+ {
+  "name": "compare: a message is told by the first it is for (0.39.0b16, D)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "(to.length ? to : [e.svc]).forEach((key) =>",
+  "replace": "[to[0] || e.svc].forEach((key) =>",
+  "suite": "compare",
+  "expect": "a message to two people"
+ },
+ {
+  "name": "claims: who something was asked of isn't part of what was asked (0.39.0b16, D)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "put('call', e.t, e.key, [e.svc, (e.ents || []).slice().sort(), e.data || null], e);",
+  "replace": "put('call', e.t, e.key, [e.svc, [], e.data || null], e);",
+  "suite": "claims",
+  "expect": "is said only of two runs with the same lines"
+ },
+ {
+  "name": "outcome: a run that takes longer and does no more is the same run (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "[e.outcome || null, e.t], e); }",
+  "replace": "[e.outcome || null, null], e); }",
+  "suite": "compare",
+  "expect": "nor are two runs of which one takes a second longer"
+ },
+ {
+  "name": "claims: a run that takes longer and does no more is the same run (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "[e.outcome || null, e.t], e); }",
+  "replace": "[e.outcome || null, null], e); }",
+  "suite": "claims",
+  "expect": "is said only of two runs with the same lines"
+ },
+ {
+  "name": "checks, page: its own run stands whatever the integration keeps (0.39.0b16, A)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "if (kept && kept.run != null && r.key != null) {",
+  "replace": "if (false) {",
+  "suite": "confirm",
+  "expect": "one check, every order of runs, answers and changes"
+ },
+ {
+  "name": "checks, board: its own run stands whatever the integration keeps (0.39.0b16, A)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "if (kept && kept.run != null && r.key != null) {",
+  "replace": "if (false) {",
+  "suite": "core-saved",
+  "only": "0.39.0b16 What a board shows",
+  "expect": "a board that missed the change shows what another board found"
+ },
+ {
+  "name": "checks, page: a run of its own stands beside another that no longer counts (0.39.0b16, A)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "if (kept.run !== r.mark || (!r.due && kept.current !== true)) return null;",
+  "replace": "if (kept.current === true && kept.run !== r.mark) return null;",
+  "suite": "confirm",
+  "expect": "one check, every order of runs, answers and changes"
+ },
+ {
+  "name": "checks, page: a run never taken stands for good (0.39.0b16, A)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "      else if (!r.due) return null;\n",
+  "replace": "",
+  "suite": "confirm",
+  "expect": "one check, every order of runs, answers and changes"
+ },
+ {
+  "name": "checks: which run is kept isn't told (0.39.0b16, A)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "\"run\": mark({k: r.get(k) for k in (\"of\", \"rules\", \"runs\", \"as\", \"how\", \"why\")})}",
+  "replace": "\"run\": mark({k: r.get(k) for k in (\"of\", \"rules\")})}",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "checks: a run told again is news to every board (0.39.0b16, A)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "        if news:\n",
+  "replace": "        if True:\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_how_checks_came_out_is_kept_with_what_it_is_of"
+ },
+ {
+  "name": "compare: a run in the record that began early by what set it off is no run here (0.39.0b16, E)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": " || one(free.filter((x) => lag(x) != null && x.t >= who.run - OWN_WAY), (x) => x.t + lag(x));",
+  "replace": ";",
+  "suite": "compare",
+  "expect": "one that begins here earlier by just as much"
+ },
+ {
+  "name": "compare: what a run did that is no run here isn't said (0.39.0b16, E)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (ours && run == null && (moved || changed.length)) apart.push(",
+  "replace": "if (false) apart.push(",
+  "suite": "compare",
+  "expect": "what a run did that no run here is known to be"
+ },
+ {
+  "name": "past: a start by hand in the record isn't played (0.39.0b16, E)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "  hand.forEach((s) => starts.push({ t: Math.round(s.t * 1000), id: s.id, ti: null, hand: true }));\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "and a start by hand that Home Assistant recorded is played"
+ },
+ {
+  "name": "past: a start by hand asks the automation's conditions (0.39.0b16, E)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "conds: !x.hand, ti: x.ti }",
+  "replace": "conds: true, ti: x.ti }",
+  "suite": "compare",
+  "expect": "its conditions aren't asked then"
  }
 ]

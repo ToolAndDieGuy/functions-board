@@ -214,3 +214,13 @@ Earlier ones are with the thing they are about.
   made-up cases or on every order there is (`confirm.test.js`, `services.test.js`, `claims.test.js`, `diff/test_services.py`). A fix that adds a case to a list is none of these, and is the next finding.
   The random sequences found one more on the way, as old as b9: a step that had *nothing to do* was taken for one that had *done nothing*, so the Undo after it did nothing and
   said it had. What a step leaves is how things stand, whoever left them so (`back` in `boarddata.py`).
+- **Six findings, one cause: a strong word was what was left over** (an outside audit of the b16 candidate, before it went out). "Passes" stood because no word against it
+  had reached that board; "exactly the same" because the short telling of two runs found nothing; "theirs" because a start was near; "shown by 2 of 2" because nothing
+  was broken; a rule passed because the side that was asked knew its value. Each was the *else* of a search through a summary. → **A strong word has evidence of its own,
+  and is never an else.** *The same*: all of both runs (`allOf`, `allDiff`: `outcome.js`), with `same` true, false or null. *Passes, here*: the run the integration keeps
+  is this one (`Confirms.stands` with `kept`). *Theirs*: a start that is that run, or it stays and is said (`apart`). *Shown by*: scenarios in which it came up and can be
+  told (`open` counts the rest). *Each side of a rule*: asked by itself (`ruleSubjects`). And the test for such a word is an oracle that shares no code with it:
+  `claims.test.js` holds "the same" to every line of the two logs, written as what to leave *out*, so a field the log gets later counts before anyone thinks of it. Widened
+  so, it found one more at once: a run that takes longer and does nothing more was "the same". *Verdicts on the review's own suggestions*: a joined two-page test for A, yes
+  (`tests/core/saved.test.js`, both directions); a rule told alike in both orders, yes for whether it holds and what can't be told, **no** for whether it came up: "must not
+  be X while Y is Z" comes up while Y is Z, which is what the screen says and `docs/rules.md` documents, so the two orders are two rules there.

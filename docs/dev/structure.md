@@ -140,6 +140,12 @@ The parts of the board's class and their registry, the actions, drawing, and the
   was made (`ran`), Home Assistant took it, refused it or said nothing (`heard`), it is run again (`due`). It was four fields in `ui/problems.js`, and each
   round found an order of events they had wrong. `tests/confirm.test.js` plays *every* order of runs, changes, answers late, lost and doubled, to a depth of ten (`FB_DEEP` for more)
   and holds each to what may be said: never a pass of what was refused, never waiting for an answer that can't come. A new thing that can happen to a check is a new move there first.
+  **A board's own run stands only while it is the run the integration keeps** (an outside audit of the b16 candidate, A: a board that missed a change showed its own
+  "Passes" beside the failure every other board had, since what it showed of its own run asked nobody). `Checks.said()` tells which run it keeps (`run`: a mark of what
+  it was of, what it was given and how it came out), `heard()` notes which run the board's own was taken as (`mark`), and `stands(id, of, on, kept)` ends it once another
+  is kept, or the kept one counts no more. `aside()` says what to do then: `'first'`, read everything anew and run once more; `'same'`, that was done on just the same, and
+  there is nothing more to run or tell. Every run is told (there is no "the same as a moment ago" any more), and the integration tells the other boards only when what it
+  keeps changed (`news` in `ws_check_results`), so two boards never tell each other the same thing in turns.
   **Two answers are told apart by which look they are of** (`Checks.looking`, `look()`; `Latest` on the page), never by a clock or the order they came in. What the page takes from an
   answer in `lib/boardsync.js`: the checks and their marks go by `rev`, what came of them by `look`, the rest of the shared data by its own revision. State taken from an answer
   without one of these is a late answer waiting to undo a newer one.

@@ -4,7 +4,7 @@ import { P, T } from '../i18n.js';
 import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { vagueWords } from './engine_vague.js';
-import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, ruleParts, ruleVague, runRule, RULE_KINDS, sbxGoing } from './rules.js';
+import { cleanRule, isRule, ruleCounts, ruleDim, ruleEnts, ruleLanes, ruleParts, ruleVague, runRule, RULE_KINDS, sbxGoing } from './rules.js';
 import { endedOf, runsOf } from './outcome.js';
 import { attrStr } from './values.js';
 import { timeText } from '../times.js';
@@ -120,7 +120,7 @@ export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } 
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
-export const ANSWERS = 6;
+export const ANSWERS = 7;
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
 // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
@@ -293,7 +293,7 @@ export async function playCheck(c, o, live) {
   if (gone.size) gap('absent', { what: gapNames([...gone], o.name), ids: [...gone] });
   // (0.39.0b16) what isn't known here and something went by, whoever it was: the engine notes it as it is read (engine_vague.js), the
   // expectations above too. A rule is held to all of the run, so to whether it was unknown at any point of it
-  c.expect.filter((x) => ruleVague(eng, x)).forEach((x) => ruleEnts(x).forEach((id) => { const e = eng.wasVague.get(id); if (e) gap('vague', { id, what: vagueWords(e) }); }));
+  c.expect.forEach((x) => ruleDim(eng, x).forEach((s) => gap('vague', { id: s.id, what: vagueWords(eng.wasVague.get(s.id)) })));
   eng.leaned.forEach((of, id) => gap('vague', { id, what: vagueWords(of) }));
   eng.unanswered.forEach((svc) => gap('answer', { what: svc }));
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)

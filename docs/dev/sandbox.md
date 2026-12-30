@@ -218,7 +218,13 @@ cards that read alike): `reachIdle` keeps in `ex.idle` what goes on by itself fo
 real)` (`outcome.js`) is what goes differently, and `_sbxExDiffHtml` says it. (after 0.39.0b13) That is more than how it ends: `heldIn(eng)` is how
 long, how often and from when each thing that changed was in each state (`own`: the function set it; who set a thing never decides how long it was so; `lasting`: it
 isn't at the end as it began, so `reachSteps` plays the whole time, as what is said of it is measured over that), `outcomeDiff` gives what differs of it (`held`, `moved`, `sent`, `said`; only of two
-that took as long), and "made no difference" goes by all of it (`wholeSig`). (0.39.0b16) All of these are held to what the runs did by
+that took as long), and "made no difference" goes by all of it (`wholeSig`). **"The same" is said by all of two runs, never by what is told of them** (an outside
+audit of the b16 candidate, C and D): `allOf(log, going)` (`outcome.js`) is every state the run changed with all it came with, every call with all it was asked of
+and with, every event and message, and each run with when it began, how it ended and when; `allDiff` is what two don't share. `cmpPut` hands back `rest` (what
+differs of that where nothing told does) and `same` (true, false, or null where a run went by something unknown), and every "exactly the same" on a screen asks
+`cmpSame` or `cmpDiffers`: `first === null` says only that nothing *told* differs. A call that left something unknown carries what (`dimBy`), so the screen can say
+that the sandbox can't show what the change comes to. Whoever adds a way of telling a run in short (one color of several, the first target of many) changes what is
+shown, and can't change what is the same. (0.39.0b16) All of these are held to what the runs did by
 `tests/claims.test.js`: each time a thing came to a state counts (`in[v].at`), not the first and the sum; words are held by when they were sent (`saidAt`); a run
 that is still at its first wait has begun, and so has one stopped before it did anything; and `reachSteps` plays until each thing the function sets last changed,
 by whoever's hand. A shake's line is told by one scenario of many: `o.wide` is how far
@@ -327,7 +333,7 @@ the right one. An action that names no entity and isn't known is listed, and no 
 | `BACK` 10 s | a light that says it is there and then tells the way | the same |
 | `LAG` 2 s | a device that answered quickly | only a rule with a time; else "can't tell" |
 | `onLine`'s tolerances | a color on its way between two | the same as `OWN_WAY` |
-| `runOf`'s `OWN_WAY` before, `OWN_NEAR` after | that a recorded run and one here are the same one | none: what it did stays, for both. A rule that hangs on when it was is "can't tell" |
+| `runOf`'s `OWN_NEAR` 3 s (and no more: it was `OWN_WAY` before, until an outside audit of the b16 candidate, E) | that a recorded run and a start here at the same moment are the same one; one early by the lag of what set it off is too | a run with no such start stays as recorded, for both, and is told (`apart`): the answer that hangs on it is "can't tell" |
 | `MOMENT` 1 s (`outcome.js`) | two lengths of time that are told apart | words only: no verdict |
 | `LEFT_MS`, `TOLD_MS` (`ui/problems.js`) | when a refused check is tried again, when an answer is told anew | when to ask, never what the answer is (`lib/confirm.js`) |
 
@@ -353,8 +359,13 @@ The unit and the places shown are in the key only where the template can ask for
 state: the run's own, also for what a device reports within five seconds, or a person's. `pastevents.py` `_whose` reads it for the entities the function sets
 (`entities` of `past_events`), with when the run began; `sbxHistory` puts it on the step of that very row (`who`, matched by the recorder's own number `lu`,
 exactly). `cmpOwnOut` goes by it: somebody else's stays (only what changed, so the row's other values don't undo what the edited version set); theirs is left out where
-**that run came about here** (`runOf`: that automation's start nearest to it, one for one, at most `OWN_WAY` earlier: what sets it off here may have been
-slow to say so there) **and set it here**, whatever the value is; else it happened, to both. The logbook tells whose too, and
+**that run came about here** and set it here, whatever the value is; else it happened, to both. (An outside audit of the b16 candidate, E: `runOf` took that
+automation's start nearest to it, up to `OWN_WAY` earlier, "since what sets it off here may have been slow to say so there". Nothing said that the nearest start
+was that run: one started by hand forty seconds after its own trigger was given to the trigger, and what it did was left out of both versions.) `runOf` now takes
+a start only where it is known to be that run: at the same moment (`OWN_NEAR`, by `pairUp`), or early by just the lag of a change of theirs in what set it off (`lag`: a
+row taken out as their own, which the record has later than here). A start by hand is in what `past_events` hands over (`starts` with no `source`), and `sbxPast`
+plays it (`hand: true`; `pastStep`: `conds: false`, as `automation.trigger` runs it; `unknown` `hand` where the edit is to the conditions). What is left is `apart`:
+recorded as theirs, no run here. It stays as recorded and is told as something the answer can't know (`past_apart`), so the verdict that hangs on it is "can't tell". The logbook tells whose too, and
 Conflicts goes by that (`conflict.js`), but it has states only, no attributes. All of the next paragraph is for a change nobody recorded an origin for: before 0.39.0b16 it was
 for every change, and five rounds of findings were about it. `took[].by` says which of the two it was, `told` counts them.
 
