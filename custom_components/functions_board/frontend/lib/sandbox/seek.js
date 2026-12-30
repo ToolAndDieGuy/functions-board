@@ -41,7 +41,8 @@ export const sbxSeekOf = (cfgs, tz) => ({ waits: sbxWaitsIn(cfgs), times: sbxTim
 // (0.39.0) and for a search with more than one thing to find (explore.js), which gives a goal that is never met and looks at
 // every scenario itself: only(step) → whether to do it at all, prefix: steps every scenario begins with, singles: false to
 // leave out each thing by itself, plans: scenarios to play before the made-up ones, random: false for none of those,
-// onRun({ eng, steps, hit }) after each, shrink: ms for cutting down what was found, bare: the plans have the prefix in them
+// onRun({ eng, steps, hit }) after each, shrink: ms for cutting down what was found, bare: the plans have the prefix in them,
+// short: they are over with their last step, and not run on for a day
 // → { found: null | { steps, hit, eng }, tried, all: whether every single thing was tried }
 // (0.39.0b12) Where a config has a template, Home Assistant is asked for it, and a scenario spends its time waiting: then several are
 // played side by side (WIDE of them, or o.wide), and they are asked for together (bench.js). They are taken in one by one in the order they
@@ -65,7 +66,7 @@ export async function sbxSeek(mk, goal, o = {}) {
   // → null
   const play = async (plan, bare, off) => {
     if (off()) return null;
-    const eng = mk(), steps = await eng.follow((bare ? plan : prefix.concat(plan)).concat([{ wait: 'day' }]));
+    const eng = mk(), steps = await eng.follow((bare ? plan : prefix.concat(plan)).concat(o.short ? [] : [{ wait: 'day' }]));
     return off() ? null : { eng, steps };
   };
   // scenarios played side by side and taken in in order, until one does it: next() → the plan of the next one, or null; over(n): no

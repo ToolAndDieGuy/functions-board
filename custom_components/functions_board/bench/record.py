@@ -143,6 +143,7 @@ class Record:
         self.was_dim: dict[str, set[str]] = {}
         self.leaned: dict[str, set[str]] = {}  # ... and something went by
         self.unanswered: set[str] = set()
+        self.since: tuple[int, int] | None = None  # ... first after this line, at this moment: what is written down up to there is certain
         self.coming: dict[str, list[str]] = {}  # what of an entity won't be known once it says what it says next
         self.unknown: dict[str, list[str]] = {}  # ... and what of it wasn't, not told yet
         self.behave: dict[str, tuple[str, int]] = {}  # how a device answers a call: slowly, not at all, by going away
@@ -159,7 +160,7 @@ class Record:
         """From here on it is written down."""
         self.log.clear()
         self.seen.clear()
-        self.n, self.on = 0, True
+        self.n, self.on, self.since = 0, True, None
 
     def anew(self) -> None:
         """Something else is done, or let happen: what goes round for ever is told by what comes of this."""
@@ -208,7 +209,17 @@ class Record:
     # ---- what isn't known
     def lean(self, entity_id: str, attr: str) -> None:
         if self.on and not QUIET.get():
-            self.leaned.setdefault(entity_id, set()).add(attr)
+            self.went_by(entity_id, {attr})
+
+    def went_by(self, entity_id: str, attrs: set[str]) -> None:
+        if attrs:
+            self.leaned.setdefault(entity_id, set()).update(attrs)
+            self.doubt()
+
+    def doubt(self) -> None:
+        """Something goes by what isn't known, here for the first time: what comes after this may have come out otherwise."""
+        if self.since is None:
+            self.since = (self.n, round(Clock.now * 1000))
 
     def is_dim(self, entity_id: str, attr: str) -> bool:
         return attr not in self.sure.get(entity_id, ()) and any(covers(k, attr) for k in self.dim.get(entity_id, ()))
@@ -224,8 +235,7 @@ class Record:
         if not silent:
             self.add("note", entity_id, code="vague", vague=sorted(keys))
         if self.on and self.hears is not None:
-            for k in self.hears(entity_id, keys):
-                self.leaned.setdefault(entity_id, set()).add(k)
+            self.went_by(entity_id, self.hears(entity_id, keys))
 
     def unsaid(self, entity_id: str) -> None:
         """What isn't known of it now, told right after what became of it."""
@@ -237,8 +247,8 @@ class Record:
         if (d := self.dim.get(entity_id)) is None:
             return
         # (whether this is a change at all, for whoever starts on one, hangs on what it was, and that isn't known)
-        if self.on and self.hears is not None and (hang := [a for a in attrs if self.is_dim(entity_id, a)]) and (by := self.hears(entity_id, hang)):
-            self.leaned.setdefault(entity_id, set()).update(by)
+        if self.on and self.hears is not None and (hang := [a for a in attrs if self.is_dim(entity_id, a)]):
+            self.went_by(entity_id, self.hears(entity_id, hang))
         self.sure.setdefault(entity_id, set()).update(attrs)
         d.difference_update(attrs)
         if not d:
@@ -320,6 +330,7 @@ class Blind(dict):
     def _at(self) -> None:
         if (rec := Record.now) is not None and rec.on and not QUIET.get():
             rec.unanswered.add(self._svc)
+            rec.doubt()
 
     def __getitem__(self, key: Any) -> Any:
         self._at()
@@ -432,6 +443,7 @@ class States(StateMachine):
         rec.seen.append(entity_id)
         if state is None:
             rec.absent.add(entity_id)
+            rec.doubt()
         rec.reads.setdefault(entity_id, entity_id not in rec.changed)
         return dimmed(state) if state is not None and entity_id in rec.dim else state
 

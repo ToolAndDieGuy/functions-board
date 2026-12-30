@@ -5,6 +5,8 @@
 //   runEvidence(eng, …) → { asked, gaps }: read once a run is over and what it is held to was asked, before its log is cut down.
 //     What the engine couldn't know counts only where something went by it (engine_vague.js: leaned). Whoever asks may add gaps
 //     of its own (a check: what it was saved with); nobody takes one away.
+//   (0.39.0b16) sure: { line, t }, up to which line of its log, and before which moment, all it went by was known: what is written down up to
+//     there happened, whatever became of the rest. A run something isn't known of at noon did start at eight. Null: all of it.
 //   evidenceComplete(r): nothing was asked and no gap. A run with no such record at all is not complete: that is never an else.
 //   evidenceReason(r, nameOf): the first reason, in words.
 import { P, T } from '../i18n.js';
@@ -28,23 +30,28 @@ export function evidenceReason({ asked, gaps }, nameOf) {
 
 export function runEvidence(eng, { states = eng.real, name, need = [], extra = [], asked = null } = {}) {
   const gaps = [];
+  let sure = null;
+  const from = (line, t) => { if (!sure || line < sure.line) sure = { line, t }; }, ends = (e) => from(e.id - 1, e.t);
   const gap = (why, extra) => { if (!gaps.some((g) => g.why === why && g.id === (extra && extra.id))) gaps.push(Object.assign({ why }, extra || {})); };
 
   eng.log.forEach((e) => {
-    if (e.gap) gap(e.gap, e.key ? Object.assign({ id: e.key }, e.what ? { what: e.what } : {}) : null);
+    if (e.gap) { gap(e.gap, e.key ? Object.assign({ id: e.key }, e.what ? { what: e.what } : {}) : null); ends(e); }
+    if (asked && e.kind === 'ask') ends(e);
   });
   if (eng.halted) gap('halted');
   // what Home Assistant didn't take here though it does at home (there it has a state): nothing it would have done is known
   Object.entries(eng.broken || {}).forEach(([id, e]) => { if (!states[id] || states[id].state !== 'unavailable') gap('broken', { id, what: e || '' }); });
   Object.entries(eng.lost || {}).forEach(([id, e]) => gap('broken', { id, what: e || '' }));
   extra.forEach((g) => gap(g.why, g));
+  if (gaps.some((g) => g.why === 'broken') || extra.length) from(0, eng.t0);
   // what it read while there was no such thing, neither in the scenario nor in the home (by whatever reads: a condition, a template, a trigger)
   const gone = new Set(eng.absent);
-  need.forEach((id) => { if (!states[id] && !eng.changed.has(id)) gone.add(id); });
+  need.forEach((id) => { if (!states[id] && !eng.changed.has(id)) { gone.add(id); from(0, eng.t0); } });
   // (0.39.0b16) ... and what it told to do something: Home Assistant passes over what isn't there, and so what was to come of it isn't known
-  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });
+  eng.log.forEach((e) => { if (e.absent) { gone.add(e.key); ends(e); } });
   if (gone.size) gap('absent', { what: gapNames([...gone], name), ids: [...gone] });
   eng.leaned.forEach((of, id) => gap('vague', { id, what: vagueWords(of) }));
   eng.unanswered.forEach((svc) => gap('answer', { what: svc }));
-  return { asked, gaps };
+  if (eng.since) from(eng.since.line, eng.since.t);
+  return { asked, gaps, sure };
 }

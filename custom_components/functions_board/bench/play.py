@@ -429,7 +429,7 @@ class Scenario:
             going = [{"key": r.key, "t": round(r.t0 * 1000), **({} if r.on else {"waiting": True})} for r in rec.runs.values() if not r.over and (r.on or r.taken)]
             return {
                 "need": stage.need, "log": log[have:], "now": round(Clock.now * 1000), "changed": states, "reads": sorted(e for e, first in rec.reads.items() if first), "heard": sorted(rec.heard), "absent": sorted(rec.absent),
-                "dim": {e: [sorted(k), sorted(rec.sure.get(e, ()))] for e, k in rec.dim.items()}, "was_dim": {e: sorted(k) for e, k in rec.was_dim.items()}, "leaned": {e: sorted(k) for e, k in rec.leaned.items()}, "unanswered": sorted(rec.unanswered),
+                "dim": {e: [sorted(k), sorted(rec.sure.get(e, ()))] for e, k in rec.dim.items()}, "was_dim": {e: sorted(k) for e, k in rec.was_dim.items()}, "leaned": {e: sorted(k) for e, k in rec.leaned.items()}, "unanswered": sorted(rec.unanswered), "since": rec.since,
                 "pending": self.pending(), "paused": sorted(self.paused), "going": going, "halted": rec.halted, "reach": rec.reach, "zwave": [[d, i, v] for (d, i), v in stage.zwave.items()],
                 "unfollowed": stage.unfollowed, "broken": stage.broken, "without": stage.without, "worked": {e: told(st) for e, st in stage.worked.items()}, "lost": rec.lost, "waited": self.waited,
             }

@@ -93,7 +93,7 @@ class Feeds:
             if eid == entity_id or rec.is_dim(eid, ""):
                 continue
             if rule["kind"] == "template":
-                was, rec.leaned = rec.leaned, {}
+                was, rec.leaned = (rec.leaned, rec.since), {}
                 try:
                     ent = self._entity(eid)
                     for t in (getattr(ent, "_template_attrs", None) or {}) if ent else {}:
@@ -102,7 +102,7 @@ class Feeds:
                 except Exception:  # noqa: BLE001 - one that can't be worked out isn't known
                     by = True
                 finally:
-                    rec.leaned = was
+                    rec.leaned, rec.since = was
             else:
                 by = "" in keys and entity_id in [str(rule.get("entity")), *map(str, rule.get("entities") or ())]
             if by:

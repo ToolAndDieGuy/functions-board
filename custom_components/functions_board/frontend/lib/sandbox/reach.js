@@ -22,7 +22,7 @@ const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20, MIXED = 60;
 export function reachLook(eng) {
   const byId = new Map(eng.log.map((x) => [x.id, x]));
   const setter = (x) => { let c = byId.get(x.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
-  const started = new Set(), ran = new Set(), halted = new Set(), unknown = [], own = [], log = [];
+  const started = new Map(), ran = new Map(), halted = new Set(), unknown = [], own = [], log = [], put = (m, k, e) => { if (!m.has(k)) m.set(k, { line: e.id, t: e.t }); };
   const going = sbxGoing(eng);
   let last = eng.t0 == null ? eng.now : eng.t0, asked = 0;
   eng.log.forEach((e) => {
@@ -33,11 +33,11 @@ export function reachLook(eng) {
       if (by) { last = e.t; own.push(e); }
       log.push(Object.assign({ id: e.id, t: e.t, key: e.key, from: e.from == null ? null : String(e.from), to: String(e.to), you: e.by === 'you', set: !!by }, e.attrs ? { attrs: e.attrs } : {}));
     } else if (e.by === 'you') return;
-    else if (e.kind === 'trigger') { started.add(e.key); last = e.t; }
-    else if (e.kind === 'run') { started.add(e.key); (e.outcome === 'stopped' ? halted : ran).add(e.key); last = e.t; }
+    else if (e.kind === 'trigger') { put(started, e.key, e); last = e.t; }
+    else if (e.kind === 'run') { put(started, e.key, e); if (e.outcome === 'stopped') halted.add(e.key); else put(ran, e.key, e); last = e.t; }
     else if (e.kind === 'call') {
-      ran.add(e.key); last = e.t;
-      [e.svc, ...(e.ents || [])].forEach((x) => { if (/^script\.[a-z0-9_]+$/.test(String(x))) started.add(x); });
+      put(ran, e.key, e); last = e.t;
+      [e.svc, ...(e.ents || [])].forEach((x) => { if (/^script\.[a-z0-9_]+$/.test(String(x))) put(started, x, e); });
       if (e.unknown) unknown.push({ svc: e.svc, by: e.key });
     } else if (e.kind === 'ask') asked++;
   });
@@ -47,10 +47,10 @@ export function reachLook(eng) {
     states: left.filter((x) => x.state != null).map((x) => ({ id: x.id, state: x.state })),
     // the values it set, of what it turned on and of what it left on alike: [{ id, attrs: { name: value } }]
     attrs: left.filter((x) => Object.keys(x.attrs).length).map((x) => ({ id: x.id, attrs: x.attrs })),
-    ran: [...ran].sort(),
+    ran: [...ran.keys()].sort(),
     // (0.39.0b12) what a check can expect of each, as a check is held to it: one that did something and was then stopped was offered as one
     // that runs to the end, which the check, played again on just the same, called false
-    ends: [...new Set([...ran, ...halted])].sort().map((id) => endOf(id, eng.log, going)).filter(Boolean).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)),
+    ends: [...new Set([...ran.keys(), ...halted])].sort().map((id) => endOf(id, eng.log, going)).filter(Boolean).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)),
   };
   // (that it was stopped as a loop is the log's to say: `halted` is so only until the next thing is done to it)
   // Explore answers prompts with a placeholder. Only a captured answer can settle a check.
@@ -58,6 +58,14 @@ export function reachLook(eng) {
   out.evidence = evidence;
   if (!evidenceComplete(evidence)) out.uncertain = evidenceReason(evidence, eng.o.name);
   return { started, ran, out, unknown, asked, evidence, loop: !!eng.halted || eng.log.some((e) => e.gap === 'halted'), last, log, sc: null };
+}
+
+// how far one piece got in it for certain: 2 it ran, 1 it was started, 0 neither, and when. (0.39.0b16) A run went by what isn't known from some line of its log on:
+// what is written before that happened all the same. It was held against the whole of it, so an automation that sets a thermostat, whose temperature
+// nobody here can know then, was never said to have been started
+export function reachedBy(look, id) {
+  const { sure } = look.evidence, at = (m) => { const e = m.get(id); return e && (!sure || e.line <= sure.line) ? e : null; }, r = at(look.ran), s = r || at(look.started);
+  return { level: r ? 2 : s ? 1 : 0, t: s ? s.t : null };
 }
 
 // what a search is about. targets: the automations and scripts to find a way to start; goals: [{ key, kind, goal(eng) → what
@@ -74,7 +82,7 @@ export function reachHarvest(ex, r, o = {}) {
   // (fewer things done is better; then fewer steps before the last of them, then less time waited)
   const lastAct = r.steps.reduce((a, s, i) => (s.op !== 'advance' ? i : a), -1);
   const waited = r.steps.slice(0, lastAct + 1).reduce((a, s) => a + (s.op === 'advance' ? s.ms : 0), 0);
-  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: eng.hangsOn, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 };
+  const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: eng.hangsOn, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0, sure: look.evidence.sure };
   ex.tried++;
   look.sc = sc;
   if (look.loop) { if (!ex.loops.length) ex.loops.push(sc); else if (sc.cost < ex.loops[0].cost) ex.loops[0] = sc; }
@@ -84,15 +92,20 @@ export function reachHarvest(ex, r, o = {}) {
   // (each rule is asked of every scenario, also of one that couldn't be followed: "no way found to break it" is only as much as was looked at)
   const told = new Map(ex.goals.filter((g) => g.told).map((g) => [g, hearRule(eng, g.x, { evidence: look.evidence })]));
   told.forEach((x, g) => tally(g.told, x));
-  // One admission point for positive evidence. Keep an inspectable example per reason.
-  if (!evidenceComplete(look.evidence)) {
+  // One admission point for positive evidence. Keep an inspectable example per reason. (Of one that can't be gone by to its end, who got where
+  // before that is known; any other way there is the better one)
+  const whole = evidenceComplete(look.evidence);
+  ex.targets.forEach((t) => {
+    const { level: lvl, t: at } = reachedBy(look, t.id), cost = sc.cost + (whole ? 0 : 1e15);
+    if (lvl > t.level || (lvl && lvl === t.level && cost < t.cost)) { t.level = lvl; t.sc = sc; t.cost = cost; t.at = at; }
+  });
+  if (!whole) {
     const why = look.out.uncertain, prev = ex.incomplete.get(why);
     if (!prev || sc.cost < prev.cost) ex.incomplete.set(why, sc);
     return look;
   }
   ex.targets.forEach((t) => {
-    const lvl = look.ran.has(t.id) ? 2 : look.started.has(t.id) ? 1 : 0;
-    if (lvl > t.level || (lvl && lvl === t.level && sc.cost < t.sc.cost)) { t.level = lvl; t.sc = sc; }
+    const lvl = reachedBy(look, t.id).level;
     // started and stopped: which of its conditions said no (one that was true once is not what keeps it from running)
     if (lvl && t.level < 2 && o.cfgOf) sbxCoverage([eng], [{ id: t.id, cfg: o.cfgOf(t.id) }]).forEach((c) => { if (c.kind === 'cond' && /^condition\/\d+$/.test(c.path)) { const m = t.conds.get(c.path) || { t: false, f: false }; m.t = m.t || c.t; m.f = m.f || c.f; t.conds.set(c.path, m); } });
   });
@@ -244,6 +257,7 @@ export async function sbxReach(mk, ex, o = {}) {
   const inner = innerOf(probe);
   const base = (more) => Object.assign({}, of, { prefix: o.prefix, breathe: o.breathe, seed: (o.seed || 1) + ex.tried, onProgress: () => { if (o.onProgress) o.onProgress(ex); },
     onRun: (r) => reachHarvest(ex, r, { cfgOf, inner }), stopped: done }, more);
+  const goalOf = (t, lvl) => (eng) => { const l = reachLook(eng), h = reachedBy(l, t.id), until = evidenceComplete(l.evidence) ? l.last : h.t; return h.level >= lvl ? { t: until, until } : null; };
   const never = () => null, open = () => [...ex.targets.values()].filter((t) => t.level < 2 && (!o.only || t.id === o.only));
   const wanted = () => open().length || ex.goals.some((g) => !g.found);
   // 1. each thing by itself, and a day with nothing done (once: looking again goes on from where it was)
@@ -278,7 +292,7 @@ export async function sbxReach(mk, ex, o = {}) {
     const all = [reads(t.id), ...up.map((c) => reads(c.id))], only = (s) => all.some((f) => f(s)), n = acts.filter(only).length;
     t.none = !n;
     if (!n || done()) continue;
-    const goal = (eng) => { const l = reachLook(eng); return evidenceComplete(l.evidence) && l.ran.has(t.id) ? { t: l.last, until: l.last } : null; };
+    const goal = goalOf(t, 2);
     const r = await sbxSeek(mk, goal, base({ only, singles: false, plans: (up.length ? up : [{ id: t.id, cfg: cfgOf(t.id) }]).flatMap((c) => reachPlans(c.cfg, acts.filter(reads(c.id)), (id) => probe.get(id), { now: probe.now, tz: o.tz })), max: 150, budget: Math.max(1500, left() / (open().length + 1)), shrink: 1500 }));
     t.tried = (t.tried || 0) + r.tried;
     if (r.tried >= Math.min(LOOKED, n)) t.looked = true;
@@ -304,10 +318,12 @@ export async function sbxReach(mk, ex, o = {}) {
   const trim = Date.now() + Math.max(3000, budget * 0.3);
   for (const t of ex.targets.values()) {
     if (halt() || Date.now() > trim || !t.sc || t.sc.acts < 2 || t.sc.cut) continue;
-    const lvl = t.level, goal = (eng) => { const l = reachLook(eng); return evidenceComplete(l.evidence) && (lvl === 2 ? l.ran : l.started).has(t.id) ? { t: l.last, until: l.last } : null; };
-    await sbxSeek(mk, goal, base({ singles: false, random: false, plans: [seekPlan(reachSteps(t.sc))], bare: true, max: 40, budget: 2500, shrink: 1500, stopped: halt }));
+    await sbxSeek(mk, goalOf(t, t.level), base({ singles: false, random: false, plans: [seekPlan(reachSteps(t.sc))], bare: true, max: 40, budget: 2500, shrink: 1500, stopped: halt }));
     if (t.sc) t.sc.cut = true;
   }
+  // (found only in one that can't be gone by to its end: as much of it as can be, where that has the piece in it, is a scenario to keep)
+  const part = [...ex.targets.values()].filter((t) => t.sc && t.sc.out.uncertain && t.at < t.sc.sure.t).map((t) => seekPlan(seekTrim(t.sc.steps, t.sc.t0, Math.min(t.at + AFTER, t.sc.sure.t - 1))));
+  if (part.length && !halt()) await sbxSeek(mk, never, base({ singles: false, random: false, plans: part, bare: true, short: true, max: part.length, budget: 3000, stopped: halt }));
   await reachIdle(mk, ex, base({}), halt);
   ex.ms += Date.now() - began;
   return ex;
@@ -375,7 +391,7 @@ export function reachResult(ex) {
     tried: ex.tried, ms: ex.ms, singles: ex.singles, pieces,
     // (what goes on with nothing done, over the shortest time played: a day)
     idle: [...ex.idle.values()].sort((a, b) => a.ms - b.ms)[0] || null,
-    scenarios: [...scs.values()].filter((s) => s.covers.length),
+    scenarios: [...scs.values()].filter((s) => s.covers.length && !s.out.uncertain),
     all: scs,
     goals: ex.goals.map((g) => ({ key: g.key, kind: g.kind, x: g.x, found: g.found, tried: g.tried, told: g.told || null })),
     incomplete: [...ex.incomplete.values()].map((sc) => add(sc, null)),

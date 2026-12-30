@@ -27581,7 +27581,7 @@
  {
   "name": "bench: what would have started on what isn't known isn't said (0.39.0b16)",
   "file": "custom_components/functions_board/bench/record.py",
-  "find": "            for k in self.hears(entity_id, keys):\n                self.leaned.setdefault(entity_id, set()).add(k)",
+  "find": "            self.went_by(entity_id, self.hears(entity_id, keys))",
   "replace": "            pass",
   "suite": "services",
   "expect": "0\\.39\\.0b16 \\.\\.\\. a condition on it, and an automation that listens for it, neither"
@@ -27589,7 +27589,7 @@
  {
   "name": "bench: whether it is a change at all, from what isn't known, isn't said (0.39.0b16)",
   "file": "custom_components/functions_board/bench/record.py",
-  "find": "            self.leaned.setdefault(entity_id, set()).update(by)",
+  "find": "            self.went_by(entity_id, self.hears(entity_id, hang))",
   "replace": "            pass",
   "suite": "services",
   "expect": "0\\.39\\.0b16 \\.\\.\\. and a trigger from \"off\" to \"on\" can't be told where it wasn't known to be off"

@@ -24,7 +24,7 @@ export class Sandbox {
     this.o = o; this.real = o.own ? Object.assign({}, o.states) : o.states || {}; this.tz = o.tz; this.now = o.now == null ? Date.now() : o.now; this.t0 = this.now;
     this.items = new Map(); this.log = []; this.changed = new Map(); this.due = []; this.going = []; this.reach = {};
     this.reads = new Set(); this.heard = new Set(); this.absent = new Set(); this.halted = false; this.unfollowed = new Set(); this.broken = {}; this.lost = {}; this.without = {};
-    this.dim = {}; this.wasVague = new Map(); this.leaned = new Map(); this.unanswered = new Set(); this.unheard = 0;
+    this.dim = {}; this.wasVague = new Map(); this.leaned = new Map(); this.unanswered = new Set(); this.since = null; this.unheard = 0;
     this.stepping = false; this.breaks = new Set(); this.paused = new Map(); this.behave = new Map(); this._told = ''; this.given = {};
     this.steps = []; this.answers = {}; this.sid = benchId(); this.have = 0; this.seq = 0; this.devT = new WeakMap(); this._work = Promise.resolve();
     this.zw = new Map(); this.zwv = new Map();
@@ -94,6 +94,7 @@ export class Sandbox {
     this.wasVague = new Map(Object.entries(out.was_dim).map(([k, v]) => [k, new Set(v)]));
     Object.entries(out.leaned).forEach(([k, v]) => v.forEach((a) => this._lean(k, a)));
     out.unanswered.forEach((s) => this.unanswered.add(s));
+    this.since = out.since ? { line: out.since[0], t: out.since[1] } : null;
     this.unfollowed = new Set(Object.keys(out.unfollowed)); this.why = out.unfollowed;
     this.zwv = new Map(out.zwave.map(([dev, id, v]) => [dev + '|' + id, v]));
     out.log.forEach((e) => { this.log.push(this._line(e)); const both = e.kind === 'trigger' && this._fromInto(e); if (both) this.log.push(this._line(both)); });
