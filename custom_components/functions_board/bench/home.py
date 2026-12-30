@@ -24,7 +24,6 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util, slugify, unit_system
 
 from . import calls, feeds, mqtt, record, triggers
-from .clock import Clock
 from .record import Bus, Record, States
 from .things import HELPERS, KINDS, Things, _tells
 
@@ -145,18 +144,22 @@ class Stage:
         self.need: dict[str, Any] | None = None  # what they have to say before this goes on
         self._with_called()
         self.text = json.dumps([*self.items.values(), play.get("derived") or {}], default=str)
-        self.rec = Record(bool(play.get("full")), self.text)
+        self.rec = Record(bool(play.get("full")), bool(play.get("brief")), self.text)
         self.feeds = feeds.Feeds(self)
 
     def _with_called(self) -> None:
         """The scripts these run, and those they run: a function's automation often runs one of another's."""
-        more = self.home.spec.get("scripts") or {}
+        more = {**(self.home.spec.get("scripts") or {}), **(self.play.get("scripts") or {})}
         todo = [json.dumps(c, default=str) for c in self.items.values()]
         while todo:
             for m in calls.WORD.finditer(todo.pop()):
                 if m[1] == "script" and (eid := m[0]) in more and eid not in self.items:
                     self.items[eid] = more[eid]
                     todo.append(json.dumps(more[eid], default=str))
+
+    def given(self, what: str) -> Any:
+        """What is known of the home for these configs (what a device sends, how a Z-Wave node stands): as they say, or the home."""
+        return self.play.get(what) or self.home.spec.get(what) or {}
 
     def follows(self, entity_id: str, keys: list[str]) -> None:
         self.feeds.follow(entity_id, keys)
@@ -165,7 +168,8 @@ class Stage:
         try:
             return triggers.ask(self, kind, what)
         except record.Ask as q:
-            self.need = self.need or {"at": q.args[0], "kind": q.args[1], "what": q.args[2]}
+            run = self.rec.run_now()
+            self.need = self.need or {"at": q.args[0], "kind": q.args[1], "what": q.args[2], "key": run.key if run else None, "cause": run.cause if run else None, "n": self.rec.n}
             raise
 
     # ---- the core of it
@@ -232,14 +236,12 @@ class Stage:
     def _domains(self) -> set[str]:
         """The kinds of thing they name, call or start on; all there are, where one is found out only as it runs."""
         named = {m[1] for m in calls.WORD.finditer(self.text)}
-        if '"homeassistant.' in self.text or "area_id" in self.text or "label_id" in self.text or "floor_id" in self.text or "device_id" in self.text or '"{{' in self.text or '"{%' in self.text or self.home.scenes:
+        if '"homeassistant.' in self.text or "area_id" in self.text or "label_id" in self.text or "floor_id" in self.text or "device_id" in self.text or '"{{' in self.text or '"{%' in self.text or self.home.scenes or self.play.get("scenes"):
             named |= {k.partition(".")[0] for k in self.began}
         return named
 
     async def set_up(self) -> None:
         """All of it, up to the moment before anything happens."""
-        Clock.now = float(self.play["now"]) / 1000
-        Record.now = None
         await self._core()
         hass, rec = self.hass, self.rec
         self._registries()

@@ -255,12 +255,7 @@ export function runRule(x, laneOf, end, log = [], going = []) {
   return Object.assign(r, { unsure: (r.unsure || []).map((u) => { const [id, attr] = unsubj(u.id); return attr ? Object.assign({}, u, { id, attr }) : u; }) });
 }
 // the runs of a sandbox that have begun and aren't over, and those waiting their turn (since when): [{ key, t, waiting }]
-export const sbxGoing = (eng) => {
-  const out = [];
-  if (eng && eng.runs) eng.runs.forEach((list, key) => list.forEach((r) => { if (!r.done && !r.cancelled) out.push({ key, t: r.t0 != null ? r.t0 : eng.now }); }));
-  if (eng && eng.queue) eng.queue.forEach((list, key) => (list || []).forEach((q) => out.push({ key, t: q[3] != null ? q[3] : eng.now, waiting: true })));
-  return out;
-};
+export const sbxGoing = (eng) => (eng ? eng.going : []);
 
 // the states a rule can name for an entity, the likeliest first: what Home Assistant holds it to, else those given (what it
 // was, what the steps set)

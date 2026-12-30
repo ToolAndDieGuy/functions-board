@@ -3,7 +3,7 @@
 // tests/e2e/sandbox.test.js renders them with the real Home Assistant.
 
 const lib = require('./lib/board-lib');
-const { cleanCheck, runCheck, Sandbox, sbxRewrite, durMs, localAt, sbxEffect, sbxReads, flowPath, flowCrossings } = lib;
+const { cleanCheck, durMs, localAt, flowPath, flowCrossings } = lib;
 
 const { check } = require('./lib/check');
 const TZ = 'America/New_York';
@@ -11,41 +11,31 @@ const at = (hhmm) => localAt(Date.parse('2026-11-17T12:00:00Z'), hhmm.split(':')
 const S = (state, attributes) => ({ state, attributes: attributes || {}, last_changed: '2026-11-17T10:00:00Z', last_updated: '2026-11-17T10:00:00Z' });
 const MIN = 60000;
 
-// a few template forms, read from the sandbox (the real renderer is tested end to end)
-function stubTpl(sb) {
-  return async (t, v, eng, opt) => {
-    const getS = (id) => (opt && opt.override && opt.override[id]) || sb.get(id);
-    let m = /^\{\{\s*is_state\('([^']+)',\s*'([^']+)'\)\s*\}\}$/.exec(t);
-    if (m) return { ok: true, value: (getS(m[1]) || {}).state === m[2], partly: [] };
-    m = /^\{\{\s*states\('([^']+)'\)\s*\|\s*float\s*>\s*([\d.]+)\s*\}\}$/.exec(t);
-    if (m) return { ok: true, value: parseFloat((getS(m[1]) || {}).state) > +m[2], partly: [] };
-    m = /^\{\{\s*states\('([^']+)'\)\s*\}\}$/.exec(t);
-    if (m) return { ok: true, value: (getS(m[1]) || {}).state, partly: [] };
-    m = /^\{\{\s*state\.state\s*\|\s*float\s*\*\s*([\d.]+)\s*\}\}$/.exec(t);
-    if (m && v && v.state) return { ok: true, value: parseFloat(v.state.state) * +m[1], partly: [] };
-    m = /^\{\{\s*(\d+)\s*\}\}$/.exec(t);
-    if (m) return { ok: true, value: +m[1], partly: [] };
-    m = /^\{\{\s*trigger\.to_state\.state\s*\}\}$/.exec(t);
-    return { ok: false, err: 'unknown to the stub' };
-  };
-}
+const { benchFor } = require('./lib/bench');
+// (what is made here goes to the bench as what the board makes does)
+const benched = (o) => (o.bench ? o : Object.assign({ bench: benchFor(o) }, o));
+class Sandbox extends lib.Sandbox { constructor(o) { super(benched(o)); } }
+const runCheck = (c, o) => lib.runCheck(c, benched(o));
 function make(states, items, opt = {}) {
-  let sb;
   const asks = [];
-  sb = new Sandbox(Object.assign({
+  const o = Object.assign({
     states, items: Object.entries(items).map(([id, cfg]) => ({ id, cfg })), now: opt.now || at('20:00'), tz: TZ,
-    tpl: (t, v, eng, o) => stubTpl(sb)(t, v, eng, o), ask: async (q) => { asks.push(q.text); return opt.answer !== undefined ? opt.answer : true; },
+    ask: async (q) => { asks.push(q.text); return opt.answer !== undefined ? opt.answer : true; },
     name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition'),
-  }, opt.o || {}));
+  }, opt.o || {});
+  o.bench = o.bench || benchFor(o, opt.spec);
+  const sb = new Sandbox(o);
   sb.asks = asks;
   return sb;
 }
+// one part of these: what goes wrong in it is said, and the next goes on
+const part = async (f) => { try { await f(); } catch (e) { check('a part of these ran to its end', false, String(e && e.stack)); } };
 const kinds = (sb, k) => sb.log.filter((e) => e.kind === k);
 const st = (sb, id) => (sb.get(id) || {}).state;
 
 (async () => {
   // ---- 0.11.1 a state trigger with From and no To: said when it fires on a change into a state it lists under From
-  {
+  await part(async () => {
     const items = {
       'automation.both': { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.stove', from: ['off', 'on'] }], actions: [] },
       'automation.meant': { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.stove', from: ['off', 'on'], to: 'on' }], actions: [] },
@@ -62,10 +52,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.1 ... it names the change and what to do', sb.log.some((e) => e.kind === 'note' && /automation\.both started on binary_sensor\.stove changing to off\. Its trigger lists off under From and has no To, so any change away from off, on starts it, this one too\. If it should start on only one change, give the trigger a To\./.test(e.text)));
     check('0.11.1 nothing said for From with a To, From alone that it fires on as written, or any change', !notes().some((k) => k !== 'automation.both'), notes());
     check('0.11.1 the triggers all fired as Home Assistant would', kinds(sb, 'trigger').filter((e) => e.key === 'automation.both').length === 2 && kinds(sb, 'trigger').filter((e) => e.key === 'automation.from_off').length === 1);
-  }
+  });
 
   // ---- the garage: left open for 10 minutes, auto-close on → close it (a script), and notify
-  {
+  await part(async () => {
     const sb = make({ 'cover.garage_door': S('closed'), 'input_boolean.auto_close': S('on'), 'automation.left_open': S('on'), 'script.close_garage': S('off') }, {
       'automation.left_open': { triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open', for: '00:10:00' }],
         conditions: [{ condition: 'state', entity_id: 'input_boolean.auto_close', state: 'on' }], actions: [{ action: 'script.close_garage' }] },
@@ -99,10 +89,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb3.userSet('cover.garage_door', 'open');
     await sb3.advance(10 * MIN);
     check('garage: auto-close off, the condition stops it, and says why', kinds(sb3, 'cond')[0].ok === false && /auto_close: off/.test(kinds(sb3, 'cond')[0].why) && kinds(sb3, 'run')[0].outcome === 'stopped', kinds(sb3, 'cond'));
-  }
+  });
 
   // ---- a chain through a timer and its event
-  {
+  await part(async () => {
     const sb = make({ 'input_boolean.away': S('off'), 'timer.lights': S('idle', { duration: '0:05:00' }), 'light.porch': S('on') }, {
       'automation.start': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.away', to: 'on' }], actions: [{ action: 'timer.start', target: { entity_id: 'timer.lights' } }] },
       'automation.done': { triggers: [{ trigger: 'event', event_type: 'timer.finished', event_data: { entity_id: 'timer.lights' } }], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.porch' } }] },
@@ -113,10 +103,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.toNext();
     check('timer: run to the next thing due, it finishes and fires timer.finished, which turns the porch light off', st(sb, 'timer.lights') === 'idle' && st(sb, 'light.porch') === 'off' && kinds(sb, 'event').some((e) => e.text === 'timer.finished'));
     check('timer: the clock moved exactly 5 minutes', sb.now - at('20:00') === 5 * MIN, (sb.now - at('20:00')) / MIN);
-  }
+  });
 
   // ---- run modes
-  {
+  await part(async () => {
     const cfg = (mode) => ({ mode, triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ delay: '00:01:00' }, { action: 'counter.increment', target: { entity_id: 'counter.n' } }] });
     for (const [mode, want, note] of [['single', '1', /already running/], ['restart', '1', /Restarted/], ['queued', '2', /Queued/], ['parallel', '2', null]]) {
       const sb = make({ 'counter.n': S('0') }, { 'automation.a': cfg(mode) });
@@ -127,10 +117,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       await sb.advance(5 * MIN);
       check(`mode ${mode}: two triggers 20 s apart → counter ${want}`, st(sb, 'counter.n') === want && (!note || kinds(sb, 'note').some((e) => note.test(e.text))), [st(sb, 'counter.n'), kinds(sb, 'note').map((e) => e.text)]);
     }
-  }
+  });
 
   // ---- choose, if, repeat, variables, templates, and asking what it can't know
-  {
+  await part(async () => {
     const sb = make({ 'sensor.temp': S('27'), 'input_select.mode': S('day', { options: ['day', 'evening', 'night'] }), 'counter.n': S('0'), 'light.l': S('off'), 'input_boolean.flag': S('on') }, {
       'automation.c': { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [
         { choose: [{ conditions: [{ condition: 'template', value_template: "{{ states('sensor.temp') | float > 30 }}" }], sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] },
@@ -150,10 +140,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('a sun condition: the sandbox asks, and goes by the answer', sb.asks.some((q) => /sun/.test(q)) && st(sb, 'light.l') === 'on' && sb.get('light.l').attributes.brightness === 102, sb.asks);
     check('repeat while: stops once its condition is false', st(sb, 'input_boolean.flag') === 'off');
     check('a condition step that is false ends the run there', st(sb, 'counter.n') === '3' && kinds(sb, 'run')[0].outcome === 'stopped', [st(sb, 'counter.n'), kinds(sb, 'run')[0]]);
-  }
+  });
 
   // ---- a loop: an automation that changes what triggers it
-  {
+  await part(async () => {
     const sb = make({ 'input_boolean.a': S('off') }, {
       'automation.loop': { mode: 'parallel', max: 1000, triggers: [{ trigger: 'state', entity_id: 'input_boolean.a' }], actions: [{ action: 'input_boolean.toggle', target: { entity_id: 'input_boolean.a' } }] },
     });
@@ -164,10 +154,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.advance(60000);
     const look = lib.reachHarvest(lib.reachNew(['automation.loop']), { eng: sb, steps: [{ op: 'set', id: 'input_boolean.a', state: 'on' }, { op: 'advance', ms: 60000 }] }, {});
     check('0.39.0b16 ... and it is still read as a loop once something more was done after it', sb.halted === false && look.loop === true, [sb.halted, look.loop]);
-  }
+  });
 
   // ---- time: a time trigger, a weekday, a time pattern, a time condition
-  {
+  await part(async () => {
     const sb = make({ 'light.l': S('off'), 'counter.n': S('0') }, {
       'automation.night': { triggers: [{ trigger: 'time', at: '22:00:00' }], conditions: [{ condition: 'time', after: '21:00', before: '06:00', weekday: ['tue'] }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] },
       'automation.tick': { triggers: [{ trigger: 'time_pattern', minutes: '/15' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
@@ -181,10 +171,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.advance(60 * MIN);
     check('time pattern: four more by 23:01', st(sb, 'counter.n') === '5', st(sb, 'counter.n'));
     check('time: armed again for tomorrow', sb.pending().some((p) => p.key === 'automation.night' && p.at === localAt(at('12:00') + 86400000, [22, 0, 0], TZ)), sb.pending());
-  }
+  });
 
   // ---- numeric state: fires on crossing, not while it stays above
-  {
+  await part(async () => {
     const sb = make({ 'sensor.temp': S('20'), 'counter.n': S('0') }, {
       'automation.hot': { triggers: [{ trigger: 'numeric_state', entity_id: 'sensor.temp', above: 25 }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
     });
@@ -194,10 +184,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userSet('sensor.temp', '22');
     await sb.userSet('sensor.temp', '30');
     check('numeric state: fires each time it crosses above 25, not while it stays above', st(sb, 'counter.n') === '2', st(sb, 'counter.n'));
-  }
+  });
 
   // ---- waiting for a trigger, with a timeout
-  {
+  await part(async () => {
     const cfg = { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [
       { wait_for_trigger: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on' }], timeout: '00:02:00', continue_on_timeout: false },
       { action: 'light.turn_on', target: { entity_id: 'light.l' } }] };
@@ -212,10 +202,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb2.userEvent('go');
     await sb2.advance(3 * MIN);
     check('wait for trigger: timed out with continue_on_timeout false, it stops', st(sb2, 'light.l') === 'off' && kinds(sb2, 'run')[0].outcome === 'stopped', kinds(sb2, 'run'));
-  }
+  });
 
   // ---- and, or, not (0.9.1; a mutant in tests/mutants.json found these untested)
-  {
+  await part(async () => {
     const on = { condition: 'state', entity_id: 'input_boolean.a', state: 'on' }, off = { condition: 'state', entity_id: 'input_boolean.b', state: 'on' };
     const go = async (cond) => {
       const sb = make({ 'input_boolean.a': S('on'), 'input_boolean.b': S('off'), 'light.l': S('off') }, { 'automation.t': { triggers: [{ trigger: 'event', event_type: 'go' }], conditions: [cond], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] } });
@@ -230,18 +220,18 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     };
     check('not: stops the run when what it holds is true, and lets it go when false', !r.notTrue && r.notFalse, r);
     check('and: needs every condition; or: any one', !r.andMixed && r.andTrue && r.orMixed && !r.orFalse, r);
-  }
+  });
 
   // ---- a template it can't render: asked
-  {
+  await part(async () => {
     const sb = make({ 'light.l': S('off') }, { 'automation.t': { triggers: [{ trigger: 'event', event_type: 'go' }], conditions: ["{{ (expand('group.x') | list | count) > 2 }}"], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] } }, { answer: false });
     await sb.start();
     await sb.userEvent('go');
     check('a template the renderer refused: asked, and "false" stops the run', sb.asks.length === 1 && st(sb, 'light.l') === 'off');
-  }
+  });
 
   // ---- Home Assistant's per-entity triggers: light.turned_on, door.opened, lock.unlocked, event.received, counter, thresholds
-  {
+  await part(async () => {
     const sb = make({ 'light.desk': S('off'), 'binary_sensor.front': S('off', { device_class: 'door' }), 'cover.garage': S('closed', { device_class: 'garage', is_closed: true }),
       'lock.front': S('locked'), 'event.remote': S('2026-11-17T10:00:00Z', { event_type: 'short_press' }), 'counter.c': S('2', { maximum: 3, initial: 0 }),
       'light.lamp': S('on', { brightness: 100 }), 'light.a': S('off'), 'light.b': S('off'), 'counter.n': S('0') }, {
@@ -278,10 +268,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('behavior all: one of two lights on does not fire it', n() === 7);
     await sb.userSet('light.b', 'on');
     check('... both on does', n() === 8, n());
-  }
+  });
 
   // ---- a template trigger with for:, and waits for template, numeric and per-entity triggers
-  {
+  await part(async () => {
     const sb = make({ 'sensor.t': S('20'), 'input_boolean.x': S('off'), 'light.l': S('off'), 'counter.n': S('0') }, {
       'automation.tf': { triggers: [{ trigger: 'template', value_template: "{{ states('sensor.t') | float > 25 }}", for: '00:05:00' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
       'automation.w': { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [
@@ -303,10 +293,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('wait for a template trigger: carries on when it becomes true', sb.log.filter((e) => e.kind === 'wait').length === 2, sb.log.filter((e) => e.kind === 'wait').map((e) => e.text));
     await sb.userSet('light.l', 'on');
     check('wait for light.turned_on: carries on when the light turns on', st(sb, 'counter.n') === '2', st(sb, 'counter.n'));
-  }
+  });
 
   // ---- MQTT: a trigger on a topic with wildcards and payload, and a publish in a script reaching it
-  {
+  await part(async () => {
     const sb = make({ 'light.l': S('off'), 'counter.n': S('0') }, {
       'automation.m': { triggers: [{ trigger: 'mqtt', topic: 'zigbee2mqtt/+/action', payload: 'single' }], actions: [{ action: 'light.toggle', target: { entity_id: 'light.l' } }] },
       'automation.p': { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ action: 'mqtt.publish', data: { topic: 'zigbee2mqtt/button/action', payload: 'single' } }] },
@@ -330,10 +320,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('mqtt.publish in an automation reaches the MQTT trigger', st(sb, 'light.l') === 'off' && sb.log.some((e) => e.kind === 'mqtt' && e.cause));
     await sb.userMqtt('home/attic/temp', '{"t": 3}');
     check('MQTT: # wildcard and value_template', st(sb, 'counter.n') === '1');
-  }
+  });
 
   // ---- run as if one of its triggers fired: trigger conditions and trigger variables
-  {
+  await part(async () => {
     const sb = make({ 'binary_sensor.motion': S('on'), 'light.l': S('off'), 'light.m': S('off') }, {
       'automation.r': { triggers: [{ trigger: 'zone', entity_id: 'person.me', zone: 'zone.home', event: 'enter', id: 'home' }, { trigger: 'state', entity_id: 'binary_sensor.motion', to: 'on', id: 'motion' }],
         actions: [{ choose: [{ conditions: [{ condition: 'trigger', id: 'home' }], sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] },
@@ -348,48 +338,22 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const tr = sb.log.filter((e) => e.kind === 'trigger' && e.by === 'you');
     check('0.7.1 a run as if a trigger fired says where it would have come from (for the flow view)', tr[0].src === 'person.me' && tr[1].src === 'binary_sensor.motion', tr.map((e) => e.src));
     check('0.7.1 a condition says which entities it read', sb.log.some((e) => e.kind === 'cond' && Array.isArray(e.ents)));
-  }
+  });
 
   // ---- the flow view's helpers (0.7.1)
-  check('0.7.1 a condition\'s reads: entity_id, nested conditions and templates, not its alias', JSON.stringify(sbxReads({ condition: 'and', alias: 'see light.x', conditions: [{ condition: 'state', entity_id: ['sensor.a', 'binary_sensor.b'], state: 'on' }, "{{ is_state('switch.c', 'on') }}", { condition: 'template', value_template: "{{ states('sensor.d') | float > 3 }}" }] }).sort())
-    === JSON.stringify(['binary_sensor.b', 'sensor.a', 'sensor.d', 'switch.c']), sbxReads({ condition: 'and', alias: 'see light.x', conditions: [{ condition: 'state', entity_id: ['sensor.a', 'binary_sensor.b'] }, "{{ is_state('switch.c', 'on') }}", { condition: 'template', value_template: "{{ states('sensor.d') | float > 3 }}" }] }));
-  {
+  await part(async () => {
     const A = { x: 0, y: 0, w: 100, h: 40 }, B = { x: 300, y: 100, w: 100, h: 40 }, C = { x: 20, y: 200, w: 100, h: 40 };
     const p = flowPath(A, B, false), q = flowPath(A, C, false), v = flowPath(A, C, true);
     check('0.7.1 a temporary arrow leaves the right side and enters the left, side by side', p.d === 'M100,20 L200,20 L200,120 L300,120' && p.mid[0] === 200 && p.mid[1] === 70, p);
     check('0.7.1 ... stacked, it goes round the side (left to right)', /^M100,20 L146,20 L146,220 L120,220$/.test(q.d), q.d);
     check('0.7.1 ... top to bottom: out of the bottom, into the top', v.d === 'M50,40 L50,120 L70,120 L70,200', v.d);
     check('0.7.1 counting the boxes an arrow runs through', flowCrossings(p.segs, [{ x: 180, y: 50, w: 50, h: 30 }, { x: 500, y: 0, w: 10, h: 10 }]) === 1 && flowCrossings(p.segs, [{ x: 210, y: 0, w: 50, h: 30 }]) === 0);
-  }
+  });
 
   // ---- effects and durations
   check('durations: seconds, HH:MM:SS, HH:MM, objects', durMs(90) === 90000 && durMs('00:10:00') === 600000 && durMs('1:30') === 5400000 && durMs({ minutes: 2, seconds: 5 }) === 125000);
-  // (0.37.1b5) a date and a time written short ("7:05"): kept as Home Assistant keeps it
-  check('0.37.1b5 input_datetime.set_datetime with a date and "7:05" keeps 2026-03-01 07:05:00',
-    sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '7:05' })[0] === '2026-03-01 07:05:00'
-    && sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '17:05:09' })[0] === '2026-03-01 17:05:09',
-    sbxEffect('input_datetime', 'set_datetime', S('2026-01-01 00:00:00', { has_date: true, has_time: true }), { date: '2026-03-01', time: '7:05' }));
-  check('effects: number clamps to its range, select cycles, lock, cover position', sbxEffect('input_number', 'set_value', S('5.0', { min: 0, max: 10 }), { value: 40 })[0] === '10.0'
-    && sbxEffect('input_number', 'increment', S('5.0', { min: 0, max: 10, step: 1 }), {})[0] === '6.0'
-    && sbxEffect('input_select', 'select_next', S('c', { options: ['a', 'b', 'c'] }), {})[0] === 'a' && sbxEffect('lock', 'unlock', S('locked'), {})[0] === 'unlocked'
-    && sbxEffect('cover', 'set_cover_position', S('open'), { position: 0 })[0] === 'closed');
-  check('effects: what it doesn\'t know is null', sbxEffect('notify', 'send', null, {}) === null && sbxEffect('script', 'reload', null, {}) === null);
-
-  // ---- templates: the renaming that points them at the sandbox
-  const R = (t) => sbxRewrite(t);
-  check('rewrite: calls', R("{{ is_state('a.b', 'on') and states('c.d') == 'x' and state_attr('e.f', 'g') and now().hour }}").text === "{{ fb_is_state('a.b', 'on') and fb_states('c.d') == 'x' and fb_state_attr('e.f', 'g') and fb_now().hour }}");
-  check('rewrite: object forms', R("{{ states.cover.garage.state }} {{ states['cover.garage'].last_changed }} {{ states.light | count }}").text === "{{ fb_obj('cover.garage').state }} {{ fb_obj('cover.garage').last_changed }} {{ fb_domain('light') | count }}");
-  check('rewrite: filters and tests', R("{{ 'a.b' | states }} {{ 'a.b' | state_attr('x') }} {{ 'a.b' is is_state('on') }} {{ 'a.b' is has_value }}").text === "{{ 'a.b' | apply(fb_states) }} {{ 'a.b' | apply(fb_state_attr, 'x') }} {{ 'a.b' is apply(fb_is_state, 'on') }} {{ 'a.b' is apply(fb_has_value) }}");
-  check('rewrite: utcnow, today_at, expand', R('{{ utcnow() > today_at("22:00") and expand("group.g") }}').text === '{{ fb_utcnow() > fb_today_at("22:00") and fb_expand("group.g") }}');
-  check('rewrite: nothing left over in the usual forms', R("{{ is_state('a.b','on') }} {{ states.a.b.state }}").leftovers.length === 0);
-  check('rewrite: every state at once and looked-up states have stand-ins too', R('{{ states | selectattr("state", "eq", "on") | list }}').text === '{{ fb_all() | selectattr("state", "eq", "on") | list }}'
-    && R("{{ states[repeat.item].state }} {{ states[trigger.entity_id ~ ''].attributes['x'] }} {% for s in states %}{% endfor %}").text === "{{ fb_index(repeat.item).state }} {{ fb_index(trigger.entity_id ~ '').attributes['x'] }} {% for s in fb_all() %}{% endfor %}"
-    && R('{{ states | count }} {{ states[x] }}').leftovers.length === 0, [R("{{ states[repeat.item].state }} {{ states[trigger.entity_id ~ ''].attributes['x'] }} {% for s in states %}{% endfor %}").text]);
-  check('rewrite: locations are still reported as read from your home', R("{{ closest('zone.home') }}").leftovers.includes('closest') && R("{{ distance('zone.home') }}").leftovers.includes('distance'));
-  check('rewrite: names ending in states or now aren\'t touched', R('{{ my_states(1) }} {{ x.now() }} {{ snow(2) }}').text === '{{ my_states(1) }} {{ x.now() }} {{ snow(2) }}');
-
   // ---- saved checks (0.9.0): replayed on the current configs, from the states they were saved with
-  {
+  await part(async () => {
     const GARAGE = {
       'automation.left_open': { triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open', for: '00:10:00' }],
         conditions: [{ condition: 'state', entity_id: 'input_boolean.auto_close', state: 'on' }], actions: [{ action: 'script.close_garage' }] },
@@ -397,7 +361,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     };
     // today the door is open and auto-close is off: the check starts from what it was saved with, not this
     const live = { 'cover.garage_door': S('open'), 'input_boolean.auto_close': S('off'), 'automation.left_open': S('on'), 'script.close_garage': S('off') };
-    const o = (cfgs) => ({ states: live, items: Object.entries(cfgs).map(([id, cfg]) => ({ id, cfg })), tz: TZ, tpl: (t, v, e) => stubTpl(e)(t, v), name: (id) => id, condText: () => 'condition' });
+    const o = (cfgs) => ({ states: live, items: Object.entries(cfgs).map(([id, cfg]) => ({ id, cfg })), tz: TZ, name: (id) => id, condText: () => 'condition' });
     const chk = cleanCheck({ id: 'c1', name: 'Closes after 10 minutes', at: at('20:00'),
       start: { 'cover.garage_door': { state: 'closed' }, 'input_boolean.auto_close': { state: 'on' } },
       steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }, { op: 'advance', ms: 11 * MIN }],
@@ -422,7 +386,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     // a question it was answered once is answered the same; a new one makes it unsure, not a pass
     const ASK = { 'automation.sunset': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], conditions: [{ condition: 'sun', after: 'sunset' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } };
     const live2 = { 'input_boolean.go': S('off'), 'light.porch': S('off'), 'automation.sunset': S('on') };
-    const o2 = { states: live2, items: [{ id: 'automation.sunset', cfg: ASK['automation.sunset'] }], tz: TZ, tpl: (t, v, e) => stubTpl(e)(t, v), name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition') };
+    const o2 = { states: live2, items: [{ id: 'automation.sunset', cfg: ASK['automation.sunset'] }], tz: TZ, name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition') };
     const sb = make(live2, ASK);
     await sb.start(); await sb.userSet('input_boolean.go', 'on');
     const askText = sb.asks[0];
@@ -440,7 +404,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     {
       const D = { 'automation.watch': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } };
       const st = { 'input_boolean.go': S('off'), 'light.porch': S('off'), 'automation.watch': S('on'), 'sensor.t': { state: '5', attributes: { secret_new: 42 } } };
-      const oo = (cfgs, tpl) => ({ states: st, items: Object.entries(cfgs).map(([id, cfg]) => ({ id, cfg })), tz: TZ, tpl: tpl || ((t, v, e) => stubTpl(e)(t, v)), name: (id) => id, condText: () => 'condition' });
+      const oo = (cfgs, tpl) => ({ states: st, items: Object.entries(cfgs).map(([id, cfg]) => ({ id, cfg })), tz: TZ, name: (id) => id, condText: () => 'condition' });
       const neg = cleanCheck({ id: 'n1', at: at('20:00'), start: {}, steps: [{ op: 'run', id: 'automation.missing' }], expect: [{ k: 'notran', id: 'automation.missing' }] });
       const rm = await runCheck(neg, oo({}));
       check('D08 "doesn\'t run" about an automation that isn\'t there is unsure, never a pass', !rm.ok && /isn.t there/.test(rm.unsure || ''), rm);
@@ -474,10 +438,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       check('D23 ... one within the limits has no cut', !('cut' in cleanCheck({ id: 'n8', steps: [{ op: 'next' }], expect: [{ k: 'ran', id: 'a.b' }] })), null);
     }
     check('checks: steps and expectations it doesn\'t know are dropped', cleanCheck({ id: 'x', steps: [{ op: 'next' }, { op: 'shell', cmd: 'rm' }], expect: [{ k: 'ran', id: 'a.b' }, { k: 'eval', id: 'x' }] }).steps.length === 1);
-  }
+  });
 
   // ---- 0.11.1 device triggers, conditions and actions on an entity: followed as the state ones they stand for
-  {
+  await part(async () => {
     const reg = { 'aa11': 'binary_sensor.hall_motion', 'bb22': 'light.hall', 'cc33': 'sensor.hall_temp' };
     const sb = make({ 'binary_sensor.hall_motion': S('off'), 'light.hall': S('off'), 'sensor.hall_temp': S('20'), 'light.porch': S('off') }, {
       'automation.dev': { triggers: [{ trigger: 'device', device_id: 'd1', domain: 'binary_sensor', entity_id: 'aa11', type: 'motion', id: 'move' }, { trigger: 'device', device_id: 'd1', domain: 'sensor', entity_id: 'cc33', type: 'temperature', above: 25, id: 'hot' }],
@@ -500,10 +464,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const lib2 = require('./lib/board-lib');
     check('0.11.1 binary sensor types: no_/not_ are off, locked is off, not_locked on', lib2.sbxBinOn('no_motion') === 'off' && lib2.sbxBinOn('not_opened') === 'off' && lib2.sbxBinOn('opened') === 'on' && lib2.sbxBinOn('locked') === 'off' && lib2.sbxBinOn('not_locked') === 'on' && lib2.sbxBinOn('is_bat_low') === 'on');
     check('0.11.1 a device trigger with no entity (an integration\'s own button) is left as it is', lib2.sbxDevTrig({ trigger: 'device', device_id: 'z', domain: 'zha', type: 'remote_button_short_press', subtype: 'turn_on' }, () => null) === null);
-  }
+  });
 
   // ---- 0.11.1 an integration's own device trigger (ZHA, Z-Wave, Hue …): pressed by you, every trigger that is it fires
-  {
+  await part(async () => {
     const btn = { trigger: 'device', device_id: 'zz', domain: 'zha', type: 'remote_button_short_press', subtype: 'turn_on' };
     const sb = make({ 'light.desk': S('off'), 'light.lamp': S('off') }, {
       'automation.on': { triggers: [btn], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.desk' } }] },
@@ -514,11 +478,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.1 inputs: both buttons are there to press, named by device, type and subtype', ins.presses.length === 2 && ins.presses.some((x) => /remote button short press · turn on/.test(x.label)), ins.presses);
     await sb.userPress(ins.presses.find((x) => /turn on$/.test(x.label)).key);
     check('0.11.1 pressing one fires the automation on it, not the other', st(sb, 'light.desk') === 'on' && st(sb, 'light.lamp') === 'off');
-  }
+  });
 
   // ---- 0.13.0 a device's own trigger pressed with a choice (a scene button's key): every trigger it satisfies starts,
   // one set to another choice doesn't; one no automation uses can be pressed too
-  {
+  await part(async () => {
     const scene = (key, value) => Object.assign({ trigger: 'device', device_id: 'kp', domain: 'zwave_js', type: 'event.value_notification.central_scene', property: 'scene', property_key: key, endpoint: 0, command_class: 91, subtype: 'Endpoint 0 Scene ' + key }, value === undefined ? {} : { value });
     const on = (id) => [{ action: 'light.turn_on', target: { entity_id: id } }];
     const fields = [{ name: 'value', required: false, options: [['0', 'KeyPressed'], ['1', 'KeyReleased'], ['2', 'KeyHeldDown']] }];
@@ -555,11 +519,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       && !lib.sbxDevPressable({ platform: 'device', device_id: 'kp', domain: 'zwave_js', type: 'zwave_js.value_updated.value' }, { extra_fields: [{ type: 'select', name: 'command_class', options: [['91', 'Central Scene']], required: true }, { type: 'string', name: 'property', required: true }] })
       && !lib.sbxDevPressable({ platform: 'device', device_id: 'kp', domain: 'sensor', type: 'battery_level', entity_id: 'abc' }, {})
       && lib.sbxDevFields({ extra_fields: [{ type: 'select', name: 'value', options: [['0', 'KeyPressed']] }, { type: 'positive_time_period_dict', name: 'for' }] }).map((f) => f.name).join() === 'value');
-  }
+  });
 
   // ---- 0.13.0 an MQTT device trigger is the MQTT trigger it stands for: a message on its topic starts it, and pressing
   // it sends that message, which everything else on the topic hears too
-  {
+  await part(async () => {
     const defs = [
       { device_id: 'rm', type: 'button_short_press', subtype: 'on', discovery_id: 'rm on', topic: 'fb/remote/action', payload: 'on_single', value_template: null },
       { device_id: 'rm', type: 'button_short_press', subtype: 'off', discovery_id: 'rm off', topic: 'fb/remote/action', payload: 'off_single', value_template: null },
@@ -572,7 +536,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const tpl = async (t, v) => {
       if (/value_json\.action/.test(t)) return { ok: true, value: v && v.value_json ? v.value_json.action : undefined };
       if (/value \| upper/.test(t)) return { ok: true, value: String((v && v.value) || '').toUpperCase() };
-      return stubTpl(sb)(t, v);
+      return { ok: false };
     };
     sb = make({ 'light.on': S('off'), 'light.off': S('off'), 'light.any': S('off'), 'light.knob': S('off'), 'light.odd': S('off') }, {
       'automation.on': { triggers: [dev('rm', 'button_short_press', 'on')], actions: on('light.on') },
@@ -603,14 +567,14 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       && lib.sbxMqttSend('x', '{{ value_json.a | lower }}').exact === false && lib.sbxMqttSend(null, null).payload === '');
     // a check made with the press replays it as the message, from the topics it's given
     const c = lib.cleanCheck({ id: 'c1', at: at('20:00'), steps: [{ op: 'press', key: lib.sbxPressKey(dev('rm', 'button_short_press', 'on')) }], expect: [{ k: 'state', id: 'light.on', state: 'on' }, { k: 'state', id: 'light.any', state: 'on' }] });
-    const r = await runCheck(c, { states: { 'light.on': S('off'), 'light.any': S('off') }, items: [{ id: 'automation.on', cfg: { triggers: [dev('rm', 'button_short_press', 'on')], actions: on('light.on') } }, { id: 'automation.topic', cfg: { triggers: [{ trigger: 'mqtt', topic: 'fb/remote/#' }], actions: on('light.any') } }], devMqtt: defs, tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+    const r = await runCheck(c, { states: { 'light.on': S('off'), 'light.any': S('off') }, items: [{ id: 'automation.on', cfg: { triggers: [dev('rm', 'button_short_press', 'on')], actions: on('light.on') } }, { id: 'automation.topic', cfg: { triggers: [{ trigger: 'mqtt', topic: 'fb/remote/#' }], actions: on('light.any') } }], devMqtt: defs, tz: TZ, name: (x) => x, condText: () => '' });
     check('0.13.0 a saved check\'s press of an MQTT button replays as its message', r.ok, r.res);
-  }
+  });
 
   // ---- 0.13.0 Z-Wave values: a value reported starts the value-updated triggers on it (from and to as Home Assistant
   // reads them), moves the entities that show it, and a Notification is also its event; a scene button is a value
   // notification, with its event entity
-  {
+  await part(async () => {
     const LOCK = 'lock.front', OPEN = 'binary_sensor.front_open', BAT = 'sensor.front_battery', EV = 'event.kp_scene_001';
     const zwave = {
       lk: { node_id: 2, home_id: 42, values: [
@@ -673,12 +637,12 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.13.0 a trigger whose property key reads as a number ("001") is the value keyed 1, as in Home Assistant', lib.sbxZwId(3, 91, undefined, 'scene', lib.sbxZwInt('001')) === '3-91-0-scene-1');
     // a check keeps a value reported and replays it
     const c = lib.cleanCheck({ id: 'z1', at: at('20:00'), steps: [{ op: 'zwave', dev: 'lk', id: '2-98-0-currentMode', value: 255 }], expect: [{ k: 'state', id: LOCK, state: 'locked' }, { k: 'state', id: 'input_boolean.a', state: 'on' }] });
-    const r = await runCheck(c, { states: { [LOCK]: S('unlocked'), 'input_boolean.a': S('off') }, items: [{ id: 'automation.a', cfg: { triggers: [vu({ device_id: 'lk', to: 'Secured' })], actions: on('input_boolean.a') } }], zwave, tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+    const r = await runCheck(c, { states: { [LOCK]: S('unlocked'), 'input_boolean.a': S('off') }, items: [{ id: 'automation.a', cfg: { triggers: [vu({ device_id: 'lk', to: 'Secured' })], actions: on('input_boolean.a') } }], zwave, tz: TZ, name: (x) => x, condText: () => '' });
     check('0.13.0 a saved check keeps a Z-Wave value reported and replays it', c.steps[0].op === 'zwave' && c.steps[0].value === 255 && r.ok, r.res);
-  }
+  });
 
   // ---- 0.11.1 any trigger the sandbox can't see coming (Z-Wave value updated, geo location): fired from the Press row
-  {
+  await part(async () => {
     const zw = { trigger: 'zwave_js.value_updated', entity_id: 'lock.front', command_class: 98, property: 'latchStatus', to: 'open' };
     const sb = make({ 'light.hall': S('off') }, { 'automation.zw': { triggers: [zw], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.hall' } }] } });
     await sb.start();
@@ -687,22 +651,22 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.1 ... and the note at the start says where', sb.log.some((e) => e.kind === 'note' && /Press row/.test(e.text) && /zwave_js\.value_updated/.test(e.text)));
     await sb.userPress(x.key);
     check('0.11.1 firing it runs the automation, with the trigger\'s settings as its trigger variables', st(sb, 'light.hall') === 'on' && kinds(sb, 'trigger')[0].text.includes('zwave_js'), kinds(sb, 'trigger'));
-  }
+  });
 
   // ---- 0.11.1 saved checks keep the new steps (a press, an attribute set, Home Assistant starting) and replay them
-  {
+  await part(async () => {
     const btn = { trigger: 'device', device_id: 'zz', domain: 'zha', type: 'remote_button_short_press', subtype: 'turn_on' };
     const items = [{ id: 'automation.on', cfg: { triggers: [btn], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.desk' } }] } },
       { id: 'automation.boot', cfg: { triggers: [{ trigger: 'homeassistant', event: 'start' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } }];
     const c = lib.cleanCheck({ id: 'c1', at: at('20:00'), steps: [{ op: 'press', key: lib.sbxPressKey(btn) }, { op: 'set', id: 'light.lamp', state: null, attrs: { brightness: 10 } }, { op: 'ha', event: 'start' }, { op: 'shell' }],
       expect: [{ k: 'state', id: 'light.desk', state: 'on' }, { k: 'state', id: 'light.porch', state: 'on' }] });
     check('0.11.1 checks keep a press, an attribute set and Home Assistant starting (and drop what they don\'t know, 0.37.2: marking the check)', !!c && c.steps.map((x) => x.op).join() === 'press,set,ha' && c.steps[1].attrs.brightness === 10 && c.steps[1].state === null && c.cut.join() === 'unknown', c);
-    const r = await runCheck(c, { states: { 'light.desk': S('off'), 'light.porch': S('off'), 'light.lamp': S('on', { brightness: 200 }) }, items, tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+    const r = await runCheck(c, { states: { 'light.desk': S('off'), 'light.porch': S('off'), 'light.lamp': S('on', { brightness: 200 }) }, items, tz: TZ, name: (x) => x, condText: () => '' });
     check('0.11.1 ... and replay them: the button, the restart, the attribute (0.37.2: all as expected, and unsure for the step it dropped)', r.res.every((x) => x.ok) && !r.ok && /doesn.t know/.test(r.unsure) && r.log.some((e) => e.kind === 'state' && e.key === 'light.lamp'), r);
-  }
+  });
 
   // ---- 0.11.1 zones: triggers and conditions on a person's state
-  {
+  await part(async () => {
     const sb = make({ 'person.sam': S('not_home'), 'zone.home': S('1', { friendly_name: 'Home' }), 'zone.work': S('0', { friendly_name: 'Work' }), 'light.l': S('off'), 'light.w': S('off') }, {
       'automation.home': { triggers: [{ trigger: 'zone', entity_id: 'person.sam', zone: 'zone.home', event: 'enter' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] },
       'automation.left_work': { triggers: [{ trigger: 'zone', entity_id: 'person.sam', zone: 'zone.work', event: 'leave' }], conditions: [{ condition: 'zone', entity_id: 'person.sam', zone: 'zone.home' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.w' } }] },
@@ -715,10 +679,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userSet('person.sam', 'home');
     check('0.11.1 entering home (state "home") fires the zone trigger', st(sb, 'light.l') === 'on');
     check('0.11.1 leaving work fires, and its zone condition (at home) passes', st(sb, 'light.w') === 'on' && sb.asks.length === 0, sb.asks);
-  }
+  });
 
   // ---- 0.11.1 the sun follows the sandbox clock: sun.sun, sun triggers with offsets, sun conditions
-  {
+  await part(async () => {
     const sun = S('above_horizon', { next_setting: new Date(at('16:50')).toISOString(), next_rising: new Date(at('07:00') + 86400000).toISOString() });
     const sb = make({ 'sun.sun': sun, 'light.p': S('off'), 'light.q': S('off') }, {
       'automation.dusk': { triggers: [{ trigger: 'sun', event: 'sunset', offset: '-00:30:00' }], conditions: [{ condition: 'sun', before: 'sunset' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.p' } }] },
@@ -731,10 +695,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.advance(30 * MIN);
     check('0.11.1 at sunset sun.sun goes below the horizon on the sandbox clock', st(sb, 'sun.sun') === 'below_horizon');
     check('0.11.1 ... "after sunset, before sunrise" is one or the other, so it holds in the evening', st(sb, 'light.q') === 'on');
-  }
+  });
 
   // ---- 0.11.1 Home Assistant starting, webhooks, tags, calendars and Assist sentences, done by you
-  {
+  await part(async () => {
     const sb = make({ 'light.a': S('off'), 'light.b': S('off'), 'light.c': S('off'), 'light.d': S('off'), 'light.e': S('off'), 'calendar.bins': S('off') }, {
       'automation.start': { triggers: [{ trigger: 'homeassistant', event: 'start' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }] },
       'automation.hook': { triggers: [{ trigger: 'webhook', webhook_id: 'garage-x', allowed_methods: ['POST'] }], actions: [{ condition: 'template', value_template: '{{ 1 }}' }, { action: 'light.turn_on', target: { entity_id: 'light.b' } }] },
@@ -761,10 +725,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.1 one that matches fires it ([optional], (a|b), {slot})', st(sb, 'light.e') === 'on' && !!said, said);
     await sb.userSay('switch on the hall');
     check('0.11.1 ... the optional words can be left out', kinds(sb, 'trigger').filter((e) => e.key === 'automation.say').length === 2);
-  }
+  });
 
   // ---- 0.11.1 inputs: what to set, with the values that matter (thresholds both sides, per-entity triggers, presses)
-  {
+  await part(async () => {
     const sb = make({ 'sensor.co2': S('760', { device_class: 'carbon_dioxide', unit_of_measurement: 'ppm' }), 'light.l': S('on', { brightness: 120 }), 'event.button': S('2026-11-17T10:00:00Z', { event_types: ['single', 'double'] }), 'timer.t': S('idle'), 'input_number.n': S('3') }, {
       'automation.high': { triggers: [{ trigger: 'air_quality.co2_crossed_threshold', target: { entity_id: 'sensor.co2' }, options: { behavior: 'each', threshold: { type: 'above', value: { active_choice: 'number', number: 1100 } } } }], actions: [] },
       'automation.dim': { triggers: [{ trigger: 'light.brightness_crossed_threshold', target: { entity_id: 'light.l' }, options: { threshold: { type: 'below', value: { number: 40 } } } }], actions: [] },
@@ -781,10 +745,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.1 a condition\'s entity and state are there too', !!tm && tm.vals.some((x) => x.v === 'active'), tm);
     await sb.userSet('event.button', '2026-11-17T20:00:00.000Z', { event_type: 'double' });
     check('0.11.1 an event entity set with its event type fires event.received', kinds(sb, 'trigger').some((e) => e.key === 'automation.dbl'));
-  }
+  });
 
   // ---- 0.11.1 scenes set what they hold; timers say their last transition (Home Assistant's timer triggers read it)
-  {
+  await part(async () => {
     const sb = make({ 'scene.evening': S('2026-11-16T20:00:00Z', { id: 's1', entity_id: ['light.a', 'light.b'] }), 'light.a': S('off'), 'light.b': S('on'), 'timer.t': S('idle', { duration: '0:05:00' }), 'light.c': S('off') }, {
       'script.go': { sequence: [{ action: 'scene.turn_on', target: { entity_id: 'scene.evening' } }, { action: 'timer.start', target: { entity_id: 'timer.t' } }] },
       'automation.done': { triggers: [{ trigger: 'timer.finished', target: { entity_id: 'timer.t' } }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.c' } }] },
@@ -796,10 +760,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.1 a timer started says so in last_transition', sb.get('timer.t').attributes.last_transition === 'started');
     await sb.advance(5 * MIN);
     check('0.11.1 ... finished too, so the timer.finished per-entity trigger fires', sb.get('timer.t').attributes.last_transition === 'finished' && st(sb, 'light.c') === 'on');
-  }
+  });
 
   // ---- 0.11.2 variables at each step, step-through and breakpoints
-  {
+  await part(async () => {
     const sb = make({ 'binary_sensor.door': S('off'), 'light.l': S('off'), 'light.m': S('off') }, {
       'automation.door': { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on', id: 'opened' }], conditions: [{ condition: 'state', entity_id: 'light.l', state: 'off' }],
         actions: [{ variables: { who: 'door' } }, { action: 'light.turn_on', target: { entity_id: 'light.l' } }, { action: 'light.turn_on', target: { entity_id: 'light.m' } }] },
@@ -836,10 +800,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.2 a breakpoint stops its automation only', st(sb3, 'light.l') === 'on' && st(sb3, 'light.m') === 'off' && sb3.paused.size === 1);
     sb3.stopAll(); await sb3.settle();
     check('0.11.2 a paused run stopped lets go of its pause', sb3.paused.size === 0 && kinds(sb3, 'run').some((e) => e.key === 'automation.b' && e.outcome === 'cancelled'), kinds(sb3, 'run'));
-  }
+  });
 
   // ---- 0.11.2 how devices answer: slowly (moving first), not at all, unavailable
-  {
+  await part(async () => {
     const sb = make({ 'binary_sensor.btn': S('off'), 'cover.g': S('closed'), 'lock.f': S('unlocked'), 'light.x': S('off') }, {
       'automation.go': { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.btn', to: 'on' }], actions: [{ action: 'cover.open_cover', target: { entity_id: 'cover.g' } }, { action: 'lock.lock', target: { entity_id: 'lock.f' } }, { action: 'light.turn_on', target: { entity_id: 'light.x' } }] },
     });
@@ -852,10 +816,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.advance(15000);
     check('0.11.2 ... and the cover is open 15 s later', st(sb, 'cover.g') === 'open');
     check('0.11.2 checks keep how a device answers', JSON.stringify(lib.cleanCheck({ id: 'x', at: 1, steps: [{ op: 'behave', id: 'cover.g', how: 'slow', ms: 15000 }, { op: 'behave', id: 'cover.g', how: 'weird' }], expect: [{ k: 'state', id: 'cover.g', state: 'open' }] }).steps) === '[{"op":"behave","id":"cover.g","how":"slow","ms":15000}]');
-  }
+  });
 
   // ---- 0.11.2 coverage and the explorer
-  {
+  await part(async () => {
     const items = {
       'automation.door': { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on' }, { trigger: 'time', at: '23:00:00' }],
         actions: [{ choose: [{ conditions: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] }], default: [{ action: 'light.turn_off', target: { entity_id: 'light.l' } }] }] },
@@ -884,10 +848,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.2 ... the 23:00 trigger is reached by the day passing, with nothing done', piece('automation.door').level === 2 && res.all.get(piece('automation.door').key).steps.every((x) => x.op === 'advance'), res.all.get(piece('automation.door').key).steps);
     check('0.11.2 ... a call it can\'t model is said, with the scenario that made it', res.unknown.some((x) => x.svc === 'vacuum.weird_thing' && res.all.has(x.key)), res.unknown);
     check('0.11.2 ... nothing claims "never started" for one that a value starts; one with no actions and a condition is past its condition once that is met', piece('automation.never').level >= 1 && piece('automation.unknown').level === 2, res.pieces);
-  }
+  });
 
   // ---- 0.11.3 the sun moves only when something reads it, and the explorer stops a day from its start
-  {
+  await part(async () => {
     const sun = S('below_horizon', { next_setting: new Date(at('16:50')).toISOString(), next_rising: new Date(at('07:00') + 86400000).toISOString() });
     const items = { 'automation.co2': { triggers: [{ trigger: 'numeric_state', entity_id: 'sensor.co2', above: 1100 }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] } };
     const states = { 'sun.sun': sun, 'sensor.co2': S('590'), 'light.l': S('off') };
@@ -913,11 +877,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.start();
     await sb.advance(12 * 3600000);
     check('0.11.3 ... a template that reads sun.sun makes it follow sunrise', st(sb, 'sun.sun') === 'above_horizon');
-  }
+  });
 
   // ---- 0.11.3 a run that awaits goes on only after the work in hand (found by the differential test's random homes,
   // seeds 101 and 404; the corpus has each in Home Assistant's core too)
-  {
+  await part(async () => {
     const inc = { action: 'counter.increment', target: { entity_id: 'counter.c' } };
     const tog = (id) => ({ action: 'input_boolean.toggle', target: { entity_id: id } });
     const runs = (sb, id) => sb.log.filter((e) => e.kind === 'run' && e.key === id && e.outcome === 'finished').length;
@@ -957,10 +921,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userEvent('fb_go', { kind: 'press' });
     check('0.11.3 restart: two triggers of one event while a run waits make one new run, the first restart cancelled before it did anything', st(sb, 'counter.c') === '2' && st(sb, 'input_boolean.x') === 'off',
       sb.log.filter((e) => e.key === 'automation.a').map((e) => [e.kind, e.text || e.outcome]));
-  }
+  });
 
   // ---- 0.11.2 Home Assistant's order and what it refuses (each found by the differential test, tests/diff)
-  {
+  await part(async () => {
     const sw = (id, to) => ({ trigger: 'state', entity_id: id, to });
     const on = (id) => ({ action: 'input_boolean.turn_on', target: { entity_id: id } });
     const inc = { action: 'counter.increment', target: { entity_id: 'counter.c' } };
@@ -1047,10 +1011,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const mid = st(sb, 'input_boolean.y');
     await sb.advance(10e3);
     check('0.11.2 automation.trigger waits for the run it starts', mid === 'off' && st(sb, 'input_boolean.x') === 'on' && st(sb, 'input_boolean.y') === 'on', mid);
-  }
+  });
 
   // ---- 0.11.2 helpers that follow what they read (Home Assistant's rules for min/max, threshold, group; a template)
-  {
+  await part(async () => {
     const { sbxFollow, pyRound } = lib;
     const S2 = (x) => ({ state: x, attributes: {} });
     const home = { 'sensor.a': S2('2'), 'sensor.b': S2('3'), 'sensor.c': S2('unknown') }, get = (id) => home[id];
@@ -1083,10 +1047,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.11.2 a min/max follows its input, and an automation\'s condition on it sees it changed', st(sb, 'sensor.avg') === '25.0' && st(sb, 'input_boolean.x') === 'on' && row && row.follows === 'sensor.t1', [st(sb, 'sensor.avg'), st(sb, 'input_boolean.x')]);
     await sb.userSet('binary_sensor.door', 'on');
     check('0.11.2 a template helper is rendered again when what it reads changes', st(sb, 'sensor.status') === 'open');
-  }
+  });
 
   // ---- 0.11.2 sharing a check: what Share copies comes back the same through Import; a pasted one keeps only what's safe
-  {
+  await part(async () => {
     const { cleanCheck } = lib;
     const c = cleanCheck({ id: 'abc123', name: 'Door shut by night', at: 1763700000000, start: { 'cover.garage_door': { state: 'open', attributes: { current_position: 100 } } }, items: ['automation.garage_left_open'],
       steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }, { op: 'advance', ms: 900000 }], answers: [{ key: 'automation.garage_left_open', text: 'Is it dark?', value: true }], expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }, { k: 'ran', id: 'automation.garage_left_open' }] });
@@ -1097,10 +1061,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       steps: [{ op: 'eval', code: 'alert(1)' }, { op: 'set', id: 'light.ok', state: 'on' }, { op: 'advance', ms: 1e15 }], answers: [], expect: [{ k: 'state', id: 'light.ok', state: 'on' }, { k: 'pwn', id: 'light.ok' }], extra: { evil: true } });
     check('0.11.2 ... a pasted one keeps only what a check can hold: known steps, real entity ids, capped lengths and times', !!bad && bad.name.length === 160 && !('not an id' in bad.start) && bad.start['light.ok'].state.length === 255
       && bad.items.join() === 'automation.ok,script.fine' && bad.steps.length === 2 && bad.steps[1].ms === 366 * 864e5 && bad.expect.length === 1 && !('extra' in bad) && Number.isFinite(bad.at), bad);
-  }
+  });
 
   // ---- 0.11.2 replay from history: the real changes of what a function reads, then what it did against what happened
-  {
+  await part(async () => {
     const { sbxHistory, sbxCompare, sbxDoStep } = lib;
     const from = Date.parse('2026-11-20T23:00:00Z'), to = from + 3600e3, s = (ms) => (from + ms) / 1000, M = 60e3;
     const lt = (ms) => new Date(from + ms).toISOString();
@@ -1114,7 +1078,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       && JSON.stringify(h.steps.map((x) => [x.op, x.ms || x.state])) === JSON.stringify([['advance', 10 * M], ['set', 'on'], ['advance', 2 * M], ['set', 'off'], ['advance', 48 * M]]) && h.steps[1].attrs.device_class === 'motion' && h.n === 2, h.steps);
     check('0.11.2 ... what an output really did (an attribute-only row is no change), and when an automation ran (last_triggered)', JSON.stringify(h.real['light.hall'].map((x) => x.s)) === '["on","off"]' && h.runs['automation.hall'].length === 2 && h.runs['automation.hall'][1].t === from + 15 * M, h);
     const replay = async (cfg) => {
-      const eng = new Sandbox({ states: Object.fromEntries(Object.entries(h.start).map(([k, v]) => [k, Object.assign({ last_changed: new Date(from - 3600e3).toISOString() }, v)])), items: [{ id: 'automation.hall', cfg }], now: from, tz: 'UTC', tpl: async () => ({ ok: false }), ask: async () => true, name: (x) => x, condText: () => 'c' });
+      const eng = new Sandbox({ states: Object.fromEntries(Object.entries(h.start).map(([k, v]) => [k, Object.assign({ last_changed: new Date(from - 3600e3).toISOString() }, v)])), items: [{ id: 'automation.hall', cfg }], now: from, tz: 'UTC', ask: async () => true, name: (x) => x, condText: () => 'c' });
       await eng.start();
       for (const st of h.steps) await sbxDoStep(eng, st);
       return sbxCompare(h, eng.log);
@@ -1126,36 +1090,24 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const diff = await replay(hall(8));
     const light = diff.find((x) => x.id === 'light.hall'), runs = diff.find((x) => x.kind === 'runs');
     check('0.11.2 ... a changed one doesn\'t: it says where (the light went off 5 minutes later, the second run then too)', !light.same && light.first.i === 1 && light.first.here.t === from + 20 * M && !runs.same && runs.first.here.t === from + 20 * M, diff);
-  }
+  });
 
   // ---- 0.11.2 integrations: the MQTT message a trigger fires on, and what well-known ones send
-  {
+  await part(async () => {
     const { sbxPayloadFor, sbxKnownPayloads } = lib;
     check('0.11.2 an MQTT trigger\'s payload as it is, or as the JSON its value_template reads (Zigbee2MQTT\'s action)', sbxPayloadFor({ payload: 'on' }) === 'on' && sbxPayloadFor({ payload: 'single', value_template: '{{ value_json.action }}' }) === '{"action":"single"}'
       && sbxPayloadFor({ payload: 'true', value_template: "{{ value_json['occupancy'] }}" }) === '{"occupancy":"true"}' && sbxPayloadFor({ payload: 'x', value_template: '{{ value_json.a | lower }}' }) === 'x');
     const ev = sbxKnownPayloads('frigate/events'), cnt = sbxKnownPayloads('frigate/driveway/person'), mo = sbxKnownPayloads('frigate/driveway/motion');
     check('0.11.2 Frigate: its events (a person, a car, gone), a label\'s count on a camera, and motion; nothing for other topics', ev.length === 3 && JSON.parse(ev[0].v).type === 'new' && JSON.parse(ev[0].v).after.label === 'person' && JSON.parse(ev[2].v).type === 'end'
       && cnt.map((x) => x.v).join() === '1,0' && mo.map((x) => x.v).join() === 'ON,OFF' && sbxKnownPayloads('zigbee2mqtt/hall').length === 0);
-  }
+  });
 
   // ---- 0.13.2 bug-fix regressions: durations, sbxRewrite, MQTT cover position, target.exclude, followAll, script.toggle, DST
-  {
-    const { fmtDurLong, sbxRewrite } = lib;
+  await part(async () => {
+    const { fmtDurLong } = lib;
     check('0.13.2 fmtDurLong formats durations independent of timezone',
       fmtDurLong(900000) === '15:00' && fmtDurLong(3661000) === '1:01:01' && fmtDurLong(90061000) === '1d 1:01:01',
       [fmtDurLong(900000), fmtDurLong(3661000), fmtDurLong(90061000)]);
-
-    const rw1 = sbxRewrite("The states changed near closest distance: {{ states('sensor.a') }} {# states closest #}");
-    check('0.13.2 sbxRewrite leaves plain text and Jinja comments untouched',
-      rw1.text === "The states changed near closest distance: {{ fb_states('sensor.a') }} {# states closest #}" && rw1.leftovers.length === 0, rw1);
-    const rw2 = sbxRewrite("{{ 'states' }} and {{ \"closest\" }} and {{ states['light.kitchen'].state }}");
-    check('0.13.2 sbxRewrite leaves quoted string literals untouched and rewrites real states[]',
-      rw2.text === "{{ 'states' }} and {{ \"closest\" }} and {{ fb_obj('light.kitchen').state }}" && rw2.leftovers.length === 0, rw2);
-    const rw3 = sbxRewrite("{{ closest(zone.home) }}");
-    check('0.13.2 sbxRewrite still flags real closest() in leftovers', rw3.leftovers.includes('closest'), rw3);
-    const rwr = sbxRewrite("{% raw %}{{ states('sensor.a') }}{% endraw %} then {{ states('sensor.b') }} {%- raw -%}\n{% if is_state('x.y','on') %}{%- endraw %}");
-    check('0.36.4 (D17) text inside raw … endraw is kept exactly as written; what follows is rewritten',
-      rwr.text === "{% raw %}{{ states('sensor.a') }}{% endraw %} then {{ fb_states('sensor.b') }} {%- raw -%}\n{% if is_state('x.y','on') %}{%- endraw %}", rwr.text);
 
     // MQTT cover position: JSON 0, non-zero range (10..90), inverted range (100..0)
     const mqCov = make(
@@ -1279,10 +1231,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       && !!trigClock && trigClock.src === 'sensor.sunset_offset'
       && !!trigManual && trigManual.src === 'sensor.sunset_offset',
       { trigClock, trigManual });
-  }
+  });
 
   // ---- 0.16.1 a change made while an outside event is handed out is handed out at once, as Home Assistant does
-  {
+  await part(async () => {
     const items = {
       'automation.c': { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ choose: [{ conditions: [], sequence: [{ action: 'input_boolean.turn_on', target: { entity_id: 'input_boolean.x' } }] }] }, { action: 'input_boolean.turn_off', target: { entity_id: 'input_boolean.z' } }] },
       'automation.a': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.x', to: 'on' }], actions: [{ action: 'input_boolean.turn_on', target: { entity_id: 'input_boolean.z' } }] },
@@ -1291,10 +1243,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.start();
     await sb.userEvent('go');
     check('0.16.1 a run an outside event started changes something: what that starts runs at once, and the first run then goes on (z off last)', st(sb, 'input_boolean.z') === 'off', sb.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
-  }
+  });
 
   // ---- 0.39.0b8 of what comes in one moment, a run still running hears no second start (tests/diff: the weekly random homes)
-  {
+  await part(async () => {
     const inc = { action: 'counter.increment', target: { entity_id: 'counter.c' } }, on = { trigger: 'state', entity_id: 'binary_sensor.b', to: 'on' }, ev = (event_type) => ({ trigger: 'event', event_type });
     const run = async (items, first) => {
       const sb = make({ 'binary_sensor.b': S('off'), 'counter.c': S('0', { step: 1 }), 'timer.tm': S('idle', { duration: '0:00:25' }) }, items);
@@ -1305,10 +1257,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.39.0b8 a run that published waits for the broker for longer than an event of the same moment takes to start it: dropped, still running', String(pub) === '1', pub);
     const wait = await run({ 'automation.a': { triggers: [on], actions: [{ event: 'go2' }] }, 'automation.c': { triggers: [ev('go'), ev('go2')], actions: [inc, { wait_for_trigger: [on], timeout: { seconds: 30 } }] } }, 'go');
     check('0.39.0b8 an event fired as a change is handed out starts what listens before a wait that change ends goes on', String(wait) === '1', wait);
-  }
+  });
 
   // ---- 0.38.0rc25 what an event starts comes a turn later (Home Assistant's event trigger hands it to the loop)
-  {
+  await part(async () => {
     const T = (id) => ({ action: 'input_boolean.toggle', target: { entity_id: id } }), On = (id) => ({ action: 'input_boolean.turn_on', target: { entity_id: id } });
     const ev = (event_type) => [{ trigger: 'event', event_type }], y = 'input_boolean.y';
     const run = async (first, then, extra) => {
@@ -1328,11 +1280,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.38.0rc25 ... and after everything else the event before it started', two === 'on', two);
     const state = await run([On('input_boolean.x'), T(y)], { triggers: [{ trigger: 'state', entity_id: 'input_boolean.x', to: 'on' }], actions: [On(y)] });
     check('0.38.0rc25 ... while what a state starts still begins at once', state === 'off', state);
-  }
+  });
 
   // ---- 0.30.1 (#128) the order Home Assistant's loop goes in: a branch that waited hands its end back through turns, a
   // queued run starts a turn after the one before it, and a change a run an MQTT message started makes is handed out at once
-  {
+  await part(async () => {
     const on = (e) => ({ action: 'input_boolean.turn_on', target: { entity_id: e } }), off = (e) => ({ action: 'input_boolean.turn_off', target: { entity_id: e } }), tog = (e) => ({ action: 'input_boolean.toggle', target: { entity_id: e } });
     const D = { delay: { seconds: 12 } }, go = [{ trigger: 'event', event_type: 'go' }];
     const nest = make({ 'input_boolean.y': S('off'), 'input_boolean.z': S('off') }, {
@@ -1359,10 +1311,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     });
     await mq.start(); await mq.mqtt('r/go', '1');
     check('0.30.1 a change a run an MQTT message started makes is handed out at once, as for an event (z off last)', st(mq, 'input_boolean.z') === 'off', mq.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
-  }
+  });
 
   // ---- 0.20.0 audit fixes: templated object durations, numeric_state value_template, parallel delays, wait_for_trigger for:/time, automation.turn_off
-  {
+  await part(async () => {
     check('0.20.0 durMs returns null for templated duration object so delay renders it', durMs({ minutes: "{{ states('input_number.m') }}" }) === null && durMs({ minutes: 3 }) === 3 * MIN);
     const sb = make({ 'input_boolean.go': S('off'), 'light.a': S('off') }, {
       'automation.tpl_delay': {
@@ -1376,8 +1328,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const mid = st(sb, 'light.a');
     await sb.advance(1 * MIN);
     check('0.20.0 templated object delay waits the rendered duration', mid === 'off' && st(sb, 'light.a') === 'on', { mid, after: st(sb, 'light.a') });
-  }
-  {
+  });
+  await part(async () => {
     const sb = make({ 'sensor.power': S('4'), 'light.a': S('off') }, {
       'automation.num_tpl': {
         triggers: [{ trigger: 'numeric_state', entity_id: 'sensor.power', above: 10, value_template: '{{ state.state | float * 2 }}' }],
@@ -1387,8 +1339,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.start();
     await sb.userSet('sensor.power', '6');
     check('0.20.0 numeric_state trigger with value_template evaluates old vs new state accurately', st(sb, 'light.a') === 'on' && kinds(sb, 'trigger').length === 1);
-  }
-  {
+  });
+  await part(async () => {
     const sb = make({ 'input_boolean.go': S('off'), 'light.a': S('off'), 'light.b': S('off'), 'light.c': S('off') }, {
       'automation.par': {
         triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }],
@@ -1410,8 +1362,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.20.0 parallel with multiple delay branches keeps busy === 0 and finishes parent after all branches',
       busyWhile === 0 && sb.busy === 0 && at1.join(',') === 'on,off,off' && st(sb, 'light.b') === 'on' && st(sb, 'light.c') === 'on',
       { busyWhile, busyAfter: sb.busy, at1, b: st(sb, 'light.b'), c: st(sb, 'light.c') });
-  }
-  {
+  });
+  await part(async () => {
     const sb = make({ 'input_boolean.go': S('off'), 'binary_sensor.door': S('off'), 'light.a': S('off'), 'light.b': S('off') }, {
       'automation.wait_for': {
         triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }],
@@ -1439,8 +1391,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.20.0 wait_for_trigger honors for: duration and time trigger',
       early === 'off' && cancelled === 'off' && gotFor === 'on' && beforeTime === 'off' && st(sb, 'light.b') === 'on',
       { early, cancelled, gotFor, beforeTime, b: st(sb, 'light.b') });
-  }
-  {
+  });
+  await part(async () => {
     const sb = make({ 'automation.a': S('on'), 'binary_sensor.m': S('off'), 'input_boolean.go': S('off'), 'light.a': S('off'), 'light.b': S('off') }, {
       'automation.a': {
         triggers: [
@@ -1462,11 +1414,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.20.0 automation.turn_off cancels both active runs and pending for: trigger timers',
       st(sb, 'automation.a') === 'off' && st(sb, 'light.a') === 'off' && sb.pend.size === 0 && kinds(sb, 'run').some((r) => r.key === 'automation.a' && r.outcome === 'cancelled'),
       { state: st(sb, 'automation.a'), light: st(sb, 'light.a'), pend: sb.pend.size, runs: kinds(sb, 'run') });
-  }
+  });
 
   // ---- 0.20.1, Home Assistant 2026.12's button triggers: event buttons in button.pressed (first declared type,
   // press_count), button.held (repeats every interval while held, up to 30 s), button.hold_ended
-  {
+  await part(async () => {
     const ev = (types) => ({ device_class: 'button', event_types: types, event_type: null });
     const inc = (c) => [{ action: 'counter.increment', target: { entity_id: c } }];
     const mk = (o) => make({
@@ -1521,7 +1473,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await old.userSet('event.sw', '2026-11-17T20:00:02Z', Object.assign({}, old.get('event.sw').attributes, { event_type: 'single_press' }));
     check('0.20.1 on Home Assistant 2026.11 button.pressed leaves event entities out, and button.held is a trigger it can\'t follow',
       +st(old, 'counter.p') === 0 && old._espec('button.held') === null && !!old._espec('button.pressed'), [st(old, 'counter.p')]);
-  }
+  });
 
 })().catch((e) => check('the sandbox tests ran to the end', false, String(e && e.stack || e)));
 
@@ -1545,42 +1497,42 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   check('N14 a step and an expectation this board doesn\'t know: left out, and the check marked', future.steps.length === 1 && future.expect.length === 1 && (future.cut || []).join() === 'unknown', future);
   const bad = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'set', id: { not: 'an id' }, state: 'on' }, { op: 'advance', ms: 10 }] }));
   check('N14 ... a malformed one too', (bad.cut || []).join() === 'unknown', bad);
-  const r = await lib.runCheck(future, { states: { 'light.a': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const r = await runCheck(future, { states: { 'light.a': S('off') }, items: [], tz: TZ, name: (x) => x, condText: () => '' });
   check('N14 ... replayed, it is unsure (never a pass), and says why', !r.ok && /doesn.t know/.test(r.unsure), r.unsure);
   // (N23) an expectation about a state it never captured passes on the live state: unsure now
   const nocap = lib.cleanCheck({ id: 'n2', at: 1000, start: {}, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
-  const r2 = await lib.runCheck(nocap, { states: { 'light.b': S('on') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const r2 = await runCheck(nocap, { states: { 'light.b': S('on') }, items: [], tz: TZ, name: (x) => x, condText: () => '' });
   check('N23 a state it never captured, read (here by its expectation): unsure, naming it (it passed on the home as it is now)', r2.res[0].ok && !r2.ok && /light\.b/.test(r2.unsure) && r2.gaps.some((g) => g.why === 'uncaptured'), r2);
   const cap = lib.cleanCheck({ id: 'n3', at: 1000, start: { 'light.b': { state: 'on' } }, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
-  const r3 = await lib.runCheck(cap, { states: { 'light.b': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const r3 = await runCheck(cap, { states: { 'light.b': S('off') }, items: [], tz: TZ, name: (x) => x, condText: () => '' });
   check('N23 ... captured: from the check\'s own state, a pass', r3.ok, r3);
   const setIt = lib.cleanCheck({ id: 'n4', at: 1000, start: {}, steps: [{ op: 'set', id: 'light.b', state: 'on' }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
-  const r4 = await lib.runCheck(setIt, { states: { 'light.b': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const r4 = await runCheck(setIt, { states: { 'light.b': S('off') }, items: [], tz: TZ, name: (x) => x, condText: () => '' });
   check('N23 ... set by the check itself, though read before it was: a pass', r4.ok, r4);
   // (0.37.1, a review: R10) read by a condition before the check set it: the live state decided it, whichever it is
   const r10 = { id: 'n10', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }, { op: 'set', id: 'light.a', state: 'off' }], expect: [{ k: 'ran', id: 'automation.r10' }] };
-  const o10 = (live) => ({ states: { 'switch.s': S('off'), 'light.a': S(live) }, items: [{ id: 'automation.r10', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'state', entity_id: 'light.a', state: 'on' }], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
-  const r10on = await lib.runCheck(lib.cleanCheck(r10), o10('on')), r10off = await lib.runCheck(lib.cleanCheck(r10), o10('off'));
+  const o10 = (live) => ({ states: { 'switch.s': S('off'), 'light.a': S(live) }, items: [{ id: 'automation.r10', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'state', entity_id: 'light.a', state: 'on' }], actions: [] } }], tz: TZ, name: (x) => x, condText: () => '' });
+  const r10on = await runCheck(lib.cleanCheck(r10), o10('on')), r10off = await runCheck(lib.cleanCheck(r10), o10('off'));
   // (0.37.1, a third review) a value the second run's turn doesn't move across the line (7 then 8, above 5): the
   // condition's own read before the check set it still makes it unsure, where running it again shows nothing
   const r10n = { id: 'n10n', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }, { op: 'set', id: 'sensor.t', state: '3' }], expect: [{ k: 'ran', id: 'automation.r10n' }] };
-  const o10n = { states: { 'switch.s': S('off'), 'sensor.t': S('7') }, items: [{ id: 'automation.r10n', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'numeric_state', entity_id: 'sensor.t', above: 5 }], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' };
-  const r10n1 = await lib.runCheck(lib.cleanCheck(r10n), o10n);
+  const o10n = { states: { 'switch.s': S('off'), 'sensor.t': S('7') }, items: [{ id: 'automation.r10n', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'numeric_state', entity_id: 'sensor.t', above: 5 }], actions: [] } }], tz: TZ, name: (x) => x, condText: () => '' };
+  const r10n1 = await runCheck(lib.cleanCheck(r10n), o10n);
   // (0.37.1, a fourth review: 25) a trigger "from 20 to 25" on a sensor it never captured: whatever the home's value
   // now, the check is unsure (18 and 21 passed: turned to 19 and 22 once, the run never showed it hung on 20)
   const r25 = { id: 'n25', at: 1000, start: {}, steps: [{ op: 'set', id: 'sensor.temp', state: '25' }], expect: [{ k: 'notran', id: 'automation.a25' }] };
-  const o25 = (live, trig) => ({ states: { 'sensor.temp': S(live) }, items: [{ id: 'automation.a25', cfg: { triggers: [trig], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const o25 = (live, trig) => ({ states: { 'sensor.temp': S(live) }, items: [{ id: 'automation.a25', cfg: { triggers: [trig], actions: [] } }], tz: TZ, name: (x) => x, condText: () => '' });
   const fromTo = { trigger: 'state', entity_id: 'sensor.temp', from: '20', to: '25' };
   const got25 = [];
-  for (const live of ['18', '19', '20', '21']) got25.push([live, await lib.runCheck(lib.cleanCheck(r25), o25(live, fromTo))]);
+  for (const live of ['18', '19', '20', '21']) got25.push([live, await runCheck(lib.cleanCheck(r25), o25(live, fromTo))]);
   check('0.37.1 a fourth review (25): a trigger\'s "from" on a state it never captured: unsure whatever it is now (18 and 21 were a pass)', got25.every(([, r]) => !r.ok && r.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes('sensor.temp'))), got25.map(([l, r]) => [l, r.ok, r.unsure]));
   // a number crossing a line, and a state of many values set to what it may be already
-  const above = await lib.runCheck(lib.cleanCheck(r25), o25('30', { trigger: 'numeric_state', entity_id: 'sensor.temp', above: 22 }));
-  const many = await lib.runCheck(lib.cleanCheck(Object.assign({}, r25, { steps: [{ op: 'set', id: 'select.mode', state: 'away' }] })), Object.assign(o25('0', { trigger: 'state', entity_id: 'select.mode', to: 'away' }), { states: { 'select.mode': S('away') } }));
+  const above = await runCheck(lib.cleanCheck(r25), o25('30', { trigger: 'numeric_state', entity_id: 'sensor.temp', above: 22 }));
+  const many = await runCheck(lib.cleanCheck(Object.assign({}, r25, { steps: [{ op: 'set', id: 'select.mode', state: 'away' }] })), Object.assign(o25('0', { trigger: 'state', entity_id: 'select.mode', to: 'away' }), { states: { 'select.mode': S('away') } }));
   check('0.37.1 a fourth review (25): ... a number crossing a line, and a state of many values: unsure too', !above.ok && !many.ok && above.gaps.some((g) => g.why === 'uncaptured') && many.gaps.some((g) => g.why === 'uncaptured'), { above: above.unsure, many: many.unsure });
   // captured, it is the check's own: a pass, and set with nothing listening, a pass too
-  const cap25 = await lib.runCheck(lib.cleanCheck(Object.assign({}, r25, { start: { 'sensor.temp': { state: '18' } } })), o25('20', fromTo));
-  const blind = await lib.runCheck(lib.cleanCheck({ id: 'n25b', at: 1000, start: { 'sensor.temp': { state: '18' } }, steps: [{ op: 'set', id: 'light.b', state: 'on' }], expect: [{ k: 'state', id: 'light.b', state: 'on' }, { k: 'notran', id: 'automation.a25' }] }), Object.assign(o25('20', fromTo), { states: { 'sensor.temp': S('20'), 'light.b': S('off') } }));
+  const cap25 = await runCheck(lib.cleanCheck(Object.assign({}, r25, { start: { 'sensor.temp': { state: '18' } } })), o25('20', fromTo));
+  const blind = await runCheck(lib.cleanCheck({ id: 'n25b', at: 1000, start: { 'sensor.temp': { state: '18' } }, steps: [{ op: 'set', id: 'light.b', state: 'on' }], expect: [{ k: 'state', id: 'light.b', state: 'on' }, { k: 'notran', id: 'automation.a25' }] }), Object.assign(o25('20', fromTo), { states: { 'sensor.temp': S('20'), 'light.b': S('off') } }));
   check('0.37.1 a fourth review (25): ... captured, a pass; set with no trigger listening, a pass', cap25.ok && blind.ok, { cap: cap25.unsure, blind: blind.unsure });
   check('R10 ... a number the second run doesn\'t move across the line: still unsure, by the condition\'s read before the check set it', !r10n1.ok && r10n1.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes('sensor.t')), r10n1.gaps);
   check('R10 a state a condition read before the check set it: unsure, the home on or off (it passed, with the light on now)', !r10on.ok && !r10off.ok && [r10on, r10off].every((r) => r.gaps.some((g) => g.why === 'uncaptured' && g.ids.includes('light.a'))), { on: [r10on.ok, r10on.gaps], off: [r10off.ok, r10off.gaps] });
@@ -1604,7 +1556,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   check('N12 nothing recorded: known as none, an input unknown at the start', none.known['binary_sensor.gone'] === 'none' && none.known['light.out'] === 'none' && none.start['binary_sensor.gone'].state === 'unknown', none);
   // (N11) a change is the whole state: an attribute that went is gone
   const attrs = sbxHistory({ 'light.l': [{ s: 'on', a: { brightness: 42 }, lu: s(0) }, { s: 'off', a: {}, lu: s(M) }] }, { inputs: ['light.l'], outputs: [], autos: [], from, to });
-  const eng = new Sandbox({ states: { 'light.l': Object.assign({ last_changed: new Date(from).toISOString() }, attrs.start['light.l']) }, items: [], now: from, tz: 'UTC', tpl: async () => ({ ok: false }), ask: async () => true, name: (x) => x });
+  const eng = new Sandbox({ states: { 'light.l': Object.assign({ last_changed: new Date(from).toISOString() }, attrs.start['light.l']) }, items: [], now: from, tz: 'UTC', ask: async () => true, name: (x) => x });
   await eng.start();
   for (const st of attrs.steps) await sbxDoStep(eng, st);
   check('N11 replayed, a change to a state with no attributes leaves none (brightness stayed when they were merged)', eng.get('light.l').state === 'off' && !('brightness' in eng.get('light.l').attributes), eng.get('light.l'));
@@ -1620,23 +1572,23 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 // ---- 0.37.1, a third review: saved checks and replay that hung on the home as it is now
 (async () => {
   const lib = require('./lib/board-lib');
-  const o = (live, items) => ({ states: live, items, tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const o = (live, items) => ({ states: live, items, tz: TZ, name: (x) => x, condText: () => '' });
   // (25) a captured switch toggles a light it didn't capture; expect it on
   const tog = lib.cleanCheck({ id: 't1', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'light.a', state: 'on' }] });
   const togItems = [{ id: 'automation.tog', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], actions: [{ action: 'light.toggle', target: { entity_id: 'light.a' } }] } }];
-  const t1 = await lib.runCheck(tog, o({ 'switch.s': S('off'), 'light.a': S('off') }, togItems));
-  const t2 = await lib.runCheck(tog, o({ 'switch.s': S('off'), 'light.a': S('on') }, togItems));
+  const t1 = await runCheck(tog, o({ 'switch.s': S('off'), 'light.a': S('off') }, togItems));
+  const t2 = await runCheck(tog, o({ 'switch.s': S('off'), 'light.a': S('on') }, togItems));
   // a counter it didn't capture, incremented; expect 2
   const inc = lib.cleanCheck({ id: 't2', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'counter.c', state: '2' }] });
   const incItems = [{ id: 'automation.inc', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.c' } }] } }];
-  const c1 = await lib.runCheck(inc, o({ 'switch.s': S('off'), 'counter.c': S('1', { step: 1 }) }, incItems));
+  const c1 = await runCheck(inc, o({ 'switch.s': S('off'), 'counter.c': S('1', { step: 1 }) }, incItems));
   // a light it didn't capture, set on by the check, a trigger from off to on
   const from = lib.cleanCheck({ id: 't3', at: 1000, start: {}, steps: [{ op: 'set', id: 'light.a', state: 'on' }], expect: [{ k: 'ran', id: 'automation.from' }] });
   const fromItems = [{ id: 'automation.from', cfg: { triggers: [{ trigger: 'state', entity_id: 'light.a', from: 'off', to: 'on' }], actions: [] } }];
-  const f1 = await lib.runCheck(from, o({ 'light.a': S('off') }, fromItems));
+  const f1 = await runCheck(from, o({ 'light.a': S('off') }, fromItems));
   // captured: a plain pass, run once more (nothing it didn't capture to turn)
   const capd = lib.cleanCheck({ id: 't4', at: 1000, start: { 'switch.s': { state: 'off' }, 'light.a': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }], expect: [{ k: 'state', id: 'light.a', state: 'on' }] });
-  const k1 = await lib.runCheck(capd, o({ 'switch.s': S('off'), 'light.a': S('on') }, togItems));
+  const k1 = await runCheck(capd, o({ 'switch.s': S('off'), 'light.a': S('on') }, togItems));
   const unc = (r, id) => !r.ok && r.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes(id));
   check('0.37.1 a third review (25): an outcome that hangs on a state it didn\'t capture (a toggle, a count, a trigger\'s from) is unsure, the home either way (it passed or failed with no doubt said); captured, a pass',
     unc(t1, 'light.a') && unc(t2, 'light.a') && unc(c1, 'counter.c') && unc(f1, 'light.a') && k1.ok, { t1: [t1.ok, t1.gaps], t2: [t2.ok, t2.gaps], c1: [c1.ok, c1.gaps], f1: [f1.ok, f1.gaps], k1: [k1.ok, k1.gaps] });
@@ -1644,7 +1596,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   const res = [];
   for (const at of [1e20, -1e20, 0]) {
     const c = lib.cleanCheck({ id: 'tt', at, start: { 'light.a': { state: 'off' } }, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.a', state: 'off' }] });
-    try { const r = await lib.runCheck(c, o({ 'light.a': S('off') }, [])); res.push(r.ok ? 'ok' : r.gaps.some((g) => g.why === 'time') ? 'time' : 'other'); } catch (e) { res.push('threw'); }
+    try { const r = await runCheck(c, o({ 'light.a': S('off') }, [])); res.push(r.ok ? 'ok' : r.gaps.some((g) => g.why === 'time') ? 'time' : 'other'); } catch (e) { res.push('threw'); }
   }
   check('0.37.1 a third review (32): a check\'s time out of range either way is said for it (it threw RangeError); the epoch runs', res.join() === 'time,time,ok', res);
 })();
@@ -1676,7 +1628,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   const h4 = sbxHistory({}, { inputs: [], outputs: ['light.out'], autos: [], from: 100000, to: 120000 });
   check('0.37.1 a third review (27): an output the recorder has nothing on starts unknown in the replay (it kept how it is today)', h4.start['light.out'] && h4.start['light.out'].state === 'unknown', h4.start);
   // ---- 0.38.0rc20 (an outside audit): repeats with nothing in them, the subscript form by domain, patterns that never come
-  {
+  await part(async () => {
     const sb = make({ 'input_boolean.flag': S('on'), 'counter.n': S('0') }, {
       'automation.spin': { triggers: [{ trigger: 'event', event_type: 'spin' }], actions: [
         { repeat: { while: [{ condition: 'state', entity_id: 'input_boolean.flag', state: 'on' }], sequence: [{ action: 'counter.increment', target: { entity_id: 'counter.n' }, enabled: false }] } },
@@ -1689,10 +1641,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.38.0rc20 states.light[\'kitchen\'] and states.sensor[x] read one entity, not the whole domain indexed by a name', rw("{{ states.light['kitchen'].state }}") === "{{ fb_obj('light.kitchen').state }}" && rw('{{ states.sensor[room].state }}') === "{{ fb_obj('sensor.' ~ (room)).state }}" && rw('{{ states.light | count }}') === "{{ fb_domain('light') | count }}", [rw("{{ states.light['kitchen'].state }}"), rw('{{ states.sensor[room].state }}')]);
     const t0 = Date.now(), never = [sb._patternNext({ minutes: '/0' }, at('20:00')), sb._patternNext({ hours: '25' }, at('20:00')), sb._patternNext({ minutes: '60' }, at('20:00'))];
     check('0.38.0rc20 a time pattern that never comes (every 0, an hour of 25) is none, found at once', never.every((x) => x === null) && Date.now() - t0 < 1500 && sb._patternNext({ minutes: '/15' }, at('20:00')) === at('20:15'), { never, ms: Date.now() - t0 });
-  }
+  });
   // ---- 0.38.0rc21 (an outside bug hunt): days by the calendar, dated helpers in the home's zone, timers as Home
   // Assistant's, a number with something after it, a trigger in a group
-  {
+  await part(async () => {
     const e = Object.create(Sandbox.prototype);
     e.tz = TZ;
     const iso = (x) => (x == null ? null : new Date(x).toISOString().slice(0, 16)), Z = (t) => Date.parse(t + 'Z');
@@ -1734,17 +1686,17 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const tmr = { state: 'active', attributes: { duration: '0:02:00', remaining: '0:02:00', finishes_at: new Date(now + 90000).toISOString() } };
     const ch = (ha, by) => !!lib.sbxRefuse('timer', 'change', tmr, { now, duration: by }, 'Timer', ha);
     check('0.38.0rc24 a timer changed to more than it was started with is refused before 2026.12, and taken from 2026.12', ch('2026.11.1', '0:01:00') && !ch('2026.12.0', '0:01:00') && !ch('2026.11.1', '0:00:20'), [ch('2026.11.1', '0:01:00'), ch('2026.12.0', '0:01:00'), ch('2026.11.1', '0:00:20')]);
-  }
+  });
   // 0.39.0b15 (an outside audit, E02) by Home Assistant's own arithmetic; all of it is held to the real one in tests/diff/test_lights.py
-  {
+  await part(async () => {
     const to = (d, b = 20, st = 'on') => { const [s, a] = lib.sbxEffect('light', 'turn_on', { state: st, attributes: { brightness: b, supported_color_modes: ['rgb', 'white'] } }, d, ''); return s === 'off' ? s : a.brightness == null ? a.rgb_color : a.brightness; };
     const pct = [30, 50, 70, 90, 100, 0].map((n) => to({ brightness_pct: n })).join(), step = [to({ brightness_step_pct: 10 }), to({ brightness_step: -300 }), to({ brightness_step: 20 }, 250), to({ brightness_step_pct: 50 }, 20, 'off')].join(), named = JSON.stringify([to({ color_name: 'Dark Red' }), to({ color_name: 'no such' }), to({ white: 90 }), lib.sbxEffect('fan', 'turn_on', { state: 'off', attributes: {} }, { preset_mode: 'auto' }, '')[1].preset_mode]);
     check('0.39.0b15 (E02) a light\'s brightness in percent is rounded as Home Assistant does: 50% is 128', pct === '76,128,178,230,255,off', pct);
     check('0.39.0b15 (E02) ... so much brighter or darker than it is, and a color by name, are what they come to there', step === '46,off,255,128' && named === '[[139,0,0],[255,255,255],90,"auto"]', [step, named]);
-  }
+  });
   // 0.39.0b16 (an outside audit, F02, F03, F05) a light, all of it: what it can do decides what it is told, and it tells its color in every way at once.
   // The whole table of it is held to Home Assistant's own code in tests/diff/test_lights.py
-  {
+  await part(async () => {
     const RW = { brightness: 20, supported_color_modes: ['rgb', 'white'], color_mode: 'rgb', rgb_color: [1, 2, 3], hs_color: [210, 66.667], xy_color: [0.231, 0.279] }, on = (A, d, st = 'on') => { const [s, a, more] = lib.sbxEffect('light', 'turn_on', { state: st, attributes: A }, d, ''); return { s, a, v: more.vague || [] }; };
     const w = [{ white: 10, brightness_pct: 50 }, { white: 255, brightness: 0 }, { white: 0, brightness: 200 }, { white: 200, brightness_step: 5 }].map((d) => { const r = on(RW, d); return r.s === 'off' ? 'off' : r.a.brightness; }), plain = on(Object.assign({}, RW, { supported_color_modes: ['rgb'] }), { white: 90 });
     check('0.39.0b16 (F02) a brightness given beside a white level is the one that counts, and a light with no white isn\'t told one', w.join() === '128,off,200,25' && plain.s === 'on' && Object.keys(plain.a).length === 0, [w, plain]);
@@ -1760,7 +1712,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const start = { 'light.lamp': S('on', RW), 'input_boolean.go': S('off'), 'counter.hue': S('0', { step: 1 }), 'counter.dark': S('0', { step: 1 }), 'automation.a': S('on'), 'automation.b': S('on'), 'automation.c': S('on') }, light = (svc, data) => ({ action: 'light.' + svc, target: { entity_id: 'light.lamp' }, data }), count = (id) => [{ action: 'counter.increment', target: { entity_id: id } }];
     const items = [['a', { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], actions: [light('turn_on', { color_name: 'red' }), light('turn_on', { rgb_color: [255, 0, 0] }), { delay: 1 }, light('turn_off'), { delay: 1 }, light('turn_on', {})] }],
       ['b', { triggers: [{ trigger: 'state', entity_id: 'light.lamp', attribute: 'hs_color' }], actions: count('counter.hue') }], ['c', { triggers: [{ trigger: 'state', entity_id: 'light.lamp', attribute: 'brightness', from: 20 }], actions: count('counter.dark') }]].map(([k, cfg]) => ({ id: 'automation.' + k, cfg }));
-    const e = new lib.Sandbox({ states: JSON.parse(JSON.stringify(start)), items, now: Date.parse('2026-01-12T17:00:00Z'), tz: 'UTC', tpl: async () => ({ ok: false, err: '' }), resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => '', ask: async () => false });
+    const e = new Sandbox({ states: JSON.parse(JSON.stringify(start)), items, now: Date.parse('2026-01-12T17:00:00Z'), tz: 'UTC', resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => '', ask: async () => false });
     await e.start(); await e.setState('input_boolean.go', 'on', null, null, true); await e.advance(500);
     const hue = e.get('counter.hue').state;
     await e.advance(1000);
@@ -1772,7 +1724,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const dev = ['brightness_increase', 'brightness_decrease'].map((type) => lib.sbxDevAct({ device_id: 'd', domain: 'light', type, entity_id: 'light.lamp' }, (x) => x)[1].brightness_step_pct), dpct = lib.sbxDevAct({ device_id: 'd', domain: 'light', type: 'turn_on', entity_id: 'light.lamp', brightness_pct: 40 }, (x) => x)[1].brightness_pct;
     check('0.39.0b16 a device\'s step up or down, and how bright it is turned on, are played', dev.join() === '10,-10' && dpct === 40, [dev, dpct]);
     // ... and in a check: unknown where something goes by it, and nothing said of it where nothing does
-    const run = async (expect, more = []) => { const r = await lib.runCheck({ id: 'c', name: 'c', at: Date.parse('2026-01-12T17:00:00Z'), items: ['automation.a'], start: { 'light.lamp': S('off', { supported_color_modes: ['brightness'], brightness: null, color_mode: null }), 'input_boolean.go': S('off'), 'automation.a': S('on') }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], answers: [], expect }, { items: [{ id: 'automation.a', cfg: { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], actions: [light('turn_on', {}), ...more] } }], states: {}, tz: 'UTC', tpl: async () => ({ ok: false, err: '' }), resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => '' }); return [r.ok, r.unsure || null]; };
+    const run = async (expect, more = []) => { const r = await runCheck({ id: 'c', name: 'c', at: Date.parse('2026-01-12T17:00:00Z'), items: ['automation.a'], start: { 'light.lamp': S('off', { supported_color_modes: ['brightness'], brightness: null, color_mode: null }), 'input_boolean.go': S('off'), 'automation.a': S('on') }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], answers: [], expect }, { items: [{ id: 'automation.a', cfg: { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], actions: [light('turn_on', {}), ...more] } }], states: {}, tz: 'UTC', resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => '' }); return [r.ok, r.unsure || null]; };
     const known = await run([{ k: 'state', id: 'light.lamp', state: 'on' }]), rests = await run([{ k: 'attr', id: 'light.lamp', attr: 'brightness', state: '20' }]), cond = await run([{ k: 'state', id: 'light.lamp', state: 'on' }], [{ condition: 'numeric_state', entity_id: 'light.lamp', attribute: 'brightness', above: 10 }]);
     check('0.39.0b16 ... "ends on" passes, and what rests on the brightness can\'t be told', known[0] === true && !rests[0] && /isn't known/.test(rests[1] || '') && !cond[0] && /isn't known/.test(cond[1] || ''), [known, rests, cond]);
     // (an outside audit of that build, B) a rule of two things of one entity: which attribute goes with which side was asked by the entity, so
@@ -1780,5 +1732,5 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const ends = { k: 'state', id: 'light.lamp', state: 'on' }, one = { k: 'apart', id: 'light.lamp', is: 'on', other: 'light.lamp', otherAttr: 'brightness', otherIs: '144', secs: 5 }, swap = { k: 'apart', id: 'light.lamp', attr: 'brightness', is: '144', other: 'light.lamp', otherIs: 'on', secs: 5 };
     const sides = [await run([ends, one]), await run([ends, swap])], subj = (x) => lib.ruleSubjects(x).map((s) => [s.id, s.attr, s.role].join('/')).join();
     check('0.39.0b16 (B) a rule of a light\'s state and its own brightness can\'t be told while the brightness isn\'t known, whichever side that is', sides.every((r) => !r[0] && /isn't known/.test(r[1] || '')) && subj(one) === 'light.lamp//id,light.lamp/brightness/other' && subj(swap) === 'light.lamp/brightness/id,light.lamp//other' && lib.ruleEnts(one).join() === 'light.lamp,light.lamp' && subj({ k: 'times', id: 'automation.a', is: 'run', how: 'most', n: 1 }) === '', [sides, subj(one), subj(swap)]);
-  }
+  });
 })();

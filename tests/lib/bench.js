@@ -1,0 +1,73 @@
+// The bench for the Node suites (0.39.0b16): Home Assistant's own core in its own process, as the integration runs it (custom_components/
+// functions_board/bench/child.py), asked straight from here. So what the board makes of a scenario is tried on what Home Assistant does with it,
+// and not on a stand-in for that. It needs the Python environment the backend tests use (sh tests/setup.sh backend).
+//   benchFor(o) → what a Sandbox takes as o.bench, for a home that is only these settings: its states are the test's, its registries what
+//   o.resolve and o.entityOf say of the areas, labels and devices the configs name, its services those the configs call.
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const readline = require('readline');
+const lib = require('./board-lib');
+
+const ROOT = path.join(__dirname, '..', '..');
+const python = () => process.env.FB_PYTHON || ['venv314', 'venv', 'tests/venv'].map((d) => path.join(ROOT, d, 'bin', 'python')).find((p) => fs.existsSync(p)) || 'python3';
+
+let child = null, n = 0;
+const wait = new Map();
+function start() {
+  child = spawn(python(), [path.join(ROOT, 'custom_components', 'functions_board', 'bench', 'child.py')], { stdio: ['pipe', 'pipe', process.env.FB_BENCH_LOG ? 'inherit' : 'ignore'] });
+  readline.createInterface({ input: child.stdout }).on('line', (l) => { const m = JSON.parse(l); if (process.env.FB_BENCH_RAW) console.log('<', l.slice(0, 200)); if (m.ready) return; const w = wait.get(m.id); wait.delete(m.id); if (m.error && process.env.FB_BENCH_LOG) console.error('BENCH', m.error, m.trace); if (!wait.size) child.unref(); w(m); });
+  child.on('exit', (code) => { const all = [...wait.values()]; wait.clear(); child = null; all.forEach((w) => w({ error: `the bench stopped (${code})` })); });
+  child.stdout.unref && child.stdout.unref(); child.stdin.unref && child.stdin.unref();
+}
+function tell(m) {
+  if (!child) start();
+  return new Promise((r) => { m.id = ++n; wait.set(m.id, r); child.ref(); if (process.env.FB_BENCH_RAW) console.log('>', JSON.stringify(m).slice(0, 300)); child.stdin.write(JSON.stringify(m) + '\n'); });
+}
+// what the configs name of areas, labels, floors and devices, and of entities by their registry id, as registries
+function regOf(o, text) {
+  const ents = new Map(), reg = { areas: [], floors: [], labels: [], devices: [], entities: [] }, ent = (id) => { if (!ents.has(id)) ents.set(id, { entity_id: id, labels: [] }); return ents.get(id); };
+  const seen = new Set();
+  const walk = (x) => {
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (!x || typeof x !== 'object') return;
+    Object.entries(x).forEach(([k, v]) => {
+      const kind = { area_id: 'area', floor_id: 'floor', label_id: 'label', device_id: 'device' }[k];
+      if (kind) lib.toList(v).forEach((id) => {
+        if (typeof id !== 'string' || seen.has(kind + id)) return;
+        seen.add(kind + id);
+        const l = o.resolve ? o.resolve(kind + ':' + id) || [] : [];
+        if (kind === 'device') { reg.devices.push({ id, name: id }); l.forEach((e) => { ent(e).device_id = id; }); }
+        if (kind === 'area') { reg.areas.push({ area_id: id, name: id }); l.forEach((e) => { ent(e).area_id = ent(e).area_id || id; }); }
+        if (kind === 'label') { reg.labels.push({ label_id: id, name: id }); l.forEach((e) => ent(e).labels.push(id)); }
+        if (kind === 'floor') { reg.floors.push({ floor_id: id, name: id }); reg.areas.push({ area_id: 'of_' + id, name: 'of ' + id, floor_id: id }); l.forEach((e) => { ent(e).area_id = ent(e).area_id || 'of_' + id; }); }
+      });
+      if (k === 'entity_id' && o.entityOf) lib.toList(v).forEach((id) => { if (typeof id === 'string' && !id.includes('.')) { const e = o.entityOf(id); if (e) ent(e).id = id; } });
+      walk(v);
+    });
+  };
+  walk(text);
+  (o.zwave ? Object.keys(o.zwave) : []).forEach((d) => { if (!reg.devices.some((x) => x.id === d)) reg.devices.push({ id: d, name: d }); });
+  reg.entities = [...ents.values()];
+  return reg;
+}
+function servicesOf(text) {
+  const out = {};
+  for (const m of JSON.stringify(text).matchAll(/"([a-z_][a-z0-9_]*)\.([a-z0-9_]+)"/g)) if (!/^(light|switch|sensor|binary_sensor|automation|script|input_.*|timer|counter|cover|fan|climate|lock|media_player|vacuum|person|zone|sun|homeassistant|scene|group|template|number|select|button|valve|humidifier|siren|event|water_heater|lawn_mower|alarm_control_panel|update|schedule|text|date|time|datetime|calendar|weather|todo|remote|camera|image|device_tracker|mqtt|persistent_notification)$/.test(m[1])) (out[m[1]] = out[m[1]] || {})[m[2]] = {};
+  return out;
+}
+function benchFor(o = {}, spec = {}) {
+  const ask = async ({ sets, plays }) => {
+    // (all of it said in one go, each set with what is played on it: what is asked at the same time by another suite's scenario comes after)
+    const got = [], told = Object.entries(sets).map(([key, play]) => {
+      const text = [play.items, play.scripts, play.derived, play.scenes];
+      const home = Object.assign({ config: Object.assign({ time_zone: o.tz || 'America/New_York', latitude: 40.7128, longitude: -74.006 }, spec.config), states: {}, reg: regOf(o, text), services: servicesOf(text) }, spec.home);
+      return [key, [{ op: 'home', key, spec: home }, { op: 'set', key, home: key, play }]];
+    });
+    const by = new Map(told);
+    [...new Set(plays.map((p) => p.set))].forEach((k) => { (by.get(k) || []).forEach((m) => tell(m)); plays.forEach((p, i) => { if (p.set === k) got[i] = tell(Object.assign({ op: 'play' }, p)); }); });
+    return { plays: (await Promise.all(got)).map((r) => (r.error ? { error: process.env.FB_BENCH_LOG ? r.error + '\n' + r.trace : r.error } : r.out)) };
+  };
+  return new lib.Bench({ ask });
+}
+module.exports = { benchFor, tell };

@@ -5,7 +5,7 @@ import { T } from '../i18n.js';
 import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { vagueWords } from './engine_vague.js';
-import { cleanRule, isRule, ruleCounts, ruleDim, ruleEnts, ruleLanes, ruleParts, ruleVague, runRule, RULE_KINDS, sbxGoing } from './rules.js';
+import { cleanRule, isRule, ruleCounts, ruleDim, ruleEnts, ruleLanes, ruleParts, runRule, RULE_KINDS, sbxGoing } from './rules.js';
 import { endedOf, runsOf } from './outcome.js';
 import { attrStr } from './values.js';
 import { timeText } from '../times.js';
@@ -191,7 +191,7 @@ export async function playCheck(c, o, live) {
   const answers = c.answers.slice();
   let unsure = null;
   const eng = new Sandbox(Object.assign({}, o, {
-    states, now: c.at, onLog: null,
+    states, now: c.at, onLog: null, onPause: null,
     ask: (q) => {
       const key = q.run ? q.run.item.id || '' : '', i = answers.findIndex((a) => a.key === key && a.text === q.text);
       if (i >= 0) return Promise.resolve(answers.splice(i, 1)[0].value);
@@ -199,35 +199,23 @@ export async function playCheck(c, o, live) {
       return Promise.resolve(false);
     },
   }));
-  // (0.37.2, N23) what it reads that it didn't capture: such a state is this home's now, not the check's, so a pass on
-  // it says nothing of the check. What the run itself changed was set by the check, and counts as captured
-  const captured = new Set(Object.keys(c.start)), uncaptured = new Set(), now0 = eng._now.bind(eng);
-  const mine = (id) => captured.has(id) || eng.items.has(id) || c.items.includes(id) || !eng.real[id];
-  // (_now: what sets an entity reads it first, and that counts too)
-  eng._now = (id) => {
-    const x = now0(id);
-    // (the automations and scripts it runs are its own: their being on is the run's, not a reading of the home)
-    if (x && !eng.changed.has(id) && !mine(id)) uncaptured.add(id);
-    return x;
-  };
-  // (0.37.1, a fourth review: 25) the first change of something it didn't capture that a trigger listens to: whether
-  // that trigger fires hangs on what it was before, the home's now (a "from", a number crossing a line, the same
-  // state set again), whatever the change. Turning it the other way once can't show that (18 and 19 both miss a
-  // "from 20"), so such a check is unsure. Something set that no trigger listens to is the check's own: a pass
-  const prevDep = new Set(), first = new Set(), onState0 = eng._onState.bind(eng);
-  const names = (t, id) => {
-    const p = eng._plat(t);
-    if (p === 'template') return eng._reads(t.value_template, id);
-    return toList(t.entity_id).includes(id) || !!(t.target && toList(t.target.entity_id).includes(id)) || (p === 'time' && toList(t.at).some((a) => (typeof a === 'object' && a ? a.entity_id : a) === id));
-  };
-  const listened = (id) => [...eng.items.values()].some((it) => it.kind === 'automation' && eng._on(it) && eng._trigs(it).some((t) => t.enabled !== false && names(t, id)));
-  eng._onState = async (id, old, nu, lid) => {
-    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }
-    return onState0(id, old, nu, lid);
-  };
-  await eng.start();
-  for (const s of c.steps) await (o.play ? o.play(eng, s, sbxDoStep) : sbxDoStep(eng, s));
-  await eng.settle();
+  if (o.play) {
+    await eng.start();
+    for (const s of c.steps) await o.play(eng, s, sbxDoStep);
+    await eng.settle();
+  } else await eng.follow(c.steps);
+  // (0.37.2, N23) what it read that it didn't capture: such a state is this home's now, not the check's, so a pass on it says nothing of the
+  // check. What the run itself changed was set by the check, and counts as captured. (0.39.0b16) Home Assistant's own state machine says what
+  // was read: by a condition, a template, a trigger, a script that toggles, whoever it was (bench/record.py). What was set counts as read too:
+  // what it was before may decide whether that was a change
+  const captured = new Set(Object.keys(c.start));
+  const mine = (id) => captured.has(id) || eng.items.has(id) || /^(automation|script)\./.test(id) || c.items.includes(id) || !eng.real[id];
+  const uncaptured = new Set([...eng.reads, ...eng.changed.keys()].filter((id) => !mine(id)));
+  // (0.37.1, a fourth review: 25) the first change of something it didn't capture that a trigger listens to: whether that trigger fires hangs
+  // on what it was before, the home's now (a "from", a number crossing a line, the same state set again), whatever the change. Turning it the
+  // other way once can't show that (18 and 19 both miss a "from 20"), so such a check is unsure. Something set that no trigger listens to is
+  // the check's own: a pass
+  const prevDep = [...eng.heard].filter((id) => !mine(id));
   // (0.39.0b4) the runs that had begun and weren't over as it ended: how such a run ends isn't known yet. One that is to run to
   // the end or to be stopped, with nothing over that says so, can't be told (never "got none": it is running)
   const going = sbxGoing(eng);
@@ -271,7 +259,7 @@ export async function playCheck(c, o, live) {
   eng.log.forEach((e, i) => { if (e.kind === 'state' && !setAt.has(e.key)) setAt.set(e.key, i); });
   eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (!mine(id) && !(setAt.has(id) && setAt.get(id) < i)) condFirst.add(id); }); });
   const ruled = c.expect.flatMap(ruleEnts).filter((id) => uncaptured.has(id));
-  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep], ruled))].sort();
+  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], prevDep, ruled))].sort();
   if (unc.length) gap('uncaptured', { what: gapNames(unc, o.name), ids: unc });
   // (0.39.0b16) what isn't known here and something went by, whoever it was: the engine notes it as it is read (engine_vague.js), the
   // expectations above too. A rule is held to all of the run, so to whether it was unknown at any point of it

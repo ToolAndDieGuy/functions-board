@@ -7,10 +7,12 @@ it would, and the same scenario comes out the same every time."""
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 import datetime as dt
 import heapq
 import random
 import time
+from typing import Any
 
 real = time.perf_counter
 # a timer is reached a little after it is due, as in a home: Home Assistant asks the clock whether it is really time, and a float is a hair off
@@ -49,6 +51,15 @@ class Loop(asyncio.SelectorEventLoop):
             handle._scheduled = False
             self._timer_cancelled_count -= 1
         return self._scheduled[0]._when if self._scheduled else None
+
+    def run_in_executor(self, executor: object, func: Callable[..., Any], *args: Any) -> asyncio.Future[Any]:
+        """Done here and now: a thread would be done some time, and here nothing waits for one."""
+        done = self.create_future()
+        try:
+            done.set_result(func(*args))
+        except Exception as err:  # noqa: BLE001 - whoever waits for it is told
+            done.set_exception(err)
+        return done
 
     def _run_once(self) -> None:
         if not self._ready and self.arrived is not None:

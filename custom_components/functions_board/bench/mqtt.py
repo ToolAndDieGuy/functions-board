@@ -144,7 +144,7 @@ def _of(config: Mapping[str, Any], defs: Any) -> Mapping[str, Any] | None:
 
 async def attach_device(hass: Any, config: Any, action: Any, trigger_info: Any) -> Any:
     """A device's button that is a message on MQTT: that message's trigger, as Home Assistant makes it."""
-    d = _of(config, hass.data["bench"].home.spec.get("mqtt"))
+    d = _of(config, hass.data["bench"].given("mqtt"))
     if d is None:
         return None
     from homeassistant.components.mqtt import trigger as mqtt_trigger  # noqa: PLC0415
@@ -157,7 +157,7 @@ def press(stage: Any, pick: Mapping[str, Any]) -> bool:
     """That button pressed: its message sent."""
     from homeassistant.components.mqtt.models import DATA_MQTT  # noqa: PLC0415
 
-    d = _of(pick, stage.home.spec.get("mqtt"))
+    d = _of(pick, stage.given("mqtt"))
     if d is None:
         return False
     stage.hass.data[DATA_MQTT].client.say(d["topic"], payload_for(d.get("payload"), d.get("value_template")))

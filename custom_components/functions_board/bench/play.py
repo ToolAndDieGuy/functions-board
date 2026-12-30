@@ -25,6 +25,7 @@ from .home import Home, Stage
 from .record import ATTACH, CAUSE, QUIET, WHO, Record, Run, plain, who
 from .things import Things
 
+DAY, HOUR = 864e5, 36e5
 ANY = "*"  # (Home Assistant's own word for every run and every step, where a breakpoint is set)
 
 
@@ -41,43 +42,82 @@ class Scenario:
         self.done: list[Any] = []
         self.paused: dict[int, tuple[str, str]] = {}
         self.step_all, self.breaks = False, set()
+        self.waited: list[float] | None = None
 
-    async def begin(self) -> None:
+    # ---- each has a loop of its own, so that what one waits for is nothing to another. Whoever asks for it holds the clock
+    def _run(self, doing: Any) -> None:
+        Clock.now, Record.now = self.clock, self.stage.rec
+        try:
+            self.loop.run_until_complete(doing)
+        finally:
+            self.clock, Record.now = Clock.now, None
+
+    def begin(self) -> None:
         seed(0)
-        Record.now = None
+        self.loop, self.clock = Loop(), float(self.play["now"]) / 1000
+        self._run(self._begin())
+
+    async def _begin(self) -> None:
         await self.stage.set_up()
-        self.loop: Loop = self.stage.hass.loop  # type: ignore[assignment]
         await self.loop.still()
         if hasattr(script_helper, "SCRIPT_BREAKPOINT_HIT"):
             async_dispatcher_connect(self.stage.hass, script_helper.SCRIPT_BREAKPOINT_HIT, self._stopped_at)
-        rec = Record.now = self.stage.rec
-        rec.log.clear()
-        rec.n = rec.steps = 0
-        rec.on = True
+        self.stage.rec.start()
 
-    async def end(self) -> None:
+    def end(self) -> None:
         """Let go of it all: what is still under way is stopped where it is."""
-        rec, hass = self.stage.rec, self.stage.hass
-        rec.on = False
-        Record.now = None
-        if hass is None:
-            return
-        for task in [t for t in asyncio.all_tasks(hass.loop) if t is not asyncio.current_task()]:
+        self.stage.rec.on = False
+        self._run(self._end())
+        self.loop.close()
+
+    async def _end(self) -> None:
+        tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+        for task in tasks:
             task.cancel()
-        for handle in self.loop._scheduled:  # noqa: SLF001
+        for handle in list(self.loop._scheduled):  # noqa: SLF001
             handle.cancel()
-        await asyncio.sleep(0)
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     # ---- the steps
-    async def go(self, steps: list[Any]) -> None:
+    def go(self, steps: list[Any]) -> None:
         for step in steps:
             if self.stage.need is not None:
                 return
-            Record.now = self.stage.rec
-            self.stage.rec.steps, self.stage.rec.halted = 0, False
-            await asyncio.create_task(self._do(step))
-            await self.loop.still()
+            self._run(self._step(step))
             self.done.append(step)
+
+    async def _step(self, step: Mapping[str, Any]) -> None:
+        self.stage.rec.anew()
+        await asyncio.create_task(self._do(step))
+        await self.loop.still()
+
+    def follow(self, plan: list[Any]) -> None:
+        """A scenario made up: its steps, with waits that go by how things stand by then. How long each was is told, so that it can be played
+        again as plain steps."""
+        self.waited = []
+        t0 = round(self.clock * 1000)
+        for p in plan:
+            now, rec = round(self.clock * 1000), self.stage.rec
+            if self.stage.need is not None or rec.halted:
+                break
+            if "wait" in p:
+                ms: float = 0
+                if p["wait"] == "next":
+                    at = self.next_at()
+                    ms = at - now + (p.get("by") or 0) if at is not None and at - now <= DAY else 0
+                elif p.get("clock"):
+                    day = dt_util.start_of_local_day(dt_util.dt.datetime.fromtimestamp(self.clock, dt_util.DEFAULT_TIME_ZONE)).timestamp() * 1000
+                    ms = day + p["wait"] - now
+                    ms += 0 if ms > 0 else DAY
+                elif p["wait"] == "day":  # on for a day from the start, or an hour past the last thing done
+                    ms = max(t0 + DAY, now + HOUR) - now
+                else:
+                    ms = p["wait"]
+                self.waited.append(max(0, ms))
+                if ms > 0:
+                    self.go([{"do": "advance", "ms": ms}])
+            else:
+                self.go([p])
 
     async def _do(self, step: Mapping[str, Any]) -> None:
         """One thing done, in a task of its own: what comes of it comes of it."""
@@ -105,6 +145,8 @@ class Scenario:
         hass, eid = self.stage.hass, s["id"]
         old = hass.states.bare(eid)
         state = s.get("state")
+        if s.get("press"):  # (a button's state is when it was pressed)
+            state = f"{dt_util.utcnow().isoformat(timespec='milliseconds').removesuffix('+00:00')}Z"
         state = str(old.state if state is None and old else "" if state is None else state)
         attrs = dict(s.get("attrs") or {})
         if eid.partition(".")[0] in ("person", "device_tracker") and "latitude" not in attrs and not s.get("whole"):
@@ -188,7 +230,7 @@ class Scenario:
         from homeassistant.util.aiohttp import MockRequest  # noqa: PLC0415
 
         body, hook = s.get("body") if isinstance(s.get("body"), dict) else {}, str(s["id"])
-        self._did(f"webhook:{hook}", "webhook", id=hook, data=body)
+        self._did(f"webhook:{hook}", "webhook", hook=hook, data=body)
         req = MockRequest(content=json.dumps(body).encode(), mock_source="bench", method=str(s.get("method") or "POST").upper(), headers={"Content-Type": "application/json"}, query_string="&".join(f"{k}={v}" for k, v in (s.get("query") or {}).items()), remote="127.0.0.1")
         await async_handle_webhook(self.stage.hass, hook, req)
 
@@ -279,6 +321,10 @@ class Scenario:
         comps = self.stage.hass.data[DATA_INSTANCES]
         return [e for eid in self.stage.items if (c := comps.get(eid.partition(".")[0])) and (e := c.get_entity(eid)) is not None and eid not in self.stage.broken]
 
+    @staticmethod
+    def _held(value: Any) -> int | None:
+        return round(value.total_seconds() * 1000) if hasattr(value, "total_seconds") else None
+
     def next_at(self) -> float | None:
         return min((p["at"] for p in self.pending()), default=None)
 
@@ -299,13 +345,14 @@ class Scenario:
             if conf is not None and conf.get("platform") != "template" and not isinstance(who, Run):
                 p = conf["platform"]
                 what = p if p in ("time", "time_pattern", "sun") else "for"
-                out.append({"at": at, "what": what, "key": who, **({"event": conf.get("event"), "offset": bool(conf.get("offset"))} if p == "sun" else {})})
+                ms = self._held(conf.get("for")) if what == "for" else None
+                out.append({"at": at, "what": what, "key": who, **({"event": conf.get("event"), "offset": bool(conf.get("offset"))} if p == "sun" else {}), **({"ms": ms} if ms is not None else {})})
             elif run is not None and not run.over:
                 w = next((w for w in reversed(run.waits) if w[1] is not None and abs(w[1] - h.when()) < 0.01), None)
                 if w is not None:
                     out.append({"at": at, "what": w[0], "key": run.key, "ms": w[2]})
             elif isinstance(who, str) and conf is not None:
-                out.append({"at": at, "what": "for", "key": who})
+                out.append({"at": at, "what": "for", "key": who, **({"ms": ms} if (ms := self._held(conf.get("for"))) is not None else {})})
         for eid, ent in dict.items(self.stage.hass.data.get(DATA_DOMAIN_ENTITIES, {}).get("timer") or {}):
             if (end := getattr(ent, "_end", None)) is not None and getattr(ent, "_state", None) == "active":
                 out.append({"at": round(end.timestamp() * 1000), "what": "timer", "key": eid})
@@ -313,20 +360,18 @@ class Scenario:
 
     def tell(self, have: int = 0) -> dict[str, Any]:
         stage, rec = self.stage, self.stage.rec
-        if stage.need is not None:
-            return {"need": stage.need}
+        # (what was written down after something had to be asked is of a run that was let go of there)
+        log = rec.log if stage.need is None else rec.log[: stage.need["n"]]
         token = QUIET.set(True)
         try:
-            states = {e: None if (st := stage.hass.states.bare(e)) is None else {"state": st.state, "attributes": plain(st.attributes), "last_changed": st.last_changed.isoformat(), "last_updated": st.last_updated.isoformat()} for e in sorted(rec.changed)}
-            running: dict[str, int] = {}
-            for run in rec.runs.values():
-                if not run.over and run.on:
-                    running[run.key] = running.get(run.key, 0) + 1
+            states = {e: None if (st := stage.hass.states.bare(e)) is None else {"state": st.state, "attributes": plain(st.attributes), "last_changed": st.last_changed.isoformat(timespec="milliseconds"), "last_updated": st.last_updated.isoformat(timespec="milliseconds")} for e in sorted(rec.changed)}
+            # (one its mode lets wait has been taken on, and has done nothing yet)
+            going = [{"key": r.key, "t": round(r.t0 * 1000), "waiting": not r.on} for r in rec.runs.values() if not r.over and (r.on or r.taken)]
             return {
-                "log": rec.log[have:], "now": round(Clock.now * 1000), "changed": states, "reads": sorted(e for e, first in rec.reads.items() if first), "heard": sorted(rec.heard),
+                "need": stage.need, "log": log[have:], "now": round(Clock.now * 1000), "changed": states, "reads": sorted(e for e, first in rec.reads.items() if first), "heard": sorted(rec.heard),
                 "dim": {e: [sorted(k), sorted(rec.sure.get(e, ()))] for e, k in rec.dim.items()}, "was_dim": {e: sorted(k) for e, k in rec.was_dim.items()}, "leaned": {e: sorted(k) for e, k in rec.leaned.items()}, "unanswered": sorted(rec.unanswered),
-                "pending": self.pending(), "paused": sorted(self.paused), "running": running, "halted": rec.halted, "reach": rec.reach, "zwave": [[d, i, v] for (d, i), v in stage.zwave.items()],
-                "unfollowed": stage.unfollowed, "broken": stage.broken, "lost": rec.lost,
+                "pending": self.pending(), "paused": sorted(self.paused), "going": going, "halted": rec.halted, "reach": rec.reach, "zwave": [[d, i, v] for (d, i), v in stage.zwave.items()],
+                "unfollowed": stage.unfollowed, "broken": stage.broken, "lost": rec.lost, "waited": self.waited,
             }
         finally:
             QUIET.reset(token)

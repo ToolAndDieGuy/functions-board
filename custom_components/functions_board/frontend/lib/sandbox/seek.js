@@ -2,8 +2,6 @@
 // ways. From one start it does what a person or a sensor could do, one thing by itself and then several with waits between
 // them, and runs each on for a day. What it finds is cut down to the fewest steps that still do it. It is a search, not a
 // proof: having found nothing says only that nothing was found in so many tries.
-import { TPL_RE } from '../constants.js';
-import { sbxDoStep } from './checks.js';
 import { sbxTries } from './explore.js';
 import { ruleLanes, ruleVague, runRule, sbxGoing } from './rules.js';
 import { attrLike, attrValues } from './values.js';
@@ -53,7 +51,7 @@ export async function sbxSeek(mk, goal, o = {}) {
   const max = o.max || 400, until = Date.now() + (o.budget || 8000), rnd = sbxRandom(o.seed || 1), pick = (l) => l[Math.floor(rnd() * l.length)];
   const probe = mk();
   await probe.start();
-  const wide = o.wide || (probe.items && TPL_RE.test(JSON.stringify([...probe.items.values()].map((x) => x.cfg))) ? WIDE : 1);
+  const wide = o.wide || WIDE;
   let acts = sbxTries(probe.inputs()).slice(1).map((x) => x.step);
   const has = new Set(acts.map((s) => (s.op === 'set' && s.state != null ? s.id + '=' + s.state : '')));
   (o.sets || []).forEach((s) => { const k = s.id + '=' + s.state + (s.attrs ? JSON.stringify(s.attrs) : ''); if (!has.has(k)) { has.add(k); acts.push(Object.assign({ op: 'set', id: s.id, state: s.state }, s.attrs ? { attrs: s.attrs } : {})); } });
@@ -65,26 +63,9 @@ export async function sbxSeek(mk, goal, o = {}) {
   // of day. What it came to is written down as plain steps, so it plays the same without the plan. off(): nobody waits for it any more
   // → null
   const play = async (plan, bare, off) => {
-    const eng = mk(), steps = [];
-    eng.t0 = eng.now;
-    await eng.start();
-    const wait = async (ms) => { if (!(ms > 0)) return; const last = steps[steps.length - 1]; if (last && last.op === 'advance') last.ms += ms; else steps.push({ op: 'advance', ms }); await eng.advance(ms); };
-    for (const p of (bare ? plan : prefix.concat(plan))) {
-      if (off()) return null;
-      if (p.wait != null) {
-        if (p.wait === 'next') { const n = eng.nextAt(); await wait(Number.isFinite(n) && n - eng.now <= DAY ? n - eng.now + (p.by || 0) : 0); }
-        else if (p.clock) { const m = o.midnight(eng.now) + p.wait; await wait((m > eng.now ? m : m + DAY) - eng.now); }
-        else await wait(p.wait);
-      } else { const s = p.press ? { op: 'set', id: p.id, state: eng.iso(), attrs: p.attrs } : p; steps.push(s); await sbxDoStep(eng, s); }
-      if (eng.halted) break;
-    }
-    // on for a day from the start, or an hour past the last thing done
-    const end = Math.max(eng.t0 + DAY, eng.now + 36e5), from = eng.now;
-    for (let k = 0; k < 80 && !eng.halted && Number.isFinite(eng.nextAt()) && eng.nextAt() <= end; k++) { if (off()) return null; await eng.toNext(); await breathe(); }
     if (off()) return null;
-    if (!eng.halted && eng.now < end) await eng.advance(end - eng.now);
-    if (eng.now > from) { const last = steps[steps.length - 1]; if (last && last.op === 'advance') last.ms += eng.now - from; else steps.push({ op: 'advance', ms: eng.now - from }); }
-    return { eng, steps };
+    const eng = mk(), steps = await eng.follow((bare ? plan : prefix.concat(plan)).concat([{ wait: 'day' }]));
+    return off() ? null : { eng, steps };
   };
   // scenarios played side by side and taken in in order, until one does it: next() → the plan of the next one, or null; over(n): no
   // more are begun, with n on their way; hard: when those on their way are given up; hits(r) → whether it is what is looked for

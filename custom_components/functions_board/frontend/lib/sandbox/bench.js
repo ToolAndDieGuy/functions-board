@@ -1,0 +1,69 @@
+// The sandbox: the way to the bench (0.39.0b16): Home Assistant's own core, run by the integration in a process of its own (bench/). A service,
+// one for the board, asked by everyone who simulates: the open sandbox, saved checks, Compare, Explore, a shake, a template tried.
+//
+// A scenario is a set of configs on a home, and the steps done to it: played again it is the same, line for line. So nothing is kept there
+// that couldn't be made again, and whoever asks says all of it:
+//   set    the configs, the clock, and every state the configs name or that isn't as the home has it now. Sent once, then named by its key
+//   home   the rest of the home (its registries, its services, the states nobody named), put together by the integration and kept for as
+//          long as one set after another is of the same home. What changed since is told with each set
+//   steps  or a plan (scenario.py follows it), the answers the person gave, and how much of the log is here already
+// What is asked in one turn of the page goes in one message, so scenarios played side by side share a round trip.
+import { ENTITY_RE } from '../constants.js';
+
+const HOME_MS = 300000, HOME_MOVED = 400, BATCH = 64;
+export const benchId = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+
+export class Bench {
+  // o: { ask({ home, sets, plays }) → Promise<{ plays: [what each came to] }>, states() → the home's states as the page has them, now() }
+  constructor(o) { this.o = o; this.sets = new WeakMap(); this.sent = new Set(); this.home = null; this.wait = []; this.asked = 0; this.called = new WeakMap(); }
+  // another home from here on: its areas, devices or labels were changed
+  fresh() { this.home = null; }
+  _home() {
+    const live = this.o.states ? this.o.states() : {}, now = Date.now(), h = this.home;
+    let moved = 0;
+    if (h && h.base !== live) for (const k in live) if (live[k] !== h.base[k]) moved++;
+    if (!h || now - h.at > HOME_MS || moved > HOME_MOVED) this.home = { key: benchId(), base: live, at: now };
+    return this.home;
+  }
+  // configs on a home, as they are sent. of: whoever they are of (one object for one set). make() → { items, now, states, … }
+  set(of, make) {
+    let s = this.sets.get(of);
+    if (!s) {
+      const home = this._home(), play = make(), states = play.states || {}, base = home.base, out = {};
+      const names = new Set(JSON.stringify([play.items, play.scripts, play.derived, play.scenes]).match(ENTITY_RE) || []);
+      for (const k in states) if (states[k] !== base[k] || names.has(k)) out[k] = states[k];
+      for (const k in base) if (!states[k]) out[k] = null;
+      s = { key: benchId(), home: home.key, play: Object.assign({}, play, { states: out }) };
+      this.sets.set(of, s);
+    }
+    return s;
+  }
+  // one scenario: { steps | plan, answers, sid, have } on a set → what came of it. What couldn't be done there is thrown, in Home Assistant's words
+  play(set, what) { return new Promise((res, rej) => { this.wait.push({ set, what, res, rej }); if (this.wait.length === 1) Promise.resolve().then(() => this._turn()).then(() => this._send()); }); }
+  // (all that is made up in one turn: a microtask or two later than the first of it)
+  async _turn() { for (let i = 0; i < 12; i++) await null; }
+  _send() {
+    const all = this.wait;
+    this.wait = [];
+    for (let i = 0; i < all.length; i += BATCH) this._ask(all.slice(i, i + BATCH));
+  }
+  async _ask(list, again) {
+    const by = new Map();
+    list.forEach((x) => { if (!by.has(x.set.home)) by.set(x.set.home, []); by.get(x.set.home).push(x); });
+    for (const [home, xs] of by) {
+      const sets = {};
+      xs.forEach(({ set }) => { if (again || !this.sent.has(set.key)) sets[set.key] = set.play; });
+      this.asked++;
+      let got;
+      try { got = await this.o.ask({ home, sets, plays: xs.map((x) => Object.assign({ set: x.set.key }, x.what)) }); } catch (e) { xs.forEach((x) => x.rej(e)); continue; }
+      Object.keys(sets).forEach((k) => this.sent.add(k));
+      const lost = [];
+      xs.forEach((x, i) => {
+        const r = got.plays[i] || { error: 'no answer' };
+        if (r.gone && !again) lost.push(x); else if (r.gone || r.error) x.rej(new Error(r.error || 'gone')); else x.res(r);
+      });
+      // (it was let go of there: started again, or many sets later. All of it is said again)
+      if (lost.length) { lost.forEach((x) => this.sent.delete(x.set.key)); this._ask(lost, true); }
+    }
+  }
+}

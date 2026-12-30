@@ -27,8 +27,6 @@ export const SBX_ETRIG_OWN = {
   'button.held': { k: 'stateless', d: { event: { dc: ['button'] } }, btn: 'held', since: '2026.12' },
   'button.hold_ended': { k: 'stateless', d: { event: { dc: ['button'] } }, btn: 'hold_ended', since: '2026.12' },
 };
-// 2026.12's button.held: how long a hold can repeat (HOLD_TIMEOUT)
-export const SBX_HOLD_MS = 30000;
 // a press's value: SBX_PRESS, SBX_PRESS + an event type, or SBX_PRESS + 'multi_press#3' (a press count) → its attributes
 export function sbxPressAttrs(v) {
   const type = String(v || '').slice(SBX_PRESS.length);
@@ -101,28 +99,6 @@ export function sbxDevCond(c, entOf) {
   const m = /^is_(.+)$/.exec(ty);
   if (m && SBX_DEV_STATE[m[1]]) return st(SBX_DEV_STATE[m[1]]);
   if (m && Object.values(SBX_DEV_STATE).includes(m[1])) return st(m[1]);
-  return null;
-}
-// a device action on an entity, as the action it stands for: [service, data] or null
-export function sbxDevAct(a, entOf) {
-  if (!a || !a.type) return null;
-  const ent = sbxDevEnt(a, entOf);
-  if (!ent) return null;
-  const dom = ent.split('.')[0], ty = String(a.type);
-  // (after 0.39.0b15: how bright, and a step up or down of 10 %, as Home Assistant has it: they were passed over)
-  if (dom === 'light' && ty === 'turn_on' && a.brightness_pct != null) return ['light.turn_on', { brightness_pct: a.brightness_pct }, ent];
-  if (['turn_on', 'turn_off', 'toggle'].includes(ty)) return [dom + '.' + ty, {}, ent];
-  if (dom === 'light' && ['brightness_increase', 'brightness_decrease'].includes(ty)) return ['light.turn_on', { brightness_step_pct: ty === 'brightness_increase' ? 10 : -10 }, ent];
-  if (dom === 'light' && ty === 'flash') return ['light.turn_on', {}, ent];
-  if (dom === 'lock' && ['lock', 'unlock', 'open'].includes(ty)) return ['lock.' + ty, {}, ent];
-  if (dom === 'cover' && ['open', 'close', 'stop'].includes(ty)) return ['cover.' + ty + '_cover', {}, ent];
-  if (dom === 'cover' && ty === 'set_position') return ['cover.set_cover_position', { position: a.position }, ent];
-  if (dom === 'alarm_control_panel' && /^(arm_|disarm|trigger)/.test(ty)) return ['alarm_control_panel.alarm_' + ty, {}, ent];
-  if (dom === 'climate' && ty === 'set_hvac_mode') return ['climate.set_hvac_mode', { hvac_mode: a.hvac_mode }, ent];
-  if (dom === 'climate' && ty === 'set_preset_mode') return ['climate.set_preset_mode', { preset_mode: a.preset_mode }, ent];
-  if ((dom === 'button' || dom === 'input_button') && ty === 'press') return [dom + '.press', {}, ent];
-  if ((dom === 'select' || dom === 'input_select') && ty === 'select_option') return [dom + '.select_option', { option: a.option }, ent];
-  if (dom === 'vacuum' && ['clean', 'dock'].includes(ty)) return ['vacuum.' + (ty === 'clean' ? 'start' : 'return_to_base'), {}, ent];
   return null;
 }
 // an integration's own device trigger (no entity): what makes it one; two triggers with the same key are the same

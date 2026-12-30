@@ -127,7 +127,7 @@ async def _scenes(stage: Any) -> None:
     """The home's scenes: those whose contents are known are Home Assistant's own; what another holds may be anything once it is on."""
     from homeassistant.components.scene import Scene  # noqa: PLC0415
 
-    hass, scenes = stage.hass, stage.home.scenes
+    hass, scenes = stage.hass, {**stage.home.scenes, **(stage.play.get("scenes") or {})}
     ids = [e for e in stage.began if e.startswith("scene.")]
     known = [e for e in ids if isinstance(scenes.get(e), Mapping) and isinstance(scenes[e].get("entities"), Mapping)]
     reg = er.async_get(hass).entities

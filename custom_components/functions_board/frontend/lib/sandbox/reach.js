@@ -7,8 +7,7 @@
 // as that, with how many scenarios were tried: it is a search, not a proof.
 import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
 import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
-import { sbxStep } from './effects.js';
-import { durMs, numWhole, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
+import { durMs, numWhole, sbxOtherOf, sbxStep, sbxTplStates, tzParts, WD } from './values.js';
 import { didBy, endOf, endStates, heldIn, leftBy, wholeSig } from './outcome.js';
 import { evidenceComplete, evidenceReason, runEvidence } from './known.js';
 import { vagueRead } from './engine_vague.js';
@@ -91,7 +90,7 @@ export function reachHarvest(ex, r, o = {}) {
     const lvl = look.ran.has(t.id) ? 2 : look.started.has(t.id) ? 1 : 0;
     if (lvl > t.level || (lvl && lvl === t.level && sc.cost < t.sc.cost)) { t.level = lvl; t.sc = sc; }
     // started and stopped: which of its conditions said no (one that was true once is not what keeps it from running)
-    if (lvl && t.level < 2 && o.cfgOf) sbxCoverage([eng], [{ id: t.id, cfg: o.cfgOf(t.id) }]).forEach((c) => { if (c.kind === 'cond' && /^c\/\d+$/.test(c.path)) { const m = t.conds.get(c.path) || { t: false, f: false }; m.t = m.t || c.t; m.f = m.f || c.f; t.conds.set(c.path, m); } });
+    if (lvl && t.level < 2 && o.cfgOf) sbxCoverage([eng], [{ id: t.id, cfg: o.cfgOf(t.id) }]).forEach((c) => { if (c.kind === 'cond' && /^condition\/\d+$/.test(c.path)) { const m = t.conds.get(c.path) || { t: false, f: false }; m.t = m.t || c.t; m.f = m.f || c.f; t.conds.set(c.path, m); } });
   });
   ex.goals.forEach((g) => {
     if (g.found && g.found.acts <= acts) return;

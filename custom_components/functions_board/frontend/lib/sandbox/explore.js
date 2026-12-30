@@ -10,36 +10,36 @@ import { sbxPressAttrs } from './devices.js';
 // say(kind, x) → words for it
 export function sbxCoverage(engs, items, say) {
   const out = [];
-  const reached = (x) => engs.some((e) => e.hit.has(x));
-  const res = (x) => engs.reduce((acc, e) => { const r = e.cres.get(x) || {}; Object.keys(r).forEach((k) => { if (r[k]) acc[k] = true; }); return acc; }, {});
   items.forEach(({ id, cfg }) => {
     if (!cfg || typeof cfg !== 'object') return;
+    // (0.39.0b16: by Home Assistant's own names for the places in a config, as its traces have them: engine.js, reach)
+    const at = engs.map((e) => e.reach[id] || {}), reached = (p) => at.some((r) => r[p]), was = (p, i) => at.some((r) => r[p] && r[p][i]);
     const push = (path, kind, x, extra) => out.push(Object.assign({ id, path, kind, text: say ? say(kind, x) : '' }, extra));
-    const cond = (c, path) => { const r = res(c); push(path, 'cond', c, { t: !!r.t, f: !!r.f, hit: !!(r.t || r.f) }); };
+    const cond = (c, path) => { const t = was(path, 0), f = was(path, 1); push(path, 'cond', c, { t, f, hit: t || f }); };
     const conds = (list, path) => toList(list).forEach((c, i) => { if (c && typeof c === 'object') cond(c, `${path}/${i}`); });
     const acts = (list, path) => toList(list).forEach((a, i) => {
       if (!a || typeof a !== 'object' || Array.isArray(a) || a.enabled === false) return;
-      const at = `${path}/${i}`;
-      if (typeof a.condition === 'string' || a.and || a.or || a.not) { cond(a, at); return; }
-      push(at, 'action', a, { hit: reached(a) });
+      const p = `${path}/${i}`;
+      if (typeof a.condition === 'string' || a.and || a.or || a.not) { cond(a, p); return; }
+      push(p, 'action', a, { hit: reached(p) });
       if (a.choose) {
-        toList(a.choose).forEach((o, j) => { if (!o) return; conds(o.conditions, `${at}/choose/${j}/if`); push(`${at}/choose/${j}`, 'option', o, { hit: reached(o) }); acts(o.sequence, `${at}/choose/${j}`); });
-        if (a.default) { push(`${at}/default`, 'branch', a, { hit: !!res(a).default, branch: 'default' }); acts(a.default, `${at}/default`); }
+        toList(a.choose).forEach((o, j) => { if (!o) return; conds(o.conditions, `${p}/choose/${j}/conditions`); push(`${p}/choose/${j}`, 'option', o, { hit: reached(`${p}#${j}`) }); acts(o.sequence, `${p}/choose/${j}/sequence`); });
+        if (a.default) { push(`${p}/default`, 'branch', a, { hit: reached(`${p}#default`), branch: 'default' }); acts(a.default, `${p}/default`); }
       }
       if (a.if) {
-        conds(a.if, `${at}/if`);
-        push(`${at}/then`, 'branch', a, { hit: !!res(a).then, branch: 'then' }); acts(a.then, `${at}/then`);
-        if (a.else) { push(`${at}/else`, 'branch', a, { hit: !!res(a).else, branch: 'else' }); acts(a.else, `${at}/else`); }
+        conds(a.if, `${p}/if/condition`);
+        push(`${p}/then`, 'branch', a, { hit: reached(`${p}#then`), branch: 'then' }); acts(a.then, `${p}/then`);
+        if (a.else) { push(`${p}/else`, 'branch', a, { hit: reached(`${p}#else`), branch: 'else' }); acts(a.else, `${p}/else`); }
       }
-      if (a.repeat) { conds(a.repeat.while, `${at}/while`); conds(a.repeat.until, `${at}/until`); acts(a.repeat.sequence, `${at}/repeat`); }
-      if (a.sequence) acts(a.sequence, `${at}/seq`);
-      if (a.parallel) toList(a.parallel).forEach((b, j) => acts(b && b.sequence !== undefined ? b.sequence : b, `${at}/par/${j}`));
+      if (a.repeat) { conds(a.repeat.while, `${p}/repeat/while`); conds(a.repeat.until, `${p}/repeat/until`); acts(a.repeat.sequence, `${p}/repeat/sequence`); }
+      if (a.sequence) acts(a.sequence, `${p}/sequence`);
+      if (a.parallel) toList(a.parallel).forEach((b, j) => acts(b && b.sequence !== undefined ? b.sequence : b, `${p}/parallel/${j}/sequence`));
     });
     if (/^automation\./.test(id)) {
-      toList(cfg.triggers != null ? cfg.triggers : cfg.trigger).forEach((t, i) => { if (t && typeof t === 'object' && t.enabled !== false) push(`t/${i}`, 'trigger', t, { hit: engs.some((e) => e.fired.has(id + '#' + i)) }); });
-      conds(cfg.conditions != null ? cfg.conditions : cfg.condition, 'c');
-      acts(cfg.actions != null ? cfg.actions : cfg.action, 'a');
-    } else acts(cfg.sequence, 'a');
+      toList(cfg.triggers != null ? cfg.triggers : cfg.trigger).forEach((t, i) => { if (t && typeof t === 'object' && t.enabled !== false) push(`trigger/${i}`, 'trigger', t, { hit: reached(`trigger/${i}`) }); });
+      conds(cfg.conditions != null ? cfg.conditions : cfg.condition, 'condition');
+      acts(cfg.actions != null ? cfg.actions : cfg.action, 'action');
+    } else acts(cfg.sequence, 'sequence');
   });
   return out;
 }

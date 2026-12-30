@@ -1,29 +1,8 @@
-// The sandbox: the engine's limits, its clock (times of day in Home Assistant's time zone, durations), and values as Home
+// The sandbox: its clock (times of day in Home Assistant's time zone, durations), and values as Home
 // Assistant (Python) reads, compares, rounds and prints them.
 import { ENTITY_RE, EXACT_RE, canon, toList } from '../constants.js';
 import { FIXED_STATES } from '../states.js';
 
-// the loop's next turn: everything ready now goes as far as it goes first, as with a timer of 0, with no least wait
-let chan = null;
-const turns = [];
-export function sbxTurn() {
-  return new Promise((r) => {
-    if (typeof setImmediate === 'function') { setImmediate(r); return; }
-    if (!chan) { chan = new MessageChannel(); chan.port1.onmessage = () => { const next = turns.shift(); if (next) next(); }; }
-    turns.push(r);
-    chan.port2.postMessage(0);
-  });
-}
-export const SBX_LIMIT = 2000;  // steps one change may cause before the sandbox calls it a loop and stops
-export const SBX_CANCEL = { cancel: true };
-export const SBX_STOP = { stop: true };
-// turns of Home Assistant's loop a nested script that awaited takes to hand its end back (_nest)
-export const NEST_TURNS = 3;
-// and a parallel step's branches, two more (the branch's own task, then the gather: _act1)
-export const PAR_TURNS = 2;
-// and an MQTT publish, waiting for the broker's answer: more than a branch's three, fewer than two branches' six (#128)
-export const PUB_TURNS = 4;
-export const SBX_COND_FAIL = { condFail: true };
 export const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 export function tzParts(ms, tz) {
   const f = tzParts.f || (tzParts.f = new Map());
@@ -67,7 +46,6 @@ export function nextLocal(from, hms, tz, off) {
   }
   return null;
 }
-export const tzOffset = (ms, tz) => { const q = tzParts(ms, tz); return Date.UTC(q.y, q.mo - 1, q.d, q.h, q.mi, q.s) - Math.floor(ms / 1000) * 1000; };
 // (rc21) a number as Home Assistant's numeric_state reads one (Python's float of the whole value): "22 °C" is no
 // number. Read by its leading digits, it was 22, and crossed a threshold of 20 that Home Assistant never sees crossed
 // (0.39.0b3) an attribute and a value of it, as Home Assistant words them ("Fan mode", "On"). st: the entity's state object
@@ -226,17 +204,6 @@ export function haAtLeast(v, want) {
   for (let i = 0; i < b.length; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i];
   return true;
 }
-// the entities a condition reads, for drawing it on the board
-export const sbxReads = (c) => {
-  const out = new Set();
-  const walk = (v, k) => {
-    if (typeof v === 'string') { if (k === 'entity_id' && EXACT_RE.test(v)) out.add(v); else (v.match(ENTITY_RE) || []).forEach((x) => out.add(x)); }
-    else if (Array.isArray(v)) v.forEach((x) => walk(x, k));
-    else if (v && typeof v === 'object') Object.entries(v).forEach(([kk, x]) => { if (kk !== 'alias') walk(x, kk); });
-  };
-  walk(c, '');
-  return [...out].slice(0, 8);
-};
 // (0.39.0) what an entity is when it isn't the state a config names: for the kinds with two states that matter. The sun and
 // timers move by the clock, and an automation or script is turned on or off, not set
 const SBX_PAIR = { cover: ['open', 'closed'], valve: ['open', 'closed'], lock: ['locked', 'unlocked'], person: ['home', 'not_home'], device_tracker: ['home', 'not_home'] };
@@ -278,3 +245,11 @@ export const sbxTplStates = (tpl) => {
   for (const m of t.matchAll(/states\.([a-z0-9_]+\.[a-z0-9_]+)\.state\s*[=!]=\s*['"]([^'"]{1,60})['"]/g)) out.push([m[1], m[2]]);
   return out;
 };
+// the number just past a threshold, for a value that crosses it: 1100 → 1101, 21.5 → 21.6
+export function sbxStep(x, up) {
+  const n = Number(x);
+  if (!isFinite(n)) return null;
+  const dec = (String(x).split('.')[1] || '').length, d = dec ? Math.pow(10, -dec) : 1;
+  const v = n + (up ? d : -d);
+  return dec ? v.toFixed(dec) : String(v);
+}

@@ -6,22 +6,27 @@ Run by host.py, beside Home Assistant, and only there."""
 from __future__ import annotations
 
 import sys
+import types
+
+NAME = "functions_bench"  # (what this folder is called here: by the integration's own name, all of the integration would come with it)
 
 if __name__ == "__main__":
-    sys.path.insert(0, sys.argv[1])
+    _here = __file__.rpartition("/")[0] or "."
+    # (the folder itself is no place to import from: a file here may be called as a library is)
+    sys.path[:] = [p for p in sys.path if p not in ("", _here)]
+    _pkg = types.ModuleType(NAME)
+    _pkg.__path__ = [_here]
+    sys.modules[NAME] = _pkg
 
-import asyncio  # noqa: E402
 import json  # noqa: E402
 import logging  # noqa: E402
 import os  # noqa: E402
 import traceback  # noqa: E402
+from typing import Any  # noqa: E402
 
-from functions_bench import clock  # noqa: E402  (the clock first: see there)
+from functions_bench import clock  # noqa: E402  (first of all: see there)
 
-_OUT = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")
-os.dup2(2, 1)
-KEEP = 4  # scenarios kept as they stand, for whoever goes on with one
-HOMES = 3
+LIVE, HOMES, SETS = 4, 3, 60  # how many scenarios stay as they stand, for whoever goes on with one; how many homes; how many sets of configs
 
 
 def _seal() -> None:
@@ -31,74 +36,84 @@ def _seal() -> None:
     def no(*_: object, **__: object) -> None:
         raise OSError("the bench has no network")
 
-    socket.socket.connect = no  # type: ignore[method-assign,assignment]
-    socket.socket.connect_ex = no  # type: ignore[method-assign,assignment]
-    socket.socket.bind = no  # type: ignore[method-assign,assignment]
-    socket.getaddrinfo = no  # type: ignore[assignment]
-    socket.create_connection = no  # type: ignore[assignment]
+    for name in ("connect", "connect_ex", "bind", "sendto"):
+        setattr(socket.socket, name, no)
+    socket.getaddrinfo = socket.create_connection = no  # type: ignore[assignment]
+
+
+def _room(d: dict[str, Any], n: int) -> None:
+    while len(d) > n:
+        d.pop(next(iter(d)))
 
 
 class Bench:
-    def __init__(self) -> None:
-        self.homes: dict[str, object] = {}
-        self.live: dict[str, object] = {}
+    """What it was told, and the scenarios that stand."""
 
-    async def home(self, m: dict) -> dict:
+    def __init__(self) -> None:
+        self.homes: dict[str, Any] = {}
+        self.sets: dict[str, tuple[str, dict[str, Any]]] = {}
+        self.live: dict[str, Any] = {}
+
+    def home(self, m: dict[str, Any]) -> Any:
         from functions_bench.home import Home  # noqa: PLC0415
 
-        self.homes[m["id"]] = Home(m["spec"])
-        while len(self.homes) > HOMES:
-            self.homes.pop(next(iter(self.homes)))
-        return {"ok": True}
+        self.homes.pop(m["key"], None)
+        self.homes[m["key"]] = Home(m["spec"])
+        _room(self.homes, HOMES)
+        return True
 
-    async def play(self, m: dict) -> dict:
+    def set(self, m: dict[str, Any]) -> Any:
+        """Configs, and what of the home is another for them: what scenarios are played on."""
+        self.sets.pop(m["key"], None)
+        self.sets[m["key"]] = (m["home"], m["play"])
+        _room(self.sets, SETS)
+        return True
+
+    def play(self, m: dict[str, Any]) -> dict[str, Any]:
         """A scenario's steps, from the first: one that stands where they begin goes on from there."""
         from functions_bench.play import Scenario  # noqa: PLC0415
 
-        home = self.homes.get(m["home"])
-        if home is None:
-            return {"lost": "home"}
+        of = self.sets.get(m["set"])
+        home = self.homes.get(of[0]) if of else None
+        if of is None or home is None:
+            return {"gone": True}
         steps, answers, sid = m.get("steps") or [], m.get("answers") or {}, m.get("sid")
         s = self.live.pop(sid, None) if sid else None
-        mark = json.dumps([m["home"], m.get("play"), answers], sort_keys=True)
+        mark = json.dumps([m["set"], answers], sort_keys=True)
         if s is not None and (s.mark != mark or s.done != steps[: len(s.done)]):
-            await s.end()
+            s.end()
             s = None
-        if s is None:
-            # (one at a time holds the stage: the clock is everybody's)
-            s = Scenario(home, m["play"])
-            s.stage.answers, s.mark = answers, mark
-            await s.begin()
-        else:
-            clock.Clock.now = s.clock
-        await s.go(steps[len(s.done):])
-        out = s.tell(m.get("have") or 0)
-        if sid and "need" not in out:
-            s.clock = clock.Clock.now
+        try:
+            if s is None:
+                s = Scenario(home, of[1])
+                s.stage.answers, s.mark = answers, mark
+                s.begin()
+            if m.get("plan") is not None:
+                s.follow(m["plan"])
+            else:
+                s.go(steps[len(s.done):])
+            out = s.tell(m.get("have") or 0)
+        except BaseException:
+            if s is not None:
+                s.end()
+            raise
+        if sid and out.get("need") is None:
             self.live[sid] = s
-            while len(self.live) > KEEP:
-                await self.live.pop(next(iter(self.live))).end()
+            while len(self.live) > LIVE:
+                self.live.pop(next(iter(self.live))).end()
         else:
-            await s.end()
+            s.end()
         return out
 
-    async def drop(self, m: dict) -> dict:
+    def drop(self, m: dict[str, Any]) -> Any:
         if (s := self.live.pop(m.get("sid"), None)) is not None:
-            await s.end()
-        return {"ok": True}
-
-
-async def _serve(bench: Bench, lines: asyncio.Queue) -> None:
-    while (line := await lines.get()) is not None:
-        m = json.loads(line)
-        try:
-            out = await getattr(bench, m["op"])(m)
-        except Exception as err:  # noqa: BLE001 - told, and the next one is asked
-            out = {"error": f"{type(err).__name__}: {err}", "trace": traceback.format_exc()[-4000:]}
-        _OUT.write(json.dumps({"id": m.get("id"), "out": out}, default=str, separators=(",", ":")) + "\n")
+            s.end()
+        return True
 
 
 def main() -> None:
+    out = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")
+    os.dup2(2, 1)
     _seal()
     logging.disable(logging.CRITICAL)
     from functions_bench import home  # noqa: PLC0415
@@ -106,17 +121,14 @@ def main() -> None:
     home.install()
     clock.install()
     bench = Bench()
+    out.write('{"ready":true}\n')
     for line in sys.stdin:
-        loop = bench.loop if hasattr(bench, "loop") else None
-        if loop is None:
-            loop = bench.loop = clock.Loop()
-            asyncio.set_event_loop(loop)
         m = json.loads(line)
         try:
-            out = loop.run_until_complete(getattr(bench, m["op"])(m))
+            got: dict[str, Any] = {"out": getattr(bench, m["op"])(m)}
         except Exception as err:  # noqa: BLE001 - told, and the next one is asked
-            out = {"error": f"{type(err).__name__}: {err}", "trace": traceback.format_exc()[-4000:]}
-        _OUT.write(json.dumps({"id": m.get("id"), "out": out}, default=str, separators=(",", ":")) + "\n")
+            got = {"error": f"{type(err).__name__}: {err}", "trace": traceback.format_exc()[-4000:]}
+        out.write(json.dumps({"id": m.get("id"), **got}, default=str, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":

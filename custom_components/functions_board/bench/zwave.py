@@ -55,7 +55,7 @@ def label_of(v: Mapping[str, Any], raw: Any) -> Any:
 
 
 def _nodes(stage: Any) -> dict[str, Any]:
-    return stage.home.spec.get("zwave") or {}
+    return stage.given("zwave")
 
 
 async def attach_device(hass: Any, config: Any, action: Any, trigger_info: Any) -> Any:

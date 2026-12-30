@@ -21,7 +21,7 @@ export function evidenceReason({ asked, gaps }, nameOf) {
     const g = gaps[0], name = g.id ? (nameOf ? nameOf(g.id) : g.id) : '';
     const what = g.what || '';
     const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), field: () => T('chk_gap_field', { name, what }), answer: () => T('chk_gap_answer', { what }), halted: () => T('chk_gap_halted'),
-      missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), absent: () => T('chk_gap_absent', { what }) }[g.why] || (() => T('chk_gap_other'));
+      missing: () => T('chk_gap_missing', { name }), broken: () => T('chk_gap_broken', { name, e: what }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), absent: () => T('chk_gap_absent', { what }) }[g.why] || (() => T('chk_gap_other'));
     unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
   } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
   return unsure || null;
@@ -36,6 +36,9 @@ export function runEvidence(eng, { states = eng.real, name, need = [], extra = [
     if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });
   });
   if (eng.halted) gap('halted');
+  // what Home Assistant didn't take here though it does at home (there it has a state): nothing it would have done is known
+  Object.entries(eng.broken || {}).forEach(([id, e]) => { if (!states[id] || states[id].state !== 'unavailable') gap('broken', { id, what: e || '' }); });
+  Object.entries(eng.lost || {}).forEach(([id, e]) => gap('broken', { id, what: e || '' }));
   extra.forEach((g) => gap(g.why, g));
   const setAt = new Map();
   eng.log.forEach((e, i) => { if (e.kind === 'state' && !setAt.has(e.key)) setAt.set(e.key, i); });
