@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
+import json
 import os
 import sys
 from typing import Any
 from unittest.mock import patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, label_registry as lr
+from homeassistant.helpers.json import JSONEncoder
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
@@ -342,3 +346,206 @@ async def test_a_helper_follows_as_it_does_at_home(hass: HomeAssistant, host: Ho
             now, here = hass.states.get(i), out["changed"].get(i)
             got = (here["state"], here["attributes"]) if here else (began[i].state, dict(began[i].attributes))
             assert got == (now.state, dict(now.attributes)), (n, did, i)
+
+
+# ... and the rest of what Home Assistant works out from others: groups of every kind, what goes by the clock, a switch shown as something else, a
+# thermostat made of a switch and a sensor, template things that do something, people and zones
+OTHERS = {
+    "template": [
+        {"switch": [{"name": "Heater", "turn_on": [], "turn_off": []}, {"name": "Fan", "turn_on": [], "turn_off": []}, {"name": "Bolt", "turn_on": [], "turn_off": []}, {"name": "Damp", "turn_on": [], "turn_off": []}]},
+        {"switch": [{"name": "Both", "state": "{{ is_state('switch.fan', 'on') and is_state('switch.bolt', 'on') }}", "turn_on": [{"action": "switch.turn_on", "target": {"entity_id": ["switch.fan", "switch.bolt"]}}], "turn_off": [{"action": "switch.turn_off", "target": {"entity_id": "switch.fan"}}, {"action": "switch.turn_off", "target": {"entity_id": "switch.bolt"}}]}]},
+        {"cover": [{"name": n, "open_cover": [], "close_cover": [], "position": "{{ states('sensor.%s') | int(0) }}" % n.lower()} for n in ("Left", "Right")]},
+        {"select": [{"name": "Mode", "options": "{{ ['day', 'night'] }}", "optimistic": True, "select_option": []}]},
+    ],
+    "cover": [{"platform": "group", "name": "Blinds", "entities": ["cover.left", "cover.right"]}],
+    "switch": [{"platform": "group", "name": "Some", "entities": ["switch.fan", "switch.bolt"]}],
+    "sensor": [{"platform": "group", "name": "Total", "type": "sum", "entities": ["sensor.left", "sensor.right"], "unit_of_measurement": "%"}],
+    "binary_sensor": [{"platform": "tod", "name": "Late", "after": "20:00", "before": "23:30", "before_offset": "-00:30:00"}, {"platform": "tod", "name": "Dark", "after": "sunset", "before": "sunrise", "after_offset": "00:15:00"}],
+    "schedule": {"heating": {"name": "Heating", "monday": [{"from": "19:00", "to": "20:30", "data": {"warm": 21}}, {"from": "20:30", "to": "22:00", "data": {"warm": 18}}], "tuesday": [{"from": "06:00", "to": "24:00"}]}},
+    "person": [{"id": "1", "name": "Ann", "device_trackers": ["device_tracker.phone", "device_tracker.router"]}],
+    "zone": [{"name": "Work", "latitude": 41, "longitude": 5, "radius": 100}],
+}
+ENTRIES = [
+    ("switch_as_x", "Fan shown", {"entity_id": "switch.fan", "target_domain": "fan", "invert": False}, "fan.fan_shown"),
+    ("switch_as_x", "Bolt shown", {"entity_id": "switch.bolt", "target_domain": "lock", "invert": True}, "lock.bolt_shown"),
+    ("generic_thermostat", "Den", {"name": "Den", "heater": "switch.heater", "target_sensor": "sensor.den", "ac_mode": False, "cold_tolerance": 0.5, "hot_tolerance": 0.5, "away_temp": 15}, "climate.den"),
+    ("generic_hygrostat", "Cellar", {"name": "Cellar", "humidifier": "switch.damp", "target_sensor": "sensor.damp", "device_class": "humidifier", "dry_tolerance": 2, "wet_tolerance": 2}, "humidifier.cellar"),
+    ("template", "Porch", {"template_type": "light", "name": "Porch", "state": "{{ is_state('switch.fan', 'on') }}", "turn_on": [{"action": "switch.turn_on", "target": {"entity_id": "switch.fan"}}], "turn_off": [{"action": "switch.turn_off", "target": {"entity_id": "switch.fan"}}]}, "light.porch"),
+    ("group", "Openers", {"group_type": "lock", "name": "Openers", "entities": ["lock.bolt_shown"], "hide_members": False}, "lock.openers"),
+]
+HOME, AWAY = ({"tracking_type": "connection", "source_type": "router", "in_zones": z} for z in (["zone.home"], []))
+MORE = [
+    ("switch.turn_on", {"entity_id": "switch.both"}), ("switch.turn_off", {"entity_id": "switch.both"}), 6, ("fan.turn_on", {"entity_id": "fan.fan_shown"}), ("lock.unlock", {"entity_id": "lock.openers"}), ("lock.lock", {"entity_id": "lock.bolt_shown"}),
+    ("light.turn_off", {"entity_id": "light.porch"}), ("sensor.left", "40"), ("sensor.right", "100"), ("switch.toggle", {"entity_id": "switch.some"}),
+    ("climate.set_hvac_mode", {"entity_id": "climate.den", "hvac_mode": "heat"}), ("climate.set_temperature", {"entity_id": "climate.den", "temperature": 21}), ("sensor.den", "19"), ("sensor.den", "22"), ("climate.set_preset_mode", {"entity_id": "climate.den", "preset_mode": "away"}),
+    ("sensor.den", "14"), ("humidifier.turn_on", {"entity_id": "humidifier.cellar"}), ("humidifier.set_humidity", {"entity_id": "humidifier.cellar", "humidity": 50}), ("sensor.damp", "40"), ("sensor.damp", "60"),
+    ("select.select_option", {"entity_id": "select.mode", "option": "night"}), ("select.select_next", {"entity_id": "select.mode"}), ("device_tracker.router", "home", HOME), ("device_tracker.router", "not_home", AWAY), 3600, 5400, 3600, 7200,
+]
+
+
+def as_sent(st: State) -> tuple[str, Any]:
+    return st.state, json.loads(json.dumps(dict(st.attributes), cls=JSONEncoder))
+
+
+async def made_of_others(hass: HomeAssistant) -> list[str]:
+    for e, s in {"sensor.left": "0", "sensor.right": "0", "sensor.den": "20", "sensor.damp": "55", "device_tracker.router": "not_home", "device_tracker.phone": "unknown"}.items():
+        hass.states.async_set(e, s)
+    assert await async_setup_component(hass, "homeassistant", {})
+    for domain in ("zone", "person", "schedule", "cover", "switch", "sensor", "binary_sensor", "template"):  # (a kind is set up once: with its groups)
+        assert await async_setup_component(hass, domain, {domain: OTHERS[domain]})
+    await hass.async_block_till_done()
+    ids = ["switch.heater", "switch.fan", "switch.bolt", "switch.damp", "switch.both", "cover.left", "cover.right", "select.mode", "cover.blinds", "switch.some", "sensor.total", "binary_sensor.late", "binary_sensor.dark", "schedule.heating", "person.ann"]
+    for domain, title, options, eid in ENTRIES:
+        entry = MockConfigEntry(domain=domain, title=title, options=options, version=1)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        got = [e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)]
+        assert got == [eid], got
+        ids.append(eid)
+    return ids
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+async def test_everything_that_follows_does(hass: HomeAssistant, host: Host, freezer) -> None:
+    """(0.39.0b16) No helper stands still in the sandbox while what it goes by moves, or the clock: each is Home Assistant's own there."""
+    freezer.move_to("2026-02-02T17:40:00+00:00")
+    await hass.config.async_update(latitude=52, longitude=5, time_zone="Europe/Amsterdam")
+    ids = await made_of_others(hass)
+    src = await async_sources(hass, ids)
+    assert all(src[i].get("rule") for i in ids), src
+    steps = [
+        {"do": "advance", "ms": d * 1000} if isinstance(d, int) else {"do": "call", "svc": d[0], "ids": [d[1]["entity_id"]], "data": {k: v for k, v in d[1].items() if k != "entity_id"}} if isinstance(d[1], dict)
+        else {"do": "set", "id": d[0], "state": d[1], "attrs": d[2] if len(d) > 2 else {}} for d in MORE
+    ]
+    derived = {i: {"rule": src[i]["rule"], "reads": src[i]["entities"]} for i in ids}
+    now = int(dt_util.utcnow().timestamp() * 1000)
+    said = await host.play("h", {"s": {"items": [], "now": now, "states": {}, "derived": derived, "full": False, "brief": False}}, [{"set": "s", "steps": steps[:n]} for n in range(1, len(steps) + 1)])
+    ids += ["zone.home", "zone.work"]
+    began = {i: hass.states.get(i) for i in ids}
+    wrong = []
+    for n, (did, out) in enumerate(zip(MORE, said, strict=True)):
+        if isinstance(did, int):
+            for _ in range(did // 30 if did > 60 else did):
+                freezer.tick(30 if did > 60 else 1)
+                async_fire_time_changed(hass)
+                await hass.async_block_till_done()
+        elif isinstance(did[1], dict):
+            await hass.services.async_call(*did[0].split("."), did[1], blocking=True)
+        else:
+            hass.states.async_set(*did)
+        await hass.async_block_till_done()
+        assert "error" not in out and not out["lost"] and not out["without"], out
+        for i in ids:
+            there, here = hass.states.get(i), out["changed"].get(i)
+            got = (here["state"], here["attributes"]) if here else as_sent(began[i])
+            if got != as_sent(there):
+                wrong.append((n, did, i, got, as_sent(there)))
+    assert not wrong, "\n".join(map(str, wrong[:12]))
+
+
+class Odd:
+    """An integration's own, which nothing can write down."""
+
+
+async def test_an_attribute_is_what_it_is_at_home(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.0b16) A time that is one at home (when an automation last ran) is one to a template in the sandbox, whoever sent it; and one thing that can't
+    be written down isn't known there, and takes nothing else with it."""
+    at = dt_util.utc_from_timestamp(NOW / 1000 - 90)
+    attrs = {"last": at, "day": at.date(), "o_clock": at.time(), "took": timedelta(seconds=90), "of": {"a"}, "at": (1, 2), "plain": "x"}
+    hass.states.async_set("sensor.typed", "1", attrs)
+    asks = "{{ [(now() - state_attr(e, 'last')).total_seconds(), state_attr(e, 'day').year, state_attr(e, 'o_clock').hour, state_attr(e, 'took').total_seconds(), state_attr(e, 'of') | list, state_attr(e, 'at')[1], state_attr(e, 'plain')] }}"
+    here = {"e": "sensor.typed"}
+    shown = {"sensor.typed": {"state": "1", "attributes": {"last": at.isoformat()}}}  # (as the page has it)
+    said = await host.play("h", {"s": a_set({}), "t": a_set({}, shown)}, [{"set": "s", "steps": [], "render": [{"t": asks, "v": here}]}, {"set": "t", "steps": [], "render": [{"t": "{{ (now() - state_attr(e, 'last')).total_seconds() }}", "v": here}]}])
+    assert said[0]["rendered"] == [{"r": [90, 2026, at.hour, 90, ["a"], 2, "x"]}]
+    assert said[1]["rendered"] == [{"r": 90}]
+
+    hass.states.async_set("sensor.odd", "5", {"it": Odd(), "deep": [{"x": Odd()}], "fine": 3})
+    host.homes.clear()
+    reads = {"triggers": [{"trigger": "state", "entity_id": "binary_sensor.door"}], "actions": [{"action": "counter.increment", "target": {"entity_id": "{{ 'counter.a' if state_attr('sensor.odd', '%s') else 'counter.b' }}"}}]}
+    one = {w: json.loads(json.dumps(reads).replace("%s", w)) for w in ("fine", "it", "deep")}
+    out = await host.play("h", {w: a_set({"automation.a": cfg}) for w, cfg in one.items()}, [{"set": w, "steps": OPEN} for w in one])
+    assert [("error" in o, list(o["leaned"])) for o in out] == [(False, []), (False, ["sensor.odd"]), (False, ["sensor.odd"])], out
+
+
+async def test_what_hangs_on_the_past_isnt_known(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.0b16) A helper whose value comes of what has been can't be made anew: it is as the home has it until what it goes by changes, or the clock
+    has moved for one that goes by that, and isn't known from then on."""
+    for e, s in {"sensor.power": "100", "sensor.other": "1", "switch.pump": "off"}.items():
+        hass.states.async_set(e, s, {"unit_of_measurement": "W"} if e.startswith("sensor") else {})
+    assert await async_setup_component(hass, "homeassistant", {})
+    past = [
+        ("derivative", {"name": "Rise", "source": "sensor.power", "round": 1, "time_window": {"seconds": 0}, "unit_time": "h"}, "sensor.rise"),
+        ("integration", {"name": "Used", "source": "sensor.power", "round": 1, "method": "trapezoidal", "unit_time": "h"}, "sensor.used"),
+        ("random", {"name": "Dice", "entity_type": "sensor", "minimum": 0, "maximum": 9}, "sensor.dice"),
+        ("utility_meter", {"name": "Month", "source": "sensor.power", "cycle": "hourly", "offset": 0, "tariffs": [], "net_consumption": False, "delta_values": False, "periodically_resetting": True, "always_available": False}, "sensor.month"),
+    ]
+    for domain, options, eid in past:
+        entry = MockConfigEntry(domain=domain, title=options["name"], options=options, version=1)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get(eid) is not None, (eid, hass.states.async_entity_ids())
+    ids = [x[2] for x in past]
+    src = await async_sources(hass, ids)
+    rules = {i: src[i]["rule"] for i in ids}
+    assert {i: (r["kind"], r["by"], r["entities"], r.get("clock")) for i, r in rules.items()} == {
+        "sensor.rise": ("follows", "derivative", ["sensor.power"], None), "sensor.used": ("follows", "integration", ["sensor.power"], None),
+        "sensor.dice": ("follows", "random", [], True), "sensor.month": ("follows", "utility_meter", ["sensor.power"], "next_reset"),
+    }
+    shown = {"sensor.month": {"state": "3", "attributes": {"next_reset": dt_util.utc_from_timestamp(NOW / 1000 + 600).isoformat()}}}
+    what = a_set({}, shown, derived={i: {"rule": r, "reads": src[i]["entities"]} for i, r in rules.items()})
+    later = [
+        [{"do": "set", "id": "sensor.other", "state": "2"}], [{"do": "set", "id": "sensor.power", "state": "200"}], [{"do": "advance", "ms": 60000}], [{"do": "advance", "ms": 660000}],
+        [{"do": "set", "id": "sensor.power", "state": "200"}, {"do": "set", "id": "sensor.used", "state": "7"}],
+    ]
+    out = await host.play("h", {"s": what}, [{"set": "s", "steps": x} for x in later])
+    assert [sorted(e for e, (what, _) in o["dim"].items() if "" in what) for o in out] == [[], ["sensor.month", "sensor.rise", "sensor.used"], ["sensor.dice"], ["sensor.dice", "sensor.month"], ["sensor.month", "sensor.rise"]]
+
+
+async def test_one_that_cant_be_made_isnt_known(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.0b16) A helper Home Assistant doesn't make here after all (its settings are another version's) is as the home has it, until what it goes by
+    changes. It isn't gone, and nothing else goes with it."""
+    for e, s in {"switch.pump": "off", "light.pump": "off", "sensor.warm": "5", "sensor.t": "5", "switch.heater": "off", "climate.den": "heat", "sensor.den": "20"}.items():
+        hass.states.async_set(e, s)
+    odd = {"kind": "entry", "domain": "switch_as_x", "id": "x", "title": "Pump", "version": [9, 9], "options": {"entity_id": "switch.pump", "target_domain": "light"}, "entities": ["switch.pump"], "keeps": False}
+    wrong = {"kind": "templated", "with": {"nothing": "of it"}, "keeps": False}
+    den = {"kind": "entry", "domain": "generic_thermostat", "id": "y", "title": "Den", "version": [9, 9], "options": {"heater": "switch.heater", "target_sensor": "sensor.den"}, "entities": ["sensor.den", "switch.heater"], "keeps": True}
+    derived = {"light.pump": {"rule": odd, "reads": ["switch.pump"]}, "climate.den": {"rule": den, "reads": den["entities"]}, "switch.none": {"rule": wrong, "reads": []}, "sensor.warm": {"rule": {"kind": "template", "state": "{{ states('sensor.t') }}"}, "reads": ["sensor.t"]}}
+    say = lambda e, to: {"do": "set", "id": e, "state": to}  # noqa: E731
+    still, moved, warm = await host.play("h", {"s": a_set({}, derived=derived)}, [
+        {"set": "s", "steps": [], "render": [{"t": "{{ states('light.pump') }}"}]}, {"set": "s", "steps": [say("switch.pump", "on"), say("sensor.t", "6")]}, {"set": "s", "steps": [say("sensor.den", "19")]},
+    ])
+    assert (still["rendered"], sorted(still["dim"])) == ([{"r": "off"}], [])
+    assert (sorted(moved["dim"]), moved["changed"]["sensor.warm"]["state"]) == (["light.pump"], "6")
+    assert sorted(warm["dim"]) == ["climate.den", "switch.heater"]  # (the heater is that thermostat's to turn, and each goes by the other)
+
+
+async def test_what_follows_is_set_by_what_it_follows(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.0b16) The person says a group is on: its members are, as at home nothing else makes it so. The same for a switch shown as something else and a
+    thermostat made of a switch and a sensor; a schedule that is turned has another turn to come, which its triggers go by."""
+    for e, s in {"light.a": "off", "light.b": "off", "light.both": "off", "switch.pump": "off", "fan.pump": "off", "switch.heater": "off", "sensor.den": "18", "climate.den": "off", "schedule.week": "off", "counter.c": "0"}.items():
+        hass.states.async_set(e, s, {"supported_color_modes": ["brightness"]} if e.startswith("light") else {"next_event": dt_util.utcnow()} if e.startswith("schedule") else {})
+    entry = lambda domain, title, options: {"kind": "entry", "domain": domain, "id": title, "title": title, "version": [1, 1], "options": options, "entities": [v for v in options.values() if isinstance(v, str) and "." in v], "keeps": domain != "switch_as_x"}  # noqa: E731
+    rules = {
+        "light.both": {"kind": "group", "entities": ["light.a", "light.b"], "all": False}, "fan.pump": entry("switch_as_x", "Pump", {"entity_id": "switch.pump", "target_domain": "fan", "invert": False}),
+        "climate.den": entry("generic_thermostat", "Den", {"name": "Den", "heater": "switch.heater", "target_sensor": "sensor.den", "ac_mode": False, "cold_tolerance": 0.3, "hot_tolerance": 0.3}),
+        "schedule.week": {"kind": "schedule", "week": {"friday": [{"from": "10:00:00", "to": "11:00:00", "data": {"warm": 21}}]}},
+    }
+    starts = {"triggers": [{"trigger": "schedule.block_started", "target": {"entity_id": "schedule.week"}}], "actions": [{"action": "counter.increment", "target": {"entity_id": "counter.c"}}]}
+    what = a_set({"automation.a": starts}, derived={i: {"rule": r, "reads": r.get("entities") or []} for i, r in rules.items()})
+    say = lambda e, s, **attrs: {"do": "set", "id": e, "state": s, "attrs": attrs}  # noqa: E731
+    plays = [
+        [say("light.both", "on", brightness=90, color_mode="brightness")], [say("light.both", "on"), {"do": "call", "svc": "light.turn_off", "ids": ["light.both"]}], [say("fan.pump", "on")], [say("climate.den", "heat", temperature=21)],
+        [say("schedule.week", "on")], [{**say("light.both", "on"), "whole": True}],
+    ]
+    out = await host.play("h", {"s": what}, [{"set": "s", "steps": x} for x in plays])
+    assert all("error" not in o and not o["lost"] for o in out), out
+    is_ = [{e: st["state"] for e, st in o["changed"].items()} for o in out]
+    assert is_[0] == {"light.a": "on", "light.b": "on", "light.both": "on"} and {out[0]["changed"][e]["attributes"]["brightness"] for e in is_[0]} == {90}
+    assert is_[1] == {"light.a": "off", "light.b": "off", "light.both": "off"}
+    assert is_[2] == {"fan.pump": "on", "switch.pump": "on"}
+    assert is_[3] == {"climate.den": "heat", "switch.heater": "on"} and out[3]["changed"]["climate.den"]["attributes"]["temperature"] == 21
+    assert is_[4]["counter.c"] == "1" and out[4]["dim"]["schedule.week"][0] == ["next_event", "warm"] and not out[4]["leaned"]
+    assert is_[5] == {"light.both": "on"}  # (what was recorded is taken as it was: each of them has a row)

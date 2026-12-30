@@ -1,4 +1,4 @@
-import { analyze, bothWays, conflictProblems, EXACT_RE, findConflicts, findProblems, ICONS, loopEdges, markProblems, NH, NW, ROLE_RANK, T, TARGET_KEYS, TGT_RE, toList, TPL_RE, XH, XW } from '../lib/index.js';
+import { analyze, bothWays, conflictProblems, ENTITY_RE, EXACT_RE, findConflicts, findProblems, ICONS, loopEdges, markProblems, NH, NW, ROLE_RANK, T, TARGET_KEYS, TGT_RE, toList, TPL_RE, XH, XW } from '../lib/index.js';
 
 // Home Assistant's descriptions of its triggers and conditions, kept for the next board on this page
 let DESC = null;
@@ -336,15 +336,21 @@ export const modelPart = {
       const refs = cfgs.flatMap(([id, cfg]) => (cfg ? analyze(cfg, id.startsWith('script.'), (x) => this._known(x)).refs : [])), out = {}, seen = new Set();
       await this._reachPrep(refs);
       let ask = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat(refs.flatMap((r) => [r.ref, ...this._reached(r)]), more);
+      // (a thermostat made of a switch and a sensor turns that switch by itself, whether anything here names it or not)
+      const drive = this._ents.filter((e) => ['generic_thermostat', 'generic_hygrostat'].includes(e.platform)).map((e) => e.entity_id);
+      await this._askSources(drive);
       while (ask.length) {
         ask = [...new Set(ask)].filter((k) => k && !seen.has(k));
         ask.forEach((k) => seen.add(k));
+        const by = drive.filter((k) => !seen.has(k) && ((this._src.get(k) || {}).entities || []).some((x) => ask.includes(x)));
+        by.forEach((k) => { seen.add(k); ask.push(k); });
         await this._askSources(ask);
         ask = ask.flatMap((k) => {
           const x = states[k] && this._src.get(k);
           if (!x || !x.rule) return [];
           out[k] = { rule: x.rule, reads: x.entities, all: !!(x.all || x.domains.length) };
-          return toList(x.entities);
+          // (and what it does: a template switch's own actions)
+          return toList(x.entities).concat(JSON.stringify(x.rule).match(ENTITY_RE) || []);
         });
       }
       return out;
@@ -356,7 +362,8 @@ export const modelPart = {
       await this._askSources(may);
       [...nodes.entries()].forEach(([k, n]) => {
         // (another the board happens to have asked about, for a check say, draws no arrow it wouldn't have drawn before that)
-        const s = may.has(k) ? this._src.get(k) : null;
+        // (nor does a person, from the phones they are known by)
+        const s = may.has(k) && !k.startsWith('person.') ? this._src.get(k) : null;
         if (!s) return;
         n.reads = s;
         s.entities.forEach((src) => {

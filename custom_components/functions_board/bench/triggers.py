@@ -23,7 +23,7 @@ from .record import ATTACH, CAUSE, Ask, Record, covers
 # what goes by nothing but Home Assistant's own states, events and time
 OWN_TYPES = {"entity", "system", "helper", "service"}
 # ... and these, whose integration wants more than is here, and whose trigger doesn't (what they are on is in feeds.py and mqtt.py)
-OWN_TOO = {"conversation", "mqtt", "webhook", "stt", "tts", "camera"}
+OWN_TOO = {"conversation", "mqtt", "webhook"}
 # ... but not these: what they go by isn't here
 DOORS = {"calendar", "todo"}
 _N = itertools.count(1)
@@ -40,7 +40,16 @@ async def is_own(hass: HomeAssistant, domain: str) -> bool:
         it = await async_get_integration(hass, domain)
     except Exception:  # noqa: BLE001 - one of the home's own, which isn't here
         return False
-    return it.is_built_in and it.integration_type in OWN_TYPES and not it.requirements
+    if not it.is_built_in or it.integration_type not in OWN_TYPES:
+        return False
+    if it.requirements and it.integration_type == "entity":
+        # (a kind of entity goes by its states, whatever its integration wants for the rest: a voice satellite. Where that isn't installed it can't be loaded)
+        try:
+            await it.async_get_platforms(it.platforms_exists(("trigger", "condition")))
+        except ImportError:
+            return False
+        return True
+    return not it.requirements
 
 
 class Attached:

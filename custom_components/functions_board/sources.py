@@ -11,11 +11,14 @@ link a helper to its sources, so the integration answers this from inside:
 - Helpers set up in the UI (min/max, threshold, derivative, utility meter, statistics, group and so on):
   every string in the config entry's options that is an existing entity ID.
 
-Each answer may also carry `rule`, how the helper's state follows what it reads, so the board's sandbox can
-recompute it (0.11.2): how a template entity is set up, and what starts one that something starts; a min/max sensor's type, rounding and entities; a
-threshold sensor's entity, limits and hysteresis; a binary sensor, light or switch group's members and whether
-all must be on. Read from the live entity's private attributes as above: a release that moves them leaves the rule
-out, and the sandbox keeps the helper as it is.
+Each answer may also carry `rule`, how the helper's state follows what it reads, so that the sandbox has Home Assistant make the same helper there
+(0.11.2; bench/feeds.py): how a template entity is set up, and what starts one that something starts; a min/max sensor's type, rounding and
+entities; a threshold sensor's entity, limits and hysteresis; a group's members; a schedule's week, the times of a time of day, a person's
+trackers. Read from the live entity's private attributes as above. A helper made in the UI whose settings are all there is to it (a switch shown as
+a light, a generic thermostat, any template entity) is handed over as its config entry (0.39.0b16).
+
+What works out its value from what has been (statistics, a derivative, a utility meter), and any helper this doesn't know, has a rule too:
+`follows`, what it goes by. Nobody here can say what it comes to once that changes, and the sandbox says so.
 
 MQTT entities (0.11.3) read topics, not entities: their answer is the topics, and their settings as Home Assistant holds them: the sandbox's own
 makes the same entity of them (bench/mqtt.py), so its MQTT messages move them.
@@ -24,7 +27,7 @@ makes the same entity of them (bench/mqtt.py), so its MQTT messages move them.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import timedelta
+from datetime import time, timedelta
 from enum import Enum
 import re
 from typing import Any
@@ -33,7 +36,7 @@ from homeassistant.core import HomeAssistant, split_entity_id, valid_entity_id
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.script_variables import ScriptVariables
-from homeassistant.loader import async_get_integrations
+from homeassistant.loader import async_get_integrations, async_get_loaded_integration
 
 
 # (0.37.1, N51) What couldn't be looked into while answering: an entity whose internals raised, or a template entity
@@ -90,7 +93,7 @@ def rule_of(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
         return None
     comps = hass.data.get(DATA_INSTANCES, {})
     mqtt = _mqtt(comps, entity_id)
-    return mqtt.get("rule") if mqtt is not None else _rule(comps, entity_id)
+    return mqtt.get("rule") if mqtt is not None else _rule(hass, comps, entity_id)
 
 
 def _fill(  # noqa: PLR0913
@@ -120,22 +123,18 @@ def _fill(  # noqa: PLR0913
             cfg_entry = entries[entity_id]
             found = _options_entities(hass, reg, entity_id, {**cfg_entry.data, **cfg_entry.options})
         tpls = _template_sources(comps, entity_id, entries.get(entity_id), reg_entries.get(entity_id)) if include_templates else None
-        rule = _rule(comps, entity_id)
-        if found is None:
-            found = _live_entities(hass, reg, comps, entity_id, rule)
-        if found and (found["entities"] or found["domains"] or found["all"] or (rule and rule.get("kind") == "template") or tpls):
+        rule = _rule(hass, comps, entity_id)
+        if not (found and (found["entities"] or found["domains"] or found["all"])):
+            found = _live_entities(hass, reg, comps, entity_id, rule) or found
+        if not found and (rule or tpls):
+            how = "template" if tpls or rule["kind"] in ("template", "templated") else "helper"
+            found = {"entities": [], "domains": [], "all": False, "how": how}
+        if found and (found["entities"] or found["domains"] or found["all"] or rule or tpls):
             if rule:
                 found["rule"] = rule
             if tpls:
                 found["templates"] = tpls
             out[entity_id] = found
-        elif tpls or (rule and rule.get("kind") == "template"):
-            item: dict[str, Any] = {"entities": [], "domains": [], "all": False, "how": "template"}
-            if rule:
-                item["rule"] = rule
-            if tpls:
-                item["templates"] = tpls
-            out[entity_id] = item
 
 
 _EXTRA_KEYS = (
@@ -165,7 +164,7 @@ def _dur_str(value: Any) -> str | None:
 
 
 def _json_safe(value: Any, depth: int = 0) -> Any:
-    if depth > 8:
+    if depth > 40:
         return None
     if hasattr(value, "template") and isinstance(getattr(value, "template", None), str):
         return value.template
@@ -177,6 +176,8 @@ def _json_safe(value: Any, depth: int = 0) -> Any:
         return value.name if value.value is None else value.value
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
+    if isinstance(value, time):
+        return value.isoformat()
     if isinstance(value, dict):
         return {str(k): _json_safe(v, depth + 1) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
@@ -257,6 +258,8 @@ def _template_sources(
 
 
 _TEMPLATE_KEYS = ("availability", "attributes", "delay_on", "delay_off", "auto_off", "device_class", "state_class", "unit_of_measurement", "variables")
+# (what it is called and where it belongs is the registry's to say)
+_TEMPLATE_NOT = {"name", "unique_id", "default_entity_id", "object_id", "device_id", "entity_category", "raw_configs", "raw_blueprint_inputs", "platform"}
 _TRIGGER_KEYS = ("triggers", "conditions", "actions", "variables")
 
 
@@ -276,46 +279,112 @@ def _template_rule(domain: str, option: str, config: dict[str, Any], on: dict[st
     return {"kind": "template", "state": state, **_written(config, _TEMPLATE_KEYS), **({"on": started} if (started := _written(on, _TRIGGER_KEYS)) else {})}
 
 
-def _rule(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
-    """How the helper's state follows its inputs, when the sandbox can recompute it; else None."""
+# a helper made in the UI that Home Assistant makes the same of from its settings alone; True: it has something of its own besides (what it was
+# told), and goes on from how the home had it
+ENTRIES = {"switch_as_x": False, "mold_indicator": False, "template": False, "group": False, "generic_thermostat": True, "generic_hygrostat": True}
+# (these are helpers, and go by nothing but what is done to them)
+ALONE = {"counter", "input_boolean", "input_button", "input_datetime", "input_number", "input_select", "input_text", "timer", "manual"}
+# worked out anew as time goes by, whatever happens; or at the time one of their attributes names
+BY_CLOCK = {"history_stats": True, "random": True, "otp": True, "utility_meter": "next_reset"}
+# a group's settings, as its class holds them
+_GROUP = {"binary_sensor", "light", "switch", "cover", "fan", "lock", "media_player", "valve", "event", "button", "sensor"}
+
+
+def _rule(hass: HomeAssistant, comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
+    """How the helper's state follows what it goes by, for the sandbox; None for what goes by nothing of the home's."""
     domain = split_entity_id(entity_id)[0]
     comp = comps.get(domain)
-    if comp is None:
+    if comp is None or domain in ("automation", "script", "scene", "group", "zone"):  # (these the sandbox has of its own)
         return None
     try:
         entity = comp.get_entity(entity_id)
         if entity is None:
             return None
-        module = type(entity).__module__
-        # a template entity (YAML or UI): the template its main state comes from
-        option, config = getattr(entity, "_state_option", None), getattr(entity, "_config", None)
-        if module.startswith("homeassistant.components.template.") and option and isinstance(config, dict) and getattr(entity, "coordinator", None) is None:
-            return _template_rule(domain, option, config, {})
-        if module.startswith("homeassistant.components.template.") and isinstance(config, dict) and isinstance(on := getattr(getattr(entity, "coordinator", None), "config", None), dict):
-            return _template_rule(domain, option or "state", config, on)
-        if module == "homeassistant.components.min_max.sensor":
-            return {
-                "kind": "min_max",
-                "type": str(entity._sensor_type),  # noqa: SLF001
-                "round": int(entity._round_digits),  # noqa: SLF001
-                "entities": list(entity._entity_ids),  # noqa: SLF001
-            }
-        if module == "homeassistant.components.threshold.binary_sensor":
-            return {
-                "kind": "threshold",
-                "entity": str(entity._entity_id),  # noqa: SLF001
-                "lower": getattr(entity, "_threshold_lower", None),
-                "upper": getattr(entity, "_threshold_upper", None),
-                "hysteresis": float(entity._hysteresis),  # noqa: SLF001
-            }
-        if module in ("homeassistant.components.group.binary_sensor", "homeassistant.components.group.light", "homeassistant.components.group.switch"):
-            mode = getattr(entity, "mode", None)
-            if mode in (any, all):
-                return {"kind": "group", "entities": list(entity._entity_ids), "all": mode is all}  # noqa: SLF001
+        return _made_from(domain, entity) or _from_entry(hass, entity) or _follows(hass, domain, entity)
     except Exception:  # noqa: BLE001 - private attributes: no rule beats a failed request
         _note(entity_id)
         return None
+
+
+def _made_from(domain: str, entity: Any) -> dict[str, Any] | None:  # noqa: PLR0911
+    """What Home Assistant can be told to make the same of, whether it was made in YAML or in the UI."""
+    _, _, module = type(entity).__module__.partition("homeassistant.components.")
+    if module.startswith("template."):
+        option, config = getattr(entity, "_state_option", None), getattr(entity, "_config", None)
+        on = getattr(getattr(entity, "coordinator", None), "config", None)
+        if not isinstance(config, dict):
+            return None
+        if domain in ("sensor", "binary_sensor"):  # (the board shows these, and edits them)
+            if getattr(entity, "coordinator", None) is None:
+                return _template_rule(domain, option, config, {}) if option else None
+            return _template_rule(domain, option or "state", config, on) if isinstance(on, dict) else None
+        started = _written(on, _TRIGGER_KEYS) if isinstance(on, dict) else {}
+        # (with no template for its state it is as it was last told to be)
+        keeps = bool(getattr(entity, "_attr_assumed_state", option is not None and config.get(option) is None))
+        return {"kind": "templated", "with": {k: _json_safe(v) for k, v in config.items() if v is not None and k not in _TEMPLATE_NOT}, "keeps": keeps, **({"on": started} if started else {})}
+    if module == "min_max.sensor":
+        return {
+            "kind": "min_max",
+            "type": str(entity._sensor_type),  # noqa: SLF001
+            "round": int(entity._round_digits),  # noqa: SLF001
+            "entities": list(entity._entity_ids),  # noqa: SLF001
+        }
+    if module == "threshold.binary_sensor":
+        return {
+            "kind": "threshold",
+            "entity": str(entity._entity_id),  # noqa: SLF001
+            "lower": getattr(entity, "_threshold_lower", None),
+            "upper": getattr(entity, "_threshold_upper", None),
+            "hysteresis": float(entity._hysteresis),  # noqa: SLF001
+        }
+    if module == "tod.binary_sensor":
+        return {"kind": "tod", **{k: _json_safe(getattr(entity, f"_{k}")) for k in ("after", "before")}, **{k: getattr(entity, f"_{k}").total_seconds() for k in ("after_offset", "before_offset")}}
+    if domain == "schedule" and module.startswith("schedule"):
+        return {"kind": "schedule", "week": {day: [{**_json_safe(b), "to": "24:00:00" if b["to"] == time.max else b["to"].isoformat()} for b in blocks] for day, blocks in entity.get_schedule().items() if blocks}}
+    if domain == "person" and module.startswith("person"):
+        config = entity._config  # noqa: SLF001
+        return {"kind": "person", "id": str(config["id"]), "entities": list(config.get("device_trackers") or [])}
+    of, _, kind = module.partition(".")
+    if of == "group" and kind == domain and kind in _GROUP:
+        rule: dict[str, Any] = {"kind": "group", "entities": list(getattr(entity, "_entity_ids", None) or entity._entities)}  # noqa: SLF001
+        if kind == "sensor":
+            return rule | _group_sensor(entity)
+        return {**rule, "all": entity.mode is all} if kind in ("binary_sensor", "light", "switch") else rule
     return None
+
+
+def _group_sensor(entity: Any) -> dict[str, Any]:
+    held = {"type": entity._sensor_type, "ignore_non_numeric": bool(entity._ignore_non_numeric)}  # noqa: SLF001
+    for k in ("unit_of_measurement", "state_class", "device_class"):
+        if (v := getattr(entity, f"_configured_{k}")) is not None:
+            held[k] = _json_safe(v)
+    return held
+
+
+def _from_entry(hass: HomeAssistant, entity: Any) -> dict[str, Any] | None:
+    """A helper made in the UI, as its config entry has it."""
+    entry = getattr(getattr(entity, "platform", None), "config_entry", None)
+    if entry is None or entry.domain not in ENTRIES:
+        return None
+    options = _json_safe(dict(entry.options))
+    found = _named_entities(hass, er.async_get(hass), entity.entity_id, options, True)
+    return {"kind": "entry", "domain": entry.domain, "id": entry.entry_id, "title": entry.title, "version": [entry.version, entry.minor_version], "options": options, "entities": sorted(found), "keeps": ENTRIES[entry.domain]}
+
+
+def _follows(hass: HomeAssistant, domain: str, entity: Any) -> dict[str, Any] | None:
+    """One worked out from others in a way that isn't in its settings: what it goes by, and whether time alone moves it."""
+    platform = getattr(getattr(entity, "platform", None), "platform_name", None)
+    if platform is None or platform in ALONE:
+        return None
+    of = async_get_loaded_integration(hass, platform)
+    if of.integration_type != "helper" and not (of.iot_class == "calculated" and domain in ("sensor", "binary_sensor", "media_player") and platform not in ("demo", "kitchen_sink", "backup", "energy", "sun")):
+        return None
+    entry = getattr(entity.platform, "config_entry", None)
+    options = {**entry.data, **entry.options} if entry is not None else {}
+    held = [v for v in vars(entity).values() if isinstance(v, (str, list, tuple, set, frozenset))]
+    found = sorted(_named_entities(hass, er.async_get(hass), entity.entity_id, [options, *held], False))
+    clock = BY_CLOCK.get(platform) or any(options.get(k) for k in ("max_age", "max_sub_interval")) or bool(getattr(entity, "_samples_max_age", None) or getattr(entity, "_max_sub_interval", None)) or not found
+    return {"kind": "follows", "by": platform, "entities": found, "keeps": True, **({"clock": clock} if clock else {})}
 
 
 def _tpl(value: Any) -> str | None:

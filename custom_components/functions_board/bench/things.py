@@ -674,6 +674,8 @@ class Things(dict):
             ent.take(st)
             self.hass.states.told[st.entity_id] = _tells(ent)
             return
+        if self.domain not in HELPERS:  # (Home Assistant's own, worked out from others: it goes on as that)
+            return
         with suppress(Exception):
             drive(ent.async_will_remove_from_hass())
         del self[st.entity_id]

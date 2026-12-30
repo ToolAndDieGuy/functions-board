@@ -1252,8 +1252,8 @@
  {
   "name": "board: the sandbox doesn't ask for the rules it's missing",
   "file": "custom_components/functions_board/frontend/ui/model.js",
-  "find": "        ask.forEach((k) => seen.add(k));\n        await this._askSources(ask);\n",
-  "replace": "        ask.forEach((k) => seen.add(k));\n",
+  "find": "        await this._askSources(ask);\n        ask = ask.flatMap((k) => {",
+  "replace": "        ask = ask.flatMap((k) => {",
   "suite": "board-sandbox",
   "only": "0.11.2 the sandbox: a helper follows",
   "expect": "which helpers follow what they read"
@@ -1261,8 +1261,8 @@
  {
   "name": "backend: no rule for a threshold",
   "file": "custom_components/functions_board/sources.py",
-  "find": "        if module == \"homeassistant.components.threshold.binary_sensor\":",
-  "replace": "        if False:",
+  "find": "    if module == \"threshold.binary_sensor\":",
+  "replace": "    if False:",
   "suite": "backend",
   "expect": "test_rules_the_sandbox_follows"
  },
@@ -18207,8 +18207,8 @@
  {
   "name": "explore: getting past its conditions counts as only started",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "const lvl = look.ran.has(t.id) ? 2 :",
-  "replace": "const lvl = look.ran.has(t.id) ? 1 :",
+  "find": "return { level: r ? 2 : s ? 1 : 0,",
+  "replace": "return { level: r ? 1 : s ? 1 : 0,",
   "suite": "explore",
   "expect": "every piece of a sound function is started"
  },
@@ -18231,7 +18231,7 @@
  {
   "name": "explore: the first way found is kept though a shorter one comes",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "(lvl && lvl === t.level && sc.cost < t.sc.cost)",
+  "find": "(lvl && lvl === t.level && cost < t.cost)",
   "replace": "(false)",
   "suite": "explore",
   "expect": "one that needs two things gets both, and no more"
@@ -18431,8 +18431,8 @@
  {
   "name": "explore: one that ran is only started (the sandbox's suite)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "const lvl = look.ran.has(t.id) ? 2 :",
-  "replace": "const lvl = false ? 2 :",
+  "find": "return { level: r ? 2 : s ? 1 : 0,",
+  "replace": "return { level: s ? 1 : 0,",
   "suite": "sandbox",
   "expect": "for one that a value starts"
  },
@@ -18707,8 +18707,8 @@
  {
   "name": "explore, real HA: getting past its conditions counts as only started",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "const lvl = look.ran.has(t.id) ? 2 :",
-  "replace": "const lvl = look.ran.has(t.id) ? 1 :",
+  "find": "return { level: r ? 2 : s ? 1 : 0,",
+  "replace": "return { level: r ? 1 : s ? 1 : 0,",
   "suite": "e2e-sandbox",
   "expect": "Explore on a real Home Assistant: every piece of the garage has a way to run"
  },
@@ -25617,8 +25617,8 @@
  {
   "name": "given: a helper that goes by another isn't followed through it (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/model.js",
-  "find": "          return toList(x.entities);\n        });",
-  "replace": "          return [];\n        });",
+  "find": "return toList(x.entities).concat(JSON.stringify(x.rule).match(ENTITY_RE) || []);",
+  "replace": "return [];",
   "suite": "board-sandbox",
   "only": "0.39.0b11 What a check is given",
   "expect": "a helper that goes by another helper is worked out through it"
@@ -26828,7 +26828,7 @@
  {
   "name": "call: what isn't there is said nothing of (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
-  "find": "  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });\n",
+  "find": "  eng.log.forEach((e) => { if (e.absent) { gone.add(e.key); ends(e); } });\n",
   "replace": "",
   "suite": "services",
   "expect": "0.39.0b16 one that is unavailable is passed over"
@@ -27264,8 +27264,8 @@
  {
   "name": "run evidence: publish uncertain branches (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "if (!evidenceComplete(look.evidence)) {",
-  "replace": "if (false) {",
+  "find": "  if (!whole) {\n",
+  "replace": "  if (false) {\n",
   "suite": "explore",
   "expect": "Evidence excludes a decision"
  },
@@ -27813,8 +27813,8 @@
  {
   "name": "bench: a helper worked out from what isn't known is known (0.39.0b16)",
   "file": "custom_components/functions_board/bench/feeds.py",
-  "find": "            if by:\n                rec.blur(eid",
-  "replace": "            if False:\n                rec.blur(eid",
+  "find": "            if by:\n                self._gone(eid)",
+  "replace": "            if False:\n                self._gone(eid)",
   "suite": "services",
   "expect": "0\\.39\\.0b16 \\.\\.\\. whichever kind of helper it is"
  },
@@ -27949,8 +27949,8 @@
  {
   "name": "bench: a home goes on as it was first put together (0.39.0b16)",
   "file": "custom_components/functions_board/bench/host.py",
-  "find": "        self.homes.clear()\n        self.sets.clear()\n\n    def _name",
-  "replace": "        pass\n\n    def _name",
+  "find": "        self.homes.clear()\n        self.sets.clear()\n\n    def _home",
+  "replace": "        pass\n\n    def _home",
   "suite": "backend",
   "expect": "test_a_home_that_is_another"
  },
@@ -27993,5 +27993,285 @@
   "replace": "this._ask(lost, true)",
   "suite": "services",
   "expect": "0.39.0b16 what is asked of the sandbox at once goes in messages Home Assistant takes, and one that is too much is said to be"
+ },
+ {
+  "name": "known: something isn't known, and so nothing before it is (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "return e && (!sure || e.line <= sure.line) ? e : null; }",
+  "replace": "return e && !sure ? e : null; }",
+  "suite": "explore",
+  "expect": "0\\.39\\.0b16 what had happened before something was gone by that isn't known is certain"
+ },
+ {
+  "name": "known: what comes after something that isn't known is certain too (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "return e && (!sure || e.line <= sure.line) ? e : null; }",
+  "replace": "return e || null; }",
+  "suite": "explore",
+  "expect": "0\\.39\\.0b16 what had happened before something was gone by that isn't known is certain"
+ },
+ {
+  "name": "known: Explore's way to a piece goes on into what isn't known (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "cost = sc.cost + (whole ? 0 : 1e15);",
+  "replace": "cost = sc.cost;",
+  "suite": "explore",
+  "expect": "Explore finds a way to each of those"
+ },
+ {
+  "name": "known: when something was first gone by isn't told (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            self.since = (self.n, round(Clock.now * 1000))",
+  "replace": "            self.since = (0, 0)",
+  "suite": "explore",
+  "expect": "0\\.39\\.0b16 what had happened before something was gone by that isn't known is certain"
+ },
+ {
+  "name": "bench: a scene a step turns on isn't on the Timeline (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "        params = new.get(\"params\") or (\"scene\" in new and",
+  "replace": "        params = new.get(\"params\") or (False and",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a scene a run turns on by its own step"
+ },
+ {
+  "name": "bench: a voice satellite's triggers aren't followed (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "    if it.requirements and it.integration_type == \"entity\":",
+  "replace": "    if False:",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 every trigger Home Assistant has for a kind of thing is followed"
+ },
+ {
+  "name": "bench: a helper of a kind nothing names isn't made (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": " | {eid.partition(\".\")[0] for eid in self.feeds.rules}\n",
+  "replace": "\n",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a generic thermostat sees to its heater"
+ },
+ {
+  "name": "check: a thermostat is taken for worked out from its sensor (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": " && !d.rule.keeps",
+  "replace": "",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a generic thermostat sees to its heater"
+ },
+ {
+  "name": "told: what is worked out from the past is said to follow (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/told.js",
+  "find": "(['mqtt', 'follows'].includes(d.rule.kind)",
+  "replace": "(['mqtt'].includes(d.rule.kind)",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 the sandbox says which helpers follow"
+ },
+ {
+  "name": "bench: when a schedule turns isn't said (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "if (key := {\"schedule\": \"next_event\",",
+  "replace": "if False and (key := {\"schedule\": \"next_event\",",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 the sandbox says which helpers follow"
+ },
+ {
+  "name": "bench: a statistic is known whatever becomes of its sensor (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "        for eid in sorted(self.goes.get(entity_id, ())):\n            self._gone(eid)",
+  "replace": "        return",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. and once what it follows has changed it isn't known"
+ },
+ {
+  "name": "bench: two that go by each other go round for ever (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "        if eid not in self.going:\n",
+  "replace": "        if True:\n",
+  "suite": "backend",
+  "expect": "test_one_that_cant_be_made_isnt_known"
+ },
+ {
+  "name": "bench: one that can't be made is gone (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "                self.stage.hass.states.put(st)\n",
+  "replace": "                pass\n",
+  "suite": "backend",
+  "expect": "test_one_that_cant_be_made_isnt_known"
+ },
+ {
+  "name": "bench: one that can't be made goes by nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "\"entities\": rule.get(\"entities\") or ([rule[\"entity\"]] if rule.get(\"entity\") else None)}",
+  "replace": "\"entities\": [\"sensor.none\"]}",
+  "suite": "backend",
+  "expect": "test_one_that_cant_be_made_isnt_known"
+ },
+ {
+  "name": "bench: time goes on, and what hangs on it is known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "            self.stage.feeds.later()",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_what_hangs_on_the_past_isnt_known"
+ },
+ {
+  "name": "bench: a meter that starts anew is known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "            self.stage.at(at.timestamp(), lambda: self._gone(eid))",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_what_hangs_on_the_past_isnt_known"
+ },
+ {
+  "name": "bench: a time in an attribute is a text (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home_of.py",
+  "find": "    if not kinds:\n        return attrs, kinds",
+  "replace": "    if True:\n        return attrs, {}",
+  "suite": "backend",
+  "expect": "test_an_attribute_is_what_it_is_at_home"
+ },
+ {
+  "name": "bench: ... in what the page sent of it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "state_of(k, v, now, self.home.kinds.get(k))",
+  "replace": "state_of(k, v, now)",
+  "suite": "backend",
+  "expect": "test_an_attribute_is_what_it_is_at_home"
+ },
+ {
+  "name": "bench: one thing that can't be written down is the end of the home (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "        except (TypeError, ValueError):\n            return orjson.dumps(",
+  "replace": "        except ZeroDivisionError:\n            return orjson.dumps(",
+  "suite": "backend",
+  "expect": "test_an_attribute_is_what_it_is_at_home"
+ },
+ {
+  "name": "bench: ... and nobody says that it isn't known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "                self.stage.rec.blur(eid, odd, silent=True)",
+  "replace": "                pass",
+  "suite": "backend",
+  "expect": "test_an_attribute_is_what_it_is_at_home"
+ },
+ {
+  "name": "bench: a group said to be on leaves its members off (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "        if kind == \"group\" and domain not in (\"sensor\", \"event\", \"button\"):",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: a switch shown as something else is set by itself (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "        if rule[\"domain\"] == \"switch_as_x\":",
+  "replace": "        if False:",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: a thermostat is set and does nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "        elif rule[\"domain\"] == \"generic_thermostat\":",
+  "replace": "        elif False:",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: what was recorded of a group sets its members (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "        if not s.get(\"whole\") and (by := await",
+  "replace": "        if (by := await",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: a schedule turned by hand starts nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "            attrs[\"next_event\"] = None\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: ... or goes by its week still (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "            self.stage.rec.coming[eid] = self.stage.feeds.turned(eid)",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: zones are set up after the people in them (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "        if named & {\"zone\", \"person\", \"device_tracker\"}:\n            await feeds.zones(self)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "bench: helpers made in the UI stand still (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "        await self.feeds.made()\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "sources: what a template entity's own actions are isn't handed on (0.39.0b16)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "        return {\"kind\": \"templated\", \"with\": {k: _json_safe(v) for k, v in config.items() if v is not None and k not in _TEMPLATE_NOT},",
+  "replace": "        return {\"kind\": \"templated\", \"with\": {k: _json_safe(v) for k, v in config.items() if v is not None and k not in _TEMPLATE_NOT and \"turn\" not in k},",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "sources: a group of covers has no rule (0.39.0b16)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "_GROUP = {\"binary_sensor\", \"light\", \"switch\", \"cover\",",
+  "replace": "_GROUP = {\"binary_sensor\", \"light\", \"switch\",",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "sources: a sensor group's kind isn't handed on (0.39.0b16)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "    held = {\"type\": entity._sensor_type,",
+  "replace": "    held = {\"type\": \"min\",",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "sources: a time of day begins on the hour, whatever its offset (0.39.0b16)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "getattr(entity, f\"_{k}\").total_seconds() for k in (\"after_offset\", \"before_offset\")",
+  "replace": "0 for k in (\"after_offset\", \"before_offset\")",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "sources: a person follows no phone (0.39.0b16)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "\"entities\": list(config.get(\"device_trackers\") or [])}",
+  "replace": "\"entities\": []}",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "sources: what goes by the past has no rule (0.39.0b16)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "    if platform is None or platform in ALONE:",
+  "replace": "    if True:",
+  "suite": "backend",
+  "expect": "test_what_hangs_on_the_past_isnt_known"
+ },
+ {
+  "name": "sources: ... and says nothing of the clock (0.39.0b16)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "**({\"clock\": clock} if clock else {})}",
+  "replace": "}",
+  "suite": "backend",
+  "expect": "test_what_hangs_on_the_past_isnt_known"
  }
 ]

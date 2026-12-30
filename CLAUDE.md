@@ -240,7 +240,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   - **the bench** (0.39.0b16; `docs/dev/sandbox.md`): the sandbox's engine, `bench/`. Beside Home Assistant: `host.py` (starts the processes, hands out scenarios, ends them), `home_of.py`
     (what the home is like), `given.py` (what an answer rests on) and `marks.py` (a value's fingerprint). In the sealed process alone, never imported beside Home Assistant: `child.py` (its way in and out),
     `clock.py`, `home.py` (a home set up from Home Assistant's own core), `play.py` (a scenario's steps), `record.py` (what happened, written down), `things.py` (stand-ins for devices), `calls.py`
-    (actions of what isn't here), `feeds.py` (sun, zones, scenes, groups, helpers), `triggers.py` (doors for what only comes from outside), `mqtt.py`, `zwave.py`.
+    (actions of what isn't here), `feeds.py` (sun, zones, scenes, groups, people, and every helper that follows something), `triggers.py` (doors for what only comes from outside), `mqtt.py`, `zwave.py`.
   - **in Home Assistant** (0.38.0): `entities.py` (`Hub`, `View`: how each function stands, for the entities and the
     board; it also tells boards when a check's answer no longer counts or a helper was set up again), its platforms
     `select.py`, `switch.py`, `button.py`, `sensor.py`, `binary_sensor.py`, `event.py` (thin), `changes.py` (what

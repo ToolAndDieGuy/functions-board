@@ -44,6 +44,11 @@ Saved checks run once more after this update.
   was. Such a check could pass. It is known again as soon as it is set.
 - **The sandbox does everything Home Assistant does with an automation or a script**, with no list of what is supported: every trigger and condition of its own, template and
   device ones included, every step, and helpers, groups, scenes and MQTT entities. `closest()` and `distance()` read the sandbox's own places, where they read your real home.
+- **Helpers that follow something do in the sandbox as they do at home, whatever their kind**: schedules, times of the day, groups of covers, locks, fans and media players, a
+  switch shown as something else, generic thermostats, template switches, covers and lights, and people, who are where their phones are. Until now these stood still there, and
+  what went by them was answered for all the same. One worked out from the past (statistics, a utility meter) isn't known once what it follows changes, and the sandbox says so
+  ([What it follows](docs/sandbox.md#what-it-follows)).
+- **Set one that follows, and what it follows is set**: a group's members, the switch behind a light, a thermostat's heater. A schedule can be turned by hand.
 - **An automation Home Assistant wouldn't take isn't taken in the sandbox**, and the board says why.
 
 ### Changed
@@ -71,6 +76,10 @@ Saved checks run once more after this update.
 
 ### Fixed
 
+- **One thing that can't be known no longer throws out what happened before it.** Explore on a function with a thermostat said of half of its pieces that nothing was found to
+  start them, since what the thermostat measures at the end isn't known. What ran before that did run, and is offered.
+- **An attribute that is a time is one in the sandbox**, as it is to your templates at home (`last_triggered`, a schedule's `next_event`), where it was a text. One attribute that can't
+  be sent (an integration's own object) isn't known there, and doesn't keep the rest of the home from being played.
 - **A light is told what it can do, as Home Assistant tells it**: a brightness beside a white level, a color for a light that has only some of the ways to tell
   one, a step of brightness that isn't a whole number. A color set one way is told in all of them, so a trigger on the hue hears a color set by name.
 - **A light that goes off has no brightness and no color**, and comes back with those it had.

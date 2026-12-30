@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from . import calls, feeds, mqtt, triggers, zwave
 from .clock import Clock, Loop, chance
-from .home import Home, Stage
+from .home import TYPES, Home, Stage, as_it_is
 from .record import ATTACH, CAUSE, QUIET, WHO, Record, Run, plain, who
 from .things import Things
 
@@ -79,6 +79,9 @@ class Scenario:
         if hasattr(script_helper, "SCRIPT_BREAKPOINT_HIT"):
             async_dispatcher_connect(self.stage.hass, script_helper.SCRIPT_BREAKPOINT_HIT, self._stopped_at)
         self.stage.rec.start()
+        for eid, kinds in self.stage.home.kinds.items():
+            if odd := [k for k, kind in kinds.items() if kind not in TYPES]:
+                self.stage.rec.blur(eid, odd, silent=True)
         random.setstate(chance(0))  # (from here on they are the scenario's: how many were taken in setting up is no part of it)
 
     def end(self) -> None:
@@ -146,6 +149,8 @@ class Scenario:
 
     async def do_advance(self, s: Mapping[str, Any]) -> None:
         WHO.set(None)
+        if float(s["ms"]) > 0:
+            self.stage.feeds.later()
         await self.loop.to(Clock.now + max(0, float(s["ms"])) / 1000)
 
     async def do_until(self, s: Mapping[str, Any]) -> None:
@@ -166,8 +171,16 @@ class Scenario:
         if s.get("press"):  # (a button's state is when it was pressed)
             state = f"{dt_util.utcnow().isoformat(timespec='milliseconds').removesuffix('+00:00')}Z"
         state = str(old.state if state is None and old else "" if state is None else state)
-        attrs = dict(s.get("attrs") or {})
-        if eid.partition(".")[0] in ("person", "device_tracker") and "latitude" not in attrs and not s.get("whole"):
+        attrs = dict(as_it_is(s.get("attrs") or {}, self.stage.home.kinds.get(eid)))
+        # (what is itself worked out from others is so when they are. What was recorded is taken as it was: they have a row of their own)
+        if not s.get("whole") and (by := await self.stage.feeds.told(eid, state, attrs)) is not None:
+            for e in by:
+                await self.do_set({"id": e, "state": state, "attrs": attrs})
+            return
+        if eid.startswith("schedule.") and old and old.state != state and "next_event" not in attrs:
+            attrs["next_event"] = None
+            self.stage.rec.coming[eid] = self.stage.feeds.turned(eid)
+        if eid.partition(".")[0] in ("person", "device_tracker") and not {"latitude", "in_zones"} & attrs.keys() and not s.get("whole"):
             attrs |= self._where(state)
         if eid.startswith("cover.") and "is_closed" not in attrs and not s.get("whole") and old and "is_closed" in old.attributes and state in ("open", "closed", "opening", "closing"):
             attrs["is_closed"] = state == "closed"
@@ -386,6 +399,7 @@ class Scenario:
         for eid, ent in dict.items(self.stage.hass.data.get(DATA_DOMAIN_ENTITIES, {}).get("timer") or {}):
             if (end := getattr(ent, "_end", None)) is not None and getattr(ent, "_state", None) == "active":
                 out.append({"at": round(end.timestamp() * 1000), "what": "timer", "key": eid})
+        out += [{"at": round(at * 1000), "what": "turns", "key": eid} for at, eid in self.stage.feeds.next_at()]
         return sorted(out, key=lambda p: p["at"])
 
     def found(self, told: set[str]) -> dict[str, Any]:

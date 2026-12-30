@@ -420,13 +420,14 @@ class States(StateMachine):
     """Home Assistant's states, each reading of them noted. What an entity here says of itself is taken for what became of it, not for how
     it is: the home's own has more to say (its icon, what it can do), and that stands as the home had it."""
 
-    __slots__ = ("by_hand", "listens", "told", "worked")
+    __slots__ = ("by_hand", "listens", "moved", "told", "worked")
 
     def __init__(self, bus: EventBus, loop: Any) -> None:
         super().__init__(bus, loop)
         self.told: dict[str, tuple[str, dict[str, Any]]] = {}  # what each entity here said of itself last
         self.worked: set[str] = set()  # those worked out from others: what one of these says it is, it is, though it said so before
         self.listens: Any = None  # entity → does anything listen to it?
+        self.moved: Any = None  # entity → it has changed (feeds.py)
         self.by_hand = False  # what is set next is all there is to say, whatever the entity here holds
 
     def put(self, state: State) -> None:
@@ -484,6 +485,8 @@ class States(StateMachine):
             rec.unknown[entity_id] = sorted(coming)
         super().async_set_internal(entity_id, new_state, attributes, *args, **kwargs)
         rec.unsaid(entity_id)
+        if changed and self.moved is not None:
+            self.moved(entity_id)
 
 
 # ---- what Home Assistant's traces tell, as they are made
@@ -569,10 +572,12 @@ def install() -> None:
             rec.add("note", run.key, cause=run.cause, code="stop", said=run.stop[0])
         if "event" in new:
             CAUSE.set(rec.add("call", run.key, cause=run.cause, fires=str(new["event"]), ents=[f"event:{new['event']}"]))
-        if "params" in new and isinstance(new["params"], Mapping):
+        # (a scene as a step of its own is a call too, which Home Assistant's trace has by its name alone)
+        params = new.get("params") or ("scene" in new and {"domain": "scene", "service": "turn_on", "service_data": {}, "target": {"entity_id": [new["scene"]]}})
+        if isinstance(params, Mapping):
             from .calls import called  # noqa: PLC0415
 
-            CAUSE.set(called(rec, run, new["params"]))
+            CAUSE.set(called(rec, run, params))
 
     def set_result(self: TraceElement, **kwargs: Any) -> None:
         was = self._result or {}

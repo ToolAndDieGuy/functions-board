@@ -28,8 +28,9 @@ from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_ST
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, floor_registry as fr, label_registry as lr
 from homeassistant.helpers.event import async_call_later
-from homeassistant.helpers.json import json_bytes
+from homeassistant.helpers.json import json_bytes, json_encoder_default
 from homeassistant.util.json import json_loads
+import orjson
 
 from .home_of import home_of
 
@@ -82,6 +83,13 @@ def how_many() -> int:
     except (AttributeError, ValueError, OSError):
         room = MOST
     return max(1, min(MOST, (os.cpu_count() or 2) - 1, room))
+
+
+def _somehow(value: Any) -> Any:
+    try:
+        return json_encoder_default(value)
+    except TypeError:
+        return str(value)
 
 
 def _keep(d: OrderedDict[str, Any], n: int) -> None:
@@ -182,6 +190,14 @@ class Host:
         self.homes.clear()
         self.sets.clear()
 
+    def _home(self, name: str) -> bytes:
+        """The home as it is sent. One thing in it that can't be written down (an integration's own object, as an attribute) isn't the end of the rest."""
+        told = {"op": "home", "key": name}
+        try:
+            return json_bytes({**told, "spec": home_of(self.hass)})
+        except (TypeError, ValueError):
+            return orjson.dumps({**told, "spec": home_of(self.hass, careful=True)}, default=_somehow, option=orjson.OPT_NON_STR_KEYS)
+
     def _name(self) -> str:
         self.n += 1
         return str(self.n)
@@ -190,7 +206,7 @@ class Host:
         """Each scenario's outcome; {"gone"}: its set isn't here any more, and is to be sent again; {"error"}: there is none, and why."""
         if home not in self.homes:
             name = self._name()
-            self.homes[home] = (name, json_bytes({"op": "home", "key": name, "spec": home_of(self.hass)}))
+            self.homes[home] = (name, self._home(name))
         self.homes.move_to_end(home)
         _keep(self.homes, HOMES)
         for key, what in sets.items():

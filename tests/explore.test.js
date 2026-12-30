@@ -41,6 +41,22 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const mixed = pumpRule([...yes.runs, ...dim.runs, ...cut.runs]);
     check('0.39.0b16 Evidence counts incomplete support as open', mixed && mixed.n === 2 && mixed.of === 6 && mixed.open === 4, mixed);
   }
+  {
+    // (0.39.0b16) a run something isn't known of is certain up to there: who had been started by then was started, whatever came after
+    const items = [
+      auto('early', { triggers: [on(MOTION, 'on')], actions: [call('fan.turn_on', FAN), { delay: 60 }, call('lamps.mood', LAMP), { condition: 'state', entity_id: LAMP, state: 'off' }, call('script.turn_on', 'script.late')] }),
+      auto('seen', { triggers: [on(FAN, 'on')], actions: [call('input_boolean.turn_on', GUEST)] }), auto('after', { triggers: [on('script.late', 'on')], actions: [call('fan.turn_off', FAN)] }),
+      { id: 'script.late', cfg: { sequence: [{ delay: 5 }] } },
+    ];
+    const states = { ...withOn(items), 'script.late': S('off') }, o = opts(states, items), sb = new L.Sandbox(o);
+    await sb.start(); await sb.follow([{ op: 'set', id: MOTION, state: 'on' }, { op: 'advance', ms: 120000 }]);
+    const { sure } = L.runEvidence(sb), look = L.reachLook(sb), at = (id) => L.reachedBy(look, id).level, cond = sb.log.find((e) => e.kind === 'cond');
+    check('0.39.0b16 what had happened before something was gone by that isn\'t known is certain, and nothing after it is', sure && cond && sure.line <= cond.id && sure.t === T0 + 60000 && at('automation.early') === 2 && at('automation.seen') === 2 && !at('script.late') && !at('automation.after'), [sure, cond && cond.id]);
+    const ex = L.reachNew(items.map((x) => x.id));
+    await L.sbxReach(() => new L.Sandbox(o), ex, { budget: 8000, cfgs: items.map((x) => x.cfg), tz: TZ });
+    const r = L.reachResult(ex), of = (id) => r.pieces.find((p) => p.id === id);
+    check('0.39.0b16 ... Explore finds a way to each of those, one that ends before what isn\'t known', ['automation.early', 'automation.seen'].every((id) => of(id).level === 2 && r.scenarios.some((s) => s.out.ran.includes(id) && !s.out.uncertain && s.steps.reduce((n, x) => n + (x.ms || 0), 0) < 60000)), r.scenarios.map((s) => [s.steps, s.out.ran, s.out.uncertain]));
+  }
   const lightOn = auto('light_on', { triggers: [on(MOTION, 'on')], actions: [call('light.turn_on', LAMP)] });
   const lightOff = auto('light_off', { triggers: [on(MOTION, 'off', { for: '00:05:00' })], actions: [call('light.turn_off', LAMP)] });
   const guest = auto('guest', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'state', entity_id: GUEST, state: 'on' }], actions: [call('fan.turn_on', FAN)] });

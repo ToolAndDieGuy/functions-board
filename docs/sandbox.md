@@ -433,8 +433,14 @@ again for the sandbox. An automation Home Assistant wouldn't take isn't taken he
 starting or stopping have their own rows in [Send an event](#send-an-event) and Press.
 
 **Helpers are Home Assistant's own too**: toggles, numbers, selects, texts, dates, counters and timers, and the ones that follow something
-else: template helpers, min/max, threshold, and groups of lights, switches and binary sensors. MQTT entities follow their topics, with
-`off_delay` and `expire_after`. The sun rises, zones count who is in them, and a scene made in Home Assistant's editor sets what it holds.
+else, made there from the same settings: template entities of every kind, min/max, threshold, groups of every kind, times of the day, schedules, a
+switch shown as something else, generic thermostats and hygrostats, a mold indicator, and people, who are where their phones are. MQTT entities
+follow their topics, with `off_delay` and `expire_after`. The sun rises, zones count who is in them, and a scene made in Home Assistant's editor
+sets what it holds. The first lines of the Timeline name the helpers that follow, and those it can only take as they are.
+
+**Setting one that follows something** sets what it follows: say that a group is on and its members are, that a switch shown as a light is on and
+the switch is; a generic thermostat is told, and sees to its heater. A schedule can be turned by hand too. What only its week knows (when it turns
+next) [isn't known](#what-isnt-known) then.
 
 **Devices are stand-ins** that do what they are told, at once: alarm panels, buttons, climate, covers, valves, fans, humidifiers, lawn mowers,
 lights, locks, media players, numbers, remotes, selects, sirens, switches, texts, dates and times, vacuums and water heaters. Whether an action is
@@ -449,8 +455,10 @@ it may have changed [isn't known from then on](#what-isnt-known). A change that 
 - **Only the automations and scripts on this board run**, unless you tick Whole home. Node-RED flows, alerts and an integration's own logic never
   run, so a chain through them stops at the edge.
 - **Devices answer at once**, unless the Device row says otherwise. Values don't change by themselves: a temperature
-  stays where it is until you set it. Helpers worked out over time (a derivative, a utility meter, statistics, a filter) stay as they are
-  unless you set them.
+  stays where it is until you set it.
+- **Helpers worked out from the past** (statistics, a derivative, a utility meter, a filter, history stats) are as your home has them until what
+  they follow changes, or time goes on for one that goes by the clock. What they come to then can't be told here:
+  it [isn't known](#what-isnt-known), until you set them.
 - **An integration's own actions aren't done here**: they are listed as calls the run would make. What they may have changed isn't known
   afterwards (below).
 - **Time only moves when you move it.** Everything else happens at once, so races between automations that depend on
@@ -462,13 +470,15 @@ of your home will do it.
 ## What isn't known
 
 Some of what an action does can't be told here: an integration's own action, which mode a thermostat goes to when it's only told to turn on,
-what a player plays, where a cover is that was stopped on its way. The sandbox still shows what it had, and a line on the Timeline says
+what a player plays, where a cover is that was stopped on its way, what a helper worked out from the past comes to. The sandbox still shows what it had, and a line on the Timeline says
 what isn't known: *"What Hall thermostat comes to isn't known here: its state."*
 
 - **It counts only where something goes by it.** A condition, a trigger, a template, a helper or a check that reads it can't be told
   from this run, and a saved check says **can't tell**, with what it was. If nothing reads it, nothing is said against the check.
 - **It is known again once it is set.** A light turned on is on, whatever it was before. A toggle, or a step up from a brightness that isn't
   known, is as unknown as what it started from, and so is a helper worked out from it.
+- **What happened before it is certain.** Something nobody can know at noon takes nothing from what ran at eight: Explore still says of those that
+  they start, and shows the way there.
 - **What an action answers** (a weather forecast, say) isn't known either. What a script of yours answers is.
 - **An action nobody can say the reach of** (one the sandbox doesn't know that names no entity, `shell_command` or `rest_command`) is
   listed, and that is all that is said of it.

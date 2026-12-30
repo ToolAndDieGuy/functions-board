@@ -62,7 +62,7 @@ export class Sandbox {
   }
   async _called() {
     const scripts = {}, scenes = {}, seen = new Set(this.items.keys());
-    let todo = [...this.items.values()].map((x) => x.cfg);
+    let todo = [...this.items.values()].map((x) => x.cfg).concat(Object.values(this.o.derived || {}).map((d) => d && d.rule));
     while (todo.length) {
       const ids = [...new Set(JSON.stringify(todo).match(ENTITY_RE) || [])].filter((id) => /^(script|scene)\./.test(id) && !seen.has(id) && !/^script\.(turn_on|turn_off|toggle|reload)$/.test(id) && !/^scene\.(turn_on|apply|create|delete|reload)$/.test(id));
       ids.forEach((id) => seen.add(id));

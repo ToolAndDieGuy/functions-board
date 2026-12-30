@@ -6,7 +6,9 @@ elsewhere (triggers.py). It keeps nothing on the disk, opens no connection and i
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterable, Mapping
+import contextlib
 import dataclasses
 import datetime as dt
 import json
@@ -24,6 +26,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util, slugify, unit_system
 
 from . import calls, feeds, mqtt, record, triggers
+from .clock import Clock
 from .record import Bus, Record, States
 from .things import HELPERS, KINDS, Things, _tells
 
@@ -62,9 +65,24 @@ def _when(value: Any) -> dt.datetime | None:
     return dt_util.parse_datetime(value) if isinstance(value, str) else None
 
 
-def state_of(entity_id: str, s: Mapping[str, Any], now: dt.datetime | None = None) -> State:
+# an attribute that is no text, no number and no list of them, from what it was written down as (home_of.py)
+TYPES = {"datetime": dt_util.parse_datetime, "date": dt_util.parse_date, "time": dt_util.parse_time, "timedelta": lambda v: dt.timedelta(seconds=float(v)), "set": set, "tuple": tuple}
+
+
+def as_it_is(attrs: Mapping[str, Any], kinds: Mapping[str, str] | None) -> Mapping[str, Any]:
+    if not kinds:
+        return attrs
+    out = dict(attrs)
+    for k in out.keys() & kinds.keys():
+        with contextlib.suppress(KeyError, TypeError, ValueError):
+            if (made := TYPES[kinds[k]](out[k])) is not None:
+                out[k] = made
+    return out
+
+
+def state_of(entity_id: str, s: Mapping[str, Any], now: dt.datetime | None = None, kinds: Mapping[str, str] | None = None) -> State:
     changed = _when(s.get("last_changed")) or now or EPOCH
-    return State(entity_id, str(s.get("state", "")), s.get("attributes") or {}, changed, _when(s.get("last_reported")), _when(s.get("last_updated")) or changed, Context(id=str(s["context"])) if isinstance(s.get("context"), str) else None, False)
+    return State(entity_id, str(s.get("state", "")), as_it_is(s.get("attributes") or {}, s.get("kinds") or kinds), changed, _when(s.get("last_reported")), _when(s.get("last_updated")) or changed, Context(id=str(s["context"])) if isinstance(s.get("context"), str) else None, False)
 
 
 def _filled(cls: type, known: Mapping[str, Any]) -> Any:
@@ -105,6 +123,7 @@ class Home:
         self.spec = spec
         self.config = spec.get("config") or {}
         self.states = {k: state_of(k, v) for k, v in (spec.get("states") or {}).items()}
+        self.kinds: dict[str, dict[str, str]] = {k: v["kinds"] for k, v in (spec.get("states") or {}).items() if v.get("kinds")}
         self.services: dict[str, dict[str, Any]] = spec.get("services") or {}
         self.scenes: dict[str, Any] = dict(spec.get("scenes") or {})
         self.profiles: list[list[Any]] = spec.get("profiles") or []
@@ -166,12 +185,17 @@ class Stage:
     def _with_called(self) -> None:
         """The scripts these run, and those they run: a function's automation often runs one of another's."""
         more = {**(self.home.spec.get("scripts") or {}), **(self.play.get("scripts") or {})}
-        todo = [json.dumps(c, default=str) for c in self.items.values()]
+        todo = [json.dumps(c, default=str) for c in (*self.items.values(), self.play.get("derived") or {})]
         while todo:
             for m in calls.WORD.finditer(todo.pop()):
                 if m[1] == "script" and (eid := m[0]) in more and eid not in self.items:
                     self.items[eid] = more[eid]
                     todo.append(json.dumps(more[eid], default=str))
+
+    def at(self, when: float, do: Any) -> None:
+        """At that time of the scenario's, if it gets there."""
+        if when > Clock.now:
+            asyncio.get_running_loop().call_at(when, do)
 
     def given(self, what: str) -> Any:
         """What is known of the home for these configs (what a device sends, how a Z-Wave node stands): as they say, or the home."""
@@ -247,7 +271,7 @@ class Stage:
             if v is None:
                 states.drop(k)
             else:
-                states.put(state_of(k, v, now))
+                states.put(state_of(k, v, now, self.home.kinds.get(k)))
         self.began = dict(states._states_data)  # noqa: SLF001
 
     # ---- what these configs need of it
@@ -269,9 +293,12 @@ class Stage:
         await async_setup_component(hass, "homeassistant", {})
         for svc in calls.HELD:
             calls.stand_in(hass, rec, "homeassistant", svc)
-        named = self._domains()
+        # (those a helper is made as too, whether anything names them or not)
+        named = self._domains() | {eid.partition(".")[0] for eid in self.feeds.rules}
         things = hass.data.setdefault(DATA_DOMAIN_ENTITIES, {})
         confs = self.feeds.confs
+        if named & {"zone", "person", "device_tracker"}:
+            await feeds.zones(self)
         self.feeds.clear()
         for domain in sorted((named & {*KINDS, *HELPERS}) | (confs.keys() - {"template"})):
             lazy = domain in KINDS or domain in HELPERS
@@ -286,6 +313,7 @@ class Stage:
             all_.data = {x[0]: light.Profile(*x) for x in own}
         if "template" in confs:
             await self._kind("template", {"template": confs["template"]})
+        await self.feeds.made()
         await hass.loop.still()
         self.feeds.back()
         # (one that is running ends by itself)
@@ -300,6 +328,7 @@ class Stage:
         await self._automations()
         self._stand_ins()
         rec.hears = lambda entity_id, keys: triggers.hears(self, entity_id, keys)
+        hass.states.moved = self.feeds.moved
         hass.states.listens = lambda entity_id: triggers.listens(hass, entity_id)
 
     async def _kind(self, domain: str, config: dict[str, Any]) -> bool:

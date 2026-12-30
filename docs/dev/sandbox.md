@@ -49,6 +49,26 @@ the home had them. **What an entity here says as it is set up is no change** (`S
 one worked out from others (`States.worked`: helpers, groups) that ends with the set-up: what it says from then on it is, though it said the same before (a threshold on at home
 and off as made here stayed on for good). Every group of the home is set up, named by a config or not: a check can be of its state.
 
+**What follows something is made there from what it was made of at home** (`feeds.py`; `rule` of `sources.py` says what that is), and there are three ways, tried in this order:
+
+| `rule.kind` | What it carries | How it is made on the bench |
+|---|---|---|
+| `template`, `templated`, `min_max`, `threshold`, `group`, `tod`, `schedule`, `person` | its settings, read from the live entity | as its part of the YAML configuration (`_made_of`) |
+| `entry` | a config entry whose options are all there is to it (`ENTRIES`: a switch shown as something else, a generic thermostat, …) | `hass.config_entries.async_setup`, on an entry with the same options and version |
+| `follows` | what it goes by, and whether time alone moves it (`clock`) | not made: what it comes to hangs on what has been. As the home has it until what it goes by moves, then not known (`Feeds._gone`) |
+
+So **no helper stands still while what it follows moves**: one this doesn't know is a `follows` by being a helper at all (`_follows`: Home Assistant's own word for it in the integration's
+manifest), and one Home Assistant won't make here falls back to that (`Feeds.back`). `keeps`: it has something of its own besides (a thermostat's mode, a template switch with no state
+template), so it goes on from how the home had it, and a check that doesn't say how that was can't be told (`playCheck`, `made`). To add a kind: a test in
+`test_everything_that_follows_does` first (it makes one in a real Home Assistant, plays the same steps on both and compares every state), then the table above, from the top.
+Two may go by each other (a thermostat and its heater); `_gone` goes round once.
+
+**An attribute keeps its type** (`home_of.py` `kinds`, `home.py` `as_it_is`): a time that is a `datetime` at home is one there, whoever sent it, since a template may take a time from it. What
+can't be written down is left out, is `?`, and isn't known; the home is only read that carefully (`careful`) once writing it down failed.
+
+**How far a run is known** (`Record.since`; `sure` in `known.js`): the line of the log after which something first went by what nobody knows. What is written before it is certain, so *who was
+started or ran* is asked of the log up to there (`reachedBy`, `reach.js`), and Explore prefers a way that is known to its end. How a run *ended* is still all or nothing: `evidenceComplete`.
+
 **What happened is written down, not worked out** (`record.py`): a line for each thing, from Home Assistant's own traces, bus and contexts, and what each came
 of, by a contextvar that Python hands on to everything started from there, timers included. `told.js` puts each line in words from the config at its place
 (`path`: `action/2/choose/0/conditions/1`). A wrong word there can't make a wrong verdict: nothing goes by the words.

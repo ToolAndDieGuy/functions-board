@@ -224,8 +224,8 @@ export async function playCheck(c, o, live) {
   const captured = new Set(Object.keys(c.start));
   const own = (id) => captured.has(id) || eng.items.has(id) || /^(automation|script)\./.test(id) || c.items.includes(id) || !eng.real[id];
   // (a helper that goes by those, and by nothing else, is worked out from them, from the start on: feeds.py. Not one that something starts, a
-  // trigger or a message: that is as it was left)
-  const made = (id, on = []) => { const d = (o.derived || {})[id]; return !!d && !!d.rule && d.rule.kind !== 'mqtt' && !d.rule.on && !d.all && !on.includes(id) && d.reads.every((x) => own(x) || made(x, on.concat(id))); };
+  // trigger or a message: that is as it was left. Nor one with something of its own, a thermostat's mode: it is as it was told to be)
+  const made = (id, on = []) => { const d = (o.derived || {})[id]; return !!d && !!d.rule && d.rule.kind !== 'mqtt' && !d.rule.on && !d.rule.keeps && !d.all && !on.includes(id) && d.reads.every((x) => own(x) || made(x, on.concat(id))); };
   const mine = (id) => own(id) || made(id);
   const uncaptured = new Set([...eng.reads, ...eng.changed.keys(), ...c.expect.filter((x) => !isRule(x)).flatMap(expEnts)].filter((id) => !mine(id)));
   // (0.37.1, a fourth review: 25) the first change of something it didn't capture that a trigger listens to: whether that trigger fires hangs

@@ -184,4 +184,29 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     const back = await play(F, [{ action: 'script.s', response_variable: 'r' }, { if: [{ condition: 'template', value_template: '{{ r.go == 5 }}' }], then: [seen] }], null, { full: true, fetch: async () => ({ sequence: [{ variables: { out: { go: 5 } } }, { stop: 'done', response_variable: 'out' }] }) }), rv = back.log.filter((x) => x.kind === 'call').pop();
     check('0.39.0b16 ... what a script of yours answers is', !!rv && !!rv.vars && !!rv.vars.r && rv.vars.r.go === 5 && back.unanswered.size === 0, rv && rv.vars);
   }
+  // what follows something else, or the clock (bench/feeds.py; each held to Home Assistant's own in tests/backend/test_bench.py)
+  {
+    // every trigger of a kind of thing's own: whoever starts on one is started here too (a voice satellite's weren't: its integration wants more than is here)
+    const st = (e, id) => e.get(id) || {}, kinds = lib.SBX_ETRIG, keys = Object.keys(kinds), all = keys.map((k, i) => ({ id: 'automation.t' + i, cfg: { triggers: [{ trigger: k, target: { entity_id: Object.keys(kinds[k].d || { x: 1 })[0] + '.x' } }], actions: [] } }));
+    const any = new Sandbox(opts(Object.fromEntries(all.map((x) => [x.id, S('on')])), all)); await any.start();
+    // (one it doesn't take without its settings isn't this test's)
+    const not = [...any.unfollowed].map((x) => (typeof x === 'string' ? x : x[0])).filter((id) => !(id in any.broken)).map((id) => keys[+id.slice(12)]);
+    check('0.39.0b16 every trigger Home Assistant has for a kind of thing is followed', !not.length && keys.some((k) => k.startsWith('assist_satellite.')) && Object.keys(any.broken).length < keys.length / 2, not);
+    const scene = await play({ 'light.x': S('off'), 'scene.dusk': S('unknown') }, [{ scene: 'scene.dusk' }], null, { scene: async () => ({ entities: { 'light.x': 'on' } }) }), told = scene.log.find((x) => x.kind === 'call');
+    check('0.39.0b16 a scene a run turns on by its own step is on the Timeline as any action is', !!told && told.svc === 'scene.turn_on' && (told.ents || []).join() === 'scene.dusk' && st(scene, 'light.x').state === 'on', scene.log.map((x) => [x.kind, x.svc, x.ents]));
+    // a thermostat made of a switch and a sensor has a mode of its own: a check that doesn't say it goes by the home's, and that can't be told
+    const den = { kind: 'entry', domain: 'generic_thermostat', id: 'den', title: 'Den', version: [1, 1], options: { name: 'Den', heater: 'switch.h', target_sensor: 'sensor.den', ac_mode: false, cold_tolerance: 0.3, hot_tolerance: 0.3 }, entities: ['switch.h', 'sensor.den'], keeps: true };
+    const F = { 'switch.h': S('off'), 'sensor.den': S('18') }, T = { 'climate.den': S('heat', { hvac_modes: ['heat', 'off'], temperature: 20, min_temp: 7, max_temp: 35, supported_features: 385 }) }, derived = { 'climate.den': { rule: den, reads: den.entities } };
+    const by = { triggers: [sw('switch.h', 'on')], actions: [seen] };
+    const start = Object.assign({}, GO, F), items = [{ id: 'automation.b', cfg: by }], chk = (more) => ({ id: 'c', name: 'c', at: T0, items: ['automation.b'], start: Object.assign({}, start, more), steps: [{ op: 'set', id: 'sensor.den', state: '17' }], answers: [], expect: SEEN });
+    const says = await runCheck(chk(T), opts(Object.assign({}, start, T), items, { derived })), silent = await runCheck(chk({}), opts(Object.assign({}, start, T), items, { derived }));
+    check('0.39.0b16 a generic thermostat sees to its heater, and a check that doesn\'t say how it was set can\'t be told', says.ok && !says.unsure && /climate\.den/.test(String(silent.unsure)) && silent.res[0].got === 'on', [says, silent.unsure]);
+    // what begins by itself is told as it begins: which helpers follow, and which are worked out from the past
+    const used = { kind: 'follows', by: 'utility_meter', entities: ['sensor.den'], keeps: true }, week = { kind: 'schedule', week: { monday: [{ from: '17:30:00', to: '18:00:00' }], tuesday: [{ from: '07:00:00', to: '08:00:00' }] } };
+    const both = await play({ 'sensor.den': S('18'), 'sensor.used': S('4'), 'schedule.w': S('off') }, [{ wait_for_trigger: [sw('schedule.w', 'on')] }, seen], null, { derived: { 'sensor.used': { rule: used, reads: used.entities }, 'schedule.w': { rule: week, reads: [] } } });
+    const lines = both.log.filter((x) => x.kind === 'note').map((x) => x.text), next = both.pending();
+    check('0.39.0b16 the sandbox says which helpers follow and which it can only take as they are, and when a schedule turns', lines.some((x) => /follow .*schedule\.w\.$/.test(x)) && lines.some((x) => /worked out from what has been: sensor\.used\./.test(x)) && next.length === 1 && next[0].at === T0 + 1800000 && /schedule\.w turns/.test(next[0].label), [lines, next]);
+    await both.userSet('sensor.den', '19');
+    check('0.39.0b16 ... and once what it follows has changed it isn\'t known', both.isVague('sensor.used', '') && !both.isVague('schedule.w', ''), Object.keys(both.dim));
+  }
 })();

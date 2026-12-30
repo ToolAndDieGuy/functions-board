@@ -160,6 +160,7 @@ export const engineTold = {
       case 'delay': return T('sbx_delay_label', { name, d: ms });
       case 'wait': return T('sbx_wait_label', { name });
       case 'timer': return T('sbx_timer_label', { name });
+      case 'turns': return T('sbx_turns_label', { name });
       case 'answer': return T('sbx_dev_answers', { name });
       default: return name;
     }
@@ -173,9 +174,10 @@ export const engineTold = {
     const none = Object.keys(this.without);
     if (none.length) put(T('sbx_without', { list: none.join(', ') }), { warn: true });
     toList(this.o.notes).forEach((text) => put(String(text)));
-    const der = Object.entries(this.o.derived || {}).filter(([, d]) => d && d.rule), of = (mq) => der.filter(([, d]) => (d.rule.kind === 'mqtt') === mq).map(([id]) => this._name(id)).join(', ');
-    if (der.some(([, d]) => d.rule.kind === 'mqtt')) put(T('sbx_mqtt_list', { list: of(true) }));
-    if (der.some(([, d]) => d.rule.kind !== 'mqtt')) put(T('sbx_follows_list', { list: of(false) }));
+    const der = Object.entries(this.o.derived || {}).filter(([, d]) => d && d.rule), of = (k) => der.filter(([, d]) => (['mqtt', 'follows'].includes(d.rule.kind) ? d.rule.kind : 'made') === k).map(([id]) => this._name(id)).join(', ');
+    if (of('mqtt')) put(T('sbx_mqtt_list', { list: of('mqtt') }));
+    if (of('made')) put(T('sbx_follows_list', { list: of('made') }));
+    if (of('follows')) put(T('sbx_past_list', { list: of('follows') }));
     // (before the first line of the bench's, which is 1)
     say.forEach((e, i) => { e.id = (i + 1) / 1000; });
     this.log.unshift(...say);
