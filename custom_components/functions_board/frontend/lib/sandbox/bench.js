@@ -10,8 +10,12 @@
 //   steps  or a plan (scenario.py follows it), the answers the person gave, and how much of the log is here already
 // What is asked in one turn of the page goes in one message, so scenarios played side by side share a round trip.
 import { ENTITY_RE } from '../constants.js';
+import { T } from '../i18n.js';
 
-const HOME_MS = 300000, HOME_MOVED = 400, BATCH = 64;
+// (0.39.0b16) a message of more than 4 MB ends the page's connection to Home Assistant, whatever it was for: what is asked is told in messages well
+// under it, and one scenario that is more by itself isn't sent
+const HOME_MS = 300000, HOME_MOVED = 400, BATCH = 64, BYTES = 1300000, MOST = 3900000; // (a character is 3 bytes at most)
+const sizeOf = (x) => { const s = JSON.stringify(x); return s.length * 3 > MOST ? new TextEncoder().encode(s).length : s.length; };
 export const benchId = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
 export class Bench {
@@ -44,7 +48,21 @@ export class Bench {
   _send() {
     const all = this.wait;
     this.wait = [];
-    for (let i = 0; i < all.length; i += BATCH) this._ask(all.slice(i, i + BATCH));
+    this._parts(all, false).forEach((part) => this._ask(part, false));
+  }
+  // what goes in one message each: so many scenarios at most, and so much, with the sets that have to be told along with them
+  _parts(all, again) {
+    const parts = [];
+    let part = null, bytes = 0, told = null;
+    all.forEach((x) => {
+      const { set } = x, steps = sizeOf(x.what), known = !again && this.sent.has(set.key);
+      if (set.bytes == null) set.bytes = sizeOf(set.play);
+      if (steps + set.bytes > MOST) { x.rej(new Error(T('sbx_bench_big', { n: ((steps + set.bytes) / 1e6).toFixed(1) }))); return; }
+      const more = () => steps + (known || told.has(set.key) ? 0 : set.bytes);
+      if (!part || part.length === BATCH || bytes + more() > BYTES) { parts.push(part = []); bytes = 0; told = new Set(); }
+      bytes += more(); told.add(set.key); part.push(x);
+    });
+    return parts;
   }
   // what a scenario went by that wasn't sent with it, as the home had it there: where the page has it otherwise (it changed in between, and
   // one of the two hasn't heard of it yet) the page's is sent, and all of it is played again. An answer is of what the page says it is of
@@ -56,7 +74,7 @@ export class Bench {
       if (id in set.play.states || (!has && !was) || (has && was && has.state === was[0] && Math.abs(ms(has) - was[1]) <= 1)) return;
       set.play.states[id] = has; n++;
     });
-    if (n) set.key = benchId();
+    if (n) { set.key = benchId(); set.bytes = null; }
     return n > 0;
   }
   async _ask(list, again) {
@@ -75,7 +93,7 @@ export class Bench {
         if (r.gone && !again) lost.push(x); else if (r.gone || r.error) x.rej(new Error(r.error || 'gone')); else if (this._other(x.set, r.found)) this.play(x.set, Object.assign({}, x.what, { have: 0 })).then((r2) => x.res(Object.assign(r2, { anew: true })), x.rej); else x.res(r);
       });
       // (it was let go of there: started again, or many sets later. All of it is said again)
-      if (lost.length) { lost.forEach((x) => this.sent.delete(x.set.key)); this._ask(lost, true); }
+      if (lost.length) { lost.forEach((x) => this.sent.delete(x.set.key)); this._parts(lost, true).forEach((part) => this._ask(part, true)); }
     }
   }
 }

@@ -1420,6 +1420,7 @@ export const STR = {
     sbx_not_taken: 'Home Assistant doesn\'t take {name} as it is, so it doesn\'t run: {e}',
     sbx_without: 'Home Assistant couldn\'t set these up in the sandbox: {list}. What is done to one isn\'t known here.',
     sbx_bench_no: 'The sandbox gave no answer: {e}',
+    sbx_bench_big: 'This is more than can be tried at once: {n} MB, of 3.9 MB at most. A shorter time, or fewer automations, would fit',
     sbx_recursion: '{name} would start itself again: Home Assistant doesn\'t allow it.',
     sbx_run_missing: '{name} isn\'t in the sandbox (deleted, or it couldn\'t be read): nothing was run.',
     sbx_up_to: 'up to {d}',

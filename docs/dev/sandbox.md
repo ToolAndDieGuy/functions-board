@@ -37,6 +37,8 @@ instead of 100); an open sandbox (`sid`) keeps its own and goes on from where it
 **A home whose settings, registries or actions changed is another home**, and it is the host that hears of it (`MOVED`, `host.py`), not whoever asks: what was put
 together before is let go of, and an open sandbox is played from its start in the new one (`anew`). (Until then it stayed as first put together for as long as the process
 lived: a time zone changed in Home Assistant wasn't in the sandbox.) The configs and states are of the set, so a change of those never needed it.
+**What is asked in one turn of the page goes in as few messages as Home Assistant takes** (`_parts`, `bench.js`): one of more than 4 MB ends the page's connection, whatever else it
+was for. One scenario that is more by itself isn't sent, and says so.
 
 **What is made up is only the outside of a home**, each in one file, on Home Assistant's own base classes: devices (`things.py`: a stand-in does what it is told, at
 once, and says what of itself nobody can know then), the services of what isn't here (`calls.py`: taken, sent nowhere, and what it may have changed isn't known from

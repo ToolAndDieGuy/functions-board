@@ -27969,5 +27969,29 @@
   "replace": "name = dev",
   "suite": "sandbox",
   "expect": "0.13.0 ... the trigger variables are Home Assistant's"
+ },
+ {
+  "name": "bench: a turn's scenarios go in one message, however much it is",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/bench.js",
+  "find": "|| bytes + more() > BYTES",
+  "replace": "|| bytes + more() > Infinity",
+  "suite": "services",
+  "expect": "0.39.0b16 what is asked of the sandbox at once goes in messages Home Assistant takes, and one that is too much is said to be"
+ },
+ {
+  "name": "bench: one scenario too much for a message is sent all the same",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/bench.js",
+  "find": "if (steps + set.bytes > MOST)",
+  "replace": "if (steps + set.bytes > Infinity)",
+  "suite": "services",
+  "expect": "0.39.0b16 what is asked of the sandbox at once goes in messages Home Assistant takes, and one that is too much is said to be"
+ },
+ {
+  "name": "bench: what was let go of there is said again in one message",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/bench.js",
+  "find": "this._parts(lost, true).forEach((part) => this._ask(part, true))",
+  "replace": "this._ask(lost, true)",
+  "suite": "services",
+  "expect": "0.39.0b16 what is asked of the sandbox at once goes in messages Home Assistant takes, and one that is too much is said to be"
  }
 ]

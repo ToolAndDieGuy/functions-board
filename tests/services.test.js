@@ -168,6 +168,13 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     const roll = async (e) => { await e.userSet('input_boolean.go', 'on'); await e.userSet('input_boolean.go', 'off'); return st(e, 'input_number.n').state; }, one = await dice([]), two = await dice([{ id: 'automation.b', cfg: { triggers: [{ trigger: 'time', at: '03:00:00' }], actions: [] } }]);
     const byTurns = [await roll(one), await roll(two), await roll(one), await roll(two)], alone = await dice([]), by1 = [await roll(alone), await roll(alone)];
     check('0.39.0b16 the chances a scenario takes are the same alone and by turns with another', by1[0] !== by1[1] && byTurns.join() === [by1[0], by1[0], by1[1], by1[1]].join(), [by1, byTurns]);
+    // a message Home Assistant's connection takes no more than 4 MB of: what is asked at once goes in as many as it takes, and one scenario that is more isn't sent
+    const asks = [], much = new lib.Bench({ ask: async (m) => { asks.push(m); return { plays: m.plays.map((p) => (m.sets[p.set] ? { of: p.n, log: [], found: {} } : { gone: true })) }; } });
+    const setOf = (n) => much.set({}, () => ({ items: [{ id: 'automation.x', cfg: 'é'.repeat(n) }], scripts: {}, scenes: {}, derived: {}, states: {} }));
+    const heavy = [setOf(600000), setOf(600000), setOf(600000)], turn = () => Promise.all(heavy.concat(heavy[2]).map((x, i) => much.play(x, { n: i })).concat(much.play(setOf(2100000), { n: 9 }).then(() => 'played', (e) => e.message)));
+    const came = await turn(), n1 = asks.length, again = await turn(); // (the second time the sets were told already, and have been let go of there)
+    const sizes = asks.map((m) => Buffer.byteLength(JSON.stringify(m))), went = [n1, asks.length].join();
+    check('0.39.0b16 what is asked of the sandbox at once goes in messages Home Assistant takes, and one that is too much is said to be', sizes.every((x) => x < 4e6) && went === '2,5' && [came, again].every((c) => c.slice(0, 4).map((x) => x.of).join() === '0,1,2,3' && /4\.2 MB/.test(c[4])), [sizes, went, came, again]);
     const vars = await play(F, [act('automation.trigger', 'automation.b', { variables: { n: 7 } })], { triggers: [], actions: [seen] }, { full: true }), got = (vars.log.find((x) => x.kind === 'call' && x.key === 'automation.b') || {}).vars;
     check('0.39.0b16 what automation.trigger hands on is there in the run', !!got && got.n === 7, got);
     const at = await play(F, [act('input_datetime.set_datetime', 'input_datetime.d', { timestamp: 1767323045 })], null, { tz: 'America/New_York' }), half = await play(F, [act('input_datetime.set_datetime', 'input_datetime.d', { time: '9:30' })]);

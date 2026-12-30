@@ -995,7 +995,7 @@ export const LIBS = {
   'replace': ['constants', 'sandbox/rules'],
   'router': [],
   'runtime': [],
-  'sandbox/bench': ['constants'],
+  'sandbox/bench': ['constants', 'i18n'],
   'sandbox/checks': ['constants', 'i18n', 'limits', 'sandbox/engine', 'sandbox/engine_vague', 'sandbox/known',
     'sandbox/outcome', 'sandbox/rules', 'sandbox/values', 'times'],
   'sandbox/compare': ['constants', 'pairs', 'sandbox/checks', 'sandbox/engine_vague', 'sandbox/outcome',
