@@ -133,6 +133,11 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     for (const to of ['on', 'off', 'on']) await over.userSet('input_boolean.go', to); await over.advance(600000);
     const ends = over.log.filter((x) => x.kind === 'run').map((x) => x.outcome).join();
     check('0.39.0b16 a run started over in its last step is told as cancelled, and the one after it as finished', ends === 'cancelled,finished' && over.log.some((x) => x.kind === 'note' && x.code === 'restart'), ends);
+    // the chances a scenario takes are its own: the same ones whether it is played alone or by turns with another
+    const dice = async (x) => { const e = new Sandbox(opts(Object.assign({}, GO, { 'input_number.n': S('0', { min: 0, max: 1e6, step: 1, mode: 'box' }) }), autos([act('input_number.set_value', 'input_number.n', { value: '{{ range(100000) | random }}' })]).concat(x))); await e.start(); return e; };
+    const roll = async (e) => { await e.userSet('input_boolean.go', 'on'); await e.userSet('input_boolean.go', 'off'); return st(e, 'input_number.n').state; }, alone = await dice([]), one = await dice([]), two = await dice([{ id: 'automation.b', cfg: { triggers: [], actions: [] } }]);
+    const by1 = [await roll(alone), await roll(alone)], byTurns = [await roll(one), await roll(two), await roll(one), await roll(two)];
+    check('0.39.0b16 the chances a scenario takes are the same alone and by turns with another', by1[0] !== by1[1] && byTurns.join() === [by1[0], by1[0], by1[1], by1[1]].join(), [by1, byTurns]);
     const vars = await play(F, [act('automation.trigger', 'automation.b', { variables: { n: 7 } })], { triggers: [], actions: [seen] }, { full: true }), got = (vars.log.find((x) => x.kind === 'call' && x.key === 'automation.b') || {}).vars;
     check('0.39.0b16 what automation.trigger hands on is there in the run', !!got && got.n === 7, got);
     const at = await play(F, [act('input_datetime.set_datetime', 'input_datetime.d', { timestamp: 1767323045 })], null, { tz: 'America/New_York' }), half = await play(F, [act('input_datetime.set_datetime', 'input_datetime.d', { time: '9:30' })]);

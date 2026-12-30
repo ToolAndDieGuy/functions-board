@@ -2,6 +2,7 @@
 // recorded history: how often it happened, how often it lasted the wait, how much of the time it was true.
 const L = require('./lib/board-lib');
 const { check } = require('./lib/check');
+const { benched } = require('./lib/bench');
 
 const H = 3600e3, M = 60e3, T0 = Date.UTC(2026, 2, 1), T1 = T0 + 7 * 24 * H;
 const at = (ms) => (T0 + ms) / 1000;
@@ -60,7 +61,7 @@ check('evidence: the longest it was so counts what was already so when the days 
 const at0 = Date.UTC(2026, 2, 1, 12), rowsOf = (l) => l.map(([t, s, a]) => Object.assign({ s, lu: at0 / 1000 + t }, a ? { a } : {}));
 async function fires(node, l, end) {
   const id = node.entity_id, st = (s, a) => ({ state: s, attributes: a || {} }), auto = 'automation.x', states = { [id]: st(l[0][1], l[0][2]), [auto]: st('on') };
-  const eng = new L.Sandbox({ states, items: [{ id: auto, cfg: { alias: 'x', mode: 'parallel', max: 50, triggers: [node], actions: [] } }], now: at0 + l[0][0] * 1000, tz: 'UTC', tpl: async () => ({ ok: false }), resolve: () => [], fetch: async () => null, name: (x) => x });
+  const eng = new L.Sandbox(benched({ states, items: [{ id: auto, cfg: { alias: 'x', mode: 'parallel', max: 50, triggers: [node], actions: [] } }], now: at0 + l[0][0] * 1000, tz: 'UTC', fetch: async () => null, name: (x) => x }));
   await eng.start();
   for (const [t, s, a] of l.slice(1)) { const ms = at0 + t * 1000 - eng.now; if (ms > 0) await eng.advance(ms); await L.sbxDoStep(eng, { op: 'set', id, state: s, attrs: a || {}, whole: true }); }
   await eng.advance(at0 + end * 1000 - eng.now);
