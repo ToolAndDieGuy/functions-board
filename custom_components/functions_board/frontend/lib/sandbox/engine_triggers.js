@@ -3,6 +3,7 @@
 import { EXACT_RE, TPL_RE, canon, toList } from '../constants.js';
 import { T } from '../i18n.js';
 import { SBX_ETRIG, SBX_ETRIG_OWN, SBX_HOLD_MS, sbxTo } from './devices.js';
+import { bare } from './engine_vague.js';
 import { WD, asBool, durMs, fmtDur, haAtLeast, localOn, nextLocal, numBack, numSteps, numWhole, parseHMS, tzParts } from './values.js';
 
 export const engineTriggers = {
@@ -248,13 +249,13 @@ export const engineTriggers = {
     if (beh === 'all' || beh === 'last') return others.every(([e, st]) => this._eValid(spec, t, e, st));
     return true;
   },
-  obj0(id, s) { return { entity_id: id, state: s.state, attributes: s.attributes, last_changed: s.last_changed, last_updated: s.last_updated }; },
+  obj0(id, v) { const s = bare(v); return { entity_id: id, state: s.state, attributes: s.attributes, last_changed: s.last_changed, last_updated: s.last_updated }; },
   // does a template read this entity (or read states broadly, so it might)
   _reads(tpl, id) { const s = String(tpl || ''); return s.includes(id) || /\bexpand\b|states\s*[|[]|states\.[a-z_]+\s*[|)]|\bstates\.[a-z_]+\s*$/.test(s); },
   async _forMs(f, run) {
     if (f == null) return null;
     let ms = durMs(f);
-    if (ms == null && typeof f === 'string' && TPL_RE.test(f)) { const r = await this.o.tpl(f, this._vars(run), this); ms = r.ok ? durMs(r.value) : null; }
+    if (ms == null && typeof f === 'string' && TPL_RE.test(f)) { const r = await this._asks(f, this._vars(run)); ms = r.ok ? durMs(r.value) : null; }
     if (ms == null && typeof f === 'object') ms = durMs(await this._render(f, run));
     return ms;
   },
@@ -270,7 +271,7 @@ export const engineTriggers = {
     this.pend.set(key, { id, timer, still });
   },
   async _tplTrig(it, i, t, lid) {
-    const k = it.id + '#' + i, r = await this.o.tpl(String(t.value_template), this._vars(null), this);
+    const k = it.id + '#' + i, r = await this._asks(t.value_template, this._vars(null));
     const v = r.ok ? asBool(r.value) : null, was = this.tplLast.get(k), pk = 'tpl:' + k;
     this.tplLast.set(k, v);
     // with for:, it must stay true that long; false again lets the wait go

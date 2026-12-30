@@ -71,6 +71,8 @@ jobs:
         run: sh tests/run.sh
       - name: Per-entity triggers still as the sandbox has them
         run: venv314/bin/python scripts/gen_sandbox_triggers.py --check
+      - name: What each service takes still as the sandbox reads it
+        run: venv314/bin/python scripts/gen_sandbox_services.py --check
       - name: Template functions still as Template Studio's catalogue has them
         run: venv314/bin/python scripts/gen_template_catalog.py --check
       - name: Entity states still as Home health has them

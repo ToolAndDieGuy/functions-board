@@ -185,7 +185,7 @@ export const engineRuns = {
   },
   // ---- templates and conditions
   async _tpl(s, run) {
-    const r = await this.o.tpl(String(s), this._vars(run), this);
+    const r = await this._asks(s, this._vars(run));
     return r;
   },
   async _render(v, run) {

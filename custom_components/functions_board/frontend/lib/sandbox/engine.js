@@ -7,6 +7,7 @@ import { engineActions } from './engine_actions.js';
 import { engineRuns } from './engine_runs.js';
 import { engineStates } from './engine_states.js';
 import { engineTriggers } from './engine_triggers.js';
+import { engineVague } from './engine_vague.js';
 import { engineYou } from './engine_you.js';
 import { SBX_FOLLOW, sbxDevMqtt, sbxFeeds } from './feeds.js';
 import { SBX_CANCEL, SBX_LIMIT, asBool, sbxTurn } from './values.js';
@@ -27,7 +28,11 @@ export class Sandbox {
     // (0.37.2, N23) what was read of the home as it was at the start (not set by the run): a check saved from this run
     // captures these too, so a replay reads them as they were, not as the home has them then
     this.reads = new Set();
-    this.lit = new Map();  // light → its attributes when it was last on (setState)
+    // what can't be known here (engine_vague.js): of which entity now, of which at any time, and what of it something went by
+    this.vague = new Map(); this.wasVague = new Map(); this.leaned = new Map(); this.unheard = 0;
+    // what a service answers (response_variable) that the sandbox doesn't know: the variable → the service, and those something went by
+    this.blind = new Map(); this.unanswered = new Set(); this.made = new Map();  // made: scenes made as it runs → what they hold
+    this.lit = new Map(); this.dim = new Map();  // light → its attributes when it was last on (setState), and those of them not known
     this.pend = new Map(); this.waiters = new Set(); this.tplLast = new Map(); this.queue = new Map();
     this._idle = []; this.busy = 0; this.seq = 0; this.steps = 0; this.halted = false; this.n = 0; this.devT = new WeakMap();
     // 0.11.2: step-through (paused runs, breakpoints), how devices answer, and what was reached (coverage)
@@ -52,13 +57,15 @@ export class Sandbox {
     (o.items || []).forEach((x) => this.add(x.id, x.cfg));
   }
   add(id, cfg) { if (cfg) this.items.set(id, { id, cfg, kind: id.startsWith('script.') ? 'script' : 'automation' }); }
-  get(id) {
+  // an entity as it is, for whoever goes by it; _now: for what sets it
+  get(id) { const s = this._now(id); return this.vague.size ? this._seen(id, s) : s; }
+  _now(id) {
     if (this.changed.has(id)) return this.changed.get(id);
     const s = this.real[id];
     if (s) this.reads.add(id);
     return s ? { state: s.state, attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated || s.last_changed } : null;
   }
-  obj(id) { const s = this.get(id); return s ? { entity_id: id, state: s.state, attributes: s.attributes, last_changed: s.last_changed, last_updated: s.last_updated } : null; }
+  obj(id) { const s = this._now(id); return s ? { entity_id: id, state: s.state, attributes: s.attributes, last_changed: s.last_changed, last_updated: s.last_updated } : null; }
   iso(ms) { return new Date(ms == null ? this.now : ms).toISOString(); }
   _log(e) {
     e.id = ++this.seq; e.t = this.now;
@@ -99,20 +106,21 @@ export class Sandbox {
   setBehave(id, how, ms) {
     if (!how || how === 'ok') this.behave.delete(id); else this.behave.set(id, { how, ms: Math.max(0, +ms || 0) });
   }
-  async _answer(id, st, A, cid) {
+  // how: what of it isn't known then (vague), and whether its state is only as it was before (keep)
+  async _answer(id, st, A, cid, how) {
     const b = this.behave.get(id);
-    if (!b) return this.setState(id, st, A, cid);
+    if (!b) return this.setState(id, st, A, cid, false, null, how);
     if (b.how === 'unavailable') return this.setState(id, 'unavailable', {}, cid);
     if (b.how === 'fails') {
       this._log({ kind: 'note', key: id, cause: cid, warn: true, text: T('sbx_dev_failed', { name: this._name(id) }) });
       if (id.startsWith('lock.')) await this.setState(id, 'jammed', {}, cid);
       return;
     }
-    const cur = this.get(id), mid = sbxMoving(id.split('.')[0], cur && cur.state, st);
+    const cur = this._now(id), mid = sbxMoving(id.split('.')[0], cur && cur.state, st);
     if (mid) await this.setState(id, mid, {}, cid);
     const key = 'answer:' + id;
     this.timers.filter((x) => x.slot === key).forEach((x) => this._drop(x));
-    this._at(this.now + b.ms, () => this._task(() => this.setState(id, st, A, cid)), null, T('sbx_dev_answers', { name: this._name(id) }), id).slot = key;
+    this._at(this.now + b.ms, () => this._task(() => this.setState(id, st, A, cid, false, null, how)), null, T('sbx_dev_answers', { name: this._name(id) }), id).slot = key;
   }
   // ---- the clock and the work in hand
   _task(fn) { this.busy++; return Promise.resolve().then(fn).catch((e) => { if (e !== SBX_CANCEL) this._log({ kind: 'note', warn: true, text: T('sbx_error', { e: (e && e.message) || String(e) }) }); }).finally(() => { this.busy--; }); }
@@ -245,7 +253,7 @@ export class Sandbox {
       for (let i = 0; i < ts.length; i++) {
         const t = ts[i];
         if (this._plat(t) === 'template' && t.enabled !== false) {
-          const r = await this.o.tpl(String(t.value_template), this._vars(null), this);
+          const r = await this._asks(t.value_template, this._vars(null));
           this.tplLast.set(it.id + '#' + i, r.ok ? asBool(r.value) : null);
         }
       }
@@ -267,4 +275,4 @@ export class Sandbox {
   _on(it) { const s = this.get(it.id); return !s || s.state !== 'off'; }
 }
 // the rest of the engine, by what it does: a name in two of them is refused
-addMethods(Sandbox, [['you', engineYou], ['states', engineStates], ['triggers', engineTriggers], ['runs', engineRuns], ['actions', engineActions]]);
+addMethods(Sandbox, [['you', engineYou], ['states', engineStates], ['triggers', engineTriggers], ['runs', engineRuns], ['actions', engineActions], ['vague', engineVague]]);

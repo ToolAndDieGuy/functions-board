@@ -3,7 +3,8 @@ import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
 import { P, T } from '../i18n.js';
 import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
-import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, ruleParts, runRule, RULE_KINDS, sbxGoing } from './rules.js';
+import { vagueWords } from './engine_vague.js';
+import { cleanRule, isRule, ruleCounts, ruleEnts, ruleLanes, ruleParts, ruleVague, runRule, RULE_KINDS, sbxGoing } from './rules.js';
 import { endedOf, runsOf } from './outcome.js';
 import { attrStr } from './values.js';
 import { timeText } from '../times.js';
@@ -172,7 +173,7 @@ export async function runCheck(c, o) {
   if (!unsure && gaps.length) {
     const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';
     const what = g.what || '';
-    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), halted: () => T('chk_gap_halted'),
+    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), field: () => T('chk_gap_field', { name, what }), answer: () => T('chk_gap_answer', { what }), halted: () => T('chk_gap_halted'),
       missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), absent: () => T('chk_gap_absent', { what }) }[g.why] || (() => T('chk_gap_other'));
     unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
   } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
@@ -206,10 +207,11 @@ export async function playCheck(c, o, live) {
   }));
   // (0.37.2, N23) what it reads that it didn't capture: such a state is this home's now, not the check's, so a pass on
   // it says nothing of the check. What the run itself changed was set by the check, and counts as captured
-  const captured = new Set(Object.keys(c.start)), uncaptured = new Set(), get0 = eng.get.bind(eng);
+  const captured = new Set(Object.keys(c.start)), uncaptured = new Set(), now0 = eng._now.bind(eng);
   const mine = (id) => captured.has(id) || eng.items.has(id) || c.items.includes(id) || !eng.real[id];
-  eng.get = (id) => {
-    const x = get0(id);
+  // (_now: what sets an entity reads it first, and that counts too)
+  eng._now = (id) => {
+    const x = now0(id);
     // (the automations and scripts it runs are its own: their being on is the run's, not a reading of the home)
     if (x && !eng.changed.has(id) && !mine(id)) uncaptured.add(id);
     return x;
@@ -241,9 +243,7 @@ export async function playCheck(c, o, live) {
   if (c.cut && c.cut.includes('unknown')) gap('unknown');
   if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });
   eng.log.forEach((e) => {
-    if (e.gap) gap(e.gap, e.key ? { id: e.key } : null);
-    // (after 0.39.0b15) an attribute that what was done leaves unknown: it matters where something here goes by it
-    if (e.vague && c.expect.some((x) => [[x.id, x.attr], [x.other, x.otherAttr]].some(([k, a]) => k === e.key && e.vague.includes(a))) || (e.vague && eng.goesBy(e.key, e.vague))) gap('vague', { id: e.key, what: e.vague.join(', ') });
+    if (e.gap) gap(e.gap, e.key ? Object.assign({ id: e.key }, e.what ? { what: e.what } : {}) : null);
     if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });
   });
   // what an entity was as the run began (null: the home has none, and the check doesn't say)
@@ -288,7 +288,14 @@ export async function playCheck(c, o, live) {
   const gone = new Set();
   eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (EXACT_RE.test(id) && !states[id] && !eng.items.has(id) && !(setAt.has(id) && setAt.get(id) < i)) gone.add(id); }); });
   c.expect.flatMap(ruleEnts).forEach((id) => { if (!states[id] && !setAt.has(id)) gone.add(id); });
+  // (0.39.0b16) ... and what it told to do something: Home Assistant passes over what isn't there, and so what was to come of it isn't known
+  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });
   if (gone.size) gap('absent', { what: gapNames([...gone], o.name), ids: [...gone] });
+  // (0.39.0b16) what isn't known here and something went by, whoever it was: the engine notes it as it is read (engine_vague.js), the
+  // expectations above too. A rule is held to all of the run, so to whether it was unknown at any point of it
+  c.expect.filter((x) => ruleVague(eng, x)).forEach((x) => ruleEnts(x).forEach((id) => { const e = eng.wasVague.get(id); if (e) gap('vague', { id, what: vagueWords(e) }); }));
+  eng.leaned.forEach((of, id) => gap('vague', { id, what: vagueWords(of) }));
+  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
   return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now, going };
 }

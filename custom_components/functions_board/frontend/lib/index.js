@@ -46,6 +46,8 @@ export * from './snapshot_yaml.js';
 export * from './sandbox/values.js';
 export * from './sandbox/feeds.js';
 export * from './sandbox/effects.js';
+export * from './sandbox/services.js';
+export * from './sandbox/asked.js';
 export * from './sandbox/devices.js';
 export * from './sandbox/templates.js';
 export * from './sandbox/render.js';

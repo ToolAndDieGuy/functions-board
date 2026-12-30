@@ -5,7 +5,7 @@
 import { TPL_RE } from '../constants.js';
 import { sbxDoStep } from './checks.js';
 import { sbxTries } from './explore.js';
-import { ruleLanes, runRule, sbxGoing } from './rules.js';
+import { ruleLanes, ruleVague, runRule, sbxGoing } from './rules.js';
 import { attrLike, attrValues } from './values.js';
 import { durMs, localAt } from './values.js';
 
@@ -175,5 +175,6 @@ export const seekSets = (x, real) => {
 // a goal: this rule broken → { t, until, r }
 export const seekRule = (x) => (eng) => {
   const r = runRule(x, seekLanes(eng), eng.now, eng.log, sbxGoing(eng));
-  return r.ok || r.unsure.length ? null : { t: r.at, until: Math.min(r.to, r.at + ((x.secs || 0) + 1) * 1000), r };
+  // (0.39.0b16: nor one about what isn't known here: engine_vague.js)
+  return r.ok || r.unsure.length || ruleVague(eng, x) ? null : { t: r.at, until: Math.min(r.to, r.at + ((x.secs || 0) + 1) * 1000), r };
 };

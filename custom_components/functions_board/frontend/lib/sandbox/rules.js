@@ -49,6 +49,8 @@ export const ruleParts = (x) => (isRule(x) ? [...RULE_KINDS[x.k].parts, 'attr', 
 export const ruleCounts = (id) => (/^(automation|script)\./.test(id) ? 'run' : /^notify\./.test(id) ? 'sent' : 'state');
 // the entities whose states a rule goes by (a run or a message has none)
 export const ruleEnts = (x) => (isRule(x) ? [...(x.k === 'times' && ruleCounts(x.id) !== 'state' ? [] : [x.id]), ...(x.other ? [x.other] : [])] : []);
+// (0.39.0b16) was something it is about unknown at any point of this run (engine_vague.js)? Then it can't be told of it
+export const ruleVague = (eng, x) => ruleEnts(x).some((id) => eng.everVague(id, String((id === x.id ? x.attr : x.otherAttr) || '')));
 
 // (0.39.0b3) a number as it is typed into a form, read in one place: → { v }, what it comes to in whole `unit`s (seconds
 // of a rule's time: unit 1, 60 or 3600; a count: 1; a wait's milliseconds: 1000), or { bad }, what is wrong with it:

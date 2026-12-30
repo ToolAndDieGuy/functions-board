@@ -3,7 +3,7 @@
 import { EXACT_RE, canon, toList } from '../constants.js';
 import { T } from '../i18n.js';
 import { SBX_MQ_BAD, SBX_MQ_BLOCKED, sbxFollow, sbxMqttEvent, sbxMqttState, sbxTopic } from './feeds.js';
-import { lightBack, lightOut } from './lights.js';
+import { LIT, lightBack, lightOut } from './lights.js';
 import { asBool, numWhole, pyNumber, stateAnswers, subsetOf } from './values.js';
 
 export const engineStates = {
@@ -11,17 +11,28 @@ export const engineStates = {
   // how.whole: attrs are all the attributes (not added to the old); how.now: handed out at once, inside the handing
   // out in progress (an MQTT entity's write, which Home Assistant makes as it hands out the message)
   async setState(id, state, attrs, cause, byYou, follows, how) {
-    const old = this.get(id), was = old ? old.state : null, h = how || {};
+    // (what is set is put on what is there, whether that is known or not; who hears of it is handed what is known: engine_vague.js)
+    const old = this._now(id), known = this.vague.get(id), was = old ? old.state : null, h = how || {};
+    let vague = h.vague || [];
+    if (h.keep) state = was;
     const A = h.whole ? Object.assign({}, attrs || {}) : Object.assign({}, old ? old.attributes : {}, attrs || {});
     // a cover's opened and closed triggers read is_closed
     if (id.startsWith('cover.') && !(attrs && 'is_closed' in attrs) && ['open', 'closed', 'opening', 'closing'].includes(state)) A.is_closed = state === 'closed';
     // (after 0.39.0b15) a light that goes off has no brightness and no color, and comes back with those it had
     if (id.startsWith('light.') && old && !h.whole && was !== state) {
-      if (state === 'off' && was === 'on') { this.lit.set(id, old.attributes); lightOut(A, attrs || {}); } else if (state === 'on' && this.lit.has(id)) lightBack(A, attrs || {}, this.lit.get(id));
+      if (state === 'off' && was === 'on') {
+        this.lit.set(id, old.attributes); this.dim.set(id, LIT.filter((k) => this.isVague(id, k)));
+        lightOut(A, attrs || {});
+      } else if (state === 'on' && this.lit.has(id)) {
+        lightBack(A, attrs || {}, this.lit.get(id));
+        vague = vague.concat((this.dim.get(id) || []).filter((k) => !(attrs && k in attrs)));
+      }
     }
+    this._knows(id, state, Object.fromEntries(Object.entries(A).filter(([k, v]) => (attrs && k in attrs) || (old && v !== old.attributes[k]))), h, vague);
     const sameAttrs = canon(A) === canon(old ? old.attributes : {});
     if (old && was === state && sameAttrs) {
       if (byYou) this._log({ kind: 'note', key: id, text: T('sbx_already', { name: this._name(id), state }) });
+      if (vague.length) this._blurred(id, vague, cause, !!h.silent);
       return null;
     }
     const nu = { state, attributes: A, last_changed: was === state && old ? old.last_changed : this.iso(), last_updated: this.iso() };
@@ -34,21 +45,17 @@ export const engineStates = {
     const oa = old ? old.attributes : {}, ch = {};
     if (!sameAttrs) [...new Set([...Object.keys(A), ...Object.keys(oa)])].filter((k) => canon(A[k]) !== canon(oa[k])).forEach((k) => { ch[k] = k in A ? A[k] : null; });
     const lid = this._log(Object.assign({ kind: 'state', key: id, from: was, to: state, cause, by: byYou ? 'you' : null, follows: follows || null }, Object.keys(ch).length ? { attrs: ch } : {}));
+    if (vague.length) this._blurred(id, vague, lid, !!h.silent);
+    const from = this._seen(id, old, known), to = this._seen(id, nu);
     // handed out at once, inside the handing out in progress: an MQTT entity's write (how.now), and any change made
     // while an event is handed out (0.16.1: Home Assistant doesn't hold those back as it does a change made while a
     // change is handed out; tests/diff found it). That change's own handing out holds back what's made during it.
     if ((h.now || this.evOut) && this.dispatching) {
       const e = this.evOut;
       this.evOut = 0;
-      try { await this._onState(id, old, nu, lid); } finally { this.evOut = e; }
-    } else await this._dispatch(() => this._onState(id, old, nu, lid));
+      try { await this._onState(id, from, to, lid); } finally { this.evOut = e; }
+    } else await this._dispatch(() => this._onState(id, from, to, lid));
     return lid;
-  },
-  // does something here go by one of these attributes of an entity? An automation or a script that reads one of that name (in a trigger, a
-  // condition or a template), or a helper worked out from it
-  goesBy(id, attrs) {
-    const by = new RegExp(attrs.map((a) => `"attribute":"${a}"|state_attr\\([^)]*\\b${a}\\b|attributes[^a-z]{1,5}${a}\\b`).concat(attrs.includes('brightness') ? 'light\\.(brightness|is_brightness)' : []).join('|')), text = (x) => { try { return JSON.stringify(x || null); } catch (e) { return ''; } };
-    return [...this.items.values()].some((it) => by.test(text(it.cfg))) || [...this.follow.values()].some((f) => f.reads.includes(id) && attrs.some((a) => text(f.rule).includes(a)));
   },
   // does any config in the sandbox name this text (an event's type, say)? Asked once for each
   _named(text) {
@@ -77,7 +84,7 @@ export const engineStates = {
     if (!t.topic || !sbxTopic(t.topic, msg.topic)) return false;
     if (t.payload == null || (msg.forced && t._mq === msg.forced)) return true;
     let v = msg.payload;
-    if (t.value_template) { const r = await this.o.tpl(String(t.value_template), { value: msg.payload, value_json: msg.payload_json }, this); v = r.ok ? r.value : undefined; }
+    if (t.value_template) { const r = await this._asks(t.value_template, { value: msg.payload, value_json: msg.payload_json }); v = r.ok ? r.value : undefined; }
     return String(v) === String(t.payload);
   },
   // forced (0.13.0): an MQTT device trigger pressed whose value template couldn't be read backwards starts anyway
@@ -136,7 +143,7 @@ export const engineStates = {
     if (!tpl) return { ok: true, value: msg.payload };
     const vars = { value: msg.payload, entity_id: id, name: this._name(id) };
     if (msg.payload_json != null) vars.value_json = msg.payload_json;
-    const r = await this.o.tpl(String(tpl), vars, this, { raw: true });
+    const r = await this._asks(tpl, vars, { raw: true });
     if (!r || !r.ok) return { ok: false, err: r && r.err };
     return { ok: true, value: r.value == null ? '' : typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value) };
   },
@@ -234,7 +241,7 @@ export const engineStates = {
   async _numVal(t, id, s, run) {
     if (!s) return null;
     if (t.value_template) {
-      const r = await this.o.tpl(String(t.value_template), Object.assign(this._vars(run), { state: this.obj0(id, s) }), this, { override: { [id]: s } });
+      const r = await this._asks(t.value_template, Object.assign(this._vars(run), { state: this.obj0(id, s) }), { override: { [id]: s } });
       return r.ok ? numWhole(r.value) : null;
     }
     return numWhole(this._sval(t, s));
@@ -253,7 +260,7 @@ export const engineStates = {
     if (t.attribute != null && !(t.attribute in (s.attributes || {}))) return false;
     let raw;
     if (t.value_template) {
-      const r = await this.o.tpl(String(t.value_template), Object.assign(this._vars(run), { state: this.obj0(id, s) }), this, { override: { [id]: s } });
+      const r = await this._asks(t.value_template, Object.assign(this._vars(run), { state: this.obj0(id, s) }), { override: { [id]: s } });
       if (!r.ok) return 'err';
       raw = r.value;
     } else raw = this._sval(t, s);
@@ -339,7 +346,7 @@ export const engineStates = {
   // a followed helper's state now, or null (as it is; a template that can't be rendered says so once)
   async _followed(id, f, changed) {
     if (f.rule.kind !== 'template') return sbxFollow(f.rule, (x) => this.get(x), f.mem, changed);
-    const r = await this.o.tpl(String(f.rule.state), this._vars(null), this);
+    const r = await this._asks(f.rule.state, this._vars(null));
     if (!r || !r.ok) {
       if (!f.said) { f.said = true; this._log({ kind: 'note', key: id, warn: true, text: T('sbx_follow_failed', { name: this._name(id), e: (r && r.err) || '' }) }); }
       return null;
@@ -350,8 +357,10 @@ export const engineStates = {
   },
   async _follow(id, lid) {
     for (const d of this.feeds.get(id) || []) {
-      const f = this.follow.get(d), out = await this._followed(d, f, id);
-      if (out) await this.setState(d, out[0], out[1], lid, false, id);
+      // (what comes of what isn't known isn't known either)
+      const f = this.follow.get(d), [p, by] = this._apart(() => this._followed(d, f, id)), out = await p;
+      if (out) await this.setState(d, out[0], out[1], lid, false, id, by.size ? { vague: ['', '*'], silent: true } : this.vague.has(d) ? { sure: true } : null);
+      else if (by.size) this._blur(d, ['', '*'], lid, true);
     }
   },
   // every followed helper worked out from scratch and set as it is, with nothing told (a home set up from nothing:

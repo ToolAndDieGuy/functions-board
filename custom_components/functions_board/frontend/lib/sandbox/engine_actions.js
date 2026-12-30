@@ -3,7 +3,9 @@
 import { EXACT_RE, canon, shorten, toList } from '../constants.js';
 import { T } from '../i18n.js';
 import { sbxDevAct } from './devices.js';
-import { HA_GENERIC, SBX_MSG, sbxEffect, sbxRefuse } from './effects.js';
+import { asked, cant, saysWho } from './asked.js';
+import { SBX_KINDS, SBX_MSG, sbxEffect, sbxNothing, sbxRefuse, sbxTaint } from './effects.js';
+import { SERVICES, SERVICES_OF } from './services.js';
 import { PAR_TURNS, PUB_TURNS, SBX_CANCEL, SBX_COND_FAIL, SBX_STOP, WD, asBool, durMs, fmtDur, subsetOf, tzParts } from './values.js';
 
 export const engineActions = {
@@ -94,6 +96,7 @@ export const engineActions = {
     if (a.variables) { await this._variables(a.variables, run); return; }
     if (a.stop !== undefined) {
       const text = String(await this._render(a.stop, run) || '');
+      if (a.response_variable) run.response = run.vars[a.response_variable];
       this._log({ kind: 'note', key: run.item.id, cause: run.cause, text: T('sbx_stop', { t: text }) });
       throw Object.assign({}, SBX_STOP, { text, error: !!a.error });
     }
@@ -143,100 +146,180 @@ export const engineActions = {
       }
     } finally { run.vars.repeat = outer; }
   },
-  // a service call: what it would change, done on the sandbox's states
+  // a service call: what it would change, done on the sandbox's states. Those named one by one (a group is its members, as there), and with
+  // them those of an area, a floor, a label or a device → { ents, named, lost: whether some of whom it is for can't be told here }
   _targets(a, data) {
-    const out = new Set(), t = a.target || {};
-    [t.entity_id, a.entity_id, data.entity_id].forEach((v) => toList(v).forEach((x) => { if (typeof x === 'string') x.split(',').map((s) => s.trim()).filter((s) => EXACT_RE.test(s)).forEach((s) => out.add(s)); }));
-    [[t, ''], [a, ''], [data, '']].forEach(([o]) => ['area_id', 'floor_id', 'label_id', 'device_id'].forEach((k) => toList(o && o[k]).forEach((x) => {
-      if (typeof x !== 'string' || !this.o.resolve) return;
+    const named = new Set(), out = new Set(), t = a.target || {};
+    let lost = false;
+    const add = (id, seen = new Set()) => {
+      const in1 = id.startsWith('group.') && !seen.has(id) ? toList(((this._now(id) || {}).attributes || {}).entity_id).filter((x) => EXACT_RE.test(String(x))) : [];
+      if (in1.length) in1.forEach((x) => add(String(x), new Set(seen).add(id))); else named.add(id);
+    };
+    [t.entity_id, a.entity_id, data.entity_id].forEach((v) => toList(v).forEach((x) => { if (typeof x === 'string') x.split(',').map((s) => s.trim()).forEach((s) => { if (EXACT_RE.test(s)) add(s); else if (s === 'all') lost = true; }); }));
+    [t, a, data].forEach((o) => ['area_id', 'floor_id', 'label_id', 'device_id'].forEach((k) => toList(o && o[k]).forEach((x) => {
+      if (typeof x !== 'string' || x === 'none') return;
+      if (!this.o.resolve) { lost = true; return; }
       this.o.resolve((k === 'device_id' ? 'device' : k.slice(0, -3)) + ':' + x).forEach((e) => out.add(e));
     })));
-    this._excludeSet(t.exclude).forEach((e) => out.delete(e));
-    return [...out];
+    const not = this._excludeSet(t.exclude);
+    return { ents: [...new Set([...named, ...out])].filter((e) => !not.has(e)), named, lost };
   },
   async _call(svc, a, run) {
     svc = String(await this._render(svc, run));
     const [dom, s] = svc.split('.');
     const data = (await this._render(a.data || a.data_template || {}, run)) || {};
     const tgt = await this._render(a.target || {}, run);
-    let ents = this._targets(Object.assign({}, a, { target: tgt }), data);
-    const generic = dom === 'homeassistant';
-    if (!generic && dom !== 'script' && dom !== 'automation') ents = ents.filter((e) => e.split('.')[0] === dom || (dom === 'counter' && e.startsWith('counter.')));
+    const who = this._targets(Object.assign({}, a, { target: tgt }), data), generic = dom === 'homeassistant' && ['turn_on', 'turn_off', 'toggle'].includes(s);
+    let ents = who.ents;
+    // (one Home Assistant's own list has is only for its own kind; what another goes for isn't known, so all of it counts)
+    if (!generic && dom !== 'script' && SBX_KINDS.has(dom)) ents = ents.filter((e) => e.split('.')[0] === dom);
     const cid = this._log({ kind: 'call', key: run.item.id, cause: run.cause, svc, data: data && typeof data === 'object' && !Array.isArray(data) ? data : null, ents: dom === 'script' && !['turn_on', 'turn_off', 'toggle'].includes(s) ? ['script.' + s] : ents, vars: this._snap(run.vars) });
-    const entry = this.log[this.log.length - 1];
+    const entry = this.log[this.log.length - 1], unsaid = () => { entry.unknown = true; if (this.o.onLog) this.o.onLog(entry, true); };
+    // (whom it is for can't be told, or what it is to run isn't there: a step the sandbox doesn't follow, never one that did nothing)
+    const adrift = () => { entry.gap = 'action'; unsaid(); };
+    if (who.lost) adrift();
+    if (a.response_variable && (dom !== 'script' || ['turn_on', 'turn_off', 'toggle'].includes(s))) { run.vars[a.response_variable] = {}; this.blind.set(String(a.response_variable), svc); }
     // scripts: called directly, the caller waits; started with script.turn_on, it doesn't
     if (dom === 'script') {
+      if (s === 'reload') return;
       if (s === 'turn_off') { ents.forEach((e) => this._active(e).forEach((r) => this._cancel(r))); return; }
       const ids = ['turn_on', 'toggle'].includes(s) ? ents : ['script.' + s];
       for (const id of ids) {
         if (s === 'toggle' && this._active(id).length > 0) { this._active(id).forEach((r) => this._cancel(r)); continue; }
         let it = this.items.get(id);
         if (!it && this.o.fetch) { this.add(id, await this.o.fetch(id)); it = this.items.get(id); }
-        if (!it) { entry.unknown = true; continue; }
+        if (!it) { adrift(); continue; }
         const vars = Object.assign({}, s === 'turn_on' ? (data.variables || {}) : data);
         const r = this._start(it, vars, cid, {});
         if (r && !['turn_on', 'toggle'].includes(s)) await new Promise((res, rej) => { r.parkP.then(() => { if (!r.done) this._parked(run); }); this.busy--; r.onDone = (o) => { this.busy++; this._moving(run); if (o === 'error') rej(new Error(T('sbx_script_failed', { name: this._name(id) }))); else res(); }; });
+        if (r && a.response_variable) { run.vars[a.response_variable] = r.response === undefined ? {} : r.response; this.blind.delete(String(a.response_variable)); }
       }
       return;
     }
+    // (0.39.0b16) what it says, read as Home Assistant reads it before anything is done: asked.js
+    if (!generic && !this._heeds(svc, data, saysWho(tgt, a, data), run, cid)) return;
     // automation.trigger runs it inside the call, at once, and the call waits for that run to end
     if (svc === 'automation.trigger') {
       for (const id of ents) {
         const it = this.items.get(id);
-        if (!it) { entry.unknown = true; continue; }
-        const r = await this._triggered(it, { trigger: { platform: null, id: 'trigger', idx: 'trigger' } }, cid, { conds: data.skip_condition === false, now: true });
+        if (!it) { adrift(); continue; }
+        const r = await this._triggered(it, Object.assign({}, data.variables, { trigger: { platform: null, id: 'trigger', idx: 'trigger' } }), cid, { conds: data.skip_condition != null && asBool(data.skip_condition) === false, now: true });
         if (r) await new Promise((res) => { r.parkP.then(() => { if (!r.done) this._parked(run); }); this.busy--; r.onDone = () => { this.busy++; this._moving(run); res(); }; });
       }
       return;
     }
-    if (dom === 'timer') {
+    if (dom === 'timer' && s !== 'reload') {
       for (const id of ents) {
-        const no = sbxRefuse('timer', s, this.get(id) || { state: 'idle', attributes: {} }, Object.assign({ now: this.now }, data), this._name(id), this.o.haVersion);
-        if (no) throw new Error(no.text);
+        if (this._passes(id, cid)) continue;
+        const no = sbxRefuse('timer', s, this._now(id), Object.assign({ now: this.now }, data), this._name(id), this.o.haVersion);
+        if (no) throw Object.assign(new Error(no.text), { cfg: !!no.cfg });
         await this._timer(id, s, data, cid);
       }
       return;
     }
-    // a scene sets what it holds (its config, when it's one made in the editor), and its own state is the time
-    if (svc === 'scene.turn_on' || svc === 'scene.apply') {
-      let known = true;
-      const sets = svc === 'scene.apply' ? [data.entities] : [];
-      for (const id of ents) { const cfg = this.o.scene ? await this.o.scene(id) : null; if (cfg && cfg.entities) sets.push(cfg.entities); else known = false; if (this.get(id)) await this.setState(id, this.iso(), {}, cid); }
-      for (const set of sets) {
-        for (const [id, v] of Object.entries(set || {})) {
-          if (!EXACT_RE.test(id)) continue;
-          const st = v && typeof v === 'object' ? v.state : v, A = v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'state')) : {};
-          if (st != null) await this._answer(id, String(st), A, cid);
-        }
-      }
-      if (!known) { entry.unknown = true; if (this.o.onLog) this.o.onLog(entry, true); }
-      return;
-    }
+    if (dom === 'scene' && await this._scene(s, ents, data, cid, unsaid, adrift)) return;
     // the message is handed out at once; the run then waits for the broker's answer (_yield)
     if (svc === 'mqtt.publish') { await this.mqtt(data.topic, data.payload != null ? data.payload : data.payload_template, cid); for (let i = 0; i < PUB_TURNS; i++) await this._yield(run); return; }
     if (SBX_MSG.has(dom)) { entry.msg = true; if (this.o.onLog) this.o.onLog(entry, true); return; }
+    if (sbxNothing(svc)) return;
+    // homeassistant.turn_on and friends are each entity's own kind's service, and nothing for a kind that has none (a cover, a lock)
+    const to = ents.map((id) => { const ed = id.split('.')[0]; return { id, ed, svc: generic ? ed + '.' + s : svc }; });
+    if (generic) {
+      const own = to.filter((x) => ['script', 'scene'].includes(x.ed) && !(x.ed === 'scene' && s !== 'turn_on'));
+      for (const x of own) await this._call(x.svc, { target: { entity_id: x.id } }, run);
+      for (const k of new Set(to.filter((x) => SERVICES[x.svc]).map((x) => x.svc))) if (!this._heeds(k, data, true, run, cid)) return;
+    }
+    // each is looked at before any is told, as there: one that can't do it stops the call where it was named, and is passed over where it wasn't
+    const go = [];
+    for (const x of to) {
+      if (!(SERVICES[x.svc] || !generic || x.ed === 'camera')) continue;
+      if (this._passes(x.id, cid)) continue;
+      if (cant(x.svc, this._now(x.id).attributes)) {
+        if (who.named.has(x.id)) throw new Error(T('sbx_ref_cant', { name: this._name(x.id), svc: x.svc }));
+        continue;
+      }
+      go.push(x);
+    }
     let known = ents.length > 0;
-    for (const id of ents) {
-      const ed = id.split('.')[0], sv = generic ? ((HA_GENERIC[ed] || {})[s] || s) : s;
-      const no = sbxRefuse(ed, sv, this.get(id), data, this._name(id));
+    for (const { id, ed, svc: full } of go) {
+      const sv = full.split('.')[1], no = sbxRefuse(ed, sv, this._now(id), data, this._name(id));
       if (no) throw Object.assign(new Error(no.text), { cfg: !!no.cfg });
-      const eff = sbxEffect(ed, sv, this.get(id), data, this.iso(), this.lit.get(id));
-      if (!eff) { known = false; continue; }
-      const keepRun = ed === 'automation' && sv === 'turn_off' && data.stop_actions === false;
+      const ask = full.startsWith(ed + '.') ? asked(full, data) : null, p = ask ? ask.p : data;
+      const cx = { iso: this.iso(), tz: this.tz, was: this.lit.get(id) }, [eff, by] = this._apart(() => (ask ? sbxEffect(ed, sv, this.get(id), p, cx) : null));
+      if (!eff) { known = false; this._blur(id, ['', '*'], cid, true); continue; }
+      // (what comes of what isn't known isn't known either: a step up from there, a toggle)
+      const vague = new Set(eff[2].vague), of = by.get(id);
+      if (of) sbxTaint(of, eff, ed, sv, this._now(id), p, cx).forEach((k) => vague.add(k));
+      const keepRun = ed === 'automation' && sv === 'turn_off' && p.stop_actions === false;
       if (keepRun) this._keepRun = id;
       try {
-        await this._answer(id, eff[0] == null ? (this.get(id) || {}).state : eff[0], eff[1], cid);
+        await this._answer(id, eff[0], eff[1], cid, { vague: [...vague], keep: eff[0] == null });
         if (ed === 'automation' && sv === 'turn_off') this._offAuto(id, !keepRun);
-        // (after 0.39.0b15) what of it can't be known here is said, and counts where something goes by it (checks.js)
-        const vague = (eff[2] && eff[2].vague) || [];
-        if (vague.length) this._log({ kind: 'note', key: id, cause: cid, vague, text: T('sbx_vague', { name: this._name(id), what: vague.join(', ') }) });
       } finally { if (keepRun) this._keepRun = null; }
     }
-    if (!known) entry.unknown = true;
-    if (this.o.onLog && entry.unknown) this.o.onLog(entry, true);
+    // (one the sandbox doesn't know may change whatever it names)
+    if (!known && !SERVICES[svc] && !generic) this._namedIn(data).filter((id) => !ents.includes(id)).forEach((id) => this._blur(id, ['', '*'], cid, true));
+    if (!known) unsaid();
+  },
+  // what a call says, held to what its service takes: refused, as Home Assistant refuses it, before anything is done. A field its list doesn't
+  // have may be a newer Home Assistant's: what it does then isn't known, and nothing passes for it (the rest is done as it says)
+  _heeds(svc, data, who, run, cid) {
+    const r = asked(svc, data, who);
+    if (!r) return true;
+    if (r.bad) throw Object.assign(new Error(T('sbx_refused_call', { svc, what: r.bad })), { cfg: true });
+    if (r.odd.length) this._log({ kind: 'note', key: run.item.id, cause: cid, warn: true, gap: 'field', what: `${r.odd.join(', ')} (${svc})`, text: T('sbx_odd', { svc, what: r.odd.join(', '), v: SERVICES_OF }) });
+    return true;
+  },
+  // Home Assistant passes over an entity that isn't there, and one that is unavailable
+  _passes(id, cid) {
+    const st = this._now(id);
+    if (st && st.state !== 'unavailable') return false;
+    this._log(Object.assign({ kind: 'note', key: id, cause: cid, text: T(st ? 'sbx_pass_unav' : 'sbx_pass_gone', { name: this._name(id) }) }, st ? {} : { absent: true }));
+    return true;
+  },
+  _namedIn(x, out = new Set()) {
+    if (typeof x === 'string') { if (EXACT_RE.test(x) && this._now(x)) out.add(x); } else if (x && typeof x === 'object') Object.entries(x).forEach(([k, v]) => { this._namedIn(v, out); if (!Array.isArray(x)) this._namedIn(k, out); });
+    return [...out];
+  },
+  // a scene sets what it holds (its config, when it's one made in the editor; or as it was made while this ran), and its own state is the time
+  async _scene(s, ents, data, cid, unsaid, adrift) {
+    if (s === 'reload') return true;
+    if (s === 'create') {
+      const holds = {}, id = 'scene.' + data.scene_id;
+      Object.entries(data.entities || {}).forEach(([k, v]) => { if (EXACT_RE.test(k)) holds[k] = { is: v }; });
+      toList(data.snapshot_entities).forEach((k) => { const st = this._now(String(k)); if (st) holds[k] = { is: Object.assign({}, st.attributes, { state: st.state }), vague: [...((this.vague.get(String(k)) || {}).of || [])] }; });
+      if (!Object.keys(holds).length || (this._now(id) && !this.made.has(id))) return true;
+      this.made.set(id, holds);
+      await this.setState(id, 'unknown', { entity_id: Object.keys(holds) }, cid, false, null, { whole: true });
+      return true;
+    }
+    if (s === 'delete') { ents.forEach((id) => { this.made.delete(id); }); return true; }
+    if (s !== 'turn_on' && s !== 'apply') return false;
+    let known = true;
+    const sets = [], put = (l) => sets.push(...Object.entries(l || {}));
+    if (s === 'apply') put(data.entities);
+    for (const id of ents) {
+      const made = this.made.get(id), cfg = made || !this.o.scene ? null : await this.o.scene(id), st = this._now(id);
+      if (made) Object.entries(made).forEach(([k, v]) => sets.push([k, v.is, v.vague]));
+      else if (cfg && cfg.entities) put(cfg.entities);
+      else {
+        // (one whose contents can't be read: what it holds may be anything from here on)
+        const of = toList(((st || {}).attributes || {}).entity_id).map(String).filter((x) => this._now(x));
+        known = false;
+        if (of.length) of.forEach((x) => this._blur(x, ['', '*'], cid, true)); else adrift();
+      }
+      if (st) await this.setState(id, this.iso(), {}, cid);
+    }
+    for (const [id, v, vague] of sets) {
+      if (!EXACT_RE.test(id)) continue;
+      const st = v && typeof v === 'object' ? v.state : v, A = v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'state')) : {};
+      if (st != null) await this._answer(id, String(st), A, cid, { vague: vague || [] });
+    }
+    if (!known) unsaid();
+    return true;
   },
   async _timer(id, s, d, cid) {
-    const cur = this.get(id) || { state: 'idle', attributes: {} }, A = cur.attributes || {};
+    const cur = this._now(id) || { state: 'idle', attributes: {} }, A = cur.attributes || {};
     // remaining as Home Assistant writes it (H:MM:SS), so a paused timer started again goes on from where it was
     const hms = (ms) => { const t = Math.round(Math.max(0, ms) / 1000); return `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
     const key = 'timer:' + id;
@@ -295,7 +378,7 @@ export const engineActions = {
     const first = await this._tplCond(tpl, run);
     if (first.ok) { run.vars.wait = { completed: true, remaining: ms == null ? null : ms / 1000 }; return; }
     this._log({ kind: 'wait', key: run.item.id, cause: run.cause, text: T('sbx_wait_tpl', { t: shorten(tpl, 50), d: ms == null ? '' : ' ' + T('sbx_up_to', { d: fmtDur(ms) }) }) });
-    const done = await this._waitFor(run, ms, (w) => ({ onState: async (id) => { if (!this._reads(tpl, id)) return; this.busy++; try { const r = await this._tplCond(tpl, run); if (r.ok) w.res(true); } finally { this.busy--; } } }), T('sbx_wait_label', { name: this._name(run.item.id) }));
+    const done = await this._waitFor(run, ms, (w) => ({ on: tpl, onState: async (id) => { if (!this._reads(tpl, id)) return; this.busy++; try { const r = await this._tplCond(tpl, run); if (r.ok) w.res(true); } finally { this.busy--; } } }), T('sbx_wait_label', { name: this._name(run.item.id) }));
     run.vars.wait = { completed: done, remaining: 0 };
     if (!done && a.continue_on_timeout === false) throw Object.assign({}, SBX_STOP, { text: T('sbx_timed_out') });
   },
@@ -356,6 +439,7 @@ export const engineActions = {
       ts.forEach((t, i) => armClock(t, i));
       const wArmed = new Map();
       return {
+        on: ts,
         cleanup: () => {
           wPend.forEach((p) => this._drop(p.timer)); wPend.clear();
           wTimers.forEach((tm) => this._drop(tm)); wTimers.clear();

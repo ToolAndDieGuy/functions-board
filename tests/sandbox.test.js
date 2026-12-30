@@ -1016,7 +1016,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const once = st(sb, 'counter.c');
     await sb.advance(7e3);
     check('0.11.2 ... but after a delay its change is handed out at once, with the run still going: single mode drops it', once === '1' && st(sb, 'counter.c') === '1' && sb.log.some((e) => e.kind === 'note' && e.key === 'automation.later'), [once, st(sb, 'counter.c')]);
-    sb = make(base(), { 'automation.w': { triggers: [sw('binary_sensor.a', 'on')], actions: [{ wait_for_trigger: [sw('input_boolean.x', 'on')] }, on('input_boolean.y')] },
+    sb = make(Object.assign(base(), { 'counter.d': S('0') }), { 'automation.w': { triggers: [sw('binary_sensor.a', 'on')], actions: [{ wait_for_trigger: [sw('input_boolean.x', 'on')] }, on('input_boolean.y')] },
       'automation.b': { triggers: [sw('binary_sensor.b', 'on')], actions: [on('input_boolean.x'), { action: 'counter.increment', target: { entity_id: 'counter.d' } }] },
       'automation.d': { triggers: [{ trigger: 'state', entity_id: 'counter.d' }], conditions: [{ condition: 'state', entity_id: 'input_boolean.y', state: 'off' }], actions: [inc] } });
     await sb.start();
