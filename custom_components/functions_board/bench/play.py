@@ -8,10 +8,12 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 import contextlib
+from functools import partial
 import json
 import random
 from typing import Any
 
+from homeassistant import core
 from homeassistant.core import Context
 from homeassistant.helpers import script as script_helper
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send_internal
@@ -41,27 +43,37 @@ class Scenario:
         self.home, self.play = home, play
         self.stage = Stage(home, play)
         self.done: list[Any] = []
-        self.paused: dict[int, tuple[str, str]] = {}
+        self.paused: dict[int, tuple[str, str] | asyncio.Future[None]] = {}  # a line → what waits there
         self.step_all, self.breaks = False, set()
         self.waited: list[float] | None = None
 
     # ---- each has a loop of its own, so that what one waits for is nothing to another. Whoever asks for it holds the clock
     def _run(self, doing: Any) -> None:
-        # (the chances it takes are its own too: a run's id is one of them)
+        # what a process has one of is this scenario's while it goes on: the time, the zone it is told in, the home there is, and the chances
+        # it takes (a run's id is one of them)
         Clock.now, Record.now = self.clock, self.stage.rec
         random.setstate(self.chance)
+        if self.zone is not None:
+            dt_util.set_default_time_zone(self.zone)
+            core._hass.hass = self.stage.hass  # noqa: SLF001
         try:
             self.loop.run_until_complete(doing)
         finally:
             self.clock, Record.now, self.chance = Clock.now, None, random.getstate()
+            self.zone = dt_util.DEFAULT_TIME_ZONE
 
     def begin(self) -> None:
-        self.loop, self.clock, self.chance = Loop(), float(self.play["now"]) / 1000, chance(0)
+        self.loop, self.clock, self.chance, self.zone = Loop(), float(self.play["now"]) / 1000, chance(0), None
+        dt_util.set_default_time_zone(dt_util.UTC)
         self._run(self._begin())
 
     async def _begin(self) -> None:
-        await self.stage.set_up()
-        await self.loop.still()
+        Clock.starting = True
+        try:
+            await self.stage.set_up()
+            await self.loop.still()
+        finally:
+            Clock.starting = False
         if hasattr(script_helper, "SCRIPT_BREAKPOINT_HIT"):
             async_dispatcher_connect(self.stage.hass, script_helper.SCRIPT_BREAKPOINT_HIT, self._stopped_at)
         self.stage.rec.start()
@@ -97,7 +109,7 @@ class Scenario:
         """A scenario made up: its steps, with waits that go by how things stand by then. How long each was is told, so that it can be played
         again as plain steps."""
         self.waited = []
-        t0 = round(self.clock * 1000)
+        t0 = last = round(self.clock * 1000)
         for p in plan:
             now, rec = round(self.clock * 1000), self.stage.rec
             if self.stage.need is not None or rec.halted:
@@ -112,13 +124,14 @@ class Scenario:
                     ms = day + p["wait"] - now
                     ms += 0 if ms > 0 else DAY
                 elif p["wait"] == "day":  # on for a day from the start, or an hour past the last thing done
-                    ms = max(t0 + DAY, now + HOUR) - now
+                    ms = max(t0 + DAY, last + HOUR) - now
                 else:
                     ms = p["wait"]
                 self.waited.append(max(0, ms))
                 if ms > 0:
                     self.go([{"do": "advance", "ms": ms}])
             else:
+                last = now
                 self.go([p])
 
     async def _do(self, step: Mapping[str, Any]) -> None:
@@ -297,11 +310,6 @@ class Scenario:
         else:
             self.stage.rec.behave[s["id"]] = (how, max(0, float(s.get("ms") or 0)))
 
-    async def do_stop(self, s: Mapping[str, Any]) -> None:
-        """Everything under way is stopped."""
-        for ent in self._scripted():
-            await (ent.action_script if hasattr(ent, "action_script") else ent.script).async_stop()
-
     # ---- one step at a time
     async def do_breaks(self, s: Mapping[str, Any]) -> None:
         self.step_all, self.breaks = bool(s.get("all")), set(s.get("on") or ())
@@ -309,11 +317,24 @@ class Scenario:
         for key, eid in self.stage.keys.items():
             if self.step_all or eid in self.breaks:
                 script_helper.breakpoint_set(self.stage.hass, key, ANY, ANY)
+        for ent in self._scripted():
+            if getattr(ent, "_condition", None) is not None and "async_trigger" not in vars(ent):
+                ent.async_trigger = partial(self._before_conditions, ent, ent.async_trigger)
+
+    async def _before_conditions(self, ent: Any, go: Any, variables: dict[str, Any], context: Context | None = None, skip_condition: bool = False) -> Any:
+        """Home Assistant stops at a step of a run, never at an automation's own conditions, which it asks all at once: here one can, before them."""
+        if not skip_condition and (self.step_all or ent.entity_id in self.breaks):
+            rec, on = self.stage.rec, asyncio.get_running_loop().create_future()
+            self.paused[rec.add("pause", ent.entity_id, path="condition/0", vars=rec.snap(variables))] = on
+            await on
+        return await go(variables, context, skip_condition)
 
     async def do_resume(self, s: Mapping[str, Any]) -> None:
         WHO.set(None)
         for line in ([int(s["line"])] if s.get("line") is not None else list(self.paused)):
-            if (at := self.paused.pop(line, None)) is not None:
+            if isinstance(at := self.paused.pop(line, None), asyncio.Future):
+                at.set_result(None)
+            elif at is not None:
                 async_dispatcher_send_internal(self.stage.hass, script_helper.SCRIPT_DEBUG_CONTINUE_STOP.format(*at), "continue")
 
     def _stopped_at(self, key: str, run_id: str, path: str) -> None:

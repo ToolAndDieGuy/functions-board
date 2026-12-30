@@ -68,7 +68,6 @@ class Thing:
     """A device that is at once what it was told."""
 
     _attr_should_poll = False
-    _attr_available = True
     FEATURES: Any = None
 
     def __init__(self, entity_id: str) -> None:

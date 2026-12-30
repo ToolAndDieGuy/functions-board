@@ -511,7 +511,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userPress(lib.sbxPressKey(Object.assign({}, listed, { value: 0 })));
     check('0.13.0 the button pressed: both its triggers start (the value 0 in the config matches the choice "0")', st(sb, 'light.a') === 'on' && st(sb, 'light.b') === 'on' && st(sb, 'light.c') === 'off');
     const tv = kinds(sb, 'trigger').filter((e) => e.key === 'automation.any').pop();
-    check('0.13.0 ... its trigger variables are the event Home Assistant fires for it, with the choice pressed', !!tv && tv.vars.trigger.platform === 'event' && tv.vars.trigger.event.event_type === 'zwave_js_value_notification' && tv.vars.trigger.event.data.value_raw === 0 && tv.vars.trigger.event.data.property_key === '001', tv);
+    check('0.13.0 ... its trigger variables are the event Home Assistant fires for it, with the choice pressed', !!tv && tv.vars.trigger.platform === 'device' && tv.vars.trigger.event.event_type === 'zwave_js_value_notification' && tv.vars.trigger.event.data.value_raw === 0 && tv.vars.trigger.event.data.property_key === '001', tv);
     check('0.13.0 the press is said with the device trigger it was, the choice named', sb.log.some((e) => e.kind === 'did' && e.key === 'device:kp' && /central scene · Endpoint 0 Scene 001 · KeyPressed/.test(e.text)), sb.log.filter((e) => e.kind === 'did'));
     check('0.13.0 which of a device\'s triggers the Press row offers: one with no entity, and choices only from a list',
       lib.sbxDevPressable(listed, { extra_fields: [{ type: 'select', name: 'value', options: [['0', 'KeyPressed']], optional: true }] })
@@ -663,7 +663,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 
   // ---- 0.11.1 zones: triggers and conditions on a person's state
   await part(async () => {
-    const sb = make({ 'person.sam': S('not_home'), 'zone.home': S('1', { friendly_name: 'Home' }), 'zone.work': S('0', { friendly_name: 'Work' }), 'light.l': S('off'), 'light.w': S('off') }, {
+    const sb = make({ 'person.sam': S('not_home', { in_zones: [] }), 'zone.home': S('1', { friendly_name: 'Home', latitude: 40.7, longitude: -74, radius: 100 }), 'zone.work': S('0', { friendly_name: 'Work', latitude: 40.8, longitude: -74.2, radius: 100 }), 'light.l': S('off'), 'light.w': S('off') }, {
       'automation.home': { triggers: [{ trigger: 'zone', entity_id: 'person.sam', zone: 'zone.home', event: 'enter' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] },
       'automation.left_work': { triggers: [{ trigger: 'zone', entity_id: 'person.sam', zone: 'zone.work', event: 'leave' }], conditions: [{ condition: 'zone', entity_id: 'person.sam', zone: 'zone.home' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.w' } }] },
     });
@@ -685,7 +685,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       'automation.night': { triggers: [{ trigger: 'state', entity_id: 'sun.sun', to: 'below_horizon' }], conditions: [{ condition: 'sun', after: 'sunset', before: 'sunrise' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.q' } }] },
     }, { now: at('12:00') });
     await sb.start();
-    check('0.11.1 the sun trigger is due at sunset less 30 minutes', sb.pending().some((x) => x.at === at('16:20') && /Sunset/.test(x.label)), sb.pending().map((x) => [new Date(x.at).toISOString(), x.label]));
+    check('0.11.1 the sun trigger is due 30 minutes before the sun sets where the home is', sb.pending().some((x) => Math.abs(x.at - at('16:06')) < MIN && /Sunset/.test(x.label)), sb.pending().map((x) => [new Date(x.at).toISOString(), x.label]));
     await sb.advance(4 * 60 * MIN + 20 * MIN);
     check('0.11.1 ... and fires then; "before sunset" holds at 16:20', st(sb, 'light.p') === 'on' && sb.asks.length === 0, sb.asks);
     await sb.advance(30 * MIN);
@@ -697,7 +697,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   await part(async () => {
     const sb = make({ 'light.a': S('off'), 'light.b': S('off'), 'light.c': S('off'), 'light.d': S('off'), 'light.e': S('off'), 'calendar.bins': S('off') }, {
       'automation.start': { triggers: [{ trigger: 'homeassistant', event: 'start' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }] },
-      'automation.hook': { triggers: [{ trigger: 'webhook', webhook_id: 'garage-x', allowed_methods: ['POST'] }], actions: [{ condition: 'template', value_template: '{{ 1 }}' }, { action: 'light.turn_on', target: { entity_id: 'light.b' } }] },
+      'automation.hook': { triggers: [{ trigger: 'webhook', webhook_id: 'garage-x', allowed_methods: ['POST'] }], actions: [{ condition: 'template', value_template: '{{ trigger.query is defined }}' }, { action: 'light.turn_on', target: { entity_id: 'light.b' } }] },
       'automation.tag': { triggers: [{ trigger: 'tag', tag_id: 'front-door' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.c' } }] },
       'automation.cal': { triggers: [{ trigger: 'calendar', entity_id: 'calendar.bins', event: 'start', offset: '-1:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.d' } }] },
       'automation.say': { triggers: [{ trigger: 'conversation', command: ['[please] (turn|switch) on the {thing} [light]'] }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.e' } }] },
@@ -794,8 +794,6 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     sb3.breaks.add('automation.b');
     await sb3.userSet('binary_sensor.door', 'on');
     check('0.11.2 a breakpoint stops its automation only', st(sb3, 'light.l') === 'on' && st(sb3, 'light.m') === 'off' && sb3.paused.size === 1);
-    sb3.stopAll(); await sb3.settle();
-    check('0.11.2 a paused run stopped lets go of its pause', sb3.paused.size === 0 && kinds(sb3, 'run').some((e) => e.key === 'automation.b' && e.outcome === 'cancelled'), kinds(sb3, 'run'));
   });
 
   // ---- 0.11.2 how devices answer: slowly (moving first), not at all, unavailable
@@ -821,7 +819,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
         actions: [{ choose: [{ conditions: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] }], default: [{ action: 'light.turn_off', target: { entity_id: 'light.l' } }] }] },
       'automation.fight': { triggers: [{ trigger: 'state', entity_id: 'light.l', to: 'on' }], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.l' } }] },
       'automation.never': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.x', to: 'on' }], conditions: [{ condition: 'state', entity_id: 'input_boolean.y', state: 'on' }], actions: [] },
-      'automation.unknown': { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.btn', to: 'on' }], actions: [{ action: 'vacuum.weird_thing', target: { entity_id: 'vacuum.v' } }] },
+      'automation.unknown': { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.btn', to: 'on' }], actions: [{ action: 'roborock.weird_thing', target: { entity_id: 'vacuum.v' } }] },
     };
     const states = { 'binary_sensor.door': S('off'), 'binary_sensor.btn': S('off'), 'light.l': S('off'), 'sun.sun': S('below_horizon'), 'input_boolean.x': S('off'), 'input_boolean.y': S('off'), 'vacuum.v': S('docked') };
     const sb = make(states, items);
@@ -829,8 +827,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userSet('binary_sensor.door', 'on');
     const cov = lib.sbxCoverage([sb], Object.entries(items).map(([id, cfg]) => ({ id, cfg: sb.items.get(id).cfg })), (k) => k);
     const at = (id, path) => cov.find((x) => x.id === id && x.path === path) || {};
-    check('0.11.2 coverage: the door trigger fired, the 23:00 one didn\'t', at('automation.door', 't/0').hit === true && at('automation.door', 't/1').hit === false, cov.filter((x) => x.id === 'automation.door'));
-    check('0.11.2 ... the choose option taken, its condition seen true only, the default not taken', at('automation.door', 'a/0/choose/0').hit === true && at('automation.door', 'a/0/choose/0/if/0').t === true && at('automation.door', 'a/0/choose/0/if/0').f === false && at('automation.door', 'a/0/default').hit === false);
+    check('0.11.2 coverage: the door trigger fired, the 23:00 one didn\'t', at('automation.door', 'trigger/0').hit === true && at('automation.door', 'trigger/1').hit === false, cov.filter((x) => x.id === 'automation.door'));
+    check('0.11.2 ... the choose option taken, its condition seen true only, the default not taken', at('automation.door', 'action/0/choose/0').hit === true && at('automation.door', 'action/0/choose/0/conditions/0').t === true && at('automation.door', 'action/0/choose/0/conditions/0').f === false && at('automation.door', 'action/0/default').hit === false);
     await sb.userSet('input_boolean.x', 'on');
     const no = lib.sbxCoverage([sb], [{ id: 'automation.never', cfg: sb.items.get('automation.never').cfg }], (k) => k).find((x) => x.kind === 'cond') || {};
     check('0.11.2 ... a condition that said no is seen false only', no.f === true && no.t === false, no);
@@ -842,7 +840,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await lib.sbxReach(mk, ex, { budget: 8000, tz: TZ });
     const res = lib.reachResult(ex), piece = (id) => res.pieces.find((p) => p.id === id);
     check('0.11.2 ... the 23:00 trigger is reached by the day passing, with nothing done', piece('automation.door').level === 2 && res.all.get(piece('automation.door').key).steps.every((x) => x.op === 'advance'), res.all.get(piece('automation.door').key).steps);
-    check('0.11.2 ... a call it can\'t model is said, with the scenario that made it', res.unknown.some((x) => x.svc === 'vacuum.weird_thing' && res.all.has(x.key)), res.unknown);
+    check('0.11.2 ... a call it can\'t model is said, with the scenario that made it', res.unknown.some((x) => x.svc === 'roborock.weird_thing' && res.all.has(x.key)), res.unknown);
     check('0.11.2 ... nothing claims "never started" for one that a value starts; one with no actions and a condition is past its condition once that is met', piece('automation.never').level >= 1 && piece('automation.unknown').level === 2, res.pieces);
   });
 
@@ -868,7 +866,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       const last = r.steps.reduce((n, x, k) => (x.op !== 'advance' ? k : n), -1), by = r.steps.slice(0, last + 1).reduce((n, x) => n + (x.op === 'advance' ? x.ms : 0), 0);
       ends.push({ end: r.eng.now - r.eng.t0, most: Math.max(86400000, by + 3600000), by });
     } }));
-    check('0.11.3 the explorer\'s tries each stop within a day of the start (an hour past the last thing done at most), though the sun is always due', ex.runs.length > 2 && ends.length > 20 && ends.some((r) => r.by > 0) && ends.every((r) => r.end <= r.most), ends);
+    check('0.11.3 the explorer\'s tries each stop within a day of the start (an hour past the last thing done at most), though the sun is always due', ex.runs.length > 2 && ends.length > 20 && ends.some((r) => r.by > 0) && ends.every((r) => r.end <= r.most), ends.filter((r) => r.end > r.most));
     sb = make(states, reads, { now: at('21:00') });
     await sb.start();
     await sb.advance(12 * 3600000);
@@ -948,7 +946,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.start();
     await sb.userSet('binary_sensor.a', 'on');
     const run = sb.log.find((e) => e.kind === 'run' && e.key === 'automation.n');
-    check('0.11.2 a number set past its range is refused: the run stops there, even with continue_on_error', st(sb, 'input_number.n') === '10' && st(sb, 'input_boolean.x') === 'off' && run && run.outcome === 'error' && /goes from 0 to 100/.test(run.why), run);
+    check('0.11.2 a number set past its range is refused: the run stops there, even with continue_on_error', st(sb, 'input_number.n') === '10' && st(sb, 'input_boolean.x') === 'off' && run && run.outcome === 'error' && /Invalid value for input_number.n: 150/.test(run.why), run);
     await sb.userSet('binary_sensor.b', 'on');
     check('0.11.2 ... an option a select doesn\'t have is refused too, and continue_on_error carries on from that one', st(sb, 'input_select.s') === 'low' && st(sb, 'input_boolean.y') === 'on');
     // conditions before the mode
@@ -1011,24 +1009,24 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 
   // ---- 0.11.2 helpers that follow what they read (Home Assistant's rules for min/max, threshold, group; a template)
   await part(async () => {
-    const { sbxFollow, pyRound } = lib;
-    const S2 = (x) => ({ state: x, attributes: {} });
-    const home = { 'sensor.a': S2('2'), 'sensor.b': S2('3'), 'sensor.c': S2('unknown') }, get = (id) => home[id];
-    const mm = (type, round) => ({ kind: 'min_max', type, round, entities: ['sensor.a', 'sensor.b', 'sensor.c'] });
-    const got = (r) => sbxFollow(r, get, {}, null)[0];
-    check('0.11.2 min/max: min, max, mean, median (2.5 to even is 2), sum (unknown makes it unknown), range, last', got(mm('min', 2)) === '2.0' && got(mm('max', 2)) === '3.0' && got(mm('mean', 2)) === '2.5' && got(mm('median', 0)) === '2.0' && got(mm('sum', 1)) === 'unknown' && got(mm('range', 2)) === '1.0' && got(mm('last', 2)) === '3.0',
-      ['min', 'max', 'mean', 'median', 'sum', 'range', 'last'].map((t) => got(mm(t, t === 'median' ? 0 : 2))));
-    const mem = {};
-    sbxFollow(mm('mean', 2), get, mem, null);
-    home['sensor.a'] = S2('abc');
-    check('0.11.2 ... a state that isn\'t a number leaves what it held (as Home Assistant\'s min/max does)', sbxFollow(mm('mean', 2), get, mem, 'sensor.a')[0] === '2.5');
-    home['sensor.a'] = S2('unavailable');
-    check('0.11.2 ... unavailable leaves it out', sbxFollow(mm('mean', 2), get, mem, 'sensor.a')[0] === '3.0');
-    check('0.11.2 Python\'s round: the float\'s exact value, ties to even', pyRound(4.45, 1) === 4.5 && pyRound(2.675, 2) === 2.67 && pyRound(2.5, 0) === 2 && pyRound(0.125, 2) === 0.12 && pyRound(-2.5, 0) === -2);
-    const thr = { kind: 'threshold', entity: 'sensor.t', lower: null, upper: 25, hysteresis: 1 }, tm = {}, side = (v) => sbxFollow(thr, () => S2(v), tm, 'sensor.t')[0];
-    check('0.11.2 threshold: over the limit plus the hysteresis to turn on, under it minus the hysteresis to turn off', [side('20'), side('25.5'), side('26.5'), side('25'), side('23.9'), side('x')].join() === 'off,off,on,on,off,unknown');
-    const grp = (all, a, b) => sbxFollow({ kind: 'group', entities: ['d.1', 'd.2'], all }, (id) => S2(id === 'd.1' ? a : b), {}, null)[0];
-    check('0.11.2 group: any or all on; unknown if none (or not all) is known; unavailable only when all are', grp(false, 'on', 'off') === 'on' && grp(true, 'on', 'off') === 'off' && grp(false, 'unknown', 'unavailable') === 'unknown' && grp(true, 'on', 'unknown') === 'unknown' && grp(false, 'unavailable', 'unavailable') === 'unavailable');
+    // (0.39.0b16) they are Home Assistant's own helpers, told by what the integration says each is made of
+    const reads = { 'sensor.a': S('2'), 'sensor.b': S('3'), 'sensor.c': S('unknown'), 'sensor.t': S('20'), 'binary_sensor.one': S('on'), 'binary_sensor.two': S('off') };
+    const types = ['min', 'max', 'mean', 'median', 'sum', 'range', 'last'], derived = {}, own = {};
+    types.forEach((type) => { derived['sensor.h_' + type] = { reads: [], rule: { kind: 'min_max', type, round: type === 'median' ? 0 : 2, entities: ['sensor.a', 'sensor.b', 'sensor.c'] } }; own['sensor.h_' + type] = S({ min: '2.0', max: '3.0', mean: '2.5', median: '2.0', sum: 'unknown', range: '1.0', last: '3.0' }[type]); });
+    derived['binary_sensor.hot'] = { reads: [], rule: { kind: 'threshold', entity: 'sensor.t', lower: null, upper: 25, hysteresis: 1 } }; own['binary_sensor.hot'] = S('off');
+    [['any', false], ['all', true]].forEach(([k, all]) => { derived['binary_sensor.g_' + k] = { reads: [], rule: { kind: 'group', entities: ['binary_sensor.one', 'binary_sensor.two'], all } }; own['binary_sensor.g_' + k] = S(all ? 'off' : 'on'); });
+    const all = Object.keys(own), hs = make(Object.assign({}, reads, own), { 'automation.w': { triggers: [{ trigger: 'state', entity_id: all }], actions: [] } }, { o: { derived } });
+    await hs.start();
+    await hs.userSet('sensor.b', '4'); await hs.userSet('sensor.b', '3');
+    check('0.11.2 min/max: min, max, mean, median (2.5 to even is 2), sum (unknown makes it unknown), range, last', types.map((t) => st(hs, 'sensor.h_' + t)).join() === '2.0,3.0,2.5,2.0,unknown,1.0,3.0', types.map((t) => [t, st(hs, 'sensor.h_' + t)]));
+    await hs.userSet('sensor.a', 'abc');
+    check('0.11.2 ... a state that isn\'t a number leaves what it held (as Home Assistant\'s min/max does)', st(hs, 'sensor.h_mean') === '2.5', st(hs, 'sensor.h_mean'));
+    await hs.userSet('sensor.a', 'unavailable');
+    check('0.11.2 ... unavailable leaves it out', st(hs, 'sensor.h_mean') === '3.0', st(hs, 'sensor.h_mean'));
+    const side = []; for (const v of ['20.5', '25.5', '26.5', '25', '23.9', 'x']) { await hs.userSet('sensor.t', v); side.push(st(hs, 'binary_sensor.hot')); }
+    check('0.11.2 threshold: over the limit plus the hysteresis to turn on, under it minus the hysteresis to turn off', side.join() === 'off,off,on,on,off,unknown', side);
+    const grp = []; for (const [a, b] of [['on', 'on'], ['on', 'off'], ['unknown', 'unavailable'], ['on', 'unknown'], ['unavailable', 'unavailable']]) { await hs.userSet('binary_sensor.one', a); await hs.userSet('binary_sensor.two', b); grp.push(st(hs, 'binary_sensor.g_any') + '/' + st(hs, 'binary_sensor.g_all')); }
+    check('0.11.2 group: any or all on; unknown if none (or not all) is known; unavailable only when all are', grp.join() === 'on/on,on/off,unknown/unknown,on/unknown,unavailable/unavailable', grp);
     // the engine: a helper follows its input before the automations hear the change
     const sb = make({ 'sensor.t1': S('20'), 'sensor.t2': S('24'), 'sensor.avg': S('22'), 'input_boolean.x': S('off'), 'binary_sensor.door': S('off'), 'sensor.status': S('closed') }, {
       'automation.a': { triggers: [{ trigger: 'state', entity_id: 'sensor.t1' }], conditions: [{ condition: 'numeric_state', entity_id: 'sensor.avg', above: 24.5 }], actions: [{ action: 'input_boolean.turn_on', target: { entity_id: 'input_boolean.x' } }] },
@@ -1110,9 +1108,9 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       { 'cover.std': S('open', { current_position: 50 }), 'cover.off': S('closed', { current_position: 0 }), 'cover.inv': S('open', { current_position: 100 }) },
       {},
       { o: { derived: {
-        'cover.std': { reads: [], rule: { kind: 'mqtt', domain: 'cover', position: { topic: 'c/std', tpl: null, closed: 0, open: 100, state: false } } },
-        'cover.off': { reads: [], rule: { kind: 'mqtt', domain: 'cover', position: { topic: 'c/off', tpl: null, closed: 10, open: 90, state: false } } },
-        'cover.inv': { reads: [], rule: { kind: 'mqtt', domain: 'cover', position: { topic: 'c/inv', tpl: null, closed: 100, open: 0, state: false } } },
+        'cover.std': { reads: [], rule: { kind: 'mqtt', domain: 'cover', config: { position_topic: 'c/std', position_closed: 0, position_open: 100 } } },
+        'cover.off': { reads: [], rule: { kind: 'mqtt', domain: 'cover', config: { position_topic: 'c/off', position_closed: 10, position_open: 90 } } },
+        'cover.inv': { reads: [], rule: { kind: 'mqtt', domain: 'cover', config: { position_topic: 'c/inv', position_closed: 100, position_open: 0 } } },
       } } },
     );
     await mqCov.start();
@@ -1125,7 +1123,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       && st(mqCov, 'cover.inv') === 'open' && mqCov.get('cover.inv').attributes.current_position === 75,
       { std: mqCov.get('cover.std'), off: mqCov.get('cover.off'), inv: mqCov.get('cover.inv') });
     // ... and divides as Home Assistant does (ranged_value_to_percentage: floor division), not rounding: 127 of 255 is 49 %
-    const covRule = (closed, open) => ({ reads: [], rule: { kind: 'mqtt', domain: 'cover', position: { topic: 'c/' + closed + '_' + open, tpl: null, closed, open, state: false } } });
+    const covRule = (closed, open) => ({ reads: [], rule: { kind: 'mqtt', domain: 'cover', config: { position_topic: 'c/' + closed + '_' + open, position_closed: closed, position_open: open } } });
     const mqFl = make({ 'cover.a': S('open', { current_position: 1 }), 'cover.b': S('open', { current_position: 1 }), 'cover.c': S('open', { current_position: 1 }) }, {},
       { o: { derived: { 'cover.a': covRule(0, 255), 'cover.b': covRule(0, 100), 'cover.c': covRule(100, 0) } } });
     await mqFl.start();
@@ -1149,13 +1147,13 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await exSb.userSet('light.b', 'on');
     check('0.13.2 Sandbox per-entity trigger still fires for non-excluded entities', st(exSb, 'input_boolean.hit') === 'on');
 
-    // followAll() multi-pass for chained derived helpers when B precedes A in map order
+    // helpers that follow each other, whichever is named first
     const chSb = make({ 'binary_sensor.raw': S('on'), 'binary_sensor.b': S('unknown'), 'binary_sensor.a': S('unknown') }, {}, { o: { derived: {
       'binary_sensor.b': { reads: ['binary_sensor.a'], rule: { kind: 'group', entities: ['binary_sensor.a'], all: false } },
       'binary_sensor.a': { reads: ['binary_sensor.raw'], rule: { kind: 'group', entities: ['binary_sensor.raw'], all: false } },
     } } });
-    await chSb.followAll();
-    check('0.13.2 followAll converges for chained derived helpers regardless of order',
+    await chSb.start(); await chSb.userSet('binary_sensor.raw', 'off'); await chSb.userSet('binary_sensor.raw', 'on');
+    check('0.13.2 helpers that follow each other all follow, whichever is named first',
       st(chSb, 'binary_sensor.a') === 'on' && st(chSb, 'binary_sensor.b') === 'on',
       { a: st(chSb, 'binary_sensor.a'), b: st(chSb, 'binary_sensor.b') });
     // 0.16.2 ... a min/max helper too: it keeps what it read, so after the first pass it hears what moved, as it would
@@ -1163,8 +1161,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       'sensor.max': { reads: ['sensor.copy', 'sensor.other'], rule: { kind: 'min_max', type: 'max', entities: ['sensor.copy', 'sensor.other'], round: 2 } },
       'sensor.copy': { reads: ['sensor.raw'], rule: { kind: 'min_max', type: 'max', entities: ['sensor.raw'], round: 2 } },
     } } });
-    await mmSb.followAll();
-    check('0.16.2 followAll: a min/max fed by another helper catches up with it', st(mmSb, 'sensor.copy') === '12.0' && st(mmSb, 'sensor.max') === '12.0',
+    await mmSb.start(); await mmSb.userSet('sensor.raw', '3'); await mmSb.userSet('sensor.raw', '12');
+    check('0.16.2 a min/max fed by another helper goes by what that one says now', st(mmSb, 'sensor.copy') === '12.0' && st(mmSb, 'sensor.max') === '12.0',
       { copy: st(mmSb, 'sensor.copy'), max: st(mmSb, 'sensor.max') });
 
     // script.toggle cancels an active script instead of starting another run
@@ -1180,25 +1178,22 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await tgSb.advance(40000);
     check('0.13.2 script.toggle starts when idle and cancels when running', running1 && !running2 && st(tgSb, 'light.done') === 'off', { running1, running2, done: st(tgSb, 'light.done') });
 
-    // _patternNext across America/New_York spring-forward DST (2026-03-08 01:59 EST -> 03:00 EDT)
-    const beforeSpring = Date.parse('2026-03-08T06:50:00Z'); // 01:50 EST
-    const dstSb = make({}, {}, { now: beforeSpring, o: {} });
-    const next3 = dstSb._patternNext({ hours: '3', minutes: '0', seconds: '0' }, beforeSpring);
-    const next3Local = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(next3));
-    check('0.13.2 _patternNext lands on exact local wall time across DST spring-forward',
-      next3 === Date.parse('2026-03-08T07:00:00Z') && next3Local === '03:00', { next3: new Date(next3).toISOString(), next3Local });
-    // 0.16.2 when the clocks go back (2026-11-01 02:00 EDT -> 01:00 EST) the hour that repeats is matched twice, as Home
-    // Assistant's time pattern does: every 15 minutes runs through both, an hourly one at both 01:00s, "1:30" at both
-    const iso = (t) => (t == null ? null : new Date(t).toISOString());
-    const fallSb = make({}, {}, { now: Date.parse('2026-11-01T05:45:00Z'), o: {} });
+    // a time pattern across the night the clocks go forward (2026-03-08 01:59 EST -> 03:00 EDT), and the one they go back (2026-11-01 02:00
+    // EDT -> 01:00 EST): the hour that repeats is matched twice, the one jumped over not at all
+    const due = async (from, pattern) => {
+      const sb = make({}, { 'automation.p': { triggers: [Object.assign({ trigger: 'time_pattern' }, pattern)], actions: [] } }, { now: Date.parse(from) });
+      await sb.start();
+      return new Date((sb.pending()[0] || { at: 0 }).at).toISOString().slice(0, 16);
+    };
+    const three = await due('2026-03-08T06:50:00Z', { hours: '3', minutes: '0', seconds: '0' });
+    check('0.13.2 a time pattern lands on exact local wall time across DST spring-forward', three === '2026-03-08T07:00', three);
     const fall = [
-      iso(fallSb._patternNext({ minutes: '/15' }, Date.parse('2026-11-01T05:45:00Z'))),  // 01:45 EDT -> 01:00 EST
-      iso(fallSb._patternNext({ hours: '/1', minutes: '0' }, Date.parse('2026-11-01T05:15:00Z'))),  // 01:15 EDT -> 01:00 EST
-      iso(fallSb._patternNext({ hours: '1', minutes: '30' }, Date.parse('2026-11-01T05:30:00Z'))),  // 01:30 EDT -> 01:30 EST
-      iso(fallSb._patternNext({ hours: '2', minutes: '30' }, Date.parse('2026-03-08T06:30:00Z'))),  // 01:30 EST, 2:30 skipped -> tomorrow
+      await due('2026-11-01T05:45:01Z', { minutes: '/15' }),  // 01:45 EDT -> 01:00 EST
+      await due('2026-11-01T05:15:00Z', { hours: '/1', minutes: '0' }),  // 01:15 EDT -> 01:00 EST
+      await due('2026-11-01T05:30:01Z', { hours: '1', minutes: '30' }),  // 01:30 EDT -> 01:30 EST
+      await due('2026-03-08T06:30:00Z', { hours: '2', minutes: '30' }),  // 01:30 EST, 2:30 skipped -> tomorrow
     ];
-    check('0.16.2 _patternNext matches the hour the clocks repeat twice, and skips the one they jump over, as Home Assistant does',
-      JSON.stringify(fall) === JSON.stringify(['2026-11-01T06:00:00.000Z', '2026-11-01T06:00:00.000Z', '2026-11-01T06:30:00.000Z', '2026-03-09T06:30:00.000Z']), fall);
+    check('0.16.2 a time pattern matches the hour the clocks repeat twice, and skips the one they jump over', fall.join() === '2026-11-01T06:00,2026-11-01T06:00,2026-11-01T06:30,2026-03-09T06:30', fall);
     const tick = make({ 'counter.n': S('0') }, {
       'automation.tick': { triggers: [{ trigger: 'time_pattern', minutes: '/15' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
     }, { now: Date.parse('2026-11-01T04:00:00Z') });
@@ -1305,7 +1300,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       'automation.c': { triggers: [{ trigger: 'mqtt', topic: 'r/go' }], actions: [on('input_boolean.x'), off('input_boolean.z')] },
       'automation.a': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.x', to: 'on' }], actions: [on('input_boolean.z')] },
     });
-    await mq.start(); await mq.mqtt('r/go', '1');
+    await mq.start(); await mq.userMqtt('r/go', '1');
     check('0.30.1 a change a run an MQTT message started makes is handed out at once, as for an event (z off last)', st(mq, 'input_boolean.z') === 'off', mq.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
   });
 
@@ -1351,13 +1346,12 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     });
     await sb.start();
     await sb.userSet('input_boolean.go', 'on');
-    const busyWhile = sb.busy;
     await sb.advance(1 * MIN);
     const at1 = [st(sb, 'light.a'), st(sb, 'light.b'), st(sb, 'light.c')];
     await sb.advance(1 * MIN);
-    check('0.20.0 parallel with multiple delay branches keeps busy === 0 and finishes parent after all branches',
-      busyWhile === 0 && sb.busy === 0 && at1.join(',') === 'on,off,off' && st(sb, 'light.b') === 'on' && st(sb, 'light.c') === 'on',
-      { busyWhile, busyAfter: sb.busy, at1, b: st(sb, 'light.b'), c: st(sb, 'light.c') });
+    check('0.20.0 parallel with multiple delay branches: the run goes on once all are done',
+      !sb.going.length && at1.join(',') === 'on,off,off' && st(sb, 'light.b') === 'on' && st(sb, 'light.c') === 'on',
+      { going: sb.going, at1, b: st(sb, 'light.b'), c: st(sb, 'light.c') });
   });
   await part(async () => {
     const sb = make({ 'input_boolean.go': S('off'), 'binary_sensor.door': S('off'), 'light.a': S('off'), 'light.b': S('off') }, {
@@ -1408,8 +1402,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userEvent('stop_a');
     await sb.advance(10 * MIN);
     check('0.20.0 automation.turn_off cancels both active runs and pending for: trigger timers',
-      st(sb, 'automation.a') === 'off' && st(sb, 'light.a') === 'off' && sb.pend.size === 0 && kinds(sb, 'run').some((r) => r.key === 'automation.a' && r.outcome === 'cancelled'),
-      { state: st(sb, 'automation.a'), light: st(sb, 'light.a'), pend: sb.pend.size, runs: kinds(sb, 'run') });
+      st(sb, 'automation.a') === 'off' && st(sb, 'light.a') === 'off' && sb.pending().length === 0 && kinds(sb, 'run').some((r) => r.key === 'automation.a' && r.outcome === 'cancelled'),
+      { state: st(sb, 'automation.a'), light: st(sb, 'light.a'), pend: sb.pending(), runs: kinds(sb, 'run') });
   });
 
   // ---- 0.20.1, Home Assistant 2026.12's button triggers: event buttons in button.pressed (first declared type,
@@ -1463,12 +1457,6 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.20.1 button.held fires on long_press_end for one with no long_press_start; hold_ended does not', n('counter.h') === 5 && n('counter.e') === 1, [n('counter.h'), n('counter.e')]);
     await sb.advance(30000);
     check('0.20.1 button.held: no repeats without both long-press types', n('counter.h') === 5, n('counter.h'));
-    // Home Assistant 2026.11: event buttons aren't buttons, and held / hold ended don't exist
-    const old = mk({ o: { haVersion: '2026.11.1' } });
-    await old.start();
-    await old.userSet('event.sw', '2026-11-17T20:00:02Z', Object.assign({}, old.get('event.sw').attributes, { event_type: 'single_press' }));
-    check('0.20.1 on Home Assistant 2026.11 button.pressed leaves event entities out, and button.held is a trigger it can\'t follow',
-      +st(old, 'counter.p') === 0 && old._espec('button.held') === null && !!old._espec('button.pressed'), [st(old, 'counter.p')]);
   });
 
 })().catch((e) => check('the sandbox tests ran to the end', false, String(e && e.stack || e)));

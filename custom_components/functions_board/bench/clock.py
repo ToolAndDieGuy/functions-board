@@ -22,6 +22,7 @@ HAIR = 2e-6
 class Clock:
     """What time it is here, in seconds since 1970."""
 
+    starting = False  # a home is being set up: nothing has happened in it yet
     now = 0.0
 
 
@@ -71,7 +72,7 @@ class Loop(asyncio.SelectorEventLoop):
                 arrived, self.arrived = self.arrived, None
                 if not arrived.done():
                     arrived.set_result(None)
-            elif when > Clock.now:
+            elif when + HAIR > Clock.now:
                 Clock.now = when + HAIR
         super()._run_once()
 
@@ -100,6 +101,9 @@ def install() -> None:
     for name in ("RANDOM_MICROSECOND_MIN", "RANDOM_MICROSECOND_MAX"):
         if hasattr(event, name):
             setattr(event, name, 0)
+    # what a trigger names is to come: one for the very second a scenario starts in has been, as it has in a home that was running before
+    following = event._TrackUTCTimeChange._calculate_next  # noqa: SLF001
+    event._TrackUTCTimeChange._calculate_next = lambda self, now: following(self, now + dt.timedelta(seconds=1) if Clock.starting else now)  # noqa: SLF001
 
 
 def chance(n: int) -> object:

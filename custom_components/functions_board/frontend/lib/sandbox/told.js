@@ -73,13 +73,13 @@ export const engineTold = {
     if (p === 'sun') return tv.event === 'sunset' ? T('sbx_sunset') : T('sbx_sunrise');
     if (p === 'homeassistant') return tv.event === 'shutdown' ? T('sbx_ha_stops') : T('sbx_ha_starts');
     if (p === 'webhook') return T('sbx_webhook_called', { id: tv.webhook_id });
-    if (p === 'tag') return T('sbx_tag_scanned', { tag: tv.tag_id });
+    if (p === 'tag') return T('sbx_tag_scanned', { tag: ((tv.event || {}).data || {}).tag_id });
     if (p === 'calendar') { const name = nm(toList(t.entity_id)[0]), summary = (tv.calendar_event || {}).summary || ''; return tv.event === 'end' ? T('sbx_cal_ends', { name, summary }) : T('sbx_cal_starts', { name, summary }); }
     if (p === 'conversation') return T('sbx_said', { s: tv.sentence });
     if (p === 'zwave_js.value_updated' && tv.current_value !== undefined) { const z = this.zw.get(tv.device_id); return T('sbx_zw_trig', { what: this._zwName(tv.device_id, (z && z.byId.get(sbxZwId(tv.node_id, tv.command_class, tv.endpoint, tv.property, tv.property_key))) || { property: tv.property }), value: String(tv.current_value) }); }
     if (p === 'button.held' && tv.repeat_count) return T('sbx_trig_held_again', { name: nm(tv.entity_id), n: tv.repeat_count });
     if (p === 'mqtt') return t._mq ? T('sbx_pressed', { what: this._pressText(t._dev) }) : 'mqtt';
-    if (p === 'device' || !SBX_PLATS.has(p)) return T('sbx_pressed', { what: this._pressText(t) });
+    if (p === 'device' || !SBX_PLATS.has(p)) return T('sbx_pressed', { what: this._pressText(t._dev || t) });
     return String(p || '');
   },
   // what a condition went by, where it was false: Home Assistant's trace has the value it looked at (saw), and what each entity it read was (sts)
