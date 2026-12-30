@@ -9,7 +9,11 @@ It reads only: the kinds asked for, in the period asked for, at most `limit` of 
 - `by`: the automation or script whose run fired it, told by their shared context. A replay leaves out what the function's
   own automations fire: they fire it again themselves;
 - `starts`: when each automation asked about was started, and by what, in Home Assistant's words. Some of what starts one is
-  never an event (a message on MQTT, a webhook, a sentence said): there, that it started is all there is.
+  never an event (a message on MQTT, a webhook, a sentence said): there, that it started is all there is;
+- `whose` (0.39.0b16): of the entities asked about, whose each change was. Home Assistant keeps with every state the context it was
+  made in: that of an automation's or script's run (also for what a device reports within five seconds of being told), or of a
+  person's own doing. A change with neither (a wall switch, a device that reports later) isn't in the answer: nobody recorded whose
+  it was. Never which person: only that it was one.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ _LOGGER = logging.getLogger(__name__)
 
 MAX_EVENTS = 5000
 MAX_STARTS = 20000
+MAX_CHANGES = 50000
 # one event's data longer than this isn't handed over: said (`big`), not cut
 MAX_DATA = 20000
 STARTED = ("automation_triggered", "script_started")
@@ -102,6 +107,58 @@ def _read(hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[st
                 one["by"] = by[ctx]
             events.append(one)
         return {"events": events, "starts": starts, "until": until}
+
+
+def _whose(hass: HomeAssistant, entities: tuple[str, ...], start: float, end: float) -> dict[str, list[list[Any]]]:
+    """(0.39.0b16) Whose each change of these was: { entity: [[when, by, the start of its run], …] }, by: an automation or script, or "user". When is
+    the recorder's own time of the change, as its history gives it, so the two are matched exactly. One it says nothing of isn't there."""
+    from homeassistant.components.recorder.db_schema import EventData, Events, EventTypes, States, StatesMeta  # noqa: PLC0415
+    from homeassistant.helpers.recorder import session_scope  # noqa: PLC0415
+    from sqlalchemy import select  # noqa: PLC0415
+
+    of = (StatesMeta.entity_id.in_(entities), States.last_updated_ts >= start, States.last_updated_ts <= end)
+    with session_scope(hass=hass, read_only=True) as session:
+        rows = session.execute(
+            select(States.last_updated_ts, StatesMeta.entity_id, States.context_id_bin, States.context_user_id_bin.is_not(None))
+            .join(StatesMeta, States.metadata_id == StatesMeta.metadata_id)
+            .where(*of)
+            .order_by(States.last_updated_ts)
+            .limit(MAX_CHANGES)
+        ).all()
+        # (the runs those contexts are of, whenever they began: asked for by the context, so one that waited for hours is known as well)
+        runs = session.execute(
+            select(Events.time_fired_ts, EventData.shared_data, Events.context_id_bin)
+            .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
+            .join(EventData, Events.data_id == EventData.data_id)
+            .where(EventTypes.event_type.in_(STARTED), Events.context_id_bin.in_(select(States.context_id_bin).join(StatesMeta, States.metadata_id == StatesMeta.metadata_id).where(*of)))
+            .order_by(Events.time_fired_ts, Events.event_id)
+        ).all()
+    by: dict[bytes, tuple[str, float]] = {}
+    for ts, text, ctx in runs:
+        eid = (_data(text) or {}).get("entity_id")
+        # (the automation that began it: a script it calls shares its context and comes after)
+        if isinstance(eid, str):
+            by.setdefault(ctx, (eid, ts))
+    out: dict[str, list[list[Any]]] = {}
+    for ts, eid, ctx, person in rows:
+        if ctx in by:
+            out.setdefault(eid, []).append([ts, *by[ctx]])
+        elif person:
+            out.setdefault(eid, []).append([ts, "user", None])
+    return out
+
+
+async def async_whose(hass: HomeAssistant, entities: list[str], start: float, end: float) -> dict[str, list[list[Any]]]:
+    """Whose the recorded changes were (_whose), or nothing where nobody can say."""
+    if not entities or "recorder" not in hass.config.components:
+        return {}
+    from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
+
+    try:
+        return await get_instance(hass).async_add_executor_job(_whose, hass, tuple(entities), start, end)
+    except Exception as err:  # noqa: BLE001 (as below: another version's tables)
+        _LOGGER.warning("Whose the recorded changes were couldn't be read: %s", err)
+        return {}
 
 
 async def async_past_events(

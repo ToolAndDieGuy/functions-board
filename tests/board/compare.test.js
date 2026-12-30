@@ -259,6 +259,29 @@ test('0.39.0b13 Compare on history says what it left out and why, and what the r
   done();
 });
 
+// 0.39.0b16: whose a change was is asked of Home Assistant before it is worked out from what it looks like
+test('0.39.0b16 Compare on history goes by whose doing Home Assistant recorded each change as, and says which it only took for theirs', async ({ browser, fake }) => {
+  const { page } = await ready(browser, fake, [{ id: 'fn-rules', name: 'Rules', at: 1, items: [], start: {}, answers: [], steps: [{ op: 'next' }], expect: [{ k: 'atmost', id: LIGHT, attr: 'brightness', is: '60', secs: 5 }] }], undefined, Object.assign(cfg('05:30:00'), { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { brightness: 200 } }] }));
+  fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
+  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  const n = new Date(), dawn = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + 5.5 * 3600, at = (s, brightness) => ({ s: 'on', a: { brightness }, lu: dawn + s });
+  fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 20 }, lu: from / 1000 }, at(2, 60), at(30, 200), at(3600, 20), at(3700, 200)], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
+  fake.past = { whose: { [LIGHT]: [[dawn + 2, K, dawn + 0.1], [dawn + 3600, 'user', null], [dawn + 3700, 'user', null]] } };
+  await time(page, '05:00'); await open(page); await over(page);
+  const asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events').pop(), h = { row: (await say(page, '.cmpr'))[0] || '', took: await say(page, '.cmptook li'), cover: (await say(page, '.cmpcover'))[0] || '' };
+  check('0.39.0b16 whose doing the changes of what it sets were is asked for', !!asked && (asked.entities || []).includes(LIGHT), asked);
+  check('0.39.0b16 ... what was recorded as theirs says so, before it what only looks like it; a person\'s stays', h.took.length === 2 && /Just what they had set/.test(h.took[0]) && /05:30:02 .*Home Assistant recorded it as Dawn light's doing\. It had set 200\./.test(h.took[1]), h.took);
+  check('0.39.0b16 ... and how many of each', /Home Assistant recorded one of them as your automations' doing, so each version does it by itself\. One more looks like it\./.test(h.cover), h.cover);
+  fake.past.whose[LIGHT].push([dawn + 30, K, dawn + 0.1]);
+  await time(page, '05:01'); await over(page);
+  const row = await until(async () => { const r = (await say(page, '.cmpr'))[0] || ''; return /doing\./.test(r) ? r : null; }, 10000) || (await say(page, '.cmpr'))[0];
+  check('0.39.0b16 ... where all of it is known to be theirs, what can\'t be told is what the device made of it, never whose it was', !!row && !/somebody/.test(row), row);
+  if (process.env.FB_SHOT) for (const w of [360, 412, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await el(page, (b) => { b._$.drawer.querySelectorAll('details').forEach((x) => { x.open = true; }); const y = b._$.drawer.querySelector('.cmpcover'); if (y) y.scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(400); await page.screenshot({ path: `/tmp/w${w}.png` }); await el(page, (b) => { const y = b._$.drawer.querySelector('.cmpr'); if (y) y.scrollIntoView({ block: 'start' }); }); await page.screenshot({ path: `/tmp/wr${w}.png` }); }
+  check('0.39.0b16 ... no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
 // an outside audit (D01): what was left out began before Away came on, and was still so all through the five seconds
 test('0.39.0b14 Compare on history: a rule the record had broken by a value left out from before it came up can\'t be told, and all of the screen says so', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [{ id: 'fn-rules', name: 'Rules', at: 1, items: [], start: {}, answers: [], steps: [{ op: 'next' }], expect: [{ k: 'within', id: LIGHT, attr: 'brightness', is: '200', other: AWAY, otherIs: 'on', secs: 5 }] }], undefined, Object.assign(cfg('05:30:00'), { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { brightness: 200 } }] }));

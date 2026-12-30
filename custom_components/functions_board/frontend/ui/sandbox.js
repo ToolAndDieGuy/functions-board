@@ -490,16 +490,17 @@ export const sandboxPart = joinPart('sandbox', {
     // (0.39.0b11) as many as the integration answers for at once are asked at a time: none is left out without a word. (0.39.0b12) One
     // message that listeners in two of those askings are about comes with both, and is one: by its number (n: heard.py), since two that
     // read alike and came together can be two
-    async _sbxPastOf(hears, from, to) {
-      const all = { events: [], starts: [], until: null, left_out: [], heard: { items: [], since: {} }, from: from / 1000 };
-      if (!hears.types.length && !hears.ask.length) return all;
+    // ents (0.39.0b16): the entities whose changes it is asked about too: whose doing each was (whose)
+    async _sbxPastOf(hears, from, to, ents = []) {
+      const all = { events: [], starts: [], until: null, left_out: [], heard: { items: [], since: {} }, whose: {}, from: from / 1000 };
+      if (!hears.types.length && !hears.ask.length && !ents.length) return all;
       if (this._storeMode !== 'shared') return null;
-      for (let i = 0; i * 100 < hears.types.length || i * 500 < hears.ask.length; i++) {
-        const r = await this._ws({ type: 'functions_board/past_events', start: from / 1000, end: to / 1000, event_types: hears.types.slice(i * 100, i * 100 + 100), automations: hears.ask.slice(i * 500, i * 500 + 500) },
+      for (let i = 0; i * 100 < hears.types.length || i * 500 < hears.ask.length || i * 300 < ents.length; i++) {
+        const r = await this._ws({ type: 'functions_board/past_events', start: from / 1000, end: to / 1000, event_types: hears.types.slice(i * 100, i * 100 + 100), automations: hears.ask.slice(i * 500, i * 500 + 500), entities: ents.slice(i * 300, i * 300 + 300) },
           { optional: 'without them the replay has states only, and says so', fallback: null });
         if (!r) return null;
         const h = r.heard || { items: [], since: {} };
-        all.events.push(...r.events); all.starts.push(...r.starts); all.left_out.push(...r.left_out.filter((x) => !all.left_out.includes(x))); h.items.forEach((x) => { const had = x.n != null && all.heard.items.find((y) => y.n === x.n); if (!had) all.heard.items.push(x); else if (had.who || x.who) had.who = [...new Set([...(had.who || []), ...(x.who || [])])]; }); Object.assign(all.heard.since, h.since);
+        all.events.push(...r.events); all.starts.push(...r.starts); all.left_out.push(...r.left_out.filter((x) => !all.left_out.includes(x))); h.items.forEach((x) => { const had = x.n != null && all.heard.items.find((y) => y.n === x.n); if (!had) all.heard.items.push(x); else if (had.who || x.who) had.who = [...new Set([...(had.who || []), ...(x.who || [])])]; }); Object.assign(all.heard.since, h.since); Object.assign(all.whose, r.whose);
         if (r.until != null) all.until = Math.min(all.until == null ? Infinity : all.until, r.until);
       }
       [all.events, all.starts].forEach((l) => l.sort((a, b) => a.t - b.t));

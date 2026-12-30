@@ -7,7 +7,7 @@ As soon as you change something in Edit, a line above **Save** says what came of
 ## What it tries
 
 - **Your saved checks.** Every check of the function is played on both versions. Each has its own answer, by name.
-- **Recorded history.** What Home Assistant recorded since yesterday, or in the last 3 or 7 days, is played on both. This needs no saved checks. Changes the function made itself are left out, since each version makes its own, and how many those were is said under it; what someone did by hand, or another automation did, happens to both. That goes for each value: where your automation dimmed a light and you changed its color, the color stays. **The changes left out, and why** lists each one with its time: it is just what your automations had set, or a step on its way there (a light getting brighter, a cover halfway). If a rule was broken in what was recorded and neither version breaks it, that is said too. Where that hangs on what was left out, the answer is **Can't tell**, whenever the change was: both versions take a light to be as your automation set it at once, and in what was recorded it was still dimmer, on its way there or by somebody's hand. A device takes a moment to answer, so a change recorded within 2 seconds of your automation setting it decides nothing. One recorded later may have been slow, or somebody else's doing, and the answer says how much later it was. A rule that must hold "not even for a moment" is given no such moment.
+- **Recorded history.** What Home Assistant recorded since yesterday, or in the last 3 or 7 days, is played on both. This needs no saved checks. Changes the function made itself are left out, since each version makes its own, and how many those were is said under it; what someone did by hand, or another automation did, happens to both. That goes for each value: where your automation dimmed a light and you changed its color, the color stays. **The changes left out, and why** lists each one with its time ([how it knows whose a change was](#whose-change-it-was)). If a rule was broken in what was recorded and neither version breaks it, that is said too. Where that hangs on what was left out, the answer is **Can't tell**, whenever the change was: here a light is as your automation set it at once, and in what was recorded it was still dimmer, on its way there or by somebody's hand. It says what your saved automations set and when, and what it is with your change then, if that is another. A device takes a moment to answer, so a change recorded within 2 seconds of your automation setting it decides nothing. One recorded later may have been slow, or somebody else's doing, and the answer says how much later it was. A rule that must hold "not even for a moment" is given no such moment.
 
 A function with no saved checks starts on history. Pick the other one at any time.
 
@@ -92,6 +92,22 @@ comparison shows, here or on another device, its answer goes at once, and it is 
 The line above them counts the three: *This change reaches 3 other functions: 1 checked, 1 whose checks don't cover it, 1
 with no saved checks.* If part of the home couldn't be read, that is said too: a function that wasn't found isn't a function
 that isn't reached.
+
+## Whose change it was
+
+A change your automation made is left out, since each version makes its own. A change you made, or another automation, happens to both. So for
+each recorded change of something your automations set, Compare asks Home Assistant whose it was. Home Assistant keeps that with its history: the run
+of an automation or a script, or a person who did it in Home Assistant.
+
+- **Recorded as your automations' doing**: left out, whatever the device made of it (a lamp told 128 that says 127, a cover halfway), as long as
+  that run comes about in the replay too. If it doesn't (you ran it by hand, or the automation was another one then), the change stays, for both.
+- **Recorded as yours, or another automation's**: it stays, for both, even where it is just what your automation had set.
+- **Nobody recorded whose it was**: a wall switch, a remote that isn't Home Assistant's, or a device that answers more than 5 seconds after it was
+  told. Then it goes by what the change looks like: it is just what your automation had set, or a step on its way there. That is a guess, and is
+  called one: a rule that hangs on it comes to **Can't tell**.
+
+How many there were of each is said under what happens differently. Home Assistant counts what a device says within 5 seconds of being told as
+the doing of whoever told it. A wall switch pressed in those seconds is recorded as your automation's, and Compare can't know better.
 
 ## When it can't tell
 

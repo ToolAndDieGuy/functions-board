@@ -275,16 +275,41 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   {
     const AWAY = 'input_boolean.away', TH = 'climate.study', A = 'automation.a', LAMP = 'light.den', T1 = C.startedAt, sec = (n) => T1 + n * 1000;
     // a period of history: rows: [[second, state, attributes]] of an entity; what the saved automation did there is left out, the rest is played on both
-    const hist = async (id, rows, acts, { start = [], expect = [], first, states = {}, cond, rec, also = {} } = {}) => {
+    const hist = async (id, rows, acts, { start = [], expect = [], first, states = {}, cond, rec, also = {}, whose = [] } = {}) => {
       const R = (t, s, a) => ({ s, a: a || {}, lu: sec(t) / 1000 }), items = (x) => [{ id: A, cfg: { triggers: [{ trigger: 'time', at: hms(first) }], conditions: cond ? [cond] : [], actions: x } }];
-      const H = L.sbxHistory(Object.fromEntries(Object.entries(Object.assign({ [id]: rows }, also)).map(([k, l]) => [k, l.map((r) => R(...r))])), { inputs: [id, ...Object.keys(also)], outputs: [], autos: [A], from: T1, to: sec(600) }), o = opts(Object.assign({ [id]: S(rows[0][1], rows[0][2]), [A]: S('on') }, Object.fromEntries(Object.entries(also).map(([k, l]) => [k, S(l[0][1], l[0][2])])), states));
+      const H = L.sbxHistory(Object.fromEntries(Object.entries(Object.assign({ [id]: rows }, also)).map(([k, l]) => [k, l.map((r) => R(...r))])), { inputs: [id, ...Object.keys(also)], outputs: [], autos: [A], from: T1, to: sec(600), whose: { [id]: whose.map(([t, by, run]) => [sec(t) / 1000, by, run == null ? null : sec(run) / 1000]) } }), o = opts(Object.assign({ [id]: S(rows[0][1], rows[0][2]), [A]: S('on') }, Object.fromEntries(Object.entries(also).map(([k, l]) => [k, S(l[0][1], l[0][2])])), states));
       const raw = { id: 'h', name: '', at: T1, start: Object.assign({}, H.start, states), items: [A], steps: H.steps, answers: [], expect }, c = await L.cmpOwnOut(raw, Object.assign({}, o, { items: items(acts[0]) }), new Set([id]));
       const r = L.cmpPut(c, await L.cmpRun(c, o, { items: items(acts[0]) }), await L.cmpRun(c, o, { items: items(acts[1] || acts[0]) }));
-      return { own: c.own, took: c.took, sets: c.steps.filter((s) => s.op === 'set').map((s) => [s.state, s.attrs]), r: rec ? L.cmpRecordPut(r, raw, c.took) : r };
+      return { own: c.own, told: c.told, took: c.took, c, sets: c.steps.filter((s) => s.op === 'set').map((s) => [s.state, s.attrs]), r: rec ? L.cmpRecordPut(r, raw, c.took) : r };
     };
     const hms = (n) => { const p = L.tzParts(sec(n), C.ZONE); return [p.h, p.mi, p.s].map((x) => String(x).padStart(2, '0')).join(':'); };
     const heat = (fan, more) => Object.assign({ fan_mode: fan, temperature: 20 }, more), fanTo = (m) => [{ action: 'climate.set_fan_mode', target: { entity_id: TH }, data: { fan_mode: m } }], dim = (n) => [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: n } }];
     const rule = [{ k: 'atmost', id: TH, attr: 'fan_mode', is: 'high', secs: 5 }];
+    // (0.39.0b16) whose a change was, as Home Assistant recorded it, comes before what it looks like
+    {
+      const J = JSON.stringify, B = 'automation.b', on = (n) => ['on', { brightness: n }], L0 = [0, ...on(0)], fan = (whose, more) => hist(TH, [[0, 'heat', heat('low')], [45, 'heat', heat('high', more)]], [fanTo('high'), fanTo('auto')], { first: 30, whose });
+      const looks = await fan([]), person = await fan([[45, 'user']]), other = await fan([[45, B, 44]], { temperature: 22 });
+      check('0.39.0b16 whose: a person put the fan on just what the automation had set: it stays, for both, where by its looks it was the automation\'s', looks.sets.length === 0 && looks.took[0].by === null && J(person.sets) === '[[null,{"fan_mode":"high"}]]' && person.own === 0 && !person.took.length && person.r.edited.eng.get(TH).attributes.fan_mode === 'high', [looks.sets, person]);
+      check('0.39.0b16 whose: another automation\'s change is what it changed, and no more', J(other.sets) === '[[null,{"fan_mode":"high","temperature":22}]]' && other.told === 0, other.sets);
+      const more = await hist(TH, [[0, 'heat', heat('low')], [30.2, 'heat', heat('high')], [60, 'heat', heat('high', { temperature: 22 })]], [fanTo('high'), fanTo('auto')], { first: 30, whose: [[30.2, A, 30.1], [60, 'user']] });
+      check('0.39.0b16 whose: ... so the edited version keeps its own fan beside the setpoint a person put', J(more.sets) === '[[null,{"temperature":22}]]' && more.told === 1 && more.own === 1 && more.r.edited.eng.get(TH).attributes.fan_mode === 'auto', more.sets);
+      const round = await hist(LAMP, [L0, [30.3, ...on(127)]], [dim(128)], { first: 30, whose: [[30.3, A, 30.2]] }), round0 = await hist(LAMP, [L0, [30.3, ...on(127)]], [dim(128)], { first: 30 });
+      check('0.39.0b16 whose: a lamp that makes 127 of 128 did as it was told: theirs by the record, where by its looks it was somebody\'s', !round.sets.length && round.took[0].by === A && round.took[0].to === 128 && round.took[0].way && round0.sets.length === 1, [round.took, round0.sets]);
+      const then = await hist(LAMP, [L0, [30.3, ...on(128)]], [dim(128)], { first: 300, whose: [[30.3, A, 30.2]] });
+      check('0.39.0b16 whose: a run that doesn\'t come about here (by hand, or as the automation was then) isn\'t done again by either: what it did stays', then.sets.length === 1 && then.own === 0, then.sets);
+      const byHand = await hist(LAMP, [L0, [30.3, ...on(128)], [200, ...on(90)]], [dim(128)], { first: 30, whose: [[30.3, A, 30.2], [200, A, 199.9]] }), slowly = await hist(LAMP, [L0, [52, ...on(128)]], [dim(128)], { first: 30, whose: [[52, A, 51.5]] }), far = await hist(LAMP, [L0, [200, ...on(128)]], [dim(128)], { first: 30, whose: [[200, A, 199.9]] }), twice = await hist(LAMP, [L0, [30.3, ...on(128)], [40, ...on(0)], [50, ...on(128)]], [dim(128)], { first: 30, whose: [[30.3, A, 30.2], [40, 'user'], [50, A, 49.9]] });
+      check('0.39.0b16 whose: ... nor is one more run of it, by hand after the one that does; one set off later there, by what a device was slow to say, is that same run', J(byHand.sets) === '[[null,{"brightness":90}]]' && byHand.told === 1 && far.sets.length === 1 && !slowly.sets.length && slowly.told === 1 && J(twice.sets) === '[[null,{"brightness":0}],[null,{"brightness":128}]]', [byHand.sets, far.sets, slowly.sets, twice.sets]);
+      const off = await hist(LAMP, [L0, [45, 'off', {}]], [dim(128)], { first: 30, whose: [[45, 'user']] });
+      check('0.39.0b16 whose: turned off by a person, it is off in both', off.sets.length === 1 && off.sets[0][0] === 'off' && off.r.edited.eng.get(LAMP).state === 'off', off.sets);
+      const side = await hist(LAMP, [L0, [30.3, 'on', { brightness: 128, effect: 'glow' }]], [dim(128)], { first: 30, whose: [[30.3, A, 30.2]] });
+      check('0.39.0b16 whose: what a run brought with it that isn\'t played here is kept', J(side.sets) === '[[null,{"effect":"glow"}]]' && side.took.length === 1 && side.told === 0, [side.sets, side.told]);
+      const later = await hist(LAMP, [L0, [400, ...on(128)]], [dim(128)], { first: 30, whose: [[400, A, 30.2]] });
+      check('0.39.0b16 whose: known to be theirs, it is never "maybe somebody else\'s", however late', later.took.length === 1 && !later.took[0].late && later.took[0].by === A && !later.sets.length, later.took);
+      check('0.39.0b16 whose: nothing of it is left in the steps that are played', !J(round.c.steps.concat(then.c.steps, person.c.steps, off.c.steps)).includes('"who"'));
+      const bright = [{ k: 'atmost', id: LAMP, attr: 'brightness', is: '60', secs: 5 }], up = [L0, [31, ...on(60)], [50, ...on(200)]];
+      const known = await hist(LAMP, up, [dim(200)], { first: 30, expect: bright, rec: true, whose: [[31, A, 30.2], [50, A, 30.2]] }), some = await hist(LAMP, up, [dim(200)], { first: 30, expect: bright, rec: true, whose: [[31, A, 30.2]] });
+      check('0.39.0b16 whose: a rule the record had broken on the way there can\'t be told, and it is known whose doing it was only where all of it is', known.r.rows[0].outcome === 'cant' && known.r.rows[0].rec.as.by === A && some.r.rows[0].outcome === 'cant' && some.r.rows[0].rec.as.by === null, [known.r.rows, some.r.rows]);
+    }
     // (B04) a fan put on high by hand, while the thermostat stays "heat" and the automation is held up by its condition
     const hand = await hist(TH, [[0, 'heat', heat('low')], [10, 'heat', heat('high')], [60, 'heat', heat('low')]], [fanTo('low')], { first: 300, expect: rule, states: { [AWAY]: S('on') }, cond: { condition: 'state', entity_id: AWAY, state: 'off' } });
     check('0.39.0b12 (B04) history: a fan put on high by hand stays, in both versions: the rule was broken already, for those fifty seconds', JSON.stringify(hand.sets) === '[[null,{"fan_mode":"high"}],[null,{"fan_mode":"low"}]]' && hand.own === 0 && hand.r.outcome === 'already' && hand.r.rows[0].saved.at === sec(10) && hand.r.rows[0].saved.to === sec(60), [hand.sets, hand.r.rows]);

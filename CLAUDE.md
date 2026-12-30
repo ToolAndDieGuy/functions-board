@@ -240,7 +240,8 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     listening only; and the one listener for runs, each automation's last ones kept with how they ended), `days.py` (a
     row a day for each automation: ran, failed, how long, stopped), `fnlog.py` (`FunctionLog`: what was changed about a
     function, and what its checks said), `heard.py` (`Heard`: MQTT messages, webhooks and sentences, which Home
-    Assistant keeps nothing of), `pastevents.py` (the events its recorder kept), `traces.py` (one way to the runs it
+    Assistant keeps nothing of), `pastevents.py` (the events its recorder kept, and whose
+    doing each recorded change was), `traces.py` (one way to the runs it
     keeps traces of), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
     automation held to its own usual).
   - **what is worked out for the board**: `render.py` (0.39.0b12: `Renderer`, the templates of simulated runs, many at a

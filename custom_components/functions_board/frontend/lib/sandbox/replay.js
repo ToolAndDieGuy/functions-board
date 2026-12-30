@@ -23,7 +23,11 @@ export function sbxHistory(hist, o) {
   const start = {}, changes = [], real = {}, runs = {}, known = {}, max = o.max || 2000;
   const rows = (id) => (Array.isArray(hist && hist[id]) ? hist[id] : []);
   // each row's state with the attributes as they stand (a row without "a" keeps the last; "a": {} is none)
-  const walk = (id, each) => { let A = {}; rows(id).forEach((r, i) => { if (r.a && typeof r.a === 'object') A = r.a; each({ t: histT(r), lc: r.lc != null ? r.lc * 1000 : histT(r), state: String(r.s), attributes: Object.assign({}, A) }, i); }); };
+  const walk = (id, each) => { let A = {}; rows(id).forEach((r, i) => { if (r.a && typeof r.a === 'object') A = r.a; each({ t: histT(r), lu: r.lu, lc: r.lc != null ? r.lc * 1000 : histT(r), state: String(r.s), attributes: Object.assign({}, A) }, i); }); };
+  // (0.39.0b16) whose doing a change was, as Home Assistant recorded it (o.whose: { entity: [[when, by, the start of its run], …] }, pastevents.py):
+  // the row of that very time, by the recorder's own number. Not there: it says nothing of it
+  const by = new Map(Object.entries(o.whose || {}).map(([id, l]) => [id, new Map(l.map((w) => [w[0], w]))]));
+  const whose = (x) => { const w = by.has(x.id) && by.get(x.id).get(x.lu); return w ? { who: { by: w[1], run: w[2] == null ? null : w[2] * 1000 } } : {}; };
   const ins = new Set(o.inputs || []), outs = new Set(o.outputs || []);
   // the start: a row at or before it (Home Assistant writes the start's row at the start; a millisecond's slack for
   // its time in seconds). (0.37.1, a fourth review: 26) A row later than that, even within the first second, is a
@@ -67,7 +71,7 @@ export function sbxHistory(hist, o) {
   play.forEach((x) => {
     if (x.t > tAt) steps.push({ op: 'advance', ms: x.t - tAt });
     tAt = Math.max(tAt, x.t);
-    steps.push(x.step || { op: 'set', id: x.id, state: x.state, attrs: x.attributes, whole: true });
+    steps.push(x.step || Object.assign({ op: 'set', id: x.id, state: x.state, attrs: x.attributes, whole: true }, whose(x)));
   });
   if (!over && until > tAt) steps.push({ op: 'advance', ms: until - tAt });
   // (0.39.0b11) what the record has of each input, for whoever wants to know what the replay went by: { id, known, first: when its

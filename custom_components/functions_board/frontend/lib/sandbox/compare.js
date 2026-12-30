@@ -4,7 +4,7 @@
 import { canon } from '../constants.js';
 import { playCheck, runCheck } from './checks.js';
 import { effectOf, effectSig, tells } from './outcome.js';
-import { sbxOwn } from './past.js';
+import { OWN_NEAR, sbxOwn } from './past.js';
 import { isRule, ruleEnts, ruleLanes, runRule } from './rules.js';
 import { attrStr, localAt } from './values.js';
 
@@ -188,9 +188,13 @@ export const cmpLane = (one, side, id, attr) => ruleLanes(one[side].log, one.at,
 // (after 0.39.0b13) A color is on its way when it lies near the straight line from the one to the other, in one at least of the ways the light
 // tells it (red, green and blue; hue and saturation; x and y), and those that don't move say nothing: any part of it between was enough, so
 // green was a step from red to a brighter red, since its blue was 0 all along.
-// → the check with the steps left, own: how many recorded changes were theirs altogether, took: what was left out: [{ i: which step it was
+// (0.39.0b16) All of that is worked out from values and times, and five rounds of findings were about it. Home Assistant knows: with each state it
+// keeps whose run, or whether a person, made it (s.who: pastevents.py). So that is asked first. Somebody else's stays, for both, whatever it
+// was set to. Theirs is taken out where that very run came about here too and set it here, whatever the device made of the value. Only a
+// change nobody recorded an origin for (a wall switch, a device that answered after more than five seconds) is still worked out
+// → the check with the steps left, own: how many recorded changes were theirs altogether, told: how many of those by the record, took: what was left out: [{ i: which step it was
 // of, t, id, attr (null: its state), v, to: what they had set, way: whether it was on its way there (false: it is just that), late: it was
-// first seen so longer after than a thing takes, so it may have been somebody else's, set: when they
+// first seen so longer after than a thing takes, so it may have been somebody else's, by: whose run Home Assistant recorded it as (null: worked out), set: when they
 // set it, { t, lid } }]
 const OWN_WAY = 60000, BACK = 10000, MOVING = { opening: ['open'], closing: ['closed', 'open'], locking: ['locked'], unlocking: ['unlocked'] };
 const WAYS = new Set(['brightness', 'color_temp', 'color_temp_kelvin', 'current_position', 'current_tilt_position', 'percentage', 'volume_level']);
@@ -220,10 +224,22 @@ function onLine(k, a, v, b) {
   return Math.hypot(...q.map((x, i) => x - p[i] - f * way[i])) <= Math.max(0.02, Math.min(0.1, Math.sqrt(all) / 4));
 }
 export async function cmpOwnOut(c, o, written) {
-  const steps = [], taken = new Set(), rows = new Map(), took = [];
-  let t = c.at, own = 0;
+  const steps = [], taken = new Set(), rows = new Map(), took = [], mine = new Set((o.items || []).map((x) => x.id));
+  let t = c.at, own = 0, told = 0;
   c.steps.forEach((s) => { if (s.op === 'advance') t += s.ms; else if (s.op === 'set' && written.has(s.id)) rows.set(s.id, (rows.get(s.id) || []).concat({ s, t })); });
   const valOf = (s, k) => (k == null ? String(s.state) : (s.attrs || {})[k] ?? null), same = (a, b) => canon(a ?? null) === canon(b ?? null);
+  const sets = (e, id, k) => e.kind === 'state' && e.key === id && e.by !== 'you' && (k == null ? String(e.from) !== String(e.to) : !!e.attrs && k in e.attrs);
+  // the run that made a recorded change, here: that automation's start nearest to when it did, which may be earlier (what sets it off here is
+  // told at once, where a device took its time), each standing for one → its place in the log, or null: it didn't come about
+  const pair = new Map(), runOf = (eng, who) => {
+    const k = who.by + '|' + who.run, near = (e) => Math.abs(e.t - who.run), used = new Set(pair.values());
+    if (!pair.has(k)) {
+      const e = eng.log.filter((x) => x.kind === 'trigger' && x.key === who.by && !used.has(x.id) && x.t >= who.run - OWN_WAY && x.t <= who.run + OWN_NEAR && !eng.log.some((y) => y.kind === 'run' && y.cause === x.id && y.outcome === 'stopped' && y.started == null)).sort((a, b) => near(a) - near(b))[0];
+      if (e) pair.set(k, e.id);
+    }
+    return pair.get(k) ?? null;
+  };
+  const within = (eng, lid, run) => { for (let i = 0, e = eng.log.find((x) => x.id === lid); e && i < 200; i++) { if (e.id === run) return true; const up = e.cause; e = up == null ? null : eng.log.find((x) => x.id === up); } return false; };
   // what they last set of it (its state, or one attribute), if nobody else has set it since: { t, till: how long it may be on its way }
   const setBy = (eng, id, k) => {
     const e = eng.log.filter((x) => x.kind === 'state' && x.key === id && (k == null ? String(x.from) !== String(x.to) : !!x.attrs && k in x.attrs)).pop();
@@ -241,31 +257,46 @@ export async function cmpOwnOut(c, o, written) {
     const there = COLORS[k] && list.slice(i + 1).find(is), way = !COLORS[k] ? WAYS.has(k) && between(was(k), v, x) : Object.keys(COLORS).some((q) => onLine(q, was(q), valOf(list[i].s, q), q === k ? x : valOf(there.s, q)));
     return way && (at <= w.t + BACK || !list.slice(0, i).some((r) => r.t >= w.t && is(r)));
   };
-  // what of a recorded change isn't theirs, as a step; null: nothing
+  // what of a recorded change isn't theirs, as a step; null: nothing; undefined: somebody else's, and nothing that tells anything
   const others = (eng, s) => {
     const now = eng.get(s.id), list = rows.get(s.id), i = list.findIndex((r) => r.s === s), had = i ? list[i - 1].s : c.start[s.id] || {}, A = s.attrs || {}, was = (i ? had.attrs : had.attributes) || {}, out = [];
     if (!now) return s;
-    const theirs = (k, v, x, way) => { const w = setBy(eng, s.id, k); if (w) out.push({ i: c.steps.indexOf(s), t: list[i].t, id: s.id, attr: k, v, to: x, way, late: !way && list[i].t > w.till && !took.some((y) => y.set.lid === w.lid && y.attr === k && !y.way), set: { t: w.t, lid: w.lid } }); };
+    const moved = String(had.state) !== String(s.state), changed = [...new Set([...Object.keys(was), ...Object.keys(A)])].filter((k) => !same(k in was ? was[k] : null, k in A ? A[k] : null) && tells(String(s.state), k, k in A ? A[k] : null));
+    const part = (ks) => ({ op: 'set', id: s.id, state: null, attrs: Object.fromEntries(ks.map((k) => [k, k in A ? A[k] : null])) }), by = s.who ? s.who.by : null, ours = by != null && mine.has(by);
+    const add = (k, v, x, way, w, more) => out.push(Object.assign({ i: c.steps.indexOf(s), t: list[i].t, id: s.id, attr: k, v, to: x, way, by: null, late: false, set: { t: w.t, lid: w.lid } }, more));
+    if (by != null) {
+      // recorded as somebody's: theirs is what that very run set here as well; all else happened, to both. (What changed, and no more: with the
+      // row's other values, what the saved ones had set would be set in the edited one too)
+      const run = ours ? runOf(eng, s.who) : null, asSet = (k) => (run == null ? null : eng.log.filter((e) => sets(e, s.id, k) && within(eng, e.id, run)).pop() || null), e0 = moved ? asSet(null) : null;
+      if (moved && !e0) return s;
+      const theirs = (k, v, x, e) => add(k, v, x, !same(x, v), { t: e.t, lid: e.id }, { by });
+      if (e0) theirs(null, s.state, e0.to, e0);
+      const left = changed.filter((k) => { const e = asSet(k); if (e) theirs(k, k in A ? A[k] : null, e.attrs[k], e); return !e; });
+      took.push(...out);
+      return left.length ? part(left) : ours ? null : undefined;
+    }
+    // nobody recorded whose: by what it looks like
+    const theirs = (k, v, x, way) => { const w = setBy(eng, s.id, k); if (w) add(k, v, x, way, w, { late: !way && list[i].t > w.till && !took.some((y) => y.set.lid === w.lid && y.attr === k && !y.way) }); };
     if (String(now.state) !== String(s.state)) { if (!onWay(eng, s.id, null, i, now.state)) return s; theirs(null, s.state, now.state, true); }
-    else if (String(had.state) !== String(s.state)) theirs(null, s.state, now.state, false);
-    const left = {};
-    [...new Set([...Object.keys(was), ...Object.keys(A)])].forEach((k) => {
+    else if (moved) theirs(null, s.state, now.state, false);
+    const left = changed.filter((k) => {
       const v = k in A ? A[k] : null, x = (now.attributes || {})[k];
-      if (same(k in was ? was[k] : null, v) || !tells(String(s.state), k, v)) return;
-      if (same(x, v)) theirs(k, v, x, false); else if (onWay(eng, s.id, k, i, x)) theirs(k, v, x, true); else left[k] = v;
+      if (same(x, v)) theirs(k, v, x, false); else if (onWay(eng, s.id, k, i, x)) theirs(k, v, x, true); else return true;
+      return false;
     });
     took.push(...out);
-    return Object.keys(left).length ? { op: 'set', id: s.id, state: null, attrs: left } : null;
+    return left.length ? part(left) : null;
   };
   await playCheck(c, Object.assign({}, o, { play: async (eng, s, go) => {
-    if (s.op === 'set' && written.has(s.id)) { s = others(eng, s); if (!s) { own++; return; } }
+    if (s.op === 'set' && written.has(s.id)) { const n = others(eng, s); if (n === undefined) return; if (!n) { own++; if (s.who && mine.has(s.who.by)) told++; return; } s = n; }
+    if (s.who) { s = Object.assign({}, s); delete s.who; }
     // (0.39.0) ... or an event they just fired, or a start of theirs that came about by itself
     if (sbxOwn(eng, s, taken)) return;
     const last = steps[steps.length - 1];
     if (s.op === 'advance' && last && last.op === 'advance') steps[steps.length - 1] = { op: 'advance', ms: last.ms + s.ms }; else steps.push(s);
     await go(eng, s);
   } }), o.states);
-  return Object.assign({}, c, { steps, own, took });
+  return Object.assign({}, c, { steps, own, told, took });
 }
 // (0.39.0b13) what the record itself says of a rule, whoever did it: c: the check as recorded, before anything is left out; id → r (runRule),
 // for each rule it broke. A replay goes by who did what, which is worked out; that the light was on for an hour is not
@@ -297,7 +328,7 @@ export const cmpRecorded = (c, end) => recordOf(c, end);
 // whether a change left out lay in the time the rule was broken, and one from just before, still so all through it, was passed over)
 // r.rec.as: what they took for granted, of what the rule is about: { id, attr, to, t: from when, way: there is a change that may have been
 // somebody's, late: how long after they set it it was first seen so, brief: all that makes the difference is changes seen within LAG of when
-// they were set, so it is the moment a device takes to answer, which decides nothing, both: whether the edited version sets it so at that
+// they were set, so it is the moment a device takes to answer, which decides nothing, by: whose run Home Assistant recorded all of that as (null: some of it is worked out), both: whether the edited version sets it so at that
 // moment too (after 0.39.0b15: what is taken for granted is what the saved one did; the edited one may set another value, at another time, or
 // nothing), then: what it is in the edited one just then (text) }, or null: the automations were others
 // (after 0.39.0b14) That moment is measured, from the command to what was recorded, for each. It was taken from the rule: anything within two
@@ -311,7 +342,7 @@ export function cmpRecordPut(one, c, took) {
     if (!b || !['same', 'idle'].includes(r.outcome)) return;
     const x = r.x, of = took.filter((y) => y.set.t <= b.to && ((y.id === x.id && y.attr === (x.attr || null)) || (y.id === x.other && y.attr === (x.otherAttr || null)))), last = of[of.length - 1];
     const mine = last && of.filter((y) => y.set.lid === last.set.lid), there = mine && mine.find((y) => !y.way);
-    const as = last && better(taken.get(r.i)) ? { id: last.id, attr: last.attr, to: last.to, t: last.set.t, way: mine.some((y) => y.way), late: there ? there.t - there.set.t : null, brief: x.secs > 0 && !lag.get(r.i) } : null;
+    const as = last && better(taken.get(r.i)) ? { id: last.id, attr: last.attr, to: last.to, t: last.set.t, way: mine.some((y) => y.way), late: there ? there.t - there.set.t : null, by: mine.every((y) => y.by) ? last.by : null, brief: x.secs > 0 && !lag.get(r.i) } : null;
     if (as) { as.both = setSo(one.edited.log, as); as.then = (cmpLane(one, 'edited', as.id, as.attr).filter((s) => s.t <= as.t).pop() || {}).s ?? null; }
     r.rec = Object.assign({}, b, { as });
     if (as && !as.brief) r.outcome = 'cant';

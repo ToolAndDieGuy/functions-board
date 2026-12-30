@@ -285,9 +285,10 @@ export const comparePart = {
       const lost = this._fnRulesCut(c.label), one = Object.assign({ id: 'history', name: '', at: now, start: {}, items: [], steps: [], answers: [], expect: rules }, lost.length ? { cut: lost } : {});
       const run = await this._checksWith(c.label, [one], null, edit(items0)), items = run.items[0], ed = edit(items), o = await run.of(items);
       const from = cmpStart(now, c.days, this._tuneChangeRows(new Set()).times, tz), more = new Set(about);
-      let H, hist, h, r, own = 0, took = [];
-      // (0.39.0) presses, tags and the like: the recorder has them, though its history doesn't
-      const hears = sbxHears(items.concat(ed)), got = await this._sbxPastOf(hears, from, now), pe = sbxPast(got, hears, items, ed);
+      let H, hist, h, r, own = 0, told = 0, took = [];
+      // (0.39.0) presses, tags and the like: the recorder has them, though its history doesn't. (0.39.0b16) And whose doing each change was of
+      // what these automations set
+      const hears = sbxHears(items.concat(ed)), got = await this._sbxPastOf(hears, from, now, [...this._sbxHistOf(items.concat(ed)).writes]), pe = sbxPast(got, hears, items, ed);
       if (!mine()) return null;
       // what a run turns out to read besides (in a value it works out, say) is asked for too, and it is run again
       for (let round = 0; round < 3; round++) {
@@ -295,10 +296,10 @@ export const comparePart = {
         try { hist = await H.read(from, now); } catch (e) { throw new Error(T('sbx_hist_none')); }
         if (!mine()) return null;
         const all = [...new Set(H.inputs.concat(H.outputs))].filter((k) => k !== 'sun.sun'), sun = cmpSun(hist['sun.sun'], this._hass.states['sun.sun'], from);
-        h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, from, to: now, events: pe.events, starts: pe.starts, short: this._sbxPastEnd(got) });
+        h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, from, to: now, events: pe.events, starts: pe.starts, whose: got ? got.whose : {}, short: this._sbxPastEnd(got) });
         const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': sun } : {}), items: items.map((x) => x.id), steps: h.steps });
-        const { own: n, took: left, ...ck } = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
-        own = n; took = left;
+        const { own: n, told: by, took: left, ...ck } = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
+        own = n; told = by; took = left;
         if (!mine()) return null;
         r = cmpRecordPut(cmpPut(ck, await cmpRun(ck, o, { items }), await cmpRun(ck, o, { items: ed, attrs })), raw, took);
         if (!mine()) return null;
@@ -313,7 +314,7 @@ export const comparePart = {
       if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';
       // (0.39.0b8) ran: how many runs came of it, in both versions: with nothing recorded, a time of day can still start one
       const ran = [r.saved, r.edited].reduce((n, x) => n + x.log.filter((e) => e.kind === 'trigger').length, 0);
-      r.history = { from, to: h.until, cut: h.cut, capped: H.capped, n: h.n, own, took, starts: h.starts, ran, cover: h.cover, startsOf: h.startsOf, kept: got ? sbxHeardFrom(hears, got, from) : [] };
+      r.history = { from, to: h.until, cut: h.cut, capped: H.capped, n: h.n, own, told, took, starts: h.starts, ran, cover: h.cover, startsOf: h.startsOf, kept: got ? sbxHeardFrom(hears, got, from) : [] };
       c.i = 1;
       return [r];
     },
@@ -391,6 +392,8 @@ export const comparePart = {
       // (after 0.39.0b15) whose value it is: what the record is held to is what the saved version set, and the edited one may set another
       const has = `<b>${as.then == null ? T('cmp_val_none') : esc(as.attr ? this._valLow(this._subjVal(as.id, as.attr, as.then)) : this._stLow(as.id, as.then))}</b>`;
       const head = as.both ? T('cmp_rec_both', { name, to, t }) : T('cmp_rec_saved', { name, to, t, has });
+      // (0.39.0b16: known to be theirs, so what is open is how the device went about it)
+      if (as.by) return head + ' ' + T('cmp_rec_theirs', { who: esc(this._boxName(as.by)) });
       return head + ' ' + (as.way ? T('cmp_rec_guess') : as.late == null ? T('cmp_rec_unseen') : T('cmp_rec_slow', { d: esc(this._cmpFor(as.late)) }));
     },
     // one expectation: its outcome, what it is, and when it was broken in which version
@@ -561,17 +564,17 @@ export const comparePart = {
       else if (b) { const log = one.edited.log, e = log.filter((x) => x.kind === 'state' && x.t === b.t && ruleEnts(b.x).includes(x.key)).pop(); out.push({ at: 'break', t: b.t, says: this._cmpBreakSays(one, 'edited', b), notes: [T('cmp_n_broken')], word: T('cmp_k_bad'), bad: true, log, lid: e ? e.id : null }); }
       return out.sort((x, y) => x.t - y.t);
     },
-    // (0.39.0b13) the recorded changes that were taken for the automations' own, and why each: those on their way to what was set are worked
-    // out, so they come first
+    // (0.39.0b13) the recorded changes that were taken for the automations' own, and why each: those that are worked out come first, and of
+    // them those on their way to what was set. (0.39.0b16) The rest Home Assistant recorded as theirs
     _cmpTookFold(one) {
       const l = one.history.took || [];
       if (!l.length) return '';
-      const val = (x, v) => (v == null ? T('cmp_val_none') : esc(String(this._subjVal(x.id, x.attr, x.attr ? attrStr(v) : v)))), li = l.slice().sort((a, b) => b.way - a.way || a.t - b.t).slice(0, TOOK);
-      return fold({ key: 'took', title: esc(P('cmp_took_h', l.length)), body: `<p class="muted">${T('cmp_took_lead')}</p><ul class="cmptook">${li.map((x, i) => `<li data-key="${i}"><span class="cmpt">${esc(this._cmpWhen(x.t, one))}</span> <b title="${esc(x.id)}">${esc(this._subjName(x.id, x.attr))}</b>: ${val(x, x.v)}. ${x.way ? T('cmp_took_way', { to: val(x, x.to) }) : x.late ? T('cmp_took_late', { d: esc(this._cmpFor(x.t - x.set.t)) }) : T('cmp_took_did')}</li>`).join('')}${l.length > li.length ? `<li>${esc(T('and_more', { n: l.length - li.length }))}</li>` : ''}</ul>` });
+      const val = (x, v) => (v == null ? T('cmp_val_none') : esc(String(this._subjVal(x.id, x.attr, x.attr ? attrStr(v) : v)))), li = l.slice().sort((a, b) => !!a.by - !!b.by || b.way - a.way || a.t - b.t).slice(0, TOOK);
+      return fold({ key: 'took', title: esc(P('cmp_took_h', l.length)), body: `<p class="muted">${T('cmp_took_lead')}</p><ul class="cmptook">${li.map((x, i) => `<li data-key="${i}"><span class="cmpt">${esc(this._cmpWhen(x.t, one))}</span> <b title="${esc(x.id)}">${esc(this._subjName(x.id, x.attr))}</b>: ${val(x, x.v)}. ${x.by ? T('cmp_took_by', { who: esc(this._boxName(x.by)) }) + (x.way ? ' ' + T('cmp_took_set', { to: val(x, x.to) }) : '') : x.way ? T('cmp_took_way', { to: val(x, x.to) }) : x.late ? T('cmp_took_late', { d: esc(this._cmpFor(x.t - x.set.t)) }) : T('cmp_took_did')}</li>`).join('')}${l.length > li.length ? `<li>${esc(T('and_more', { n: l.length - li.length }))}</li>` : ''}</ul>` });
     },
     _cmpWhat(c, one, many) {
       const f = one.first, h = one.history;
-      const cover = h ? evid(`${P('cmp_cover', h.n, { from: esc(this._cmpWhen(h.from, one)), to: esc(this._cmpWhen(h.to - (h.to % 6e4), one)) })}${h.own ? ' ' + P('cmp_cover_own', h.own) : ''}${h.cut ? ' ' + T('cmp_cover_cut') : ''}${h.capped ? ' ' + T('sbx_hist_capped') : ''}${h.starts ? ' ' + P('past_starts', h.starts) : ''}`, { cls: 'cmpcover' }) + this._cmpTookFold(one) + this._sbxCovFold(h) : '';
+      const cover = h ? evid(`${P('cmp_cover', h.n, { from: esc(this._cmpWhen(h.from, one)), to: esc(this._cmpWhen(h.to - (h.to % 6e4), one)) })}${h.told ? ' ' + P('cmp_cover_told', h.told) : ''}${h.own > h.told ? ' ' + (h.told ? P('cmp_cover_more', h.own - h.told) : P('cmp_cover_own', h.own)) : ''}${h.cut ? ' ' + T('cmp_cover_cut') : ''}${h.capped ? ' ' + T('sbx_hist_capped') : ''}${h.starts ? ' ' + P('past_starts', h.starts) : ''}`, { cls: 'cmpcover' }) + this._cmpTookFold(one) + this._sbxCovFold(h) : '';
       const head = `<h4 class="cmpwhat" tabindex="-1">${many ? T('cmp_h_what_in', { name: esc(one.name) }) : T('cmp_h_what')}</h4>`;
       if (!one.saved) return '';
       const ms = this._cmpMoments(one), li = ms.map((m) => { const t = this._cmpWhen(m.t, one); return `<li class="cmpm${m.bad ? ' bad' : ''}" data-key="m-${m.at}" data-t="${m.t}"><span class="cmpt">${esc(t)}</span><div class="cmpmw">${m.says}${m.says ? ' ' : ''}<span class="cmpmn">${m.notes.join('. ')}</span></div>${btn({ kind: 'text', act: 'cmp-show', data: { v: 'edited', at: m.at }, text: T('cmp_show_b'), label: T('cmp_show_a', { t }), title: T('cmp_show_t') })}</li>`; }).join('');

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from datetime import UTC, datetime
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -170,3 +171,55 @@ async def test_what_was_heard_needs_no_recorder_and_tables_that_cant_be_read_are
     assert [(x["type"], x.get("by")) for x in board.heard.items if x["k"] == "event"][-2:] == [("remote_pressed", None), ("lamp_told", "automation.on_the_press")]
     # what is asked of an automation's messages never has an event in it
     assert board.heard.between(time.time() - 600, time.time() + 5, ["automation.on_the_press"])["items"] == []
+
+
+async def test_whose_each_recorded_change_was(recorder_mock, hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
+    """0.39.0b16: Home Assistant keeps the context each state was made in, so whose doing it was is read and not worked out: an automation's
+    run (what the device says just after it was told as well), a person's, or nobody it knows of. And its times are the history's own."""
+    from homeassistant.core import Context  # noqa: PLC0415
+
+    boolean, start = "input_boolean.lamp", time.time()
+    assert await async_setup_component(hass, "history", {})
+    assert await async_setup_component(hass, "input_boolean", {"input_boolean": {"lamp": {}, "door": {}}})
+    assert await async_setup_component(hass, "script", {"script": {"lamp_off": {"sequence": [{"action": "input_boolean.turn_off", "target": {"entity_id": boolean}}]}}})
+    assert await async_setup_component(hass, "automation", {"automation": [
+        {"id": "wh", "alias": "Lamp on", "triggers": [{"trigger": "state", "entity_id": "input_boolean.door", "to": "on"}], "actions": [{"action": "input_boolean.turn_on", "target": {"entity_id": boolean}}]},
+        {"id": "wh2", "alias": "Lamp off later", "triggers": [{"trigger": "event", "event_type": "bedtime"}], "actions": [{"action": "script.lamp_off"}]},
+    ]})
+    await _home(hass)
+
+    async def call(what: str, entity: str) -> None:
+        await hass.services.async_call("input_boolean", what, {"entity_id": entity}, blocking=True, context=Context(user_id=hass_admin_user.id))
+        await hass.async_block_till_done()
+
+    await call("turn_on", "input_boolean.door")  # a person's, and the lamp is the automation's
+    await call("turn_off", boolean)  # a person's own
+    await call("turn_on", boolean)
+    hass.bus.async_fire("bedtime")  # an automation's, through a script
+    await hass.async_block_till_done()
+    hass.states.async_set(boolean, "on")  # by itself: nobody's that is known
+    await async_wait_recording_done(hass)
+    ws = await hass_ws_client(hass)
+    whose = (await _ask(ws, entities=[boolean, "input_boolean.door", "input_boolean.gone"], start=start - 5))["result"]["whose"]
+    assert [x[1] for x in whose[boolean]] == ["automation.lamp_on", "user", "user", "automation.lamp_off_later"]
+    assert [x[1] for x in whose["input_boolean.door"]] == ["user"] and set(whose) == {boolean, "input_boolean.door"}
+    # when its run began, and no more of a person than that it was one
+    assert abs(whose[boolean][0][2] - whose[boolean][0][0]) < 5 and whose[boolean][1][2] is None
+    assert hass_admin_user.id not in str(whose)
+    await ws.send_json_auto_id({"type": "history/history_during_period", "start_time": datetime.fromtimestamp(start - 5, UTC).isoformat(), "entity_ids": [boolean], "significant_changes_only": False, "minimal_response": False})
+    times = {row["lu"] for row in (await ws.receive_json())["result"][boolean]}
+    assert {x[0] for x in whose[boolean]} <= times and len(times) == 6
+    assert (await _ask(ws, entities=[]))["result"]["whose"] == {}
+
+
+async def test_whose_it_was_is_not_known_where_the_tables_cant_be_read(recorder_mock, hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    from custom_components.functions_board import pastevents  # noqa: PLC0415
+
+    await _home(hass)
+
+    def broken(*_a):
+        raise RuntimeError("no such column")
+
+    monkeypatch.setattr(pastevents, "_whose", broken)
+    res = await _ask(await hass_ws_client(hass), entities=["input_boolean.lamp"], event_types=["remote_pressed"])
+    assert res["success"] and res["result"]["whose"] == {} and res["result"]["left_out"] == []
