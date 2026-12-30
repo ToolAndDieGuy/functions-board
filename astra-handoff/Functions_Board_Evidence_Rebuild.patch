@@ -1,0 +1,1626 @@
+From 3be614b8c11b56c9dfba4bd7ace8a968b7cf7f7f Mon Sep 17 00:00:00 2001
+From: "Astra (OpenAI Codex)" <astra@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 02:05:40 -0600
+Subject: [PATCH] Preserve replay evidence from recorder through Compare,
+ Explore and Checks
+
+Classify direct and nested starts by origin, retain same-tick order and carry the start of an overlap into its explanation. Share run completeness, verify selections before Keep, and invalidate visible check answers on snapshot receipt. Cover the transitions in Core, Node, joined browser and mutation tests.
+---
+ CHANGELOG.md                                  |   6 +
+ custom_components/functions_board/const.py    |   2 +-
+ .../functions_board/frontend/lib/i18n.js      |   6 +
+ .../functions_board/frontend/lib/index.js     |   1 +
+ .../functions_board/frontend/lib/registry.js  |  31 ++---
+ .../frontend/lib/sandbox/checks.js            |  35 ++---
+ .../frontend/lib/sandbox/compare.js           |  23 +++-
+ .../frontend/lib/sandbox/engine_vague.js      |   3 +-
+ .../frontend/lib/sandbox/evidence.js          |  45 +++++++
+ .../frontend/lib/sandbox/outcome.js           |  15 +++
+ .../frontend/lib/sandbox/past.js              |  23 ++--
+ .../frontend/lib/sandbox/reach.js             |  43 +++---
+ .../frontend/lib/sandbox/rules.js             |  12 +-
+ .../frontend/lib/sandbox/suggest.js           |   5 +-
+ .../functions_board/frontend/ui/compare.js    |  33 +++--
+ .../functions_board/frontend/ui/problems.js   |  24 ++--
+ .../frontend/ui/sandbox/explore.js            |  28 +++-
+ .../functions_board/frontend/ui/saved.js      |   3 +-
+ .../functions_board/pastevents.py             |  16 ++-
+ .../functions_board/websocket.py              |   2 +-
+ docs/compare.md                               |   9 +-
+ docs/dev/sandbox.md                           |  17 ++-
+ docs/sandbox.md                               |   6 +
+ tests/backend/test_pastevents.py              |  16 +++
+ tests/board/compare.test.js                   |  35 +++++
+ tests/board/explore.test.js                   |  25 ++++
+ tests/board/panel.test.js                     |  27 ++++
+ tests/claims.test.js                          |   2 +-
+ tests/compare.test.js                         |  23 ++++
+ tests/explore.test.js                         |  44 ++++--
+ tests/mutants.json                            | 127 ++++++++++++++++--
+ 31 files changed, 551 insertions(+), 136 deletions(-)
+ create mode 100644 custom_components/functions_board/frontend/lib/sandbox/evidence.js
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 3aa9ec0d96625fc8f98b9be7c6c3555e73cd105a..54501bda39d9dcf8e31ab9679347e384d20d3a62 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,12 @@
+ 
+ ## Unreleased
+ 
++- History includes direct calls even for time and state automations. Rapid repeats stay separate, and calls linked to
++  another automation in the replay follow that version’s actions.
++- Compare shows changes of order within one instant. Overlap rules point to the transition that began the overlap.
++- Explore explains uncertain scenarios. Keep verifies the selected checks before saving them together.
++- Open checks refresh when a confirmation changes which results are current. Earlier cached answers need a fresh run.
++
+ 0.39.0b16 has what an outside review found in 0.39.0b15, and what lay behind the findings of the last rounds: the sandbox now reads every action by
+ Home Assistant's own list of what each takes, and where it doesn't know what an action comes to it says so, and nothing that goes by it passes.
+ 0.39.0b15 wasn't published: this has all of it. A second review, of this version before it went out, found six places where a strong word
+diff --git a/custom_components/functions_board/const.py b/custom_components/functions_board/const.py
+index 2bf5d872f8f5c839171df97346bbbe70678ce87e..6619073080b8b33a0b35e33cedec1cbf6902a7cb 100644
+--- a/custom_components/functions_board/const.py
++++ b/custom_components/functions_board/const.py
+@@ -28,7 +28,7 @@ MAX_SOURCES: Final = 500
+ MAX_NODERED_BYTES: Final = 1_000_000
+ # (0.39.0b11) which answers the board's sandbox gives (ANSWERS in lib/sandbox/checks.js): another number when the same check on the
+ # same configurations can come out otherwise than before. How a check came out under another number is no answer any more
+-CHECK_ANSWERS = 7
++CHECK_ANSWERS = 8
+ # saved sandbox checks (checks.py): decoupled from the 200 KB layout limit. (0.39.0b9) A function's own rules, kept with its
+ # checks as one record, take none of their places
+ MAX_CHECKS_PER_FN: Final = 50
+diff --git a/custom_components/functions_board/frontend/lib/i18n.js b/custom_components/functions_board/frontend/lib/i18n.js
+index 2eec61b3fbd7bdd1326094252e1c10c80f7b36d3..2a5a8306eb8983214dceb04d4764643ff7f36e36 100644
+--- a/custom_components/functions_board/frontend/lib/i18n.js
++++ b/custom_components/functions_board/frontend/lib/i18n.js
+@@ -758,6 +758,10 @@ export const STR = {
+     sbx_ex_blocked_c: 'Never true: {c}.',
+     sbx_ex_blocked_n: 'Each of its conditions was true at some time, never all of them at once.',
+     sbx_ex_in_n: { one: 'In the 1 scenario tried. That isn\'t proof.', other: 'In {n} scenarios tried. That isn\'t proof.' },
++    sbx_ex_recheck: 'Nothing saved. Couldn’t confirm “{name}” on replay. {why}',
++    sbx_ex_changed: 'Explore again to check what changed.',
++    sbx_ex_busy: 'Still checking the previous selection.',
++    sbx_ex_gap: 'Couldn’t confirm this scenario',
+     sbx_ex_loop_2: 'A loop: this set off more than the sandbox allows.',
+     sbx_ex_unknown: '{name} calls {svc}, whose effect the sandbox doesn\'t know.',
+     sbx_ex_show: 'Show',
+@@ -3740,6 +3744,8 @@ export const STR = {
+     cmp_tried: { one: '1 scenario tried', other: '{n} scenarios tried' },
+     cmp_no_diff: 'Nothing. The same things happen, at the same times.',
+     cmp_no_diff_cant: 'Nothing that the sandbox can tell. It couldn\'t follow all of this scenario, so there may be more.',
++    cmp_then: 'then',
++    cmp_order: '{t} The order changed. {two}',
+     cmp_no_diff_rest: 'Nothing the sandbox shows in the home. It isn\'t exactly the same, though:',
+     cmp_rest_call: '{t} {who} asks for {svc} differently. {two}',
+     cmp_rest_dim: 'What that comes to isn\'t known in the sandbox ({what}), so it can\'t show what this changes.',
+diff --git a/custom_components/functions_board/frontend/lib/index.js b/custom_components/functions_board/frontend/lib/index.js
+index c76827a0c0ff0a1f48d81c3b16f1d060e72bd12e..99a670f8500f8edbfe5d78b217733aa9fe2b7996 100644
+--- a/custom_components/functions_board/frontend/lib/index.js
++++ b/custom_components/functions_board/frontend/lib/index.js
+@@ -53,6 +53,7 @@ export * from './sandbox/templates.js';
+ export * from './sandbox/render.js';
+ export * from './sandbox/rules.js';
+ export * from './sandbox/checks.js';
++export * from './sandbox/evidence.js';
+ export * from './sandbox/outcome.js';
+ export * from './sandbox/compare.js';
+ export * from './sandbox/seek.js';
+diff --git a/custom_components/functions_board/frontend/lib/registry.js b/custom_components/functions_board/frontend/lib/registry.js
+index 62a3309a7558d0d70368e2cd11b1d9fd5c9d4f0d..4099791441bed6be51720efcd33d9657f33a59cc 100644
+--- a/custom_components/functions_board/frontend/lib/registry.js
++++ b/custom_components/functions_board/frontend/lib/registry.js
+@@ -120,7 +120,7 @@ export const PARTS = {
+   problems: {
+     owns: ['_probs', '_checkRes', '_chkLeft', '_probScanning', '_chkEdit', '_chkDraft', '_chkImport', '_probMore'],
+     offers: ['_applyCheckProblems', '_causeText', '_causesText', '_checkCapture', '_checkCompact', '_checkFirstBad', '_checkFromSays',
+-      '_checkMade', '_checkName', '_checkNo', '_checkNoWas', '_checkPlay', '_checkResOf', '_checkStand', '_checkStart', '_checkWhy',
++      '_checkMade', '_checkName', '_checkNo', '_checkNoWas', '_checkPlay', '_checkResOf', '_checkStand', '_checkStart', '_checkViewsChanged', '_checkWhy',
+       '_checkWith', '_checksMark', '_checksRun', '_checksSoon', '_checksWith', '_chkStepText', '_conflictHead', '_conflictText',
+       '_conflictWho', '_noteProblems', '_openProblems', '_probBadge', '_probChip', '_probCount', '_probCtx',
+       '_probDismiss', '_probSig', '_probText', '_probTitle', '_quietDays', '_renderChecks', '_rulesSave',
+@@ -780,8 +780,8 @@ export const USES = {
+     layout: ['_visEdges', '_visibleKeys'],
+     list: ['_fnName'],
+     model: ['_fetchConfig', '_followRules'],
+-    problems: ['_checkCapture', '_checkMade', '_checkStart', '_checksRun', '_chkStepText', '_conflictText',
+-      '_probDismiss', '_renderChecks', '_rulesSave', '_runChecks'],
++    problems: ['_checkCapture', '_checkMade', '_checkStart', '_checksRun', '_checksWith', '_chkStepText',
++      '_conflictText', '_probDismiss', '_renderChecks', '_rulesSave', '_runChecks'],
+     rules: ['_fnRules', '_ruleBroke', '_ruleSays', '_rulesOf', '_subjName', '_subjVal'],
+     saved: ['_boardChange', '_checksOf', '_dlgSaves', '_save'],
+     timeline: ['_tlBarHtml', '_tlRowHtml'],
+@@ -802,7 +802,7 @@ export const USES = {
+     nodered: ['_nrTheirs'],
+     onoff: ['_pausesHeard'],
+     parked: ['_parkedHeard', '_parkedStale'],
+-    problems: ['_applyCheckProblems', '_checksSoon', '_renderChecks', '_scanProblems'],
++    problems: ['_checkViewsChanged', '_checksSoon', '_scanProblems'],
+     sandbox: ['_renderSbx'],
+     vary: ['_varyMoved'],
+     versions: ['_renderVersions', '_switchHeard', '_verChecksMoved', '_verOnFollow'],
+@@ -973,12 +973,12 @@ export const LIBS = {
+     'fnlog', 'fnmap', 'frames', 'geometry', 'health', 'home', 'homesnap', 'i18n', 'identity', 'impact', 'inspector',
+     'kit', 'labels', 'laywork', 'limits', 'link', 'looked', 'loose', 'merge', 'offload', 'outline', 'pairs',
+     'palette', 'recorder', 'replace', 'router', 'runtime', 'sandbox/asked', 'sandbox/checks', 'sandbox/compare',
+-    'sandbox/devices', 'sandbox/effects', 'sandbox/engine', 'sandbox/explore', 'sandbox/feeds', 'sandbox/outcome',
+-    'sandbox/past', 'sandbox/reach', 'sandbox/render', 'sandbox/replay', 'sandbox/rules', 'sandbox/seek',
+-    'sandbox/services', 'sandbox/shake', 'sandbox/suggest', 'sandbox/templates', 'sandbox/values', 'sandbox/vary',
+-    'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'stopped', 'store', 'styles', 'timeline', 'times',
+-    'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint', 'tpl/probe', 'tpl/words',
+-    'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
++    'sandbox/devices', 'sandbox/effects', 'sandbox/engine', 'sandbox/evidence', 'sandbox/explore', 'sandbox/feeds',
++    'sandbox/outcome', 'sandbox/past', 'sandbox/reach', 'sandbox/render', 'sandbox/replay', 'sandbox/rules',
++    'sandbox/seek', 'sandbox/services', 'sandbox/shake', 'sandbox/suggest', 'sandbox/templates', 'sandbox/values',
++    'sandbox/vary', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'stopped', 'store', 'styles',
++    'timeline', 'times', 'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint',
++    'tpl/probe', 'tpl/words', 'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
+   'inspector': [],
+   'kit': ['constants', 'i18n'],
+   'labels': ['constants'],
+@@ -999,8 +999,8 @@ export const LIBS = {
+   'router': [],
+   'runtime': [],
+   'sandbox/asked': ['i18n', 'sandbox/services', 'sandbox/values'],
+-  'sandbox/checks': ['constants', 'i18n', 'limits', 'sandbox/engine', 'sandbox/engine_vague', 'sandbox/outcome',
+-    'sandbox/rules', 'sandbox/values', 'times'],
++  'sandbox/checks': ['constants', 'i18n', 'limits', 'sandbox/engine', 'sandbox/engine_vague', 'sandbox/evidence',
++    'sandbox/outcome', 'sandbox/rules', 'sandbox/values', 'times'],
+   'sandbox/colors': ['sandbox/values'],
+   'sandbox/compare': ['constants', 'pairs', 'sandbox/checks', 'sandbox/engine_vague', 'sandbox/outcome',
+     'sandbox/past', 'sandbox/rules', 'sandbox/values'],
+@@ -1016,20 +1016,21 @@ export const LIBS = {
+   'sandbox/engine': ['constants', 'i18n', 'runtime', 'sandbox/devices', 'sandbox/effects', 'sandbox/engine_actions',
+     'sandbox/engine_runs', 'sandbox/engine_states', 'sandbox/engine_triggers', 'sandbox/engine_vague',
+     'sandbox/engine_you', 'sandbox/feeds', 'sandbox/values'],
++  'sandbox/evidence': ['constants', 'i18n', 'sandbox/engine_vague'],
+   'sandbox/explore': ['constants', 'i18n', 'sandbox/devices'],
+   'sandbox/feeds': ['constants', 'i18n', 'sandbox/values'],
+   'sandbox/lights': ['constants', 'sandbox/asked', 'sandbox/colors', 'sandbox/values'],
+   'sandbox/outcome': ['constants', 'sandbox/values'],
+   'sandbox/past': ['constants', 'pairs', 'sandbox/devices', 'sandbox/feeds'],
+-  'sandbox/reach': ['constants', 'sandbox/effects', 'sandbox/explore', 'sandbox/outcome', 'sandbox/rules',
+-    'sandbox/seek', 'sandbox/values'],
++  'sandbox/reach': ['constants', 'sandbox/effects', 'sandbox/engine_vague', 'sandbox/evidence', 'sandbox/explore',
++    'sandbox/outcome', 'sandbox/rules', 'sandbox/seek', 'sandbox/values'],
+   'sandbox/render': ['constants', 'i18n', 'sandbox/templates'],
+   'sandbox/replay': ['sandbox/outcome', 'sandbox/past'],
+   'sandbox/rules': ['constants', 'sandbox/outcome', 'sandbox/values', 'states'],
+   'sandbox/seek': ['constants', 'sandbox/checks', 'sandbox/explore', 'sandbox/rules', 'sandbox/values'],
+   'sandbox/services': [],
+   'sandbox/shake': ['constants', 'sandbox/explore', 'sandbox/values'],
+-  'sandbox/suggest': ['constants', 'sandbox/rules', 'sandbox/values'],
++  'sandbox/suggest': ['constants', 'sandbox/evidence', 'sandbox/rules', 'sandbox/values'],
+   'sandbox/templates': [],
+   'sandbox/values': ['constants', 'states'],
+   'sandbox/vary': ['constants', 'sandbox/checks', 'sandbox/rules'],
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/checks.js b/custom_components/functions_board/frontend/lib/sandbox/checks.js
+index d03bb3e85409d797f8c18f7ee614889800d91f8f..990963e8b5b87bd1e354338fae4c2502147d3fad 100644
+--- a/custom_components/functions_board/frontend/lib/sandbox/checks.js
++++ b/custom_components/functions_board/frontend/lib/sandbox/checks.js
+@@ -1,6 +1,7 @@
+ // The sandbox: saved checks: what one may hold, and one replayed.
+ import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
+-import { P, T } from '../i18n.js';
++import { evidenceComplete, evidenceReason, gapNames, runEvidence } from './evidence.js';
++import { T } from '../i18n.js';
+ import { CHECK_MAX, checkOver } from '../limits.js';
+ import { Sandbox } from './engine.js';
+ import { vagueWords } from './engine_vague.js';
+@@ -120,7 +121,7 @@ export function checkStart(states, { had = {}, rec = {}, need = [], more = [] }
+ // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
+ // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
+ // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
+-export const ANSWERS = 7;
++export const ANSWERS = 8;
+ // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
+ // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
+ // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
+@@ -149,7 +150,7 @@ export function cantSay(may, o) {
+ const untold = (r) => !!(r.unsure && r.unsure.length);
+ export const firstBad = (res) => { const l = res || [], i = l.findIndex((r) => !r.ok && !untold(r)); return i >= 0 ? i : l.findIndex((r) => !r.ok); };
+ // what a gap is about, by name (0.39.0b8: "it reads input_boolean.vacation_mode"), the first four
+-const gapNames = (ids, name) => ids.slice(0, 4).map((id) => (name ? name(id) : id)).join(', ') + (ids.length > 4 ? ', …' : '');
++
+ export async function runCheck(c, o) {
+   // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
+   // check alone: it threw, and stopped every check after it
+@@ -169,14 +170,7 @@ export async function runCheck(c, o) {
+     }
+   }
+   const { gaps, res } = first;
+-  let unsure = first.asked;
+-  if (!unsure && gaps.length) {
+-    const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';
+-    const what = g.what || '';
+-    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), field: () => T('chk_gap_field', { name, what }), answer: () => T('chk_gap_answer', { what }), halted: () => T('chk_gap_halted'),
+-      missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), absent: () => T('chk_gap_absent', { what }) }[g.why] || (() => T('chk_gap_other'));
+-    unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
+-  } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
++  let unsure = evidenceReason(first, o.name);
+   // (a rule something not known could have broken: no gap in what was followed, but no pass either)
+   const may = !unsure && res.every((r) => r.ok || (r.unsure && r.unsure.length)) ? res.flatMap((r) => r.unsure || []) : [];
+   if (may.length) unsure = cantSay(may, o);
+@@ -185,7 +179,7 @@ export async function runCheck(c, o) {
+   const idle = !unsure && res.length > 0 && res.every((r) => r.idle);
+   if (idle) unsure = T('chk_idle');
+   // (blind: the run itself couldn't be followed, so nothing that came of it is sure; a rule's unknown is that rule's alone)
+-  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !!first.asked || gaps.length > 0, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going };
++  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !evidenceComplete(first), gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going };
+ }
+ // one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
+ // one that looks at the run on its way (compare.js)
+@@ -242,10 +236,6 @@ export async function playCheck(c, o, live) {
+   const gap = (why, extra) => { if (!gaps.some((g) => g.why === why && g.id === (extra && extra.id))) gaps.push(Object.assign({ why }, extra || {})); };
+   if (c.cut && c.cut.includes('unknown')) gap('unknown');
+   if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });
+-  eng.log.forEach((e) => {
+-    if (e.gap) gap(e.gap, e.key ? Object.assign({ id: e.key }, e.what ? { what: e.what } : {}) : null);
+-    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });
+-  });
+   // what an entity was as the run began (null: the home has none, and the check doesn't say)
+   const began = (id) => (states[id] ? String(states[id].state) : null);
+   const res = c.expect.map((x) => {
+@@ -283,19 +273,10 @@ export async function playCheck(c, o, live) {
+   const ruled = c.expect.flatMap(ruleEnts).filter((id) => uncaptured.has(id));
+   const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep], ruled))].sort();
+   if (unc.length) gap('uncaptured', { what: gapNames(unc, o.name), ids: unc });
+-  // (after 0.38.2) ... and what a condition or a rule read that neither the check nor this home has: the scenario leaves out
+-  // something that decides it, so what came of it says nothing (it passed)
+-  const gone = new Set();
+-  eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (EXACT_RE.test(id) && !states[id] && !eng.items.has(id) && !(setAt.has(id) && setAt.get(id) < i)) gone.add(id); }); });
+-  c.expect.flatMap(ruleEnts).forEach((id) => { if (!states[id] && !setAt.has(id)) gone.add(id); });
+-  // (0.39.0b16) ... and what it told to do something: Home Assistant passes over what isn't there, and so what was to come of it isn't known
+-  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });
+-  if (gone.size) gap('absent', { what: gapNames([...gone], o.name), ids: [...gone] });
+   // (0.39.0b16) what isn't known here and something went by, whoever it was: the engine notes it as it is read (engine_vague.js), the
+   // expectations above too. A rule is held to all of the run, so to whether it was unknown at any point of it
+   c.expect.forEach((x) => ruleDim(eng, x).forEach((s) => gap('vague', { id: s.id, what: vagueWords(eng.wasVague.get(s.id)) })));
+-  eng.leaned.forEach((of, id) => gap('vague', { id, what: vagueWords(of) }));
+-  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));
++  const evidence = runEvidence(eng, { states, name: o.name, need: c.expect.flatMap(ruleEnts), extra: gaps, asked: unsure });
+   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
+-  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now, going };
++  return { asked: evidence.asked, gaps: evidence.gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now, going };
+ }
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/compare.js b/custom_components/functions_board/frontend/lib/sandbox/compare.js
+index 64dee4eced247048f713afd8b25cd73b170d1b01..4da8a7f98df97ff2af5c1de2c1e8bab7185c7df0 100644
+--- a/custom_components/functions_board/frontend/lib/sandbox/compare.js
++++ b/custom_components/functions_board/frontend/lib/sandbox/compare.js
+@@ -85,6 +85,19 @@ export const cmpActive = (id) => { const d = String(id).split('.')[0]; return AC
+ // for how long a lane was in one of these states, in ms
+ export const cmpTimeIn = (lane, states, end) => lane.reduce((sum, x, i) => sum + (states.includes(x.s) ? (lane[i + 1] ? lane[i + 1].t : end) - x.t : 0), 0);
+ 
++// Before the first per-entity difference, both sides have exactly the same transitions
++// per entity and time. They can still visit different intermediate states across entities.
++// Carry both witnesses and their original log positions through to Show.
++function earlierOrder(a, b, before) {
++  const changes = (rows) => rows.filter((x) => x.t < before && x.state != null);
++  const p = changes(a), q = changes(b);
++  const i = p.findIndex((x, n) => q[n] && x.t === q[n].t && x.key !== q[n].key);
++  if (i < 0) return null;
++  const t = p[i].t, seq = (l) => l.slice(i, i + 2).filter((x) => x.t === t)
++    .map((x) => Object.assign({ kind: 'state', what: [x.state, x.attrs] }, x));
++  return { kind: 'order', t, key: q[i].key, saved: seq(p), edited: seq(q) };
++}
++
+ /* ---------- one scenario, on both versions */
+ // c: a check (or a period of history as one). o: what runCheck gets.
+ // one version of it run. side: { items, attrs }: its configs, and the settings of the helpers that are part of the edit (their
+@@ -111,12 +124,14 @@ export function cmpPut(c, saved, edited) {
+   const told = (r, i) => (r.blind || (r.res[i] && r.res[i].unsure && r.res[i].unsure.length) ? null : !!(r.res[i] && r.res[i].ok));
+   const idle = (i) => !!(saved.res[i] && edited.res[i] && saved.res[i].idle && edited.res[i].idle) && told(saved, i) && told(edited, i);
+   const rows = c.expect.map((x, i) => ({ x, i, outcome: idle(i) ? 'idle' : cmpOutcome(told(saved, i), told(edited, i)), saved: saved.res[i], edited: edited.res[i], told: [told(saved, i), told(edited, i)] }));
+-  const diffs = cmpDiffs(saved.effects, edited.effects), first = diffs[0] || null;
++  const diffs = cmpDiffs(saved.effects, edited.effects);
++  const first = earlierOrder(saved.effects, edited.effects, diffs.length ? diffs[0].t : Infinity) || diffs[0] || null;
+   // (0.39.0b16, an outside audit, C and D) "the same" is said by all that came of the two runs (outcome.js allOf), not by finding nothing in what is
+   // told of them: rest is what they don't share that `diffs` has no word for (what was asked for in another way, a run that began at another
+   // time), and same is true only with nothing in either, of two runs that were known all the way; null: nothing differs that can be told here
+-  const rest = diffs.length ? [] : allDiff(allOf(saved.log, saved.going), allOf(edited.log, edited.going));
+-  const same = diffs.length || rest.length ? false : saved.blind || edited.blind ? null : true;
++  const rest = first ? [] : allDiff(allOf(saved.log, saved.going), allOf(edited.log, edited.going));
++  const changed = rows.some((row) => row.outcome === 'broken' || row.outcome === 'fixed');
++  const same = first || rest.length || changed ? false : saved.blind || edited.blind ? null : true;
+   const at = c.at, end = Math.max(saved.end || at, edited.end || at);
+   // what wasn't known, of either run: { id, from, until }
+   const unknown = new Map();
+@@ -413,7 +428,7 @@ export function cmpStart(now, days, times, tz) {
+ // follows it closely; null where that is most of the run, or there is nothing to look at
+ const NEAR = 2 * 36e5;
+ export function cmpWindow(one) {
+-  const ts = [...one.diffs.map((d) => d.t), ...one.rows.flatMap((r) => ['saved', 'edited'].flatMap((v) => (r[v] && r[v].at != null ? [r[v].at, Math.min(r[v].to, r[v].at + NEAR)] : [])))].sort((a, b) => a - b);
++  const ts = [...(one.first ? [one.first.t] : []), ...one.diffs.map((d) => d.t), ...one.rows.flatMap((r) => ['saved', 'edited'].flatMap((v) => (r[v] && r[v].at != null ? [r[v].at, Math.min(r[v].to, r[v].at + NEAR)] : [])))].sort((a, b) => a - b);
+   if (!ts.length) return null;
+   let last = ts[0];
+   for (const t of ts) { if (t - last > NEAR) break; last = t; }
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/engine_vague.js b/custom_components/functions_board/frontend/lib/sandbox/engine_vague.js
+index ad5aa860b0bcb6ff950a1d4f7062c8da35f6edc4..b967d5d98086638f33c861323219de78c272eff4 100644
+--- a/custom_components/functions_board/frontend/lib/sandbox/engine_vague.js
++++ b/custom_components/functions_board/frontend/lib/sandbox/engine_vague.js
+@@ -8,6 +8,7 @@ import { T } from '../i18n.js';
+ import { ATTR_SETUP, ATTR_SKIP } from './values.js';
+ 
+ const FIXED = new Set([...ATTR_SETUP, ...ATTR_SKIP].filter((k) => k !== 'mode')), ALL = ['', '*'];
++export const vagueRead = (map) => (id, a) => { const e = map.get(id); return !!e && [...e].some((k) => covers(k, a)); };
+ const covers = (k, a) => (k === '*' ? a !== '' && !FIXED.has(a) && !/(^|_)(modes|list|options|sources)$/.test(a) : k.endsWith('*') ? a.startsWith(k.slice(0, -1)) : k === a);
+ const isIn = (b, a) => !!b && !b.sure.has(a) && [...b.of].some((k) => covers(k, a));
+ export const vagueWords = (l) => [...l].map((k) => (k === '' ? T('sbx_vague_state') : k === '*' ? T('sbx_vague_all') : k)).join(', ');
+@@ -71,7 +72,7 @@ export const engineVague = {
+   },
+   isVague(id, a) { return isIn(this.vague.get(id), a); },
+   // was this ever unknown in this run? (a rule is held to all of it)
+-  everVague(id, a) { const e = this.wasVague.get(id); return !!e && [...e].some((k) => covers(k, a)); },
++  everVague(id, a) { return vagueRead(this.wasVague)(id, a); },
+   _lean(id, a) { if (this.unheard) return; if (!this.leaned.has(id)) this.leaned.set(id, new Set()); this.leaned.get(id).add(a); },
+   // read to be handed on, or written down: nothing goes by it yet
+   _quiet(fn) { this.unheard++; try { return fn(); } finally { this.unheard--; } },
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/evidence.js b/custom_components/functions_board/frontend/lib/sandbox/evidence.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..24d73c1be48a1317f0ab21395e38554742c4add1
+--- /dev/null
++++ b/custom_components/functions_board/frontend/lib/sandbox/evidence.js
+@@ -0,0 +1,45 @@
++// Shared verdict on an engine run. Read this AFTER evaluating expectations, BEFORE reducing the
++// log. A field the engine could not model invalidates a run only when a decision relied on it.
++// Each caller may supply more gaps (e.g. a check's saved inputs), never remove engine gaps.
++import { EXACT_RE } from '../constants.js';
++import { P, T } from '../i18n.js';
++import { vagueWords } from './engine_vague.js';
++
++export const gapNames = (ids, name) => ids.slice(0, 4).map((id) => (name ? name(id) : id)).join(', ') + (ids.length > 4 ? ', …' : '');
++
++export const evidenceComplete = (r) => !!r && !r.asked && Array.isArray(r.gaps) && !r.gaps.length;
++
++export function evidenceReason({ asked, gaps }, nameOf) {
++  let unsure = asked;
++  if (!unsure && gaps.length) {
++    const g = gaps[0], name = g.id ? (nameOf ? nameOf(g.id) : g.id) : '';
++    const what = g.what || '';
++    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), field: () => T('chk_gap_field', { name, what }), answer: () => T('chk_gap_answer', { what }), halted: () => T('chk_gap_halted'),
++      missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), absent: () => T('chk_gap_absent', { what }) }[g.why] || (() => T('chk_gap_other'));
++    unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
++  } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
++  return unsure || null;
++}
++
++export function runEvidence(eng, { states = eng.real, name, need = [], extra = [], asked = null } = {}) {
++  const gaps = [];
++  const gap = (why, extra) => { if (!gaps.some((g) => g.why === why && g.id === (extra && extra.id))) gaps.push(Object.assign({ why }, extra || {})); };
++
++  eng.log.forEach((e) => {
++    if (e.gap) gap(e.gap, e.key ? Object.assign({ id: e.key }, e.what ? { what: e.what } : {}) : null);
++    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });
++  });
++  if (eng.halted) gap('halted');
++  extra.forEach((g) => gap(g.why, g));
++  const setAt = new Map();
++  eng.log.forEach((e, i) => { if (e.kind === 'state' && !setAt.has(e.key)) setAt.set(e.key, i); });
++  const gone = new Set();
++  eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (EXACT_RE.test(id) && !states[id] && !eng.items.has(id) && !(setAt.has(id) && setAt.get(id) < i)) gone.add(id); }); });
++  need.forEach((id) => { if (!states[id] && !setAt.has(id)) gone.add(id); });
++  // (0.39.0b16) ... and what it told to do something: Home Assistant passes over what isn't there, and so what was to come of it isn't known
++  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });
++  if (gone.size) gap('absent', { what: gapNames([...gone], name), ids: [...gone] });
++  eng.leaned.forEach((of, id) => gap('vague', { id, what: vagueWords(of) }));
++  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));
++  return { asked, gaps };
++}
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/outcome.js b/custom_components/functions_board/frontend/lib/sandbox/outcome.js
+index 24cc8988c0bef01c605a5f076099b5a6bc9206b9..55657903d8b55643e0ceb74944fe6a1bc3f3207e 100644
+--- a/custom_components/functions_board/frontend/lib/sandbox/outcome.js
++++ b/custom_components/functions_board/frontend/lib/sandbox/outcome.js
+@@ -72,6 +72,21 @@ export function allDiff(a, b) {
+   const less = (from, of) => { const n = new Map(); of.forEach((x) => n.set(x.sig, (n.get(x.sig) || 0) + 1)); return from.filter((x) => { const k = n.get(x.sig) || 0; if (k) n.set(x.sig, k - 1); return !k; }); };
+   const by = new Map(), at = (x) => { const k = [x.kind, x.t, x.key, x.kind === 'call' ? x.what[0] : ''].join('|'); if (!by.has(k)) by.set(k, { kind: x.kind, t: x.t, key: x.key, saved: [], edited: [] }); return by.get(k); };
+   less(a, b).forEach((x) => at(x).saved.push(x)); less(b, a).forEach((x) => at(x).edited.push(x));
++  // Membership alone loses the intermediate states a zero-second rule can see.
++  // Align occurrences in trace order. A run is logged at completion, not at its start.
++  if (!by.size) {
++    const i = a.findIndex((x, n) => x.sig !== b[n].sig);
++    if (i >= 0) {
++      const time = (x) => x.e ? x.e.t : x.t, t = Math.min(time(a[i]), time(b[i]));
++      const tick = (list) => list.slice(i).filter((x) => time(x) === t);
++      let saved = tick(a), edited = tick(b);
++      // Prefer the first different state transition over the call that caused it.
++      const states = (list) => list.filter((x) => x.kind === 'state');
++      const p = states(saved), q = states(edited), j = p.findIndex((x, n) => q[n] && x.sig !== q[n].sig);
++      if (j >= 0) { saved = p.slice(j); edited = q.slice(j); }
++      return [{ kind: 'order', t, key: a[i].key, saved, edited }];
++    }
++  }
+   return [...by.values()].sort((p, q) => p.t - q.t);
+ }
+ // what of these entries is left at the end, by entity: [{ id, state: as it ended (null: its state was left as it was), attrs: { name:
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/past.js b/custom_components/functions_board/frontend/lib/sandbox/past.js
+index 7dcd62dd7c7cc8d01013bf67e0e5ff406429d5eb..559d0dc53f9cf182990cefec88b519ac096740ee 100644
+--- a/custom_components/functions_board/frontend/lib/sandbox/past.js
++++ b/custom_components/functions_board/frontend/lib/sandbox/past.js
+@@ -25,7 +25,7 @@ function everyTrigger(cfg) {
+ 
+ // items: [{ id, cfg }] → what to ask the recorder for, and what it can't have:
+ //   types: the kinds of event they listen for; loose: [ids] with a kind worked out by a template
+-//   blind: Map(automation → [{ ti, plat, t }]) its triggers that are never an event; ask: [ids] whose messages may have been heard
++//   blind: Map(automation → [{ ti, plat, t }]) its triggers that are never an event; ask: every automation can also be started directly, whatever its triggers
+ export function sbxHears(items) {
+   const types = new Set(), loose = new Set(), blind = new Map(), ask = new Set();
+   (items || []).forEach(({ id, cfg }) => {
+@@ -37,9 +37,9 @@ export function sbxHears(items) {
+       toList(t.event_type).forEach((x) => { if (typeof x === 'string' && x && !TPL_RE.test(x)) types.add(x); else loose.add(id); });
+     });
+     if (!String(id).startsWith('automation.')) return;
+-    if (everyTrigger(cfg).some((t) => platOf(t) === 'mqtt')) ask.add(id);
++    ask.add(id);
+     const list = trigsOf(cfg).map((t0, ti) => ({ t: sbxDevZwave(t0) || t0, ti })).map(({ t, ti }) => ({ ti, plat: platOf(t), t })).filter((x) => x.t.enabled !== false && !SEEN.has(x.plat) && !(x.plat === 'device' && x.t.entity_id));
+-    if (list.length) { blind.set(id, list); ask.add(id); }
++    if (list.length) blind.set(id, list);
+   });
+   return { types: [...types].sort(), loose: [...loose], blind, ask: [...ask] };
+ }
+@@ -100,10 +100,10 @@ export function sbxPast(past, hears, items, others = []) {
+   const cfgOf = new Map(items.map((x) => [x.id, x.cfg])), mine = new Set(items.concat(others).map((x) => x.id));
+   hears.loose.forEach((id) => say(id, 'loose'));
+   if (!past) {
+-    items.concat(others).forEach((x) => { const h = sbxHears([x]); if (h.types.length || h.blind.size) say(x.id, 'unread'); });
++    items.concat(others).forEach((x) => { const h = sbxHears([x]); if (h.types.length || h.ask.length) say(x.id, 'unread'); });
+     return { events: [], starts: [], unknown };
+   }
+-  (past.left_out || []).forEach((k) => { if (hears.types.includes(k) || (k === 'automation_triggered' && hears.blind.size)) say(k, 'left'); });
++  (past.left_out || []).forEach((k) => { if (hears.types.includes(k) || (k === 'automation_triggered' && hears.ask.length)) say(k, 'left'); });
+   const events = [], starts = [];
+   (past.events || []).forEach((e) => {
+     // (what these automations fired themselves, they fire again)
+@@ -122,6 +122,13 @@ export function sbxPast(past, hears, items, others = []) {
+   const mineOf = new Map(), hand = [];
+   (past.starts || []).forEach((s) => {
+     const cfg = cfgOf.get(s.id), own = cfg && sbxHears([{ id: s.id, cfg }]), list = own && own.blind.get(s.id);
++    // A run-list fallback has no source. Only a recorder row can attest to a direct call.
++    if (s.unattributed || s.source == null) { say(s.id, 'unread'); return; }
++    // Calls made inside the replay are generated by that version's actions. An edit may remove the call.
++    if (s.source === '' && s.caller && mine.has(s.caller)) {
++      if (s.before) say(s.id, 'unread');
++      return;
++    }
+     // (0.39.0b16, an outside audit, E) started by hand, or by a call from somewhere: Home Assistant names nothing that set it off. No trigger of
+     // its own brings that about here, whichever it has, so the start is played (its conditions aren't asked then, as there). Left out, the run
+     // was missing from both versions, and what it had set was matched to another run of that automation, up to a minute before
+@@ -171,11 +178,11 @@ export function sbxPast(past, hears, items, others = []) {
+ export const pastStep = (x) => (x.step ? x.step : x.id ? { op: 'run', id: x.id, conds: !x.hand, ti: x.ti } : x.type === 'tag_scanned' && x.data.tag_id != null ? Object.assign({ op: 'tag', tag: String(x.data.tag_id) }, x.data.device_id ? { device: x.data.device_id } : {}) : { op: 'event', type: x.type, data: x.data });
+ 
+ // whether the sandbox did by itself what this step would do again: an event it fired (a timer of its own finishing), an
+-// automation it started. taken: a Set, so one of its own stands for one of the record's
++// message it published. Starts are already classified by origin. A nearby trigger cannot consume one. taken: a Set, so one of its own stands for one of the record's
+ export const OWN_NEAR = 3000;
+ export function sbxOwn(eng, s, taken) {
+-  if (s.op !== 'event' && s.op !== 'run' && s.op !== 'mqtt') return false;
+-  const same = s.op === 'mqtt' ? (e) => e.kind === 'mqtt' && e.by !== 'you' && e.text === s.topic && String(e.payload) === String(s.payload) : s.op === 'run' ? (e) => e.kind === 'trigger' && e.key === s.id
++  if (s.op !== 'event' && s.op !== 'mqtt') return false;
++  const same = s.op === 'mqtt' ? (e) => e.kind === 'mqtt' && e.by !== 'you' && e.text === s.topic && String(e.payload) === String(s.payload)
+     : (e) => e.kind === 'event' && e.by !== 'you' && e.text === s.type && (/^timer\./.test(s.type) ? (e.data || {}).entity_id === (s.data || {}).entity_id : canon(e.data || {}) === canon(s.data || {}));
+   for (let i = eng.log.length - 1; i >= 0 && eng.log[i].t >= eng.now - OWN_NEAR; i--) {
+     const e = eng.log[i];
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/reach.js b/custom_components/functions_board/frontend/lib/sandbox/reach.js
+index f2c146d018fae7e6f96b0ac0a593cf3d7eea70cb..4349cc406139d56df4c92300224519659d9e3b3f 100644
+--- a/custom_components/functions_board/frontend/lib/sandbox/reach.js
++++ b/custom_components/functions_board/frontend/lib/sandbox/reach.js
+@@ -10,6 +10,8 @@ import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
+ import { sbxStep } from './effects.js';
+ import { durMs, numWhole, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
+ import { didBy, endOf, endStates, heldIn, leftBy, wholeSig } from './outcome.js';
++import { evidenceComplete, evidenceReason, runEvidence } from './evidence.js';
++import { vagueRead } from './engine_vague.js';
+ import { sbxGoing } from './rules.js';
+ import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
+ 
+@@ -51,14 +53,18 @@ export function reachLook(eng) {
+     ends: [...new Set([...ran, ...halted])].sort().map((id) => endOf(id, eng.log, going)).filter(Boolean).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)),
+   };
+   // (that it was stopped as a loop is the log's to say: `halted` is so only until the next thing is done to it)
+-  return { started, ran, out, unknown, asked, loop: !!eng.halted || eng.log.some((e) => e.gap === 'halted'), last, log, sc: null };
++  // Explore answers prompts with a placeholder. Only a captured answer can settle a check.
++  const evidence = runEvidence(eng, { asked: asked ? eng.log.find((e) => e.kind === 'ask').text || '?' : null, name: eng.o.name });
++  out.evidence = evidence;
++  if (!evidenceComplete(evidence)) out.uncertain = evidenceReason(evidence, eng.o.name);
++  return { started, ran, out, unknown, asked, evidence, loop: !!eng.halted || eng.log.some((e) => e.gap === 'halted'), last, log, sc: null };
+ }
+ 
+ // what a search is about. targets: the automations and scripts to find a way to start; goals: [{ key, kind, goal(eng) → what
+ // was found or null, sets: states to try besides, x: what it is }]
+ export const reachNew = (targets, goals = []) => ({
+   tried: 0, ms: 0, singles: null, targets: new Map(targets.map((id) => [id, { id, level: 0, sc: null, conds: new Map() }])),
+-  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null, idle: new Map(), base: '[]',
++  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], incomplete: new Map(), unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null, idle: new Map(), base: '[]',
+ });
+ // how a scenario ended, as one mark: what the function left changed and which of its pieces ran
+ export const sigOf = (out) => canon([out.states.map((s) => [s.id, s.state]), out.ran, (out.attrs || []).map((a) => [a.id, a.attrs])]);
+@@ -70,6 +76,17 @@ export function reachHarvest(ex, r, o = {}) {
+   const waited = r.steps.slice(0, lastAct + 1).reduce((a, s) => a + (s.op === 'advance' ? s.ms : 0), 0);
+   const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads], did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 };
+   ex.tried++;
++  look.sc = sc;
++  if (look.loop) { if (!ex.loops.length) ex.loops.push(sc); else if (sc.cost < ex.loops[0].cost) ex.loops[0] = sc; }
++  look.unknown.forEach((u) => { if (!ex.unknown.has(u.svc)) ex.unknown.set(u.svc, { svc: u.svc, by: u.by, sc }); });
++  if (look.asked) ex.asked++;
++  if (ex.runs.length < RUNS_KEPT) ex.runs.push({ t0: eng.t0, end: eng.now, log: look.log, evidence: look.evidence, vague: eng.wasVague.size ? vagueRead(eng.wasVague) : null });
++  // One admission point for positive evidence. Keep an inspectable example per reason.
++  if (!evidenceComplete(look.evidence)) {
++    const why = look.out.uncertain, prev = ex.incomplete.get(why);
++    if (!prev || sc.cost < prev.cost) ex.incomplete.set(why, sc);
++    return look;
++  }
+   ex.targets.forEach((t) => {
+     const lvl = look.ran.has(t.id) ? 2 : look.started.has(t.id) ? 1 : 0;
+     if (lvl > t.level || (lvl && lvl === t.level && sc.cost < t.sc.cost)) { t.level = lvl; t.sc = sc; }
+@@ -81,11 +98,6 @@ export function reachHarvest(ex, r, o = {}) {
+     const hit = g.goal(eng);
+     if (hit) g.found = { steps: seekTrim(r.steps, eng.t0, Math.min(eng.now, Math.max(hit.until || hit.t, hit.t) + AFTER)), hit, acts, at: eng.t0 };
+   });
+-  look.sc = sc;
+-  if (look.loop) { if (!ex.loops.length) ex.loops.push(sc); else if (sc.cost < ex.loops[0].cost) ex.loops[0] = sc; }
+-  look.unknown.forEach((u) => { if (!ex.unknown.has(u.svc)) ex.unknown.set(u.svc, { svc: u.svc, by: u.by, sc }); });
+-  if (look.asked) ex.asked++;
+-  if (ex.runs.length < RUNS_KEPT) ex.runs.push({ t0: eng.t0, end: eng.now, log: look.log, vague: eng.wasVague.size ? (id, a) => eng.everVague(id, a) : null });
+   if (o.shake) {
+     const sig = sigOf(look.out), m = ex.outcomes.get(sig) || { n: 0, sc, out: look.out, span: new Map() };
+     m.n++; spanOf(m.span, sc); if (sc.cost < m.sc.cost) m.sc = sc;
+@@ -130,7 +142,7 @@ async function reachIdle(mk, ex, base, halt) {
+     if (!ex.idle.has(ms)) await sbxSeek(mk, () => null, Object.assign({}, base, { singles: false, random: false, plans: [ms > DAY && ms - before > 36e5 ? [{ wait: ms - before - 36e5 }] : []], max: 1, budget: 5000, stopped: halt, onRun: (r) => idleOf(ex, r.eng) }));
+   }
+ }
+-const idleOf = (ex, eng) => { ex.idle.set(eng.now - eng.t0, { out: reachLook(eng).out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 }); };
++const idleOf = (ex, eng) => { const { out } = reachLook(eng); if (evidenceComplete(out.evidence)) ex.idle.set(eng.now - eng.t0, { out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 }); };
+ // a scenario as it is shown and kept: its steps up to a minute after the last thing the function did (whole: or after the
+ // last thing done to it, when that is later: a shake's scenario is all of what it set)
+ // (after 0.39.0b14) ... or all of it, where something the function sets, in it or in a day with nothing done, isn't as it began at the end: how
+@@ -263,7 +275,7 @@ export async function sbxReach(mk, ex, o = {}) {
+     const all = [reads(t.id), ...up.map((c) => reads(c.id))], only = (s) => all.some((f) => f(s)), n = acts.filter(only).length;
+     t.none = !n;
+     if (!n || done()) continue;
+-    const goal = (eng) => { const l = reachLook(eng); return l.ran.has(t.id) ? { t: l.last, until: l.last } : null; };
++    const goal = (eng) => { const l = reachLook(eng); return evidenceComplete(l.evidence) && l.ran.has(t.id) ? { t: l.last, until: l.last } : null; };
+     const r = await sbxSeek(mk, goal, base({ only, singles: false, plans: (up.length ? up : [{ id: t.id, cfg: cfgOf(t.id) }]).flatMap((c) => reachPlans(c.cfg, acts.filter(reads(c.id)), (id) => probe.get(id), { now: probe.now, tz: o.tz })), max: 150, budget: Math.max(1500, left() / (open().length + 1)), shrink: 1500 }));
+     t.tried = (t.tried || 0) + r.tried;
+     if (r.tried >= Math.min(LOOKED, n)) t.looked = true;
+@@ -271,7 +283,7 @@ export async function sbxReach(mk, ex, o = {}) {
+   // 4. what it was given to find, each with what it is about
+   for (const g of ex.goals) {
+     if (done() || g.found) continue;
+-    const r = await sbxSeek(mk, g.goal, base({ sets: g.sets, singles: false, max: 300, budget: Math.max(1500, left() / (ex.goals.filter((x) => !x.found).length + 1)), shrink: 1500 }));
++    const r = await sbxSeek(mk, (eng) => { const hit = g.goal(eng); return hit && evidenceComplete(reachLook(eng).evidence) ? hit : null; }, base({ sets: g.sets, singles: false, max: 300, budget: Math.max(1500, left() / (ex.goals.filter((x) => !x.found).length + 1)), shrink: 1500 }));
+     g.tried += r.tried;
+     if (r.found && (!g.found || r.found.steps.length <= g.found.steps.length)) g.found = { steps: r.found.steps, hit: r.found.hit, acts: r.found.steps.filter((s) => s.op !== 'advance').length, at: r.found.eng.t0 };
+   }
+@@ -289,7 +301,7 @@ export async function sbxReach(mk, ex, o = {}) {
+   const trim = Date.now() + Math.max(3000, budget * 0.3);
+   for (const t of ex.targets.values()) {
+     if (halt() || Date.now() > trim || !t.sc || t.sc.acts < 2 || t.sc.cut) continue;
+-    const lvl = t.level, goal = (eng) => { const l = reachLook(eng); return (lvl === 2 ? l.ran : l.started).has(t.id) ? { t: l.last, until: l.last } : null; };
++    const lvl = t.level, goal = (eng) => { const l = reachLook(eng); return evidenceComplete(l.evidence) && (lvl === 2 ? l.ran : l.started).has(t.id) ? { t: l.last, until: l.last } : null; };
+     await sbxSeek(mk, goal, base({ singles: false, random: false, plans: [seekPlan(reachSteps(t.sc))], bare: true, max: 40, budget: 2500, shrink: 1500, stopped: halt }));
+     if (t.sc) t.sc.cut = true;
+   }
+@@ -302,7 +314,7 @@ export async function sbxReach(mk, ex, o = {}) {
+ // shaken (setKey). Each of those is then tried for whether it made any difference: a few of the scenarios that set it are played again
+ // without it, and it is said to have made none only when every one of them ended as before
+ // (after 0.39.0b13: and went as before: what decided only how long the lamp was on was said to make no difference)
+-const allOf = (look) => sigOf(look.out) + wholeSig(look.sc);
++const allOf = (look) => !evidenceComplete(look.evidence) ? null : sigOf(look.out) + wholeSig(look.sc);
+ export async function sbxShakeRun(mk, ex, plans, o = {}) {
+   const began = Date.now(), probe = mk();
+   await probe.start();
+@@ -317,13 +329,13 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
+       const with1 = plans.map((p, i) => ({ p, i })).filter((x) => x.p.some((s) => s.op === 'set' && setKey(s) === id)), pick = with1.filter((x, j) => j % Math.max(1, Math.floor(with1.length / 6)) === 0).slice(0, 6), got = [];
+       if (pick.length < 3) continue;
+       await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(allOf(reachHarvest(ex, r, { cfgOf, inner }))); } }));
+-      if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);
++      if (got.length === pick.length && got.every((g, j) => g != null && g === sigs[pick[j].i])) inert.push(id);
+     }
+     ex.inert = inert;
+     // the same things set, ending two ways: each such pair of scenarios is cut down, one thing at a time left out of both,
+     // for as long as the two still end differently. What is left is what the order, or the time between, decides
+     const until = Date.now() + (o.reduce || 20000), halt = () => Date.now() > until || (o.stopped && o.stopped());
+-    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && setKey(s) === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf, inner }); got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
++    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && setKey(s) === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf, inner }); if (evidenceComplete(l.evidence)) got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
+     const cands = [...ex.byCombo].filter(([, m]) => m.size > 1).map(([ck, m]) => ({ ids: [...new Set(JSON.parse(ck).map((s) => s[0]))], two: [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2) })).sort((a, b) => a.ids.length - b.ids.length);
+     const found = new Map();
+     for (const c of cands.slice(0, 12)) {
+@@ -346,7 +358,7 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
+ 
+ // what a search came to, as it is shown: each scenario worth keeping once, with what it reaches
+ export function reachResult(ex) {
+-  const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole, ex.idle.get(sc.ms)), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, held: sc.held, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
++  const scs = new Map(), add = (sc, what, whole) => { const steps = sc.out.uncertain ? sc.steps : reachSteps(sc, whole, ex.idle.get(sc.ms)), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, held: sc.held, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
+   const pieces = [...ex.targets.values()].map((t) => {
+     const s = t.sc ? add(t.sc, t.level === 2 ? t.id : null) : null;
+     return { id: t.id, level: t.level, looked: !!t.looked, none: !!t.none, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.slice(2)) };
+@@ -363,6 +375,7 @@ export function reachResult(ex) {
+     scenarios: [...scs.values()].filter((s) => s.covers.length),
+     all: scs,
+     goals: ex.goals.map((g) => ({ key: g.key, kind: g.kind, x: g.x, found: g.found, tried: g.tried })),
++    incomplete: [...ex.incomplete.values()].map((sc) => add(sc, null)),
+     loops: ex.loops.map((sc) => add(sc, null)), unknown: [...ex.unknown.values()].map((u) => ({ svc: u.svc, by: u.by, key: add(u.sc, null).key })), asked: ex.asked,
+     outcomes: [...ex.outcomes.values()].sort((a, b) => b.n - a.n).map((m) => { const w = widest(m); return { n: m.n, out: m.out, key: add(m.sc, null, true).key, wide: w && Object.assign({}, w, { far: add(w.far, null, true).key }) }; }),
+     orders: ex.orders ? ex.orders.list.map((f) => [f.a, f.b].map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))) : least.map(({ m }) => [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2).map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))),
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/rules.js b/custom_components/functions_board/frontend/lib/sandbox/rules.js
+index 1bb37ae99a8e853ce282e9433a4cd3cb9d54f7c7..091e9da1b9322a0686ec39baca383710084a1e56 100644
+--- a/custom_components/functions_board/frontend/lib/sandbox/rules.js
++++ b/custom_components/functions_board/frontend/lib/sandbox/rules.js
+@@ -126,15 +126,15 @@ const subj = (id, attr) => (attr ? id + SUBJ + attr : id), unsubj = (k) => { con
+ function stretches(lanes, want, end) {
+   const evs = lanes.flatMap((l, i) => l.slice(1).map((x) => [x, i])).sort((x, y) => x[0].t - y[0].t || x[0].lid - y[0].lid);
+   const now = lanes.map((l) => l[0].s), sure = [], may = [];
+-  let s0 = null, m0 = null;
+-  const look = (t) => {
++  let s0 = null, m0 = null, lid = null;
++  const look = (t, entry = null) => {
+     const yes = now.every((s, i) => s === want[i]), could = now.every((s, i) => s === want[i] || !known(s));
+-    if (yes && s0 == null) s0 = t; else if (!yes && s0 != null) { sure.push({ from: s0, to: t }); s0 = null; }
++    if (yes && s0 == null) { s0 = t; lid = entry; } else if (!yes && s0 != null) { sure.push({ from: s0, to: t, lid }); s0 = null; }
+     if (could && m0 == null) m0 = t; else if (!could && m0 != null) { may.push({ from: m0, to: t }); m0 = null; }
+   };
+   look(lanes[0][0].t);
+-  evs.forEach(([x, i]) => { now[i] = x.s; look(x.t); });
+-  if (s0 != null) sure.push({ from: s0, to: end });
++  evs.forEach(([x, i]) => { now[i] = x.s; look(x.t, x.lid); });
++  if (s0 != null) sure.push({ from: s0, to: end, lid });
+   if (m0 != null) may.push({ from: m0, to: end });
+   return { sure, may };
+ }
+@@ -168,7 +168,7 @@ const KINDS = {
+   long(x, ids, want, laneOf, end) {
+     const lanes = ids.map(laneOf), over = (s) => s.to - s.from > x.secs * 1000 || x.secs === 0;
+     const { sure, may } = stretches(lanes, want, end), bad = sure.filter(over);
+-    if (bad.length) return { ok: false, at: bad[0].from, to: bad[0].to, n: bad.length, unsure: [] };
++    if (bad.length) return { ok: false, at: bad[0].from, lid: bad[0].lid, to: bad[0].to, n: bad.length, unsure: [] };
+     const maybe = may.filter(over);
+     return Object.assign({}, HOLDS, { ok: !maybe.length, unsure: firstOf(maybe.flatMap((m) => unknownIn(ids, lanes, m, end))) });
+   },
+diff --git a/custom_components/functions_board/frontend/lib/sandbox/suggest.js b/custom_components/functions_board/frontend/lib/sandbox/suggest.js
+index d0f0f2d9a037a93eba11a22dc146642bda5765f7..79de945bcad85ad1831bbb52cef13d92776c1fc0 100644
+--- a/custom_components/functions_board/frontend/lib/sandbox/suggest.js
++++ b/custom_components/functions_board/frontend/lib/sandbox/suggest.js
+@@ -2,6 +2,7 @@
+ // which of its automations ran. And rules the function seems to keep: read from what it did in every scenario tried, offered
+ // only when none of them breaks it and at least two show it. They are offers: a rule is the person's word for what must hold,
+ // and what held in so many scenarios is only a good guess at it.
++import { evidenceComplete } from './evidence.js';
+ import { EXACT_RE, canon } from '../constants.js';
+ import { cleanRule, ruleLanes, runRule, ruleStates } from './rules.js';
+ import { attrStr, numWhole } from './values.js';
+@@ -10,7 +11,7 @@ import { attrStr, numWhole } from './values.js';
+ // a check of it expects: the state it left something in, and each value it set with it or by itself (a brightness, a fan mode;
+ // 0.39.0b12: a color too, which is a list of numbers and was left out without a word)
+ const one = (v) => v != null && attrStr(v).length <= 255;
+-export const outcomeExpect = (out) => [
++export const outcomeExpect = (out) => !evidenceComplete(out.evidence) ? [] : [
+   ...out.states.map((x) => ({ k: 'state', id: x.id, state: x.state })),
+   ...(out.attrs || []).flatMap((a) => Object.entries(a.attrs).filter(([, v]) => one(v)).map(([attr, v]) => ({ k: 'attr', id: a.id, attr, state: attrStr(v) }))),
+   ...(out.ends || []),
+@@ -43,6 +44,7 @@ export function suggestRules(runs, real, have = [], o = {}) {
+   const dim = (r, id, a) => !!r.vague && r.vague(id, a || '');
+   const said = (r, e) => (moved(e) ? (exact(e.to) ? [{ attr: null, to: String(e.to) }] : []) : Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) }))).filter((y) => !dim(r, e.key, y.attr));
+   runs.forEach((r, ri) => {
++    if (!evidenceComplete(r.evidence)) return;
+     const log = r.log;
+     log.forEach((e, i) => {
+       if (!e.you || !ok(e.key)) return;
+@@ -80,6 +82,7 @@ export function suggestRules(runs, real, have = [], o = {}) {
+   const holds = (x, seen) => {
+     let n = 0, open = 0;
+     for (const [ri, r] of runs.entries()) {
++      if (!evidenceComplete(r.evidence)) { open++; continue; }
+       if (dim(r, x.id, x.attr) || (x.other && dim(r, x.other, x.otherAttr))) return null;
+       const res = runRule(x, laneOf(r), r.end, []);
+       if (res.unsure.length) open++; else if (!res.ok) return null; else if (!res.idle && seen.has(ri)) n++;
+diff --git a/custom_components/functions_board/frontend/ui/compare.js b/custom_components/functions_board/frontend/ui/compare.js
+index 540afc4a65f72f97b12a788451599b86133c877d..7b6d218c538fd9098f7e49dc12f511af73193bd0 100644
+--- a/custom_components/functions_board/frontend/ui/compare.js
++++ b/custom_components/functions_board/frontend/ui/compare.js
+@@ -312,6 +312,7 @@ export const comparePart = {
+       H.inputs.filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes').forEach((id) => unk.set(id, { id, never: h.known[id] !== 'late', first: true, until: h.known[id] === 'late' ? histT(hist[id][0]) : null }));
+       // (0.39.0b16) ... and what the record says a run of theirs did, where no run here is known to be that one (compare.js cmpOwnOut, apart)
+       r.unknown = [...unk.values()].concat(pe.unknown.map((x) => ({ id: x.id, past: x })), [...new Set(apart.map((x) => x.by))].map((id) => ({ id, past: { id, why: 'apart', t: apart.find((x) => x.by === id).t } })));
++      if ((r.unknown.length || r.unsure) && r.same) r.same = null;
+       if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';
+       // (0.39.0b8) ran: how many runs came of it, in both versions: with nothing recorded, a time of day can still start one
+       const ran = [r.saved, r.edited].reduce((n, x) => n + x.log.filter((e) => e.kind === 'trigger').length, 0);
+@@ -371,7 +372,9 @@ export const comparePart = {
+     },
+     // the first difference in words, with what became of it: earlier, later, new, or not any more; and done with other values
+     _cmpFirstSays(one) {
+-      const f = one.first, m = cmpMoved(one);
++      const f = one.first;
++      if (f.kind === 'order') return this._cmpRestSays(one, f);
++      const m = cmpMoved(one);
+       if (m.side === 'both') return this._cmpTwo(this._cmpNames(f, 'saved'), this._cmpNames(f, 'edited'), one.sides);
+       const what = this._cmpDoes(f.root, m.x, m.vals.length > 0), side = m.side === 'vals' ? 'edited' : m.side, more = f[side].length > 1 ? ' ' + P('cmp_m_more', f[side].length - 1) : '', vals = m.vals.length ? this._cmpVals(f.key, m.vals) : '';
+       if (m.side === 'vals') return T('cmp_m_vals', { what, vals });
+@@ -384,7 +387,7 @@ export const comparePart = {
+     // what it is broken by, as it begins: "Vacation turns on"
+     _cmpBreakSays(one, side, b) {
+       // (0.39.0b16: each side of the rule as what it is of, its state or an attribute of it)
+-      const hit = ruleSubjects(b.x).map((y) => ({ k: y.id, a: y.attr || null, s: cmpLane(one, side, y.id, y.attr || null).find((l, i) => i > 0 && l.t === b.t) })).find((y) => y.s);
++      const hit = ruleSubjects(b.x).map((y) => ({ k: y.id, a: y.attr || null, s: cmpLane(one, side, y.id, y.attr || null).find((l, i) => i > 0 && l.t === b.t && (b.r.lid === undefined || l.lid === b.r.lid)) })).find((y) => y.s);
+       return hit ? `<span class="cmpen" title="${esc(hit.k)}">${esc(this._subjName(hit.k, hit.a))}</span> → ${esc(hit.a ? String(this._subjVal(hit.k, hit.a, hit.s.s)) : this._fmtState(hit.k, hit.s.s))}` : '';
+     },
+     // why neither version breaks what was broken in the record. as: what they take for granted (compare.js cmpRecordPut)
+@@ -448,7 +451,7 @@ export const comparePart = {
+       if (c.phase === 'run') return say('v-run', 'mdi:progress-clock', c.n > 1 ? T('cmp_run_n', { i: c.i, n: c.n }) : T('cmp_run')) + this._cmpSaidHtml(c);
+       if (c.phase === 'err') return say('v-cant', OUT.cant[2], T('cmp_err', { e: esc(c.err) }));
+       if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
+-      const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some(cmpDiffers), shows = ones.some((x) => x.first), same = cmpSame(ones);
++      const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some(cmpDiffers), shows = ones.some((x) => x.first || (x.rest || []).some((d) => d.kind === 'order')), same = cmpSame(ones);
+       // the whole, never better than its worst part
+       const rows = ones.flatMap((x) => x.rows), many = ones.length > 1;
+       // (0.39.0b8) a stretch with nothing in it to try the change on isn't "exactly the same" (lib/looked.js). (0.39.0b9) A rule that
+@@ -533,7 +536,9 @@ export const comparePart = {
+       return `<section class="fbsec cmpunk" data-key="unk"><h4>${T('cmp_h_unknown')}</h4><ul>${li}${by.size > 8 ? `<li>${esc(T('and_more', { n: by.size - 8 }))}</li>` : ''}</ul></section>`;
+     },
+     // what it does differently (0.39.0b10): the moments worth going to, for how long things were on, and the bars
+-    _cmpShown(one) { return [...new Set(one.diffs.map((x) => x.key))].filter((k) => !k.includes(':') && this._hass.states[k]); },
++    _cmpShown(one) {
++      const order = one.first && one.first.kind === 'order' ? one.first.edited.map((x) => x.key) : [];
++      return [...new Set(order.concat(one.diffs.map((x) => x.key)))].filter((k) => !k.includes(':') && this._hass.states[k]); },
+     // for how long something was on in the two versions: [{ k, state, s, e }], those that differ
+     _cmpOns(one) {
+       return this._cmpShown(one).slice(0, SHOWN).map((k) => { const a = cmpActive(k); if (!a) return null; const [s, e] = ['saved', 'edited'].map((v) => cmpTimeIn(cmpLane(one, v, k), a, one.end)); return s === e ? null : { k, state: a[0], s, e }; }).filter(Boolean);
+@@ -541,6 +546,7 @@ export const comparePart = {
+     // (0.39.0b11) what happens differently, in a sentence or two, for wherever an answer says no more than that every check passes: for how
+     // long something is on, and the first values it is done with; else only that it is different
+     _cmpDiffSays(one) {
++      if (one && one.first && one.first.kind === 'order') return this._cmpFirstSays(one);
+       if (one && !one.first && one.rest && one.rest.length) return this._cmpRestSays(one);
+       const v = one && one.saved ? cmpValued(one)[0] : null, vals = v ? cmpValued(one).filter((x) => x.key === v.key) : [];
+       return [this._cmpLonger(one), v ? T('cmp_valued', { name: `<b>${esc(this._boxName(v.key))}</b>`, vals: this._cmpVals(v.key, vals) }) : ''].filter(Boolean).join(' ') || T('cmp_s_diff');
+@@ -549,10 +555,19 @@ export const comparePart = {
+     // another time, something only the log has. x: which of them (the first that says the most: what was asked, before what followed from it)
+     _cmpRestSays(one, x) {
+       const l = one.rest || [], start = x ? '' : this._cmpStartSays(one);
+-      x = x || l.find((y) => y.kind === 'call') || (start ? null : l[0]);
++      x = x || l.find((y) => y.kind === 'order' || y.kind === 'call') || (start ? null : l[0]);
+       if (!x) return start;
+       const nm = (k) => `<b title="${esc(k)}">${esc(this._boxName(k))}</b>`, cut = (s) => (s.length > 140 ? s.slice(0, 139) + '…' : s), val = (v) => (v != null && typeof v === 'object' ? JSON.stringify(v) : String(v));
+       const data = (d) => Object.entries(d || {}).map(([k, v]) => `${k}: ${val(v)}`).join(', '), names = (ids) => ids.filter((k) => !k.includes(':')).map((k) => this._boxName(k)).join(', ');
++      if (x.kind === 'order') {
++        const step = (r) => {
++          if (r.kind === 'state') return nm(r.key) + ' → ' + esc(this._fmtState(r.key, r.what[0]) + (r.what[1] && Object.keys(r.what[1]).length ? ' (' + cut(data(r.what[1])) + ')' : ''));
++          if (r.kind === 'call') return nm(r.key) + ' · ' + esc(cut([r.what[0], names(r.what[1]), data(r.what[2])].filter(Boolean).join(' · ')));
++          return (r.key ? nm(r.key) + ' · ' : '') + esc(cut(val(r.what)));
++        };
++        const seq = (rows) => rows.slice(0, 2).map(step).join(' · ' + T('cmp_then') + ' · ') || T('cmp_nothing');
++        return T('cmp_order', { t: esc(this._cmpWhen(x.t, one)), two: this._cmpTwo(seq(x.saved), seq(x.edited), one.sides) });
++      }
+       const words = { call: (r) => [names(r.what[1]), data(r.what[2])].filter(Boolean).join(' · ') || T('cmp_rest_bare'), run: (r) => (r.what[1] == null ? T('cmp_rest_ran', { how: r.what[0] || '' }) : T('cmp_rest_ran_till', { how: r.what[0] || '', t: this._cmpWhen(r.what[1], one) })), state: (r) => `→ ${this._fmtState(r.key, r.what[0])}${r.what[1] ? ' (' + data(r.what[1]) + ')' : ''}`, event: (r) => unhtml(this._cmpOther(r.e)), mqtt: (r) => unhtml(this._cmpOther(r.e)) }[x.kind];
+       const side = (rows) => (rows.length ? esc(cut(rows.map(words).join('; '))) : T('cmp_nothing')), two = this._cmpTwo(side(x.saved), side(x.edited), one.sides), t = `<span class="cmpt">${esc(this._cmpWhen(x.t, one))}</span>`;
+       if (x.kind !== 'call') return x.kind === 'run' ? T('cmp_rest_run', { who: nm(x.key), t, two }) : T('cmp_rest_other', { what: x.kind === 'state' ? nm(x.key) : esc(x.kind === 'mqtt' ? 'MQTT' : T('cmp_rest_event')), t, two });
+@@ -578,8 +593,10 @@ export const comparePart = {
+     _cmpMoments(one) {
+       const f = one.first, b = cmpBreak(one, 'edited', ['broken']) || cmpBreak(one, 'edited', ['already']), out = [];
+       if (f) out.push({ at: 'first', t: f.t, says: this._cmpFirstSays(one), notes: [T('cmp_n_first')], word: T('cmp_k_first'), log: one[f.edited.length ? 'edited' : 'saved'].log, lid: (f.edited[0] || f.saved[0]).lid });
+-      if (b && f && b.t === f.t) { out[0].notes.push(T('cmp_n_broken')); out[0].bad = true; out[0].word = T('cmp_k_bad'); }
+-      else if (b) { const log = one.edited.log, e = log.filter((x) => x.kind === 'state' && x.t === b.t && ruleEnts(b.x).includes(x.key)).pop(); out.push({ at: 'break', t: b.t, says: this._cmpBreakSays(one, 'edited', b), notes: [T('cmp_n_broken')], word: T('cmp_k_bad'), bad: true, log, lid: e ? e.id : null }); }
++      const order = (one.rest || []).find((x) => x.kind === 'order');
++      if (order && (!b || b.t !== order.t)) out.push({ at: 'first', t: order.t, says: '', notes: [T('cmp_n_first')], word: T('cmp_k_first'), log: one.edited.log, lid: order.edited[0] && order.edited[0].e && order.edited[0].e.id });
++      if (b && f && b.t === f.t && f.kind !== 'order') { out[0].notes.push(T('cmp_n_broken')); out[0].bad = true; out[0].word = T('cmp_k_bad'); }
++      else if (b) { const log = one.edited.log, e = b.r.lid !== undefined ? log.find((x) => x.id === b.r.lid) : log.filter((x) => x.kind === 'state' && x.t === b.t && ruleEnts(b.x).includes(x.key)).pop(); out.push({ at: 'break', t: b.t, says: this._cmpBreakSays(one, 'edited', b), notes: [T('cmp_n_broken')], word: T('cmp_k_bad'), bad: true, log, lid: e ? e.id : null }); }
+       return out.sort((x, y) => x.t - y.t);
+     },
+     // (0.39.0b13) the recorded changes that were taken for the automations' own, and why each: those that are worked out come first, and of
+@@ -599,7 +616,7 @@ export const comparePart = {
+       // (0.39.0b16) nothing done to the home differently: said as "the same" only where nothing at all differs (compare.js cmpPut, same), with what
+       // does differ listed where something does, and as what can be told where the sandbox couldn't follow all of it
+       const rest = (one.rest || []).slice().sort((p, q) => (q.kind === 'call') - (p.kind === 'call')), more = rest.length > SHOWN ? `<p class="muted">${esc(P('cmp_m_more', rest.length - SHOWN))}</p>` : '';
+-      const none = rest.length ? `<p class="cmpno">${T('cmp_no_diff_rest')}</p><ul class="cmpms cmprest">${rest.slice(0, SHOWN).map((x, i) => `<li class="cmpm" data-key="r-${i}"><div class="cmpmw">${this._cmpRestSays(one, x)}</div></li>`).join('')}</ul>${more}` : `<p class="cmpno">${one.same === true ? T('cmp_no_diff') : T('cmp_no_diff_cant')}</p>`;
++      const none = rest.length ? `<p class="cmpno">${rest.some((x) => x.kind === 'order') ? '' : T('cmp_no_diff_rest')}</p><ul class="cmpms cmprest">${rest.slice(0, SHOWN).map((x, i) => `<li class="cmpm" data-key="r-${i}"><div class="cmpmw">${this._cmpRestSays(one, x)}</div></li>`).join('')}</ul>${more}` : `<p class="cmpno">${one.same === true ? T('cmp_no_diff') : T('cmp_no_diff_cant')}</p>`;
+       if (!f) return `<section class="fbsec cmpw1" data-key="what">${head}${li ? `<ul class="cmpms">${li}</ul>` : ''}${none}${!rest.length && this._cmpStartSays(one) ? `<p class="cmpst">${this._cmpStartSays(one)}</p>` : ''}${cover}</section>`;
+       // (each value it is done with that is another, by name: the bars below are of states)
+       const vs = cmpValued(one), vals = vs.slice(0, SHOWN).map((v) => `<p class="cmpon" data-key="val-${esc(v.key + v.attr)}"><b title="${esc(v.key)}">${esc(this._subjName(v.key, v.attr))}</b>: ${this._cmpTwo(...[v.saved, v.edited].map((x) => (x == null ? T('cmp_val_none') : esc(String(this._subjVal(v.key, v.attr, x))))), one.sides)}</p>`).join('') + (vs.length > SHOWN ? `<p class="muted">${esc(P('cmp_more_vals', vs.length - SHOWN))}</p>` : '');
+diff --git a/custom_components/functions_board/frontend/ui/problems.js b/custom_components/functions_board/frontend/ui/problems.js
+index 6a75ce31c5b15fa4b7a1eb413b5f415c0914fac1..1c4b53b259dda42cc660e10bd43b7ec50f5dfeb6 100644
+--- a/custom_components/functions_board/frontend/ui/problems.js
++++ b/custom_components/functions_board/frontend/ui/problems.js
+@@ -1,4 +1,4 @@
+-import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
++import { evidenceComplete, runEvidence, analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
+ 
+ // an answer the integration doesn't take, being of how things no longer are: run again after so long, three times as long each time, so often at most
+ const LEFT_MS = 1500, LEFT_MAX = 4;
+@@ -151,15 +151,17 @@ export const problemsPart = {
+       const g = this._sbx, eng = g.eng, out = [];
+       // what the function changed (whatever you set yourself is a step, not an outcome), as it ended: its state where that
+       // changed, and each value it set (outcome.js): "the lamp ends on" passes however bright the automation makes it
+-      const left = leftBy(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you'), (k) => eng.get(k));
++      const evidence = runEvidence(eng);
++      const left = leftBy(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you'), (k) => eng._now(k))
++        .map((x) => ({ id: x.id, state: eng.isVague(x.id, '') ? null : x.state, attrs: Object.fromEntries(Object.entries(x.attrs).filter(([k]) => !eng.isVague(x.id, k))) }));
+       const runs = new Set(eng.log.filter((e) => e.kind === 'run').map((e) => e.key));
+-      outcomeExpect({ states: left.filter((x) => x.state != null), attrs: left, ends: [...runs].map((k) => endOf(k, eng.log, sbxGoing(eng))).filter(Boolean) }).forEach((x) => out.push({ x, on: true }));
++      outcomeExpect({ evidence, states: left.filter((x) => x.state != null), attrs: left, ends: [...runs].map((k) => endOf(k, eng.log, sbxGoing(eng))).filter(Boolean) }).forEach((x) => out.push({ x, on: true }));
+       // (0.39.0b4) one whose run isn't over has nothing to expect of it yet: not that it ran to the end, and not that it doesn't run
+       const going = new Set(sbxGoing(eng).map((x) => x.key));
+       [...this._model.nodes.values()].filter((n) => n.kind === 'member' && /^(automation|script)$/.test(n.domain) && !runs.has(n.key) && !going.has(n.key)).forEach((n) => out.push({ x: { k: 'notran', id: n.key }, on: false }));
+       // (0.39.0) the function's rules, to be held to here too: one this run breaks, ticked (it is why it is worth keeping)
+       const fnHas = new Set(this._fnRules(g.label).map((x) => canon(x)));
+-      this._checkRules(g.label).filter((x) => !fnHas.has(canon(x))).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log, sbxGoing(eng)); out.push({ x, on: !r.ok && !r.unsure.length }); });
++      this._checkRules(g.label).filter((x) => !fnHas.has(canon(x))).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log, sbxGoing(eng)); out.push({ x, on: evidenceComplete(evidence) && !r.ok && !r.unsure.length }); });
+       return out;
+     },
+     _renderChecks(soft) {
+@@ -637,11 +639,13 @@ export const problemsPart = {
+         conf.ran(c.id, { of, on, key: x.given ? canon([of, x.given]) : null, x: Object.assign(x, { of: c, at: Date.now() }) }); mine.add(c.id);
+       }
+       this._checksTell(label, mine, force);
+-      this._applyCheckProblems(label);
+-      if (this._sbx && this._sbx.label === label) this._renderChecks();
+-      else this._checksDraw();
++      this._checkViewsChanged(label);
+       return sum();
+     },
++    _checkViewsChanged(label) {
++      this._applyCheckProblems(label);
++      if (this._data.ui.current === label || (this._sbx && this._sbx.label === label)) this._renderChecks();
++    },
+     // (0.39.0b9) how a function's checks came out here, told to the integration, which keeps it for every board and for the function's
+     // history: what is of how things are now. ran (check ids): those just run, unless it has the same already from a moment
+     // ago (force: all the same). (0.39.0b11) Without it: those it has no answer for. Its own look at a change comes a moment after this page
+@@ -662,11 +666,13 @@ export const problemsPart = {
+     },
+     async _checksTold(label, list, told) {
+       // (drawn again whenever how one stands is another: with its answer, the integration's own list says already how it does)
+-      const conf = this._chkConf(label), stand = () => list.map((c) => conf.waiting(c.id, this._ckText(c), this._checkWith(label))).join(), was = stand(), t = conf.told(list.map((c) => c.id)), r = await this._sync.checksRan(label, told);
++      const conf = this._chkConf(label), t = conf.told(list.map((c) => c.id)), r = await this._sync.checksRan(label, told);
+       // (0.39.0b12) said to be of something else: no answer from this moment on, on any count (it stood as "Passes, on what is saved" for
+       // as long as the page was open)
+       conf.heard(t, (id) => (!r ? null : r.took.includes(id) ? 'took' : r.other.includes(id) ? 'other' : r.known ? 'not' : null), (id) => (r && r.runs ? r.runs[id] : null));
+-      if (stand() !== was) { this._applyCheckProblems(label); if (this._data.ui.current === label) this._renderChecks(); }
++      // checksRan applies the whole label's snapshot, even for an older ticket. Its current
++      // answers can change independently of the waiting flags on the submitted checks.
++      this._checkViewsChanged(label);
+       this._pageRefresh();
+       // (something it was given is another in Home Assistant, and this board hadn't heard: all of it is read anew)
+       const tries = conf.tries();
+diff --git a/custom_components/functions_board/frontend/ui/sandbox/explore.js b/custom_components/functions_board/frontend/ui/sandbox/explore.js
+index 176f379057126bec60d59898a7db648e77aaa0e2..0e43a23c260ace81245931606d5b65d36e7df2f3 100644
+--- a/custom_components/functions_board/frontend/ui/sandbox/explore.js
++++ b/custom_components/functions_board/frontend/ui/sandbox/explore.js
+@@ -3,7 +3,7 @@
+ // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
+ // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
+ // kept goes where every check and rule goes.
+-import { attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
++import { runCheck, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
+ 
+ const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000, SAMPLE = 24;
+ const asideKey = (id) => 'nostart|' + id;
+@@ -158,6 +158,7 @@ export const sandboxPartExplore = {
+     },
+     // a scenario as a check: its steps from the start it was found from, expecting what came of it (one that breaks a rule: the rule)
+     _sbxExCheck(s, say) {
++      if (s.out && s.out.uncertain) { say(s.out.uncertain); return null; }
+       const x = this._sbx.ex, acts = s.steps.filter((st) => st.op !== 'advance'), name = unhtml((acts.length ? acts : s.steps).slice(0, 3).map((st) => this._chkStepText(st)).join(', ')).slice(0, 160) || T('chk_default');
+       const expect = s.goal ? (s.goal.kind === 'rule' ? [s.goal.x] : [{ k: 'state', id: s.goal.x.entity, state: String(s.goal.found.hit.left) }]) : outcomeExpect(s.out);
+       return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, rec: x.start, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
+@@ -177,6 +178,24 @@ export const sandboxPartExplore = {
+       if (!r.ok) this._toast(r.said);
+     },
+     async _sbxExKeepSave(g, list) {
++      const x = g.ex, fn = x.label;
++      // Verify the actual normalized checks (trimmed steps, captured inputs and selection)
++      // before the single write. A deliberate counterexample is allowed to fail its rule.
++      const stop = (c, why) => ({ ok: false, said: T('sbx_ex_recheck', { name: c.name, why: why || T('sbx_ex_changed') }) });
++      if (x.verifying) return stop(list[0].c, T('sbx_ex_busy'));
++      x.verifying = true;
++      try {
++        const batch = await this._checksWith(fn, list.map((y) => y.c));
++        for (const [i, { c, s }] of list.entries()) {
++          const opts = await batch.of(batch.items[i], { ids: batch.ids[i], start: c.start });
++          const r = await runCheck(c, opts);
++          if (r.unsure || (!s.goal && !r.ok) || (s.goal && s.goal.kind === 'rule' && r.ok)) return stop(c, r.unsure);
++          if (this._sbx !== g || g.ex !== x || x.running || this._ver) return stop(c);
++        }
++        return await this._sbxExCommit(g, list);
++      } finally { x.verifying = false; }
++    },
++    async _sbxExCommit(g, list) {
+       const x = g.ex, fn = x.label;
+       const r = await this._boardChange(list.map((y) => ({ op: 'check', label: fn, id: y.c.id, on: null, to: y.c })), { label: fn, text: list.length > 1 ? P('chk_u_save_n', list.length) : T('chk_u_save', { name: list[0].c.name }) });
+       if (!r.ok) return r;
+@@ -396,8 +415,8 @@ export const sandboxPartExplore = {
+       });
+       // (0.39.0b12) a piece is said to be stuck only when it was looked for: not when the time ran out before, nor when nothing that starts it
+       // can be done here
+-      const none = r.pieces.filter((p) => p.level === 0 && p.none), yet = r.pieces.filter((p) => p.level < 2 && !p.looked && !none.includes(p));
+-      r.pieces.filter((p) => p.level < 2 && p.looked).forEach((p) => {
++      const none = r.pieces.filter((p) => p.level === 0 && p.none), yet = r.pieces.filter((p) => p.level < 2 && (!p.looked || r.incomplete.length) && !none.includes(p));
++      r.pieces.filter((p) => p.level < 2 && p.looked && !r.incomplete.length).forEach((p) => {
+         const meant = this._sbxExMeant(p.id), live = (this._hass.states[p.id] || {}).attributes || {}, ran = p.level === 0 && live.last_triggered ? Date.parse(live.last_triggered) : NaN;
+         const never = p.never.map((i) => toList(cfgOf(p.id).conditions != null ? cfgOf(p.id).conditions : cfgOf(p.id).condition)[i]).filter(Boolean).map((c) => esc(condText(c, ...this._condWords())));
+         const title = p.level ? T('sbx_ex_blocked', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` }) : T('sbx_ex_nostart', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` });
+@@ -408,12 +427,13 @@ export const sandboxPartExplore = {
+           apart: [meant ? btn({ kind: 'text', act: 'sbx-ex-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k: p.id }, label: T('cfl_back_a', { what: this._boxName(p.id) }) }) : meantBtn(p.id)] });
+         (meant ? aside : look).push(line);
+       });
++      r.incomplete.filter((s) => !r.loops.includes(s)).forEach((s, i) => look.push(result({ key: 'gap-' + i, how: 'look', cls: 'sbxf k-gap', title: esc(T('sbx_ex_gap')), say: esc(s.out.uncertain) + ' ' + this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
+       r.loops.forEach((s, i) => look.push(result({ key: 'l-' + i, how: 'look', cls: 'sbxf k-loop', title: esc(T('sbx_ex_loop_2')), say: this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
+       const started = r.pieces.filter((p) => p.level === 2).length, held = goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = goals.filter((gl) => gl.kind === 'rule').length + since;
+       const head = `<p class="sbxhead" role="status"><b>${esc(this._sbxExHead(r))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut', { done: r.singles.done, n: r.singles.n })) : ''}</p>${yet.length ? `<p class="muted sbxyet">${P('sbx_ex_yet', yet.length, { list: yet.map((p) => nm(p.id)).join(', ') })}</p>` : ''}`;
+       const more = `<div class="sbxgo">${btn({ act: 'sbx-ex-more', icon: 'mdi:magnify-plus-outline', text: T('sbx_ex_way_more') })}${shakeBtn}${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}${one}</div>`;
+       const lookHtml = look.length ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', look.length))}</h4><div class="sbxlook">${look.join('')}</div>` : r.singles && !yet.length ? `<p class="muted sbxclean">${T('sbx_ex_clean')}</p>` : '';
+-      const heldHtml = held.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
++      const heldHtml = held.length && !r.incomplete.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
+       const sinceHtml = since ? `<p class="sbxsince">${esc(P('sbx_ex_rules_since', since))} ${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}</p>` : '';
+       // scenarios to keep
+       // (0.39.0b11) first those that run what no saved check runs; the others, which add nothing to the checks, under a fold
+diff --git a/custom_components/functions_board/frontend/ui/saved.js b/custom_components/functions_board/frontend/ui/saved.js
+index a1cfc6b0bb91df3279f3fed09a97a226b7d31f18..2bb856b63974fba89263eff3ec6a77bbd703fa00 100644
+--- a/custom_components/functions_board/frontend/ui/saved.js
++++ b/custom_components/functions_board/frontend/ui/saved.js
+@@ -54,8 +54,7 @@ export const savedPart = {
+     _boardMoved(labels) {
+       const cur = this._data.ui.current;
+       if (labels.includes(cur) && this._data.functions.includes(cur)) {
+-        this._renderChecks();
+-        this._applyCheckProblems(cur);
++        this._checkViewsChanged(cur);
+         if (this._sbx) this._renderSbx();
+         this._checksSoon(cur);
+       }
+diff --git a/custom_components/functions_board/pastevents.py b/custom_components/functions_board/pastevents.py
+index 1d6da98a6db8445ac4a5457b84dfff3859a2866f..2e741a731220aa9a01ebb99790261bf9b0f74f69 100644
+--- a/custom_components/functions_board/pastevents.py
++++ b/custom_components/functions_board/pastevents.py
+@@ -44,7 +44,7 @@ def _rows(session: Any, types: tuple[str, ...], start: float, end: float, limit:
+ 
+     return list(
+         session.execute(
+-            select(Events.time_fired_ts, EventTypes.event_type, EventData.shared_data, Events.context_id_bin)
++            select(Events.time_fired_ts, EventTypes.event_type, EventData.shared_data, Events.context_id_bin, Events.context_parent_id_bin)
+             .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
+             .outerjoin(EventData, Events.data_id == EventData.data_id)
+             .where(EventTypes.event_type.in_(types), Events.time_fired_ts >= start, Events.time_fired_ts <= end)
+@@ -87,7 +87,8 @@ def _read(hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[st
+         until = min((x for x in (short, late) if x is not None), default=None)
+         by: dict[bytes, str] = {}
+         starts: list[dict[str, Any]] = []
+-        for ts, _kind, text, ctx in runs:
++        began: dict[bytes, float] = {}
++        for ts, _kind, text, ctx, parent in runs:
+             data = _data(text) or {}
+             eid = data.get("entity_id")
+             if not isinstance(eid, str):
+@@ -95,10 +96,17 @@ def _read(hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[st
+             # (the automation that began it: a script it calls shares its context and comes after)
+             if ctx is not None:
+                 by.setdefault(ctx, eid)
++                began.setdefault(ctx, ts)
+             if eid in automations and ts >= start:
+-                starts.append({"t": ts, "id": eid, "source": str(data.get("source") or "")})
++                row = {"t": ts, "id": eid, "source": str(data.get("source") or "")}
++                # Resolve the parent here. No recorder context IDs leave Home Assistant.
++                if not row["source"] and parent in by:
++                    row["caller"] = by[parent]
++                    if began[parent] < start:
++                        row["before"] = True
++                starts.append(row)
+         events: list[dict[str, Any]] = []
+-        for ts, kind, text, ctx in got:
++        for ts, kind, text, ctx, _parent in got:
+             data = _data(text)
+             one: dict[str, Any] = {"t": ts, "type": kind, "data": data or {}}
+             if data is None:
+diff --git a/custom_components/functions_board/websocket.py b/custom_components/functions_board/websocket.py
+index a34cfe5dab1b938bd5d27adaf3704e19eefddf55..b3a2dc3261007074a7c0fc1a7956e12abd13fc30 100644
+--- a/custom_components/functions_board/websocket.py
++++ b/custom_components/functions_board/websocket.py
+@@ -936,7 +936,7 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
+         # (its runs, a hundred of each automation at most: one that ran more often than that has earlier ones nobody can tell)
+         if any(len(runs) >= RUNS and runs[0][0] > start for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked):
+             out["left_out"] = sorted({*out["left_out"], "automation_triggered"})
+-        out["starts"] = sorted(({"t": r[0], "id": eid, "source": ""} for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked for r in runs if start <= r[0] <= end), key=lambda x: x["t"])
++        out["starts"] = sorted(({"t": r[0], "id": eid, "source": "", "unattributed": True} for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked for r in runs if start <= r[0] <= end), key=lambda x: x["t"])
+     out["heard"] = heard.between(msg["start"], msg["end"], msg["automations"]) if heard else {"items": [], "since": {}}
+     out["whose"] = await async_whose(hass, msg["entities"], start, end)
+     connection.send_result(msg["id"], out)
+diff --git a/docs/compare.md b/docs/compare.md
+index ca028b7c2657d16e691f8f307b176b75d1b7f3e9..fbc7ef41e63acfffee6190cb9c16b624b95f5dba 100644
+--- a/docs/compare.md
++++ b/docs/compare.md
+@@ -113,6 +113,11 @@ though*, and lists each thing, as saved and with your change:
+ Two runs in which something went by a value the sandbox doesn't know aren't called the same either, even with nothing to tell them apart:
+ the answer is that it can't tell.
+ 
++When two actions run at the same time, their order can matter. Suppose a light is on. Turning it off and then
++turning Away on keeps them apart. Reverse the two actions and they overlap for an instant. Compare shows the order
++in each version even if both end in exactly the same state. With an overlap limit of zero, the rule points to the
++step where both first became on.
++
+ ## Whose change it was
+ 
+ A change your automation made is left out, since each version makes its own. A change you made, or another automation, happens to both. So for
+@@ -125,7 +130,9 @@ of an automation or a script, or a person who did it in Home Assistant.
+   was another one then, or something started it that the record doesn't name), the change stays, for both, and the answer is **Can't tell**
+   where it hangs on it: *did something in these days at a moment when nothing starts it in the replay*.
+ - **Run by hand, or by a call**: Home Assistant records that start, without a trigger. It is played at its moment, for both versions, and
+-  without the automation's conditions, as Home Assistant runs it. If your change is to those conditions, it says that they may have been asked.
++  without the automation's conditions, as Home Assistant normally runs it. If your change is to those conditions, it says that they may have been asked.
++  Two direct calls stay separate even at the same time. When the recorder links a call to another automation being replayed,
++  each version makes its own call. This lets an edit take the call out. A run list without a recorded cause leaves the answer uncertain.
+ - **Recorded as yours, or another automation's**: it stays, for both, even where it is just what your automation had set.
+ - **Nobody recorded whose it was**: a wall switch, a remote that isn't Home Assistant's, or a device that answers more than 5 seconds after it was
+   told. Then it goes by what the change looks like: it is just what your automation had set, or a step on its way there. That is a guess, and is
+diff --git a/docs/dev/sandbox.md b/docs/dev/sandbox.md
+index 1724dc88414fc990fd000ae133198f9594c75a58..3ab7c074051beef8fb9f3c189d07b2e06cf506c8 100644
+--- a/docs/dev/sandbox.md
++++ b/docs/dev/sandbox.md
+@@ -138,9 +138,10 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
+   (`setaside.py`), by a mark of its triggers and conditions.
+ - **What isn't a state, in history** (0.39.0, `lib/sandbox/past.js`, `pastevents.py`): Home Assistant's history commands give
+   states only. `functions_board/past_events` reads the recorder's events of the kinds a function listens for (`sbxHears`), with
+-  the automation whose run fired each (`by`, by context), and when automations with a trigger that is never an event were
+-  started. `sbxPast` makes events and starts of them and says what isn't known; `sbxHistory` puts them among the changes;
+-  `sbxOwn` drops one the sandbox did by itself (a timer of its own finishing, a start that came about).
++  the automation whose run fired each (`by`, by context), and starts of every automation in scope. `ask` covers direct
++  calls independently of `blind`, which classifies unseen triggers. The recorder resolves a parent to `caller` locally.
++  `sbxPast` lets the replay generate internal calls, preserves external occurrences and flags `unattributed` fallback rows.
++  `sbxHistory` puts them among the changes. `sbxOwn` can reconcile events and MQTT only. Time proximity cannot erase a start.
+ - **What nobody records** (0.39.0, `heard.py`, `Heard`, store `heard`, option `hear`): messages on MQTT, webhooks, sentences. The
+   rule: never listen in a way that answers. MQTT is subscribed to on the topics the automations that are on name (a wait's too), so
+   every message is there, matching or not; retained ones aren't messages. Webhooks, sentences and a device's MQTT trigger are read
+@@ -478,6 +479,16 @@ about (`BoardData.asked`), what a kept answer is of (`Checks.ruled`) and the pie
+ (`{ what: 'sources', ids }`, ids null for many: `_tell_anew`) and looks at each function. An entity Home Assistant knows and hasn't set
+ up has no rule *that can be told*: left out by `given_now`, so the answer is "not known", and looked at when it comes.
+ 
++**What a run proves** lives in `lib/sandbox/evidence.js`. Collect `runEvidence` after evaluating expectations and before
++reducing the trace. Keep the `asked` and `gaps` fields with each reduced run. `evidenceComplete` gates confirmed outcomes and
++suggestion support. An incomplete example remains available through Show. `_sbxExKeepSave` verifies the normalized selection
++with `runCheck` before writing. `_checkViewsChanged` refreshes a label’s views after local runs, confirmations and board changes.
++
++**Order within one instant** matters for rules and comparisons. Keep the log order when comparing semantic entries.
++`earlierOrder` finds an earlier state permutation even when a later state differs. `allDiff` also handles otherwise identical
++sets of calls and events. For an overlap, `stretches` carries the starting log position to Compare. Log positions identify
++a witness inside one run. They do not establish equality across runs.
++
+ **What a run did has one teller**, `lib/sandbox/outcome.js`. `effectOf(entry)`: the state and the values that changed with it, without
+ those that say nothing of it (`IDLE`, `again`: a closed cover's position of 0, how much of a timer is left). `effectSig` is that as
+ one text; `leftBy(entries, get)` what is left at the end. Compare, Explore's outcomes and Keep, Shake it and Save as a check all ask
+diff --git a/docs/sandbox.md b/docs/sandbox.md
+index d0b05e018f1612f805bbe2085d1526d96d7be3db..646a4d18697e9f9ff4589f8d83af8b1bce060480 100644
+--- a/docs/sandbox.md
++++ b/docs/sandbox.md
+@@ -288,6 +288,12 @@ A change that leaves the state as it was says what did change: *Thermostat: Fan
+ changed" when the state is the same). Each is editable in
+ place (**Set…**), and **Put back** returns it to your home's value.
+ 
++**Couldn’t confirm this scenario** means the sandbox had to rely on something it couldn’t determine.
++For example, a lighting profile may set the brightness that a later condition reads. Use **Show** to inspect the steps.
++The scenario contributes no support to a suggested rule. When you keep examples, the board replays the checks with
++their captured inputs and selected expectations. If it can’t confirm one, the whole selection stays unsaved.
++A scenario chosen to demonstrate a broken rule should still break that rule on replay.
++
+ **Explore** finds what nobody thought to try: a piece that never gets to run, a way to break a rule, two automations that pull
+ one thing two ways. It looks for a way to make each automation and script of the function run. It does each thing that could happen
+ here by itself (every value Set offers, every button, event, message, webhook, tag and sentence, a script run as something outside the
+diff --git a/tests/backend/test_pastevents.py b/tests/backend/test_pastevents.py
+index 347146e04443f05cfbf7536291ad5835156e9b3a..696430248b0914ec83c54e38945b11300561de4a 100644
+--- a/tests/backend/test_pastevents.py
++++ b/tests/backend/test_pastevents.py
+@@ -29,6 +29,8 @@ async def _home(hass: HomeAssistant) -> None:
+     assert await async_setup_component(hass, "automation", {"automation": [
+         {"id": "pe_press", "alias": "On the press", "triggers": [{"trigger": "event", "event_type": "remote_pressed", "event_data": {"button": "a"}}],
+          "actions": [{"event": "lamp_told", "event_data": {"to": "on"}}]},
++        {"id": "pe_caller", "alias": "Caller", "triggers": [{"trigger": "event", "event_type": "invoke"}],
++         "actions": [{"action": "automation.trigger", "target": {"entity_id": "automation.another"}}]},
+         {"id": "pe_other", "alias": "Another", "triggers": [{"trigger": "event", "event_type": "never"}], "actions": []},
+     ]})
+     entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
+@@ -162,6 +164,7 @@ async def test_what_was_heard_needs_no_recorder_and_tables_that_cant_be_read_are
+     monkeypatch.setattr(pastevents, "_read", broken)
+     res = (await _ask(ws, **want))["result"]
+     assert [e["type"] for e in res["events"]] == ["remote_pressed", "remote_pressed"] and res["left_out"] == ["lamp_told"] and "unread" not in res
++    assert res["starts"][0]["unattributed"] is True
+     assert [(s["id"], s["source"]) for s in res["starts"]] == [("automation.on_the_press", "")] and abs(res["starts"][0]["t"] - time.time()) < 60
+     # an event the automation fired itself is known as its own when heard too
+     board.heard.since["event|never"] = time.time() - 120
+@@ -223,3 +226,16 @@ async def test_whose_it_was_is_not_known_where_the_tables_cant_be_read(recorder_
+     monkeypatch.setattr(pastevents, "_whose", broken)
+     res = await _ask(await hass_ws_client(hass), entities=["input_boolean.lamp"], event_types=["remote_pressed"])
+     assert res["success"] and res["result"]["whose"] == {} and res["result"]["left_out"] == []
++
++
++async def test_distinct_calls_and_parent(recorder_mock, hass: HomeAssistant, hass_ws_client) -> None:
++    """Only the nested call has a recorded parent, even when all three arrive together."""
++    await _home(hass)
++    eid = "automation.another"
++    for _ in range(2):
++        await hass.services.async_call("automation", "trigger", {"entity_id": eid}, blocking=True)
++    hass.bus.async_fire("invoke")
++    await hass.async_block_till_done()
++    await async_wait_recording_done(hass)
++    res = (await _ask(await hass_ws_client(hass), event_types=[], automations=[eid]))["result"]
++    assert [(r["source"], r.get("caller")) for r in res["starts"]] == [("", None), ("", None), ("", "automation.caller")]
+diff --git a/tests/board/compare.test.js b/tests/board/compare.test.js
+index b7be6dc41890857b9d60b32264fcddea321d5f1d..df4401ecc394d58e7637fb6fa3a65fd6bfd8f3bd 100644
+--- a/tests/board/compare.test.js
++++ b/tests/board/compare.test.js
+@@ -682,3 +682,38 @@ test('0.39.0 Compare on history with no change in it: a rule broken all along is
+   check('0.39.0b9 ... and where it was unavailable all day: can\'t tell, never "nothing"', /^Can.t tell/.test(d.v), d);
+   done();
+ });
++
++test('0.39.0b16 Evidence from recorded calls survives the whole comparison', async ({ browser, fake }) => {
++  const send = { action: 'notify.phone', data: { message: 'Open' } }, own = cfg('05:30:00');
++  own.actions = [send]; own.conditions[0].state = 'on';
++  const fn = { id: 'fn-rules', name: 'Rules', at: 1, items: [], start: {}, answers: [], steps: [{ op: 'next' }], expect: [{ k: 'atmost', id: LIGHT, is: 'on', secs: 5 }] };
++  const { page } = await ready(browser, fake, [fn], undefined, own);
++  fake.config.components = [...new Set([...(fake.config.components || []), 'history'])];
++  await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
++  await until(() => el(page, (b) => b._hass.config.components.includes('history') || null), 5000);
++  fake.history = (from) => Object.fromEntries([LIGHT, AWAY, K].map((id) => [id, [{ s: id === K ? 'on' : 'off', a: {}, lu: from / 1000 }]]));
++  const t = Math.floor(Date.now() / 1000) - 3600, start = { id: K, t, source: '' };
++  fake.past = { starts: [start] };
++  await el(page, (b, x) => { const t = b._tune.cur.items[0]; t.draft = { ...t.draft, actions: x }; b._tuneDraw(); }, [send, { action: 'light.toggle', target: { entity_id: LIGHT } }]);
++  await open(page); await over(page);
++  const asked = fake.calls.some((c) => /past_events/.test(c.type) && c.msg.automations.includes(K)), single = (await say(page, '.cmp')).join();
++  check('0.39.0b16 Evidence requests a timed automation and plays its manual start', asked && /Newly broken/.test(single), single);
++  fake.past.starts.push({ ...start, t: t + 2 });
++  await el(page, (b) => b._cmpSet({ days: 3 })); await over(page);
++  const pair = (await say(page, '.cmp')).join();
++  check('0.39.0b16 Evidence keeps the second toggle two seconds later', /Still passes/.test(pair) && /2 s longer/.test(pair), pair);
++  done();
++});
++
++test('0.39.0b16 Evidence inside a single tick reaches the explanation', async ({ browser, fake }) => {
++  const off = { action: 'light.turn_off', target: { entity_id: LIGHT } }, on = { action: 'input_boolean.turn_on', target: { entity_id: AWAY } };
++  const ck = checkOf('c1', 'Dawn', false, [{ k: 'state', id: AWAY, state: 'on' }, { ...RULE, secs: 0 }]);
++  ck.start[LIGHT].state = 'on'; ck.steps = [{ op: 'advance', ms: 45 * 60000 }];
++  const { page } = await ready(browser, fake, [ck], undefined, { ...cfg('05:30:00'), actions: [off, on] });
++  await el(page, (b, x) => { const t = b._tune.cur.items[0]; t.draft = { ...t.draft, actions: x }; b._tuneDraw(); }, [on, off]);
++  await open(page); await over(page);
++  const text = (await say(page, '.cmp')).join(), entry = (await say(page, '.cmpm.bad')).join();
++  check('0.39.0b16 Evidence shows both orders without claiming equality', /Newly broken/.test(text) && /order changed.*Bed Light.*Away.*Away.*Bed Light/.test(text) && !/same things|exactly the same/i.test(text), text);
++  check('0.39.0b16 Evidence points to the transition that began the overlap', /Away → on/.test(entry) && !/Bed Light → off/.test(entry), entry);
++  done();
++});
+diff --git a/tests/board/explore.test.js b/tests/board/explore.test.js
+index 8d33db4d1be5e760d93533196a4e0d51d8c174c9..1dce76a00c00b6f32128dca187e519b731630bcf 100644
+--- a/tests/board/explore.test.js
++++ b/tests/board/explore.test.js
+@@ -459,3 +459,28 @@ test('0.39.0b12 Explore over a slow connection: templates asked together and onc
+   check('0.39.0b12 Explore over a slow connection: no errors', page.logs.length === 0, page.logs);
+   done();
+ });
++
++test('0.39.0b16 Evidence of an unknown decision stays inspectable in Explore', async ({ browser, fake }) => {
++  test.setTimeout(120000);
++  const { page } = await imported(browser), lid = await openFn(page, /garage/i);
++  await fake.setState(MOTION, 'off', { friendly_name: 'Hall motion', device_class: 'motion' });
++  await fake.setState(LAMP, 'on', { friendly_name: 'Hall light', supported_color_modes: ['hs'], color_mode: 'hs', brightness: 20, hs_color: [10, 10] });
++  await fake.setState(GUEST, 'off', { friendly_name: 'Pump', editable: true });
++  await addPiece(page, fake, 'automation.fb_on', { alias: 'Pump after motion', description: '', mode: 'single', triggers: on('on'), conditions: [],
++    actions: [...lamp('turn_on', { profile: 'relax' }), { condition: 'numeric_state', entity_id: LAMP, attribute: 'brightness', below: 50 }, { action: 'input_boolean.turn_on', target: { entity_id: GUEST } }] }, [lid]);
++  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
++  await until(() => el(page, (b) => b._model.nodes.has('automation.fb_on') || null), 8000);
++  await explore(page);
++  const why = (await txt(page, '.sbex .k-gap')).join(), said = (await txt(page, '.sbex .sbxsc')).join();
++  check('0.39.0b16 Evidence leaves the uncertain pump for inspection only', /Hall light.*brightness.*Show/.test(why) && !/Keep/.test(why) && !/Pump goes/.test(said), [why, said]);
++  // Corrupt only the second normalized example at the save boundary. Nothing in the batch may be committed.
++  const refused = await el(page, async (b) => {
++    const g = b._sbx, list = g.ex.res.scenarios.slice(0, 2).map((s) => ({ s, c: b._sbxExCheck(s, () => {}) }));
++    if (list.length !== 2 || list.some((y) => !y.c)) return null;
++    list[1].c.expect = [{ k: 'state', id: 'light.fb_hall', state: 'impossible' }];
++    const answer = await b._sbxExKeepSave(g, list);
++    return { ok: answer.ok, why: answer.said, kept: b._checksOf(g.label).length };
++  });
++  check('0.39.0b16 Evidence requires the whole selection to replay before saving', refused && !refused.ok && !refused.kept && /Nothing saved/.test(refused.why), refused);
++  done();
++});
+diff --git a/tests/board/panel.test.js b/tests/board/panel.test.js
+index f85ac9e84e450ff7cc2638177615816ba067b5ac..cd6bdfebf1eb5e49584b03aecdd040781e5b89e4 100644
+--- a/tests/board/panel.test.js
++++ b/tests/board/panel.test.js
+@@ -994,3 +994,30 @@ test('0.39.0b16 A check that was refused is no pass until a run of it is taken:
+   check('0.39.0b16 (F01) no errors', page.logs.filter((x) => !/no answer/.test(JSON.stringify(x))).length === 0, page.logs);
+   await ctx.close();
+ });
++
++test('0.39.0b16 Evidence withdrawn by a later snapshot leaves the open panel', async ({ browser, fake }) => {
++  test.setTimeout(90000);
++  const { ctx, page } = await imported(browser), lid = await openFn(page, /garage/i), A = 'automation.garage_start_open_timer';
++  await el(page, (b, l) => fbSeed(b, l, [{ id: 'k1', name: 'Opens', at: 1, items: [], start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} }, 'input_boolean.garage_auto_close': { state: 'off', attributes: {} } }, steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], answers: [], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), lid);
++  const sent = () => (fake.resultsSent || []).filter((r) => r.label === lid).length;
++  const asked = () => fake.calls.filter((c) => c.type === 'functions_board/check_results').length;
++  const run = () => el(page, (b, l) => b._runChecks(l, null, true), lid);
++  const panel = () => el(page, (b) => b.shadowRoot.querySelector('.fchk').textContent);
++  await el(page, (b) => b._openChecks());
++  await until(async () => sent() && /Passes/.test(await panel()) || null, 10000);
++  const before = sent(), calls = asked();
++  let release;
++  fake.holdResults = new Promise((resolve) => { release = resolve; });
++  await run();
++  await until(() => asked() > calls || null, 8000);
++  fake.holdResults = null;
++  await run();
++  await until(() => sent() > before || null, 8000);
++  fake.givenNow = { [A]: 'f'.repeat(18) };
++  release();
++  await until(() => el(page, (b, l) => b._sync.results[l].k1.current === false && b._checkStand(l).old === 1 || null, lid), 8000);
++  const text = await panel();
++  check('0.39.0b16 Evidence withdrawal removes the open pass', !/Passes|on what is saved/.test(text) && /not run yet/i.test(text), text);
++  await ctx.close();
++  done();
++});
+diff --git a/tests/claims.test.js b/tests/claims.test.js
+index 665554c4e12ece02ea4e70b83d9fc9f6e998ec11..1dfea038cd93b0a532ffaa4fafec4c4e60bbe378 100644
+--- a/tests/claims.test.js
++++ b/tests/claims.test.js
+@@ -116,7 +116,7 @@ function readRuns(log, id) {
+ const ASIDE = ['id', 'cause', 'follows', 'vars', 'why', 'text', 'partly'];
+ const canonOf = (v) => (Array.isArray(v) ? v.map(canonOf) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonOf(v[k])])) : v);
+ const wholeOf = (log) => log.filter((e) => ['state', 'call', 'event', 'mqtt'].includes(e.kind) || (e.kind === 'run' && e.started != null))
+-  .map((e) => JSON.stringify(canonOf(Object.fromEntries(Object.entries(e).filter(([k]) => !ASIDE.includes(k)).concat(e.kind === 'call' ? [['ents', (e.ents || []).slice().sort()]] : []))))).sort();
++  .map((e) => JSON.stringify(canonOf(Object.fromEntries(Object.entries(e).filter(([k]) => !ASIDE.includes(k)).concat(e.kind === 'call' ? [['ents', (e.ents || []).slice().sort()]] : [])))));
+ // (stopped at the sandbox's limit, as something that goes round for ever: the log says so for good. `eng.halted` says it only until the next step,
+ // and a weekly run of 20,000 found the one home in which the loop began two steps before the end)
+ const looped = (log) => log.some((e) => e.gap === 'halted');
+diff --git a/tests/compare.test.js b/tests/compare.test.js
+index 28b07e5f8a1b616c2310db12a7c4a019b630103f..1ab44dfe5c2f65ff296fd49e0cecda4fc3215d6b 100644
+--- a/tests/compare.test.js
++++ b/tests/compare.test.js
+@@ -41,6 +41,12 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
+       const c = L.cleanCheck({ id: 'c', name: 'c', at: T1, items: [M], start: st, answers: [], steps: steps || [{ op: 'set', id: MO, state: 'on' }, { op: 'advance', ms: 3000 }], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+       return L.cmpPut(c, await L.cmpRun(c, o, { items: a }), await L.cmpRun(c, o, { items: b }));
+     };
++    {
++      const a = { action: 'light.turn_off', target: { entity_id: LAMP } }, b = { action: 'input_boolean.turn_on', target: { entity_id: VACATION } };
++      const day = { lamp: 'on', more: { [VACATION]: S('off') } };
++      const swapped = await put(mk([a, b]), mk([b, a]), day), control = await put(mk([a, b]), mk([a, b]), day);
++      check('0.39.0b16 Evidence preserves order without an overlap expectation', swapped.same === false && L.cmpDiffers(swapped) && swapped.first?.kind === 'order' && swapped.first.root === M && swapped.first.key === VACATION && control.same === true, swapped.rest);
++    }
+     const vals = (r) => L.cmpValued(r).map((v) => `${v.key} ${v.attr} ${v.saved}>${v.edited}`).join(', ');
+     const off = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 220 })])), was = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 220 })]), { lamp: 'on' });
+     check('values: a light turned on at another brightness passes "ends on", and the brightness is told, whether it was off or on before', [off, was].every((r) => r.outcome === 'same' && r.diffs.length === 1 && vals(r) === `${LAMP} brightness 40>220` && L.cmpMoved(r).side === 'vals'), [vals(off), vals(was), off.outcome]);
+@@ -226,6 +232,23 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
+     const [a, b] = [await L.cmpRun(c, o, { items }), await L.cmpRun(c, o, { items: edited || items })];
+     return { pe, h, c, r: L.cmpPut(c, a, b), lamp: (side) => L.cmpLane(L.cmpPut(c, a, b), side, LAMP).map((x) => `${(x.t - EV0) / 1000}:${x.s}`).join() };
+   };
++  {
++    const target = { id: 'automation.toggle', cfg: { triggers: [{ trigger: 'time', at: '19:30:00' }], actions: [{ action: 'light.toggle', target: { entity_id: LAMP } }] } };
++    const ask = L.sbxHears([target, press, tagged, mq(), target, { id: 'script.test', cfg: {} }]);
++    check('0.39.0b16 Evidence requests all automation starts once per ID', ask.ask.join() === [target.id, press.id, tagged.id, mq().id].join(), ask.ask);
++    const start = (at, extra) => ({ id: target.id, t: sec(at), source: '', ...extra });
++    const counts = [];
++    for (const delta of [0, 0.007, 0.1, 2, 3, 4]) {
++      const proof = await played([target], { starts: [start(1), start(1 + delta)] });
++      counts.push([proof.h.starts, proof.c.steps.filter((s) => s.op === 'run').length, proof.r.edited.log.filter((e) => e.kind === 'call' && e.svc === 'light.toggle').length]);
++    }
++    check('0.39.0b16 Evidence each occurrence is retained even at the same instant', counts.every((x) => x.join() === '2,2,2'), counts);
++    const caller = { id: 'automation.outer', cfg: { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ action: 'automation.trigger', target: { entity_id: target.id } }] } };
++    const nested = await played([caller, target], { events: [{ t: sec(10), type: 'go' }], starts: [start(10, { caller: caller.id }), start(10.01)] }, [{ ...caller, cfg: { ...caller.cfg, actions: [] } }, target]);
++    check('0.39.0b16 Evidence replays only the external occurrence when the draft removes a nested call', nested.h.starts === 1 && nested.lamp('saved') === '0:off,10:on,10.01:off' && nested.lamp('edited') === '0:off,10.01:on', [nested.lamp('saved'), nested.lamp('edited')]);
++    const unproven = [null, { starts: [start(1, { unattributed: true })] }, { left_out: ['automation_triggered'] }, { starts: [start(1, { caller: target.id, before: true })] }].map((r) => L.sbxPast(r, L.sbxHears([target]), [target]));
++    check('0.39.0b16 Evidence never turns a missing source into a manual call', unproven.every((p) => p.unknown.length && !p.starts.length), unproven);
++  }
+   const p1 = await played([press, mq()], past);
+   check('past: a recorded press starts what it started; one of their own isn\'t played again; an MQTT button\'s start is, at its time', p1.lamp('saved') === '0:off,60:on,90:off' && p1.h.n === 2 && p1.pe.unknown.length === 0, [p1.lamp('saved'), p1.h.steps]);
+   const slow = { id: 'automation.press', cfg: Object.assign({}, press.cfg, { triggers: [{ trigger: 'event', event_type: 'remote', event_data: { button: 'c' } }] }) };
+diff --git a/tests/explore.test.js b/tests/explore.test.js
+index c78a349222d3fd2c34cab5e65308068ed6dab2ae..f641de7565b09bf54a5690bc507801dadf79963e 100644
+--- a/tests/explore.test.js
++++ b/tests/explore.test.js
+@@ -20,6 +20,27 @@ const mkOf = (items, states, more) => () => new L.Sandbox(opts(withOn(items, sta
+ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.id}=${s.state}`).join(',');
+ 
+ (async () => {
++  {
++    const pump = 'input_boolean.pump', states = { ...home, [pump]: S('off'), [LAMP]: S('on', { supported_color_modes: ['hs'], color_mode: 'hs', brightness: 20, hs_color: [10, 10] }) };
++    const go = { op: 'set', id: MOTION, state: 'on' }, plans = [[go], [{ wait: 15000 }, go]];
++    const run = async (data, loop = false) => {
++      const items = [auto('watch', { triggers: [on(MOTION, 'on')], actions: [{ ...call('light.turn_on', LAMP), data }, { condition: 'numeric_state', entity_id: LAMP, attribute: 'brightness', below: 50 }, call('input_boolean.turn_on', pump), ...(loop ? [call('input_boolean.turn_on', GUEST)] : [])] })];
++      if (loop) items.push(auto('loop', { mode: 'parallel', max: 1000, triggers: [{ trigger: 'state', entity_id: GUEST }], actions: [call('input_boolean.toggle', GUEST)] }));
++      const ex = L.reachNew(items.map((x) => x.id));
++      await L.sbxShakeRun(mkOf(items, states), ex, plans, { tz: TZ });
++      const r = L.reachResult(ex), scenario = r.incomplete[0] || r.all.get(r.outcomes[0].key);
++      const c = L.cleanCheck({ id: 'c', name: 'Example', at: T0, items: items.map((x) => x.id), start: states, steps: scenario.steps, answers: [], expect: [{ k: 'state', id: pump, state: 'on' }] });
++      const check = await L.runCheck(c, opts(withOn(items, states), items));
++      return { runs: ex.runs, uncertain: scenario.out.uncertain, offered: L.outcomeExpect(scenario.out), check: check.unsure, ok: check.ok, outcomes: r.outcomes.length, loops: r.loops.length };
++    };
++    const yes = await run({ brightness: 20 }), dim = await run({ profile: 'relax' }), cut = await run({ brightness: 20 }, true);
++    const pumpRule = (rows) => L.suggestRules(rows, states).find((s) => s.x.id === pump);
++    check('0.39.0b16 Evidence permits a known decision and its suggestion', yes.ok && yes.outcomes && yes.offered.some((x) => x.id === pump) && pumpRule(yes.runs)?.n === 2, yes.check);
++    check('0.39.0b16 Evidence excludes a decision on unknown brightness and a truncated run', /brightness/.test(dim.uncertain) && cut.loops && [dim, cut].every((x) => x.check === x.uncertain && !x.outcomes && !x.offered.length && !pumpRule(x.runs)), [dim.check, dim.uncertain, cut.check, cut.uncertain]);
++    check('0.39.0b16 Evidence missing from a reduced trace cannot support a suggestion', !pumpRule(yes.runs.map(({ evidence, ...rest }) => rest)) && !L.outcomeExpect({ states: [{ id: pump, state: 'on' }] }).length);
++    const mixed = pumpRule([...yes.runs, ...dim.runs, ...cut.runs]);
++    check('0.39.0b16 Evidence counts incomplete support as open', mixed && mixed.n === 2 && mixed.of === 6 && mixed.open === 4, mixed);
++  }
+   const lightOn = auto('light_on', { triggers: [on(MOTION, 'on')], actions: [call('light.turn_on', LAMP)] });
+   const lightOff = auto('light_off', { triggers: [on(MOTION, 'off', { for: '00:05:00' })], actions: [call('light.turn_off', LAMP)] });
+   const guest = auto('guest', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'state', entity_id: GUEST, state: 'on' }], actions: [call('fan.turn_on', FAN)] });
+@@ -212,30 +233,31 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
+   const has = (x) => sug.some((s) => Object.entries(x).every(([k, v]) => s.x[k] === v));
+   check('suggest: what answers what, read from the scenarios: the light comes on with motion', has({ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }), sug.map((s) => s.x));
+   check('suggest: each is shown by at least two scenarios and broken by none', sug.every((s) => s.n >= 2 && s.of === ex.runs.length) && sug.length <= 8, sug);
+-  const once = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
++  const evidence = { asked: null, gaps: [] }; // Synthetic, complete scenario traces below.
++  const once = (t0) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+   {
+     // (0.39.0b16, an outside audit, F) motion again two seconds before the scenario ends: whether the lamp answers that in time isn't known. Each of
+     // these was counted as showing the rule, by its first answer: "shown by 2 scenarios of 2"
+-    const cut = (t0) => ({ t0, end: t0 + 100000, log: [...once(t0).log, { id: 3, t: t0 + 50000, key: LAMP, from: 'on', to: 'off', you: false, set: true }, { id: 4, t: t0 + 60000, key: MOTION, from: 'on', to: 'off', you: true, set: false }, { id: 5, t: t0 + 98000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] });
++    const cut = (t0) => ({ evidence, t0, end: t0 + 100000, log: [...once(t0).log, { id: 3, t: t0 + 50000, key: LAMP, from: 'on', to: 'off', you: false, set: true }, { id: 4, t: t0 + 60000, key: MOTION, from: 'on', to: 'off', you: true, set: false }, { id: 5, t: t0 + 98000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] });
+     const lit = (l) => L.suggestRules(l, home, []).find((x) => x.x.k === 'within' && x.x.id === LAMP && x.x.other === MOTION), none = lit([cut(0), cut(500000)]), some = lit([cut(0), cut(500000), once(1000000), once(1500000)]), all = lit([once(0), once(500000)]);
+     check('0.39.0b16 (F) a scenario that ends before the rule\'s time is up shows nothing of the rule: two of those offer none, and beside two that do show it they are counted apart', !none && !!some && [some.n, some.of, some.open].join() === '2,4,2' && [all.n, all.of, all.open].join() === '2,2,0', [none, some, all]);
+   }
+   check('suggest: one scenario alone doesn\'t make a rule; two that show it do', L.suggestRules([once(0)], home, []).length === 0 && L.suggestRules([once(0), once(500000)], home, []).some((x) => x.x.k === 'within' && x.x.id === LAMP && x.n === 2), L.suggestRules([once(0)], home, []));
+   // (after 0.39.0b13, an outside audit, D04) scenarios are counted, not how often it happened in them
+   {
+-    const stays = (t0, secs) => { let t = t0 + 1000; const log = []; secs.forEach((n, i) => { log.push({ id: 2 * i + 1, t, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2 * i + 2, t: t + n * 1000, key: LAMP, from: 'on', to: 'off', you: false, set: true }); t += n * 1000 + 60000; }); return { t0, end: t0 + 2e6, log }; }, of = (...runs) => { const x = L.suggestRules(runs, home, []).find((q) => q.x.k === 'atmost' && q.x.id === LAMP); return x ? [x.n, x.of, x.x.secs].join() : null; };
+-    const one = of(stays(0, [100, 300, 200])), two = of(stays(0, [100, 300, 200]), stays(5e6, [50])), three = of(stays(0, [100, 300, 200]), stays(5e6, [50]), { t0: 1e7, end: 1.1e7, log: [] }), least = of(stays(0, [50]), stays(5e6, [300]));
++    const stays = (t0, secs) => { let t = t0 + 1000; const log = []; secs.forEach((n, i) => { log.push({ id: 2 * i + 1, t, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2 * i + 2, t: t + n * 1000, key: LAMP, from: 'on', to: 'off', you: false, set: true }); t += n * 1000 + 60000; }); return { evidence, t0, end: t0 + 2e6, log }; }, of = (...runs) => { const x = L.suggestRules(runs, home, []).find((q) => q.x.k === 'atmost' && q.x.id === LAMP); return x ? [x.n, x.of, x.x.secs].join() : null; };
++    const one = of(stays(0, [100, 300, 200])), two = of(stays(0, [100, 300, 200]), stays(5e6, [50])), three = of(stays(0, [100, 300, 200]), stays(5e6, [50]), { evidence, t0: 1e7, end: 1.1e7, log: [] }), least = of(stays(0, [50]), stays(5e6, [300]));
+     check('0.39.0b14 (D04) suggest: three times in one scenario is one scenario, and no rule; with another it is 2 of 2, and 2 of 3 beside one without it, for as long as the longest', one === null && two === three.replace(',3,', ',2,') && two.startsWith('2,2,') && two === least, [one, two, three, least]);
+   }
+   // (0.39.0b8) two things answer motion: a light coming on, seen twice, and a fan's mode, seen every time: the state comes first
+-  const fan = 'fan.f', lit = (t0, on) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1400, key: fan, from: 'on', to: 'on', attrs: { preset_mode: 'high' }, you: false, set: true }]
++  const fan = 'fan.f', lit = (t0, on) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1400, key: fan, from: 'on', to: 'on', attrs: { preset_mode: 'high' }, you: false, set: true }]
+     .concat(on ? [{ id: 3, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] : []) });
+   const dark = (a) => [once(0), once(500000), Object.assign(once(900000), { vague: (id, attr) => id === LAMP && attr === a })];
+   check('0.39.0b16 suggest: a rule about what wasn\'t known in one of the scenarios isn\'t offered, and one about the rest of it is', !L.suggestRules(dark(''), home, []).some((x) => x.x.id === LAMP) && L.suggestRules(dark('brightness'), home, []).some((x) => x.x.id === LAMP && x.n === 3), [dark('')].map((r) => L.suggestRules(r, home, [])));
+   const both = L.suggestRules([lit(0, true), lit(500000, true), lit(1000000), lit(1500000)], Object.assign({}, home, { [LAMP]: S('on'), [fan]: S('on', { preset_mode: 'low' }) }), []).filter((y) => y.x.k === 'within');
+   check('0.39.0b8 suggest: rules about states come before those about an attribute, however often each was seen', both.length === 2 && both[0].x.id === LAMP && !both[0].x.attr && both[1].x.attr === 'preset_mode' && both[1].n > both[0].n, both.map((y) => [y.x.id, y.x.attr, y.n]));
+   check('suggest: a rule the function has already is not offered again', !L.suggestRules(ex.runs, withOn(items), [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 30 }]).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
+-  check('suggest: nothing is offered that a scenario breaks', !L.suggestRules(ex.runs.concat([{ t0: 0, end: 100000, log: [{ id: 1, t: 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] }]), withOn(items), []).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
++  check('suggest: nothing is offered that a scenario breaks', !L.suggestRules(ex.runs.concat([{ evidence, t0: 0, end: 100000, log: [{ id: 1, t: 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] }]), withOn(items), []).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
+ 
+   // ---- (0.39.0b3) a change that leaves the state as it was: an attribute set (a thermostat's fan, a light's brightness).
+   // Found on a real home: stove on → the thermostat's fan on was offered as "the thermostat must be heat within 10 s"
+@@ -259,21 +281,21 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
+     const look2 = L.reachLook(e2);
+     check('reach: scenarios that end with another fan mode end another way', JSON.stringify(look2.out.attrs) === JSON.stringify([{ id: ZONE, attrs: { fan_mode: 'auto' } }]) && L.sigOf(look.out) !== L.sigOf(Object.assign({}, look.out, { attrs: look2.out.attrs })) && L.sigOf(look.out) === L.sigOf(JSON.parse(JSON.stringify(look.out))), [look.out, look2.out]);
+     // a measurement at one exact number is no start for a rule, and no answer to one
+-    const num = (t0, v) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: AIR, from: '700', to: v, you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
++    const num = (t0, v) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: AIR, from: '700', to: v, you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+     check('suggest: a measurement at one exact number is no start for a rule ("when it becomes 1,101 ppm")', L.suggestRules([num(0, '1101'), num(500000, '1101')], hm, []).length === 0, L.suggestRules([num(0, '1101'), num(500000, '1101')], hm, []).map((x) => x.x));
+-    const same = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: ZONE, from: 'heat', to: 'heat', you: false, set: true, attrs: { fan_mode: 'on' } }, { id: 3, t: t0 + 2000, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
++    const same = (t0) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: ZONE, from: 'heat', to: 'heat', you: false, set: true, attrs: { fan_mode: 'on' } }, { id: 3, t: t0 + 2000, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+     const sg2 = L.suggestRules([same(0), same(500000)], hm, []);
+     check('suggest: ... while what did change state right after it is still read', sg2.length === 2 && sg2.some((q) => q.x.id === LAMP && !q.x.attr && q.x.other === HOB) && sg2.some((q) => q.x.id === ZONE && q.x.attr === 'fan_mode'), sg2.map((x) => x.x));
+     // a brightness is a number: no rule of it, as of no measurement
+-    const dim = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80, effect: 'calm' } }] });
++    const dim = (t0) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80, effect: 'calm' } }] });
+     const sg4 = L.suggestRules([dim(0), dim(500000)], Object.assign({}, hm, { [LAMP]: S('on', { brightness: 255, effect: 'none' }) }), []);
+     check('suggest: of the attributes set, one that is a number makes no rule; one that is a word does', sg4.length === 1 && sg4[0].x.attr === 'effect' && sg4[0].x.is === 'calm', sg4.map((x) => x.x));
+     // what the scenario itself set of an attribute can be what a rule starts from
+-    const mode = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: ZONE, from: 'heat', to: 'heat', you: true, set: false, attrs: { preset_mode: 'away' } }, { id: 2, t: t0 + 1500, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
++    const mode = (t0) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: ZONE, from: 'heat', to: 'heat', you: true, set: false, attrs: { preset_mode: 'away' } }, { id: 2, t: t0 + 1500, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
+     const sg5 = L.suggestRules([mode(0), mode(500000)], Object.assign({}, hm, { [LAMP]: S('on') }), []);
+     check('suggest: an attribute the scenario set can be what a rule starts from', sg5.some((q) => JSON.stringify(q.x) === JSON.stringify({ k: 'within', id: LAMP, is: 'off', other: ZONE, otherAttr: 'preset_mode', otherIs: 'away', secs: 10 })), sg5.map((x) => x.x));
+     // how long something stays as an automation put it isn't cut short by an attribute set meanwhile
+-    const stay = (t0) => ({ t0, end: t0 + 400000, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2, t: t0 + 100000, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80 } }, { id: 3, t: t0 + 200000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
++    const stay = (t0) => ({ evidence, t0, end: t0 + 400000, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2, t: t0 + 100000, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80 } }, { id: 3, t: t0 + 200000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
+     const sg3 = L.suggestRules([stay(0), stay(1000000)], hm, []).find((x) => x.x.k === 'atmost' && x.x.id === LAMP);
+     check('suggest: how long something stays on isn\'t cut short by its brightness being set meanwhile', !!sg3 && sg3.x.secs === 300 && sg3.n === 2, sg3);
+   }
+diff --git a/tests/mutants.json b/tests/mutants.json
+index b8668e0ef54bc42240709cfe23558d95467f71d5..a724caffbd684161fd8b6e305a658e54c51e9cbb 100644
+--- a/tests/mutants.json
++++ b/tests/mutants.json
+@@ -5708,7 +5708,7 @@
+  },
+  {
+   "name": "checks: a template that read the real house ignored (0.36.4, D25)",
+-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+   "find": "    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });",
+   "replace": "",
+   "suite": "sandbox",
+@@ -18108,7 +18108,7 @@
+  {
+   "name": "compare: a rule still broken at the end isn't counted",
+   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+-  "find": "  if (s0 != null) sure.push({ from: s0, to: end });\n",
++  "find": "  if (s0 != null) sure.push({ from: s0, to: end, lid });\n",
+   "replace": "",
+   "suite": "compare",
+   "expect": "the rule: still together at the end"
+@@ -18139,7 +18139,7 @@
+  },
+  {
+   "name": "compare: what neither the check nor the home has is passed over",
+-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+   "find": "  if (gone.size) gap('absent'",
+   "replace": "  if (false) gap('absent'",
+   "suite": "compare",
+@@ -18333,7 +18333,7 @@
+  {
+   "name": "rules: a stretch still going at the end isn't counted",
+   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+-  "find": "  if (s0 != null) sure.push({ from: s0, to: end });\n",
++  "find": "  if (s0 != null) sure.push({ from: s0, to: end, lid });\n",
+   "replace": "",
+   "suite": "rules",
+   "expect": "at most: still on at the end counts"
+@@ -18730,7 +18730,7 @@
+  {
+   "name": "heard: a message only a step waits for isn't asked about",
+   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+-  "find": "    if (everyTrigger(cfg).some((t) => platOf(t) === 'mqtt')) ask.add(id);\n",
++  "find": "    ask.add(id);\n",
+   "replace": "",
+   "suite": "compare",
+   "expect": "heard: a message only a step waits for"
+@@ -19139,7 +19139,7 @@
+  {
+   "name": "shake: nothing is ever found to make no difference",
+   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+-  "find": "if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);",
++  "find": "if (got.length === pick.length && got.every((g, j) => g != null && g === sigs[pick[j].i])) inert.push(id);",
+   "replace": "if (false) inert.push(id);",
+   "suite": "explore",
+   "expect": "what made no difference is found by playing scenarios again without it"
+@@ -25907,8 +25907,8 @@
+  {
+   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
+   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+-  "find": "export const ANSWERS = 7;",
+-  "replace": "export const ANSWERS = 8;",
++  "find": "export const ANSWERS = 8;",
++  "replace": "export const ANSWERS = 9;",
+   "suite": "static",
+   "expect": "the number of the sandbox's answers is the same"
+  },
+@@ -28197,7 +28197,7 @@
+  },
+  {
+   "name": "call: what isn't there is said nothing of (0.39.0b16)",
+-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+   "find": "  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });\n",
+   "replace": "",
+   "suite": "services",
+@@ -28269,7 +28269,7 @@
+  },
+  {
+   "name": "call: what a service answers is nothing (0.39.0b16)",
+-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+   "find": "  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));\n",
+   "replace": "",
+   "suite": "services",
+@@ -28496,8 +28496,8 @@
+  {
+   "name": "compare: the same is what is left when nothing told differs (0.39.0b16, C)",
+   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+-  "find": "const same = diffs.length || rest.length ? false : saved.blind",
+-  "replace": "const same = diffs.length ? false : saved.blind",
++  "find": "const same = first || rest.length || changed ? false : saved.blind",
++  "replace": "const same = first ? false : saved.blind",
+   "suite": "compare",
+   "expect": "a light asked for by another profile"
+  },
+@@ -28512,7 +28512,7 @@
+  {
+   "name": "claims: all that came of two runs isn't looked at (0.39.0b16, C)",
+   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+-  "find": "const rest = diffs.length ? [] : allDiff(",
++  "find": "const rest = first ? [] : allDiff(",
+   "replace": "const rest = true ? [] : allDiff(",
+   "suite": "claims",
+   "expect": "is said only of two runs with the same lines"
+@@ -28520,7 +28520,7 @@
+  {
+   "name": "compare, board: asked for differently is the same on the screen (0.39.0b16, C)",
+   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+-  "find": "const rest = diffs.length ? [] : allDiff(",
++  "find": "const rest = first ? [] : allDiff(",
+   "replace": "const rest = true ? [] : allDiff(",
+   "suite": "board-compare",
+   "only": "0.39.0b16 Compare: asked",
+@@ -28664,5 +28664,104 @@
+   "replace": "loop: !!eng.halted,",
+   "suite": "sandbox",
+   "expect": "it is still read as a loop once something more was done after it"
++ },
++ {
++  "name": "evidence: request only hidden triggers",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
++  "find": "    ask.add(id);",
++  "replace": "    if (false) ask.add(id);",
++  "suite": "compare",
++  "expect": "Evidence requests all automation starts"
++ },
++ {
++  "name": "evidence: collapse coincident occurrences",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
++  "find": "hand.forEach((s) => starts.push",
++  "replace": "hand.slice(0, 1).forEach((s) => starts.push",
++  "suite": "compare",
++  "expect": "Evidence each occurrence is retained"
++ },
++ {
++  "name": "evidence: inject internal calls",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
++  "find": "s.caller && mine.has(s.caller)",
++  "replace": "false",
++  "suite": "compare",
++  "expect": "Evidence replays only the external occurrence"
++ },
++ {
++  "name": "evidence: lose parent in the recorder",
++  "file": "custom_components/functions_board/pastevents.py",
++  "find": "row[\"caller\"] = by[parent]",
++  "replace": "row[\"caller\"] = None",
++  "suite": "backend",
++  "expect": "test_distinct_calls_and_parent"
++ },
++ {
++  "name": "evidence: invent a start from the fallback",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
++  "find": "s.unattributed || s.source == null",
++  "replace": "s.source == null",
++  "suite": "compare",
++  "expect": "Evidence never turns a missing source"
++ },
++ {
++  "name": "evidence: drop the first ordered transition",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
++  "find": "const first = earlierOrder(",
++  "replace": "const first = false && earlierOrder(",
++  "suite": "compare",
++  "expect": "Evidence preserves order"
++ },
++ {
++  "name": "evidence: choose the last change of the tick",
++  "file": "custom_components/functions_board/frontend/ui/compare.js",
++  "find": "b.r.lid === undefined || l.lid === b.r.lid",
++  "replace": "true",
++  "suite": "board-compare",
++  "expect": "Evidence points to the transition",
++  "only": "Evidence inside a single tick"
++ },
++ {
++  "name": "evidence: publish uncertain branches",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
++  "find": "if (!evidenceComplete(look.evidence)) {",
++  "replace": "if (false) {",
++  "suite": "explore",
++  "expect": "Evidence excludes a decision"
++ },
++ {
++  "name": "evidence: treat missing proof as complete",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
++  "find": "!!r && !r.asked",
++  "replace": "!r || !r.asked",
++  "suite": "explore",
++  "expect": "Evidence missing from a reduced trace"
++ },
++ {
++  "name": "evidence: omit incomplete support",
++  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
++  "find": "{ open++; continue; }",
++  "replace": "{ continue; }",
++  "suite": "explore",
++  "expect": "Evidence counts incomplete support"
++ },
++ {
++  "name": "evidence: save an example without checking its replay",
++  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
++  "find": "(!s.goal && !r.ok)",
++  "replace": "false",
++  "suite": "board-explore",
++  "expect": "Evidence requires the whole selection",
++  "only": "Evidence of an unknown decision"
++ },
++ {
++  "name": "evidence: skip repaint after a confirmation",
++  "file": "custom_components/functions_board/frontend/ui/problems.js",
++  "find": "      this._checkViewsChanged(label);\n      this._pageRefresh();",
++  "replace": "      this._pageRefresh();",
++  "suite": "board-panel",
++  "expect": "Evidence withdrawal removes the open pass",
++  "only": "Evidence withdrawn by"
+  }
+ ]
+-- 
+2.56.1
+
