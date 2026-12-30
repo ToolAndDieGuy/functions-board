@@ -27961,5 +27961,13 @@
   "replace": "False",
   "suite": "backend",
   "expect": "test_a_home_that_is_another"
+ },
+ {
+  "name": "bench: a Z-Wave value updated is told by the device's id",
+  "file": "custom_components/functions_board/bench/zwave.py",
+  "find": "name = (device.name_by_user or device.name) if device else dev",
+  "replace": "name = dev",
+  "suite": "sandbox",
+  "expect": "0.13.0 ... the trigger variables are Home Assistant's"
  }
 ]

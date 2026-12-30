@@ -56,6 +56,7 @@ function regOf(o, text, options) {
   walk(text);
   if (o.devOf) Object.keys(o.states || {}).forEach((e) => { const d = o.devOf(e); if (d) ent(e).device_id = d; });
   (o.zwave ? Object.keys(o.zwave) : []).forEach((d) => { if (!reg.devices.some((x) => x.id === d)) reg.devices.push({ id: d, name: d }); });
+  reg.devices.forEach((d) => { d.name = (o.devNames || {})[d.id] || d.name; });
   Object.entries(options || {}).forEach(([id, x]) => { ent(id).options = x; });
   reg.entities = [...ents.values()];
   return reg;

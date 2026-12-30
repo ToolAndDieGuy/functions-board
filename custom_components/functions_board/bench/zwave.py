@@ -132,6 +132,8 @@ def reported(stage: Any, dev: str, vid: str, raw: Any) -> None:
         else:
             Things.take_in(stage, eid, st, None)
     before = label_of(v, prev)
+    device = stage.home.registries()["devices"].get(dev)
+    name = (device.name_by_user or device.name) if device else dev
 
     def hit(_: str, t: Any) -> dict[str, Any] | None:
         opts = {**t, **(t.get("options") or {})}
@@ -144,7 +146,7 @@ def reported(stage: Any, dev: str, vid: str, raw: Any) -> None:
             return None
         return {"platform": t.get("platform") or "zwave_js.value_updated", "device_id": dev, "node_id": z.get("node_id"), "command_class": v.get("cc"), "command_class_name": v.get("cc_name"), "property": v.get("property"), "property_name": v.get("property_name"),
                 "endpoint": None if opts.get("endpoint") is None else whole(opts["endpoint"]), "property_key": v.get("property_key"), "property_key_name": v.get("property_key_name"), "previous_value": before, "previous_value_raw": prev,
-                "current_value": label, "current_value_raw": raw, "description": f"Z-Wave value {vid} updated on {dev}"}
+                "current_value": label, "current_value_raw": raw, "description": f"Z-Wave value {vid} updated on {name}"}
 
     from .triggers import knock  # noqa: PLC0415
 

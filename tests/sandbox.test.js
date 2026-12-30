@@ -599,7 +599,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       'automation.j': { triggers: [{ trigger: 'state', entity_id: EV }], actions: on('input_boolean.j') },
       'automation.k': { triggers: [Object.assign({ trigger: 'device', domain: 'zwave_js', device_id: 'lk', type: 'zwave_js.value_updated.value', command_class: 128, property: 'level', to: '20' })], actions: on('input_boolean.k') },
       'automation.l': { triggers: [vu({ device_id: 'lk' })], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.l' } }] },
-    }, { o: { zwave, devOf: (e) => (e.startsWith('lock.front') || e.startsWith('binary_sensor.front') ? 'lk' : null) } });
+    }, { o: { zwave, devNames: { lk: 'Front door' }, devOf: (e) => (e.startsWith('lock.front') || e.startsWith('binary_sensor.front') ? 'lk' : null) } });
     await sb.start();
     const ins = sb.inputs();
     const zk = ins.zwave.map((x) => x.dev + '|' + x.id).sort();
@@ -610,7 +610,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.13.0 the lock reports Secured: to by label, from and to by number (found by its entity), to as hex digits; not to Unsecured', b('a') === 'on' && b('b') === 'on' && b('c') === 'on' && b('d') === 'off', ['a', 'b', 'c', 'd'].map(b));
     check('0.13.0 ... the lock entity follows (255 is locked), and that starts its state trigger', st(sb, LOCK) === 'locked' && b('e') === 'on');
     const tv = kinds(sb, 'trigger').find((e) => e.key === 'automation.b').vars.trigger;
-    check('0.13.0 ... the trigger variables are Home Assistant\'s', tv.platform === 'zwave_js.value_updated' && tv.previous_value === 'Unsecured' && tv.previous_value_raw === 0 && tv.current_value === 'Secured' && tv.current_value_raw === 255 && tv.node_id === 2 && tv.command_class_name === 'Door Lock' && tv.endpoint === null, tv);
+    check('0.13.0 ... the trigger variables are Home Assistant\'s', tv.platform === 'zwave_js.value_updated' && tv.previous_value === 'Unsecured' && tv.previous_value_raw === 0 && tv.current_value === 'Secured' && tv.current_value_raw === 255 && tv.node_id === 2 && tv.command_class_name === 'Door Lock' && tv.endpoint === null && tv.description === 'Z-Wave value 2-98-0-currentMode updated on Front door', tv);
     check('0.13.0 ... and its start is said with the value', kinds(sb, 'trigger').some((e) => e.key === 'automation.a' && /Z-Wave value updated: device:lk: Current lock mode is Secured/.test(e.text)), kinds(sb, 'trigger').map((e) => e.text));
     await sb.userZwave('lk', '2-98-0-currentMode', 0);
     check('0.13.0 back to Unsecured: the lock is unlocked, and only the trigger to Unsecured starts', st(sb, LOCK) === 'unlocked' && b('d') === 'on' && kinds(sb, 'trigger').filter((e) => e.key === 'automation.a').length === 1);

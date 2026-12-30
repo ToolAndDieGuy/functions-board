@@ -27,7 +27,7 @@ test('sandbox', async ({ browser }) => {
   // a dialog first, every time: what it's for and what it can't do, to click through
   await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
   const intro = await fbq(page, '.modal .sbxdlg').textContent();
-  check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 9 && /not that your devices/.test(intro), intro.slice(0, 120));
+  check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 8 && /not that your devices/.test(intro), intro.slice(0, 120));
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   check('Cancel: no sandbox', await el(page, (b) => !b._sbx && !b._$.board.classList.contains('sbx')));
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
@@ -281,8 +281,8 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   const real0 = await page.evaluate((ids) => ids.map((i) => document.querySelector('home-assistant').hass.states[i].state), [LOCK, LIGHT]);
   await until(() => el(page, (b, a) => { if (b._model && b._model.edges.some((e) => e.from === 'mqtt:' + a.TOPIC && e.to === a.LOCK)) return true; b._store.changed('reg'); b._open(a.garage, true); return null; }, { LOCK, TOPIC, garage }), 20000, 1500);
   const src = await el(page, (b, k) => b._src.get(k), LOCK);
-  check('0.11.3 sources: the YAML lock on the real broker follows its state topic, with its own payloads', src && src.how === 'mqtt' && src.topics.includes(TOPIC) && src.rule && src.rule.state.topic === TOPIC
-    && src.rule.state.map.LOCKED === 'locked' && src.rule.state.map.UNLOCKED === 'unlocked', src);
+  check('0.11.3 sources: the YAML lock on the real broker follows its state topic, with its own payloads', src && src.how === 'mqtt' && src.topics.includes(TOPIC) && src.rule && src.rule.held.state_topic === TOPIC
+    && src.rule.held.state_locked === 'LOCKED' && src.rule.held.state_unlocked === 'UNLOCKED', src);
   check('0.11.3 the board: the publish points to the topic\'s box, the topic\'s box to the lock', await el(page, (b, a) => b._model.edges.some((e) => e.from === 'automation.garage_say_the_shed_is_unlocked' && e.to === 'mqtt:' + a.TOPIC)
     && b._model.edges.some((e) => e.from === 'mqtt:' + a.TOPIC && e.to === a.LOCK && e.role === 'source'), { LOCK, TOPIC }));
   // from here on: nothing published to the broker, nothing sent to Home Assistant that changes anything
