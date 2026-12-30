@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES, EntityComponent
 from homeassistant.setup import async_setup_component
 
+from .mqtt import as_shown
 from .record import Record
 
 _LOG = logging.getLogger(__name__)
@@ -24,7 +25,7 @@ def _made_of(eid: str, rule: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | 
     domain, _, name = eid.partition(".")
     kind = rule.get("kind")
     if kind == "template" and rule.get("state") is not None:
-        return "template", {domain: [{"name": name, "state": rule["state"], **{k: rule[k] for k in ("availability", "delay_on", "delay_off", "auto_off", "attributes") if rule.get(k) is not None}}]}
+        return "template", {**(rule.get("on") or {}), domain: [{"name": name, **{k: v for k, v in rule.items() if k not in ("kind", "on")}}]}
     if kind == "min_max":
         return domain, {"platform": "min_max", "name": name, "type": rule.get("type", "max"), "round_digits": int(rule.get("round", 2)), "entity_ids": [str(e) for e in rule.get("entities") or ()]}
     if kind == "threshold":
@@ -62,7 +63,15 @@ class Feeds:
             if eid in reg:
                 del reg[eid]
             reg[eid] = old
-        self.stage._as_it_was(self.rules)  # noqa: SLF001
+            if (ent := self._entity(eid)) is not None:
+                as_shown(ent, old)
+                ent.async_write_ha_state()
+        # (a scenario that says what its states are, a check, says it of what a helper goes by, not of the helper: that begins as it is worked
+        # out from them, not as the home has it now. One that something starts stays what it was made then)
+        own = self.stage.play.get("own")
+        here = [eid for eid, rule in self.rules.items() if own is None or eid in own or rule.get("on")]
+        self.stage.worked_out(eid for eid in self.rules if eid not in here)
+        self.stage._as_it_was(here)  # noqa: SLF001
         for eid, rule in self.rules.items():
             # (one that only changes some way past its limit goes on from the side the home had it on)
             if rule["kind"] == "threshold" and (st := self.stage.began.get(eid)) is not None and (ent := self._entity(eid)) is not None:
@@ -95,6 +104,11 @@ class Feeds:
                 by = "" in keys and entity_id in [str(rule.get("entity")), *map(str, rule.get("entities") or ())]
             if by:
                 rec.blur(eid, ["", "*"], silent=True)
+        # (a group.* of the home's is its members')
+        if "" in keys:
+            for st in self.stage.hass.states.of("group"):
+                if entity_id in (st.attributes.get("entity_id") or ()) and st.entity_id != entity_id and not rec.is_dim(st.entity_id, ""):
+                    rec.blur(st.entity_id, [""], silent=True)
 
 
 async def outside(stage: Any, named: set[str]) -> None:

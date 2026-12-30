@@ -30,6 +30,12 @@ export const engineYou = {
       default: return { do: 'next' };
     }
   },
+  // whether any config here names this text (an event's type, say). Read once for each
+  named(text) {
+    const m = this._names || (this._names = new Map());
+    if (!m.has(text)) m.set(text, [...this.items.values()].some((it) => JSON.stringify(it.cfg || null).includes(text)));
+    return m.get(text);
+  },
   // whole (0.37.2, N11): the state as recorded, all of it: its attributes are those given (none: none), where a change made by hand keeps the
   // ones it doesn't name
   userSet(id, state, attrs, whole) { return this._do(this.raw({ op: 'set', id, state, attrs, whole })); },

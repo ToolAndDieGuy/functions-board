@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+import datetime as dt
 from functools import partial
 from importlib import import_module
 import json
@@ -15,6 +16,7 @@ from typing import Any
 from homeassistant.core import Context, HassJob
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import EntityPlatform
+from homeassistant.helpers.template import Template
 
 from .clock import Clock
 from .record import CAUSE, Record, who
@@ -68,8 +70,8 @@ async def set_up(stage: Any) -> None:
     by_domain: dict[str, list[tuple[str, Mapping[str, Any]]]] = {}
     for eid, d in (stage.play.get("derived") or {}).items():
         rule = (d or {}).get("rule") or {}
-        if rule.get("kind") == "mqtt" and isinstance(rule.get("config"), Mapping):
-            by_domain.setdefault(eid.partition(".")[0], []).append((eid, rule["config"]))
+        if rule.get("kind") == "mqtt":
+            by_domain.setdefault(eid.partition(".")[0], []).append((eid, rule))
     for domain, all_ in by_domain.items():
         await _entities(stage, entry, domain, all_)
 
@@ -89,17 +91,43 @@ async def _kind(hass: Any, entry: Any, domain: str) -> tuple[Any, Any, Any]:
     return _KINDS[domain]
 
 
+def _back(v: Any, hass: Any) -> Any:
+    """A setting as Home Assistant holds it (sources.py, _held)."""
+    if isinstance(v, Mapping):
+        kind = v.get("~")
+        if kind == "template":
+            return Template(v["v"], hass)
+        if kind == "seconds":
+            return dt.timedelta(seconds=v["v"])
+        if kind == "enum":
+            # (Home Assistant asks which of them it is, not how it is written)
+            mod, _, name = str(v["of"]).rpartition(".")
+            return getattr(import_module(mod), name)(v["v"]) if mod.startswith("homeassistant.") else v["v"]
+        if kind == "set":
+            return {_back(x, hass) for x in v["v"]}
+        return {k: _back(x, hass) for k, x in v.items()}
+    return [_back(x, hass) for x in v] if isinstance(v, list) else v
+
+
+def as_shown(ent: Any, entry: er.RegistryEntry) -> None:
+    """An entity by what the home's registry says of it: the unit it is shown in, what kind of thing it is."""
+    ent.registry_entry = entry
+    if hasattr(ent, "async_registry_entry_updated"):
+        ent.async_registry_entry_updated()
+
+
 async def _entities(stage: Any, entry: Any, domain: str, all_: list[tuple[str, Mapping[str, Any]]]) -> None:
     hass, states, reg = stage.hass, stage.hass.states, er.async_get(stage.hass).entities
     cls, schema, by = await _kind(hass, entry, domain)
     things = hass.data["domain_platform_entities_bench"] = {}
-    platform = EntityPlatform(hass=hass, logger=_LOG, domain=domain, platform_name="mqtt", platform=None, scan_interval=__import__("datetime").timedelta(days=1), entity_namespace=None)
+    platform = EntityPlatform(hass=hass, logger=_LOG, domain=domain, platform_name="mqtt", platform=None, scan_interval=dt.timedelta(days=1), entity_namespace=None)
     platform.config_entry = None
     platform.async_prepare()
     platform.domain_entities = things  # (apart: a call on it goes to its stand-in, which is what the device behind it is)
-    for eid, conf in all_:
+    for eid, rule in all_:
         try:
-            conf = schema(dict(conf))
+            # (as it is held at home; or as somebody wrote it)
+            conf = _back(rule["held"], hass) if "held" in rule else schema(dict(rule["config"]))
         except Exception as err:  # noqa: BLE001 - one this Home Assistant doesn't take: it stays as it is, and is said
             stage.rec.lost.setdefault(eid, str(err))
             continue
@@ -110,6 +138,7 @@ async def _entities(stage: Any, entry: Any, domain: str, all_: list[tuple[str, M
         await platform.async_add_entities([ent])
         if old is not None:
             reg[eid] = old
+            as_shown(ent, old)
         now = states.bare(eid)
         mine: dict[str, Any] = {eid: (now.state, dict(now.attributes)) if now else ("unknown", {})}
         if home is not None:

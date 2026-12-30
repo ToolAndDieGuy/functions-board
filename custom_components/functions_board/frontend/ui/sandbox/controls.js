@@ -285,13 +285,6 @@ export const sandboxPartControls = {
       if (value) { const t = String(raw == null ? '' : raw).trim(); try { return JSON.parse(t); } catch (e) { return scalar(t); } }
       try { return parseLoose(raw); } catch (e) { this._toast(`${T('sbx_bad_data')} ${errText(e)}`); return undefined; }
     },
-    // (0.37.1b5) whether this Home Assistant's templates have as_function (2025.x), which the sandbox's stand-ins need:
-    // only its answer is kept. A failure that isn't one (no answer in time, the connection gone) is asked again next
-    // time; kept, it said "needs a newer Home Assistant" for the rest of the visit
-    async _sbxAsFn() {
-      try { return String(await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {})) === '1'; }
-      catch (e) { return /as_function|no filter named/i.test(String((e && e.message) || '')) ? false : null; }
-    },
     _sbxVal(cls) {
       const d = this._$.drawer, sel = d.querySelector(`.${cls}-sel`), inp = d.querySelector(`input.${cls}`);
       return sel && sel.value !== SBX_OTHER ? sel.value : inp ? inp.value.trim() : '';
@@ -389,10 +382,11 @@ export const sandboxPartControls = {
       const g = this._sbx;
       if (!g || g.busy) return;
       if (!keepHist) g.hist = null;
+      g.failed = null;
       g.busy = true;
       this._renderSbx();
       const from = g.eng.seq, step0 = g.rec.steps.length;
-      try { await fn(g.eng); } finally { g.busy = false; }
+      try { await fn(g.eng); } catch (e) { this._sbxFailed(g, e); g.rec.steps.length = step0; } finally { g.busy = false; }
       if (this._sbx !== g) return;
       // everything one thing you did set off is one flow, played on the board step by step; it knows which of your
       // steps it was (for going back to before it) and says in a sentence what came of it (0.11.2)
@@ -405,6 +399,9 @@ export const sandboxPartControls = {
       this._refreshStates();
       if (act.b >= act.a) this._sbxLight(act.a, true);
     },
+    // no answer from where it is played (0.39.0b16: the integration's own process, bench/): said where the sandbox's questions are, until the
+    // next thing done. What was asked for wasn't done
+    _sbxFailed(g, e) { g.failed = errText(e); console.warn('[functions-board] the sandbox gave no answer', e); },
     // the box bar's sandbox buttons fill in the drawer's controls; the rest are the drawer's own
     _sbxBox(act, el) {
       const d = this._$.drawer, k = this._sel;

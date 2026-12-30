@@ -707,7 +707,7 @@ export const wizardPart = joinPart('wizard', {
           attributes: Object.assign({ friendly_name: name }, helper.flow.unit_of_measurement ? { unit_of_measurement: helper.flow.unit_of_measurement } : {}, helper.flow.device_class ? { device_class: helper.flow.device_class } : {}),
           last_changed: now, last_updated: now, context: {},
         },
-        derived: { rule: { kind: 'template', state: made.state, availability: avail }, reads },
+        derived: { rule: Object.assign({ kind: 'template', state: made.state, availability: avail }, Object.fromEntries(['unit_of_measurement', 'device_class', 'state_class', 'delay_on', 'delay_off', 'auto_off'].filter((k) => helper.flow[k]).map((k) => [k, helper.flow[k]]))), reads },
       };
       await this._twPreviewStop();
       this._pageToBoard();

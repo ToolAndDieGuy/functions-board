@@ -361,12 +361,23 @@ class Lamp(Thing, LightEntity):
                 vague.append("effect")
             if told is None and (len(modes) > 1 or not modes & {ColorMode.ONOFF, ColorMode.BRIGHTNESS}):
                 vague += ["color_mode", *COLORS.values()]
-        if kw.get("profile") is not None:
-            vague += ["brightness", "color_mode", *COLORS.values()]
+        # (what wasn't known of it as it went off, or has become so since, isn't as it comes back)
+        if was is not True:
+            vague += [k for k in LIT if k in self._unsure | self._dim_now() and k not in to and k not in vague]
+            self._unsure = set()
         self._lit = self._lit or not vague
         self._is(vague, **to)
 
-    async def async_turn_off(self, **kw) -> None: self._is(is_on=False)
+    _unsure: set[str] = set()
+
+    def _dim_now(self) -> set[str]:
+        rec = Record.now
+        return {k for k in LIT if rec is not None and rec.is_dim(self.entity_id, k)}
+
+    async def async_turn_off(self, **kw) -> None:
+        if self._attr_is_on:
+            self._unsure = self._dim_now()
+        self._is(is_on=False)
 
 
 class Lock(Thing, LockEntity):

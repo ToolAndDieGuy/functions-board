@@ -90,7 +90,7 @@ export const conflictPart = {
       r.off = [c.a.who, c.b.who].filter((k) => (this._hass.states[k] || {}).state === 'off');
       const states = Object.assign({}, o.states);
       r.off.forEach((k) => { states[k] = Object.assign({}, states[k], { state: 'on' }); });
-      const now = Date.now(), mk = () => new Sandbox(Object.assign({}, o, { states, now, onLog: null, onPause: null, ask: () => Promise.resolve(false) }));
+      const now = Date.now(), o2 = Object.assign({}, o, { states, now, given: false, brief: true, onLog: null, onPause: null, ask: () => Promise.resolve(false) }), mk = () => new Sandbox(o2);
       // (0.39.0b3) the conflict is the two doing it from what they share. Told close together from starts they don't share is
       // kept apart, as the lead it is: the first such run met on the way
       let near = null;

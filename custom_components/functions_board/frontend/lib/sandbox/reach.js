@@ -360,7 +360,7 @@ export function reachResult(ex) {
   const scs = new Map(), add = (sc, what, whole) => { const steps = sc.out.uncertain ? sc.steps : reachSteps(sc, whole, ex.idle.get(sc.ms)), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, held: sc.held, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
   const pieces = [...ex.targets.values()].map((t) => {
     const s = t.sc ? add(t.sc, t.level === 2 ? t.id : null) : null;
-    return { id: t.id, level: t.level, looked: !!t.looked, none: !!t.none, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.slice(2)) };
+    return { id: t.id, level: t.level, looked: !!t.looked, none: !!t.none, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.split('/')[1]) };
   });
   // the same things set, ending two ways: the smallest such sets only (a bigger one that has a smaller one in it says nothing new)
   // (what was set and made no difference to how any combination ended is left out of them: it isn't what decided)

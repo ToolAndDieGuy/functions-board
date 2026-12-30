@@ -3,6 +3,8 @@
 // and not on a stand-in for that. It needs the Python environment the backend tests use (sh tests/setup.sh backend).
 //   benchFor(o) → what a Sandbox takes as o.bench, for a home that is only these settings: its states are the test's, its registries what
 //   o.resolve and o.entityOf say of the areas, labels and devices the configs name, its services those the configs call.
+//   playOn(home) → what answers functions_board/bench for a whole home (the board suites' fake): home() is what home_of.py makes of a real one,
+//   read once for each home a page names, as the integration reads it.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -54,7 +56,7 @@ function regOf(o, text) {
 }
 function servicesOf(text) {
   const out = {};
-  for (const m of JSON.stringify(text).matchAll(/"([a-z_][a-z0-9_]*)\.([a-z0-9_]+)"/g)) if (!/^(light|switch|sensor|binary_sensor|automation|script|input_.*|timer|counter|cover|fan|climate|lock|media_player|vacuum|person|zone|sun|homeassistant|scene|group|template|number|select|button|valve|humidifier|siren|event|water_heater|lawn_mower|alarm_control_panel|update|schedule|text|date|time|datetime|calendar|weather|todo|remote|camera|image|device_tracker|mqtt|persistent_notification)$/.test(m[1])) (out[m[1]] = out[m[1]] || {})[m[2]] = {};
+  for (const m of JSON.stringify(text).matchAll(/"([a-z_][a-z0-9_]*)\.([a-z0-9_]+)"/g)) if (!/^(light|switch|sensor|binary_sensor|automation|script|input_.*|timer|counter|cover|fan|climate|lock|media_player|vacuum|person|zone|sun|homeassistant|scene|group|template|number|select|button|valve|humidifier|siren|event|water_heater|lawn_mower|alarm_control_panel|update|schedule|text|date|time|datetime|calendar|todo|remote|camera|image|device_tracker|mqtt|persistent_notification)$/.test(m[1])) (out[m[1]] = out[m[1]] || {})[m[2]] = {};
   return out;
 }
 function benchFor(o = {}, spec = {}) {
@@ -71,4 +73,17 @@ function benchFor(o = {}, spec = {}) {
   };
   return new lib.Bench({ ask });
 }
-module.exports = { benchFor, tell };
+let there = [];  // the homes the process has (it keeps three)
+function playOn(home) {
+  const kept = new Map();
+  return async ({ home: key, sets, plays }) => {
+    if (!kept.has(key)) { if (kept.size > 3) kept.delete(kept.keys().next().value); kept.set(key, JSON.parse(JSON.stringify(home()))); }
+    if (!child || !there.includes(key)) { if (!child) there = []; there = there.concat(key).slice(-3); tell({ op: 'home', key, spec: kept.get(key) }); }
+    Object.entries(sets).forEach(([k, play]) => tell({ op: 'set', key: k, home: key, play }));
+    const got = await Promise.all(plays.map((p) => tell(Object.assign({ op: 'play' }, p))));
+    return { plays: got.map((r) => (r.error ? { error: process.env.FB_BENCH_LOG ? r.error + '\n' + r.trace : r.error } : r.out)) };
+  };
+}
+// what a test gives a Sandbox, on the bench as what the board gives it is
+const benched = (o, spec) => (o.bench ? o : Object.assign({ bench: benchFor(o, spec) }, o));
+module.exports = { benched, benchFor, playOn, tell };

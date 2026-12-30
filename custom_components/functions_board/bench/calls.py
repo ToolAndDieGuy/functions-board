@@ -46,7 +46,13 @@ def called(rec: Record, run: Run, params: Any) -> int:
             ents = sorted(hass.states.async_entity_ids(dom))
         if dom in rec.kinds:
             ents = [e for e in ents if e.partition(".")[0] == dom]
-    return rec.add("call", run.key, cause=run.cause, svc=f"{dom}.{svc}", data=plain(data), ents=ents, by=who(), msg=True if dom in MESSAGES else None, vars=rec.snap(run.vars))
+    line = rec.add("call", run.key, cause=run.cause, svc=f"{dom}.{svc}", data=plain(data), ents=ents, by=who(), msg=True if dom in MESSAGES else None, vars=rec.snap(run.scope()))
+    # (Home Assistant's own entity services say so themselves, below; its script services don't)
+    if dom == "script":
+        for e in ents:
+            if hass.states.bare(e) is None:
+                rec.add("note", e, cause=line, code="pass_gone", absent=True)
+    return line
 
 
 def _named(hass: HomeAssistant, value: Any, out: set[str]) -> set[str]:
@@ -110,7 +116,8 @@ def install() -> None:
         said = dict(data.data) if isinstance(data, ServiceCall) else dict(data)
         name = func if isinstance(func, str) else data.service if isinstance(data, ServiceCall) else ""
         by = STEP_IN & {*said, *(said.get("params") or {})} or STEP_ON.search(name)
-        dim = set(rec.dim.get(eid, ())) if by else set()
+        # (a toggle goes by whether it is on, and by nothing else of it)
+        dim = set(rec.dim.get(eid, ())) if by and ("toggle" not in name or rec.is_dim(eid, "")) else set()
         before = hass.states.bare(eid)
         out = await single(hass, entity, func, data)
         if dim:

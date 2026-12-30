@@ -343,7 +343,7 @@ export const modelPart = {
         ask = ask.flatMap((k) => {
           const x = states[k] && this._src.get(k);
           if (!x || !x.rule) return [];
-          out[k] = { rule: x.rule, reads: x.entities };
+          out[k] = { rule: x.rule, reads: x.entities, all: !!(x.all || x.domains.length) };
           return toList(x.entities);
         });
       }

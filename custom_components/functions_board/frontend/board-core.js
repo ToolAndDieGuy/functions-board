@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, Renders, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, Bench, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
 // what the script domain does itself: every other action of it is a script's own
@@ -65,8 +65,8 @@ export class FunctionsBoard extends HTMLElement {
         // (0.37.3, N34) a job unanswered this long fails (reported, and laid out on the page from then on)
         limit: OFF_LIMIT, after: (ms, fn) => this._clock.limit(ms, fn),
       });
-      // (0.39.0b12) the templates of every simulated run, asked of Home Assistant together and once each (lib/sandbox/render.js)
-      this._renders = new Renders({ ask: (m) => this._ws(m, { optional: 'a template without an answer is said in the run that asked for it', timeout: 60000 }), soon: (fn) => this._clock.deadline(0, fn), nap: () => this._clock.sleep(0), home: () => this._hass.states });
+      // (0.39.0b16) the sandbox is Home Assistant's own core, run by the integration in a process of its own (lib/sandbox/bench.js)
+      this._bench = new Bench({ ask: (m) => this._ws(Object.assign({ type: 'functions_board/bench' }, m), { timeout: 180000 }), states: () => this._hass.states });
       this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('frame', {
           leave: (st, next) => {
@@ -676,6 +676,7 @@ export class FunctionsBoard extends HTMLElement {
       this._areaMap = new Map((areas || []).map((a) => [a.area_id, a]));
       this._floorMap = new Map((floors || []).map((f) => [f.floor_id, f]));
       this._tgt = new Map(); this._src = new Map();  // what areas and helpers contain changes with the registries
+      this._bench.fresh();
       setDomains(new Set(Object.keys(this._hass.states).map((id) => id.split('.')[0]).concat((ents || []).map((e) => e.entity_id.split('.')[0]))));
       this._regAt = this._store.at('reg');
       this._labels = labels || []; this._ents = ents || []; this._devs = devs || [];
@@ -1359,7 +1360,6 @@ export class FunctionsBoard extends HTMLElement {
     // the function's own layout, not a version's open in a tab
     _liveLayout(label) { return this._data.layouts[label] || this._layout(label); }
     // (0.39.0b13) how many places after the point a sensor is shown to (its settings, or what its integration suggests); null: as it is
-    _placesOf(id) { const n = ((this._hass.entities || {})[id] || {}).display_precision; return n == null ? null : n; }
     _nameOf(id) { const st = this._hass.states[id], e = this._entMap.get(id); return (st && st.attributes.friendly_name) || (e && (e.name || e.original_name)) || id; }
     // Home Assistant's own names for its actions ("Create persistent notification"): its frontend loads them when a page
     // needs them, so a view that says an action in words asks first, once; without them the words come from its id

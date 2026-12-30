@@ -28,6 +28,8 @@ function make(states, items, opt = {}) {
   sb.asks = asks;
   return sb;
 }
+// the same start again and again, as Explore has it: one home and one set of configs on the bench
+function maker(states, items, opt = {}) { const { o } = make(states, items, opt); return () => new Sandbox(o); }
 // one part of these: what goes wrong in it is said, and the next goes on
 const part = async (f) => { try { await f(); } catch (e) { check('a part of these ran to its end', false, String(e && e.stack)); } };
 const kinds = (sb, k) => sb.log.filter((e) => e.kind === k);
@@ -833,7 +835,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const no = lib.sbxCoverage([sb], [{ id: 'automation.never', cfg: sb.items.get('automation.never').cfg }], (k) => k).find((x) => x.kind === 'cond') || {};
     check('0.11.2 ... a condition that said no is seen false only', no.f === true && no.t === false, no);
     // the explorer (0.39.0: lib/sandbox/reach.js; tests/explore.test.js has its search): from the same start
-    const mk = () => make(states, items);
+    const mk = maker(states, items);
     const tries = lib.sbxTries((await (async () => { const e = mk(); await e.start(); return e; })()).inputs());
     check('0.11.2 explorer: a day passing is tried, and each value Set offers', tries[0].what === 'A day passes, nothing else done' && tries.some((r) => r.step.op === 'set' && r.step.id === 'binary_sensor.door' && r.step.state === 'on'), tries.map((r) => r.what));
     const ex = lib.reachNew(Object.keys(items));
@@ -854,15 +856,15 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.advance(2 * 86400000);
     check('0.11.3 nothing reads sun.sun: it isn\'t moved, logged or due', st(sb, 'sun.sun') === 'below_horizon' && !sb.log.some((x) => x.key === 'sun.sun') && !sb.pending().some((x) => x.key === 'sun.sun'), sb.pending());
     let ex = lib.reachNew(Object.keys(items));
-    await lib.sbxReach(() => make(states, items, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
+    await lib.sbxReach(maker(states, items, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
     check('0.11.3 the explorer\'s tries have no sun changes when nothing reads it', ex.runs.length > 2 && ex.runs.every((r) => !r.log.some((c) => c.key === 'sun.sun')), ex.runs.map((r) => r.log));
     // something reads it (a template): it follows the clock again, and the explorer still stops a day from the start
     const reads = Object.assign({ 'automation.dark': { triggers: [{ trigger: 'template', value_template: "{{ is_state('sun.sun', 'above_horizon') }}" }], actions: [] } }, items);
     ex = lib.reachNew(Object.keys(reads));
-    await lib.sbxReach(() => make(states, reads, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
+    await lib.sbxReach(maker(states, reads, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
     // (0.39.0b13: some of its scenarios do several things with waits between, over more than a day: each is held to when its own last thing was done)
     const ends = [];
-    await lib.sbxSeek(() => make(states, reads, { now: at('21:00') }), () => null, Object.assign(lib.reachSeekOf(Object.values(reads), TZ, states), { max: 60, budget: 4000, onRun: (r) => {
+    await lib.sbxSeek(maker(states, reads, { now: at('21:00') }), () => null, Object.assign(lib.reachSeekOf(Object.values(reads), TZ, states), { max: 60, budget: 4000, onRun: (r) => {
       const last = r.steps.reduce((n, x, k) => (x.op !== 'advance' ? k : n), -1), by = r.steps.slice(0, last + 1).reduce((n, x) => n + (x.op === 'advance' ? x.ms : 0), 0);
       ends.push({ end: r.eng.now - r.eng.t0, most: Math.max(86400000, by + 3600000), by });
     } }));

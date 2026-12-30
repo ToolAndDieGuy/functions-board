@@ -5,13 +5,19 @@
 // share nothing with the code that makes the claim (lib/sandbox/outcome.js, compare.js, suggest.js, reach.js).
 //
 // A finding of this kind ("two different runs were told alike") is fixed by a property here, added or made stricter, never by a test of its
-// one example. FB_CLAIMS=<pairs> FB_CLAIMS_SEED=<seed>: weekly 20,000, with the run's own number as the seed. A failure prints the pair.
+// one example. FB_CLAIMS=<pairs> FB_CLAIMS_SEED=<seed>: weekly 6,000, with the run's own number as the seed. A failure prints the pair.
+// Home Assistant itself plays them (tests/lib/bench.js), some two pairs a second: so they are shared among as many of these as there are
+// processors, each with a seed of its own, which is the one it prints (FB_CLAIMS_PARTS=1 for one alone).
 'use strict';
 const L = require('./lib/board-lib');
 const { check } = require('./lib/check');
+const { benched } = require('./lib/bench');
 const { make } = require('./diff/random');
 
-const PAIRS = +(process.env.FB_CLAIMS || 1500), SEED = +(process.env.FB_CLAIMS_SEED || 2), TZ = 'America/New_York', T0 = Date.parse('2026-01-12T17:00:00Z');
+const os = require('os');
+const { spawn } = require('child_process');
+
+const PAIRS = +(process.env.FB_CLAIMS || 120), PARTS = Math.max(1, Math.min(+(process.env.FB_CLAIMS_PARTS || os.cpus().length), Math.floor(PAIRS / 20))), SEED = +(process.env.FB_CLAIMS_SEED || 2), TZ = 'America/New_York', T0 = Date.parse('2026-01-12T17:00:00Z');
 const rnd = L.sbxRandom(SEED), pick = (l) => l[Math.floor(rnd() * l.length)], maybe = (p) => rnd() < p, copy = (x) => JSON.parse(JSON.stringify(x));
 
 /* ---------- the homes: those of the differential test, with lamps that have a brightness, messages and stops besides */
@@ -22,8 +28,8 @@ const lists = (a, out = []) => { // every list of actions in a config
   return out;
 };
 const send = () => (maybe(0.3) ? { action: 'notify.send_message', target: { entity_id: ['notify.a', pick(['notify.b', 'notify.c'])] }, data: { message: pick(['one', 'two']) } } : { action: 'notify.phone', data: { message: pick(['one', 'two', 'three']) } });
-// (what a light is asked for: mostly a brightness; now and then a color with a white channel, or a profile, which nothing here can look up)
-const WHITE = [[0, 0, 0, 255], [255, 255, 255, 0]], asked = () => (maybe(0.12) ? { rgbw_color: pick(WHITE) } : maybe(0.08) ? { profile: pick(['relax', 'energize']) } : { brightness: pick([1, 40, 128, 255]) });
+// (what a light is asked for: mostly a brightness; now and then a color with a white channel, or to flash, which only the light knows what comes of)
+const WHITE = [[0, 0, 0, 255], [255, 255, 255, 0]], asked = () => (maybe(0.12) ? { rgbw_color: pick(WHITE) } : maybe(0.08) ? { flash: pick(['short', 'long']) } : { brightness: pick([1, 40, 128, 255]) });
 function dress(sc) {
   const s = JSON.parse(JSON.stringify({ states: sc.states, automations: sc.automations, steps: sc.steps }).replace(/input_boolean\.[yz]/g, (m) => LAMPS[m]));
   // (some start by the clock, so that a day with nothing done has something in it)
@@ -48,7 +54,7 @@ const S = (state, attributes) => ({ state: String(state), attributes: attributes
 const itemsOf = (autos) => Object.entries(autos).map(([k, cfg]) => ({ id: 'automation.' + k, cfg }));
 const statesOf = (h) => Object.assign(Object.fromEntries(Object.entries(h.states).map(([k, [v, a]]) => [k, S(v, a)])), Object.fromEntries(Object.keys(h.automations).map((k) => ['automation.' + k, S('on')])));
 const stepsOf = (l) => l.map((s) => (s.set ? { op: 'set', id: s.set, state: s.to } : s.wait != null ? { op: 'advance', ms: s.wait * 1000 } : s.event ? { op: 'event', type: s.event, data: s.data } : null)).filter(Boolean);
-const optsOf = (h, autos) => ({ states: statesOf(h), items: itemsOf(autos), now: T0, tz: TZ, tpl: async () => ({ ok: false, err: 'none here' }), resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition', ask: async () => false });
+const optsOf = (h, autos) => benched({ states: statesOf(h), items: itemsOf(autos), now: T0, tz: TZ, resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition', ask: async () => false });
 
 /* ---------- one thing changed: in what is configured, or in what is done. Each hands back what it was called, or null where there is nothing of it here */
 const EDITS = {
@@ -63,7 +69,7 @@ const EDITS = {
   twice: (a) => { const l = pick(lists(a)), i = Math.floor(rnd() * l.length); l.splice(i, 0, copy(l[i])); return l; },
   mode: (a) => { const m = pick(['single', 'restart', 'queued', 'parallel'].filter((x) => x !== (a.mode || 'single'))); a.mode = m; return m; },
   // (0.39.0b16, an outside audit, C and D: each of these was "exactly the same" once, because what tells a run in short left it out)
-  profile: (a) => { const l = lists(a).flat().filter((x) => x.action === 'light.turn_on'); if (!l.length) return null; const x = pick(l); x.data = { profile: (x.data || {}).profile === 'relax' ? 'energize' : 'relax' }; return x; },
+  flash: (a) => { const l = lists(a).flat().filter((x) => x.action === 'light.turn_on'); if (!l.length) return null; const x = pick(l); x.data = { flash: (x.data || {}).flash === 'short' ? 'long' : 'short' }; return x; },
   white: (a) => { const l = lists(a).flat().filter((x) => x.action === 'light.turn_on'); if (!l.length) return null; const x = pick(l), was = JSON.stringify((x.data || {}).rgbw_color); x.data = { rgbw_color: WHITE.find((w) => JSON.stringify(w) !== was) }; return x; },
   whom: (a) => { const l = lists(a).flat().filter((x) => x.action === 'notify.send_message'); if (!l.length) return null; const x = pick(l), ids = x.target.entity_id; ids[ids.length - 1] = ['notify.b', 'notify.c'].find((k) => k !== ids[ids.length - 1]); return x; },
   // (asked of another lamp, which may be just as the first one was: then nothing comes of either, and it was still asked of another)
@@ -166,7 +172,7 @@ async function pairOf(h) {
   if (!L.cmpDiffers(one)) claim('same', same(a.by, b.by) && same(a.sent, b.sent) && holds(one.rows, A, B), pair);
   if (one.same === true) claim('exact', same(wholeOf(A.log), wholeOf(B.log)), () => Object.assign({ only: [[A, B], [B, A]].map(([p, q]) => { const l = wholeOf(q.log); return wholeOf(p.log).filter((x) => !l.includes(x)).slice(0, 3); }) }, pair()));
   const self = L.cmpPut(c, A, A2);
-  claim('self', !L.cmpDiffers(self) && self.same !== false && holds(self.rows, A), pair);
+  claim('self', !L.cmpDiffers(self) && self.same !== false && holds(self.rows, A), () => Object.assign({ unsure: self.unsure, rows: self.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'already').map((r) => [r.x.id, r.outcome]), whole: h.automations }, pair()));
   /* ---- how its runs ended */
   for (const k of items) {
     const key = 'automation.' + k, [x, y] = [A, B].map((r) => L.endedOf(key, r.log, r.going)), [p, q] = [A, B].map((r) => runsIn(r.log, key).map((z) => z.slice(1)));
@@ -232,12 +238,32 @@ async function pairOf(h) {
   }
 }
 
+// each part's own: what it found, handed to whoever began it
+const part = (k) => new Promise((done) => {
+  const p = spawn(process.execPath, [__filename], { env: Object.assign({}, process.env, { FB_CLAIMS: String(Math.ceil(PAIRS / PARTS)), FB_CLAIMS_SEED: String(SEED + k * 1000003), FB_CLAIMS_PARTS: '1', FB_CLAIMS_TELL: '1', NODE_TEST_CONTEXT: '' }), stdio: ['ignore', 'pipe', 'inherit'] });
+  let out = '';
+  p.stdout.on('data', (d) => { out += d; });
+  p.on('close', (code) => { const l = out.split('\n').find((x) => x.startsWith('@@')); done(l ? JSON.parse(l.slice(2)) : { seen: {}, wrong: { part: [{ seed: SEED + k * 1000003, code, out: out.slice(-2000) }] } }); });
+});
+
 (async () => {
-  const began = Date.now(), homes = make(PAIRS, SEED);
+  const began = Date.now(), homes = PARTS > 1 ? [] : make(PAIRS, SEED);
+  if (PARTS > 1) {
+    (await Promise.all(Array.from({ length: PARTS }, (_, k) => part(k)))).forEach((r) => {
+      Object.entries(r.seen).forEach(([k, n]) => { seen[k] = (seen[k] || 0) + n; });
+      Object.entries(r.wrong).forEach(([k, l]) => { wrong[k] = (wrong[k] || []).concat(l); });
+    });
+    check('0.39.0b16 claims: every part of it was gone through', !wrong.part, wrong.part);
+  }
   for (const sc of homes) {
     // (what follows something else there is a plain sensor here)
     Object.keys(Object.assign({}, sc.derived, sc.mqtt)).forEach((id) => { sc.states[id] = [id.startsWith('sensor.') ? '14' : 'off']; });
     await pairOf(dress(sc));
+  }
+  if (process.env.FB_CLAIMS_TELL) {
+    const least = (l) => l.sort((a, b) => JSON.stringify(a).length - JSON.stringify(b).length);
+    process.stdout.write('@@' + JSON.stringify({ seen, wrong: Object.fromEntries(Object.entries(wrong).map(([k, l]) => [k, least(l).map((x, i) => (i ? 1 : Object.assign({ seed: SEED, pairs: PAIRS }, x)))])) }) + '\n');
+    return;
   }
   if (process.env.FB_CLAIMS) console.log(`${PAIRS} pairs, seed ${SEED}, ${Math.round((Date.now() - began) / 1000)} s: ${Object.entries(seen).map(([k, n]) => `${k} ${n}`).join(', ')}`);
   Object.entries(NAMES).forEach(([k, name]) => check('0.39.0b16 claims: ' + name, !wrong[k] && seen[k] > 0, wrong[k] ? { seed: SEED, wrong: wrong[k].length, of: seen[k], first: wrong[k].sort((a, b) => JSON.stringify(a).length - JSON.stringify(b).length)[0] } : 'it never came up, so nothing was tried'));

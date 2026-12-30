@@ -4,6 +4,7 @@
 // already in the state its trigger names, something that needs two things, a template, a trigger on any change.
 const L = require('./lib/board-lib');
 const { check } = require('./lib/check');
+const { benched } = require('./lib/bench');
 
 const S = (state, attributes) => ({ state, attributes: attributes || {}, last_changed: '2026-01-12T00:00:00Z', last_updated: '2026-01-12T00:00:00Z' });
 // (a Monday, at noon in New York)
@@ -12,19 +13,18 @@ const MOTION = 'binary_sensor.motion', LAMP = 'light.hall', GUEST = 'input_boole
 const auto = (id, cfg) => ({ id: 'automation.' + id, cfg });
 const on = (id, to, more) => Object.assign({ trigger: 'state', entity_id: id, to }, more);
 const call = (svc, id) => ({ action: svc, target: { entity_id: id } });
-const tpl = async () => ({ ok: false, err: 'none here' });
-const opts = (states, items, more) => Object.assign({ states, items, now: T0, tz: TZ, tpl, resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition', ask: () => Promise.resolve(false) }, more);
+const opts = (states, items, more) => benched(Object.assign({ states, items, now: T0, tz: TZ, resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition', ask: () => Promise.resolve(false) }, more));
 const home = { [MOTION]: S('off'), [LAMP]: S('off'), [GUEST]: S('off'), [TEMP]: S('20'), [FAN]: S('off'), [POWER]: S('3'), [DOOR]: S('closed'), 'sun.sun': S('above_horizon') };
 const withOn = (items, states = home) => Object.assign(Object.fromEntries(items.map((x) => [x.id, S('on')])), states);
-const mkOf = (items, states, more) => () => new L.Sandbox(opts(withOn(items, states), items, more));
+const mkOf = (items, states, more, o = opts(withOn(items, states), items, more)) => () => new L.Sandbox(o);
 const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.id}=${s.state}`).join(',');
 
 (async () => {
   {
     const pump = 'input_boolean.pump', states = { ...home, [pump]: S('off'), [LAMP]: S('on', { supported_color_modes: ['hs'], color_mode: 'hs', brightness: 20, hs_color: [10, 10] }) };
     const go = { op: 'set', id: MOTION, state: 'on' }, plans = [[go], [{ wait: 15000 }, go]];
-    const run = async (data, loop = false) => {
-      const items = [auto('watch', { triggers: [on(MOTION, 'on')], actions: [{ ...call('light.turn_on', LAMP), data }, { condition: 'numeric_state', entity_id: LAMP, attribute: 'brightness', below: 50 }, call('input_boolean.turn_on', pump), ...(loop ? [call('input_boolean.turn_on', GUEST)] : [])] })];
+    const run = async (data, loop = false) => {  // (null: an action of its maker's, that nobody here knows)
+      const items = [auto('watch', { triggers: [on(MOTION, 'on')], actions: [data ? { ...call('light.turn_on', LAMP), data } : { ...call('lamps.mood', LAMP), data: { mood: 'relax' } }, { condition: 'numeric_state', entity_id: LAMP, attribute: 'brightness', below: 50 }, call('input_boolean.turn_on', pump), ...(loop ? [call('input_boolean.turn_on', GUEST)] : [])] })];
       if (loop) items.push(auto('loop', { mode: 'parallel', max: 1000, triggers: [{ trigger: 'state', entity_id: GUEST }], actions: [call('input_boolean.toggle', GUEST)] }));
       const ex = L.reachNew(items.map((x) => x.id));
       await L.sbxShakeRun(mkOf(items, states), ex, plans, { tz: TZ });
@@ -33,7 +33,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
       const check = await L.runCheck(c, opts(withOn(items, states), items));
       return { runs: ex.runs, uncertain: scenario.out.uncertain, offered: L.outcomeExpect(scenario.out), check: check.unsure, ok: check.ok, outcomes: r.outcomes.length, loops: r.loops.length };
     };
-    const yes = await run({ brightness: 20 }), dim = await run({ profile: 'relax' }), cut = await run({ brightness: 20 }, true);
+    const yes = await run({ brightness: 20 }), dim = await run(null), cut = await run({ brightness: 20 }, true);
     const pumpRule = (rows) => L.suggestRules(rows, states).find((s) => s.x.id === pump);
     check('0.39.0b16 Evidence permits a known decision and its suggestion', yes.ok && yes.outcomes && yes.offered.some((x) => x.id === pump) && pumpRule(yes.runs)?.n === 2, yes.check);
     check('0.39.0b16 Evidence excludes a decision on unknown brightness and a truncated run', /brightness/.test(dim.uncertain) && cut.loops && [dim, cut].every((x) => x.check === x.uncertain && !x.outcomes && !x.offered.length && !pumpRule(x.runs)), [dim.check, dim.uncertain, cut.check, cut.uncertain]);
@@ -278,7 +278,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const its = [auto('hob_on', { triggers: [on(HOB, 'on')], actions: [fan('on')] }), auto('hob_off', { triggers: [on(HOB, 'off', { for: '00:03:00' })], actions: [fan('auto')] }),
       auto('air', { triggers: [{ trigger: 'numeric_state', entity_id: AIR, above: 1100 }], actions: [call('light.turn_on', LAMP)] })];
     const hm = { [HOB]: S('off'), [ZONE]: S('heat', { fan_mode: 'auto', fan_modes: ['auto', 'on'] }), [AIR]: S('700', { unit_of_measurement: 'ppm' }), [LAMP]: S('off'), 'sun.sun': S('above_horizon') };
-    const e1 = mkOf(its, hm)(); await e1.start(); await e1.setState(HOB, 'on', null, null, true); await e1.advance(1000);
+    const e1 = mkOf(its, hm)(); await e1.start(); await e1.userSet(HOB, 'on'); await e1.advance(1000);
     const ent = e1.log.find((x) => x.kind === 'state' && x.key === ZONE), look = L.reachLook(e1);
     check('engine: a change that leaves the state as it was records which attributes changed, and to what', !!ent && ent.from === 'heat' && ent.to === 'heat' && JSON.stringify(ent.attrs) === '{"fan_mode":"on"}', ent);
     check('engine: ... and a change of state with nothing else changed records none', !('attrs' in e1.log.find((x) => x.kind === 'state' && x.key === HOB)), e1.log.find((x) => x.kind === 'state' && x.key === HOB));
@@ -287,9 +287,11 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     check('reach: ... it expects the attribute as the function left it: the fan mode on', JSON.stringify(L.outcomeExpect(look.out).filter((x) => x.id === ZONE)) === JSON.stringify([{ k: 'attr', id: ZONE, attr: 'fan_mode', state: 'on' }]), L.outcomeExpect(look.out));
     const ex5 = L.reachNew(its.map((x) => x.id)); await L.sbxReach(mkOf(its, hm), ex5, { budget: 3000, tz: TZ });
     const sg = L.suggestRules(ex5.runs, withOn(its, hm), []);
+    // (the hob off and on again within the three minutes: no fan on auto then, and so no such rule. Whether a scenario tried that is Explore's draw)
+    const flap = ex5.runs.some((r) => r.log.some((e, i) => e.key === HOB && e.to === 'off' && r.log.slice(i).some((f) => f.key === HOB && f.to === 'on' && f.t - e.t < 180000)));
     check('suggest: a state left as it was while an attribute was set makes no rule ("must be heat" of a fan turned on)', ex5.runs.some((r) => r.log.some((e) => e.key === ZONE && e.set)) && !sg.some((x) => x.x.id === ZONE && !x.x.attr), sg.map((x) => x.x));
-    check('suggest: ... the rule is of what did change: the fan mode on within 10 s of the hob coming on', sg.some((x) => JSON.stringify(x.x) === JSON.stringify({ k: 'within', id: ZONE, attr: 'fan_mode', is: 'on', other: HOB, otherIs: 'on', secs: 10 })) && sg.some((x) => x.x.attr === 'fan_mode' && x.x.is === 'auto' && x.x.otherIs === 'off' && x.x.secs === 300), sg.map((x) => x.x));
-    const e2 = mkOf(its, Object.assign({}, hm, { [ZONE]: S('heat', { fan_mode: 'on', fan_modes: ['auto', 'on'] }), [HOB]: S('on') }))(); await e2.start(); await e2.setState(HOB, 'off', null, null, true); await e2.advance(200000);
+    check('suggest: ... the rule is of what did change: the fan mode on within 10 s of the hob coming on', sg.some((x) => JSON.stringify(x.x) === JSON.stringify({ k: 'within', id: ZONE, attr: 'fan_mode', is: 'on', other: HOB, otherIs: 'on', secs: 10 })) && sg.some((x) => x.x.attr === 'fan_mode' && x.x.is === 'auto' && x.x.otherIs === 'off' && x.x.secs === 300) === !flap, [flap, sg.map((x) => x.x)]);
+    const e2 = mkOf(its, Object.assign({}, hm, { [ZONE]: S('heat', { fan_mode: 'on', fan_modes: ['auto', 'on'] }), [HOB]: S('on') }))(); await e2.start(); await e2.userSet(HOB, 'off', null, null, true); await e2.advance(200000);
     const look2 = L.reachLook(e2);
     check('reach: scenarios that end with another fan mode end another way', JSON.stringify(look2.out.attrs) === JSON.stringify([{ id: ZONE, attrs: { fan_mode: 'auto' } }]) && L.sigOf(look.out) !== L.sigOf(Object.assign({}, look.out, { attrs: look2.out.attrs })) && L.sigOf(look.out) === L.sigOf(JSON.parse(JSON.stringify(look.out))), [look.out, look2.out]);
     // a measurement at one exact number is no start for a rule, and no answer to one
@@ -365,13 +367,15 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const go = async (wide) => { const seen = [], r = await L.sbxSeek(mk, goal, Object.assign({ wide, budget: 30000, shrink: 30000, max: 300, onRun: (x) => seen.push(did(x.steps)) }, L.sbxSeekOf(items.map((x) => x.cfg), TZ))); return { steps: r.found && did(r.found.steps), tried: r.tried, seen: seen.slice(0, r.tried) }; };
     const a = await go(1), b = await go(9);
     check('0.39.0b12 seek: scenarios played side by side are taken in in their order: the same is found, after as many', a.steps === `${GUEST}=on,${MOTION}=on` && JSON.stringify(a) === JSON.stringify(b), [a.steps, a.tried, b.steps, b.tried]);
-    let open = 0, most = 0;
-    const slow = mkOf([auto('t', { triggers: [on(MOTION, 'on')], conditions: ['{{ slow }}'], actions: [] }), lightOff, closed, guest], home, { tpl: async () => { open++; most = Math.max(most, open); await new Promise((q) => setTimeout(q, 60)); open--; return { ok: true, value: true }; } });
+    // (a bench that is far away: every answer of it a while later)
+    const far = (ms, seen = () => {}) => { const o = opts(withOn(items), items), ask = o.bench.o.ask; o.bench.o.ask = async (m) => { seen(m.plays.length); await new Promise((q) => setTimeout(q, ms)); return ask(m); }; return mkOf(items, home, null, o); };
+    let most = 0;
+    const slow = far(60, (n) => { most = Math.max(most, n); });
     const ex = L.reachNew([guest.id]), t0 = Date.now();
     await L.sbxReach(slow, ex, { budget: 2000, tz: TZ, breathe: (ms) => new Promise((q) => setTimeout(q, ms || 0)) });
-    check('0.39.0b12 seek: where there is a template, several are on their way at once', most >= 3 && ex.tried > 20, [most, ex.tried]);
+    check('0.39.0b12 seek: several are on their way at once, in one message', most >= 3 && ex.tried > 20, [most, ex.tried]);
     check('0.39.0b12 reach: it ends in about the time it was given', Date.now() - t0 < 9000, Date.now() - t0);
-    const never1 = mkOf([auto('t', { triggers: [on(MOTION, 'on')], conditions: ['{{ slow }}'], actions: [] }), lightOff, closed, guest], home, { tpl: () => new Promise((q) => setTimeout(() => q({ ok: true, value: true }), 3000)) });
+    const never1 = far(3000);
     const cut = L.reachNew([guest.id]), nap = (ms) => new Promise((q) => setTimeout(q, ms || 0));
     await L.sbxReach(never1, cut, { budget: 300, tz: TZ, breathe: nap });
     const first = Object.assign({}, cut.singles), pc = L.reachResult(cut).pieces[0];

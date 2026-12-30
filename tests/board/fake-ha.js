@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
 const { reads, Reads } = require('./fake-reads');
+const { playOn } = require('../lib/bench');
 const boarddata = require('../lib/boarddata');
 const TPL_CORPUS = require('../tpl/corpus.json');
 const TPL_PARSE = require('../tpl/parsed.json');
@@ -271,13 +272,23 @@ class FakeHA {
   // a helper's rule are taken for what they were (a test that changes one says so: fake.givenNow = { name: mark })
   _givenNow(name, was) {
     if (this.givenNow && name in this.givenNow) return this.givenNow[name];
-    if (name === 'zone') return textMark(canon(this.config.time_zone));
+    if (name === 'zone') return textMark(canon([...['time_zone', 'latitude', 'longitude', 'elevation'].map((k) => this.config[k]), this.config.unit_system.temperature]));
+    if (name === 'registry') return this.home().mark;
     if (name.startsWith('on:')) return textMark(canon((this.states.get(name.slice(3)) || {}).state !== 'off'));
     if (name.startsWith('reg:')) { const e = [...this.entities.values()].find((x) => x.id === name.slice(4)); return e ? textMark(canon(e.entity_id)) : null; }
     if (name.startsWith('dp:')) return null;  // (no sensor here says how many places it is shown to)
     const [dom, oid] = name.split('.'), st = this.states.get(name);
     const cfg = dom === 'automation' ? this.autoByEntity[name] || (st && this.autos[st.attributes.id]) : dom === 'script' ? this.scripts[oid] || (this.scriptByEntity && this.scriptByEntity[name]) : undefined;
     return cfg === undefined && !/^(automation|script)$/.test(dom) ? was : cfg && st ? textMark(canon(cfg)) : null;
+  }
+  // the home as the integration puts it together for the sandbox (bench/home_of.py)
+  home() {
+    const at = (x) => Date.parse(x) / 1000, reg = { areas: this.areas, floors: this.floors, labels: this.labels, devices: this.devices, entities: [...this.entities.values()] };
+    return {
+      config: Object.assign({}, this.config, { unit_system: this.config.unit_system.temperature === '°F' ? 'us_customary' : 'metric' }),
+      states: Object.fromEntries([...this.states].map(([id, s]) => [id, { state: s.state, attributes: s.attributes, last_changed: at(s.last_changed), last_reported: at(s.last_reported || s.last_updated), last_updated: at(s.last_updated), context: (s.context || {}).id }])),
+      reg, mark: textMark(canon(reg)), services: Object.fromEntries(Object.entries(this.services).map(([d, all]) => [d, Object.keys(all).sort()])),
+    };
   }
   // whether what a run was given is what there is now, the function's own pieces and the check's among it (checks.py: _same)
   _givenSame(label, check, given) {
@@ -324,8 +335,6 @@ class FakeHA {
     const s = snapshot();
     if (msg.type === 'trigger_platforms/subscribe') return s.triggerPlatforms || {};
     if (msg.type === 'condition_platforms/subscribe') return s.conditionPlatforms || {};
-    // (a test that answers the sandbox's templates, fake.tpl, is a Home Assistant that has what they need)
-    if (msg.type === 'render_template' && this.tpl && /as_function/.test(msg.template)) return { result: 1, listeners: {} };
     if (msg.type === 'render_template') return { error: 'templates are rendered by the real Home Assistant (tests/e2e)', level: 'ERROR' };
     // (0.39.0b7) what the logbook has since the stream's start comes first, as Home Assistant's does
     if (msg.type === 'logbook/event_stream') {
@@ -693,11 +702,13 @@ class FakeHA {
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
       // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
       // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it
-      // (0.39.0b12) what a simulated run asks of its templates: the real Home Assistant's to answer (tests/e2e), or a test's (fake.tpl:
-      // (text, variables) → its value; it may throw)
-      case 'functions_board/template_render': {
+      // (0.39.0b16) a scenario of the sandbox: played by Home Assistant's own core, as the integration has it played (tests/lib/bench.js).
+      // fake.benchLag: how long the way there and back takes; fake.benchFails: what goes wrong instead
+      case 'functions_board/bench': {
         this._admin();
-        return { rows: m.items.map((x) => { if (!this.tpl) return { e: 'templates are rendered by the real Home Assistant (tests/e2e)' }; try { return { r: this.tpl(m.templates[x.t], x.v) }; } catch (e) { return { e: e.message }; } }) };
+        if (this.benchLag) await new Promise((r) => setTimeout(r, this.benchLag));
+        if (this.benchFails) throw new HAError('unknown_error', this.benchFails);
+        return (this._bench = this._bench || playOn(() => this.home()))(m);
       }
       case 'functions_board/template_parse': {
         this._admin();

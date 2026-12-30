@@ -84,6 +84,7 @@ export const engineTold = {
   },
   // what a condition went by, where it was false: Home Assistant's trace has the value it looked at (saw), and what each entity it read was (sts)
   _condWhy(c, e) {
+    if (e.wrong) return e.wrong.trim().split('\n').pop().trim();  // (Home Assistant's own words, of the part that couldn't be told)
     if (e.ok || c == null) return typeof c === 'string' || (c && c.condition === 'template') ? T('sbx_tpl_gave', { v: String(!!e.ok) }) : '';
     const type = typeof c === 'string' ? 'template' : c.condition || (c.and ? 'and' : c.or ? 'or' : c.not ? 'not' : ''), w = e.was || {}, sts = e.sts || {};
     if (type === 'template') return T('sbx_tpl_gave', { v: 'false' });
@@ -164,6 +165,8 @@ export const engineTold = {
     const by = Object.entries(this.why || {}).flatMap(([id, l]) => l.map((p) => `${this._name(id)}: ${p}`));
     if (by.length) put(T('sbx_not_followed', { list: [...new Set(by)].join(', ') }));
     Object.entries(this.broken || {}).forEach(([id, e]) => { if (this.items.has(id)) put(T('sbx_not_taken', { name: this._name(id), e: e || '' }), { key: id, warn: true }); });
+    const none = Object.keys(this.without);
+    if (none.length) put(T('sbx_without', { list: none.join(', ') }), { warn: true });
     toList(this.o.notes).forEach((text) => put(String(text)));
     const der = Object.entries(this.o.derived || {}).filter(([, d]) => d && d.rule), of = (mq) => der.filter(([, d]) => (d.rule.kind === 'mqtt') === mq).map(([id]) => this._name(id)).join(', ');
     if (der.some(([, d]) => d.rule.kind === 'mqtt')) put(T('sbx_mqtt_list', { list: of(true) }));

@@ -12,13 +12,13 @@ link a helper to its sources, so the integration answers this from inside:
   every string in the config entry's options that is an existing entity ID.
 
 Each answer may also carry `rule`, how the helper's state follows what it reads, so the board's sandbox can
-recompute it (0.11.2): a template entity's state template; a min/max sensor's type, rounding and entities; a
+recompute it (0.11.2): how a template entity is set up, and what starts one that something starts; a min/max sensor's type, rounding and entities; a
 threshold sensor's entity, limits and hysteresis; a binary sensor, light or switch group's members and whether
 all must be on. Read from the live entity's private attributes as above: a release that moves them leaves the rule
 out, and the sandbox keeps the helper as it is.
 
-MQTT entities (0.11.3) read topics, not entities: their answer is the topics and a rule saying how each message
-changes the entity, as Home Assistant's MQTT platforms do it (`_mqtt_rule`), so the sandbox's MQTT messages move them.
+MQTT entities (0.11.3) read topics, not entities: their answer is the topics, and their settings as Home Assistant holds them: the sandbox's own
+makes the same entity of them (bench/mqtt.py), so its MQTT messages move them.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, split_entity_id, valid_entity_id
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
+from homeassistant.helpers.script_variables import ScriptVariables
 from homeassistant.loader import async_get_integrations
 
 
@@ -168,6 +169,8 @@ def _json_safe(value: Any, depth: int = 0) -> Any:
         return None
     if hasattr(value, "template") and isinstance(getattr(value, "template", None), str):
         return value.template
+    if isinstance(value, ScriptVariables):
+        value = value.as_dict()
     if isinstance(value, timedelta):
         return _dur_str(value)
     if isinstance(value, Enum):
@@ -253,6 +256,26 @@ def _template_sources(
         return None
 
 
+_TEMPLATE_KEYS = ("availability", "attributes", "delay_on", "delay_off", "auto_off", "device_class", "state_class", "unit_of_measurement", "variables")
+_TRIGGER_KEYS = ("triggers", "conditions", "actions", "variables")
+
+
+def _written(config: dict[str, Any], keys: Iterable[str]) -> dict[str, Any]:
+    """These settings, as they would be written."""
+    out = {}
+    for k in keys:
+        if (v := config.get(k)) is not None and v not in ({}, []):
+            out[k] = _json_safe(v)
+    return out
+
+
+def _template_rule(domain: str, option: str, config: dict[str, Any], on: dict[str, Any]) -> dict[str, Any] | None:
+    """A template sensor as it is set up; on: what starts it, where something does."""
+    if domain not in ("sensor", "binary_sensor") or (state := _tpl(config.get(option))) is None:
+        return None
+    return {"kind": "template", "state": state, **_written(config, _TEMPLATE_KEYS), **({"on": started} if (started := _written(on, _TRIGGER_KEYS)) else {})}
+
+
 def _rule(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
     """How the helper's state follows its inputs, when the sandbox can recompute it; else None."""
     domain = split_entity_id(entity_id)[0]
@@ -266,16 +289,10 @@ def _rule(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
         module = type(entity).__module__
         # a template entity (YAML or UI): the template its main state comes from
         option, config = getattr(entity, "_state_option", None), getattr(entity, "_config", None)
-        # (not a trigger-based one: that changes when its trigger fires, not when what it reads does)
         if module.startswith("homeassistant.components.template.") and option and isinstance(config, dict) and getattr(entity, "coordinator", None) is None:
-            template = getattr(config.get(option), "template", None)
-            if isinstance(template, str) and domain in ("sensor", "binary_sensor"):
-                rule: dict[str, Any] = {"kind": "template", "state": template}
-                if avail := _tpl(config.get("availability")):
-                    rule["availability"] = avail
-                if any(config.get(k) for k in ("delay_on", "delay_off", "auto_off")):
-                    rule["partly"] = True
-                return rule
+            return _template_rule(domain, option, config, {})
+        if module.startswith("homeassistant.components.template.") and isinstance(config, dict) and isinstance(on := getattr(getattr(entity, "coordinator", None), "config", None), dict):
+            return _template_rule(domain, option or "state", config, on)
         if module == "homeassistant.components.min_max.sensor":
             return {
                 "kind": "min_max",
@@ -301,73 +318,29 @@ def _rule(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
     return None
 
 
-def _smap(d: dict[Any, str]) -> dict[str, str]:
-    return {k: v for k, v in d.items() if isinstance(k, str)}
-
-
-def _opt_str(c: dict[str, Any], key: str, default: str) -> str | None:
-    val = c.get(key, default)
-    return val if isinstance(val, str) else None
-
-
-# what an MQTT entity's state message means, per platform: payload (after its value template) → state. A payload not
-# here is ignored, as Home Assistant ignores it; "None" resets the state to unknown where the platform says so
-def _mqtt_map(domain: str, module: str, c: dict[str, Any]) -> dict[str, Any] | None:
-    get = c.get
-    if domain == "sensor":
-        return {"how": "sensor"}
-    if domain == "binary_sensor":
-        return {"how": "map", "map": _smap({get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}), "blank": "skip"}
-    if domain == "switch":
-        # as mqtt/switch.py reads them: an empty state_on or state_off falls back to the payload (0.16.2: 0.14 kept
-        # the empty one, so a message Home Assistant reads as on was ignored)
-        return {"how": "map", "map": _smap({get("state_on") or get("payload_on", "ON"): "on", get("state_off") or get("payload_off", "OFF"): "off", "None": "unknown"})}
-    if domain == "fan":
-        return {"how": "map", "map": _smap({get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}), "blank": "skip", "tpl": "state_value_template"}
-    if domain == "lock":
-        states = _smap({
-            get("state_locked", "LOCKED"): "locked",
-            get("state_locking", "LOCKING"): "locking",
-            get("state_unlocked", "UNLOCKED"): "unlocked",
-            get("state_unlocking", "UNLOCKING"): "unlocking",
-            get("state_open", "OPEN"): "open",
-            get("state_opening", "OPENING"): "opening",
-            get("state_jammed", "JAMMED"): "jammed",
-            get("payload_reset", "None"): "unknown",
-        })
-        return {"how": "map", "map": states, "blank": "skip"}
-    if domain == "cover":
-        return {
-            "how": "cover",
-            "map": _smap({get("state_opening", "opening"): "opening", get("state_closing", "closing"): "closing", get("state_open", "open"): "open", get("state_closed", "closed"): "closed", "None": "unknown"}),
-            "stopped": _opt_str(c, "state_stopped", "stopped"),
-            "position": get("position_topic") is not None,
-        }
-    if domain == "select":
-        return {"how": "select", "options": list(get("options") or [])}
-    if domain == "number":
-        return {
-            "how": "number",
-            "min": float(1 if get("min") is None else get("min")),
-            "max": float(100 if get("max") is None else get("max")),
-            "reset": _opt_str(c, "payload_reset", "None"),
-        }
-    if domain == "text":
-        return {"how": "text", "min": int(0 if get("min") is None else get("min")), "max": int(255 if get("max") is None else get("max"))}
-    if domain == "device_tracker":
-        return {"how": "tracker", "map": _smap({get("payload_home", "home"): "home", get("payload_not_home", "not_home"): "not_home", get("payload_reset", "None"): "unknown"})}
-    if domain == "event":
-        return {"how": "event", "types": list(get("event_types") or [])}
-    if domain == "light" and module.endswith(".schema_basic"):
-        return {"how": "map", "map": _smap({get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}), "blank": "skip", "tpl": "state_value_template"}
-    if domain == "light" and module.endswith(".schema_json"):
-        return {"how": "json_light"}
-    return None
-
-
 def _tpl(value: Any) -> str | None:
     text = getattr(value, "template", value)
     return text if isinstance(text, str) else None
+
+
+_MQTT_NOT = ("device", "origin", "unique_id", "name", "default_entity_id", "object_id", "icon", "entity_picture", "discovery_data", "enabled_by_default", "entity_category", "components", "platform")
+
+
+def _held(v: Any) -> Any:
+    """A setting as Home Assistant holds it, for bench/mqtt.py to make the same of."""
+    if isinstance(getattr(v, "template", None), str):
+        return {"~": "template", "v": v.template}
+    if isinstance(v, timedelta):
+        return {"~": "seconds", "v": v.total_seconds()}
+    if isinstance(v, (set, frozenset)):
+        return {"~": "set", "v": sorted((_held(x) for x in v), key=str)}
+    if isinstance(v, Enum):
+        return {"~": "enum", "of": f"{type(v).__module__}.{type(v).__qualname__}", "v": v.value}
+    if isinstance(v, dict):
+        return {str(k): _held(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_held(x) for x in v]
+    return v if v is None or isinstance(v, (str, int, float, bool)) else str(v)
 
 
 def _mqtt(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
@@ -382,45 +355,13 @@ def _mqtt(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
         config = getattr(entity, "_config", None)
         if not module.startswith("homeassistant.components.mqtt.") or not isinstance(config, dict):
             return None
-        how = _mqtt_map(domain, module, config)
-        # a sensor whose unit Home Assistant converts (°C shown in °F) or whose state is a date: not followed
-        if how and how["how"] == "sensor":
-            if getattr(entity, "native_unit_of_measurement", None) != getattr(entity, "unit_of_measurement", None):
-                how = None
-            elif str(getattr(entity, "device_class", None) or "") in ("timestamp", "date"):
-                how = None
-            else:
-                how.update({"numeric": bool(getattr(entity, "_numeric_state_expected", False)), "options": list(getattr(entity, "options", None) or [])})
-        rule: dict[str, Any] = {"kind": "mqtt", "domain": domain}
-        # what it reads, followed or not (the board draws an arrow from each topic's box)
-        topics: list[str] = [str(config["state_topic"])] if config.get("state_topic") else []
-        if how is not None and config.get("state_topic"):
-            tpl_key = how.pop("tpl", "value_template")
-            sub = {"topic": str(config["state_topic"]), **how}
-            if (t := _tpl(config.get(tpl_key))) is not None:
-                sub["tpl"] = t
-            rule["state"] = sub
-            if domain == "binary_sensor" and config.get("off_delay") is not None:
-                rule["off_delay"] = float(config["off_delay"])
-            if domain in ("sensor", "binary_sensor") and config.get("expire_after"):
-                rule["expire_after"] = float(config["expire_after"])
-        if domain == "cover" and config.get("position_topic"):
-            rule["position"] = {"topic": str(config["position_topic"]), "tpl": _tpl(config.get("position_template")), "closed": int(config.get("position_closed", 0)), "open": int(config.get("position_open", 100)), "state": bool(config.get("state_topic"))}
-            topics.append(rule["position"]["topic"])
-        if config.get("json_attributes_topic"):
-            rule["attrs"] = {"topic": str(config["json_attributes_topic"]), "tpl": _tpl(config.get("json_attributes_template"))}
-            topics.append(rule["attrs"]["topic"])
-        avail = []
-        if config.get("availability_topic"):
-            avail.append({"topic": str(config["availability_topic"]), "on": str(config.get("payload_available", "online")), "off": str(config.get("payload_not_available", "offline")), "tpl": _tpl(config.get("availability_template"))})
-        for a in config.get("availability") or []:
-            avail.append({"topic": str(a["topic"]), "on": str(a.get("payload_available", "online")), "off": str(a.get("payload_not_available", "offline")), "tpl": _tpl(a.get("value_template"))})
-        if avail:
-            rule["avail"] = {"mode": str(config.get("availability_mode", "latest")), "list": avail}
-            topics += [a["topic"] for a in avail]
-        if len(rule) == 2:
-            return {"entities": [], "domains": [], "all": False, "how": "mqtt", "topics": sorted(set(topics))}
-        return {"entities": [], "domains": [], "all": False, "how": "mqtt", "topics": sorted(set(topics)), "rule": rule}
+        # what it reads (the board draws an arrow from each topic's box)
+        topics = {str(config[k]) for k in ("state_topic", "position_topic", "json_attributes_topic", "availability_topic") if config.get(k)}
+        topics |= {str(a["topic"]) for a in config.get("availability") or []}
+        # ... and its settings: what follows from a message is Home Assistant's own MQTT to say (bench/mqtt.py). As it holds them, and not as they
+        # were written: what it filled in isn't always something it would take (a valve's payloads)
+        rule = {"kind": "mqtt", "domain": domain, "held": {str(k): _held(v) for k, v in config.items() if k not in _MQTT_NOT}}
+        return {"entities": [], "domains": [], "all": False, "how": "mqtt", "topics": sorted(topics), "rule": rule}
     except Exception:  # noqa: BLE001 - private attributes: no rule beats a failed request
         _note(entity_id)
         return None

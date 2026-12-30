@@ -1,4 +1,4 @@
-import { sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -216,7 +216,7 @@ export const sandboxPart = joinPart('sandbox', {
       if (dw && dw.tab0) { g.view = 'see'; delete dw.tab0; }
       if (check) { g.split = true; g.view = 'see'; }
       this._sbx = g;
-      await g.eng.start();
+      try { await g.eng.start(); } catch (e) { this._sbxFailed(g, e); }
     },
     // an action in a few words, for step-through and coverage
     _actText(a) {
@@ -255,7 +255,6 @@ export const sandboxPart = joinPart('sandbox', {
       g.ended = true;
       g.asks.forEach((a) => a.res(false));
       g.asks = [];
-      if (g.eng) { g.eng.stopAll(); g.eng.resumeAll(); }
       g.speed = 0; g.exStop = true;
       this._clock.cancel('sbxplay');
       this._sbx = null;
@@ -571,8 +570,6 @@ export const sandboxPart = joinPart('sandbox', {
       const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;
       this._sbxKeep();
       this._sbx.asks.forEach((a) => a.res(false));
-      this._sbx.eng.stopAll();
-      this._sbx.eng.resumeAll();
       this._sbx.speed = 0; this._sbx.exStop = true;
       this._clock.cancel('sbxplay');
       this._clearLit(true);
@@ -711,14 +708,13 @@ export const sandboxPart = joinPart('sandbox', {
       g.busy = true;
       g.speed = 0; this._clock.cancel('sbxplay');
       g.asks.forEach((a) => a.res(false)); g.asks = [];
-      g.eng.stopAll(); g.eng.resumeAll();
       this._clearLit(true);
       this._renderSbx();
       g.pre = answers; g.rec.steps = []; g.rec.answers = []; g.acts = []; g.lastAdv = null; g.sel = null; g.hist = null;
       const eng = g.eng = new Sandbox(g.opts);
       eng.breaks = breaks;
-      await eng.start();
       try {
+        await eng.start();
         for (const st of steps) {
           const from = eng.seq, step0 = g.rec.steps.length;
           g.rec.steps.push(st);
@@ -726,7 +722,7 @@ export const sandboxPart = joinPart('sandbox', {
           await eng.settle();
           if (eng.seq > from) { const act = { a: from + 1, b: eng.seq, step0 }; act.sum = this._sbxSum(act); g.acts.push(act); }
         }
-      } finally { g.busy = false; }
+      } catch (e) { this._sbxFailed(g, e); } finally { g.busy = false; }
       // how devices answer comes back with your steps (it's one of them); breakpoints and stepping stay as they were
       eng.stepping = stepping;
       if (this._sbx !== g) return;

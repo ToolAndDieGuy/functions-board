@@ -342,7 +342,7 @@ class Scenario:
     def _stopped_at(self, key: str, run_id: str, path: str) -> None:
         rec = self.stage.rec
         run = rec.runs.get(run_id)
-        self.paused[rec.add("pause", run.key if run else self.stage.keys.get(key, key), cause=run.cause if run else None, path=path, vars=rec.snap(run.vars) if run else None)] = (key, run_id)
+        self.paused[rec.add("pause", run.key if run else self.stage.keys.get(key, key), cause=run.cause if run else None, path=path, vars=rec.snap(run.scope()) if run else None)] = (key, run_id)
 
     _stopped_at._hass_callback = True  # type: ignore[attr-defined]  # noqa: SLF001
 
@@ -422,14 +422,15 @@ class Scenario:
         log = rec.log if stage.need is None else rec.log[: stage.need["n"]]
         token = QUIET.set(True)
         try:
-            states = {e: None if (st := stage.hass.states.bare(e)) is None else {"state": st.state, "attributes": plain(st.attributes), "last_changed": st.last_changed.isoformat(timespec="milliseconds"), "last_updated": st.last_updated.isoformat(timespec="milliseconds")} for e in sorted(rec.changed)}
+            told = lambda st: {"state": st.state, "attributes": plain(st.attributes), "last_changed": st.last_changed.isoformat(timespec="milliseconds"), "last_updated": st.last_updated.isoformat(timespec="milliseconds")}  # noqa: E731
+            states = {e: None if (st := stage.hass.states.bare(e)) is None else told(st) for e in sorted(rec.changed)}
             # (one its mode lets wait has been taken on, and has done nothing yet)
-            going = [{"key": r.key, "t": round(r.t0 * 1000), "waiting": not r.on} for r in rec.runs.values() if not r.over and (r.on or r.taken)]
+            going = [{"key": r.key, "t": round(r.t0 * 1000), **({} if r.on else {"waiting": True})} for r in rec.runs.values() if not r.over and (r.on or r.taken)]
             return {
-                "need": stage.need, "log": log[have:], "now": round(Clock.now * 1000), "changed": states, "reads": sorted(e for e, first in rec.reads.items() if first), "heard": sorted(rec.heard),
+                "need": stage.need, "log": log[have:], "now": round(Clock.now * 1000), "changed": states, "reads": sorted(e for e, first in rec.reads.items() if first), "heard": sorted(rec.heard), "absent": sorted(rec.absent),
                 "dim": {e: [sorted(k), sorted(rec.sure.get(e, ()))] for e, k in rec.dim.items()}, "was_dim": {e: sorted(k) for e, k in rec.was_dim.items()}, "leaned": {e: sorted(k) for e, k in rec.leaned.items()}, "unanswered": sorted(rec.unanswered),
                 "pending": self.pending(), "paused": sorted(self.paused), "going": going, "halted": rec.halted, "reach": rec.reach, "zwave": [[d, i, v] for (d, i), v in stage.zwave.items()],
-                "unfollowed": stage.unfollowed, "broken": stage.broken, "lost": rec.lost, "waited": self.waited,
+                "unfollowed": stage.unfollowed, "broken": stage.broken, "without": stage.without, "worked": {e: told(st) for e, st in stage.worked.items()}, "lost": rec.lost, "waited": self.waited,
             }
         finally:
             QUIET.reset(token)

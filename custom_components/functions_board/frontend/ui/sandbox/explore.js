@@ -12,7 +12,10 @@ export const sandboxPartExplore = {
     // ---- what a search is given
     // the engine of each scenario: a new one from the same start; nothing is asked (a question is answered no, and counted)
     // (now: every scenario of a search begins at the one moment, or two of them held beside each other differ by how long the search had taken)
-    _sbxExMk(g, seen, now) { return () => new Sandbox(Object.assign({}, g.opts, now ? { now } : {}, { onLog: null, onPause: null, ask: () => Promise.resolve(false), seen: seen || null })); },
+    _sbxExMk(g, seen, now) {
+      const o = Object.assign({}, g.opts, now ? { now } : {}, { onLog: null, onPause: null, ask: () => Promise.resolve(false), seen: seen || null, full: false, brief: true });
+      return () => new Sandbox(o);
+    },
     // the pieces to find a way to start: the function's own that are on (one turned off can't start, and is said)
     _sbxExPieces(g) {
       const mine = g.opts.items.filter((x) => !x.outside && x.cfg), off = (x) => x.id.startsWith('automation.') && (g.opts.states[x.id] || {}).state === 'off';
@@ -187,7 +190,7 @@ export const sandboxPartExplore = {
       try {
         const batch = await this._checksWith(fn, list.map((y) => y.c));
         for (const [i, { c, s }] of list.entries()) {
-          const opts = await batch.of(batch.items[i], { ids: batch.ids[i], start: c.start });
+          const opts = await batch.of(batch.items[i], { ids: batch.ids[i] });
           const r = await runCheck(c, opts);
           if (r.unsure || (!s.goal && !r.ok) || (s.goal && s.goal.kind === 'rule' && r.ok)) return stop(c, r.unsure);
           if (this._sbx !== g || g.ex !== x || x.running || this._ver) return stop(c);

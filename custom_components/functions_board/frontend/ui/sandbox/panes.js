@@ -68,7 +68,8 @@ export const sandboxPartPanes = {
       const ask = d.querySelector('.sbask');
       // a run paused (step-through or a breakpoint): Step, or Continue
       const paused = [...eng.paused.keys()].map((lid) => eng.log.find((e) => e.id === lid)).filter(Boolean);
-      if (ask) ask.innerHTML = paused.map((e) => `<div class="sbq sbpause"><ha-icon icon="mdi:pause-circle-outline"></ha-icon><span><b>${esc(this._boxName(e.key))}</b> · ${esc(e.text)}</span><button class="chip" data-act="sbx-stepone" data-id="${e.id}">${T('sbx_step')}</button><button class="chip" data-act="sbx-continue">${T('sbx_continue')}</button></div>`).join('')
+      if (ask) ask.innerHTML = (g.failed ? `<div class="sbq sbfail" role="alert"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span>${esc(T('sbx_bench_no', { e: g.failed }))}</span><button class="chip" data-act="sbx-reset">${T('sbx_reset_t')}</button></div>` : '')
+        + paused.map((e) => `<div class="sbq sbpause"><ha-icon icon="mdi:pause-circle-outline"></ha-icon><span><b>${esc(this._boxName(e.key))}</b> · ${esc(e.text)}</span><button class="chip" data-act="sbx-stepone" data-id="${e.id}">${T('sbx_step')}</button><button class="chip" data-act="sbx-continue">${T('sbx_continue')}</button></div>`).join('')
         + g.asks.map((a, i) => `<div class="sbq"><ha-icon icon="mdi:account-question-outline"></ha-icon><span>${esc(a.q.text)}</span>${a.q.value
         ? `<input class="sbav" data-i="${i}" aria-label="${T('sbx_value')}"><button class="chip" data-act="sbx-ans" data-i="${i}">${T('sbx_use')}</button>`
         : `<button class="chip" data-act="sbx-ans" data-i="${i}" data-v="1">${T('sbx_true')}</button><button class="chip" data-act="sbx-ans" data-i="${i}" data-v="0">${T('sbx_false')}</button>`}</div>`).join('');
@@ -117,12 +118,11 @@ export const sandboxPartPanes = {
     _sbxRow(e, eng, g, fl, fnum, icon) {
       const t = this._sbxText(e), tm = timeText(e.t, { tz: eng.tz });
       const ic = e.kind === 'cond' ? (e.ok ? 'mdi:check-circle-outline' : 'mdi:close-circle-outline') : e.msg ? 'mdi:message-text-outline' : icon[e.kind] || 'mdi:circle-small';
-      const partly = e.partly && e.partly.length ? `<span class="sbpart">${T('sbx_partly', { what: e.partly.map((x) => ({ states: T('sbx_reads_states'), closest: T('sbx_reads_places'), distance: T('sbx_reads_places'), state_translated: T('sbx_reads_translated') })[x] || T('sbx_reads_other')).join(', ') })}</span>` : '';
       const fn = fnum.get(e.id), inf = fl && e.id >= fl.act.a && e.id <= fl.act.b, row = tlFromSandbox(e), own = row.kind === e.kind ? '' : 'k-' + e.kind;
       // a note about a problem the board knows holds its own button, so it's a row that isn't pressed
       if (e.pk && !this._ver) return this._tlRowHtml(row, { plain: true, time: tm, icon: ic, main: t.main, cls: own, attrs: ` data-id="${e.id}"`,
         extra: `<span class="sbpk"><button data-act="sbx-pdis" data-k="${esc(e.pk)}" title="${T('sbx_pdis_t')}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button></span>` });
-      return this._tlRowHtml(row, { time: tm, lead: fn ? `<i class="fsn">${fn}</i>` : '', icon: ic, main: t.main, sub: t.sub, extra: partly, on: g.sel === e.id,
+      return this._tlRowHtml(row, { time: tm, lead: fn ? `<i class="fsn">${fn}</i>` : '', icon: ic, main: t.main, sub: t.sub, on: g.sel === e.id,
         cls: [own, inf ? 'fin' : ''].filter(Boolean).join(' '), attrs: ` data-act="sbx-pick" data-id="${e.id}"` });
     },
     // ---- the variables at the row you picked (0.11.2): the trigger, repeat, wait and response variables, as they were

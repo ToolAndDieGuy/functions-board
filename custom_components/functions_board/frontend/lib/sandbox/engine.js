@@ -18,13 +18,14 @@ export class Sandbox {
   // o: { bench: the way there (bench.js), states (Home Assistant's, read, never written), items: [{ id, cfg }], now, tz, ask({ text, key, run }) →
   //      Promise<boolean>, fetch(id) → the config of a script these run, scene(id) → a scene's ({ entities }) or null, resolve(ref) →
   //      entity ids, onLog(entry), entityOf(registry id) → entity id, derived, zwave, devMqtt, name, condText, actText, full: with every run's
-  //      variables, brief: what comes of it only (a search) }
+  //      variables, brief: what comes of it only (a search), given: tell what it rests on (this.given: bench/given.py), ids: all the automations and
+  //      scripts it was to have, own: the entities whose states here are the scenario's own }
   constructor(o) {
-    this.o = o; this.real = o.states || {}; this.tz = o.tz; this.now = o.now == null ? Date.now() : o.now; this.t0 = this.now;
+    this.o = o; this.real = o.own ? Object.assign({}, o.states) : o.states || {}; this.tz = o.tz; this.now = o.now == null ? Date.now() : o.now; this.t0 = this.now;
     this.items = new Map(); this.log = []; this.changed = new Map(); this.due = []; this.going = []; this.reach = {};
-    this.reads = new Set(); this.heard = new Set(); this.halted = false; this.unfollowed = new Set(); this.broken = {}; this.lost = {};
+    this.reads = new Set(); this.heard = new Set(); this.absent = new Set(); this.halted = false; this.unfollowed = new Set(); this.broken = {}; this.lost = {}; this.without = {};
     this.dim = {}; this.wasVague = new Map(); this.leaned = new Map(); this.unanswered = new Set(); this.unheard = 0;
-    this.stepping = false; this.breaks = new Set(); this.paused = new Map(); this.behave = new Map(); this._told = '';
+    this.stepping = false; this.breaks = new Set(); this.paused = new Map(); this.behave = new Map(); this._told = ''; this.given = {};
     this.steps = []; this.answers = {}; this.sid = benchId(); this.have = 0; this.seq = 0; this.devT = new WeakMap(); this._work = Promise.resolve();
     this.zw = new Map(); this.zwv = new Map();
     Object.entries(o.zwave || {}).forEach(([dev, z]) => { if (z && Array.isArray(z.values)) this.zw.set(dev, { node: z.node_id, home: z.home_id, byId: new Map(z.values.map((v) => [v.id, v])) }); });
@@ -56,7 +57,7 @@ export class Sandbox {
     const { scripts, scenes } = await more;
     return bench.set(o, () => ({
       items: [...this.items.values()].map((x) => ({ id: x.id, cfg: x.cfg })), now: this.t0, states: this.real, scripts, scenes, derived: o.derived || {}, zwave: o.zwave || {}, mqtt: o.devMqtt || [],
-      full: !!o.full, brief: !!o.brief,
+      full: !!o.full, brief: !!o.brief, ids: o.ids || [], own: o.own,
     }));
   }
   async _called() {
@@ -75,7 +76,7 @@ export class Sandbox {
   async _play(what) {
     const set = await this._set();
     for (;;) {
-      const out = await this.o.bench.play(set, Object.assign({ answers: this.answers, sid: this.sid, have: this.have }, what));
+      const out = await this.o.bench.play(set, Object.assign({ answers: this.answers, sid: this.sid, have: this.have, given: !!this.o.given }, what));
       this._take(out);
       if (!out.need) return out;
       const q = { text: this._askText(out.need), key: null, run: { item: { id: out.need.key } }, cause: out.need.cause };
@@ -85,8 +86,11 @@ export class Sandbox {
   _take(out) {
     if (out.anew) { this.log.length = 0; this.have = 0; }
     const from = this.log.length;
-    this.now = out.now; this.due = out.pending; this.going = out.going; this.reach = out.reach; this.halted = out.halted; this.dim = out.dim; this.broken = out.broken; this.lost = out.lost;
-    this.changed = new Map(Object.entries(out.changed)); this.reads = new Set(out.reads); this.heard = new Set(out.heard);
+    if (out.given) this.given = out.given;
+    // (what began otherwise than it was sent: a helper worked out there from what it goes by)
+    Object.entries(out.worked).forEach(([id, s]) => { this.real[id] = s; });
+    this.now = out.now; this.due = out.pending; this.going = out.going; this.reach = out.reach; this.halted = out.halted; this.dim = out.dim; this.broken = out.broken; this.without = out.without; this.lost = out.lost;
+    this.changed = new Map(Object.entries(out.changed)); this.reads = new Set(out.reads); this.heard = new Set(out.heard); this.absent = new Set(out.absent);
     this.wasVague = new Map(Object.entries(out.was_dim).map(([k, v]) => [k, new Set(v)]));
     Object.entries(out.leaned).forEach(([k, v]) => v.forEach((a) => this._lean(k, a)));
     out.unanswered.forEach((s) => this.unanswered.add(s));
@@ -100,13 +104,13 @@ export class Sandbox {
     paused.forEach((k) => { if (!this.paused.has(k)) { this.paused.set(k, true); if (this.o.onPause) this.o.onPause(k); } });
     if (this.o.onLog) this.log.slice(from).forEach((e) => this.o.onLog(e));
   }
-  // one more thing done, after all that was. (Breakpoints set since are told with it)
+  // one more thing done, after all that was. (Breakpoints set since are told with it.) One that got no answer wasn't done
   _do(step) {
     const go = async () => {
-      const at = JSON.stringify([this.stepping, [...this.breaks].sort()]);
+      const n = this.steps.length, told = this._told, at = JSON.stringify([this.stepping, [...this.breaks].sort()]);
       if (at !== (this._told || '[false,[]]')) { this.steps.push({ do: 'breaks', all: this.stepping, on: [...this.breaks] }); this._told = at; }
       if (step) this.steps.push(step);
-      await this._play({ steps: this.steps });
+      try { await this._play({ steps: this.steps }); } catch (e) { this.steps.length = n; this._told = told; throw e; }
     };
     const p = this._work.then(go);
     this._work = p.catch(() => {});
@@ -129,8 +133,6 @@ export class Sandbox {
   toNext() { return Number.isFinite(this.nextAt()) ? this._do({ do: 'next' }) : this.settle(); }
   resume(line) { if (!this.paused.delete(line)) return false; this._do({ do: 'resume', line }); return true; }
   resumeAll() { if (this.paused.size) { this.paused.clear(); this._do({ do: 'resume' }); } }
-  // nothing more is done with it
-  stopAll() { this.due = []; }
   // how a device answers a call (0.11.2): at once (the default), slowly (a cover's opening first, then the end after ms), not at all (a lock
   // jams), or by going unavailable
   setBehave(id, how, ms) {

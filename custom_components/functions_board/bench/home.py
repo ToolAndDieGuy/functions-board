@@ -15,7 +15,7 @@ from typing import Any
 
 import attr
 from homeassistant import config_entries, core, loader
-from homeassistant.components import blueprint
+from homeassistant.components import blueprint, light
 from homeassistant.core import Context, CoreState, HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, category_registry as cr, condition, device_registry as dr, entity, entity_registry as er, floor_registry as fr, issue_registry as ir, label_registry as lr, restore_state, storage, translation, trigger
 from homeassistant.helpers.entity_component import DATA_INSTANCES
@@ -91,6 +91,13 @@ def _of(reg: Any, *names: str) -> Any:
     return next(v for n in names if (v := getattr(reg, n, None)) is not None)
 
 
+class _Shut:
+    """Home Assistant's web server, as a kind of thing asks for it to be reached by: here nobody comes in."""
+
+    def __getattr__(self, _: str) -> Any:
+        return lambda *_, **__: None
+
+
 class Home:
     """A home as it was handed over, read once and used for every scenario tried in it."""
 
@@ -100,6 +107,7 @@ class Home:
         self.states = {k: state_of(k, v) for k, v in (spec.get("states") or {}).items()}
         self.services: dict[str, dict[str, Any]] = spec.get("services") or {}
         self.scenes: dict[str, Any] = dict(spec.get("scenes") or {})
+        self.profiles: list[list[Any]] = spec.get("profiles") or []
         self._regs: dict[str, Any] | None = None
 
     def registries(self) -> dict[str, Any]:
@@ -138,6 +146,8 @@ class Stage:
         self.hass: HomeAssistant = None  # type: ignore[assignment]
         self.unfollowed: dict[str, list[str]] = {}  # an automation → its triggers that nothing here can start
         self.broken: dict[str, str] = {}  # an item → why Home Assistant doesn't take it
+        self.worked: dict[str, State] = {}  # what began otherwise than it was sent: a helper, worked out from what it goes by
+        self.without: dict[str, str] = {}  # a kind of thing → why Home Assistant couldn't set it up here: what is done to one isn't known
         self.keys: dict[str, str] = {}  # what Home Assistant's traces call an item → its entity
         self.doors: dict[int, tuple[str, Any, Any, Any]] = {}  # the triggers only the person can set off (triggers.py)
         self.listening: dict[int, list[tuple[Any, Any]]] = {}  # the triggers there are, and the waits
@@ -192,6 +202,8 @@ class Stage:
             if c.get(k) is not None:
                 setattr(conf, k, c[k])
         conf.skip_pip = True
+        hass.http = _Shut()  # type: ignore[assignment]
+        conf.components.add("http")
         hass.config_entries = config_entries.ConfigEntries(hass, {"_": "_"})
         hass.config_entries._initialized.set()  # noqa: SLF001
         entity.async_setup(hass)
@@ -265,12 +277,15 @@ class Stage:
             lazy = domain in KINDS or domain in HELPERS
             if lazy:
                 things[domain] = Things(hass, domain)
-            if not await async_setup_component(hass, domain, {domain: confs[domain]} if domain in confs else {}):
-                raise RuntimeError(f"{domain} could not be set up")
-            if lazy:
+            if not await self._kind(domain, {domain: confs[domain]} if domain in confs else {}):
+                things.pop(domain, None)
+            elif lazy:
                 things[domain].platform = hass.data[DATA_INSTANCES][domain]._platforms[domain]  # noqa: SLF001
-        if "template" in confs and not await async_setup_component(hass, "template", {"template": confs["template"]}):
-            raise RuntimeError("template could not be set up")
+        # (the home's own light profiles; Home Assistant's come with it)
+        if (own := self.home.profiles) and (all_ := hass.data.get("light_profiles")) is not None:
+            all_.data = {x[0]: light.Profile(*x) for x in own}
+        if "template" in confs:
+            await self._kind("template", {"template": confs["template"]})
         await hass.loop.still()
         self.feeds.back()
         # (one that is running ends by itself)
@@ -286,6 +301,28 @@ class Stage:
         self._stand_ins()
         rec.hears = lambda entity_id, keys: triggers.hears(self, entity_id, keys)
         hass.states.listens = lambda entity_id: triggers.listens(hass, entity_id)
+
+    async def _kind(self, domain: str, config: dict[str, Any]) -> bool:
+        why = ""
+        try:
+            if await async_setup_component(self.hass, domain, config):
+                return True
+        except Exception as err:  # noqa: BLE001 (whatever a version of it stumbles over here: the rest is played without it)
+            why = f"{type(err).__name__}: {err}"
+        self.without[domain] = why
+        return False
+
+    def worked_out(self, ids: Iterable[str]) -> None:
+        """These begin as Home Assistant has just made them here."""
+        states = self.hass.states
+        for eid in ids:
+            if (now := states.bare(eid)) is None:
+                continue
+            states.told[eid] = (now.state, dict(now.attributes))
+            was = self.began.get(eid)
+            st = State(eid, now.state, {**(was.attributes if was is not None else {}), **now.attributes}, now.last_changed, now.last_reported, now.last_updated, now.context, False)
+            states.put(st)
+            self.began[eid] = self.worked[eid] = st
 
     def _as_it_was(self, ids: Iterable[str]) -> None:
         """What Home Assistant has just set up says how it is; how the home had it stands."""

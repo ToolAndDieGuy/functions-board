@@ -632,8 +632,8 @@ export const problemsPart = {
         const c = todo[idx];
         let x;
         try {
-          const held = this._checkHeld(label, c), o = await run.of(run.items[idx], { ids: run.ids[idx], start: held.start }), r = await runCheck(held, o);
-          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: Object.fromEntries(o.given), from: this._checkFrom(c, r), ran: [...new Set((r.log || []).filter((e) => e.kind === 'run' && e.outcome === 'finished').map((e) => e.key))], uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
+          const held = this._checkHeld(label, c), r = await runCheck(held, await run.of(run.items[idx], { ids: run.ids[idx] }));
+          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: r.given, from: this._checkFrom(c, r), ran: [...new Set((r.log || []).filter((e) => e.kind === 'run' && e.outcome === 'finished').map((e) => e.key))], uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
         } catch (e) { x = { ok: false, unsure: errText(e), res: [] }; }
         const of = this._ckText(c);
         conf.ran(c.id, { of, on, key: x.given ? canon([of, x.given]) : null, x: Object.assign(x, { of: c, at: Date.now() }) }); mine.add(c.id);
@@ -685,24 +685,12 @@ export const problemsPart = {
       const i = firstBad(x.res);
       return i < 0 ? x.why || '' : unhtml(this._expText((x.exp || c.expect)[i], x.res[i].got, x.res[i]));
     },
-    // (0.39.0b11) a configuration as its mark, worked out once for each as it is held
-    _markOf(v) {
-      if (v == null) return null;
-      const m = this._cfgMarks || (this._cfgMarks = new WeakMap());
-      if (!m.has(v)) m.set(v, textMark(canon(v)));
-      return m.get(v);
-    },
     // what a function's checks run with (runCheck's o), read once for all of them: { items: each check's automations and
     // scripts [{ id, cfg }], of(items) → o for those }. (Apart since the comparison of an edit runs them too, on two versions)
     // also: configs that run besides ([{ id, cfg }]: an edit's)
-    // (0.39.0b11) o.given: Map(what → its mark, null: there was none) of all a run is handed: its automations and scripts, a script one
-    // of them calls on the way, a scene it turns on, the rule of each helper it works out ("rule:<entity>"), what an area, a floor,
-    // a label or a device it asks for holds ("target:area:<id>"). An answer is of just these; the integration holds them against
-    // what Home Assistant has (reader.given_now, checks.py). (0.39.0b12) And of what the home adds besides: which automations and scripts it
-    // was handed to begin with ("items": the ones met on the way are none of these), which of the automations were on, where the
-    // check doesn't say ("on:<entity>"), which entity an id of the registry stands for ("reg:<id>"), and the time zone ("zone"). (0.39.0b13) And to
-    // how many places a sensor is shown, where a template asked for it as shown ("dp:<entity>").
-    // of(items, { ids: all it was to be handed, also one that couldn't be read; start: the check's })
+    // (0.39.0b16) What each run rests on is told by the process that played it (bench/given.py), from what it was given and what of the home
+    // it reached for; the integration holds that against what Home Assistant has now (reader.given_now, checks.py).
+    // of(items, { ids: all it was to be handed, also one that couldn't be read })
     async _checksWith(label, list, given, also = []) {
       const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).filter((e) => /^(automation|script)\./.test(e));
       const cfgOf = new Map((given || []).map((x) => [x.id, x.cfg]));
@@ -715,22 +703,12 @@ export const problemsPart = {
       const derived = await this._followRules(label, [...new Map(itemsList.flat().map((x) => [x.id, x.cfg])), ...also.map((x) => [x.id, x.cfg])],
         list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))).concat(label ? this._fnRules(label).flatMap(expEnts) : []), this._hass.states);
       const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
-      const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
+      const o = { bench: this._bench, given: true, states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()),
-        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), prec: (id) => this._placesOf(id), derived };
+        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived };
       const of = async (items, w = {}) => {
-        const ids = (w.ids || items.map((x) => x.id)).filter((id) => /^(automation|script)\./.test(id)), says = (v) => textMark(canon(v));
-        const cfgs = items.map((x) => x.cfg), given = new Map([...ids.map((id) => [id, null]), ...items.map((x) => [x.id, this._markOf(x.cfg)]), ['items', says([...ids].sort())], ['zone', says(o.tz)],
-          ...ids.filter((id) => id.startsWith('automation.') && !(w.start || {})[id]).map((id) => ['on:' + id, says((o.states[id] || {}).state !== 'off')])]), rules = Object.entries(derived), mq = rules.filter(([, d]) => d.rule.kind === 'mqtt'), ruled = ([k, d]) => given.set('rule:' + k, this._markOf(d.rule));
-        rules.filter((x) => !mq.includes(x)).forEach(ruled);
-        // (what a run is given is one thing from its start to its end, and for the second run of the same check too (runCheck): an area
-        // that got a light in between made the check "can't tell", and its answer was of neither)
-        const held = new Map(), note = async (id, read) => { if (!held.has(id)) held.set(id, read()); const v = await held.get(id); if (!given.has(id)) given.set(id, this._markOf(v)); return v; };
-        return Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o, { given, entityOf: (x) => { const e = o.entityOf(x); given.set('reg:' + x, e == null ? null : says(e)); return e; }, fetch: (id) => note(id, () => o.fetch(id)), scene: (id) => note(id, () => o.scene(id)),
-          prec: (id) => { const n = o.prec(id); given.set('dp:' + id, n == null ? null : says(n)); return n; },
-          // (an MQTT entity's rule says which messages it goes by: it is part of a run that sent one, and of no other)
-          onMqtt: () => { mq.splice(0).forEach(ruled); },
-          resolve: (ref) => { const k = 'target:' + ref; if (!held.has(k)) { const l = o.resolve(ref); held.set(k, l); given.set(k, textMark(canon([...l].sort()))); } return held.get(k); } });
+        const cfgs = items.map((x) => x.cfg);
+        return Object.assign({ items, ids: (w.ids || items.map((x) => x.id)).filter((id) => /^(automation|script)\./.test(id)), devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o);
       };
       return { items: itemsList, ids: ids1, of };
     },

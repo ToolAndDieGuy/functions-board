@@ -3,6 +3,7 @@
 // comparison (tests/compare.test.js); what the sandbox itself does is held to Home Assistant's in tests/diff.
 const L = require('./lib/board-lib');
 const { check } = require('./lib/check');
+const { benched } = require('./lib/bench');
 
 const S = (state, attributes) => ({ state, attributes: attributes || {}, last_changed: '2026-01-12T00:00:00Z', last_updated: '2026-01-12T00:00:00Z' });
 const TZ = 'America/New_York', T0 = Date.parse('2026-01-12T12:00:00Z');
@@ -14,10 +15,10 @@ const auto = (id, cfg) => ({ id: 'automation.' + id, cfg });
 const set = (id, state) => ({ op: 'set', id, state }), wait = (ms) => ({ op: 'advance', ms });
 const light = (svc, id = HEAT) => ({ action: `light.${svc}`, target: { entity_id: id } });
 const on = (id, to, more) => Object.assign({ trigger: 'state', entity_id: id, to }, more);
-const opts = (states, items) => ({ states, items, now: T0, tz: TZ, tpl: async () => ({ ok: false, err: 'none here' }), resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition', ask: () => Promise.resolve(false) });
+const opts = (states, items) => benched({ states, items, now: T0, tz: TZ, resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition', ask: () => Promise.resolve(false) });
 const autoOn = (items) => Object.fromEntries(items.map((x) => [x.id, S('on')]));
 const chk = (states, items, steps, expect) => L.runCheck(L.cleanCheck({ id: 'c1', name: 'c', at: T0, items: items.map((x) => x.id), start: states, steps, answers: [], expect }), opts(Object.assign(autoOn(items), states), items));
-const seek = (states, items, goal, more = {}) => L.sbxSeek(() => new L.Sandbox(opts(Object.assign(autoOn(items), states), items)), goal, Object.assign({ max: 400, budget: 20000 }, L.sbxSeekOf(items.map((x) => x.cfg), TZ), more));
+const seek = (states, items, goal, more = {}, o = opts(Object.assign(autoOn(items), states), items)) => L.sbxSeek(() => new L.Sandbox(o), goal, Object.assign({ max: 400, budget: 20000 }, L.sbxSeekOf(items.map((x) => x.cfg), TZ), more));
 
 (async () => {
   // ---- what is kept of a rule

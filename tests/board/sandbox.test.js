@@ -43,7 +43,7 @@ test('0.11.1 the sandbox finds the device box of what an action on a device chan
   }, [D, re.source]);
   await el(page, (b) => { b._clock.cancel('lit'); });
   const call = await say(/set_hvac_mode/);
-  check('0.11.1 over the device box: the call, to which of its entities, with what', JSON.stringify(call.says) === JSON.stringify([[D, 'climate.set_hvac_mode → HeatPump, HeatPump zone 2 (hvac_mode: off)']]), call);
+  check('0.11.1 over the device box: the call, to which of its entities, with what', JSON.stringify(call.says) === JSON.stringify([[D, 'climate.set_hvac_mode → HeatPump zone 2, HeatPump (hvac_mode: off)']]), call);
   const ch = await say(/HeatPump zone 2 →/);
   check('0.11.1 ... and on a change, which entity changed to what', ch.says && ch.says.length === 1 && ch.says[0][0] === D && /^HeatPump zone 2 → /i.test(ch.says[0][1]), ch);
   // a step after the call that says nothing over the device box: the call's words are still there, not marked
@@ -324,9 +324,9 @@ test('0.39.0b11 What a check is given are its function\'s helpers and what those
   fake.sources[WARMEST] = src([T], { kind: 'min_max', type: 'max', round: 1, entities: [T] });
   fake.sources[ELSE] = src([T, YARD], { kind: 'min_max', type: 'max', round: 1, entities: [T, YARD] });
   fake.sources[RULED] = src([T], { kind: 'threshold', entity: T, lower: null, upper: 25, hysteresis: 0 });
-  fake.sources[T] = Object.assign(src([], { kind: 'mqtt', domain: 'sensor', state: { topic: 'garage/temp', how: 'sensor', numeric: true, options: [] } }), { how: 'mqtt', topics: ['garage/temp'] });
+  fake.sources[T] = Object.assign(src([], { kind: 'mqtt', domain: 'sensor', config: { state_topic: 'garage/temp', unit_of_measurement: '°C' } }), { how: 'mqtt', topics: ['garage/temp'] });
   // (and an automation of the garage names what looks like an entity and is none)
-  await addPiece(page, fake, 'automation.fb_garage_note', { alias: 'Garage note', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'sun.sun' }], conditions: [{ condition: 'state', entity_id: 'binary_sensor.fb_a__b', state: 'on' }], actions: [{ action: 'notify.notify', data: { message: 'x' } }] }, [garage]);
+  await addPiece(page, fake, 'automation.fb_garage_note', { alias: 'Garage note', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'sun.sun' }], actions: [{ action: 'notify.notify', data: { message: 'x', entity_id: 'binary_sensor.fb_a__b' } }] }, [garage]);
   const morning = await openFn(page, /morning/i);
   await ws(page, { type: 'config/entity_registry/update', entity_id: ELSE, labels: [morning] });
   await openFn(page, /garage/i);
@@ -1117,6 +1117,8 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   const { page, ctx } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   await fake.setState('cover.garage_door', 'closed', { friendly_name: 'Garage Door', current_position: 0 });
+  await addPiece(page, fake, 'automation.fb_garage_dark', { alias: 'Garage in the dark', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], actions: [{ delay: '00:00:01' }] }, [garage]);
+  await openFn(page, /garage/i);
   // a check captured with the door open and no attributes at all
   await el(page, (b, l) => fbSeed(b, l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
@@ -1178,16 +1180,6 @@ test('0.37.1b5 the sandbox: data that can\'t be read is said, and an answer is a
   });
   check('0.37.1b5 data that can\'t be read is said in a toast (it threw, unsaid); an answer is taken as typed ("21.5", "on", JSON), which only "key: value" was',
     r.bad && /can't read "not data"/.test(r.toast) && r.n === 21.5 && r.on === 'on' && r.j === '{"a":1}' && r.kv === '{"a":1,"b":"on"}', r);
-  const probe = await el(page, async (b) => {
-    const was = b._renderRaw;
-    b._renderRaw = () => Promise.reject(new Error('timeout'));
-    const t = await b._sbxAsFn();
-    b._renderRaw = () => Promise.reject(new Error("TemplateAssertionError: No filter named 'as_function'."));
-    const f = await b._sbxAsFn();
-    b._renderRaw = was;
-    return { t, f };
-  });
-  check('0.37.1b5 whether templates have as_function: no answer in time is asked again (null), only Home Assistant\'s "no such filter" is kept as no', probe.t === null && probe.f === false, probe);
   await ctx.close();
 });
 

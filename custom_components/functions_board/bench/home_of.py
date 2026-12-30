@@ -24,7 +24,7 @@ def _entity(e: er.RegistryEntry) -> dict[str, Any]:
     return {
         "entity_id": e.entity_id, "id": e.id, "unique_id": e.unique_id, "platform": e.platform, "device_id": e.device_id, "area_id": e.area_id, "labels": sorted(e.labels), "name": e.name,
         "original_name": e.original_name, "device_class": e.device_class, "original_device_class": e.original_device_class, "capabilities": e.capabilities, "supported_features": e.supported_features,
-        "options": {k: dict(v) for k, v in e.options.items() if k in ("sensor", "number")}, "hidden_by": e.hidden_by, "disabled_by": e.disabled_by, "translation_key": e.translation_key,
+        "options": {k: dict(v) for k, v in e.options.items() if k.partition(".")[0] in ("sensor", "number")}, "hidden_by": e.hidden_by, "disabled_by": e.disabled_by, "translation_key": e.translation_key,
     }
 
 
@@ -57,5 +57,6 @@ def home_of(hass: HomeAssistant) -> dict[str, Any]:
         "states": {st.entity_id: _state(st) for st in hass.states.async_all()},
         "reg": regs,
         "mark": registry_mark(regs),
+        "profiles": [[x.name, x.color_x, x.color_y, x.brightness, x.transition] for x in getattr(hass.data.get("light_profiles"), "data", {}).values()],
         "services": {dom: sorted(all_) for dom, all_ in hass.services.async_services_internal().items()},
     }

@@ -12,11 +12,13 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, label_registry as lr
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant.common import MockConfigEntry
+from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.functions_board import DATA_KEY
 from custom_components.functions_board.bench import host as host_module
 from custom_components.functions_board.bench.host import Host, copied
+from custom_components.functions_board.sources import async_sources
 
 NOW = 1_770_000_000_000
 LAMP = {"triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to": "on"}], "actions": [{"action": "light.turn_on", "target": {"area_id": "hall"}}]}
@@ -186,3 +188,58 @@ async def test_an_update_before_the_restart(hass: HomeAssistant, tmp_path) -> No
     one = await hass.async_add_executor_job(copied, tmp_path)
     assert (one / "child.py").read_bytes() == (host_module.SOURCE / "child.py").read_bytes()
     assert [p.name for p in tmp_path.iterdir()] == [one.name] and await hass.async_add_executor_job(copied, tmp_path) == one
+
+
+HELPERS = {
+    "template": [
+        {"sensor": [
+            {"name": "Warmest room", "state": "{{ [states('sensor.a') | float(0), states('sensor.b') | float(0)] | max }}", "unit_of_measurement": "°C", "device_class": "temperature", "state_class": "measurement",
+             "attributes": {"which": "{{ 'a' if states('sensor.a') | float(0) > states('sensor.b') | float(0) else 'b' }}"}, "availability": "{{ has_value('sensor.a') }}"},
+            {"name": "By a variable", "variables": {"x": "{{ states('sensor.a') | float(0) }}"}, "state": "{{ x * 2 }}"},
+        ]},
+        {"binary_sensor": [{"name": "Warm", "state": "{{ states('sensor.a') | float(0) > 20 }}", "delay_off": {"seconds": 30}, "device_class": "heat"}, {"name": "Late", "state": "{{ states('sensor.b') | float(0) > 20 }}", "delay_on": "00:01:00"}]},
+        {"triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to": "on"}], "sensor": [{"name": "Openings", "state": "{{ this.state | int(0) + 1 }}", "attributes": {"by": "{{ trigger.entity_id }}"}}]},
+        {"triggers": [{"trigger": "event", "event_type": "rang"}], "conditions": [{"condition": "state", "entity_id": "binary_sensor.door", "state": "off"}], "actions": [{"variables": {"loud": "{{ trigger.event.data.n * 2 }}"}}], "sensor": [{"name": "Loudness", "state": "{{ loud }}"}]},
+    ],
+    "sensor": [{"platform": "min_max", "name": "Mean", "type": "mean", "round_digits": 1, "entity_ids": ["sensor.a", "sensor.b"]}],
+    "binary_sensor": [{"platform": "threshold", "name": "Hot", "entity_id": "sensor.a", "upper": 25, "hysteresis": 1}, {"platform": "group", "name": "Any door", "entities": ["binary_sensor.door", "binary_sensor.gate"]}],
+}
+DID = [
+    ("sensor.a", "21.5"), ("binary_sensor.door", "on"), ("sensor.b", "24"), ("sensor.a", "unavailable"), 45, ("sensor.a", "25.5"), ("sensor.a", "26.2"), {"n": 3}, ("binary_sensor.door", "off"), {"n": 4}, 20, ("sensor.a", "24.5"), ("sensor.b", "unknown"),
+    ("binary_sensor.gate", "on"), ("sensor.a", "19"), 10, ("binary_sensor.door", "on"), 90, ("binary_sensor.gate", "off"), ("binary_sensor.door", "off"),
+]
+
+
+async def test_a_helper_follows_as_it_does_at_home(hass: HomeAssistant, host: Host, freezer) -> None:
+    """(0.39.0b16) Templates with all they are set up with (what starts them, their delays, their variables), and the helpers that go by others, made in
+    the sandbox of what is handed over: after each thing done they are as they are at home."""
+    freezer.move_to("2026-02-02T02:40:00+00:00")
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    ids = ["sensor.warmest_room", "sensor.by_a_variable", "binary_sensor.warm", "binary_sensor.late", "sensor.openings", "sensor.loudness", "sensor.mean", "binary_sensor.hot", "binary_sensor.any_door"]
+    for e, s in {"sensor.a": "18", "sensor.b": "19", "binary_sensor.door": "off", "binary_sensor.gate": "off"}.items():
+        hass.states.async_set(e, s)
+    for domain in ("sensor", "binary_sensor", "template"):
+        assert await async_setup_component(hass, domain, {domain: HELPERS[domain]})
+    await hass.async_block_till_done()
+    src = await async_sources(hass, ids)
+    assert all(src[i].get("rule") for i in ids), src
+    steps = [{"do": "advance", "ms": d * 1000} if isinstance(d, int) else {"do": "event", "type": "rang", "data": d} if isinstance(d, dict) else {"do": "set", "id": d[0], "state": d[1]} for d in DID]
+    derived = {i: {"rule": src[i]["rule"], "reads": src[i]["entities"]} for i in ids}
+    said = await host.play("h", {"s": {"items": [], "now": NOW, "states": {}, "derived": derived, "full": False, "brief": False}}, [{"set": "s", "steps": steps[:n]} for n in range(1, len(steps) + 1)])
+    began = {i: hass.states.get(i) for i in ids}
+    for n, (did, out) in enumerate(zip(DID, said, strict=True)):
+        if isinstance(did, int):
+            for _ in range(did):
+                freezer.tick(1)
+                async_fire_time_changed(hass)
+                await hass.async_block_till_done()
+        elif isinstance(did, dict):
+            hass.bus.async_fire("rang", did)
+        else:
+            hass.states.async_set(*did)
+        await hass.async_block_till_done()
+        assert "error" not in out and not out["lost"] and not out["without"], out
+        for i in ids:
+            now, here = hass.states.get(i), out["changed"].get(i)
+            got = (here["state"], here["attributes"]) if here else (began[i].state, dict(began[i].attributes))
+            assert got == (now.state, dict(now.attributes)), (n, did, i)

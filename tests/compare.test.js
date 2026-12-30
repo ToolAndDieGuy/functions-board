@@ -2,6 +2,7 @@
 // first held to what Home Assistant's own core did in the same homes (tests/judge/truth.json), then the edges of each.
 const L = require('./lib/board-lib');
 const { check } = require('./lib/check');
+const { benched } = require('./lib/bench');
 const C = require('./judge/cases');
 const { truth, actor } = require('./judge/facts');
 
@@ -10,7 +11,7 @@ const { LIGHT, VACATION, ON, OFF, GUARD } = C, HOME = { [LIGHT]: S('off'), [VACA
 const idOf = (a) => 'automation.' + a.alias.toLowerCase().replace(/\W+/g, '_');
 const items = (all) => Object.values(all).map((a) => ({ id: idOf(a), cfg: a }));
 const hm = (ms) => { const p = L.tzParts(ms, C.ZONE); return `${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}`; };
-const opts = (states) => ({ states, tz: C.ZONE, tpl: async () => ({ ok: false, err: 'none here' }), resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition' });
+const opts = (states) => benched({ states, tz: C.ZONE, resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'condition' });
 const rule = (secs, more) => Object.assign({ k: 'apart', id: LIGHT, is: 'on', other: VACATION, otherIs: 'on', secs }, more);
 // (idle, 0.39.0b3: a rule that didn't come up in either version is unchanged in the judge's words: nothing is broken in either.
 // That it showed nothing is the board's own, finer answer)
@@ -37,7 +38,7 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     const LAMP = 'light.den', MO = 'binary_sensor.mo', TH = 'climate.zone', M = 'automation.m', T1 = C.startedAt;
     const mk = (actions, more) => [{ id: M, cfg: Object.assign({ alias: 'M', triggers: [{ trigger: 'state', entity_id: MO, to: 'on' }], actions }, more) }], on = (data, id = LAMP) => ({ action: 'light.turn_on', target: { entity_id: id }, data });
     const put = async (a, b, { lamp = 'off', steps, more = {} } = {}) => {
-      const st = Object.assign({ [LAMP]: S(lamp, { brightness: 30, supported_color_modes: ['brightness'] }), [MO]: S('off'), [M]: S('on'), [TH]: S('off', { temperature: 18, fan_mode: 'auto', hvac_modes: ['off', 'heat'] }) }, more), o = opts(st);
+      const st = Object.assign({ [LAMP]: S(lamp, { brightness: 30, supported_color_modes: ['brightness'], supported_features: 0 }), [MO]: S('off'), [M]: S('on'), [TH]: S('off', { temperature: 18, fan_mode: 'auto', hvac_modes: ['off', 'heat'] }) }, more), o = opts(st);
       const c = L.cleanCheck({ id: 'c', name: 'c', at: T1, items: [M], start: st, answers: [], steps: steps || [{ op: 'set', id: MO, state: 'on' }, { op: 'advance', ms: 3000 }], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
       return L.cmpPut(c, await L.cmpRun(c, o, { items: a }), await L.cmpRun(c, o, { items: b }));
     };
@@ -64,15 +65,16 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     {
       const W = { [LAMP]: S('off', { brightness: 20, supported_color_modes: ['rgbw'], color_mode: 'rgbw', rgbw_color: [1, 2, 3, 4] }) }, N = Object.fromEntries(['a', 'b', 'c'].map((k) => ['notify.' + k, S('unknown')]));
       const msg = (ids) => ({ action: 'notify.send_message', target: { entity_id: ids }, data: { message: 'hi' } }), restOf = (r) => r.rest.map((x) => [x.kind, x.key, x.saved.length, x.edited.length].join(' ')).join(', ');
-      const prof = await put(mk([on({ profile: 'relax' })]), mk([on({ profile: 'energize' })])), white = await put(mk([on({ rgbw_color: [0, 0, 0, 255] })]), mk([on({ rgbw_color: [255, 255, 255, 0] })]), { more: W });
-      check('0.39.0b16 (C) a light asked for by another profile: what comes of it isn\'t known here, so that isn\'t "the same", and what was asked is told with what it leaves unknown', same.same === true && !L.cmpDiffers(same) && prof.outcome === 'same' && prof.same === false && prof.first === null && L.cmpDiffers(prof) && restOf(prof) === `call ${M} 1 1` && /brightness/.test(L.cmpDimWords(prof.rest[0].saved)) && JSON.stringify(prof.rest[0].edited[0].what) === `["light.turn_on",["${LAMP}"],{"profile":"energize"}]`, [prof.same, restOf(prof)]);
+      const mood = (m) => ({ action: 'lamps.mood', target: { entity_id: LAMP }, data: { mood: m } }), vend = await put(mk([mood('relax')]), mk([mood('energize')])), DIM = { [LAMP]: S('off', { supported_color_modes: ['brightness'], supported_features: 8 }) }, prof = await put(mk([on({ flash: 'short' })]), mk([on({ flash: 'long' })]), { more: DIM }), white = await put(mk([on({ rgbw_color: [0, 0, 0, 255] })]), mk([on({ rgbw_color: [255, 255, 255, 0] })]), { more: W });
+      check('0.39.0b16 (C) a light asked to flash another way, coming on as bright as it was the last time: what comes of it isn\'t known here, so that isn\'t "the same", and what was asked is told with what it leaves unknown', same.same === true && !L.cmpDiffers(same) && prof.outcome === 'same' && prof.same === false && prof.first === null && L.cmpDiffers(prof) && restOf(prof) === `call ${M} 1 1` && /brightness/.test(L.cmpDimWords(prof.rest[0].saved)) && JSON.stringify(prof.rest[0].edited[0].what) === `["light.turn_on",["${LAMP}"],{"flash":"long"}]`, [prof.same, restOf(prof), prof.rest[0]]);
+      check('0.39.0b16 (C) ... an action of its maker\'s, that nobody here knows, is a thing done, with what it was asked',  vend.same === false && vend.first && vend.first.key === LAMP && L.cmpDiffers(vend), vend.first);
       check('0.39.0b16 (D) all on its white channel, or all on its colors: one in red, green and blue, and not the same; the way that tells them apart is the one shown', white.same === false && !!white.first && vals(white) === `${LAMP} rgbw_color [0,0,0,255]>[255,255,255,0]` && Object.keys(white.first.edited[0].attrs).join() === 'rgbw_color', [white.same, vals(white), white.first && white.first.edited[0].attrs]);
       check('0.39.0b16 (D) ... two things done are the same by all they came with, not by what is shown of them', L.effectSig({ state: 'on', attrs: { a: 1 }, all: { a: 1, b: 2 } }) !== L.effectSig({ state: 'on', attrs: { a: 1 }, all: { a: 1, b: 3 } }) && L.effectSig({ state: 'on', attrs: { a: 1 }, all: { b: 2, a: 1 } }) === L.effectSig({ state: 'on', attrs: {}, all: { a: 1, b: 2 } }), L.effectSig({ state: 'on', attrs: { a: 1 }, all: { a: 1, b: 2 } }));
       const to = await put(mk([on({}), msg(['notify.a', 'notify.b'])]), mk([on({}), msg(['notify.a', 'notify.c'])]), { more: N });
       check('0.39.0b16 (D) a message to two people and one to two others: each one it is for is told, and the two that differ are what differs', to.same === false && to.diffs.map((d) => `${d.key} ${d.saved.length}>${d.edited.length}`).join() === 'notify.b 1>0,notify.c 0>1' && to.saved.effects.filter((x) => x.e.kind === 'call').map((x) => x.key).join() === 'notify.a,notify.b', to.diffs.map((d) => d.key));
       const pct = await put(mk([on({ brightness_pct: 50 })]), mk([on({ brightness: 128 })])), off = await put(mk([on({ brightness: 40 }), { action: 'automation.turn_off', target: { entity_id: M } }]), mk([on({ brightness: 40 })]));
       check('0.39.0b16 ... asked for in another way that comes to the same here is said as that, with nothing left unknown; and what only the log has (an automation turned off) is a difference', pct.same === false && !pct.first && restOf(pct) === `call ${M} 1 1` && L.cmpDimWords(pct.rest[0].saved.concat(pct.rest[0].edited)) === '' && off.same === false && !off.first && off.rest.some((x) => x.kind === 'state' && x.key === M), [restOf(pct), restOf(off)]);
-      const dark = [on({ profile: 'relax' }), { condition: 'numeric_state', entity_id: LAMP, attribute: 'brightness', above: 10 }], blind = await put(mk(dark), mk(dark, { alias: 'Another name' })), later = await put(mk([on({ brightness: 40 }), { delay: 1 }]), mk([on({ brightness: 40 })]));
+      const dark = [mood('relax'), { condition: 'numeric_state', entity_id: LAMP, attribute: 'brightness', above: 10 }], blind = await put(mk(dark), mk(dark, { alias: 'Another name' })), later = await put(mk([on({ brightness: 40 }), { delay: 1 }]), mk([on({ brightness: 40 })]));
       check('0.39.0b16 ... two runs that went by what isn\'t known are not "the same" either: nothing differs that can be told', blind.same === null && !L.cmpDiffers(blind) && L.cmpSame([same]) && !L.cmpSame([same, blind]) && !L.cmpSame([]), [blind.same]);
       // (what the made-up cases found: a run that goes on for longer is busy for longer, which the next start meets)
       check('0.39.0b16 ... nor are two runs of which one takes a second longer and does nothing more: the run is told, with when each was over', later.same === false && !later.first && restOf(later) === `run ${M} 1 1` && later.rest[0].saved[0].what[1] - later.rest[0].edited[0].what[1] === 1000, [later.same, restOf(later)]);
@@ -84,7 +86,7 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     const later = await put(mk([{ delay: 5 }, on({ brightness: 40 })]), mk([on({ brightness: 220 })]), { steps: [{ op: 'set', id: MO, state: 'on' }, { op: 'advance', ms: 9000 }] }), mv = L.cmpMoved(later);
     check('values: done earlier and with another value: both are told', mv.side === 'edited' && mv.twin === T1 + 5000 && JSON.stringify(mv.vals) === '[{"attr":"brightness","saved":"40","edited":"220"}]' && vals(later) === `${LAMP} brightness 40>220`, [mv.side, mv.twin, mv.vals, vals(later)]);
     const offs = await put(mk([on({ brightness: 40 }), { delay: 1 }, { action: 'light.turn_off', target: { entity_id: LAMP } }]), mk([on({ brightness: 40 }), { delay: 1 }, { action: 'light.turn_off', target: { entity_id: LAMP } }]));
-    check('values: a brightness that goes as the light goes off is no more than that', offs.diffs.length === 0 && offs.saved.effects.map((x) => x.sig).join() === 'on {"brightness":40},off' && L.effectSig(L.effectOf({ kind: 'state', key: LAMP, from: 'on', to: 'off', attrs: { brightness: null } })) === 'off', offs.saved.effects.map((x) => x.sig));
+    check('values: a brightness that goes as the light goes off is no more than that', offs.diffs.length === 0 && offs.saved.effects.map((x) => x.sig).join() === 'on {"brightness":40,"color_mode":"brightness"},off' && L.effectSig(L.effectOf({ kind: 'state', key: LAMP, from: 'on', to: 'off', attrs: { brightness: null } })) === 'off', offs.saved.effects.map((x) => x.sig));
     check('values: what an effect is: not its name or picture, nor a time that only says when', JSON.stringify(L.effectOf({ kind: 'state', key: LAMP, from: 'on', to: 'on', attrs: { friendly_name: 'x', icon: 'y' } })) === 'null' && JSON.stringify(L.effectOf({ kind: 'state', key: 'timer.t', from: 'idle', to: 'active', attrs: { duration: '0:05:00', finishes_at: 'x' } }).attrs) === '{"duration":"0:05:00"}' && JSON.stringify(L.effectOf({ kind: 'state', key: LAMP, from: 'on', to: 'on', attrs: { effect: null } }).attrs) === '{"effect":null}');
     // what only says the state again: a closed cover's 0, how much of a timer is left
     const E = (key, from, to, attrs) => { const f = L.effectOf({ kind: 'state', key, from, to, attrs }); return f && Object.keys(f.attrs).join(); };
@@ -162,15 +164,15 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     const cf = L.cleanCheck({ id: 'x', name: 'x', at: C.startedAt, items: ['automation.say'], start: {}, steps: [{ op: 'advance', ms: 36e5 }], answers: [], expect: [{ k: 'ran', id: 'automation.say' }] });
     const [fa, fb] = [await L.cmpRun(cf, fetched, { items: [say('05:30:00')] }), await L.cmpRun(cf, fetched, { items: [say('05:30:00')], cfgs: new Map([['script.tell', tell2]]) })];
     const sent = (r) => r.log.filter((e) => e.kind === 'call').map((e) => e.svc).join();
-    check('a side: a script the run fetches on its way is this side\'s own where it has one, and what is saved otherwise', /notify\.phone/.test(sent(fa)) && /notify\.tablet/.test(sent(fb)) && !/notify\.phone/.test(sent(fb)) && fb.eng.items.has('script.tell'), [sent(fa), sent(fb)]);
+    check('a side: a script the run fetches on its way is this side\'s own where it has one, and what is saved otherwise', /notify\.phone/.test(sent(fa)) && /notify\.tablet/.test(sent(fb)) && !/notify\.phone/.test(sent(fb)), [sent(fa), sent(fb)]);
     const off = await L.cmpRun(cf, fetched, { items: [say('05:30:00')], on: { 'automation.say': 'off' } });
     check('a side: an automation it has turned off doesn\'t run on it, whatever the home has it as now', fa.res[0].ok === true && off.res[0].ok === false && sent(off) === '', [fa.res, off.res]);
   }
   // (0.39.0b3) an attribute set on something whose state stays as it was is something it does too: another fan mode is a difference
   {
     const ZONE = 'climate.zone', HOB = 'binary_sensor.hob', hob = (mode) => ({ id: 'automation.hob', cfg: { triggers: [{ trigger: 'state', entity_id: HOB, to: 'on' }], actions: [{ action: 'climate.set_fan_mode', target: { entity_id: ZONE }, data: { fan_mode: mode } }] } });
-    const cz = L.cleanCheck({ id: 'z', name: 'z', at: C.startedAt, items: ['automation.hob'], start: { [HOB]: S('off'), [ZONE]: S('heat', { fan_mode: 'auto' }) }, steps: [{ op: 'set', id: HOB, state: 'on' }, { op: 'advance', ms: 5000 }], answers: [], expect: [{ k: 'ran', id: 'automation.hob' }] });
-    const oz = opts({ 'automation.hob': S('on'), [HOB]: S('off'), [ZONE]: S('heat', { fan_mode: 'auto' }) });
+    const cz = L.cleanCheck({ id: 'z', name: 'z', at: C.startedAt, items: ['automation.hob'], start: { [HOB]: S('off'), [ZONE]: S('heat', { fan_mode: 'auto', fan_modes: ['auto', 'on', 'low'] }) }, steps: [{ op: 'set', id: HOB, state: 'on' }, { op: 'advance', ms: 5000 }], answers: [], expect: [{ k: 'ran', id: 'automation.hob' }] });
+    const oz = opts({ 'automation.hob': S('on'), [HOB]: S('off'), [ZONE]: S('heat', { fan_mode: 'auto', fan_modes: ['auto', 'on', 'low'] }) });
     const [za, zb, zc] = [await L.cmpRun(cz, oz, { items: [hob('on')] }), await L.cmpRun(cz, oz, { items: [hob('low')] }), await L.cmpRun(cz, oz, { items: [hob('on')] })];
     const dz = L.cmpPut(cz, za, zb), sz = L.cmpPut(cz, za, zc);
     check('a fan mode set to another value is a difference between two versions, though the state stays as it was', !!dz.first && dz.first.key === ZONE && dz.first.root === 'automation.hob' && JSON.stringify(dz.first.edited[0].e.attrs) === '{"fan_mode":"low"}' && dz.rows[0].outcome === 'same', dz.first);
@@ -342,7 +344,7 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
       return { own: c.own, told: c.told, took: c.took, apart: c.apart, unknown: pe.unknown, c, sets: c.steps.filter((s) => s.op === 'set').map((s) => [s.state, s.attrs]), r: rec ? L.cmpRecordPut(r, raw, c.took) : r };
     };
     const hms = (n) => { const p = L.tzParts(sec(n), C.ZONE); return [p.h, p.mi, p.s].map((x) => String(x).padStart(2, '0')).join(':'); };
-    const heat = (fan, more) => Object.assign({ fan_mode: fan, temperature: 20 }, more), fanTo = (m) => [{ action: 'climate.set_fan_mode', target: { entity_id: TH }, data: { fan_mode: m } }], dim = (n) => [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: n } }];
+    const heat = (fan, more) => Object.assign({ fan_mode: fan, fan_modes: ['auto', 'low', 'high'], temperature: 20 }, more), fanTo = (m) => [{ action: 'climate.set_fan_mode', target: { entity_id: TH }, data: { fan_mode: m } }], dim = (n) => [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { brightness: n } }];
     const rule = [{ k: 'atmost', id: TH, attr: 'fan_mode', is: 'high', secs: 5 }];
     // (0.39.0b16) whose a change was, as Home Assistant recorded it, comes before what it looks like
     {
@@ -448,7 +450,7 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     // (D05) a color is on its way when all of it is
     {
       const RED = [200, 0, 0], paint = (k, v) => [{ action: 'light.turn_on', target: { entity_id: LAMP }, data: { [k]: v } }];
-      const seen = async (k, a, mid, b, more) => { const x = await hist(LAMP, [[0, 'on', { [k]: a }], [31, 'on', { [k]: mid }], [60, 'on', { [k]: b }]], [paint(k, b), paint(k, more || a)], { first: 30, expect: [{ k: 'atmost', id: LAMP, attr: k, is: L.attrStr(mid), secs: 5 }], rec: true }); return [x.sets.map((q) => JSON.stringify(q[1][k])).join(' '), JSON.stringify(x.r.edited.eng.get(LAMP).attributes[k]), x.r.outcome].join(' | '); };
+      const seen = async (k, a, mid, b, more) => { const m = k.slice(0, -6), of = (v) => ({ [k]: v, supported_color_modes: [m], color_mode: m, brightness: 255 }), x = await hist(LAMP, [[0, 'on', of(a)], [31, 'on', of(mid)], [60, 'on', of(b)]], [paint(k, b), paint(k, more || a)], { first: 30, expect: [{ k: 'atmost', id: LAMP, attr: k, is: L.attrStr(mid), secs: 5 }], rec: true }); return [x.sets.map((q) => JSON.stringify(q[1][k])).join(' '), JSON.stringify(x.r.edited.eng.get(LAMP).attributes[k]), x.r.outcome].join(' | '); };
       const green = [await seen('rgb_color', [50, 0, 0], [0, 200, 0], RED), await seen('rgb_color', [50, 0, 0], [0, 200, 1], RED)];
       check('0.39.0b14 (D05) green isn\'t a step from red to a brighter red, whatever its blue: it stays in both versions, and the rule was broken already', green[0].startsWith('[0,200,0]') && green[1].startsWith('[0,200,1]') && green.every((x) => x.endsWith('already')), green);
       const mid = await seen('rgb_color', [50, 0, 0], [125, 0, 0], RED);

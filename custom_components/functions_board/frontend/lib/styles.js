@@ -1148,7 +1148,6 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .sbq{display:flex;flex-wrap:wrap;gap:var(--fb-s2);align-items:center;padding:var(--fb-s2) var(--fb-s3);background:color-mix(in srgb,var(--fb-amber) 14%,transparent);border-bottom:1px solid var(--divider-color);font-size:var(--fb-t-md)}
 .sbq ha-icon{--mdc-icon-size:18px;color:var(--fb-amber-ink)}.sbq span{flex:1 1 200px}
 .sbq input{font:inherit;font-size:var(--fb-t-md);padding:var(--fb-s1) var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
-.dbrow .dm .sbpart{color:var(--fb-amber-ink)}
 .nbsbx{font-size:var(--fb-t-sm);color:var(--fb-amber-ink);padding:0 var(--fb-s2);white-space:nowrap}
 .node.watching{box-shadow:0 0 0 2px color-mix(in srgb,var(--fb-blue) 55%,transparent)}
 .node.watching::after{content:attr(data-watch);position:absolute;right:8px;top:-9px;font-size:10px;line-height:14px;padding:0 6px;border-radius:7px;background:color-mix(in srgb,var(--fb-blue) 70%,#000);color:#fff;letter-spacing:.02em}

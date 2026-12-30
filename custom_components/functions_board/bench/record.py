@@ -17,6 +17,8 @@ from typing import Any
 
 from homeassistant.components.trace.models import ActionTrace
 from homeassistant.core import EventBus, State, StateMachine
+from homeassistant.exceptions import ConditionError
+from homeassistant.helpers.script import _ScriptRun
 from homeassistant.helpers.trace import TraceElement, trace_id_cv
 from homeassistant.util.read_only_dict import ReadOnlyDict
 
@@ -28,6 +30,7 @@ WHO: ContextVar[str | None] = ContextVar("bench_who", default=None)
 ATTACH: ContextVar[Any] = ContextVar("bench_attach", default=None)
 # nothing goes by what is read now (it is being written down, or handed on)
 QUIET: ContextVar[bool] = ContextVar("bench_quiet", default=False)
+SCOPE: ContextVar[Any] = ContextVar("bench_scope", default=None)  # the list of steps being gone through: Home Assistant's own run of it
 
 # as many steps as one thing may set off (one the person does, a time that comes) before it is taken to go round for ever; and as many as all that
 # comes in one stretch of time may
@@ -94,16 +97,23 @@ def plain(value: Any, depth: int = 0) -> Any:
 class Run:
     """One run of an automation or a script, from when it was taken on."""
 
-    __slots__ = ("acted", "cause", "error", "key", "noted", "on", "over", "saw", "stop", "t0", "taken", "trace", "triggered", "vars", "waits")
+    __slots__ = ("acted", "cause", "cut", "error", "key", "noted", "on", "over", "saw", "stop", "t0", "taken", "trace", "triggered", "vars", "waits", "wrong")
 
     def __init__(self, key: str, trace: Any, cause: int | None) -> None:
         self.key, self.trace, self.cause, self.t0 = key, trace, cause, Clock.now
+        self.cut = False  # stopped from outside it, before it was over
         self.triggered = self.acted = self.over = self.noted = self.on = self.taken = False
         self.waits: list[tuple[str, float | None, int | None]] = []  # what it waited for: until when, and how long
         self.saw: dict[str, dict[str, Any]] = {}  # a condition → what it looked at of each of its entities
         self.stop: tuple[str, bool] | None = None
+        self.wrong: tuple[str, float] | None = None  # the condition last told of that couldn't be worked out: its place, and when
         self.error: BaseException | None = None
         self.vars: Mapping[str, Any] = {}
+
+    def scope(self) -> Mapping[str, Any]:
+        """Its variables where it is now: all of them. (Home Assistant's trace leaves out what a wait came to and what an action answered.)"""
+        at = SCOPE.get()
+        return at._variables if at is not None and at.of is self else self.vars  # noqa: SLF001
 
 
 class Record:
@@ -125,6 +135,7 @@ class Record:
         self.runs: dict[str, Run] = {}
         self.lines: dict[int, int] = {}  # an event's data (its identity) → its line
         self.reach: dict[str, dict[str, list[bool]]] = {}  # item → the place in its config → [ever true, ever false] ([] of a step reached)
+        self.absent: set[str] = set()  # what something read while there was no such entity
         self.reads: dict[str, bool] = {}  # an entity something read → whether it was still as the home had it
         self.changed: set[str] = set()
         self.dim: dict[str, set[str]] = {}  # what isn't known of an entity now
@@ -133,6 +144,7 @@ class Record:
         self.leaned: dict[str, set[str]] = {}  # ... and something went by
         self.unanswered: set[str] = set()
         self.coming: dict[str, list[str]] = {}  # what of an entity won't be known once it says what it says next
+        self.unknown: dict[str, list[str]] = {}  # ... and what of it wasn't, not told yet
         self.behave: dict[str, tuple[str, int]] = {}  # how a device answers a call: slowly, not at all, by going away
         self.answers: dict[str, Any] = {}  # ... and the answers on their way
         self.heard: set[str] = set()  # the ones something listens to, whose first change this was
@@ -215,10 +227,18 @@ class Record:
             for k in self.hears(entity_id, keys):
                 self.leaned.setdefault(entity_id, set()).add(k)
 
+    def unsaid(self, entity_id: str) -> None:
+        """What isn't known of it now, told right after what became of it."""
+        if keys := self.unknown.pop(entity_id, None):
+            self.add("note", entity_id, code="vague", vague=keys)
+
     def clear(self, entity_id: str, attrs: Any) -> None:
         """These of it are known: they were set."""
         if (d := self.dim.get(entity_id)) is None:
             return
+        # (whether this is a change at all, for whoever starts on one, hangs on what it was, and that isn't known)
+        if self.on and self.hears is not None and (hang := [a for a in attrs if self.is_dim(entity_id, a)]) and (by := self.hears(entity_id, hang)):
+            self.leaned.setdefault(entity_id, set()).update(by)
         self.sure.setdefault(entity_id, set()).update(attrs)
         d.difference_update(attrs)
         if not d:
@@ -378,7 +398,9 @@ def _changed(rec: Record, data: Any) -> int | None:
     token = QUIET.set(True)
     try:
         attrs = {k: plain(now.get(k)) for k in {**now, **was} if now.get(k) != was.get(k) or (k in now) != (k in was)}
-        return rec.add("state", entity_id, **{"from": old.state if old else None}, to=new.state if new else None, attrs=attrs or None, by=who(), gone=True if new is None else None)
+        line = rec.add("state", entity_id, **{"from": old.state if old else None}, to=new.state if new else None, attrs=attrs or None, by=who(), gone=True if new is None else None)
+        rec.unsaid(entity_id)
+        return line
     finally:
         QUIET.reset(token)
 
@@ -407,6 +429,8 @@ class States(StateMachine):
         if rec is None or not rec.on or QUIET.get():
             return state
         rec.seen.append(entity_id)
+        if state is None:
+            rec.absent.add(entity_id)
         rec.reads.setdefault(entity_id, entity_id not in rec.changed)
         return dimmed(state) if state is not None and entity_id in rec.dim else state
 
@@ -416,6 +440,10 @@ class States(StateMachine):
     def bare(self, entity_id: str) -> State | None:
         """As it is, for whoever only writes it down."""
         return self._states_data.get(entity_id)
+
+    def of(self, domain: str) -> list[State]:
+        """All of a kind, for whoever only looks."""
+        return [st for e, st in list(self._states_data.items()) if e.startswith(domain + ".")]
 
     def async_all(self, *args: Any) -> list[State]:
         return [self._read(s.entity_id, s) or s for s in super().async_all(*args)]
@@ -440,7 +468,9 @@ class States(StateMachine):
         rec.clear(entity_id, changed)
         if coming:
             rec.blur(entity_id, coming, silent=True)
+            rec.unknown[entity_id] = sorted(coming)
         super().async_set_internal(entity_id, new_state, attributes, *args, **kwargs)
+        rec.unsaid(entity_id)
 
 
 # ---- what Home Assistant's traces tell, as they are made
@@ -465,6 +495,7 @@ def install() -> None:
     """Hang on to Home Assistant's own traces. Once, in the bench's process."""
     begin, name, more, wrong = TraceElement.__init__, TraceElement.set_result, TraceElement.update_result, TraceElement.set_error
     taken, over = ActionTrace.__init__, ActionTrace.finished
+    goes, stops = _ScriptRun.async_run, _ScriptRun.async_stop
 
     def element(self: TraceElement, variables: Any, path: str) -> None:
         begin(self, variables, path)
@@ -491,6 +522,16 @@ def install() -> None:
                 rec.reach.setdefault(run.key, {}).setdefault(path, [False, False])
         CAUSE.set(run.cause)
 
+    def weighed(rec: Record, run: Run, el: TraceElement, ok: bool, **more: Any) -> None:
+        """A condition, by how it came out, told once. (One that can't be told, of something that isn't there, stops a run as a false one does.)"""
+        if run.wrong == (el.path, Clock.now):
+            return
+        run.wrong = (el.path, Clock.now) if "wrong" in more else None
+        rec.reach.setdefault(run.key, {}).setdefault(el.path, [False, False])[0 if ok else 1] = True
+        ents, saw, tell = sorted(set(rec.seen[rec.at.get(id(el), len(rec.seen)):])), run.saw.pop(el.path, None), not ok and not rec.brief
+        rec.add("cond", run.key, cause=run.cause, ok=ok, path=el.path, ents=ents, saw=saw if tell else None,
+                sts={e: st.state if (st := rec.hass.states.bare(e)) is not None else None for e in ents} if tell else None, vars=rec.snap(run.scope()), **more)
+
     def told(self: TraceElement, was: dict[str, Any], now: dict[str, Any]) -> None:
         rec = Record.now
         if (run := _run_of(rec)) is None:
@@ -499,11 +540,7 @@ def install() -> None:
         if "result" in new and (of := LOOKED.search(self.path)) and "state" in now:
             run.saw.setdefault(self.path[: of.start()], {})[of[1]] = plain(now["state"])
         if "result" in new and (STEP.search(self.path) or (self.path.startswith(("action", "sequence")) and self.path.rpartition("/")[2].isdigit() and "/conditions/" not in _own(self.path) and "choice" not in now)):
-            ok = bool(new["result"])
-            rec.reach.setdefault(run.key, {}).setdefault(self.path, [False, False])[0 if ok else 1] = True
-            ents, saw, tell = sorted(set(rec.seen[rec.at.get(id(self), len(rec.seen)):])), run.saw.pop(self.path, None), not ok and not rec.brief
-            rec.add("cond", run.key, cause=run.cause, ok=ok, path=self.path, was={k: plain(v) for k, v in now.items() if k != "result"} or None if not rec.brief else None, ents=ents, saw=saw if tell else None,
-                    sts={e: st.state if (st := rec.hass.states.bare(e)) is not None else None for e in ents} if tell else None, vars=rec.snap(run.vars))
+            weighed(rec, run, self, bool(new["result"]), was={k: plain(v) for k, v in now.items() if k != "result"} or None if not rec.brief else None)
         if "choice" in new:
             rec.reach.setdefault(run.key, {}).setdefault(f"{self.path}#{new['choice']}", [False, False])
         if "delay" in new and not now.get("done"):
@@ -536,7 +573,13 @@ def install() -> None:
 
     def set_error(self: TraceElement, ex: BaseException | None) -> None:
         wrong(self, ex)
-        if ex is not None and (run := _run_of(Record.now)) is not None and not self.path.startswith("condition"):
+        rec = Record.now
+        if ex is None or (run := _run_of(rec)) is None:
+            return
+        if isinstance(ex, ConditionError):  # (Home Assistant logs it, and goes on as with a false one)
+            if STEP.search(self.path) or (self.path.startswith(("action", "sequence")) and self.path.rpartition("/")[2].isdigit() and "/conditions/" not in _own(self.path)):
+                weighed(rec, run, self, False, wrong=said(ex))
+        elif not self.path.startswith("condition"):
             run.error = ex
 
     def taken_on(self: ActionTrace, item_id: Any, *args: Any, **kwargs: Any) -> None:
@@ -552,6 +595,21 @@ def install() -> None:
         if rec is not None and (run := rec.runs.get(self.run_id)) is not None and not getattr(self, "not_triggered", False):
             _ended(rec, run, self)
 
+    async def runs(self: _ScriptRun) -> Any:
+        self.of = (rec := Record.now) is not None and rec.run_now() or None
+        token = SCOPE.set(self)
+        try:
+            return await goes(self)
+        finally:
+            SCOPE.reset(token)
+
+    async def stopped(self: _ScriptRun) -> None:
+        """Let go of. (Home Assistant's trace says of one let go of in its last step that it finished.)"""
+        if (rec := Record.now) is not None and (run := getattr(self, "of", None)) is not None and self._script.top_level and rec.run_now() is not run:
+            run.cut = True
+        await stops(self)
+
+    _ScriptRun.async_run, _ScriptRun.async_stop = runs, stopped
     TraceElement.__init__, TraceElement.set_result, TraceElement.update_result, TraceElement.set_error = element, set_result, update_result, set_error
     ActionTrace.__init__, ActionTrace.finished = taken_on, finished
 
@@ -571,6 +629,8 @@ def _quietly(fn: Any) -> Any:
 
 def _ended(rec: Record, run: Run, trace: ActionTrace) -> None:
     how, err = trace._script_execution, trace._error  # noqa: SLF001
+    if run.cut and how == "finished" and not run.stop:
+        how = "cancelled"
     run.over = True
     if how in ("failed_single", "failed_max_runs", "disallowed_recursion_detected"):
         rec.add("note", run.key, cause=run.cause, code={"failed_single": "single", "failed_max_runs": "max"}.get(how, "recursion"), warn=None if how == "failed_single" else True)
@@ -597,4 +657,4 @@ def _ended(rec: Record, run: Run, trace: ActionTrace) -> None:
         if (rec.items.get(run.key) or {}).get("mode") == "restart" and (by := next((r for r in reversed(rec.runs.values()) if r.key == run.key and r is not run and not r.over), None)):
             rec.add("note", run.key, cause=by.cause, code="restart")
     run.error = None
-    rec.add("run", run.key, cause=run.cause, outcome=outcome, why=why, of=by_what, started=round(run.t0 * 1000) if how != "failed_conditions" else None, acted=run.acted or None, vars=rec.snap(run.vars))
+    rec.add("run", run.key, cause=run.cause, outcome=outcome, why=why, of=by_what, started=round(run.t0 * 1000) if how != "failed_conditions" else None, acted=run.acted or None, vars=rec.snap(run.scope()))

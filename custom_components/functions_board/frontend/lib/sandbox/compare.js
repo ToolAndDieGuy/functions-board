@@ -292,7 +292,7 @@ export async function cmpOwnOut(c, o, written) {
   const onWay = (eng, id, k, i, x) => {
     const list = rows.get(id), at = list[i].t, v = valOf(list[i].s, k), w = setBy(eng, id, k), is = (r) => same(valOf(r.s, k), x);
     if (!w || at > w.till || !list.slice(i + 1).some((r) => r.t <= w.till && is(r))) return false;
-    if (k == null) return (MOVING[v] || []).includes(String(x)) && !eng._named(v) && !list.slice(0, i).some((r) => r.t >= w.t && is(r));
+    if (k == null) return (MOVING[v] || []).includes(String(x)) && !eng.named(v) && !list.slice(0, i).some((r) => r.t >= w.t && is(r));
     const old = list.filter((r) => r.t < w.t).pop(), was = (q) => (old ? valOf(old.s, q) : ((c.start[id] || {}).attributes || {})[q]);
     // (the color as they set it, and in its other ways as the light told it once it was there)
     const there = COLORS[k] && list.slice(i + 1).find(is), way = !COLORS[k] ? WAYS.has(k) && between(was(k), v, x) : Object.keys(COLORS).some((q) => onLine(q, was(q), valOf(list[i].s, q), q === k ? x : valOf(there.s, q)));

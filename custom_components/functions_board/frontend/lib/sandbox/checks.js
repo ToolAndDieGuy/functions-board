@@ -121,7 +121,7 @@ export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } 
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
-export const ANSWERS = 8;
+export const ANSWERS = 9;
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
 // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
@@ -151,11 +151,13 @@ const untold = (r) => !!(r.unsure && r.unsure.length);
 export const firstBad = (res) => { const l = res || [], i = l.findIndex((r) => !r.ok && !untold(r)); return i >= 0 ? i : l.findIndex((r) => !r.ok); };
 // what a gap is about, by name (0.39.0b8: "it reads input_boolean.vacation_mode"), the first four
 
-export async function runCheck(c, o) {
+// (one of each for both runs of a check: another script in the second would tell of the script)
+const once = (f) => { const m = new Map(); return f ? (id) => { if (!m.has(id)) m.set(id, f(id)); return m.get(id); } : f; };
+export async function runCheck(c, o0) {
   // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
   // check alone: it threw, and stopped every check after it
-  if (!Number.isFinite(new Date(c.at).getTime())) return { ok: false, unsure: T('chk_bad_time'), blind: true, gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null })), log: [], eng: null, began: () => null, end: c.at, going: [] };
-  const first = await playCheck(c, o, o.states);
+  if (!Number.isFinite(new Date(c.at).getTime())) return { ok: false, unsure: T('chk_bad_time'), blind: true, gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null })), log: [], eng: null, began: () => null, end: c.at, going: [], given: {} };
+  const o = Object.assign({}, o0, { fetch: once(o0.fetch), scene: once(o0.scene) }), first = await playCheck(c, o, o.states), given = Object.assign({}, first.eng.given);
   // (0.37.1, a third review: 25) what it read of this home and didn't capture, turned the other way: an outcome that
   // then differs hung on the home as it is now (a toggle, a count, a trigger's "from"), whatever the run changed after
   // it read it. Such a check is unsure, never a pass or a fail on that alone
@@ -163,6 +165,7 @@ export async function runCheck(c, o) {
     const alt = Object.assign({}, o.states);
     first.touched.forEach((id) => { alt[id] = sbxFlip(o.states[id]); });
     const second = await playCheck(c, o, alt);
+    Object.assign(given, second.eng.given);
     const differs = first.res.some((r, i) => !second.res[i] || r.ok !== second.res[i].ok || r.got !== second.res[i].got || r.at !== second.res[i].at || r.count !== second.res[i].count);
     if (differs && !first.gaps.some((g) => g.why === 'uncaptured')) {
       const unc = first.touched.slice().sort();
@@ -179,7 +182,7 @@ export async function runCheck(c, o) {
   const idle = !unsure && res.length > 0 && res.every((r) => r.idle);
   if (idle) unsure = T('chk_idle');
   // (blind: the run itself couldn't be followed, so nothing that came of it is sure; a rule's unknown is that rule's alone)
-  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !evidenceComplete(first), gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going };
+  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !evidenceComplete(first), gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going, given };
 }
 // one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
 // one that looks at the run on its way (compare.js)
@@ -191,7 +194,7 @@ export async function playCheck(c, o, live) {
   const answers = c.answers.slice();
   let unsure = null;
   const eng = new Sandbox(Object.assign({}, o, {
-    states, now: c.at, onLog: null, onPause: null,
+    states, now: c.at, onLog: null, onPause: null, own: Object.keys(c.start),
     ask: (q) => {
       const key = q.run ? q.run.item.id || '' : '', i = answers.findIndex((a) => a.key === key && a.text === q.text);
       if (i >= 0) return Promise.resolve(answers.splice(i, 1)[0].value);
@@ -209,7 +212,11 @@ export async function playCheck(c, o, live) {
   // was read: by a condition, a template, a trigger, a script that toggles, whoever it was (bench/record.py). What was set counts as read too:
   // what it was before may decide whether that was a change
   const captured = new Set(Object.keys(c.start));
-  const mine = (id) => captured.has(id) || eng.items.has(id) || /^(automation|script)\./.test(id) || c.items.includes(id) || !eng.real[id];
+  const own = (id) => captured.has(id) || eng.items.has(id) || /^(automation|script)\./.test(id) || c.items.includes(id) || !eng.real[id];
+  // (a helper that goes by those, and by nothing else, is worked out from them, from the start on: feeds.py. Not one that something starts, a
+  // trigger or a message: that is as it was left)
+  const made = (id, on = []) => { const d = (o.derived || {})[id]; return !!d && !!d.rule && d.rule.kind !== 'mqtt' && !d.rule.on && !d.all && !on.includes(id) && d.reads.every((x) => own(x) || made(x, on.concat(id))); };
+  const mine = (id) => own(id) || made(id);
   const uncaptured = new Set([...eng.reads, ...eng.changed.keys(), ...c.expect.filter((x) => !isRule(x)).flatMap(expEnts)].filter((id) => !mine(id)));
   // (0.37.1, a fourth review: 25) the first change of something it didn't capture that a trigger listens to: whether that trigger fires hangs
   // on what it was before, the home's now (a "from", a number crossing a line, the same state set again), whatever the change. Turning it the
@@ -225,13 +232,13 @@ export async function playCheck(c, o, live) {
   if (c.cut && c.cut.includes('unknown')) gap('unknown');
   if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });
   // what an entity was as the run began (null: the home has none, and the check doesn't say)
-  const began = (id) => (states[id] ? String(states[id].state) : null);
+  const began = (id) => (eng.real[id] ? String(eng.real[id].state) : null);
   const res = c.expect.map((x) => {
     // a rule is held to the whole run. What it is about and the check didn't capture is the home's now: said, as below
     if (isRule(x)) {
       ruleEnts(x).forEach((id) => { if (!captured.has(id) && eng.real[id] && live[id]) uncaptured.add(id); });
       if (x.k === 'times' && ruleCounts(x.id) === 'run') { if (!eng.items.has(x.id)) gap('missing', { id: x.id }); else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id }); }
-      return Object.assign({ got: null }, runRule(x, ruleLanes(eng.log, c.at, (id) => states[id] || null), eng.now, eng.log, sbxGoing(eng)));
+      return Object.assign({ got: null }, runRule(x, ruleLanes(eng.log, c.at, (id) => eng.real[id] || null), eng.now, eng.log, sbxGoing(eng)));
     }
     if (x.k === 'state') { const st = eng.get(x.id), got = st ? String(st.state) : null; return { ok: got === x.state, got }; }
     // (0.39.0b12: what an entity had last isn't what it has while it is unavailable, though it is still there to read: rules.js)
@@ -264,7 +271,7 @@ export async function playCheck(c, o, live) {
   // (0.39.0b16) what isn't known here and something went by, whoever it was: the engine notes it as it is read (engine_vague.js), the
   // expectations above too. A rule is held to all of the run, so to whether it was unknown at any point of it
   c.expect.forEach((x) => ruleDim(eng, x).forEach((s) => gap('vague', { id: s.id, what: vagueWords(eng.wasVague.get(s.id)) })));
-  const evidence = runEvidence(eng, { states, name: o.name, need: c.expect.flatMap(ruleEnts), extra: gaps, asked: unsure });
+  const evidence = runEvidence(eng, { name: o.name, need: c.expect.flatMap(ruleEnts), extra: gaps, asked: unsure });
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
-  return { asked: evidence.asked, gaps: evidence.gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => states[id] || null, end: eng.now, going };
+  return { asked: evidence.asked, gaps: evidence.gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => eng.real[id] || null, end: eng.now, going };
 }

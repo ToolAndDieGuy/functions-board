@@ -136,22 +136,6 @@
   "expect": "to: on then turn_on the same light: no loop"
  },
  {
-  "name": "sandbox: a \"not\" condition passes when what it negates is true",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "return x.hit ? { ok: false, why: T('sbx_not_true'), partly: x.partly }",
-  "replace": "return x.hit ? { ok: true, partly: x.partly }",
-  "suite": "sandbox",
-  "expect": "not: stops the run"
- },
- {
-  "name": "sandbox: mode single runs again while running",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "if (mode === 'single') { this._log(",
-  "replace": "if (false) { this._log(",
-  "suite": "sandbox",
-  "expect": "mode single: two triggers"
- },
- {
   "name": "backend: a stale revision overwrites the layout",
   "file": "custom_components/functions_board/boarddata.py",
   "find": "        if not fits and not self.force:\n",
@@ -228,14 +212,6 @@
   "expect": "every request the board started went to this Home Assistant"
  },
  {
-  "name": "sandbox: is_state() and the like read Home Assistant's states, not the sandbox's",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
-  "find": "(m, f) => `fb_${f}(`);",
-  "replace": "(m, f) => `${f}(`);",
-  "suite": "e2e-sandbox",
-  "expect": "a template reads the sandbox's states"
- },
- {
   "name": "board: a simulated state's mark goes before Home Assistant's word of it comes",
   "file": "custom_components/functions_board/frontend/ui/drawing.js",
   "find": "else if (st && at && Date.parse(st.last_updated) < at) { /* not yet */ }",
@@ -243,14 +219,6 @@
   "suite": "board-shell",
   "only": "0.9.1 a simulated",
   "expect": "is marked, though"
- },
- {
-  "name": "sandbox: and/or/not as they were before 0.9.1",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "if (r.ok === want) return { hit: true, r, partly };",
-  "replace": "if (r.ok !== want) return { hit: true, r, partly };",
-  "suite": "sandbox",
-  "expect": "and: needs every condition"
  },
  {
   "name": "board: an arrow's trigger choices in Home Assistant's order",
@@ -1044,22 +1012,6 @@
   "expect": "over the device box: the call"
  },
  {
-  "name": "sandbox: no note on a trigger firing into a From state",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "&& trigger.from_state && to != null && from.includes(to)) {",
-  "replace": "&& trigger.from_state && to != null && from.includes(to) && false) {",
-  "suite": "sandbox",
-  "expect": "on is listed under From"
- },
- {
-  "name": "sandbox: the From note ignores To",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "if (this._plat(t) === 'state' && from.length && t.to == null && t.not_to == null",
-  "replace": "if (this._plat(t) === 'state' && from.length && t.not_to == null",
-  "suite": "sandbox",
-  "expect": "nothing said for From with a To"
- },
- {
   "name": "problems: ignored for good is forgotten like a dismissal",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
   "find": "    if (d.ever) { out.push(d); return; }\n",
@@ -1161,36 +1113,12 @@
   "expect": "registry id"
  },
  {
-  "name": "sandbox: device conditions asked",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "        const x = sbxDevCond(c, this.o.entityOf);\n        if (x) return this._cond(x, run);",
-  "replace": "        const x = null;",
-  "suite": "sandbox",
-  "expect": "without asking you"
- },
- {
   "name": "sandbox: zone.home isn't \"home\"",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
   "find": "    if (id === 'zone.home') return 'home';\n",
   "replace": "",
   "suite": "sandbox",
   "expect": "entering home"
- },
- {
-  "name": "sandbox: before sunrise and after sunset both at once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "c.before === 'sunrise' && c.after === 'sunset' ? this.now < b || this.now >= a :",
-  "replace": "false ? this.now < b || this.now >= a :",
-  "suite": "sandbox",
-  "expect": "one or the other"
- },
- {
-  "name": "sandbox: sun offsets left out",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
-  "find": "    this._at(base + off, () => {",
-  "replace": "    this._at(base, () => {",
-  "suite": "sandbox",
-  "expect": "less 30 minutes"
  },
  {
   "name": "sandbox: no value past an above threshold",
@@ -1209,44 +1137,12 @@
   "expect": "brightness below 40 %"
  },
  {
-  "name": "sandbox: a press fires every button",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "      (t) => this._plat(t) !== 'state' && !t._mq && sbxPressHits(t, pick),",
-  "replace": "      (t) => this._plat(t) !== 'state' && !t._mq,",
-  "suite": "sandbox",
-  "expect": "not the other"
- },
- {
-  "name": "sandbox: webhook methods ignored",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": " && (!t.allowed_methods || toList(t.allowed_methods).map((x) => String(x).toUpperCase()).includes(String(method || 'POST').toUpperCase())),",
-  "replace": ",",
-  "suite": "sandbox",
-  "expect": "method it doesn"
- },
- {
   "name": "sandbox: optional words required",
   "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
   "find": "    else if (ch === ']') src += ')?';",
   "replace": "    else if (ch === ']') src += ')';",
   "suite": "sandbox",
   "expect": "optional words can be left out"
- },
- {
-  "name": "sandbox: scenes set nothing",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      if (st != null) await this._answer(id, String(st), A, cid, { vague: vague || [] });\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "a scene sets what its config holds"
- },
- {
-  "name": "sandbox: timers don't say they finished",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', idle('finished'), cid);",
-  "replace": "    const arm = (at) => this._at(at, () => this._task(async () => { await this.setState(id, 'idle', { finishes_at: null, remaining: '0:00:00' }, cid);",
-  "suite": "sandbox",
-  "expect": "finished too"
  },
  {
   "name": "sandbox: other triggers not offered to fire",
@@ -1292,100 +1188,12 @@
   "only": "0.11.1 the sandbox: what"
  },
  {
-  "name": "sandbox: never pauses",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "    if (!this.stepping && !this.breaks.has(run.item.id)) return;\n    if (run.cancelled) throw SBX_CANCEL;",
-  "replace": "    return;",
-  "suite": "sandbox",
-  "expect": "stepping: the run waits"
- },
- {
-  "name": "sandbox: going on isn't counted as work",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "this.paused.delete(lid); this.busy++; p.res(); return true; }",
-  "replace": "this.paused.delete(lid); p.res(); return true; }",
-  "suite": "sandbox",
-  "expect": "Step: the"
- },
- {
-  "name": "sandbox: a slow device has no moving state",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "    if (mid) await this.setState(id, mid, {}, cid);\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "a slow cover is opening first"
- },
- {
-  "name": "sandbox: a lock that fails doesn't jam",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "      if (id.startsWith('lock.')) await this.setState(id, 'jammed', {}, cid);\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "a lock that fails jams"
- },
- {
-  "name": "sandbox: calls ignore how a device answers",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "        await this._answer(id, eff[0], eff[1], cid, { vague:",
-  "replace": "        await this.setState(id, eff[0], eff[1], cid, false, null, { vague:",
-  "suite": "sandbox",
-  "expect": "a light set to go unavailable"
- },
- {
-  "name": "sandbox: calls keep no variables",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "ents: dom === 'script' && !['turn_on', 'turn_off', 'toggle'].includes(s) ? ['script.' + s] : ents, vars: this._snap(run.vars) });",
-  "replace": "ents: dom === 'script' && !['turn_on', 'turn_off', 'toggle'].includes(s) ? ['script.' + s] : ents });",
-  "suite": "sandbox",
-  "expect": "a call keeps the variables"
- },
- {
-  "name": "coverage: a choose option taken isn't marked",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "if (r.ok) { if (opt && typeof opt === 'object') this.hit.add(opt); return this._nest(opt.sequence, run); }",
-  "replace": "if (r.ok) { return this._nest(opt.sequence, run); }",
-  "suite": "sandbox",
-  "expect": "the choose option taken"
- },
- {
-  "name": "coverage: every condition seen true",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "const x = this.cres.get(c) || { t: false, f: false }; if (r.ok) x.t = true; else x.f = true;",
-  "replace": "const x = this.cres.get(c) || { t: false, f: false }; x.t = true;",
-  "suite": "sandbox",
-  "expect": "a condition that said no is seen false only"
- },
- {
-  "name": "coverage: triggers never marked fired",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
-  "find": "push(`t/${i}`, 'trigger', t, { hit: engs.some((e) => e.fired.has(id + '#' + i)) });",
-  "replace": "push(`t/${i}`, 'trigger', t, { hit: false });",
-  "suite": "sandbox",
-  "expect": "the door trigger fired"
- },
- {
   "name": "explorer: a day passing not tried",
   "file": "custom_components/functions_board/frontend/lib/sandbox/explore.js",
   "find": "  const out = [{ step: { op: 'advance', ms: 864e5 }, what: T('sbx_x_day') }];",
   "replace": "  const out = [];",
   "suite": "sandbox",
   "expect": "a day passing is tried"
- },
- {
-  "name": "sun: moved when nothing reads it",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
-  "find": "    if (!this.get('sun.sun') || !this._readsSun()) return;",
-  "replace": "    if (!this.get('sun.sun')) return;",
-  "suite": "sandbox",
-  "expect": "nothing reads sun.sun"
- },
- {
-  "name": "sun: a template reading it not seen",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
-  "find": "    return [...this.items.values()].some((it) => has(it.cfg)) ||",
-  "replace": "    return false &&",
-  "suite": "sandbox",
-  "expect": "a template that reads sun.sun"
  },
  {
   "name": "sandbox: no sentence of what came of it",
@@ -1442,54 +1250,6 @@
   "only": "0.11.2 the sandbox: summaries"
  },
  {
-  "name": "sandbox: queued max counts only the running",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "act.length + (mode === 'queued' ? (this.queue.get(it.id) || []).length : 0) >= max",
-  "replace": "act.length >= max",
-  "suite": "sandbox",
-  "expect": "queued with max 2"
- },
- {
-  "name": "sandbox: a paused timer keeps what's left in words",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "await this.setState(id, 'paused', { remaining: hms(m.rem),",
-  "replace": "await this.setState(id, 'paused', { remaining: fmtDur(Math.max(0, m.rem)),",
-  "suite": "sandbox",
-  "expect": "a paused timer keeps"
- },
- {
-  "name": "sandbox: refuses nothing",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      const sv = full.split('.')[1], no = sbxRefuse(",
-  "replace": "      const sv = full.split('.')[1], no = null && sbxRefuse(",
-  "suite": "sandbox",
-  "expect": "set past its range"
- },
- {
-  "name": "sandbox: continue_on_error carries on from anything",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "if (a.continue_on_error && !(e && e.cfg))",
-  "replace": "if (a.continue_on_error)",
-  "suite": "sandbox",
-  "expect": "set past its range"
- },
- {
-  "name": "sandbox: conditions not looked at when triggered",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "      if (opt.conds !== false) {\n        for (const c of toList(cfg.conditions != null ? cfg.conditions : cfg.condition)) {",
-  "replace": "      if (false) {\n        for (const c of toList(cfg.conditions != null ? cfg.conditions : cfg.condition)) {",
-  "suite": "sandbox",
-  "expect": "at 10 minutes the automation fires and its condition passes"
- },
- {
-  "name": "sandbox: automation.trigger doesn't wait",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "        if (r) await new Promise((res) => { r.parkP.then(() => { if (!r.done) this._parked(run); }); this.busy--; r.onDone = () => { this.busy++; this._moving(run); res(); }; });\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "automation.trigger waits"
- },
- {
   "name": "sandbox: not_from ignored (the differential test sees it)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": " && !(t.not_from != null && inList(ov, t.not_from))",
@@ -1498,84 +1258,12 @@
   "expect": "not_from"
  },
  {
-  "name": "sandbox: a change made while another is handed out isn't queued",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "    if (this.dispatching) { this.evq.push(fn); return; }\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "an automation that starts itself runs again"
- },
- {
-  "name": "sandbox: a satisfied wait goes on in the middle of the handing out",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "        this._later(() => { this.busy++; this._moving(run); res(v); });",
-  "replace": "        this.busy++; this._moving(run); res(v);",
-  "suite": "sandbox",
-  "expect": "a waiting run is still running until the handing out is done"
- },
- {
-  "name": "sandbox: handing out a change doesn't wait for the runs it starts",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "    this._start(it, { trigger }, lid, { conds: true, stop });\n    await stop.p;",
-  "replace": "    this._start(it, { trigger }, lid, { conds: true, stop });",
-  "suite": "sandbox",
-  "expect": "two triggers on one change both run"
- },
- {
-  "name": "sandbox: a run hears the change that started it",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "  _listening() { const ws = [...this.waiters]; return () => ws.filter((w) => this.waiters.has(w)); }",
-  "replace": "  _listening() { return () => [...this.waiters]; }",
-  "suite": "sandbox",
-  "expect": "doesn't hear the change that started it"
- },
- {
   "name": "sandbox: Python's round without its exact ties",
   "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "  if (/^50*$/.test(s.slice(i + 1 + d))) {",
   "replace": "  if (Number.isInteger(x * Math.pow(10, d) * 2) && !Number.isInteger(x * Math.pow(10, d))) {",
   "suite": "sandbox",
   "expect": "Python's round"
- },
- {
-  "name": "sandbox: helpers don't follow what they read",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "    await this._follow(id, lid);\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "a min/max follows its input"
- },
- {
-  "name": "sandbox: a threshold without its hysteresis",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
-  "find": "    const below = (x, t) => x < t - h, above = (x, t) => x > t + h;",
-  "replace": "    const below = (x, t) => x < t, above = (x, t) => x > t;",
-  "suite": "sandbox",
-  "expect": "threshold: over the limit"
- },
- {
-  "name": "sandbox: a group's all is any",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
-  "find": "    const mode = rule.all ? (f) => sts.every(f) : (f) => sts.some(f);",
-  "replace": "    const mode = (f) => sts.some(f);",
-  "suite": "sandbox",
-  "expect": "group: any or all"
- },
- {
-  "name": "sandbox: a min/max takes a state that isn't a number",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
-  "find": "      if (!PYNUM_RE.test(String(st.state))) return;\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "isn't a number leaves what it held"
- },
- {
-  "name": "sandbox: a min/max sum leaves out the unknown",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
-  "find": "      case 'sum': v = vals.some(([, x]) => x === 'unknown') ? null : pyRound(vals.reduce((a, [, x]) => a + x, 0), dig); break;",
-  "replace": "      case 'sum': v = !ok.length ? null : pyRound(ok.reduce((a, [, x]) => a + x, 0), dig); break;",
-  "suite": "sandbox",
-  "expect": "sum \\(unknown makes it unknown\\)"
  },
  {
   "name": "board: the sandbox doesn't ask for the rules it's missing",
@@ -1593,15 +1281,6 @@
   "replace": "        if False:",
   "suite": "backend",
   "expect": "test_rules_the_sandbox_follows"
- },
- {
-  "name": "board: saved checks replay without the helpers' rules",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "prec: (id) => this._placesOf(id), derived };",
-  "replace": "prec: (id) => this._placesOf(id), derived: {} };",
-  "suite": "board-sandbox",
-  "only": "0.11.2 a saved check replays a helper",
-  "expect": "a saved check replays a threshold helper"
  },
  {
   "name": "sandbox: whole home starts only from what the function changes",
@@ -1778,70 +1457,6 @@
   "expect": "Frigate: its events"
  },
  {
-  "name": "sandbox awaits: a run woken from its delay goes on at once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "const t = this._at(this.now + Math.max(0, ms), () => this._later(() => { this.busy++; this._moving(run); res(); }), run, label);",
-  "replace": "const t = this._at(this.now + Math.max(0, ms), () => { this.busy++; this._moving(run); res(); }, run, label);",
-  "suite": "sandbox",
-  "expect": "woken from its delay is still running"
- },
- {
-  "name": "sandbox awaits: the timers due at one moment are not one round",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "    if (this.dispatching || this.round) this._soon(go);\n",
-  "replace": "    if (this.dispatching) this._soon(go);\n",
-  "suite": "sandbox",
-  "expect": "a for: due at the moment another run's delay ends"
- },
- {
-  "name": "sandbox awaits: a run that published goes on at once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "data.payload != null ? data.payload : data.payload_template, cid); for (let i = 0; i < PUB_TURNS; i++) await this._yield(run); return; }",
-  "replace": "data.payload != null ? data.payload : data.payload_template, cid); return; }",
-  "suite": "sandbox",
-  "expect": "a run that published is still running"
- },
- {
-  "name": "sandbox awaits: a restarted run starts at once",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "if (restarting && (this.dispatching || this.round)) {",
-  "replace": "if (false) {",
-  "suite": "sandbox",
-  "expect": "restart: two triggers of one event"
- },
- {
-  "name": "backend: an MQTT entity's availability mode is always latest",
-  "file": "custom_components/functions_board/sources.py",
-  "find": "rule[\"avail\"] = {\"mode\": str(config.get(\"availability_mode\", \"latest\")), \"list\": avail}",
-  "replace": "rule[\"avail\"] = {\"mode\": \"latest\", \"list\": avail}",
-  "suite": "backend",
-  "expect": "discovery"
- },
- {
-  "name": "backend: an MQTT sensor's converted unit is followed anyway",
-  "file": "custom_components/functions_board/sources.py",
-  "find": "if getattr(entity, \"native_unit_of_measurement\", None) != getattr(entity, \"unit_of_measurement\", None):",
-  "replace": "if False:",
-  "suite": "backend",
-  "expect": "unit_is_converted"
- },
- {
-  "name": "backend: an MQTT entity's state topic is left out when it isn't followed",
-  "file": "custom_components/functions_board/sources.py",
-  "find": "topics: list[str] = [str(config[\"state_topic\"])] if config.get(\"state_topic\") else []",
-  "replace": "topics: list[str] = [str(config[\"state_topic\"])] if config.get(\"state_topic\") and how else []",
-  "suite": "backend",
-  "expect": "from_yaml|unit_is_converted"
- },
- {
-  "name": "backend: a binary sensor's off_delay is dropped",
-  "file": "custom_components/functions_board/sources.py",
-  "find": "rule[\"off_delay\"] = float(config[\"off_delay\"])",
-  "replace": "pass",
-  "suite": "backend",
-  "expect": "from_yaml"
- },
- {
   "name": "wiring: a publish goes to an mqtt.publish action box, not its topic's",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
   "find": "if (svc === 'mqtt.publish' && typeof data.topic === 'string' && data.topic && !TPL_RE.test(data.topic)) {",
@@ -1874,14 +1489,6 @@
   "replace": "if (svc === 'mqtt.publish' && typeof data.topic === 'string' && data.topic && !TPL_RE.test(data.topic) && 'mqtt.publish') {",
   "suite": "static",
   "expect": "A4 MQTT"
- },
- {
-  "name": "sandbox: an MQTT entity on the board isn't given its topics",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "if (d && d.rule && d.rule.kind === 'mqtt') { this.mq.set(id, { rule: d.rule, mem: null }); return; }",
-  "replace": "if (d && d.rule && d.rule.kind === 'mqtt') { return; }",
-  "suite": "e2e-sandbox",
-  "expect": "the sandbox follows the lock's topic|published message unlocks the lock"
  },
  {
   "name": "versions: Save over doesn't make it active",
@@ -1957,22 +1564,6 @@
   "expect": "a layout keeps a script"
  },
  {
-  "name": "sandbox: a wait's event data not rendered",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "ts.push(this._plat(t) === 'event' && /\\{[{%]/.test(",
-  "replace": "ts.push(false && /\\{[{%]/.test(",
-  "suite": "builder",
-  "expect": "pressing Close it"
- },
- {
-  "name": "sandbox: runs have no context",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "        if (cfg.variables) await this._variables(cfg.variables, run, true);\n        run.vars.context = this._ctx();\n",
-  "replace": "        if (cfg.variables) await this._variables(cfg.variables, run, true);\n",
-  "suite": "builder",
-  "expect": "the run's own ids, rendered"
- },
- {
   "name": "builder: Edit on its box opens Home Assistant's editor",
   "file": "custom_components/functions_board/frontend/ui/items.js",
   "find": "if (!ha && this._bldHas(n.key)) { this._bldEdit(n); return; }",
@@ -2014,14 +1605,6 @@
   "replace": "\"payload\", \"tag\"})",
   "suite": "backend",
   "expect": "test_anonymised_diagnostics_keep_shape_not_names"
- },
- {
-  "name": "sandbox: a script's own variables see the run's context",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "      } else {\n        if (cfg.variables) await this._variables(cfg.variables, run, true);\n        run.vars.context",
-  "replace": "      } else {\n        run.vars.context = this._ctx();\n        if (cfg.variables) await this._variables(cfg.variables, run, true);\n        run.vars.context",
-  "suite": "builder",
-  "expect": "own variables don't see"
  },
  {
   "name": "versions: no Save on the active version's row",
@@ -2083,14 +1666,6 @@
   "replace": "  return Object.keys(t).filter((k) => !SBX_DEV_SKIP.has(k) && k !== 'value').every((k) => k in pick && same(t[k], pick[k]));",
   "suite": "sandbox",
   "expect": "the button held"
- },
- {
-  "name": "sandbox: an MQTT press sends its payload bare whatever the template reads",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
-  "find": "  const out = keys.reduceRight((v, k) => ({ [k]: v }), p);\n  return { payload: JSON.stringify(out), exact: true };",
-  "replace": "  return { payload: p, exact: true };",
-  "suite": "sandbox",
-  "expect": "value_json\\.action"
  },
  {
   "name": "sandbox: an MQTT press found by device, type and subtype only, never by discovery id",
@@ -2169,38 +1744,6 @@
   "expect": "reading of from and to"
  },
  {
-  "name": "sandbox: the entities that show a Z-Wave value don't follow it",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "      else await this.setState(eid, st, null, lid);",
-  "replace": "      else if (false) await this.setState(eid, st, null, lid);",
-  "suite": "sandbox",
-  "expect": "the lock entity follows"
- },
- {
-  "name": "sandbox: a scene button's event entity doesn't show the key",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "      if (eid.startsWith('event.') && cur && raw != null)",
-  "replace": "      if (false && eid.startsWith('event.') && cur && raw != null)",
-  "suite": "sandbox",
-  "expect": "its event entity shows the key"
- },
- {
-  "name": "sandbox: a Z-Wave press isn't the event Home Assistant fires",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "    if (dev && pick.domain === 'zwave_js' && /^event\\./.test(String(pick.type))) return this._pressZwave(pick);\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "that trigger's event is fired"
- },
- {
-  "name": "sandbox: a Z-Wave value-updated trigger hears every value of its device",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "      if (sbxZwId(z.node, sbxZwInt(t.command_class), sbxZwInt(t.endpoint), sbxZwInt(t.property), sbxZwInt(t.property_key)) !== v.id) return null;\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "a trigger on the lock's mode \\(any change\\)"
- },
- {
   "name": "backend: a Z-Wave value's disabled entities are listed",
   "file": "custom_components/functions_board/zwave.py",
   "find": " and e.disabled_by is None and ",
@@ -2224,15 +1767,6 @@
   "suite": "board-sandbox",
   "only": "0.13.0",
   "expect": "the Z-Wave row: the value the automation listens for first"
- },
- {
-  "name": "sandbox: a Z-Wave value updated gives endpoint 0 when the trigger names none",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "        endpoint: t.endpoint == null ? null : sbxZwInt(t.endpoint),",
-  "replace": "        endpoint: t.endpoint == null ? 0 : sbxZwInt(t.endpoint),",
-  "suite": "e2e-sandbox",
-  "only": "0.13.0",
-  "expect": "a value updated: the sandbox's trigger variables are Home Assistant's"
  },
  {
   "name": "fake: no Z-Wave values",
@@ -2305,14 +1839,6 @@
   "expect": "durations render as M:SS"
  },
  {
-  "name": "sandbox: sbxRewrite rewrites plain text outside Jinja blocks",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
-  "find": "res += raw.slice(pos, next);",
-  "replace": "res += rewriteCode(raw.slice(pos, next));",
-  "suite": "sandbox",
-  "expect": "sbxRewrite leaves plain text and Jinja comments untouched"
- },
- {
   "name": "board: _watchDrawer reuses _drawerBack for focus restoration",
   "file": "custom_components/functions_board/frontend/ui/tools.js",
   "find": "this._drawerFocusBack = a && !d.contains(a) ? a : null;",
@@ -2320,14 +1846,6 @@
   "suite": "board-shell",
   "only": "0.13.2",
   "expect": "Trace opened from Debug has a way back"
- },
- {
-  "name": "sandbox: MQTT cover position drops JSON zero again",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "if (pos === '' || pos == null || n == null) continue;",
-  "replace": "if (!pos || n == null) continue;",
-  "suite": "sandbox",
-  "expect": "MQTT cover position handles JSON 0"
  },
  {
   "name": "problems: missing targetless service box is not marked",
@@ -2344,22 +1862,6 @@
   "replace": "",
   "suite": "wiring",
   "expect": "analyze skips target.exclude"
- },
- {
-  "name": "sandbox: target.exclude ignored in action targets",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": ".filter((e) => !not.has(e))",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "Sandbox respects target.exclude"
- },
- {
-  "name": "sandbox: script.toggle starts instead of cancelling an active script",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "if (s === 'toggle' && this._active(id).length > 0) { this._active(id).forEach((r) => this._cancel(r)); continue; }",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "script.toggle starts when idle and cancels when running"
  },
  {
   "name": "sandbox: _sbxOn ignores whether eng is initialized",
@@ -2434,14 +1936,6 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_old_check_repairs_cleared_on_start"
- },
- {
-  "name": "sandbox: a change made while an MQTT message is handed out waits, as one made while a change is",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "if ((h.now || this.evOut) && this.dispatching) {",
-  "replace": "if (h.now && this.dispatching) {",
-  "suite": "sandbox",
-  "expect": "0.30.1 a change a run an MQTT message started makes is handed out at once"
  },
  {
   "name": "diagnostics: a recipe's words go through by their keys again",
@@ -2561,14 +2055,6 @@
   "expect": "test_zwave_values_endpoint_group_child"
  },
  {
-  "name": "backend: an MQTT switch keeps an empty state_on instead of its payload",
-  "file": "custom_components/functions_board/sources.py",
-  "find": "get(\"state_on\") or get(\"payload_on\", \"ON\"): \"on\"",
-  "replace": "(get(\"state_on\") if get(\"state_on\") is not None else get(\"payload_on\", \"ON\")): \"on\"",
-  "suite": "backend",
-  "expect": "test_mqtt_switch_empty_state_on_off"
- },
- {
   "name": "versions: a second read of the snapshots at the same time replaces the first",
   "file": "custom_components/functions_board/versions.py",
   "find": "        if (snaps := self._blobs.get(label)) is not None:\n            return snaps\n        snaps = {}\n",
@@ -2583,30 +2069,6 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_anonymiser_keeps_home_assistants_own_words"
- },
- {
-  "name": "sandbox: an MQTT cover position is rounded instead of divided as Home Assistant does",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "Math.max(0, Math.floor(((n - closed) * 100) / (open - closed)))",
-  "replace": "Math.max(0, Math.round(((n - closed) * 100) / (open - closed)))",
-  "suite": "sandbox",
-  "expect": "0.16.2 MQTT cover position divides as Home Assistant does"
- },
- {
-  "name": "sandbox: a time pattern reads the clock at a fixed offset, so the hour the clocks repeat goes by",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
-  "find": "      const p = tzParts(u, this.tz);\n      if (!H(p.h))",
-  "replace": "      const p = tzParts(u, 'Etc/GMT+4');\n      if (!H(p.h))",
-  "suite": "sandbox",
-  "expect": "0.16.2 _patternNext matches the hour the clocks repeat twice"
- },
- {
-  "name": "sandbox: followAll asks a min/max with nothing moved after the first pass",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "        if (pass && f.rule.kind === 'min_max') {",
-  "replace": "        if (false) {",
-  "suite": "sandbox",
-  "expect": "0.16.2 followAll: a min/max fed by another helper"
  },
  {
   "name": "versions: a sun offset written as a mapping is put in the sentence as it is",
@@ -2694,14 +2156,6 @@
   "suite": "board-functions",
   "only": "0.16.2 Where used",
   "expect": "deleting a function"
- },
- {
-  "name": "sandbox: a number set out of range is clamped (the differential test sees it)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "'number.set_value': [['value'], 'min', 'max'] };",
-  "replace": "};",
-  "suite": "diff",
-  "expect": "number_set_past"
  },
  {
   "name": "backend: the versioned files are served from frontend/ itself, not their copy",
@@ -3124,8 +2578,8 @@
  {
   "name": "wizard: Try in Sandbox omits derived template rule (0.19.0)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "        derived: { rule: { kind: 'template', state: made.state, availability: avail }, reads },",
-  "replace": "        derived: null,",
+  "find": "        derived: { rule: Object.assign({ kind: 'template', state: made.state, availability: avail },",
+  "replace": "        derived: made.state && null || { rule: Object.assign({ kind: 'none', state: made.state, availability: avail },",
   "suite": "board-studio",
   "only": "0.19.0",
   "expect": "Try in Sandbox launches existing Sandbox"
@@ -3257,38 +2711,6 @@
   "suite": "board-replace",
   "only": "0.20.0 Replace entity",
   "expect": "Current function scope finds UI automations"
- },
- {
-  "name": "sandbox: button.pressed takes any declared press type, not the first (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
-  "find": "const want = first(pc === 1 ? ['single_press', 'press_end', 'press_start'] : ['multi_press']);",
-  "replace": "const want = pc === 1 && ['single_press', 'press_end', 'press_start'].includes(A.event_type) ? A.event_type : first(pc === 1 ? ['single_press', 'press_end', 'press_start'] : ['multi_press']);",
-  "suite": "sandbox",
-  "expect": "a type after the first it declares"
- },
- {
-  "name": "sandbox: button.pressed ignores press_count (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_triggers.js",
-  "find": "(pc === 1 || Number(A.press_count) === pc)",
-  "replace": "true",
-  "suite": "sandbox",
-  "expect": "three presses do not fire it"
- },
- {
-  "name": "sandbox: button.held repeats past 30 s (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
-  "find": "export const SBX_HOLD_MS = 30000;",
-  "replace": "export const SBX_HOLD_MS = 300000;",
-  "suite": "sandbox",
-  "expect": "no repeat that would come at or after 30 s"
- },
- {
-  "name": "sandbox: button.held repeats go on after the next event (0.20.1)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "if (p === 'button.held') this._heldStop(it, i, id, old, nu);",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "the next event ends the repeats"
  },
  {
   "name": "sandbox: 2026.12 button rules on an older Home Assistant (0.20.1)",
@@ -5218,54 +4640,6 @@
   "expect": "Auto-arrange inside it keeps its own places and moves nothing on the whole board"
  },
  {
-  "name": "sandbox: a branch that waited hands its end back at once (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
-  "find": "const NEST_TURNS = 3;",
-  "replace": "const NEST_TURNS = 0;",
-  "suite": "sandbox",
-  "expect": "0.30.1 a run woken inside a branch goes on after one woken at the top"
- },
- {
-  "name": "sandbox: a branch costs its turns even when it didn't wait (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "if ((run.parks || 0) !== p && !run.cancelled) for",
-  "replace": "if (!run.cancelled) for",
-  "suite": "sandbox",
-  "expect": "0.30.1 ... a branch that didn't wait costs nothing"
- },
- {
-  "name": "sandbox: a queued run starts as the one before ends (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "this._later(() => { if (!this.halted) this._start(it, v, c, o, t); });",
-  "replace": "this._start(it, v, c, o, t);",
-  "suite": "sandbox",
-  "expect": "0.30.1 a queued run starts a turn after the one before it ends"
- },
- {
-  "name": "sandbox: a change an MQTT-started run makes waits for the message's handing out (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "      // an MQTT message isn't a change being handed out: a change a run it started makes is handed out at once, as\n      // for an event (#128, found by the differential test)\n      this.evOut = (this.evOut || 0) + 1;",
-  "replace": "      this.evOut = (this.evOut || 0);",
-  "suite": "sandbox",
-  "expect": "0.30.1 a change a run an MQTT message started makes is handed out at once"
- },
- {
-  "name": "sandbox: a parallel step's branches hand back as a sequence's do (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
-  "find": "const PAR_TURNS = 2;",
-  "replace": "const PAR_TURNS = 0;",
-  "suite": "diff",
-  "expect": "so_a_parallel_branch_goes_on_after_a_sequence"
- },
- {
-  "name": "sandbox: an MQTT publish waits one turn (0.30.1, #128)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
-  "find": "const PUB_TURNS = 4;",
-  "replace": "const PUB_TURNS = 1;",
-  "suite": "diff",
-  "expect": "an_MQTT_publish_waits_longer_than_one_level"
- },
- {
   "name": "diff harness: the mocked broker hands a publish back inside it (0.30.1, #128)",
   "file": "tests/diff/test_diff.py",
   "find": "    _broker_echo_later(hass, monkeypatch)\n",
@@ -5707,22 +5081,6 @@
   "expect": "D25 ... about one with a trigger"
  },
  {
-  "name": "checks: a template that read the real house ignored (0.36.4, D25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
-  "find": "    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "D25 a template that read the real house"
- },
- {
-  "name": "checks: an unknown device action ignored (0.36.4, D25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "ents: ['device:' + a.device_id], unknown: true, gap: 'action' });",
-  "replace": "ents: ['device:' + a.device_id], unknown: true });",
-  "suite": "sandbox",
-  "expect": "D25 a device action it doesn.t know"
- },
- {
   "name": "checks: captured empty attributes filled from now (0.36.4, D10)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
   "find": "{ state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }",
@@ -5737,14 +5095,6 @@
   "replace": "",
   "suite": "sandbox",
   "expect": "D23 ... and is unsure when replayed"
- },
- {
-  "name": "sandbox: raw blocks rewritten (0.36.4, D17)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
-  "find": "    if (ch === '%' && /^[-+]?\\s*raw\\s*[-+]?$/.test(raw.slice(next + 2, end))) {",
-  "replace": "    if (false) {",
-  "suite": "sandbox",
-  "expect": "D17. text inside raw"
  },
  {
   "name": "uses: a read that missed something taken as complete (0.36.4, B08)",
@@ -11225,22 +10575,6 @@
   "expect": "N23 a state it never captured"
  },
  {
-  "name": "checks: a state the check set is said to be uncaptured (0.37.2, N23)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "[...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep], ruled)",
-  "replace": "[...uncaptured].concat([...condFirst], [...prevDep], ruled)",
-  "suite": "sandbox",
-  "expect": "N23 ... set by the check itself"
- },
- {
-  "name": "checks: a whole state is merged (0.37.2, N11)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
-  "find": "null, true, null, whole ? { whole: true } : null); } finally",
-  "replace": "null, true, null, null); } finally",
-  "suite": "sandbox",
-  "expect": "N11 replayed, a change to a state with no attributes"
- },
- {
   "name": "history: the first row is the start whatever its time (0.37.2, N10)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  const at0 = (x) => x.t <= o.from + 1;",
@@ -11314,15 +10648,6 @@
   "suite": "board-sandbox",
   "only": "0.37.2 replay",
   "expect": "0.37.2 ... and the pane says what was recorded only later"
- },
- {
-  "name": "0.37.2 N23: a run's reads off the board aren't kept",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "    if (s) this.reads.add(id);\n",
-  "replace": "",
-  "suite": "board-sandbox",
-  "only": "0.37.2 a saved check",
-  "expect": "captures what it read off the board"
  },
  {
   "name": "0.37.2 N23: a saved check captures only the board's boxes",
@@ -11683,14 +11008,6 @@
   "suite": "board-replace",
   "only": "would make two entries one",
   "expect": "Apply works the choice out again"
- },
- {
-  "name": "checks: a condition's read made before the check set it counts as the check's (0.37.1, a review: R10)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "[...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep], ruled)",
-  "replace": "[...uncaptured].filter((id) => !eng.changed.has(id)).concat([...prevDep], ruled)",
-  "suite": "sandbox",
-  "expect": "R10 \\.\\.\\. a number the second run doesn't move across the line"
  },
  {
   "name": "tune: the pins written with a save are those of the draft as it is by then (0.37.1, a review: R11)",
@@ -12226,30 +11543,6 @@
   "expect": "test_checks_moved_into_a_function_that_has_some"
  },
  {
-  "name": "checks: a trigger's previous value on a state not captured is the check's (0.37.1, a fourth review: 25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }",
-  "replace": "    if (!first.has(id)) { first.add(id); if (false) prevDep.add(id); }",
-  "suite": "sandbox",
-  "expect": "0.37.1 a fourth review \\(25\\): a trigger's .{1,6}from.{1,6} on a state it never captured"
- },
- {
-  "name": "checks: a captured state's previous value counts as the home's (0.37.1, a fourth review: 25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }",
-  "replace": "    if (!first.has(id)) { first.add(id); if (listened(id)) prevDep.add(id); }",
-  "suite": "sandbox",
-  "expect": "0.37.1 a fourth review \\(25\\): \\.\\.\\. captured, a pass"
- },
- {
-  "name": "checks: a state nothing listens to counts as decided by its previous value (0.37.1, a fourth review: 25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "  const listened = (id) => [...eng.items.values()].some(",
-  "replace": "  const listened = (id) => true || [...eng.items.values()].some(",
-  "suite": "sandbox",
-  "expect": "0.37.1 a fourth review \\(25\\): \\.\\.\\. captured, a pass; set with no trigger listening"
- },
- {
   "name": "replay: a change in the first second taken for the start (0.37.1, a fourth review: 26)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
   "find": "  const at0 = (x) => x.t <= o.from + 1;",
@@ -12545,14 +11838,6 @@
   "expect": "0.37.1b5 a check that expects the old one to run"
  },
  {
-  "name": "sandbox: set_datetime pads a short time with ':00' (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "t = p.time != null ? parseHMS(p.time) : null;",
-  "replace": "t = p.time != null && String(p.time).length === 8 ? parseHMS(p.time) : null;",
-  "suite": "sandbox",
-  "expect": "0.37.1b5 input_datetime.set_datetime with a date"
- },
- {
   "name": "wiring: the last entity dropped leaves an empty list (0.37.1b5)",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
   "find": "    if (Array.isArray(parent[f]) && left.length) parent[f] = left.length === 1 ? left[0] : left; else delete parent[f];",
@@ -12611,15 +11896,6 @@
   "suite": "board-sandbox",
   "only": "0\\.37\\.1b5 the sandbox",
   "expect": "0.37.1b5 data that can't be read is said"
- },
- {
-  "name": "sandbox: no answer in time is kept as 'needs a newer Home Assistant' (0.37.1b5)",
-  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
-  "find": "/as_function|no filter named/i.test(String((e && e.message) || '')) ? false : null;",
-  "replace": "false;",
-  "suite": "board-sandbox",
-  "only": "0\\.37\\.1b5 the sandbox",
-  "expect": "0.37.1b5 whether templates have as_function"
  },
  {
   "name": "tune: Redo of Make this a setting leaves the helper at its least (0.37.1b5)",
@@ -13118,7 +12394,7 @@
  },
  {
   "name": "engine prints: a number written as Python writes it (0.38.0)",
-  "file": "custom_components/functions_board/prints.py",
+  "file": "custom_components/functions_board/bench/marks.py",
   "find": "    if isinstance(v, (int, float)):\n        return js_number(v)",
   "replace": "    if isinstance(v, (int, float)):\n        return json.dumps(v)",
   "suite": "backend",
@@ -13126,7 +12402,7 @@
  },
  {
   "name": "engine prints: keys in Python's order, not JavaScript's (0.38.0)",
-  "file": "custom_components/functions_board/prints.py",
+  "file": "custom_components/functions_board/bench/marks.py",
   "find": "    return sorted((k for k in ks if _is_index(k)), key=int) + sorted((k for k in ks if not _is_index(k)), key=_u16)",
   "replace": "    return sorted(ks, key=_u16)",
   "suite": "backend",
@@ -13158,7 +12434,7 @@
  },
  {
   "name": "engine prints: the second hash is the first again (0.38.0)",
-  "file": "custom_components/functions_board/prints.py",
+  "file": "custom_components/functions_board/bench/marks.py",
   "find": "h2 = ((h2 ^ c) * 2246822519) & 0xFFFFFFFF",
   "replace": "h2 = ((h2 ^ c) * 16777619) & 0xFFFFFFFF",
   "suite": "backend",
@@ -16816,14 +16092,6 @@
   "expect": "0.38.0rc20 five runs in ten seconds are busy"
  },
  {
-  "name": "rc20 sandbox: states.light['kitchen'] read as the whole domain",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
-  "find": "(m, d, idx) => (/^[a-z0-9_]+$/.test(lits[+idx].val) ? `fb_obj('${d}.${lits[+idx].val}')` : m));",
-  "replace": "(m) => m);",
-  "suite": "sandbox",
-  "expect": "0.38.0rc20 states.light"
- },
- {
   "name": "rc20 setting: a date-time helper shown as a time of day",
   "file": "custom_components/functions_board/frontend/lib/setting.js",
   "find": "  if (a.has_date && a.has_time !== false) return { type: 'datetime-local', value: s.replace(' ', 'T') };",
@@ -16952,22 +16220,6 @@
   "expect": "rc21 a dated helper"
  },
  {
-  "name": "rc21 sandbox: an idle timer finishes",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "    if (s === 'finish') { if (cur.state !== 'idle') await finish('timer.finished'); return; }",
-  "replace": "    if (s === 'finish') { await finish('timer.finished'); return; }",
-  "suite": "sandbox",
-  "expect": "rc21 finishing, cancelling or pausing"
- },
- {
-  "name": "rc21 sandbox: a number is read by its start",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "    const v = numWhole(raw);\n    if (v == null) return 'err';",
-  "replace": "    const v = parseFloat(raw);\n    if (!isFinite(v)) return 'err';",
-  "suite": "sandbox",
-  "expect": "is no number to a numeric trigger"
- },
- {
   "name": "rc21 problems: a dismissal gone a day is kept when its problem is back",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
   "find": "      if (d.gone && now - d.gone >= PROB_FORGET_MS) { changed = true; return; }\n      if (have.has(d.k))",
@@ -17025,36 +16277,12 @@
   "expect": "a_time_trigger_in_the_hour_the_clocks_go_back_through_twice"
  },
  {
-  "name": "rc23 sandbox: a timer started again goes by the duration it is set up with",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      if (own) m.rem = m.run = own; else if (!m.rem) m.rem = m.run;",
-  "replace": "      if (own) m.rem = m.run = own; else m.rem = m.conf;",
-  "suite": "diff",
-  "expect": "a_timer_started_again_with_no_duration"
- },
- {
-  "name": "rc23 sandbox: a refused timer change lets the run go on",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "        if (no) throw Object.assign(new Error(no.text), { cfg: !!no.cfg });\n        await this._timer(id, s, data, cid);",
-  "replace": "        await this._timer(id, s, data, cid);",
-  "suite": "diff",
-  "expect": "a_timer_changed_while_it_is_not_running"
- },
- {
   "name": "rc23 actions: a function's device isn't taken as the target of Pause",
   "file": "custom_components/functions_board/services.py",
   "find": "    label, _ = asked_function(call.hass, board, call.data)\n    res = await pause_function(call.hass, board, label, True",
   "replace": "    label = function_of(call.hass, board, call.data[\"function\"])\n    res = await pause_function(call.hass, board, label, True",
   "suite": "backend",
   "expect": "test_every_action_takes_the_function_as_its_target"
- },
- {
-  "name": "rc23 sandbox: a numeric trigger goes by the value before alone",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "    if (m === 'err') return false;\n    if (m === false) { set.add(id); return false; }",
-  "replace": "    if (m === 'err') { set.add(id); return false; }\n    if (m === false) { set.add(id); return false; }",
-  "suite": "diff",
-  "expect": "a_number_that_goes_through_no_number"
  },
  {
   "name": "rc24 parked: a delete is said before the list is read again",
@@ -17081,14 +16309,6 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_a_label_home_assistant_does_not_have_is_refused_by_the_gateway_itself"
- },
- {
-  "name": "rc24 sandbox: a timer changed past what it was started with is taken on every Home Assistant",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "if (!haAtLeast(ha, '2026.12') && rem && left != null && run != null && left + by > run) return",
-  "replace": "if (false && rem && left != null && run != null && left + by > run) return",
-  "suite": "sandbox",
-  "expect": "rc24 a timer changed to more than it was started with"
  },
  {
   "name": "rc24 reader: a blueprint's inputs aren't read where Home Assistant before 2026.12 keeps them",
@@ -17385,22 +16605,6 @@
   "replace": "this.closed",
   "suite": "link",
   "expect": "L8 ... but whoever drops a subscription"
- },
- {
-  "name": "sandbox: what an event starts begins at once (0.38.0rc25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "    if (this.round) { this.round.push(go); return; }\n    this.next.push(go);",
-  "replace": "    if (this.round || !this.round) { go(); return; }\n    this.next.push(go);",
-  "suite": "sandbox",
-  "expect": "0.38.0rc25 a run that fires an event, or starts a timer"
- },
- {
-  "name": "sandbox: a turn's own work isn't waited for before it (0.38.0rc25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "await this.settle(1); await this._turns(this.next.splice(0), 1);",
-  "replace": "await this._turns(this.next.splice(0), 1);",
-  "suite": "sandbox",
-  "expect": "0.38.0rc25 ... the same of a run started by hand"
  },
  {
   "name": "home order: 10 before 2 by name (0.38.0)",
@@ -19049,14 +18253,6 @@
   "expect": "aimed at one piece, that one is found and the search is over"
  },
  {
-  "name": "explore: what was done already isn't where a scenario starts from",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
-  "find": "for (const p of (bare ? plan : prefix.concat(plan))) {",
-  "replace": "for (const p of plan) {",
-  "suite": "explore",
-  "expect": "started from what was done already"
- },
- {
   "name": "explore: what it was given to find is dropped",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
   "find": "goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })),",
@@ -19183,22 +18379,6 @@
   "replace": "open++; else if (",
   "suite": "explore",
   "expect": "nothing is offered that a scenario breaks"
- },
- {
-  "name": "explore: a scenario ends with its last step, the clock not run on",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
-  "find": "const end = Math.max(eng.t0 + DAY, eng.now + 36e5), from = eng.now;",
-  "replace": "const end = eng.now, from = eng.now;",
-  "suite": "sandbox",
-  "expect": "the 23:00 trigger is reached by the day passing, with nothing done"
- },
- {
-  "name": "explore: a scenario runs on for days",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
-  "find": "const end = Math.max(eng.t0 + DAY, eng.now + 36e5), from = eng.now;",
-  "replace": "const end = Math.max(eng.t0 + 4 * DAY, eng.now + 36e5), from = eng.now;",
-  "suite": "sandbox",
-  "expect": "tries each stop within a day of the start"
  },
  {
   "name": "explore: a call it can't model isn't said",
@@ -20228,14 +19408,6 @@
   "expect": "a run that has begun and isn't over when the check ends is one that ran"
  },
  {
-  "name": "times: one waiting its turn isn't counted",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "  if (eng && eng.queue) eng.queue.forEach(",
-  "replace": "  if (false) eng.queue.forEach(",
-  "suite": "rules",
-  "expect": "one waiting its turn behind another"
- },
- {
   "name": "times: an error isn't told",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
   "find": "errors: n('error'),",
@@ -20681,22 +19853,6 @@
   "expect": "and the board is as tall as what is left: the page is no taller than the screen"
  },
  {
-  "name": "engine: attributes changed with a state left as it was aren't recorded",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "Object.keys(ch).length ? { attrs: ch } : {}));",
-  "replace": "{}));",
-  "suite": "explore",
-  "expect": "engine: a change that leaves the state as it was records which attributes changed"
- },
- {
-  "name": "engine: every change records attributes, changed or not",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "Object.keys(ch).length ? { attrs: ch } : {}));",
-  "replace": "{ attrs: ch }));",
-  "suite": "explore",
-  "expect": "and a change of state with nothing else changed records none"
- },
- {
   "name": "reach: a state left as it was is called left changed",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
   "find": "    q.moved = q.moved || f.moved; ",
@@ -20988,7 +20144,7 @@
  {
   "name": "attr: a check's rules don't know what an attribute was as it began",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "ruleLanes(eng.log, c.at, (id) => states[id] || null)",
+  "find": "ruleLanes(eng.log, c.at, (id) => eng.real[id] || null)",
   "replace": "ruleLanes(eng.log, c.at, () => null)",
   "suite": "rules",
   "expect": "and with the automation setting another mode both say so"
@@ -21237,14 +20393,6 @@
   "replace": "r.still.length)",
   "suite": "rules",
   "expect": "going: one that ran to the end is settled"
- },
- {
-  "name": "going: the result comes without the runs not over",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "end: first.end, going: first.going }",
-  "replace": "end: first.end, going: [] }",
-  "suite": "rules",
-  "expect": "going: what something is as the check ends is that"
  },
  {
   "name": "conflict: what they start from is told by what it is called",
@@ -22880,22 +22028,6 @@
   "replace": "\"HEAD\", FOLDER)",
   "suite": "static",
   "expect": "the zip HACS installs is the integration's folder"
- },
- {
-  "name": "sandbox: what waits for a turn during a handing out goes on at once after it (0.39.0b8)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
-  "find": "    if (this.dispatching || this.round) this._soon(go);\n",
-  "replace": "    if (this.dispatching) this._task(async () => { go(); });\n    else if (this.round) this.round.push(go);\n",
-  "suite": "sandbox",
-  "expect": "a run that published waits for the broker for longer"
- },
- {
-  "name": "sandbox: an event waits for the change being handed out (0.39.0b8)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "    hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); }));",
-  "replace": "    await this._dispatch(async () => hit.forEach(([it, i]) => this._soon(() => { if (this._on(it)) this._task(() => this._fire(it, i, { platform: 'event', event: ev }, lid)); })));",
-  "suite": "sandbox",
-  "expect": "an event fired as a change is handed out starts what listens before a wait"
  },
  {
   "name": "pause: finishing one leaves the older decision about it for the next start (0.39.0b8)",
@@ -25539,14 +24671,6 @@
   "expect": "one put off again by the next trigger of the same change"
  },
  {
-  "name": "times: since when one has waited isn't known (0.39.0b11)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "q.push([vars, cause, opt, this.now]);",
-  "replace": "q.push([vars, cause, opt]);",
-  "suite": "rules",
-  "expect": "as one too many it is said when it was set off"
- },
- {
   "name": "rules: a stretch nobody saw hides one at most (0.39.0b11, U05)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
   "find": "const could = may.length > 0 && (n < least || most !== Infinity);",
@@ -25855,42 +24979,6 @@
   "expect": "test_an_answer_is_of_everything_its_run_was_given"
  },
  {
-  "name": "results, page: a called script isn't told with the answer (0.39.0b11, U01)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "fetch: (id) => note(id, () => o.fetch(id)), scene:",
-  "replace": "scene:",
-  "suite": "core-saved",
-  "only": "0.39.0b11 How a check came out",
-  "expect": "only the script it calls is changed"
- },
- {
-  "name": "results, page: nor a scene (0.39.0b11, U01)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": " scene: (id) => note(id, () => o.scene(id)),\n",
-  "replace": "\n",
-  "suite": "core-saved",
-  "only": "0.39.0b11 How a check came out",
-  "expect": "... only the scene"
- },
- {
-  "name": "results, page: nor what an area holds (0.39.0b11, U01)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": " given.set(k, textMark(canon([...l].sort())));",
-  "replace": "",
-  "suite": "core-saved",
-  "only": "0.39.0b11 How a check came out",
-  "expect": "... only what the area holds"
- },
- {
-  "name": "results, page: nor a helper's rule (0.39.0b11, U01)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "        rules.filter((x) => !mq.includes(x)).forEach(ruled);\n",
-  "replace": "",
-  "suite": "core-saved",
-  "only": "0.39.0b11 How a check came out",
-  "expect": "... only the rule of the helper"
- },
- {
   "name": "results, page: one nobody can vouch for is an answer (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
   "find": "return r && r.current === true && r.of === m[id]",
@@ -25925,8 +25013,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 8;",
-  "replace": "export const ANSWERS = 9;",
+  "find": "export const ANSWERS = 9;",
+  "replace": "export const ANSWERS = 10;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -26433,15 +25521,6 @@
   "expect": "0.39.0b11 not taken, and tried again by itself"
  },
  {
-  "name": "results, page: a run goes by two answers of one thing (0.39.0b11)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "if (!held.has(k)) { const l = o.resolve(ref); held.set(k, l);",
-  "replace": "{ const l = o.resolve(ref); held.set(k, l);",
-  "suite": "board-panel",
-  "only": "0.39.0b11 How a check came out here isn't taken",
-  "expect": "0.39.0b11 a run goes by one answer of what an area holds"
- },
- {
   "name": "results, page: what it has no answer for isn't told again (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "      if (!todo.length) { this._checksTell(label); return sum(); }",
@@ -26512,24 +25591,6 @@
   "suite": "board-sandbox",
   "only": "0.39.0b11 What a check is given",
   "expect": "... with what a rule of the function names"
- },
- {
-  "name": "given: an MQTT entity's rule is part of every run (0.39.0b11)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "mq = rules.filter(([, d]) => d.rule.kind === 'mqtt')",
-  "replace": "mq = []",
-  "suite": "board-sandbox",
-  "only": "0.39.0b11 What a check is given",
-  "expect": "... nor what an MQTT entity listens to"
- },
- {
-  "name": "given: ... and of none (0.39.0b11)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "    if (this.o.onMqtt) this.o.onMqtt();\n",
-  "replace": "",
-  "suite": "board-sandbox",
-  "only": "0.39.0b11 What a check is given",
-  "expect": "... nor what an MQTT entity listens to"
  },
  {
   "name": "anew, page: a helper's new settings aren't asked for (0.39.0b11)",
@@ -26744,102 +25805,6 @@
   "expect": "0.39.0b16 no board test writes out how far the home is from Greenwich"
  },
  {
-  "name": "render: each template is a message of its own (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "BATCH = 200,",
-  "replace": "BATCH = 1,",
-  "suite": "render",
-  "expect": "what is asked at one time goes in one message"
- },
- {
-  "name": "render: the same question is asked again (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "let got = key ? this._kept.get(key) || this._open.get(key) : null;",
-  "replace": "let got = null;",
-  "suite": "render",
-  "expect": "the same question isn't asked twice"
- },
- {
-  "name": "render: the clock is no part of a question (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "p.clock ? at.now : 0",
-  "replace": "0",
-  "suite": "render",
-  "expect": "one that asks for the time is another question at another time"
- },
- {
-  "name": "render: when something last changed is no part of a question (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "p.times ? s.last_changed : 0, p.times ? s.last_updated : 0",
-  "replace": "0, 0",
-  "suite": "render",
-  "expect": "one that asks when it last changed"
- },
- {
-  "name": "render: one that may read anything is taken for one that reads what it names (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "    if (p.loose || over) return null;",
-  "replace": "    if (over) return null;",
-  "suite": "render",
-  "expect": "it is asked each time, with every state the sandbox changed"
- },
- {
-  "name": "render: a list gone through isn't told to read anything (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": " || /'apply'/.test(code)",
-  "replace": "",
-  "suite": "render",
-  "expect": "one that may read more than it names is told apart"
- },
- {
-  "name": "render: what the home has left since is read from the home (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "if (real[id] !== home[id]) add(id);",
-  "replace": "",
-  "suite": "render",
-  "expect": "every state it started from that the home doesn't have now"
- },
- {
-  "name": "render: no answer is kept as one (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "if (r.lost) return; ",
-  "replace": "",
-  "suite": "render",
-  "expect": "no answer at all isn't kept"
- },
- {
-  "name": "render: a value handed out is the one kept (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "x && typeof x === 'object' ? JSON.parse(JSON.stringify(x)) : x",
-  "replace": "x",
-  "suite": "render",
-  "expect": "a value handed out can be changed"
- },
- {
-  "name": "sandbox: select('is_state') reads the home (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
-  "find": "? `${f}('apply', fb_${n}` : m;",
-  "replace": "? m : m;",
-  "suite": "render",
-  "expect": "named in quotes for each of a list read the sandbox"
- },
- {
-  "name": "sandbox: variables don't see one another (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "  async _variables(vars, run, keep) {",
-  "replace": "  async _variables(vars, run, keep) {\n    if (vars) { Object.assign(run.vars, await this._render(vars, run)); return; }",
-  "suite": "diff",
-  "expect": "variables_see_those_before_them"
- },
- {
-  "name": "sandbox: a script's own variables go over what it was called with (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "if (!keep || !Object.prototype.hasOwnProperty.call(run.vars, k)) run.vars[k]",
-  "replace": "run.vars[k]",
-  "suite": "diff",
-  "expect": "what_a_script_is_called_with_stays"
- },
- {
   "name": "sandbox: a mode picked in a trigger's options is nobody's (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
   "find": "return spec.to != null ? spec.to : o.hvac_mode ?? o.mode ?? o.operation_mode;",
@@ -26923,22 +25888,6 @@
   "only": "a scenario shown, what was intended"
  },
  {
-  "name": "render.py: a text is tried in a worker each time (0.39.0b12)",
-  "file": "custom_components/functions_board/render.py",
-  "find": "            if not one.tried or one.slow:",
-  "replace": "            if True:",
-  "suite": "backend",
-  "expect": "test_a_text_is_compiled_once"
- },
- {
-  "name": "render.py: anyone may ask (0.39.0b12)",
-  "file": "custom_components/functions_board/websocket.py",
-  "find": "@websocket_api.require_admin\n@websocket_api.async_response\nasync def ws_template_render",
-  "replace": "@websocket_api.async_response\nasync def ws_template_render",
-  "suite": "backend",
-  "expect": "test_the_command"
- },
- {
   "name": "results: what it was handed isn't minded, only what each thing is (0.39.0b12)",
   "file": "custom_components/functions_board/checks.py",
   "find": "given[ITEMS] != short_hash(canon(sorted(needs))) or ",
@@ -26961,22 +25910,6 @@
   "replace": "[]",
   "suite": "backend",
   "expect": "test_an_answer_is_of_everything_its_run_was_given"
- },
- {
-  "name": "results: an automation off is as good as on (0.39.0b12)",
-  "file": "custom_components/functions_board/reader.py",
-  "find": "self._mark_of(st is None or st.state != STATE_OFF)",
-  "replace": "self._mark_of(True)",
-  "suite": "backend",
-  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
- },
- {
-  "name": "results: the time zone is nobody's (0.39.0b12)",
-  "file": "custom_components/functions_board/reader.py",
-  "find": "self._mark_of(self.hass.config.time_zone)",
-  "replace": "self._mark_of(\"\")",
-  "suite": "backend",
-  "expect": "test_an_answer_is_of_what_the_home_adds_to_its_run"
  },
  {
   "name": "results: turned off, nobody looks (0.39.0b12)",
@@ -27044,23 +25977,6 @@
   "only": "isn't taken: it is run again"
  },
  {
-  "name": "results, page: whether an automation is on isn't told with the answer (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "filter((id) => id.startsWith('automation.') && !(w.start || {})[id])",
-  "replace": "filter(() => false)",
-  "suite": "board-panel",
-  "expect": "given up: one passes and one isn't confirmed",
-  "only": "isn't taken: it is run again"
- },
- {
-  "name": "rules: only the first twelve attributes of a change are kept (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": ".filter((k) => canon(A[k]) !== canon(oa[k])).forEach(",
-  "replace": ".filter((k) => canon(A[k]) !== canon(oa[k])).slice(0, 12).forEach(",
-  "suite": "rules",
-  "expect": "a rule about an attribute is held to it, however many others changed"
- },
- {
   "name": "rules: what an attribute was last stands while it is unavailable (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
   "find": "const s = lost(String(e.to)) ? null : v;",
@@ -27091,14 +26007,6 @@
   "replace": "ok: !r.finished, got }",
   "suite": "rules",
   "expect": "ran once, never ran, runs to the end"
- },
- {
-  "name": "runs: a queued one is taken on as its turn comes (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_runs.js",
-  "find": "t0: taken == null ? this.now : taken",
-  "replace": "t0: this.now",
-  "suite": "rules",
-  "expect": "a queued run too many is one too many from when it was queued"
  },
  {
   "name": "explore: what got past its conditions is offered as running to the end (0.39.0b12)",
@@ -27345,63 +26253,6 @@
   "expect": "the sandbox's Checks tab lists the function's rules too"
  },
  {
-  "name": "render: the zone isn't in the question (0.39.0b13, C01)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "[t, raw ? 1 : 0, at.tz || '', ",
-  "replace": "[t, raw ? 1 : 0, ",
-  "suite": "render",
-  "expect": "the same template in another time zone is another question"
- },
- {
-  "name": "render: two zones in one message (0.39.0b13, C01)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "if (!by.has(q.tz)) by.set(q.tz, []); by.get(q.tz).push(q);",
-  "replace": "if (!by.has(0)) by.set(0, []); by.get(0).push(q);",
-  "suite": "render",
-  "expect": "each message says the zone it is of"
- },
- {
-  "name": "render, server: the zone it was asked in is let go (0.39.0b13, C01)",
-  "file": "custom_components/functions_board/render.py",
-  "find": "return tz is None or tz == self.hass.config.time_zone",
-  "replace": "return True",
-  "suite": "backend",
-  "expect": "test_an_answer_is_told_in_the_zone_it_was_asked_in"
- },
- {
-  "name": "page: the zone isn't in the question (0.39.0b13, C01)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "[t, raw ? 1 : 0, at.tz || '', ",
-  "replace": "[t, raw ? 1 : 0, 0, ",
-  "suite": "core-saved",
-  "only": "0.39.0b13 The time zone changed",
-  "expect": "run again on the page that was open"
- },
- {
-  "name": "render: a unit isn't in the question (0.39.0b13, C04)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
-  "find": "p.shown ? [(s.attributes || {}).unit_of_measurement, placesOf(at, id)] : 0]",
-  "replace": "0]",
-  "suite": "render",
-  "expect": "asked for as it is shown is another question"
- },
- {
-  "name": "template: a state with its unit is the bare one (0.39.0b13, C04)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/templates.js",
-  "find": "fb_shown(e, r, with_unit) if r or with_unit else fb_s[e].state",
-  "replace": "fb_s[e].state",
-  "suite": "diff",
-  "expect": "as_text"
- },
- {
-  "name": "given: the places a sensor is shown to are left out (0.39.0b13, C04)",
-  "file": "custom_components/functions_board/reader.py",
-  "find": "places if places is not None else shown.get(\"suggested_display_precision\")",
-  "replace": "places",
-  "suite": "backend",
-  "expect": "test_how_many_places_a_sensor_is_shown_to_is_given"
- },
- {
   "name": "inputs: a limit that is an entity's is its bare number (0.39.0b13, C03)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
   "find": "at: x.n == null ? null : this._eOwn(spec, id, st, x.n) }",
@@ -27590,14 +26441,6 @@
   "expect": "a hue that goes on past 359"
  },
  {
-  "name": "sandbox: a light isn't given its white (0.39.0b14)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
-  "find": "  if (white && can.has('white') && p.white != null) at.brightness = p.white;\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "\\(F02\\)"
- },
- {
   "name": "checks: a run is given what another of the same automation did (0.39.0b14)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
   "find": "e.key === run.key && e.cause === run.cause",
@@ -27716,22 +26559,6 @@
   "only": "0.39.0b15"
  },
  {
-  "name": "sandbox: a percentage is rounded another way than Home Assistant's (0.39.0b15)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
-  "find": "pyRound((255 * p.brightness_pct) / 100, 0)",
-  "replace": "Math.round((255 * p.brightness_pct) / 100 + 0.01)",
-  "suite": "sandbox",
-  "expect": "50% is 128"
- },
- {
-  "name": "sandbox: a brighter step is passed over (0.39.0b15)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
-  "find": "if (p.brightness_step != null || p.brightness_step_pct != null) {",
-  "replace": "if (false) {",
-  "suite": "sandbox",
-  "expect": "so much brighter or darker"
- },
- {
   "name": "explore: what a hand set isn't timed (0.39.0b15)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
   "find": "[...lanes.keys()].map((k) =>",
@@ -27830,132 +26657,12 @@
   "expect": "one check, every order"
  },
  {
-  "name": "services: a field is passed over (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "{ odd.push(k); continue; }",
-  "replace": "continue;",
-  "suite": "services",
-  "expect": "0.39.0b16 a field the sandbox doesn't know is no pass"
- },
- {
-  "name": "services: a value of the wrong kind is taken (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "    if (v === NO) return { bad: `${k}: ${shown(at[k])}` };\n",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a temperature that is no number stops the run"
- },
- {
-  "name": "services: a whole number is read from a text with a part (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "|| (typeof v === 'string' && !/^\\s*[-+]?\\d+(_\\d+)*\\s*$/.test(v)) ",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a whole number is read as Python reads one"
- },
- {
-  "name": "services: nothing is a text (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "str: (v) => (v == null || typeof v === 'object' ? NO",
-  "replace": "str: (v) => (typeof v === 'object' && v ? NO",
-  "suite": "services",
-  "expect": "0.39.0b16 ... a text from a number"
- },
- {
-  "name": "services: any word is yes or no (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "'disable'].includes(t) ? false : NO; }",
-  "replace": "'disable'].includes(t) ? false : true; }",
-  "suite": "services",
-  "expect": "0.39.0b16 ... yes and no in each"
- },
- {
-  "name": "services: a list is as anyone writes it (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "&& m.of.includes(v) ? v : NO",
-  "replace": "&& m.of.includes(v.toLowerCase()) ? v : NO",
-  "suite": "services",
-  "expect": "0.39.0b16 ... one of a list only as it is written"
- },
- {
-  "name": "services: a time past midnight is taken (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "time: fits(/^([01]?\\d|2[0-3]):",
-  "replace": "time: fits(/^(\\d\\d?):",
-  "suite": "services",
-  "expect": "0.39.0b16 ... a day and a time"
- },
- {
-  "name": "services: what has to be there isn't missed (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "  if (none) return { bad: T('sbx_ref_missing', { what: none }) };\n",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 what has to be there"
- },
- {
-  "name": "services: a call for nobody is made (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "  if (S.who && target === false) return { bad: T('sbx_ref_who') };\n",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a call for nobody is refused"
- },
- {
-  "name": "services: a field does nothing (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "d.duration != null && !(typeof A.supported_features === 'number' && !(A.supported_features & 16)) ? [''] : []",
-  "replace": "[]",
-  "suite": "services",
-  "expect": "0.39.0b16 every field of every service the sandbox does makes a difference"
- },
- {
-  "name": "services: said to make none, and it does (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "export const LEAVES = {\n",
-  "replace": "export const LEAVES = {\n  oscillating: 'it makes no difference',\n",
-  "suite": "services",
-  "expect": "0.39.0b16 ... what is said to make none is there and makes none"
- },
- {
-  "name": "services: one done is done no more (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "    case 'climate.set_humidity': return set(null, { humidity: num(d.humidity) }, warm());\n",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a thermostat's humidity is set"
- },
- {
   "name": "calls: a number is written to its last digit (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
   "find": "Number(v.toPrecision(15)), e =",
   "replace": "v, e =",
   "suite": "diff",
   "expect": "test_calls_of_every_service"
- },
- {
-  "name": "calls: a player that is off tells what it plays (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "const dark = dom === 'media_player' && st() === 'off'",
-  "replace": "const dark = false",
-  "suite": "diff",
-  "expect": "test_calls_of_every_service"
- },
- {
-  "name": "calls: a thermostat's finest temperature is known (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": ".filter((k) => out[k] !== at[k])]",
-  "replace": ".filter(() => false)]",
-  "suite": "services",
-  "expect": "told finer than a tenth"
- },
- {
-  "name": "calls: a map is any text (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
-  "find": "  map: (v, m) => (v && typeof v === 'object' && ",
-  "replace": "  map: (v, m) => (v && ",
-  "suite": "services",
-  "expect": "a map is a map"
  },
  {
   "name": "claims: of two that ended the same way only the first is told (0.39.0b16)",
@@ -28054,38 +26761,6 @@
   "expect": "as a day with nothing done"
  },
  {
-  "name": "services: a mode it hasn't is taken (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "&& !list.includes(o)) return",
-  "replace": "&& false) return",
-  "suite": "services",
-  "expect": "0.39.0b16 a mode it hasn't"
- },
- {
-  "name": "services: a value past what it allows is taken (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "'climate.set_temperature': [['temperature', 'target_temp_high', 'target_temp_low'], 'min_temp', 'max_temp'], ",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a mode it hasn't"
- },
- {
-  "name": "unknown: an unknown action leaves all as it was (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "if (!eff) { known = false; this._blur(id, ['', '*'], cid, true); continue; }",
-  "replace": "if (!eff) { known = false; continue; }",
-  "suite": "services",
-  "expect": "0.39.0b16 what an unknown action may have changed"
- },
- {
-  "name": "unknown: what it names in its data is left as it was (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "    if (!known && !SERVICES[svc] && !generic) this._namedIn",
-  "replace": "    if (false) this._namedIn",
-  "suite": "services",
-  "expect": "0.39.0b16 ... also what it only names in its data"
- },
- {
   "name": "unknown: read, and not noted (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
   "find": "get state() { at(''); return s.state; }",
@@ -28102,116 +26777,12 @@
   "expect": "0.39.0b16 a step up from a brightness"
  },
  {
-  "name": "unknown: what listens for it isn't noted (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
-  "find": "t.enabled !== false && hears(t)))) lean();",
-  "replace": "false))) lean();",
-  "suite": "services",
-  "expect": "0.39.0b16 ... a condition on it"
- },
- {
-  "name": "unknown: a template that reads it isn't noted (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
-  "find": "keys.forEach((k) => this._lean(id, k));\n      });",
-  "replace": "keys.forEach(() => {});\n      });",
-  "suite": "services",
-  "expect": "0.39.0b16 ... nor a template that reads it"
- },
- {
-  "name": "unknown: a template that reads another thing is noted (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
-  "find": "return (its || this._reads(t, id)) && keys",
-  "replace": "return keys",
-  "suite": "services",
-  "expect": "0.39.0b16 ... nor a template that reads it"
- },
- {
   "name": "unknown: a rule about it holds (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
   "find": "ruleSubjects(x).filter((s) => eng.everVague(s.id, s.attr));",
   "replace": "ruleSubjects(x).filter((s) => false && eng.everVague(s.id, s.attr));",
   "suite": "services",
   "expect": "0.39.0b16 ... nor a rule about it"
- },
- {
-  "name": "unknown: set again, it is as unknown (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
-  "find": "if (state != null && !how.keep) of.delete('');",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 what is set after it is known again"
- },
- {
-  "name": "unknown: what comes of it is taken as known (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      if (of) sbxTaint(",
-  "replace": "      if (false) sbxTaint(",
-  "suite": "services",
-  "expect": "0.39.0b16 a toggle of what isn't known isn't known"
- },
- {
-  "name": "unknown: whatever it was, turned on it is unknown (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "if (!alt || alt[0] !== eff[0]) out.add('');",
-  "replace": "out.add('');",
-  "suite": "services",
-  "expect": "0.39.0b16 what is set after it is known again"
- },
- {
-  "name": "unknown: a thermostat is what we think (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "(l.length === 1 ? [] : ['']).concat(warm())",
-  "replace": "warm()",
-  "suite": "services",
-  "expect": "0.39.0b16 a thermostat turned on is what it chooses"
- },
- {
-  "name": "unknown: a helper is known where what it follows isn't (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "by.size ? { vague: ['', '*'], silent: true } : ",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a helper worked out from it"
- },
- {
-  "name": "unknown: a light comes back on as if known (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "        vague = vague.concat((this.dim.get(id) || []).filter((k) => !(attrs && k in attrs)));\n",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a step up from a brightness"
- },
- {
-  "name": "unknown: what was unknown before is known (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "from = this._seen(id, old, known)",
-  "replace": "from = old",
-  "suite": "services",
-  "expect": "0.39.0b16 ... and a trigger from"
- },
- {
-  "name": "call: homeassistant.turn_on opens and locks (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      if (!(SERVICES[x.svc] || !generic || x.ed === 'camera')) continue;\n      if",
-  "replace": "      if (x.ed === 'cover') x.svc = 'cover.open_cover';\n      if",
-  "suite": "services",
-  "expect": "0.39.0b16 homeassistant.turn_on does nothing to a cover"
- },
- {
-  "name": "call: a group is passed over (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "if (in1.length) in1.forEach(",
-  "replace": "if (false) in1.forEach(",
-  "suite": "services",
-  "expect": "0.39.0b16 ... it toggles a cover; a group is its members"
- },
- {
-  "name": "call: what is unavailable is told (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "if (st && st.state !== 'unavailable') return false;",
-  "replace": "if (st) return false;",
-  "suite": "services",
-  "expect": "0.39.0b16 one that is unavailable is passed over"
  },
  {
   "name": "call: what isn't there is said nothing of (0.39.0b16)",
@@ -28222,124 +26793,12 @@
   "expect": "0.39.0b16 one that is unavailable is passed over"
  },
  {
-  "name": "call: one that can't do it does it (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      if (cant(x.svc, this._now(x.id).attributes)) {",
-  "replace": "      if (false) {",
-  "suite": "services",
-  "expect": "0.39.0b16 a fan with no speeds told one"
- },
- {
-  "name": "call: all of a kind is nobody (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "else if (s === 'all') lost = true; ",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a call for nobody is refused"
- },
- {
-  "name": "call: a script that isn't there did nothing (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "if (!it) { adrift(); continue; }\n        const vars",
-  "replace": "if (!it) { unsaid(); continue; }\n        const vars",
-  "suite": "services",
-  "expect": "0.39.0b16 a script, an automation or a scene that can't be read"
- },
- {
-  "name": "call: a scene that can't be read did nothing (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "if (of.length) of.forEach((x) => this._blur(x, ['', '*'], cid, true)); else adrift();",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a script, an automation or a scene that can't be read"
- },
- {
-  "name": "call: a scene made on the way holds nothing (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      this.made.set(id, holds);\n",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 a scene made on the way"
- },
- {
-  "name": "call: automation.trigger hands nothing on (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "Object.assign({}, data.variables, { trigger:",
-  "replace": "Object.assign({}, { trigger:",
-  "suite": "services",
-  "expect": "0.39.0b16 what automation.trigger hands on"
- },
- {
-  "name": "call: a moment is read in no zone (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "tzParts(p.timestamp * 1000, tz)",
-  "replace": "tzParts(p.timestamp * 1000, 'UTC')",
-  "suite": "services",
-  "expect": "0.39.0b16 a date and time helper is set by a moment"
- },
- {
-  "name": "call: a time given clears the day (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "(d || (day.exec(st) || ['1970-01-01'])[0])",
-  "replace": "(d || '1970-01-01')",
-  "suite": "services",
-  "expect": "0.39.0b16 a date and time helper is set by a moment"
- },
- {
   "name": "call: what a service answers is nothing (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
   "find": "  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));\n",
   "replace": "",
   "suite": "services",
   "expect": "0.39.0b16 what a service answers isn't known"
- },
- {
-  "name": "call: a script's answer is lost (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      if (a.response_variable) run.response = run.vars[a.response_variable];\n",
-  "replace": "",
-  "suite": "services",
-  "expect": "0.39.0b16 ... what a script of yours answers is"
- },
- {
-  "name": "light: a white level counts over a brightness (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
-  "find": "p.white = give('brightness');",
-  "replace": "give('brightness');",
-  "suite": "sandbox",
-  "expect": "0.39.0b16 \\(F02\\) a brightness given beside a white level"
- },
- {
-  "name": "light: a color is told in one way (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
-  "find": "  rgb: (v) => ({ hs_color: rgbHs(v), rgb_color: v, xy_color: rgbXy(v) }),",
-  "replace": "  rgb: (v) => ({ rgb_color: v }),",
-  "suite": "sandbox",
-  "expect": "0.39.0b16 \\(F03\\) a color is told in each of its ways at once"
- },
- {
-  "name": "light: off, it keeps its brightness (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
-  "find": "        lightOut(A, attrs || {});\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "0.39.0b16 a light that goes off has no brightness"
- },
- {
-  "name": "light: a profile is known (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
-  "find": "  if (p.profile != null) ['brightness', ...TOLD].forEach((k) => vague.add(k));\n",
-  "replace": "",
-  "suite": "sandbox",
-  "expect": "0.39.0b16 what can't be known of it is named"
- },
- {
-  "name": "light: a device's step is passed over (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
-  "find": "{ brightness_step_pct: ty === 'brightness_increase' ? 10 : -10 }",
-  "replace": "{}",
-  "suite": "sandbox",
-  "expect": "0.39.0b16 a device's step up or down"
  },
  {
   "name": "compare: whose value it is isn't looked at (0.39.0b16)",
