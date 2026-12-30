@@ -55,7 +55,16 @@ and off as made here stayed on for good). Every group of the home is set up, nam
 |---|---|---|
 | `template`, `templated`, `min_max`, `threshold`, `group`, `tod`, `schedule`, `person` | its settings, read from the live entity | as its part of the YAML configuration (`_made_of`) |
 | `entry` | a config entry whose options are all there is to it (`ENTRIES`: a switch shown as something else, a generic thermostat, …) | `hass.config_entries.async_setup`, on an entry with the same options and version |
+| `platform` | a thermostat, a humidistat or a mold indicator written in YAML: what it is made of, read from the entity itself (`_YAML` in `sources.py`) | as that platform's part of the YAML configuration |
 | `follows` | what it goes by, and whether time alone moves it (`clock`) | not made: what it comes to hangs on what has been. As the home has it until what it goes by moves, then not known (`Feeds._gone`) |
+
+**Two ways a piece can be missing, and neither goes unsaid.** The Home Assistant installed is another version than the one this was written beside, so each part of
+a home (zones, the sun, groups, scenes, MQTT, Assist) is set up by itself, through `Stage.part`: one that this version does another way is named (`without`), what
+was to follow it stays as the home has it, and isn't known once what it goes by moves. And Home Assistant takes an error in one entity as that one's own: it logs it and
+goes on without it. So what it logs with an error it has no word for (anything but a refusal of its own) is kept (`Stumbles`, `record.py`): what is
+missing is said with why (`broken`, `lost`), nothing of that run counts as known, and **no suite takes an answer in which there was one** (`said` in `tests/lib/bench.js`).
+The first it found: every automation that had run before was missing, because when it last ran is a time in its state, and what Home Assistant keeps of a state is text.
+**While a home is set up its helpers tell nothing what to do** (`calls.py`): Home Assistant is starting there, but the home it stands for has long been running.
 
 So **no helper stands still while what it follows moves**: one this doesn't know is a `follows` by being a helper at all (`_follows`: Home Assistant's own word for it in the integration's
 manifest), and one Home Assistant won't make here falls back to that (`Feeds.back`). `keeps`: it has something of its own besides (a thermostat's mode, a template switch with no state

@@ -114,10 +114,12 @@ test('reference', async ({ browser }) => {
         const g = b._sbx;
         if (!g || !g.eng) return { err: 'no sandbox' };
         const unfollowed = g.eng.unfollowed ? [...g.eng.unfollowed] : [];
+        // (0.39.0b16: nor is anything missing there that Home Assistant went on without, setting it up)
+        const missing = Object.entries(Object.assign({}, g.eng.broken, g.eng.lost, g.eng.without)).map(([id, why]) => id + ': ' + why);
         await b._sbxExplore();
         const x = b._sbx && b._sbx.ex, r = x && x.res;
-        if (!r) return { unfollowed, err: 'Explore came to nothing' };
-        const out = { unfollowed, pieces: r ? r.pieces.length : 0, found: r ? r.pieces.filter((p) => p.level === 2).length : 0, stuck: r ? r.pieces.filter((p) => p.level < 2 && p.looked).map((p) => p.id) : [], all: !!(r && r.singles && r.singles.all), scenarios: r ? r.scenarios.length : 0, tried: r ? r.tried : 0, err: (x && x.err) || '' };
+        if (!r) return { unfollowed, missing, err: 'Explore came to nothing' };
+        const out = { unfollowed, missing, pieces: r ? r.pieces.length : 0, found: r ? r.pieces.filter((p) => p.level === 2).length : 0, stuck: r ? r.pieces.filter((p) => p.level < 2 && p.looked).map((p) => p.id) : [], all: !!(r && r.singles && r.singles.all), scenarios: r ? r.scenarios.length : 0, tried: r ? r.tried : 0, err: (x && x.err) || '' };
         b._closeDrawer();
         return out;
       } catch (e) { return { err: String((e && e.message) || e) }; }
@@ -131,6 +133,7 @@ test('reference', async ({ browser }) => {
   check('Explore does everything that can happen in a function once, in the time it has', normal.every((n) => tried[n].all), Object.fromEntries(normal.filter((n) => !tried[n].all).map((n) => [n, tried[n]])));
   check('Explore finds a way to run nearly every piece of every function: nine in ten at least', normal.every((n) => tried[n].found >= Math.ceil(tried[n].pieces * 0.9)), Object.fromEntries(normal.map((n) => [n, [tried[n].found, tried[n].pieces]])));
   check('... and what it calls stuck is what is: the one the first of the month alone lets through', normal.flatMap((n) => tried[n].stuck).every((id) => id === 'automation.ref_water_safety_monthly_valve_turn'), Object.fromEntries(normal.filter((n) => tried[n].stuck.length).map((n) => [n, tried[n].stuck])));
+  check('0.39.0b16 every piece of every function is set up in the sandbox: nothing is missing there', names.every((n) => (tried[n].missing || ['?']).length === 0), Object.fromEntries(names.filter((n) => (tried[n].missing || ['?']).length).map((n) => [n, tried[n].missing])));
   check('the sandbox follows every trigger Home Assistant gives a kind of entity: none on the bench is one it can\'t', (sb('Trigger bench').unfollowed || ['?']).length === 0, (sb('Trigger bench').unfollowed || []).slice(0, 10));
   check('nothing went wrong on the page through all of it', page.logs.length === 0, page.logs.slice(0, 5));
 
