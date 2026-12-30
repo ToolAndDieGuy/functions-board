@@ -18,6 +18,9 @@ Home Assistant's own list of what each takes, and where it doesn't know what an 
 
 ### Changed
 
+- **Compare on recorded history asks Home Assistant whose each change was**, where it went by what the change looked like. Your own change stays, for both versions, even
+  where it is just what your automation had set, and a lamp that makes 127 of 128 did as it was told. What nobody recorded an origin for (a wall switch) is still
+  taken by its looks, and counted apart ([Whose change it was](docs/compare.md#whose-change-it-was)).
 - **An action is refused as Home Assistant refuses it**, and the run stops there: a value it doesn't take, one that is missing, a mode the thing hasn't got, a
   fan with no speeds told one, a call with nothing to do it to. The sandbox went on as if it had worked.
 - **What is unavailable is passed over**, as in Home Assistant. The sandbox turned it on.
@@ -34,6 +37,9 @@ Home Assistant's own list of what each takes, and where it doesn't know what an 
   when an older answer arrives late.
 - **Compare on recorded history says whose value it is** that the record is held to: the saved version's, where the edited one sets another, or at another time.
 - **Two answers about the same checks can't come in the wrong order any more**: each says which look at them it is of.
+- **What an action comes to is what Home Assistant would show**, down to the attributes: a number reads 0.8 and not 0.7999999999999999, a valve says it is closed, a
+  player that is off tells nothing of what it plays, a list that has nothing chosen steps back to its last, and a value of the wrong kind stops the run. Held to
+  Home Assistant by thousands of made-up actions.
 - **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
   (`timestamp`).
 

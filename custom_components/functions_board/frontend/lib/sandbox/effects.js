@@ -4,12 +4,12 @@ import { T } from '../i18n.js';
 import { asked } from './asked.js';
 import { lightOn } from './lights.js';
 import { SERVICES } from './services.js';
-import { durMs, haAtLeast, localOn, parseHMS, pyFloat, tzParts } from './values.js';
+import { durMs, haAtLeast, localOn, parseHMS, pyFloat, pyRound, tzParts } from './values.js';
 
 const numOf = (x) => { const n = parseFloat(x); return isFinite(n) ? n : null; };
 // (0.39.0b16) what has to be one of those the entity lists: service → [its field, the list]
 const LISTED = { 'climate.set_fan_mode': ['fan_mode', 'fan_modes'], 'climate.set_preset_mode': ['preset_mode', 'preset_modes'], 'climate.set_swing_mode': ['swing_mode', 'swing_modes'],
-  'climate.set_swing_horizontal_mode': ['swing_horizontal_mode', 'swing_horizontal_modes'], 'climate.set_hvac_mode': ['hvac_mode', 'hvac_modes'], 'climate.set_temperature': ['hvac_mode', 'hvac_modes'],
+  'climate.set_swing_horizontal_mode': ['swing_horizontal_mode', 'swing_horizontal_modes'], 'climate.set_hvac_mode': ['hvac_mode', 'hvac_modes'],
   'fan.turn_on': ['preset_mode', 'preset_modes'], 'fan.set_preset_mode': ['preset_mode', 'preset_modes'], 'water_heater.set_operation_mode': ['operation_mode', 'operation_list'],
   'input_select.select_option': ['option', 'options'], 'select.select_option': ['option', 'options'] };
 // ... and what has to be within what it allows: → [its fields, the least, the most]
@@ -39,7 +39,8 @@ export function sbxRefuse(dom, svc, cur, d, name, ha) {
   if (HELD[s]) for (const k of HELD[s][0]) { const out = range(numOf(p[k]), numOf(A[HELD[s][1]]), numOf(A[HELD[s][2]])); if (out) return { text: T('sbx_refused_number', { name, v: out.v, lo: out.lo, hi: out.hi }) }; }
   if (LISTED[s] && p[LISTED[s][0]] != null) {
     const o = String(p[LISTED[s][0]]), list = toList(A[LISTED[s][1]]).map(String);
-    if (list.length && !list.includes(o)) return { text: T('sbx_refused_option', { name, v: o, list: list.join(', ') }) };
+    // (a fan that has none lists none, and takes none)
+    if ((list.length || (dom === 'fan' && typeof A.supported_features === 'number')) && !list.includes(o)) return { text: T('sbx_refused_option', { name, v: o, list: list.join(', ') }) };
   }
   const no = (what) => ({ text: T('sbx_refused_call', { svc: s, what }) });
   if (s === 'climate.set_temperature') {
@@ -78,9 +79,12 @@ function dateSet(cur, p, tz) {
   if (!hasT) t = null;
   if (!d && !t) return null;
   const [y, mo, dd] = (d || (day.exec(st) || ['1970-01-01'])[0]).split('-').map(Number), [h, mi, s] = t || parseHMS(st.replace(/^\d{4}-\d+-\d+\s*/, '')) || [0, 0, 0];
+  // (what of a second there is: of the time given, or of the one it keeps)
+  const said = /:\d+(\.\d+)/.exec(String(p.time != null ? p.time : p.datetime != null ? p.datetime : '')), of = p.timestamp != null ? p.timestamp : t ? null : numOf(A.timestamp);
+  const part = !(hasD && hasT) ? 0 : said ? +said[1] : of != null ? Math.round((of - Math.floor(of)) * 1e6) / 1e6 : 0;
   const date = `${String(y).padStart(4, '0')}-${two(mo)}-${two(dd)}`, time = [h, mi, s].map(two).join(':');
   const at = Object.assign({}, hasD ? { year: y, month: mo, day: dd } : {}, hasT ? { hour: h, minute: mi, second: s } : {},
-    { timestamp: hasD ? localOn(y, mo, dd, hasT ? [h, mi, s] : [0, 0, 0], tz) / 1000 : h * 3600 + mi * 60 + s });
+    { timestamp: hasD ? Math.round((localOn(y, mo, dd, hasT ? [h, mi, s] : [0, 0, 0], tz) / 1000 + part) * 1e6) / 1e6 : h * 3600 + mi * 60 + s });
   return [hasD && hasT ? `${date} ${time}` : hasD ? date : time, Object.fromEntries(Object.entries(at).filter(([k]) => k in A || k === 'timestamp'))];
 }
 export const SBX_ARM = { alarm_arm_home: 'armed_home', alarm_arm_away: 'armed_away', alarm_arm_night: 'armed_night', alarm_arm_vacation: 'armed_vacation',
@@ -89,6 +93,7 @@ export const SBX_ARM = { alarm_arm_home: 'armed_home', alarm_arm_away: 'armed_aw
 const ONOFF = new Set(['switch', 'input_boolean', 'humidifier', 'automation']);
 // what a media player says of what it plays: nothing, while it is off
 const PLAYS = /^(media_|app_)|^(volume_level|is_volume_muted|source|sound_mode|shuffle|repeat|entity_picture_local)$/;
+const DARK = ['media_*', 'app_*', 'volume_level', 'is_volume_muted', 'source', 'sound_mode', 'shuffle', 'repeat', 'entity_picture_local'];
 // (0.39.0b16) a field that isn't acted on, and why that leaves nothing out of what an entity says ('service field', or a field of any).
 // tests/services.test.js holds every field of every service done here to it: either giving it makes a difference, or it is here.
 export const LEAVES = {
@@ -112,18 +117,22 @@ export const SBX_KINDS = new Set(Object.keys(SERVICES).map((s) => s.split('.')[0
 export function sbxEffect(dom, svc, cur, d, cx = {}) {
   const A = (cur && cur.attributes) || {}, own = (k) => Object.prototype.hasOwnProperty.call(A, k), some = (l) => l.filter(own), keys = (re) => Object.keys(A).filter((k) => re.test(k));
   const num = numOf, clamp = (v) => { const lo = num(A.min), hi = num(A.max); return Math.min(hi == null ? Infinity : hi, Math.max(lo == null ? -Infinity : lo, v)); };
-  const fmtN = (v) => String(Number.isInteger(v) ? v : Math.round(v * 1e6) / 1e6);
+  // (a number written as this one writes them: 5 stays a whole number, 5.0 has its point)
+  const fmtN = (v) => (Number.isInteger(v) && !Object.is(v, -0) && /^-?\d+$/.test(String(st())) ? String(v) : pyFloat(v)), able = (n) => typeof A.supported_features !== 'number' || !!(A.supported_features & n);
   const st = () => (cur ? cur.state : null), opts = () => toList(A.options).map(String), again = (s) => sbxEffect(dom, s, cur, d, cx);
   // (what it is set to is known, and what the device makes of it isn't)
   const set = (state, attrs, vague) => [state, attrs || {}, { vague: vague || [] }], warm = () => some(['hvac_action']);
+  // (a temperature is told in tenths, or whole in °F, unless the thermostat says otherwise: one told finer than that isn't known)
+  const warmth = (at) => { const dig = A.temperature_unit === '°F' ? 0 : 1, out = Object.fromEntries(Object.entries(at).map(([k, v]) => [k, v == null ? v : pyRound(v, dig)])); return [out, Object.keys(at).filter((k) => out[k] !== at[k])]; };
+  const odd = (m, l) => m != null && toList(l).length > 0 && !toList(l).map(String).includes(m);
+  // (a player that is off tells nothing of what it plays, and how it comes back only it knows)
+  const dark = dom === 'media_player' && st() === 'off', shows = (attrs) => (dark ? {} : attrs), back = dark ? DARK : [];
   switch (dom + '.' + svc) {
-    case 'cover.open_cover': return set('open', { current_position: 100, is_closed: false });
-    case 'cover.close_cover': return set('closed', { current_position: 0, is_closed: true });
-    case 'valve.open_valve': return set('open', { current_position: 100 });
-    case 'valve.close_valve': return set('closed', { current_position: 0 });
+    case 'cover.open_cover': case 'valve.open_valve': return set('open', Object.assign({ is_closed: false }, own('current_position') || able(4) ? { current_position: 100 } : {}));
+    case 'cover.close_cover': case 'valve.close_valve': return set('closed', Object.assign({ is_closed: true }, own('current_position') || able(4) ? { current_position: 0 } : {}));
     // (part of the way, wherever that is; one that stands still stays as it is)
-    case 'cover.stop_cover': case 'valve.stop_valve': return st() === 'opening' || st() === 'closing' ? set('open', dom === 'cover' ? { is_closed: false } : {}, ['current_position']) : set(null);
-    case 'cover.set_cover_position': case 'valve.set_valve_position': { const p = num(d.position); return p == null ? null : set(p > 0 ? 'open' : 'closed', Object.assign({ current_position: p }, dom === 'cover' ? { is_closed: p === 0 } : {})); }
+    case 'cover.stop_cover': case 'valve.stop_valve': return st() === 'opening' || st() === 'closing' ? set('open', { is_closed: false }, ['current_position']) : set(null);
+    case 'cover.set_cover_position': case 'valve.set_valve_position': { const p = num(d.position); return p == null ? null : set(p > 0 ? 'open' : 'closed', { current_position: p, is_closed: p === 0 }); }
     case 'cover.toggle': case 'valve.toggle': {
       const s = st(), f = A.supported_features, pos = num(A.current_position);
       if ((s === 'opening' || s === 'closing') && (typeof f !== 'number' || (f & 8))) return again('stop_' + dom);
@@ -156,7 +165,7 @@ export function sbxEffect(dom, svc, cur, d, cx = {}) {
     case 'input_select.select_next': case 'select.select_next': case 'input_select.select_previous': case 'select.select_previous': {
       const l = opts(), i = l.indexOf(st()), step = svc.endsWith('next') ? 1 : -1, cyc = d.cycle !== false;
       if (!l.length) return null;
-      let j = i < 0 ? 0 : i + step;
+      let j = i < 0 ? (step > 0 ? 0 : l.length - 1) : i + step;
       if (j >= l.length) j = cyc ? 0 : l.length - 1;
       if (j < 0) j = cyc ? l.length - 1 : 0;
       return set(l[j]);
@@ -173,7 +182,7 @@ export function sbxEffect(dom, svc, cur, d, cx = {}) {
     // (a fan told only to go on goes at a speed of its own; told one, whether it drops its mode is its own too)
     case 'fan.turn_on': {
       const pct = num(d.percentage), mode = d.preset_mode != null ? String(d.preset_mode) : null, both = some(['percentage', 'preset_mode']), still = st() === 'on' && pct == null && mode == null;
-      return set('on', Object.assign(pct != null ? { percentage: pct } : {}, mode != null ? { preset_mode: mode } : {}), still ? [] : both.filter((k) => (k === 'percentage' ? pct == null : mode == null && A.preset_mode != null) || (pct == null && mode == null)).concat(pct === 0 ? [''] : []));
+      return set('on', Object.assign(pct != null && able(1) ? { percentage: pct } : {}, mode != null ? { preset_mode: mode } : {}), still ? [] : both.filter((k) => (k === 'percentage' ? pct == null : mode == null && A.preset_mode != null) || (pct == null && mode == null)).concat(pct === 0 ? [''] : []));
     }
     case 'fan.turn_off': return set('off', {}, st() === 'off' ? [] : some(['percentage', 'preset_mode']));
     case 'fan.toggle': return again(st() === 'on' ? 'turn_off' : 'turn_on');
@@ -196,38 +205,41 @@ export function sbxEffect(dom, svc, cur, d, cx = {}) {
     case 'climate.set_temperature': {
       const at = {};
       ['temperature', 'target_temp_high', 'target_temp_low'].forEach((k) => { if (d[k] != null) at[k] = num(d[k]); });
-      return set(d.hvac_mode != null ? String(d.hvac_mode) : null, at, warm());
+      const [told, off] = warmth(at);
+      // (a mode it doesn't list is handed to it here, not refused as by set_hvac_mode: what it makes of that only it knows)
+      const m = d.hvac_mode != null ? String(d.hvac_mode) : null;
+      return set(m, told, off.concat(warm(), odd(m, A.hvac_modes) ? [''] : []));
     }
     case 'climate.set_humidity': return set(null, { humidity: num(d.humidity) }, warm());
     case 'climate.set_preset_mode': return set(null, { preset_mode: d.preset_mode }, A.preset_mode === d.preset_mode ? [] : some(['temperature', 'target_temp_high', 'target_temp_low', 'hvac_action']));
     case 'climate.set_fan_mode': return set(null, { fan_mode: d.fan_mode });
     case 'climate.set_swing_mode': return set(null, { swing_mode: d.swing_mode });
     case 'climate.set_swing_horizontal_mode': return set(null, { swing_horizontal_mode: d.swing_horizontal_mode });
-    case 'water_heater.set_temperature': return set(d.operation_mode != null ? String(d.operation_mode) : null, { temperature: num(d.temperature) });
-    case 'water_heater.set_operation_mode': return d.operation_mode == null ? null : set(String(d.operation_mode));
+    case 'water_heater.set_temperature': { const [at, off] = warmth({ temperature: num(d.temperature) }), m = d.operation_mode != null ? String(d.operation_mode) : null; return set(m, Object.assign(at, m != null && own('operation_mode') ? { operation_mode: m } : {}), off.concat(odd(m, A.operation_list) ? ['', 'operation_mode'] : [])); }
+    case 'water_heater.set_operation_mode': return d.operation_mode == null ? null : set(String(d.operation_mode), own('operation_mode') ? { operation_mode: String(d.operation_mode) } : {});
     case 'water_heater.set_away_mode': return set(null, { away_mode: d.away_mode ? 'on' : 'off' });
     // (its state is the way it heats: off is one where it lists it, and which it goes back to only it knows)
-    case 'water_heater.turn_off': return set('off', {}, toList(A.operation_list).includes('off') ? [] : ['']);
-    case 'water_heater.turn_on': return set(null, {}, ['']);
-    case 'media_player.turn_on': return st() === 'off' ? set('on', {}, keys(PLAYS)) : set(null);
+    case 'water_heater.turn_off': return set('off', own('operation_mode') ? { operation_mode: 'off' } : {}, toList(A.operation_list).includes('off') ? [] : ['', 'operation_mode']);
+    case 'water_heater.turn_on': return set(null, {}, ['', 'operation_mode']);
+    case 'media_player.turn_on': return dark ? set('on', {}, back) : set(null);
     case 'media_player.turn_off': return set('off', Object.fromEntries(keys(PLAYS).map((k) => [k, null])));
     case 'media_player.toggle': return again(st() === 'off' ? 'turn_on' : 'turn_off');
-    case 'media_player.media_play': return set('playing');
-    case 'media_player.media_pause': return set('paused');
-    case 'media_player.media_play_pause': return set(st() === 'playing' ? 'paused' : 'playing');
-    case 'media_player.media_stop': return set('idle', {}, ['media_*']);
+    case 'media_player.media_play': return set('playing', {}, back);
+    case 'media_player.media_pause': return set('paused', {}, back);
+    case 'media_player.media_play_pause': return set(st() === 'playing' ? 'paused' : 'playing', {}, back);
+    case 'media_player.media_stop': return set('idle', {}, back.concat('media_*'));
     // (told to say something, or to play it after what is on: whether it plays then, and what, is the player's)
-    case 'media_player.play_media': return d.announce || (d.enqueue != null && d.enqueue !== false && !['play', 'replace'].includes(d.enqueue)) ? set(null, {}, ['', 'media_*']) : set('playing', {}, ['media_*'].concat(some(['source', 'app_id', 'app_name'])));
+    case 'media_player.play_media': return d.announce || (d.enqueue != null && d.enqueue !== false && !['play', 'replace'].includes(d.enqueue)) ? set(null, {}, back.concat('', 'media_*')) : set('playing', {}, back.concat('media_*', some(['source', 'app_id', 'app_name'])));
     case 'media_player.media_next_track': case 'media_player.media_previous_track': return set(null, {}, ['media_*']);
-    case 'media_player.media_seek': return set(null, { media_position: num(d.seek_position) }, ['media_position_updated_at']);
-    case 'media_player.clear_playlist': return set(null, {}, ['', 'media_*']);
-    case 'media_player.volume_set': return set(null, { volume_level: num(d.volume_level) });
+    case 'media_player.media_seek': return set(null, shows({ media_position: num(d.seek_position) }), ['media_position_updated_at']);
+    case 'media_player.clear_playlist': return set(null, {}, back.concat('', 'media_*'));
+    case 'media_player.volume_set': return set(null, shows({ volume_level: num(d.volume_level) }));
     case 'media_player.volume_up': case 'media_player.volume_down': return set(null, {}, ['volume_level']);
-    case 'media_player.volume_mute': return set(null, { is_volume_muted: !!d.is_volume_muted });
-    case 'media_player.select_source': return set(null, { source: String(d.source) }, ['media_*']);
-    case 'media_player.select_sound_mode': return set(null, { sound_mode: String(d.sound_mode) });
-    case 'media_player.shuffle_set': return set(null, { shuffle: !!d.shuffle });
-    case 'media_player.repeat_set': return set(null, { repeat: String(d.repeat) });
+    case 'media_player.volume_mute': return set(null, shows({ is_volume_muted: !!d.is_volume_muted }));
+    case 'media_player.select_source': return set(null, shows({ source: String(d.source) }), dark ? back.concat('') : ['media_*']);
+    case 'media_player.select_sound_mode': return set(null, shows({ sound_mode: String(d.sound_mode) }));
+    case 'media_player.shuffle_set': return set(null, shows({ shuffle: !!d.shuffle }));
+    case 'media_player.repeat_set': return set(null, shows({ repeat: String(d.repeat) }));
     case 'remote.turn_on': case 'remote.turn_off': return set(svc === 'turn_on' ? 'on' : 'off', {}, d.activity != null || own('current_activity') ? ['current_activity'] : []);
     case 'remote.toggle': case 'siren.toggle': return again(st() === 'on' ? 'turn_off' : 'turn_on');
     // (for so long: when it goes off again is the siren's to say)

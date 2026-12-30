@@ -8,7 +8,7 @@ import { durMs, pyNumber } from './values.js';
 
 // who a call is for, and what a script notes beside it
 const WHO = ['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id'], ASIDE = new Set([...WHO, 'exclude', 'metadata']);
-const NO = Symbol('not a value it takes');
+const ENTITY = /^(?!_)(?!.*__)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)$/, NO = Symbol('not a value it takes');
 // Python's float() and int() of a value (int: a number has its part after the point cut off; a text must be whole)
 const real = (v) => (typeof v === 'boolean' ? +v : typeof v === 'number' ? v : typeof v === 'string' ? pyNumber(v) : null);
 const num = (v) => { const n = real(v); return n == null || !Number.isFinite(n) ? NO : n; };
@@ -16,11 +16,19 @@ const int = (v) => { const n = num(v); return n === NO || (typeof v === 'string'
 const held = (n, m) => (n === NO ? NO : m && m.clamp ? Math.max(m.lo, Math.min(m.hi, n)) : m && ((m.lo != null && n < m.lo) || (m.hi != null && n > m.hi)) ? NO : n);
 const fits = (re) => (v) => (typeof v === 'string' && re.test(v.trim()) ? v : NO);
 const list = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? [...v] : null);
+const several = (l, m) => { if (!Array.isArray(l) || (m && ((m.min != null && l.length < m.min) || (m.max != null && l.length > m.max)))) return NO; const out = m && m.of ? l.map((x) => read(m.of, x)) : l; return out.includes(NO) ? NO : out; };
 const READ = {
   any: (v) => v,
   // (what is no text is written as Python writes it)
   str: (v) => (v == null || typeof v === 'object' ? NO : typeof v === 'boolean' ? (v ? 'True' : 'False') : String(v)),
   bool: (v) => { if (typeof v === 'number') return v !== 0; const t = typeof v === 'string' ? v.toLowerCase().trim() : v; return t === true || ['1', 'true', 'yes', 'on', 'enable'].includes(t) ? true : t === false || ['0', 'false', 'no', 'off', 'disable'].includes(t) ? false : NO; },
+  // (these take nothing that only reads as one)
+  flag: (v) => (typeof v === 'boolean' ? v : NO),
+  text: (v) => (typeof v === 'string' ? v : NO),
+  entity: (v) => { const t = READ.str(v); return t !== NO && ENTITY.test(t.toLowerCase()) ? t.toLowerCase() : NO; },
+  map: (v, m) => (v && typeof v === 'object' && !Array.isArray(v) && !((m || {}).has || []).some((k) => v[k] == null) ? v : NO),
+  list: several,
+  each: (v, m) => several(v == null ? [] : Array.isArray(v) ? v : [v], m),
   int: (v, m) => held(int(v), m),
   float: (v, m) => held(num(v), m),
   in: (v, m) => (typeof v === 'string' && m.of.includes(v) ? v : NO),
@@ -55,6 +63,8 @@ export function asked(svc, d, target) {
   const one = (S.one || []).find((l) => !l.some(has)), two = (S.only || []).map((l) => l.filter(has)).find((l) => l.length > 1);
   if (one && !odd.length) return { bad: T('sbx_ref_missing', { what: one.join(' / ') }) };
   if (two) return { bad: two.join(' + ') };
+  const lone = (S.both || []).map((l) => [l.filter(has), l.find((k) => !has(k))]).find(([a, k]) => a.length && k);
+  if (lone) return { bad: T('sbx_ref_missing', { what: lone[1] }) };
   if (S.who && target === false) return { bad: T('sbx_ref_who') };
   return { p, odd };
 }

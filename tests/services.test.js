@@ -25,8 +25,10 @@ const THINGS = {
 const two = ([k, m]) => ({
   any: () => ['x', 'y'], str: () => ['a', 'b'], bool: () => [true, false], is: () => [m.v, m.v], in: () => [m.of[0], m.of[m.of.length - 1]], or: () => [two(m.of[0])[0], two(m.of[m.of.length - 1])[1]],
   int: () => [Math.max((m || {}).lo ?? 1, 7), Math.min((m || {}).hi ?? 63, 63)], float: () => [Math.max((m || {}).lo ?? 1, 0.25), Math.min((m || {}).hi ?? 9, 9)], date: () => ['2026-02-03', '2026-03-04'], time: () => ['07:05:00', '09:10:00'],
+  flag: () => [true, false], text: () => ['a', 'b'], map: () => [1, 2].map((n) => Object.fromEntries(((m || {}).has || ['a']).map((x) => [x, n]))), entity: () => ['media_player.b', 'media_player.c'], list: () => [0, 1].map((i) => (m && m.of ? [two(m.of)[i]] : [['a', 'b'][i]])), each: () => [0, 1].map((i) => (m && m.of ? [two(m.of)[i]] : [['a', 'b'][i]])),
   datetime: () => ['2026-02-03 07:05:00', '2026-03-04 09:10:00'], span: () => ['0:00:05', '0:01:00'], seq: () => [0, 1].map((i) => m.of.map((x) => two(x)[i])), tuple: () => [[1, 2], [3, 4]],
 }[k]());
+const withBoth = (s, l) => [...new Set(l.flatMap((k) => [k, ...(s.both || []).filter((b) => b.includes(k)).flat()]))];
 const cx = { iso: 'now', tz: 'UTC' }, comes = (svc, th, d) => { const [dom, s] = svc.split('.'), r = asked(svc, d); return r.bad ? 'bad: ' + r.bad : JSON.stringify(sbxEffect(dom, s, th, r.p, cx)); };
 // (these are done by the engine itself, below)
 const ENGINE = new Set(['automation.turn_off', 'automation.trigger', 'timer.start', 'timer.change', 'timer.pause', 'timer.cancel', 'timer.finish']);
@@ -34,8 +36,8 @@ const ENGINE = new Set(['automation.turn_off', 'automation.trigger', 'timer.star
   const idle = [], undone = [], refused = [], stale = new Set(Object.keys(LEAVES));
   for (const [svc, s] of Object.entries(SERVICES)) {
     if (ENGINE.has(svc) || sbxNothing(svc)) continue;
-    const dom = svc.split('.')[0], need = Object.assign({}, ...(s.req || []).concat((s.one || []).map((l) => l[l.length - 1])).map((k) => ({ [k]: two(s.f[k])[0] })));
-    if (THINGS[dom].every((th) => [need, ...Object.keys(s.f).map((k) => Object.assign({}, need, { [k]: two(s.f[k])[0] }))].every((d) => comes(svc, th, d) === 'null'))) { undone.push(svc); continue; }
+    const dom = svc.split('.')[0], need = Object.assign({}, ...withBoth(s, (s.req || []).concat((s.one || []).map((l) => l[l.length - 1]))).map((k) => ({ [k]: two(s.f[k])[0] })));
+    if (THINGS[dom].every((th) => [need, ...Object.keys(s.f).map((k) => Object.assign({}, need, ...withBoth(s, [k]).map((x) => ({ [x]: two(s.f[x])[0] }))))].every((d) => comes(svc, th, d) === 'null'))) { undone.push(svc); continue; }
     for (const [k, kind] of Object.entries(s.f)) {
       const left = LEAVES[k] ? k : LEAVES[`${svc} ${k}`] ? `${svc} ${k}` : null, rest = Object.assign({}, need), clash = (s.only || []).filter((l) => l.includes(k)).flat();
       clash.forEach((x) => { if (x !== k) delete rest[x]; });
@@ -74,6 +76,10 @@ const ENGINE = new Set(['automation.turn_off', 'automation.trigger', 'timer.star
   check('0.39.0b16 ... a day and a time', when === '"7:05",no,"2026-1-2","2026-01-02T03:04",no,12.5', when);
   const all = [asked('fan.set_percentage', {}), asked('climate.set_temperature', { hvac_mode: 'heat' }), asked('input_datetime.set_datetime', { date: '2026-01-02', timestamp: 5 }), asked('switch.turn_on', {}, false)].map((r) => r.bad || '').join(' | ');
   check('0.39.0b16 what has to be there, what can\'t be said together, and whom it is for', /no percentage/.test(all) && /temperature \/ target_temp_high/.test(all) && /date \+ timestamp/.test(all) && /nothing to do it to/.test(all), all);
+  const say = { media_content_id: 'a', media_content_type: 'b' }, strict = [{ media: say }, { media: { media_content_id: 'a' } }, { media: 'x' }, Object.assign({ extra: { a: 1 } }, say), Object.assign({ extra: 'x' }, say)].map((d) => (asked('media_player.play_media', d).bad ? 'no' : 'yes')).join() + '/' + (asked('climate.set_temperature', { target_temp_high: 25 }).bad ? 'no' : 'yes');
+  check('0.39.0b16 ... a map is a map, with what has to be in it, and two that go together are both there', strict === 'yes,no,no,yes,no/no', strict);
+  const fine = [21.5, 21.53].map((n) => { const r = sbxEffect('climate', 'set_temperature', S('heat', { temperature: 20 }), { temperature: n }, cx); return r[1].temperature + (r[2].vague.includes('temperature') ? '?' : ''); }).join();
+  check('0.39.0b16 a thermostat told finer than a tenth shows tenths, unless it shows it otherwise: that isn\'t known', fine === '21.5,21.5?', fine);
   const odd = asked('fan.turn_on', { percentage: 20, entity_id: 'fan.x', gust: 3 });
   check('0.39.0b16 a field the list doesn\'t have is told apart, and a service it doesn\'t have is not read', odd.odd.join() === 'gust' && odd.p.percentage === 20 && asked('vendor.go', { a: 1 }) === null, odd);
 }

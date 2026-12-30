@@ -203,7 +203,12 @@ export function pyRound(x, d) {
   }
   return Number(x.toFixed(d));
 }
-export const pyFloat = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+// (0.39.0b16, found by the generated calls) to fifteen digits, as it writes them: 0.7 and 0.1 are 0.8
+export function pyFloat(v) {
+  const n = Number(v.toPrecision(15)), e = n === 0 ? 0 : Math.floor(Math.log10(Math.abs(n)));
+  if (e < -4 || e >= 15) { const [m, x] = n.toExponential().split('e'); return `${m}e${x[0]}${x.slice(1).padStart(2, '0')}`; }
+  return Object.is(n, -0) ? '-0.0' : Number.isInteger(n) ? n.toFixed(1) : String(n);
+}
 // Python's str.isnumeric (digits only), int() and float() of a payload, and how Home Assistant writes the number
 export const pyNumber = (p) => {
   const t = String(p).replace(/_/g, '').trim();

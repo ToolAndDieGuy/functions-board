@@ -40,9 +40,9 @@ def kind(v):
     """What a field may be: [its kind, more], as lib/sandbox/asked.js reads it."""
     import homeassistant.helpers.config_validation as cv
     import voluptuous as vol
-    fixed = {cv.string: ['str'], cv.boolean: ['bool'], cv.date: ['date'], cv.time: ['time'], cv.datetime: ['datetime'], cv.entity_id: ['str'], cv.ensure_list: ['any'],
+    fixed = {cv.string: ['str'], cv.boolean: ['bool'], cv.date: ['date'], cv.time: ['time'], cv.datetime: ['datetime'], cv.entity_id: ['entity'], cv.ensure_list: ['any'],
              cv.positive_int: ['int', {'lo': 0}], cv.small_float: ['float', {'lo': 0, 'hi': 1}], cv.time_period: ['span'], cv.entity_ids: ['any'], cv.entity_ids_or_uuids: ['any'],
-             cv.time_period_str: ['span'], dict: ['any'], list: ['any'], str: ['str'], bool: ['bool'], object: ['any'], cv.positive_time_period: ['span'], cv.positive_float: ['float', {'lo': 0}]}
+             cv.time_period_str: ['span'], dict: ['map'], list: ['list'], str: ['text'], bool: ['flag'], object: ['any'], cv.positive_time_period: ['span'], cv.positive_float: ['float', {'lo': 0}]}
     for k, out in fixed.items():
         if v is k:
             return out
@@ -58,7 +58,7 @@ def kind(v):
             return ['str']
         raise Unknown(f'Coerce({t})')
     if isinstance(v, vol.All):
-        out = ['any', {}]
+        out, wrap = ['any', {}], any(x is cv.ensure_list or name_of(x) == 'EnsureList' for x in v.validators)
         for one in v.validators:
             if isinstance(one, vol.Range | vol.Clamp):
                 more = {'lo': one.min, 'hi': one.max}
@@ -77,7 +77,8 @@ def kind(v):
                 k = kind(one)
                 if k[0] == 'any' and out[0] != 'any':
                     continue
-                out = [k[0], {**out[1], **(k[1] if len(k) > 1 else {})}]
+                # (one thing where a list is asked for is a list of it)
+                out = ['each' if wrap and k[0] == 'list' else k[0], {**out[1], **(k[1] if len(k) > 1 else {})}]
         return out if out[1] else out[:1]
     if name_of(v) == 'EnsureList':
         return ['any']
@@ -90,15 +91,17 @@ def kind(v):
         return ['is', {'v': v}]
     if isinstance(v, type) and issubclass(v, Enum):
         return ['in', {'of': [str(x.value) for x in v]}]
-    if isinstance(v, list | dict):
-        return ['any']
+    if isinstance(v, list) and len(v) == 1:
+        return ['list', {'of': kind(v[0])}]
+    if isinstance(v, dict) and not v:
+        return ['map']
     if isinstance(v, vol.Schema):
         return kind(v.schema)
     raise Unknown(f'{name_of(v)} {v!r}'[:300])
 
 
 def read(schema, out):
-    """A service's schema, wherever its parts are, into out: { fields, req, one, only, odd }."""
+    """A service's schema, wherever its parts are, into out: { fields, req, one, only, both, odd }."""
     import voluptuous as vol
     if schema is None:
         return
@@ -112,6 +115,8 @@ def read(schema, out):
             out['fields'][field] = kind(v)
             if isinstance(key, vol.Required) and isinstance(key.default, vol.Undefined):
                 out['req'].append(field)
+            if isinstance(key, vol.Inclusive):
+                out['both'].setdefault(str(key.group_of_inclusion), []).append(field)
             if isinstance(key, vol.Exclusive):
                 out['only'].setdefault(str(key.group_of_exclusion), []).append(field)
         return
@@ -138,7 +143,7 @@ async def table():
             for name, svc in sorted(hass.services.async_services()[dom].items()):
                 if f'{dom}.{name}' in ASKS:
                     continue
-                one = {'fields': {}, 'req': [], 'one': [], 'only': {}, 'odd': []}
+                one = {'fields': {}, 'req': [], 'one': [], 'only': {}, 'both': {}, 'odd': []}
                 try:
                     read(svc.schema, one)
                 except Unknown as e:
@@ -154,14 +159,14 @@ BY_HAND = {
     'rename': {},  # (a field under another name inside)
     'partial': {},  # (a light: its color by name and its percentages worked out, and its profile looked up: lib/sandbox/lights.js)
     '_rewrite_enqueue': {},
-    '_promote_media_fields': {'fields': {'media': ['any']}, 'req': [], 'one': [['media', 'media_content_type'], ['media', 'media_content_id']], 'only': {'m1': ['media', 'media_content_type'], 'm2': ['media', 'media_content_id']}},
+    '_promote_media_fields': {'fields': {'media': ['map', {'has': ['media_content_id', 'media_content_type']}]}, 'req': [], 'one': [['media', 'media_content_type'], ['media', 'media_content_id']], 'only': {'m1': ['media', 'media_content_type'], 'm2': ['media', 'media_content_id']}},
     '_validate_set_datetime_attrs': {'only': {'1': ['date', 'datetime'], '2': ['date', 'timestamp'], '3': ['time', 'datetime'], '4': ['time', 'timestamp'], '5': ['datetime', 'timestamp']}},
 }
 
 
 def entry(name, one):
     """A service as the page has it: f: its fields; req: those that must be there; one: of each of these, one at least; only: of each of
-    these, one at most; needs: what an entity has to be able to do (one of these, whole); who: it is for entities."""
+    these, one at most; both: these go together; needs: what an entity has to be able to do (one of these, whole); who: it is for entities."""
     for odd in one['odd']:
         if odd not in BY_HAND:
             raise SystemExit(f'{name}: {odd} is not one this script knows (BY_HAND)')
@@ -171,14 +176,14 @@ def entry(name, one):
         one['one'] += more.get('one', [])
         one['req'] = more.get('req', one['req'])
     who = [x for x in one['one'] if set(x) <= TARGET]
-    out = {'f': dict(sorted(one['fields'].items())), 'req': one['req'], 'one': [x for x in one['one'] if x not in who], 'only': [v for v in one['only'].values() if len(v) > 1], 'needs': one['needs'], 'who': 1 if who else 0}
+    out = {'f': dict(sorted(one['fields'].items())), 'req': one['req'], 'one': [x for x in one['one'] if x not in who], 'only': [v for v in one['only'].values() if len(v) > 1], 'both': [v for v in one['both'].values() if len(v) > 1], 'needs': one['needs'], 'who': 1 if who else 0}
     return {k: v for k, v in out.items() if v or k == 'f'}
 
 
 HEAD = """// Written by scripts/gen_sandbox_services.py from Home Assistant's own schemas (don't edit by hand): what each service of the kinds the
 // sandbox acts out takes. f: its fields, each [its kind, more] (asked.js reads them); req: those that must be there; one: of each of these,
-// one at least; only: of each of these, one at most; needs: what an entity has to be able to do for it (one of these, whole:
-// supported_features); who: it is for entities, and has to say which.
+// one at least; only: of each of these, one at most; both: these go together, or not at all; needs: what an entity has to be able to do
+// for it (one of these, whole: supported_features); who: it is for entities, and has to say which.
 export const SERVICES_OF = %s;
 export const SERVICES = {
 %s

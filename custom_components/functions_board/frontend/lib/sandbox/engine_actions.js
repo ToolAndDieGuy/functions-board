@@ -221,7 +221,7 @@ export const engineActions = {
     // the message is handed out at once; the run then waits for the broker's answer (_yield)
     if (svc === 'mqtt.publish') { await this.mqtt(data.topic, data.payload != null ? data.payload : data.payload_template, cid); for (let i = 0; i < PUB_TURNS; i++) await this._yield(run); return; }
     if (SBX_MSG.has(dom)) { entry.msg = true; if (this.o.onLog) this.o.onLog(entry, true); return; }
-    if (sbxNothing(svc)) return;
+    if (sbxNothing(svc) && !SERVICES[svc]) return;
     // homeassistant.turn_on and friends are each entity's own kind's service, and nothing for a kind that has none (a cover, a lock)
     const to = ents.map((id) => { const ed = id.split('.')[0]; return { id, ed, svc: generic ? ed + '.' + s : svc }; });
     if (generic) {
@@ -240,6 +240,7 @@ export const engineActions = {
       }
       go.push(x);
     }
+    if (sbxNothing(svc)) return;
     let known = ents.length > 0;
     for (const { id, ed, svc: full } of go) {
       const sv = full.split('.')[1], no = sbxRefuse(ed, sv, this._now(id), data, this._name(id));

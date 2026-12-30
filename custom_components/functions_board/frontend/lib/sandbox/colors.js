@@ -49,7 +49,7 @@ export function rgbHs(c) {
   const [r, g, b] = c.map((x) => x / 255.0), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;
   if (hi === lo) return [0, 0];
   const s = d / hi, rc = (hi - r) / d, gc = (hi - g) / d, bc = (hi - b) / d, h = (r === hi ? bc - gc : g === hi ? 2.0 + rc - bc : 4.0 + gc - rc) / 6.0;
-  return [pyRound((((h % 1.0) + 1.0) % 1.0) * 360, 3), pyRound(s * 100, 3)];
+  return [pyRound((h < 0 ? (h % 1.0) + 1.0 : h % 1.0) * 360, 3), pyRound(s * 100, 3)];
 }
 export function hsRgb([H, S]) {
   const h = H / 360, s = S / 100, v = 1;

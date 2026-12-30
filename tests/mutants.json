@@ -18188,8 +18188,8 @@
  {
   "name": "compare: history plays the function's own changes at the edited version",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "s = others(eng, s); if (!s) { own++; return; }",
-  "replace": "",
+  "find": "if (!n) { own++; if (s.who && mine.has(s.who.by)) told++; return; } s = n; }",
+  "replace": "if (n) s = n; }",
   "suite": "compare",
   "expect": "history: what the saved automations did themselves is taken out"
  },
@@ -27093,24 +27093,24 @@
  {
   "name": "compare: a change of an attribute by hand is taken for the automations' own (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "    return Object.keys(left).length ? { op: 'set', id: s.id, state: null, attrs: left } : null;",
-  "replace": "    return null;",
+  "find": "    return left.length ? part(left) : null;\n",
+  "replace": "    return null;\n",
   "suite": "compare",
   "expect": "a fan put on high by hand stays"
  },
  {
   "name": "compare: with what a hand did, what the automation set is played too (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "state: null, attrs: left }",
-  "replace": "state: null, attrs: A }",
+  "find": "return left.length ? part(left) : null;",
+  "replace": "return left.length ? part(Object.keys(A)) : null;",
   "suite": "compare",
   "expect": "in one change of both, only the setpoint a hand put"
  },
  {
   "name": "compare: a light on its way is dimmed by a hand (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "else if (onWay(eng, s.id, k, i, x)) theirs(k, v, x, true); else left[k] = v;",
-  "replace": "else left[k] = v;",
+  "find": "else if (onWay(eng, s.id, k, i, x)) theirs(k, v, x, true); else return true;",
+  "replace": "else return true;",
   "suite": "compare",
   "expect": "a light on its way to the brightness it was given"
  },
@@ -27658,8 +27658,8 @@
  {
   "name": "compare: one first seen much later isn't said to be (0.39.0b15)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "late: !way && list[i].t > w.till &&",
-  "replace": "late: false &&",
+  "find": "{ late: !way && list[i].t > w.till && ",
+  "replace": "{ late: false && ",
   "suite": "compare",
   "expect": "only seen much later"
  },
@@ -27900,10 +27900,42 @@
   "expect": "0.39.0b16 a thermostat's humidity is set"
  },
  {
+  "name": "calls: a number is written to its last digit (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/values.js",
+  "find": "Number(v.toPrecision(15)), e =",
+  "replace": "v, e =",
+  "suite": "diff",
+  "expect": "test_calls_of_every_service"
+ },
+ {
+  "name": "calls: a player that is off tells what it plays (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "const dark = dom === 'media_player' && st() === 'off'",
+  "replace": "const dark = false",
+  "suite": "diff",
+  "expect": "test_calls_of_every_service"
+ },
+ {
+  "name": "calls: a thermostat's finest temperature is known (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": ".filter((k) => out[k] !== at[k])]",
+  "replace": ".filter(() => false)]",
+  "suite": "services",
+  "expect": "told finer than a tenth"
+ },
+ {
+  "name": "calls: a map is any text (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "  map: (v, m) => (v && typeof v === 'object' && ",
+  "replace": "  map: (v, m) => (v && ",
+  "suite": "services",
+  "expect": "a map is a map"
+ },
+ {
   "name": "services: a mode it hasn't is taken (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "    if (list.length && !list.includes(o)) return",
-  "replace": "    if (false) return",
+  "find": "&& !list.includes(o)) return",
+  "replace": "&& false) return",
   "suite": "services",
   "expect": "0.39.0b16 a mode it hasn't"
  },
@@ -28202,5 +28234,109 @@
   "replace": "        self._looks += 0\n",
   "suite": "backend",
   "expect": "test_two_answers_are_told_apart_by_their_look"
+ },
+ {
+  "name": "compare: whose a change was isn't asked (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "    if (by != null) {\n",
+  "replace": "    if (false) {\n",
+  "suite": "compare",
+  "expect": "0.39.0b16 whose: a person put the fan on"
+ },
+ {
+  "name": "compare: somebody else's change brings all the row has (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "      return left.length ? part(left) : ours ? null : undefined;",
+  "replace": "      return left.length ? s : ours ? null : undefined;",
+  "suite": "compare",
+  "expect": "so the edited version keeps its own fan beside"
+ },
+ {
+  "name": "compare: what the device made of it is held against the record (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "return !e; });\n      took",
+  "replace": "return !e || !same(e.attrs[k], A[k]); });\n      took",
+  "suite": "compare",
+  "expect": "a lamp that makes 127 of 128"
+ },
+ {
+  "name": "compare: a run that didn't come about here counts as done again (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "x.t >= who.run - OWN_WAY &&",
+  "replace": "",
+  "suite": "compare",
+  "expect": "nor is one more run of it, by hand"
+ },
+ {
+  "name": "compare: known to be theirs, and still maybe somebody's (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "!same(x, v), { t: e.t, lid: e.id }, { by });",
+  "replace": "!same(x, v), { t: e.t, lid: e.id }, { by, late: list[i].t > e.t + OWN_WAY });",
+  "suite": "compare",
+  "expect": "0.39.0b16 whose: known to be theirs"
+ },
+ {
+  "name": "compare: one of them known is all of them known (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "by: mine.every((y) => y.by) ? last.by : null",
+  "replace": "by: mine.some((y) => y.by) ? mine.find((y) => y.by).by : null",
+  "suite": "compare",
+  "expect": "only where all of it is"
+ },
+ {
+  "name": "compare: whose it was stays in the steps (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "if (s.who) { s = Object.assign({}, s); delete s.who; }",
+  "replace": "",
+  "suite": "compare",
+  "expect": "nothing of it is left in the steps"
+ },
+ {
+  "name": "backend: a script an automation ran is said to have done it by itself (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "            by.setdefault(ctx, (eid, ts))",
+  "replace": "            by[ctx] = (eid, ts)",
+  "suite": "backend",
+  "expect": "test_whose_each_recorded_change_was"
+ },
+ {
+  "name": "backend: a person's change is nobody's (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "        elif person:",
+  "replace": "        elif False:",
+  "suite": "backend",
+  "expect": "test_whose_each_recorded_change_was"
+ },
+ {
+  "name": "backend: whose changes it can't read fails the rest (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "        return await get_instance(hass).async_add_executor_job(_whose, hass, tuple(entities), start, end)\n    except Exception",
+  "replace": "        return await get_instance(hass).async_add_executor_job(_whose, hass, tuple(entities), start, end)\n    except KeyError",
+  "suite": "backend",
+  "expect": "test_whose_it_was_is_not_known_where"
+ },
+ {
+  "name": "compare, page: whose the changes were isn't asked (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": ", [...this._sbxHistOf(items.concat(ed)).writes])",
+  "replace": ")",
+  "suite": "board-compare",
+  "expect": "0.39.0b16 whose doing the changes of what it sets were is asked for"
+ },
+ {
+  "name": "compare, page: known to be theirs, said to be maybe somebody's (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "      if (as.by) return",
+  "replace": "      if (false) return",
+  "suite": "board-compare",
+  "expect": "where all of it is known to be theirs"
+ },
+ {
+  "name": "compare: one run here stands for two there (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "!used.has(x.id) && ",
+  "replace": "",
+  "suite": "compare",
+  "expect": "nor is one more run of it, by hand"
  }
 ]

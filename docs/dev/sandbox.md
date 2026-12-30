@@ -299,6 +299,12 @@ else reads a call's fields. `needs` is what an entity has to be able to do (`can
 looks whether anything comes out otherwise. When Home Assistant adds a field, regenerating the list makes that test name it: decide what it does. The same test
 says which services aren't done (three), and holds the list in `docs/sandbox.md` to it (`FB_DOCS=1 node tests/services.test.js` writes it).
 
+**What a call comes to is held to Home Assistant by calls nobody wrote** (`tests/diff/test_services.py`): made up from the same list, told to a thing of every kind
+here and to Home Assistant's own service, and the state and every attribute held beside each other after each. 2,500 with the suite, 20,000 a week. A difference
+ends in one of three ways: it is put right, what can't be known is said to be so (`vague`), or the service isn't done. The first run found fifteen kinds: a state is
+written to fifteen digits (`pyFloat`), a valve says `is_closed` too, a player that is off tells nothing of what it plays, a thermostat shows tenths, a light that
+comes on has an effect nobody knows. The devices are stand-ins that are at once what they were told; what a real one makes of it besides is nobody's to know.
+
 **What isn't known is kept by the engine and noted as it is read** (`engine_vague.js`). An effect says what of its outcome it can't know (`{ vague }`: `''` the state,
 an attribute's name, `media_*`, `*`); a service that isn't done leaves its entities unknown whole (`_blur`). `get(id)`, which everything that goes by an
 entity asks, hands out what is known and notes in `leaned` what was read that isn't: **a new reader needs to know nothing of it**. `_now(id)` is for
@@ -314,10 +320,11 @@ the right one. An action that names no entity and isn't known is listed, and no 
 
 | | What it says | What stands behind it |
 |---|---|---|
-| `OWN_WAY` 60 s (`compare.js`) | how long a recorded change may be the automations' own | tried with and without: the verdict that hangs on it is "can't tell" |
+| `OWN_WAY` 60 s (`compare.js`) | how long a recorded change may be the automations' own, where nobody recorded whose it was | tried with and without: the verdict that hangs on it is "can't tell" |
 | `BACK` 10 s | a light that says it is there and then tells the way | the same |
 | `LAG` 2 s | a device that answered quickly | only a rule with a time; else "can't tell" |
 | `onLine`'s tolerances | a color on its way between two | the same as `OWN_WAY` |
+| `runOf`'s `OWN_WAY` before, `OWN_NEAR` after | that a recorded run and one here are the same one | none: what it did stays, for both. A rule that hangs on when it was is "can't tell" |
 | `MOMENT` 1 s (`outcome.js`) | two lengths of time that are told apart | words only: no verdict |
 | `LEFT_MS`, `TOLD_MS` (`ui/problems.js`) | when a refused check is tried again, when an answer is told anew | when to ask, never what the answer is (`lib/confirm.js`) |
 
@@ -339,7 +346,16 @@ answers `why: "zone"` when the home is in another by then (looked at before and 
 The unit and the places shown are in the key only where the template can ask for them (`tplReads().shown`). The places are the registry's
 (`_placesOf`, `o.prec`), and `given` has them as `dp:<entity>`.
 
-**Who did a recorded change** (`cmpOwnOut`). What the automations set is waited for once. A value that isn't it is theirs only before that, only
+**Whose a recorded change was is asked first** (0.39.0b16). Home Assistant keeps the context each state was made in, and the recorder keeps it with the
+state: the run's own, also for what a device reports within five seconds, or a person's. `pastevents.py` `_whose` reads it for the entities the function sets
+(`entities` of `past_events`), with when the run began; `sbxHistory` puts it on the step of that very row (`who`, matched by the recorder's own number `lu`,
+exactly). `cmpOwnOut` goes by it: somebody else's stays (only what changed, so the row's other values don't undo what the edited version set); theirs is left out where
+**that run came about here** (`runOf`: that automation's start nearest to it, one for one, at most `OWN_WAY` earlier: what sets it off here may have been
+slow to say so there) **and set it here**, whatever the value is; else it happened, to both. The logbook tells whose too, and
+Conflicts goes by that (`conflict.js`), but it has states only, no attributes. All of the next paragraph is for a change nobody recorded an origin for: before 0.39.0b16 it was
+for every change, and five rounds of findings were about it. `took[].by` says which of the two it was, `told` counts them.
+
+**Who did a recorded change, by its looks** (`cmpOwnOut`). What the automations set is waited for once. A value that isn't it is theirs only before that, only
 for what has a way to be on (`WAYS`, `MOVING`) and only between what it was and what it was set to; `BACK` (10 s) is for lights that say at once
 they are there and then tell the way. What is left out is said (`took`), and the record is asked by itself too: `cmpRecorded` runs the
 rules over it, whoever did what, and `cmpRecordPut` makes a rule broken there by a guess "can't tell", never "didn't come up".

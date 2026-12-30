@@ -31,7 +31,8 @@ const TELL = {
   rgb: (v) => ({ hs_color: rgbHs(v), rgb_color: v, xy_color: rgbXy(v) }),
   rgbw: (v) => Object.assign(TELL.rgb(rgbwRgb(v)), { rgbw_color: v }),
   rgbww: (v, [lo, hi]) => Object.assign(TELL.rgb(rgbwwRgb(v, lo, hi)), { rgbww_color: v }),
-  color_temp: (v) => Object.assign(TELL.hs(kelvinHs(v)), { color_temp_kelvin: v }),
+  // (of no temperature at all it tells no color)
+  color_temp: (v) => Object.assign(v ? TELL.hs(kelvinHs(v)) : { hs_color: null, rgb_color: null, xy_color: null }, { color_temp_kelvin: v }),
   white: () => ({}),
 };
 // what a light is once it is told to turn on so (d: what a call says; cur: what it is; was: what it was when it was last on, if it went off here) → [state, the attributes that change, { vague: those
@@ -90,7 +91,11 @@ export function lightOn(cur, d, was) {
   // (it was off before anything here was known of it: it comes on as it was the last time, and only it knows how)
   if (known && !on && !was) {
     if (!('brightness' in at) && real(A.brightness) == null && modes.some((m) => m !== 'onoff')) vague.add('brightness');
-    if (!mode && A.color_mode == null && modes.some((m) => MODES.includes(m) || m === 'color_temp')) TOLD.forEach((k) => vague.add(k));
+    if (!('effect' in at) && A.effect == null && (own('effect') || (real(A.supported_features) & 4))) vague.add('effect');
+    if (!mode && A.color_mode == null) {
+      if (modes.some((m) => MODES.includes(m) || m === 'color_temp')) TOLD.forEach((k) => vague.add(k)); else if (modes.length > 1) vague.add('color_mode');
+      if (modes.length === 1 && own('color_mode')) { at.color_mode = modes[0]; vague.delete('color_mode'); }
+    }
   }
   return ['on', at, { vague: [...vague] }];
 }
