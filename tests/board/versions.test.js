@@ -79,7 +79,8 @@ test('0.38.1 a version\'s tab: Sandbox, Versions, the list, a panel\'s tabs and 
   await fbq(page, '.outline [data-act="ol-row"][data-key="automation.garage_left_open"]').click();
   await fbq(page, '.drawer .itabs').waitFor({ timeout: 8000 });
   await page.setViewportSize({ width: 1060, height: 900 });
-  const beside = await until(async () => { const u = await under(); return u.strip > wide.strip ? u : null; }, 4000).catch(under);
+  // (once it has settled: a strip measured while the window's new width is still being taken in was taller than it ends up)
+  const beside = await until(async () => { const was = await under(); await page.waitForTimeout(150); const u = await under(); return u.strip > wide.strip && u.strip === was.strip && u.list === was.list ? u : null; }, 6000).catch(() => null) || await under();
   // (after 0.39.0b14: the strip made taller by itself. The narrower window draws the list again now and then, which put it right whatever was asked)
   await el(page, (b) => { b._$.vtabs.style.minHeight = b._$.vtabs.offsetHeight + 60 + 'px'; });
   const tall = await until(async () => { const u = await under(); return u.list >= u.strip ? u : null; }, 2000).catch(() => null) || await under();

@@ -11,7 +11,7 @@ const at = (hhmm) => localAt(Date.parse('2026-11-17T12:00:00Z'), hhmm.split(':')
 const S = (state, attributes) => ({ state, attributes: attributes || {}, last_changed: '2026-11-17T10:00:00Z', last_updated: '2026-11-17T10:00:00Z' });
 const MIN = 60000;
 
-const { benchFor } = require('./lib/bench');
+const { benchFor, haHas } = require('./lib/bench');
 // (what is made here goes to the bench as what the board makes does)
 const benched = (o) => (o.bench ? o : Object.assign({ bench: benchFor(o) }, o));
 class Sandbox extends lib.Sandbox { constructor(o) { super(benched(o)); } }
@@ -1411,7 +1411,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 
   // ---- 0.20.1, Home Assistant 2026.12's button triggers: event buttons in button.pressed (first declared type,
   // press_count), button.held (repeats every interval while held, up to 30 s), button.hold_ended
-  await part(async () => {
+  // (0.39.0b16) ... on a Home Assistant that has them: before 2026.12 a button.pressed is a button entity's alone, and there are no others
+  if (haHas('button/trigger.py', '"held"')) await part(async () => {
     const ev = (types) => ({ device_class: 'button', event_types: types, event_type: null });
     const inc = (c) => [{ action: 'counter.increment', target: { entity_id: c } }];
     const mk = (o) => make({

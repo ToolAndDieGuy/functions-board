@@ -14,6 +14,12 @@ const lib = require('./board-lib');
 const ROOT = path.join(__dirname, '..', '..');
 const python = () => process.env.FB_PYTHON || ['venv314', 'venv', 'tests/venv'].map((d) => path.join(ROOT, d, 'bin', 'python')).find((p) => fs.existsSync(p)) || 'python3';
 
+// whether the Home Assistant these are played on has this of its own ('button/trigger.py', and what is in it): what a later one brought can't be asked of an older
+const haHas = (file, text = '') => {
+  const dir = path.join(path.dirname(path.dirname(python())), 'lib'), at = fs.readdirSync(dir).map((d) => path.join(dir, d, 'site-packages', 'homeassistant', 'components', file)).find((f) => fs.existsSync(f));
+  return !!at && fs.readFileSync(at, 'utf8').includes(text);
+};
+
 let child = null, n = 0;
 const wait = new Map();
 process.on('exit', () => { if (wait.size) { console.error(`the suite ended with ${wait.size} questions to the bench unanswered`); process.exitCode = process.exitCode || 1; } });
@@ -97,4 +103,4 @@ function playOn(home) {
 }
 // what a test gives a Sandbox, on the bench as what the board gives it is
 const benched = (o, spec) => (o.bench ? o : Object.assign({ bench: benchFor(o, spec) }, o));
-module.exports = { benched, benchFor, playOn, tell };
+module.exports = { benched, benchFor, playOn, tell, haHas };

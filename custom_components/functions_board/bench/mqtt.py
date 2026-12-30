@@ -22,6 +22,7 @@ from .clock import Clock
 from .record import CAUSE, Record, who
 
 _LOG = logging.getLogger(__name__)
+ANY = "mqtt:"  # any message at all: what an entity goes by where its topics aren't followed
 _KINDS: dict[str, tuple[Any, Any, Any]] = {}  # a domain → its MQTT entity's class, schema, and classes by schema
 
 
@@ -67,18 +68,23 @@ def _broker(hass: Any) -> Any:
     return Broker
 
 
+def client(hass: Any) -> Any:
+    from homeassistant.components.mqtt.models import DATA_MQTT  # noqa: PLC0415
+
+    return hass.data[DATA_MQTT].client
+
+
 async def set_up(stage: Any) -> None:
     """The broker, and the entities of the home that go by their topics."""
-    from homeassistant.components.mqtt.client import CONF_PROTOCOL  # noqa: PLC0415
     from homeassistant.components.mqtt.models import DATA_MQTT, MqttData  # noqa: PLC0415
     from homeassistant.components.mqtt.services import async_setup_services  # noqa: PLC0415
 
     hass = stage.hass
     entry = SimpleNamespace(entry_id="bench", subentries={}, data={}, options={}, async_create_task=lambda _h, target, *_, **__: hass.async_create_task(target), async_on_unload=lambda *_: None, state=None, domain="mqtt")
-    client = _broker(hass)(hass, entry, {CONF_PROTOCOL: "3.1.1"})
-    client.connected = client.client_initialized = True
-    data = MqttData(client=client, config=[])
-    client._mqtt_data = data  # noqa: SLF001
+    broker = _broker(hass)(hass, entry, {"protocol": "3.1.1"})
+    broker.connected = broker.client_initialized = True
+    data = MqttData(client=broker, config=[])
+    broker._mqtt_data = data  # noqa: SLF001
     hass.data[DATA_MQTT] = data
     async_setup_services(hass)
     by_domain: dict[str, list[tuple[str, Mapping[str, Any]]]] = {}
@@ -202,8 +208,6 @@ async def attach_device(hass: Any, config: Any, action: Any, trigger_info: Any) 
 
 def press(stage: Any, pick: Mapping[str, Any]) -> bool:
     """That button pressed: its message sent."""
-    from homeassistant.components.mqtt.models import DATA_MQTT  # noqa: PLC0415
-
     d = _of(pick, stage.given("mqtt"))
     if d is None:
         return False
@@ -214,13 +218,13 @@ def press(stage: Any, pick: Mapping[str, Any]) -> bool:
         said = str(d.get("payload") or "")
         stage.rec.add("note", None, code="press_as_is", topic=d["topic"], payload=said, warn=True)
         before = len(stage.rec.runs)
-        stage.hass.data[DATA_MQTT].client.say(d["topic"], said)
+        client(stage.hass).say(d["topic"], said)
         if len(stage.rec.runs) == before:
             for config, action, info in stage.buttons:
                 if _of(config, [d]) is not None:
                     stage.hass.async_run_hass_job(HassJob(action), {"trigger": {**info["trigger_data"], "platform": "mqtt", "topic": d["topic"], "payload": said, "qos": 0, "description": f"mqtt topic {d['topic']}"}}, Context())
         return True
-    stage.hass.data[DATA_MQTT].client.say(d["topic"], said)
+    client(stage.hass).say(d["topic"], said)
     return True
 
 

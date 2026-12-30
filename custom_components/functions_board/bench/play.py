@@ -202,12 +202,13 @@ class Scenario:
 
     async def do_mqtt(self, s: Mapping[str, Any]) -> None:
         payload = s.get("payload")
-        self._client().say(str(s["topic"]), payload if isinstance(payload, str) else "" if payload is None else json.dumps(payload, separators=(",", ":")))
+        if (client := self._client()) is None:
+            self.stage.feeds.moved(mqtt.ANY)
+            return
+        client.say(str(s["topic"]), payload if isinstance(payload, str) else "" if payload is None else json.dumps(payload, separators=(",", ":")))
 
     def _client(self) -> Any:
-        from homeassistant.components.mqtt.models import DATA_MQTT  # noqa: PLC0415
-
-        return self.stage.hass.data[DATA_MQTT].client
+        return None if "mqtt" in self.stage.without else mqtt.client(self.stage.hass)
 
     async def do_run(self, s: Mapping[str, Any]) -> None:
         """An automation or a script run by hand: as if this trigger of it had fired, or with none."""
@@ -290,7 +291,7 @@ class Scenario:
 
         known = {"text": text, "context": Context(), "language": self.stage.hass.config.language, "agent_id": "conversation.home_assistant"}
         said = ConversationInput(**{f: known.get(f) for f in ConversationInput.__dataclass_fields__ if f in known or f in ("conversation_id", "device_id", "satellite_id")})
-        for tell, result in self.stage.assist.matches(text):
+        for tell, result in self.stage.assist.matches(text) if self.stage.assist else ():
             self.stage.hass.async_create_task(tell(said, result), eager_start=True)
 
     async def do_press(self, s: Mapping[str, Any]) -> None:
@@ -298,7 +299,7 @@ class Scenario:
         pick = s["pick"] if isinstance(s.get("pick"), dict) else {}
         dev = pick.get("device_id") if isinstance(pick.get("device_id"), str) else None
         self._did(f"device:{dev}" if dev else "press:", "press", pick=pick)
-        if dev and pick.get("domain") == "mqtt" and mqtt.press(self.stage, pick):
+        if dev and pick.get("domain") == "mqtt" and "mqtt" not in self.stage.without and mqtt.press(self.stage, pick):
             return
         if dev and pick.get("domain") == "zwave_js" and zwave.press(self.stage, pick):
             return

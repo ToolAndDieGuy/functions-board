@@ -27933,8 +27933,8 @@
  {
   "name": "bench: a group no config names stands still (0.39.0b16)",
   "file": "custom_components/functions_board/bench/feeds.py",
-  "find": "    # (whether the configs name one or not: a check may be of a group's state, and so may what is shown)\n    await _groups(stage)",
-  "replace": "    if \"group\" in named:\n        await _groups(stage)",
+  "find": "    if confs:\n        await stage._made(\"group\"",
+  "replace": "    if confs and '\"group.' in stage.text:\n        await stage._made(\"group\"",
   "suite": "services",
   "expect": "0\\.39\\.0b16 a helper goes by what it works out, whatever the home had it at"
  },
@@ -28041,14 +28041,6 @@
   "replace": "    if False:",
   "suite": "services",
   "expect": "0\\.39\\.0b16 every trigger Home Assistant has for a kind of thing is followed"
- },
- {
-  "name": "bench: a helper of a kind nothing names isn't made (0.39.0b16)",
-  "file": "custom_components/functions_board/bench/home.py",
-  "find": " | {eid.partition(\".\")[0] for eid in self.feeds.rules}\n",
-  "replace": "\n",
-  "suite": "services",
-  "expect": "0\\.39\\.0b16 a generic thermostat sees to its heater"
  },
  {
   "name": "check: a thermostat is taken for worked out from its sensor (0.39.0b16)",
@@ -28205,8 +28197,8 @@
  {
   "name": "bench: zones are set up after the people in them (0.39.0b16)",
   "file": "custom_components/functions_board/bench/home.py",
-  "find": "        if named & {\"zone\", \"person\", \"device_tracker\"}:\n            await feeds.zones(self)\n",
-  "replace": "",
+  "find": "            await self.part(\"zone\", feeds.zones(self), feeds.where(self))\n",
+  "replace": "            pass\n",
   "suite": "backend",
   "expect": "test_everything_that_follows_does"
  },
@@ -28334,5 +28326,37 @@
   "suite": "board-sandbox",
   "expect": "0\\.39\\.0b16 a person follows their phone",
   "only": "0.39.0b16 What follows something"
+ },
+ {
+  "name": "bench: a part of the home that can't be set up is the end of the scenario (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "            await made\n        except Exception as err:",
+  "replace": "            await made\n        except ZeroDivisionError as err:",
+  "suite": "backend",
+  "expect": "test_a_part_that_cant_be_set_up"
+ },
+ {
+  "name": "bench: ... and what was to follow it is known all the same (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "                self.feeds.goes_by(eid, by)",
+  "replace": "                pass",
+  "suite": "backend",
+  "expect": "test_a_part_that_cant_be_set_up"
+ },
+ {
+  "name": "bench: ... and a message says nothing where MQTT couldn't be set up (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "            self.stage.feeds.moved(mqtt.ANY)",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_a_part_that_cant_be_set_up"
+ },
+ {
+  "name": "bench: a thermostat is told that it was unknown (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "    return None if was is None or was.state in (STATE_UNKNOWN, STATE_UNAVAILABLE) else was",
+  "replace": "    return was",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
  }
 ]

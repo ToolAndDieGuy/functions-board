@@ -4,7 +4,7 @@
 'use strict';
 const lib = require('./lib/board-lib.js');
 const { check } = require('./lib/check.js');
-const { benched } = require('./lib/bench.js');
+const { benched, haHas } = require('./lib/bench.js');
 const { Sandbox, runCheck } = lib;
 const T0 = Date.parse('2026-01-12T17:00:00Z'), S = (state, attributes = {}) => ({ state: String(state), attributes, last_changed: new Date(T0 - 1000).toISOString(), last_updated: new Date(T0 - 1000).toISOString() });
 
@@ -187,7 +187,7 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
   // what follows something else, or the clock (bench/feeds.py; each held to Home Assistant's own in tests/backend/test_bench.py)
   {
     // every trigger of a kind of thing's own: whoever starts on one is started here too (a voice satellite's weren't: its integration wants more than is here)
-    const st = (e, id) => e.get(id) || {}, kinds = lib.SBX_ETRIG, keys = Object.keys(kinds), all = keys.map((k, i) => ({ id: 'automation.t' + i, cfg: { triggers: [{ trigger: k, target: { entity_id: Object.keys(kinds[k].d || { x: 1 })[0] + '.x' } }], actions: [] } }));
+    const st = (e, id) => e.get(id) || {}, kinds = lib.SBX_ETRIG, keys = Object.keys(kinds).filter((k) => haHas(k.split('.')[0] + '/trigger.py')), all = keys.map((k, i) => ({ id: 'automation.t' + i, cfg: { triggers: [{ trigger: k, target: { entity_id: Object.keys(kinds[k].d || { x: 1 })[0] + '.x' } }], actions: [] } }));
     const any = new Sandbox(opts(Object.fromEntries(all.map((x) => [x.id, S('on')])), all)); await any.start();
     // (one it doesn't take without its settings isn't this test's)
     const not = [...any.unfollowed].map((x) => (typeof x === 'string' ? x : x[0])).filter((id) => !(id in any.broken)).map((id) => keys[+id.slice(12)]);
@@ -200,7 +200,7 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     const by = { triggers: [sw('switch.h', 'on')], actions: [seen] };
     const start = Object.assign({}, GO, F), items = [{ id: 'automation.b', cfg: by }], chk = (more) => ({ id: 'c', name: 'c', at: T0, items: ['automation.b'], start: Object.assign({}, start, more), steps: [{ op: 'set', id: 'sensor.den', state: '17' }], answers: [], expect: SEEN });
     const says = await runCheck(chk(T), opts(Object.assign({}, start, T), items, { derived })), silent = await runCheck(chk({}), opts(Object.assign({}, start, T), items, { derived }));
-    check('0.39.0b16 a generic thermostat sees to its heater, and a check that doesn\'t say how it was set can\'t be told', says.ok && !says.unsure && /climate\.den/.test(String(silent.unsure)) && silent.res[0].got === 'on', [says, silent.unsure]);
+    check('0.39.0b16 a generic thermostat sees to its heater, and a check that doesn\'t say how it was set can\'t be told', says.ok && !says.unsure && /climate\.den/.test(String(silent.unsure)) && silent.log.some((x) => x.kind === 'state' && x.key === 'switch.h' && x.to === 'on'), [says, silent.unsure]);
     // what begins by itself is told as it begins: which helpers follow, and which are worked out from the past
     const used = { kind: 'follows', by: 'utility_meter', entities: ['sensor.den'], keeps: true }, week = { kind: 'schedule', week: { monday: [{ from: '17:30:00', to: '18:00:00' }], tuesday: [{ from: '07:00:00', to: '08:00:00' }] } };
     const both = await play({ 'sensor.den': S('18'), 'sensor.used': S('4'), 'schedule.w': S('off') }, [{ wait_for_trigger: [sw('schedule.w', 'on')] }, seen], null, { derived: { 'sensor.used': { rule: used, reads: used.entities }, 'schedule.w': { rule: week, reads: [] } } });

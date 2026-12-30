@@ -7,7 +7,7 @@ elsewhere (triggers.py). It keeps nothing on the disk, opens no connection and i
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable, Mapping
+from collections.abc import Awaitable, Iterable, Mapping
 import contextlib
 import dataclasses
 import datetime as dt
@@ -18,6 +18,7 @@ from typing import Any
 import attr
 from homeassistant import config_entries, core, loader
 from homeassistant.components import blueprint, light
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Context, CoreState, HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, category_registry as cr, condition, device_registry as dr, entity, entity_registry as er, floor_registry as fr, issue_registry as ir, label_registry as lr, restore_state, storage, translation, trigger
 from homeassistant.helpers.entity_component import DATA_INSTANCES
@@ -56,7 +57,9 @@ def install() -> None:
 
 
 async def _last_state(self: Any) -> State | None:
-    return self.hass.states.bare(self.entity_id) or self.hass.data["bench"].began.get(self.entity_id)
+    was = self.hass.states.bare(self.entity_id) or self.hass.data["bench"].began.get(self.entity_id)
+    # (a check that doesn't say how one was: it begins as a new one does. A thermostat told that it was "unknown" isn't set up at all)
+    return None if was is None or was.state in (STATE_UNKNOWN, STATE_UNAVAILABLE) else was
 
 
 def _when(value: Any) -> dt.datetime | None:
@@ -293,12 +296,11 @@ class Stage:
         await async_setup_component(hass, "homeassistant", {})
         for svc in calls.HELD:
             calls.stand_in(hass, rec, "homeassistant", svc)
-        # (those a helper is made as too, whether anything names them or not)
-        named = self._domains() | {eid.partition(".")[0] for eid in self.feeds.rules}
+        named = self._domains()
         things = hass.data.setdefault(DATA_DOMAIN_ENTITIES, {})
         confs = self.feeds.confs
         if named & {"zone", "person", "device_tracker"}:
-            await feeds.zones(self)
+            await self.part("zone", feeds.zones(self), feeds.where(self))
         self.feeds.clear()
         # (each is handed all of it, as at home: one that wants another, a thermostat its switches, has that set up with what there is of it)
         kinds, told = sorted((named & {*KINDS, *HELPERS}) | (confs.keys() - {"template"})), {k: v for k, v in confs.items() if k != "template"}
@@ -324,13 +326,25 @@ class Stage:
                     things["timer"].make(eid)
         await feeds.outside(self, named)
         if "mqtt" in named or '"mqtt"' in self.text or any(((d or {}).get("rule") or {}).get("kind") == "mqtt" for d in (self.play.get("derived") or {}).values()):
-            await mqtt.set_up(self)
+            await self.part("mqtt", mqtt.set_up(self), {e: {"entities": [mqtt.ANY]} for e, d in (self.play.get("derived") or {}).items() if ((d or {}).get("rule") or {}).get("kind") == "mqtt"})
         await self._scripts()
         await self._automations()
         self._stand_ins()
         rec.hears = lambda entity_id, keys: triggers.hears(self, entity_id, keys)
         hass.states.moved = self.feeds.moved
         hass.states.listens = lambda entity_id: triggers.listens(hass, entity_id)
+
+    async def part(self, what: str, made: Awaitable[None], goes: Mapping[str, Mapping[str, Any]]) -> None:
+        """A part of the home, set up. Where the Home Assistant installed does something of it another way than this knows, that isn't the end of the
+        scenario: it is said, what was to follow is as the home has it, and isn't known once what it goes by has moved (goes: what each goes by)."""
+        try:
+            await made
+        except Exception as err:  # noqa: BLE001
+            self.without[what] = f"{type(err).__name__}: {err}"
+            for eid, by in goes.items():
+                if self.hass.states.bare(eid) is None and eid in self.began:
+                    self.hass.states.put(self.began[eid])
+                self.feeds.goes_by(eid, by)
 
     async def _kind(self, domain: str, config: dict[str, Any]) -> bool:
         why = ""
@@ -370,6 +384,8 @@ class Stage:
         for eid in ids:
             self.hass.states.drop(eid)
         if not await async_setup_component(self.hass, domain, {domain: config}):
+            if domain not in ("automation", "script"):
+                raise RuntimeError(f"{domain} could not be set up")
             for eid in ids:
                 self.broken.setdefault(eid, "")
         self._as_it_was(ids)

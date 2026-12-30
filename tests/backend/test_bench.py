@@ -293,6 +293,44 @@ async def test_a_kind_that_cant_be_set_up(hass: HomeAssistant, tmp_path) -> None
     assert [e["key"] for e in out["log"] if e["kind"] == "event"] == ["event:after"] and not out["broken"]
 
 
+PARTS = {
+    "mqtt": ("mqtt.py", "async def set_up(stage: Any) -> None:\n", "sensor.probe", [{"do": "mqtt", "topic": "probe", "payload": "7"}]),
+    "group": ("feeds.py", "async def _groups(stage: Any) -> None:\n", "group.doors", [{"do": "set", "id": "binary_sensor.door", "state": "on"}]),
+    "zone": ("feeds.py", "async def zones(stage: Any) -> None:\n", "zone.home", [{"do": "set", "id": "person.ann", "state": "home"}]),
+    "sun": ("feeds.py", "async def _sun(stage: Any) -> None:\n", "sun.sun", [{"do": "advance", "ms": 60000}]),
+    "scene": ("feeds.py", "async def _scenes(stage: Any) -> None:\n", "light.lamp", [{"do": "call", "svc": "scene.turn_on", "ids": ["scene.dusk"], "data": {}}]),
+    "conversation": ("feeds.py", "async def _assist(stage: Any) -> None:\n", None, [{"do": "say", "text": "good night"}]),
+}
+
+
+@pytest.mark.parametrize("part", PARTS)
+async def test_a_part_that_cant_be_set_up(hass: HomeAssistant, tmp_path, part: str) -> None:
+    """The same of any part of the home that Home Assistant makes otherwise some day (2027.1's MQTT did): the scenario is played, that part is said to be
+    missing, and what would have followed is as the home has it until what it goes by moves."""
+    file, at, follows, steps = PARTS[part]
+    for e, (st, attrs) in {
+        "sensor.probe": ("5", {}), "binary_sensor.door": ("off", {}), "group.doors": ("off", {"entity_id": ["binary_sensor.door"]}), "person.ann": ("not_home", {}), "zone.home": ("0", {"latitude": 1, "longitude": 1, "radius": 100, "persons": []}),
+        "sun.sun": ("above_horizon", {"elevation": 5}), "scene.dusk": ("unknown", {}), "light.lamp": ("off", {}),
+    }.items():
+        hass.states.async_set(e, st, attrs)
+    if part == "scene":
+        hass.services.async_register("scene", "turn_on", lambda _: None)
+    one = await hass.async_add_executor_job(copied, tmp_path)
+    was = (one / file).read_text(encoding="utf-8")
+    assert was.count(at) == 1
+    (one / file).write_text(was.replace(at, at + '    raise AttributeError("not today")\n'), encoding="utf-8")
+    host = Host(hass, one)
+    asks = {"triggers": [{"trigger": "conversation", "command": "good night"}, {"trigger": "mqtt", "topic": "probe"}, {"trigger": "state", "entity_id": ["sun.sun", "person.ann", "scene.dusk"]}], "actions": [{"event": "after"}]}
+    what = a_set({"automation.all": asks}, derived={"sensor.probe": {"rule": {"kind": "mqtt", "domain": "sensor", "config": {"state_topic": "probe"}}, "reads": []}}, scenes={"scene.dusk": {"entities": {"light.lamp": "on"}}})
+    still, moved = await host.play("h", {"s": what}, [{"set": "s", "steps": []}, {"set": "s", "steps": steps}])
+    proc = host.workers[0].proc
+    host.close()
+    await proc.wait()
+    assert "error" not in still and "error" not in moved, (still, moved)
+    assert still["without"] == {part: "AttributeError: not today"} and not still["changed"] and not still["dim"], still
+    assert (follows in moved["dim"]) == (follows is not None), moved["dim"]
+
+
 HELPERS = {
     "template": [
         {"sensor": [
@@ -554,3 +592,6 @@ async def test_what_follows_is_set_by_what_it_follows(hass: HomeAssistant, host:
     assert is_[3] == {"climate.den": "heat", "switch.heater": "on"} and out[3]["changed"]["climate.den"]["attributes"]["temperature"] == 21
     assert is_[4]["counter.c"] == "1" and out[4]["dim"]["schedule.week"][0] == ["next_event", "warm"] and not out[4]["leaned"]
     assert is_[5] == {"light.both": "on"}  # (what was recorded is taken as it was: each of them has a row)
+    # one that a check says nothing of begins as a new one does
+    (new,) = await host.play("h", {"n": {**what, "states": {"climate.den": {"state": "unknown", "attributes": {}}}}}, [{"set": "n", "steps": plays[3]}])
+    assert {e: st["state"] for e, st in new["changed"].items()} == is_[3] and not new["dim"], new

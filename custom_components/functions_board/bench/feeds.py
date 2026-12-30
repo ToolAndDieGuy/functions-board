@@ -94,7 +94,7 @@ class Feeds:
                 self.loose[eid] = rule
         self.kept: dict[str, er.RegistryEntry] = {}
 
-    def _goes_by(self, eid: str, rule: Mapping[str, Any]) -> None:
+    def goes_by(self, eid: str, rule: Mapping[str, Any]) -> None:
         """One that isn't made here: what it comes to isn't known, once what it goes by is another."""
         by = {str(e) for e in (rule.get("entities") or self.of.get(eid) or ())} - {eid}
         for e in by:
@@ -166,7 +166,7 @@ class Feeds:
                 self.stage.hass.states.put(st)
             self.loose[eid] = {"by": rule.get("domain"), "entities": rule.get("entities") or ([rule["entity"]] if rule.get("entity") else None)}
         for eid, rule in self.loose.items():
-            self._goes_by(eid, rule)
+            self.goes_by(eid, rule)
         # (a scenario that says what its states are, a check, says it of what a helper goes by, not of the helper: that begins as it is worked
         # out from them, not as the home has it now. One that something starts stays what it was made then, and one with something of its own is
         # as it was)
@@ -284,23 +284,44 @@ class Feeds:
                     rec.blur(st.entity_id, ["", "persons", "device_trackers"], silent=True)
 
 
+def where(stage: Any) -> dict[str, dict[str, Any]]:
+    """What each zone goes by: who is in it."""
+    who = [e for e in stage.began if e.startswith(("person.", "device_tracker."))]
+    return {e: {"entities": who} for e in stage.began if e.startswith("zone.") and who}
+
+
 async def outside(stage: Any, named: set[str]) -> None:
     """What of the home is there without being asked for."""
-    hass: HomeAssistant = stage.hass
     if "sun" in named and "sun.sun" in stage.text:
-        from homeassistant.components.sun.entity import Sun  # noqa: PLC0415
-
-        hass.states.drop("sun.sun")
-        await EntityComponent(_LOG, "sun", hass).async_add_entities([Sun(hass)])
-        stage._as_it_was(["sun.sun"])  # noqa: SLF001
+        await stage.part("sun", _sun(stage), {"sun.sun": {"clock": True}})
     if "persistent_notification" in named:
-        await async_setup_component(hass, "persistent_notification", {})
+        await async_setup_component(stage.hass, "persistent_notification", {})
     # (whether the configs name one or not: a check may be of a group's state, and so may what is shown)
-    await _groups(stage)
+    await stage.part("group", _groups(stage), {e: {"entities": st.attributes["entity_id"]} for e, st in stage.began.items() if e.startswith("group.") and st.attributes.get("entity_id")})
     if "scene" in named:
-        await _scenes(stage)
+        await stage.part("scene", _scenes(stage), _held(stage))
     if '"conversation"' in stage.text:
-        _assist(stage)
+        await stage.part("conversation", _assist(stage), {})
+
+
+def _held(stage: Any) -> dict[str, dict[str, Any]]:
+    """What each thing a scene sets goes by: the scenes that do. (And the scenes themselves, which nothing moves.)"""
+    out: dict[str, dict[str, Any]] = {}
+    scenes = {**stage.home.scenes, **(stage.play.get("scenes") or {})}
+    for e, st in stage.began.items():
+        if e.startswith("scene."):
+            out.setdefault(e, {"entities": []})
+            for x in {*((scenes.get(e) or {}).get("entities") or ()), *(st.attributes.get("entity_id") or ())}:
+                out.setdefault(x, {"entities": []})["entities"].append(e)
+    return out
+
+
+async def _sun(stage: Any) -> None:
+    from homeassistant.components.sun.entity import Sun  # noqa: PLC0415
+
+    stage.hass.states.drop("sun.sun")
+    await EntityComponent(_LOG, "sun", stage.hass).async_add_entities([Sun(stage.hass)])
+    stage._as_it_was(["sun.sun"])  # noqa: SLF001
 
 
 async def _groups(stage: Any) -> None:
@@ -412,7 +433,7 @@ class Sentences:
         return [(self.said[int(k)][1], r) for k, r in out.items()]
 
 
-def _assist(stage: Any) -> None:
+async def _assist(stage: Any) -> None:
     from homeassistant.components.conversation import trigger as talk  # noqa: PLC0415
 
     talk.get_agent_manager = lambda hass: hass.data["bench"].assist
