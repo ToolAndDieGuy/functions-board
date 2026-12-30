@@ -157,8 +157,10 @@ gh api -X POST repos/{owner}/{repo}/actions/workflows/weekly.yml/dispatches -f r
 - **Two devices at once, one with a field in hand**: that one takes in what the other changed only once the field is let
   go of (`_onShared`), so the registries tell it first. What it then asks for may have been done by the other already,
   and the answer to that has to be as full as if it were done now.
-- **A test names a day of the home's with `fake.day()`**, never by the clock of the machine it runs on: on GitHub that
-  is another day for four or five hours of every twenty-four.
+- **A test names a day of the home's with `fake.day()`**, and a time of one with `fake.hourOf()`, never by the clock of the
+  machine it runs on: on GitHub that is another day for four or five hours of every twenty-four. And what it expects
+  holds whatever the time it runs at: a day tried in the sandbox starts now, so a time trigger written as six o'clock
+  is inside that day's first hour once in twenty-four (put it some hours from now instead).
 - **What Home Assistant is about to drop** it says in its log, with our name on it. A backend or core test in which it
   does fails.
 - **A probe written to look at something** goes in `tests/board/zz<name>.test.js` and is deleted before the commit.

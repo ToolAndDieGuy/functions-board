@@ -142,6 +142,14 @@ class FakeHA {
     return new Date(Date.UTC(+p.year, p.month - 1, p.day - back)).toISOString().slice(0, 10);
   }
 
+  // (0.39.0b16) so many hours into one of the home's days, in seconds, by the home's own clock: its zone's offset then, never one written out.
+  // Six tests had New York's winter one written, and would have been an hour out from March
+  hourOf(back, h) {
+    const wall = Date.parse(this.day(back) + 'T00:00:00Z') + h * 3600e3;
+    const off = (t) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: this.config.time_zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(t)).map((x) => [x.type, x.value])); return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000; };
+    return (wall - off(wall - off(wall))) / 1000;
+  }
+
   /* ---------- what the board sees ---------- */
   owner() { const u = this.users.find((x) => x.is_owner) || this.users[0] || { id: 'u1', name: 'Test Owner' }; return { id: u.id, name: u.name, is_admin: this.admin, is_owner: this.admin, credentials: [], mfa_modules: [] }; }
   view(dark) {

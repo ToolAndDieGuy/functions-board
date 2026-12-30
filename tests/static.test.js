@@ -1071,6 +1071,10 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const dir = path.join(ROOT, 'tests', 'board'), own = /new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)|\.getFullYear\(\)|\.getDate\(\)/;
   const bad = fs.readdirSync(dir).filter((f) => /\.test\.js$/.test(f) || f === 'fake-ha.js').filter((f) => own.test(fs.readFileSync(path.join(dir, f), 'utf8')));
   check('no board test names a day by the clock of the machine it runs on (fake.day)', bad.length === 0, bad);
+  // (0.39.0b16) ... nor a time of one with the zone's offset written out (fake.hourOf): New York's winter one stood in six tests, right until March
+  const off = /T\d\d:\d\d(:\d\d)?[-+](0[1-9]|1\d):\d\d/;
+  const written = fs.readdirSync(dir).filter((f) => /\.js$/.test(f)).filter((f) => off.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  check('0.39.0b16 no board test writes out how far the home is from Greenwich (fake.hourOf)', written.length === 0, written);
 }
 
 // (0.39.0b11) HACS offers the first release of GitHub's list, which goes by the day of a release's commit and, within a day, by version with

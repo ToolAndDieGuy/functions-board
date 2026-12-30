@@ -26736,6 +26736,14 @@
   "expect": "no board test names a day by the clock of the machine it runs on"
  },
  {
+  "name": "a test writes out how far the home is from Greenwich (0.39.0b16)",
+  "file": "tests/board/compare.test.js",
+  "find": "  const day = (h) => fake.hourOf(1, h);\n",
+  "replace": "  const day = (h) => Date.parse(fake.day(1) + 'T00:00:00-05:00') / 1000 + h * 3600;\n",
+  "suite": "static",
+  "expect": "0.39.0b16 no board test writes out how far the home is from Greenwich"
+ },
+ {
   "name": "render: each template is a message of its own (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/render.js",
   "find": "BATCH = 200,",

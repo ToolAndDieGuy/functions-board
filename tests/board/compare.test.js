@@ -157,7 +157,7 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   check('0.39.0 no checks and no history: not tested, and Save as ever', /Not tested/.test(none.v) && none.save, none);
   await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
   await history(true);
-  const day = (h) => { const n = new Date(); return Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + h * 3600; };
+  const day = (h) => fake.hourOf(1, h);
   let asked = { ids: [] };
   fake.history = (from, to, ids) => { asked = { from, to, ids: asked.ids.concat(ids) }; return { [LIGHT]: [{ s: 'off', a: {}, lu: from / 1000 }, { s: 'on', a: {}, lu: day(5.5) }, { s: 'off', a: {}, lu: day(9) }], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] }; };
   await open(page); await over(page);
@@ -212,7 +212,7 @@ test('0.39.0 Compare on history knows the button presses the recorder kept, and 
   fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
   await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
   await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
-  const at = (h) => { const n = new Date(); return Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + h * 3600; };
+  const at = (h) => fake.hourOf(1, h);
   fake.history = (from) => ({ [LIGHT]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
   fake.past = { events: [{ t: at(5.5), type: 'remote_pressed', data: { button: 'a' } }, { t: at(5.2), type: 'remote_pressed', data: { button: 'b' } }] };
   await time(page, '05:00'); await open(page); await over(page);
@@ -249,7 +249,7 @@ test('0.39.0b13 Compare on history says what it left out and why, and what the r
   fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
   await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
   await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
-  const n = new Date(), dawn = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + 5.5 * 3600;
+  const dawn = fake.hourOf(1, 5.5);
   fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 20 }, lu: from / 1000 }, { s: 'on', a: { brightness: 200 }, lu: dawn + 0.2 }, { s: 'on', a: { brightness: 60 }, lu: dawn + 2 }, { s: 'on', a: { brightness: 200 }, lu: dawn + 30 }], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
   await time(page, '05:00'); await open(page); await over(page);
   const h = { rows: await say(page, '.cmpr'), took: await say(page, '.cmptook li'), title: (await say(page, '.cmpwhat ~ details summary, .cmpw1 details summary, .cmpone details summary')).join('|'), all: (await say(page, '.cmp')).join(' ') };
@@ -265,7 +265,7 @@ test('0.39.0b16 Compare on history goes by whose doing Home Assistant recorded e
   fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
   await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
   await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
-  const n = new Date(), dawn = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + 5.5 * 3600, at = (s, brightness) => ({ s: 'on', a: { brightness }, lu: dawn + s });
+  const dawn = fake.hourOf(1, 5.5), at = (s, brightness) => ({ s: 'on', a: { brightness }, lu: dawn + s });
   fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 20 }, lu: from / 1000 }, at(2, 60), at(30, 200), at(3600, 20), at(3700, 200)], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
   fake.past = { whose: { [LIGHT]: [[dawn + 2, K, dawn + 0.1], [dawn + 3600, 'user', null], [dawn + 3700, 'user', null]] } };
   await time(page, '05:00'); await open(page); await over(page);
@@ -288,7 +288,7 @@ test('0.39.0b14 Compare on history: a rule the record had broken by a value left
   fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
   await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
   await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
-  const n = new Date(), dawn = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + 5.5 * 3600;
+  const dawn = fake.hourOf(1, 5.5);
   fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 20 }, lu: from / 1000 }, { s: 'on', a: { brightness: 60 }, lu: dawn + 2 }, { s: 'on', a: { brightness: 200 }, lu: dawn + 30 }], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }, { s: 'on', a: {}, lu: dawn + 4 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
   await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.alias = 'Dawn light now'; b._tuneDraw(); });
   await open(page); await over(page);
@@ -305,7 +305,7 @@ test('0.39.0b15 Compare on history: a change seen ten minutes after the command 
   fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat('history');
   await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, x: 1 });
   await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
-  const n = new Date(), dawn = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(n - 864e5)) + 'T00:00:00-05:00') / 1000 + 5.5 * 3600;
+  const dawn = fake.hourOf(1, 5.5);
   fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 20 }, lu: from / 1000 }, { s: 'on', a: { brightness: 200 }, lu: dawn + 601 }], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }, { s: 'on', a: {}, lu: dawn + 600 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
   await time(page, '05:00');
   await open(page); await over(page);

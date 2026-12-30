@@ -315,10 +315,14 @@ test('0.39.0 Explore on a function that runs every day: the day is told once, an
 // an outside audit (D02): a lamp that motion turned on at once, and seven o'clock off, was said to go as a day with nothing done does
 test('0.39.0b14 Shake it: what ends alike is told by its example, with for how long, and how far the others lie from it', async ({ browser, fake }) => {
   test.setTimeout(240000);
+  // (the lamp's hour is ten hours from now by the home's clock, whenever the test runs: a day tried from inside that hour ends before the
+  // lamp is put out, and on a day with nothing done it is then on for less than the hour. Written as six and seven o'clock, this failed
+  // on GitHub in the one hour of the day that is six to seven in the home's zone)
+  const H = Number(new Intl.DateTimeFormat('en-GB', { timeZone: fake.config.time_zone, hour: '2-digit', hourCycle: 'h23' }).format(new Date())), hour = (n) => String((H + n) % 24).padStart(2, '0') + ':00:00', AHEAD = 10;
   const { page } = await imported(browser), P = 'binary_sensor.porch_motion', V = 'light.porch', O = 'binary_sensor.porch_door', at = (t) => ({ trigger: 'time', at: t });
   await fake.setState(P, 'off', { friendly_name: 'Porch motion', device_class: 'motion' }); await fake.setState(V, 'off', { friendly_name: 'Porch lamp' }); await fake.setState(O, 'off', { friendly_name: 'Porch door', device_class: 'door' });
-  await loadFunction(fake, { automation: [{ id: 'm1', alias: 'Motion or dawn', mode: 'single', triggers: [{ trigger: 'state', entity_id: P, to: 'on' }, at('06:00:00')], conditions: [{ condition: 'state', entity_id: V, state: 'off' }], actions: [{ action: 'light.turn_on', target: { entity_id: V } }] },
-    { id: 's1', alias: 'Stop at seven', mode: 'single', triggers: [at('07:00:00')], conditions: [], actions: [{ action: 'light.turn_off', target: { entity_id: V } }] },
+  await loadFunction(fake, { automation: [{ id: 'm1', alias: 'Motion or dawn', mode: 'single', triggers: [{ trigger: 'state', entity_id: P, to: 'on' }, at(hour(AHEAD))], conditions: [{ condition: 'state', entity_id: V, state: 'off' }], actions: [{ action: 'light.turn_on', target: { entity_id: V } }] },
+    { id: 's1', alias: 'Stop an hour on', mode: 'single', triggers: [at(hour(AHEAD + 1))], conditions: [], actions: [{ action: 'light.turn_off', target: { entity_id: V } }] },
     { id: 'o1', alias: 'Door left open', mode: 'single', triggers: [{ trigger: 'state', entity_id: O, to: 'on', for: '00:15:00' }], conditions: [], actions: [{ action: 'persistent_notification.create', data: { message: 'open' } }] }] }, 'Porch');
   const now = Date.now() / 1000;
   fake.history = Object.fromEntries([P, O].map((k) => [k, ['off', 'on', 'off'].map((s, i) => ({ s, lu: now - 6 * 86400 + i * 3600, a: {} }))]));
