@@ -136,6 +136,13 @@ The parts of the board's class and their registry, the actions, drawing, and the
   nowhere else. **What it is of is told by whoever worked it out, from what it was really given** (0.39.0b11): the integration
   used to work out what a check "ran on" when its result arrived, so a config saved while it ran was taken for the one it had run on
   (sandbox.md, "A check's answer and what it was given").
+  **What came of a check here, and whether it stands, is one machine** (0.39.0b16, `lib/confirm.js`: `Confirms`, plain data, no clock and no page): a run
+  was made (`ran`), Home Assistant took it, refused it or said nothing (`heard`), it is run again (`due`). It was four fields in `ui/problems.js`, and each
+  round found an order of events they had wrong. `tests/confirm.test.js` plays *every* order of runs, changes, answers late, lost and doubled, to a depth of ten (`FB_DEEP` for more)
+  and holds each to what may be said: never a pass of what was refused, never waiting for an answer that can't come. A new thing that can happen to a check is a new move there first.
+  **Two answers are told apart by which look they are of** (`Checks.looking`, `look()`; `Latest` on the page), never by a clock or the order they came in. What the page takes from an
+  answer in `lib/boardsync.js`: the checks and their marks go by `rev`, what came of them by `look`, the rest of the shared data by its own revision. State taken from an answer
+  without one of these is a late answer waiting to undo a newer one.
 - **The drawer** (0.24.0, `lib/drawer.js`, `this._dw`): one thing open in the side drawer at a time. Every opener
   calls `this._dw.open(mode, data)` (the state is `this._dw.state`, `{ mode, ...data }`; `_dw.current(st)` tells an
   async renderer its drawer was replaced) and `_closeDrawer()` calls `close()`; a mode's leaving is its hook in

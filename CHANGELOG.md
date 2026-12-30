@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+0.39.0b16 has what an outside review found in 0.39.0b15, and what lay behind the findings of the last rounds: the sandbox now reads every action by
+Home Assistant's own list of what each takes, and where it doesn't know what an action comes to it says so, and nothing that goes by it passes.
+0.39.0b15 wasn't published: this has all of it.
+
+### Added
+
+- **What isn't known in the sandbox is told apart from what is.** An action of an integration's own, a scene it can't read, a thermostat only told to
+  turn on: what comes of those isn't known, the Timeline says so, and a check that something in it goes by says **can't tell**, with what it
+  was. Such a check could pass. It is known again as soon as it is set.
+- **The documentation lists every action the sandbox does** ([The actions it does](docs/sandbox.md#the-actions-it-does)), and what of each is left out.
+- **The sandbox does more**: a thermostat's humidity and swing, a cover's tilt, a fan's direction, steps and presets, a humidifier's humidity and mode, a player's
+  source, shuffle, repeat and volume steps, away mode, a list's options, a scene made on the way (to put lights back as they were), and what a
+  script answers.
+
+### Changed
+
+- **An action is refused as Home Assistant refuses it**, and the run stops there: a value it doesn't take, one that is missing, a mode the thing hasn't got, a
+  fan with no speeds told one, a call with nothing to do it to. The sandbox went on as if it had worked.
+- **What is unavailable is passed over**, as in Home Assistant. The sandbox turned it on.
+- **`homeassistant.turn_on` does nothing to a cover, a valve or a lock**, as in Home Assistant, which has no such action for them. The sandbox opened or locked
+  them. A group is its members.
+- **A cover stopped on its way** is open, part of the way, and where isn't known. One stopped as it closed read as closed.
+
+### Fixed
+
+- **A light is told what it can do, as Home Assistant tells it**: a brightness beside a white level, a color for a light that has only some of the ways to tell
+  one, a step of brightness that isn't a whole number. A color set one way is told in all of them, so a trigger on the hue hears a color set by name.
+- **A light that goes off has no brightness and no color**, and comes back with those it had.
+- **A check that was refused is no pass until a run of it has been taken**: not while the next one is on its way, not when its answer is lost, and not
+  when an older answer arrives late.
+- **Compare on recorded history says whose value it is** that the record is held to: the saved version's, where the edited one sets another, or at another time.
+- **Two answers about the same checks can't come in the wrong order any more**: each says which look at them it is of.
+- **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
+  (`timestamp`).
+
 ## 0.39.0b15 (2026-12-29)
 
 0.39.0b15 has what an outside review found in 0.39.0b14, most of it in what that version had just changed, and what 0.39.0b14's own last

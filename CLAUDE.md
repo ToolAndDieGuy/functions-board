@@ -17,7 +17,9 @@ whole home. Published through HACS. Read this before changing anything.
   and back, and what needs you first), b11 (answers say what they rest on), b12 (Explore on a full function over a
   slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
-  same, asked of b14's own fixes: a thing is measured where it is). **It is being tried on a real home. No other new
+  same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: a service is read by Home
+  Assistant's own list, what isn't known is no pass, and whether an answer stands is one machine). b14 and b15 weren't
+  published. **It is being tried on a real home. No other new
   feature goes into 0.39.**
 - **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
@@ -62,7 +64,7 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 4. **The map**: after changing which part of the board calls which, `node scripts/gen_registry.js` (see Parts and the
    registry, `docs/dev/structure.md`).
 
-**Ten rules that end most faults here** (0.39.0b9 to b12: 59 findings had a dozen causes between them):
+**Eleven rules that end most faults here** (0.39.0b9 to b16: what the outside reviews found had a dozen causes between them):
 
 - **The board's own data is changed through one door** (`functions_board/change`: `boarddata.py`; the page's side is
   `_boardChange` in `ui/saved.js`). A change names each thing and what it was read as, all of it happens or none, and
@@ -77,6 +79,10 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 - **"Nobody saw it" is never "it didn't happen".** A count, or a "never", is said with the time it is known for.
 - **A limit on what is shown never sits where the evidence is made**, and a limit on what is looked at travels with the
   answer. A log cut to twelve attributes made rules pass.
+- **What isn't known is never a pass, and a fix adds no guess.** What the sandbox can't know is marked by whoever leaves it so,
+  and noted as it is read (`engine_vague.js`). No threshold or rule of thumb unless the answer says it is one and a
+  verdict resting on it is "can't tell" (the table in `docs/dev/sandbox.md`); no second telling of something Home
+  Assistant knows without a generated check that holds it to Home Assistant; no claim about every case held by a few.
 - **A tool is measured on a full function over a slow connection** (the weekly reference home: 80 ms on every answer),
   not on six pieces beside the server.
 - **One reader of a thing, one place for a question.** Before writing a second, look for the first and widen it. What a
@@ -283,7 +289,8 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     - **services**, one module each, knowing nothing of the board's class: `clock.js` (`Clock`), `link.js` (`Link`),
       `store.js` (`Store`), `draw.js` (`morph`), `writer.js` (`Writer`, `isWrite`, `errText`: the write gateway),
       `recorder.js` (`Recorder`: undo made by the gateway), `change.js` (`applyChanges`, `changeMoved`: one way to
-      change things), `boardsync.js` (`BoardSync`: the board's own data), `homesnap.js` (`HomeSnapshots`), `drag.js`
+      change things), `boardsync.js` (`BoardSync`: the board's own data), `confirm.js`
+      (`Confirms`: whether what came of a check still stands; `Latest`), `homesnap.js` (`HomeSnapshots`), `drag.js`
       (`dragPlace`), `drawer.js` (`Drawer`, `EditorWatch`), `offload.js` (`Offload`),
       `laywork.js` (layout and routes as jobs, `JobCache`) and `layworker.js` (the one worker).
     - **pages and navigation**: `router.js` (`parseRoute`, `routePath`), `home.js` (`homeNeeds`, `homeCounts`,
@@ -300,7 +307,8 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
       arrows look, the board's and the Map's), `frames.js`, `bundles.js`, `connectors.js`, `sections.js`, `clean.js`
       (`cleanLayout`).
     - **the sandbox** (`sandbox/`; `docs/dev/sandbox.md`): `engine.js` (`class Sandbox`, with `engine_*.js`) on
-      `values.js`, `templates.js`, `feeds.js`, `devices.js` and `effects.js`; `render.js` (`Renders`, a service: the one
+      `values.js`, `templates.js`, `feeds.js`, `devices.js`, `effects.js` (with `lights.js`, `colors.js`), `asked.js` (a call read
+      by the generated `services.js`) and `engine_vague.js` (what isn't known, and who went by it); `render.js` (`Renders`, a service: the one
       place that asks Home Assistant for a simulated run's templates, together and each question once); `checks.js` (`cleanCheck`, `runCheck`),
       `rules.js` (what a run is held to all the way through), `outcome.js` (what a run did and how it ended, for everyone who asks),
       `compare.js` (an edit against what is saved); `replay.js` and `past.js` (recorded history); `explore.js`,
@@ -328,7 +336,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   - `tests/board/yamlhome.js`: a function written as Home Assistant YAML (the Diagnostics dialog's "YAML of a function",
     read into JSON) loaded into the fake under a label of its own, with a state for everything it names; for layout work
     on shapes like a real home's. Its fixtures are invented; a real home's YAML stays out of the repo.
-- `scripts/`: `bump.js` (version), `gen_registry.js` (the registry's log; `--check`, `--prune`), `release_zip.py` (the
+- `scripts/`: `bump.js` (version), `gen_sandbox_services.py` (what each service takes; `--check` weekly), `gen_registry.js` (the registry's log; `--check`, `--prune`), `release_zip.py` (the
   zip HACS installs, compared with the commit) and `release_order.py` (whether a version would be first in GitHub's
   list), both run by the release job, `gen_sandbox_triggers.py` (`docs/dev/sandbox.md`), `gen_entity_states.py` and
   `gen_entity_attrs.py` (Home health's facts about Home Assistant; `--check` weekly), `gen_template_catalog.py`,

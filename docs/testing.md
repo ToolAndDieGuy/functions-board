@@ -72,6 +72,9 @@ where it went differently.
 - a template read Home Assistant itself instead of the check's states (it reads something the check didn't capture);
 - an automation has a step, a device action or a trigger the sandbox doesn't follow (a "doesn't run" about one whose
   trigger it can't follow can't be told);
+- something in it goes by what an action leaves [unknown](sandbox.md#what-isnt-known): an action the sandbox doesn't do, a value it doesn't
+  know, what an action answers. It says which, and of what;
+- it tells something to do that isn't there;
 - it's about an automation or script that isn't there any more (deleted, or it couldn't be read);
 - the sandbox stopped it at its step limit (it may loop);
 - it reads something it didn't capture: its state then is your home's now, not the check's (record it again to capture

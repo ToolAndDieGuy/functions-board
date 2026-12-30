@@ -206,3 +206,9 @@ Earlier ones are with the thing they are about.
   finished growing* off three seconds (now `keepInSight`, `lib/draw.js`, which goes by what the person does). *This is the answer I told of* was read off
   its being the same object, so a refusal was lost when a second run had said the same (`_checksTold`). And two mutants went uncaught: a test whose
   numbers came out alike either way, and one that something else put right now and then. **A check holds one thing still and moves the other.**
+- **Five findings, and the cause behind four rounds of them** (after 0.39.0b15: an outside audit of it). The findings kept coming from four places, and two
+  thirds of them from the fix before. The board gives verdicts, which are claims about *every* case, and they were held by cases. It worked out again what Home
+  Assistant knows (what a service does), it answered where it didn't know, and a protocol lived as four fields and a clock. → **Before fixing a finding, ask which of three it is.**
+  *Something Home Assistant knows*: read it from there, by a script or as it runs (`services.js`). *An edge that fails open*: outside what is held to Home Assistant the answer
+  is "can't tell", and the code that reads is what notices, not the code that remembers to ask (`engine_vague.js`). *A claim with no property*: state it, and try it on
+  made-up cases or on every order there is (`confirm.test.js`, `services.test.js`). A fix that adds a case to a list is none of these, and is the next finding.

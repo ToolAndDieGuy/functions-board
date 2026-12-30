@@ -32,6 +32,10 @@ of its own. `test_older_page.py` holds every command to `fixtures/commands.json`
 add the one of the last full release and of the last pre-release (the file's head says how). And try the update itself on a home with its
 page open: that is how this was found.
 
+**The slow checks come before the number** (0.39.0b16). A version was bumped, approved and then stopped by a weekly job, twice, and each number was spent. So for any version, before
+`scripts/bump.js`: the weekly jobs on the branch (`jitter`, `mutants` and `diff` for a pre-release; all of them for a full release) and the update tried on a home with its pages open. Bump on
+green, and change nothing but the version after it.
+
 **A full release, step by step.** Its short notes in `docs/releases/X.Y.Z.md` (see Conventions); the weekly jobs run on
 the code that will go out, one by one (`minimum`, `beta`, `strict`, `jitter`, `mutants`, `monkey`, `diff`, `pause`: `gh
 api -X POST repos/{owner}/{repo}/actions/workflows/weekly.yml/dispatches -f ref=<branch> -f "inputs[only]=<job>"`);

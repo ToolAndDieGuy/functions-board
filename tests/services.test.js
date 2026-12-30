@@ -2,6 +2,8 @@
 // passed over in silence: every field of every service the sandbox does makes a difference to what comes of it, or is in LEAVES with why;
 // and what the sandbox doesn't do leaves its entity unknown, which nothing that goes by it can pass for (engine_vague.js).
 'use strict';
+const fs = require('fs');
+const path = require('path');
 const lib = require('./lib/board-lib.js');
 const { check } = require('./lib/check.js');
 const { SERVICES, LEAVES, sbxEffect, sbxRefuse, sbxNothing, asked, Sandbox, runCheck } = lib;
@@ -48,6 +50,14 @@ const ENGINE = new Set(['automation.turn_off', 'automation.trigger', 'timer.star
   check('0.39.0b16 ... what is said to make none is there and makes none', stale.size === 0 && Object.values(LEAVES).every((w) => w.length > 8), [...stale]);
   check('0.39.0b16 ... and each value this tries is one the service takes', refused.length === 0, refused);
   check('0.39.0b16 of all that Home Assistant\'s own list has, what the sandbox doesn\'t do is this and no more', undone.sort().join() === 'media_player.join,media_player.unjoin,vacuum.send_command', undone);
+}
+// the list in docs/sandbox.md is the sandbox's own (FB_DOCS=1 node tests/services.test.js writes it)
+{
+  const file = path.join(__dirname, '..', 'docs', 'sandbox.md'), text = fs.readFileSync(file, 'utf8'), kinds = new Map();
+  for (const svc of Object.keys(SERVICES)) { const [dom, s] = svc.split('.'), of = /\.reload$/.test(svc) ? null : ENGINE.has(svc) ? 'does' : sbxNothing(svc) ? 'nothing' : THINGS[dom].some((th) => Object.keys(SERVICES[svc].f).concat('').some((k) => { const r = asked(svc, Object.fromEntries(Object.entries(SERVICES[svc].f).filter(([x]) => x === k || (SERVICES[svc].req || []).includes(x)).map(([x, v]) => [x, two(v)[0]]))); return r.p && sbxEffect(dom, s, th, r.p, cx); })) ? 'does' : 'not'; if (!of) continue; if (!kinds.has(dom)) kinds.set(dom, { does: [], nothing: [], not: [], left: new Set() }); kinds.get(dom)[of].push(s); if (of === 'does') Object.keys(SERVICES[svc].f).forEach((k) => { if (LEAVES[k] || LEAVES[`${svc} ${k}`]) kinds.get(dom).left.add(k); }); }
+  const l = (a) => [...a].map((x) => '`' + x + '`').join(', '), rows = [...kinds].map(([dom, k]) => `| \`${dom}\` | ${l(k.does)} | ${[k.nothing.length ? `${l(k.nothing)}: changes nothing it tells` : '', k.not.length ? `${l(k.not)}: not done` : ''].filter(Boolean).join('; ')} | ${l(k.left)} |`);
+  const want = ['<!-- actions -->', '| Kind | Done | Listed only | Left out |', '|---|---|---|---|', ...rows, '<!-- /actions -->'].join('\n'), re = /<!-- actions -->[\s\S]*<!-- \/actions -->/;
+  if (process.env.FB_DOCS) fs.writeFileSync(file, text.replace(re, want)); else check('0.39.0b16 the documentation lists what the sandbox does, as it is (FB_DOCS=1 writes it)', (re.exec(text) || [''])[0] === want);
 }
 // how a value is read, by kind, as Home Assistant's validators read it
 {

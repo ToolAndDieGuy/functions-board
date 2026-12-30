@@ -423,9 +423,10 @@ starting and stopping, and device triggers you press.
 
 **Conditions**: state, numeric state, template, time, trigger, zone, sun, device (on an entity), and `and`, `or`, `not`.
 
-**Actions**: service calls on helpers, lights, switches, covers, locks, climate, timers, counters, selects and more;
+**Actions**: service calls on helpers, lights, switches, covers, locks, climate, timers, counters, selects and more
+([all of them](#the-actions-it-does)), read by Home Assistant's own list of what each takes; scenes, also ones made on the way;
 `mqtt.publish`; scripts; `choose`, `if`, `repeat`, `parallel`, `sequence`, `variables`, `wait_template`,
-`wait_for_trigger` (any of those triggers), `delay`, `stop`, `event`, `continue_on_error`; and the run modes (single,
+`wait_for_trigger` (any of those triggers), `delay`, `stop` (and what a script answers), `event`, `continue_on_error`; and the run modes (single,
 restart, queued, parallel) with `max`.
 
 **Helpers that follow what they read**: template sensors and binary sensors, min/max sensors, threshold sensors and
@@ -433,8 +434,8 @@ binary sensors, light and switch groups, by the same rules, rounding and hystere
 automation hears the change. MQTT entities follow their topics through their own templates, with `off_delay` and
 `expire_after`.
 
-Notifications, TTS and log messages are listed as messages. Any other call it doesn't know the effect of is listed as
-one it would make. A change that sets off more than 2,000 steps is stopped as a loop.
+Notifications, TTS and log messages are listed as messages. Any other call is listed as one it would make, and what it may
+have changed [isn't known from then on](#what-isnt-known). A change that sets off more than 2,000 steps is stopped as a loop.
 
 ## What it can't show you
 
@@ -443,15 +444,71 @@ one it would make. A change that sets off more than 2,000 steps is stopped as a 
 - **Devices answer at once**, unless the Device row says otherwise. Values don't change by themselves: a temperature
   stays where it is until you set it. Helpers worked out from something else (a derivative, a utility meter,
   statistics) stay as they are unless you set them.
-- **Some calls change nothing here**: device actions and services the sandbox doesn't know are listed as calls
-  it would make, without their effect. A scene made in Home Assistant's editor does set what it holds; one set up in
-  YAML is listed as a call.
+- **Some calls aren't done here**: device actions and services the sandbox doesn't know are listed as calls it would make.
+  A scene made in Home Assistant's editor does set what it holds; one set up in YAML is listed as a call. What they may have
+  changed isn't known afterwards (below).
 - **Templates that read locations** (`closest()`, `distance()`) read your real home, and are marked *partly real*.
 - **Time only moves when you move it.** Everything else happens at once, so races between automations that depend on
   real timing won't show.
 
 A sandbox run shows what your configuration says should happen. It doesn't prove your devices, integrations or the rest
 of your home will do it.
+
+## What isn't known
+
+Some of what an action does can't be told here: an action of an integration's own, a scene set up in YAML, which mode a thermostat
+goes to when it's only told to turn on, how bright a light is that comes on by a profile, what a player plays. The sandbox still
+shows what it had, and a line on the Timeline says what isn't known: *"What Hall thermostat comes to isn't known here: its state."*
+
+- **It counts only where something goes by it.** A condition, a trigger, a template, a helper or a check that reads it can't be told
+  from this run, and a saved check says **can't tell**, with what it was. If nothing reads it, nothing is said against the check.
+- **It is known again once it is set.** A light turned on is on, whatever it was before. A toggle, or a step up from a brightness that isn't
+  known, is as unknown as what it started from, and so is a helper worked out from it.
+- **What an action answers** (a weather forecast, say) isn't known either. What a script of yours answers is.
+- **An action nobody can say the reach of** (one the sandbox doesn't know that names no entity, `shell_command` or `rest_command`) is
+  listed, and that is all that is said of it.
+
+**An action is refused as Home Assistant refuses it**, and the run stops there: a value that isn't one the action takes
+(`temperature: warm`), one that has to be there and isn't, a mode the thermostat hasn't got, a fan with no speeds told one. Something in an
+action that Home Assistant's own list doesn't have (it may be a newer one's) makes a check that runs it **can't tell**. An entity that is
+unavailable is passed over, as there.
+
+## The actions it does
+
+Every value an action takes makes a difference here, but those in the last column. This list is written from the sandbox itself
+(Home Assistant 2026.12), and a test holds the two together.
+
+<!-- actions -->
+| Kind | Done | Listed only | Left out |
+|---|---|---|---|
+| `alarm_control_panel` | `alarm_arm_away`, `alarm_arm_custom_bypass`, `alarm_arm_home`, `alarm_arm_night`, `alarm_arm_vacation`, `alarm_disarm`, `alarm_trigger` |  | `code` |
+| `automation` | `toggle`, `trigger`, `turn_off`, `turn_on` |  |  |
+| `button` | `press` |  |  |
+| `climate` | `set_fan_mode`, `set_humidity`, `set_hvac_mode`, `set_preset_mode`, `set_swing_horizontal_mode`, `set_swing_mode`, `set_temperature`, `toggle`, `turn_off`, `turn_on` |  |  |
+| `counter` | `decrement`, `increment`, `reset`, `set_value` |  |  |
+| `cover` | `close_cover`, `close_cover_tilt`, `open_cover`, `open_cover_tilt`, `set_cover_position`, `set_cover_tilt_position`, `stop_cover`, `stop_cover_tilt`, `toggle`, `toggle_cover_tilt` |  | `speed` |
+| `fan` | `decrease_speed`, `increase_speed`, `oscillate`, `set_direction`, `set_percentage`, `set_preset_mode`, `toggle`, `turn_off`, `turn_on` |  |  |
+| `humidifier` | `set_humidity`, `set_mode`, `toggle`, `turn_off`, `turn_on` |  |  |
+| `input_boolean` | `toggle`, `turn_off`, `turn_on` |  |  |
+| `input_button` | `press` |  |  |
+| `input_datetime` | `set_datetime` |  |  |
+| `input_number` | `decrement`, `increment`, `set_value` |  |  |
+| `input_select` | `select_first`, `select_last`, `select_next`, `select_option`, `select_previous`, `set_options` |  |  |
+| `input_text` | `set_value` |  |  |
+| `light` | `toggle`, `turn_off`, `turn_on` |  | `flash`, `transition` |
+| `lock` | `lock`, `open`, `unlock` |  | `code` |
+| `media_player` | `clear_playlist`, `media_next_track`, `media_pause`, `media_play`, `media_play_pause`, `media_previous_track`, `media_seek`, `media_stop`, `play_media`, `repeat_set`, `select_sound_mode`, `select_source`, `shuffle_set`, `toggle`, `turn_off`, `turn_on`, `volume_down`, `volume_mute`, `volume_set`, `volume_up` | `join`, `unjoin`: not done | `extra`, `media`, `media_content_id`, `media_content_type` |
+| `number` | `set_value` |  |  |
+| `remote` | `toggle`, `turn_off`, `turn_on` | `delete_command`, `learn_command`, `send_command`: changes nothing it tells | `activity` |
+| `select` | `select_first`, `select_last`, `select_next`, `select_option`, `select_previous` |  |  |
+| `siren` | `toggle`, `turn_off`, `turn_on` |  | `tone`, `volume_level` |
+| `switch` | `toggle`, `turn_off`, `turn_on` |  |  |
+| `text` | `set_value` |  |  |
+| `timer` | `cancel`, `change`, `finish`, `pause`, `start` |  |  |
+| `vacuum` | `clean_area`, `clean_spot`, `pause`, `return_to_base`, `set_fan_speed`, `start`, `stop` | `locate`: changes nothing it tells; `send_command`: not done | `cleaning_area_id` |
+| `valve` | `close_valve`, `open_valve`, `set_valve_position`, `stop_valve`, `toggle` |  |  |
+| `water_heater` | `set_away_mode`, `set_operation_mode`, `set_temperature`, `turn_off`, `turn_on` |  |  |
+<!-- /actions -->
 
 ## How close to Home Assistant it is
 

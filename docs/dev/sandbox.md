@@ -9,6 +9,7 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   `engine_you.js` (what the person does, and could), `engine_states.js` (states, events, MQTT, what follows),
   `engine_triggers.js`, `engine_runs.js` (runs, templates, conditions) and `engine_actions.js`. Beside it: `values.js`
   (limits, times, values as Python has them), `feeds.js` (helpers that follow, MQTT), `effects.js` (what an action does),
+  `asked.js` (what a call says, read by the generated `services.js`), `engine_vague.js` (what isn't known), `lights.js` and `colors.js` (a light told to turn on),
   `devices.js` (per-entity, device and Z-Wave triggers; the generated `SBX_ETRIG`), `render.js` (`Renders`: what is asked of Home Assistant), `templates.js` (`sbxRewrite`,
   `SBX_PRELUDE`), `checks.js`, `replay.js` (history), `explore.js` (coverage, and the steps a search does), `reach.js`, `shake.js`, `suggest.js` (Explore). One engine: the files are mixed
   into one class, and a name in two of them is refused.
@@ -283,6 +284,42 @@ Decided without the maintainer, cheap to change: at most three other values a th
 **A conflict's mark and names** (0.39.0b4): `conflictSig(c, idOf)` tells what the two start from by the registry's id
 (`_cflId`: `_entMap.get(e).id`, the entity ID where the registry has none), so a rename of it is no other question; the
 key's three entities follow a rename in `setaside.py`. `conflictMeant` also takes a mark signed by entity IDs (b1 to b3).
+
+## 0.39.0b16: the edge of what the sandbox knows
+
+Two thirds of the findings of four audits lay in the fix of the one before, and most were of one kind: the sandbox did *part* of what an action
+says, and answered as if it had done all of it. So what an action says, and what isn't known afterwards, are each one thing now.
+
+**A call is read by Home Assistant's own list** (`services.js`, 144 services, written by `scripts/gen_sandbox_services.py` from the schemas a set-up
+Home Assistant has; `--check` weekly; a part of a schema the script doesn't know is an error in it). `asked(svc, data, who)` gives each field as a value, as
+Python reads it, or what is refused (`bad`), or the fields the list hasn't got (`odd`: a newer Home Assistant's, maybe: the gap `field`). Nobody
+else reads a call's fields. `needs` is what an entity has to be able to do (`cant`): named itself, the call stops; as one of an area, it is passed over.
+
+**Every field makes a difference or is in `LEAVES` with why** (`effects.js`). `tests/services.test.js` gives each field of each service two values and
+looks whether anything comes out otherwise. When Home Assistant adds a field, regenerating the list makes that test name it: decide what it does. The same test
+says which services aren't done (three), and holds the list in `docs/sandbox.md` to it (`FB_DOCS=1 node tests/services.test.js` writes it).
+
+**What isn't known is kept by the engine and noted as it is read** (`engine_vague.js`). An effect says what of its outcome it can't know (`{ vague }`: `''` the state,
+an attribute's name, `media_*`, `*`); a service that isn't done leaves its entities unknown whole (`_blur`). `get(id)`, which everything that goes by an
+entity asks, hands out what is known and notes in `leaned` what was read that isn't: **a new reader needs to know nothing of it**. `_now(id)` is for
+what *sets* an entity (it reads what is there to put something on it), and for the list of what a check read. What was handed to a trigger (`old`, `nu`) keeps what
+was known when it was read. A template is noted by its text (`_asks`, the one way to ask for one), as it is given more than it reads. A helper worked out from what isn't known
+isn't known (`_apart`, `_follow`), nor is a toggle or a step (`sbxTaint`: the effect is tried with other values there, and what comes out otherwise isn't
+known). `checks.js` makes a gap of each (`vague`, `answer`), and a rule can't be told of what was unknown at any point (`everVague`). Explore proposes nothing about it.
+
+**What is taken for granted**, on purpose, and said in the docs: a device does what it is told, at once (a player turned on is `on`, an alarm armed is armed), and a code is
+the right one. An action that names no entity and isn't known is listed, and no more: what it does may be anything.
+
+**Numbers that stand for something nobody knows.** A fix may add one only where the answer says it is a guess and a verdict that rests on it is "can't tell". Those there are:
+
+| | What it says | What stands behind it |
+|---|---|---|
+| `OWN_WAY` 60 s (`compare.js`) | how long a recorded change may be the automations' own | tried with and without: the verdict that hangs on it is "can't tell" |
+| `BACK` 10 s | a light that says it is there and then tells the way | the same |
+| `LAG` 2 s | a device that answered quickly | only a rule with a time; else "can't tell" |
+| `onLine`'s tolerances | a color on its way between two | the same as `OWN_WAY` |
+| `MOMENT` 1 s (`outcome.js`) | two lengths of time that are told apart | words only: no verdict |
+| `LEFT_MS`, `TOLD_MS` (`ui/problems.js`) | when a refused check is tried again, when an answer is told anew | when to ask, never what the answer is (`lib/confirm.js`) |
 
 ## 0.39.0b13: what a value means is part of it
 
