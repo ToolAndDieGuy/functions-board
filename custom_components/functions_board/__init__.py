@@ -33,6 +33,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from . import joined, services, websocket
+from .bench.host import Host, copied as bench_copied
 from .entities import BOARD_DEVICE, PLATFORMS, Hub
 from .checks import Checks
 from .gateway import Gateway, Refused
@@ -40,7 +41,6 @@ from .kept import KeptItems
 from .missing import MissingRefs
 from .nodered import NodeRedKept
 from .reader import Reader
-from .render import Renderer
 from .snapshots import Snapshots
 from .pause import Pause
 from .storage import Kept, remove_all
@@ -111,8 +111,8 @@ class BoardData:
     missing: MissingRefs | None = None
     # Home Assistant's own template environments, normal and limited, for Template Studio (tplparse.environments)
     tpl_envs: dict[str, Any] = field(default_factory=dict)
-    # (0.39.0b12) what renders the templates of simulated runs, made when first asked (render.py)
-    renders: Renderer | None = None
+    # (0.39.0b16) the sandbox: Home Assistant's own core in a process of its own, started when first asked (bench/host.py)
+    bench: Host | None = None
     versions: Versions | None = None
     snapshots: Snapshots | None = None
     checks: Checks | None = None
@@ -152,12 +152,6 @@ class BoardData:
     putback: PutBack | None = None
     # (0.38.0, step 3) the functions as Home Assistant's devices and entities (entities.py), while the options have them
     hub: Hub | None = None
-
-    def renderer(self, hass: HomeAssistant) -> Renderer:
-        """What renders the templates of simulated runs; its compiled texts are kept for as long as the integration runs."""
-        if self.renders is None:
-            self.renders = Renderer(hass)
-        return self.renders
 
     @property
     def closed(self) -> str | None:
@@ -363,7 +357,7 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
             tmp.write_bytes(gzip.compress(body, 9, mtime=0))
             tmp.replace(gz)
     for old in cache.iterdir():
-        if old.name not in keep | {digest}:
+        if old.name not in keep | {digest} and not old.name.startswith("bench-"):
             shutil.rmtree(old, ignore_errors=True)
     return digest, dest
 
@@ -381,6 +375,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hass.http.async_register_static_paths([StaticPathConfig(f"{STATIC_V_URL}/{digest}", str(copy), True)])
         board.static_digests.add(digest)
     board.static_digest = digest
+    if board.bench is None:
+        board.bench = Host(hass, await hass.async_add_executor_job(bench_copied, cache))
     if not board.static:
         # backwards-compatible unversioned path for manual dashboard resources (no immutable caching)
         await hass.http.async_register_static_paths(
@@ -501,6 +497,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.log.stop()
     if board.heard:
         board.heard.stop()
+    if board.bench:
+        board.bench.close()
+        board.bench = None
     if board.switch:
         board.switch.stop()
     if board.pause:

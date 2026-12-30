@@ -15,7 +15,7 @@ const python = () => process.env.FB_PYTHON || ['venv314', 'venv', 'tests/venv'].
 let child = null, n = 0;
 const wait = new Map();
 function start() {
-  child = spawn(python(), [path.join(ROOT, 'custom_components', 'functions_board', 'bench', 'child.py')], { stdio: ['pipe', 'pipe', process.env.FB_BENCH_LOG ? 'inherit' : 'ignore'] });
+  child = spawn(python(), [path.join(ROOT, 'custom_components', 'functions_board', 'bench', 'child.py')], { env: Object.assign({}, process.env, { PYTHONHASHSEED: '0' }), stdio: ['pipe', 'pipe', process.env.FB_BENCH_LOG ? 'inherit' : 'ignore'] });
   readline.createInterface({ input: child.stdout }).on('line', (l) => { const m = JSON.parse(l); if (process.env.FB_BENCH_RAW) console.log('<', l.slice(0, 200)); if (m.ready) return; const w = wait.get(m.id); wait.delete(m.id); if (m.error && process.env.FB_BENCH_LOG) console.error('BENCH', m.error, m.trace); if (!wait.size) child.unref(); w(m); });
   child.on('exit', (code) => { const all = [...wait.values()]; wait.clear(); child = null; all.forEach((w) => w({ error: `the bench stopped (${code})` })); });
   child.stdout.unref && child.stdout.unref(); child.stdin.unref && child.stdin.unref();

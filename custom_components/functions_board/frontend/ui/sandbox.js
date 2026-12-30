@@ -165,7 +165,7 @@ export const sandboxPart = joinPart('sandbox', {
       if (this._data.ui.sbxWhole && !check) (await this._sbxReach(ids, cfgs)).forEach((k) => outside.add(k));
       const more = [...outside], moreCfgs = await Promise.all(more.map((k) => this._fetchConfig(k)));
       more.forEach((k, i) => { if (moreCfgs[i]) { ids.push(k); cfgs.push(moreCfgs[i]); } });
-      const g = { label, asks: [], tplN: 0, pre: check ? check.answers.slice() : [], outside, extra: extra || null };
+      const g = { label, asks: [], pre: check ? check.answers.slice() : [], outside, extra: extra || null };
       // what you do from here, so the run can be kept as a check: the states it starts from, the clock, the steps
       const now = check ? check.at : Date.now(), states = Object.assign({}, this._hass.states);
       extras.forEach((x) => {
@@ -204,10 +204,10 @@ export const sandboxPart = joinPart('sandbox', {
       const wholeNote = (outside.size ? [P('sbx_whole_n', outside.size, { list: [...outside].map((k) => this._boxName(k)).join(', ') })] : [])
         .concat(verOff.length ? [P('sbx_ver_off', verOff.length, { list: verOff.map((k) => this._boxName(k)).join(', ') })] : []);
       g.opts = {
-        states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote,
-        tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
+        states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote, bench: this._bench, full: true,
+        ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
         name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()), onLog: () => this._sbxLogged(),
-        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), prec: (id) => this._placesOf(id), actText: (a) => this._actText(a),
+        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), actText: (a) => this._actText(a),
         onPause: () => this._renderSbx(),
         derived, devMqtt: dt.mqtt, pressMore: (t) => this._pressMore(t), zwave: zw, devOf: (e) => this._devOfEnt(e),
       };
@@ -625,26 +625,11 @@ export const sandboxPart = joinPart('sandbox', {
       if (!this._sbxOn()) return;
       await this._sbxHistory('at', { from: t - 60e3, to: Math.min(Date.now(), t + 15 * 60e3) });
     },
-    // Home Assistant renders the template, pointed at the sandbox's states and clock (sbxRewrite)
-    // the engine that asks (the open sandbox's, or a saved check's being replayed) is the one whose states are read.
-    // opt.raw: the text as rendered, as Home Assistant's MQTT platforms take it (render_template would read "64.0" as
-    // the number 64; marked at both ends it stays text)
-    async _sbxTpl(t, vars, engine, opt) {
-      const g = this._sbx, eng = engine || (g && g.eng);
-      if (!eng) return { ok: false, err: 'closed' };
-      if (this._asFn == null) this._asFn = await this._sbxAsFn();
-      if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
-      if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
-      if (g && eng === g.eng) g.tplN++;
-      return this._renders.render(t, vars, eng, opt);
-    },
-    // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What
-    // if): the same stand-ins, with no sandbox open. states: { entity_id: { state, attributes, last_changed, last_updated } }
+    // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What if), with no sandbox open.
+    // states: { entity_id: { state, attributes, last_changed, last_updated } }
     async _sbxTplIf(t, states, vars) {
-      if (this._asFn == null) this._asFn = await this._sbxAsFn();
-      if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
-      if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
-      return this._renders.render(t, vars, { get: (id) => states[id], changed: new Map(Object.entries(states)), now: Date.now(), tz: this._hass.config && this._hass.config.time_zone, o: { prec: (id) => this._placesOf(id) } });
+      const eng = new Sandbox({ bench: this._bench, states: Object.assign({}, this._hass.states, states), items: [], now: Date.now(), tz: this._hass.config && this._hass.config.time_zone });
+      try { return await eng.render(t, vars); } catch (e) { return { ok: false, err: T('sbx_bench_no', { e: errText(e) }) }; }
     },
     // what the sandbox can't know, answered by you
     _sbxAsk(q) {

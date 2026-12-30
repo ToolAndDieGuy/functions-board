@@ -40,6 +40,8 @@ def _broker(hass: Any) -> Any:
             rec = Record.now
             raw = payload if isinstance(payload, bytes) else b"" if payload is None else str(payload).encode()
             line = rec.add("mqtt", f"mqtt:{topic}", text=topic, payload=raw.decode("utf-8", "replace"), by=who()) if rec is not None and rec.on else None
+            if rec is not None and rec.on:
+                rec.sent = True
             token = CAUSE.set(line)
             try:
                 self._async_mqtt_on_message(None, None, SimpleNamespace(topic=topic, payload=raw, qos=0, retain=False, timestamp=Clock.now, mid=0, properties=SimpleNamespace(), _topic=topic.encode()))

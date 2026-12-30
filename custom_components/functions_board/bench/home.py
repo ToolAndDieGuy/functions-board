@@ -125,7 +125,7 @@ class Home:
         eid = e["entity_id"]
         return _filled(er.RegistryEntry, {"entity_id": eid, "id": e.get("id") or f"bench{eid}", "unique_id": str(e.get("unique_id") or eid), "platform": e.get("platform") or "bench", "device_id": e.get("device_id"), "area_id": e.get("area_id"), "labels": set(e.get("labels") or ()),
                                              "name": e.get("name"), "original_name": e.get("original_name"), "device_class": e.get("device_class"), "original_device_class": e.get("original_device_class"), "capabilities": e.get("capabilities"), "supported_features": e.get("supported_features") or 0,
-                                             "hidden_by": er.RegistryEntryHider.USER if e.get("hidden_by") else None, "disabled_by": er.RegistryEntryDisabler.USER if e.get("disabled_by") else None, "translation_key": e.get("translation_key"), "config_entry_id": None})
+                                             "hidden_by": er.RegistryEntryHider.USER if e.get("hidden_by") else None, "disabled_by": er.RegistryEntryDisabler.USER if e.get("disabled_by") else None, "translation_key": e.get("translation_key"), "options": e.get("options") or {}, "config_entry_id": None})
 
 
 class Stage:

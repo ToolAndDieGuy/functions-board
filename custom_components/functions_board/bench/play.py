@@ -10,12 +10,14 @@ from collections.abc import Mapping
 import contextlib
 from functools import partial
 import json
+import logging
 import random
 from typing import Any
 
 from homeassistant import core
 from homeassistant.core import Context
-from homeassistant.helpers import script as script_helper
+from homeassistant.exceptions import TemplateError
+from homeassistant.helpers import script as script_helper, template
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send_internal
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.entity_platform import DATA_DOMAIN_ENTITIES
@@ -384,6 +386,35 @@ class Scenario:
             if (end := getattr(ent, "_end", None)) is not None and getattr(ent, "_state", None) == "active":
                 out.append({"at": round(end.timestamp() * 1000), "what": "timer", "key": eid})
         return sorted(out, key=lambda p: p["at"])
+
+    def found(self, told: set[str]) -> dict[str, Any]:
+        """What was gone by that whoever asked didn't send: as the home had it, to be held against what they have. Each told once."""
+        rec, own, out = self.stage.rec, self.play.get("states") or {}, {}
+        for eid in {*rec.reads, *rec.heard, *rec.changed} - told:
+            if eid not in own:
+                told.add(eid)
+                st = self.home.states.get(eid)
+                out[eid] = None if st is None else [st.state, int(st.last_updated.timestamp() * 1000)]
+        return out
+
+    def render(self, asked: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        """Templates as they come out as things stand now, with these variables: a value, or why there is none."""
+        out: list[dict[str, Any]] = []
+
+        async def all_of_them() -> None:
+            for x in asked:
+                wrong: list[str] = []
+                try:
+                    value = template.Template(str(x["t"]), self.stage.hass).async_render(dict(x.get("v") or {}), log_fn=lambda level, text, wrong=wrong: wrong.append(text) if level > logging.WARNING else None)
+                    json.dumps(value)
+                    out.append({"e": wrong[0]} if wrong else {"r": value})
+                except (TypeError, ValueError):
+                    out.append({"e": "its value can't be sent"})
+                except TemplateError as err:
+                    out.append({"e": str(err)})
+
+        self._run(all_of_them())
+        return out
 
     def tell(self, have: int = 0) -> dict[str, Any]:
         stage, rec = self.stage, self.stage.rec

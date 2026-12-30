@@ -83,6 +83,7 @@ export class Sandbox {
     }
   }
   _take(out) {
+    if (out.anew) { this.log.length = 0; this.have = 0; }
     const from = this.log.length;
     this.now = out.now; this.due = out.pending; this.going = out.going; this.reach = out.reach; this.halted = out.halted; this.dim = out.dim; this.broken = out.broken; this.lost = out.lost;
     this.changed = new Map(Object.entries(out.changed)); this.reads = new Set(out.reads); this.heard = new Set(out.heard);
@@ -110,6 +111,12 @@ export class Sandbox {
     const p = this._work.then(go);
     this._work = p.catch(() => {});
     return p;
+  }
+  // a template, as it comes out as things stand now: { ok, value } or { ok: false, err }, in Home Assistant's words
+  async render(t, vars) {
+    await this._work;
+    const [r] = (await this.o.bench.play(await this._set(), { steps: this.steps, answers: this.answers, sid: this.sid, have: this.have, render: [{ t, v: vars || {} }] })).rendered;
+    return 'r' in r ? { ok: true, value: r.r } : { ok: false, err: r.e };
   }
   // until all that was asked for is done
   settle() { return this._work; }

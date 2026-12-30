@@ -33,7 +33,7 @@ export class Bench {
       const names = new Set(JSON.stringify([play.items, play.scripts, play.derived, play.scenes]).match(ENTITY_RE) || []);
       for (const k in states) if (states[k] !== base[k] || names.has(k)) out[k] = states[k];
       for (const k in base) if (!states[k]) out[k] = null;
-      s = { key: benchId(), home: home.key, play: Object.assign({}, play, { states: out }) };
+      s = { key: benchId(), home: home.key, base, play: Object.assign({}, play, { states: out }) };
       this.sets.set(of, s);
     }
     return s;
@@ -46,6 +46,19 @@ export class Bench {
     const all = this.wait;
     this.wait = [];
     for (let i = 0; i < all.length; i += BATCH) this._ask(all.slice(i, i + BATCH));
+  }
+  // what a scenario went by that wasn't sent with it, as the home had it there: where the page has it otherwise (it changed in between, and
+  // one of the two hasn't heard of it yet) the page's is sent, and all of it is played again. An answer is of what the page says it is of
+  _other(set, found) {
+    const ms = (s) => Date.parse(s.last_updated || s.last_changed) || 0;
+    let n = 0;
+    Object.entries(found || {}).forEach(([id, was]) => {
+      const has = set.base[id] || null;
+      if (id in set.play.states || (!has && !was) || (has && was && has.state === was[0] && Math.abs(ms(has) - was[1]) <= 1)) return;
+      set.play.states[id] = has; n++;
+    });
+    if (n) set.key = benchId();
+    return n > 0;
   }
   async _ask(list, again) {
     const by = new Map();
@@ -60,7 +73,7 @@ export class Bench {
       const lost = [];
       xs.forEach((x, i) => {
         const r = got.plays[i] || { error: 'no answer' };
-        if (r.gone && !again) lost.push(x); else if (r.gone || r.error) x.rej(new Error(r.error || 'gone')); else x.res(r);
+        if (r.gone && !again) lost.push(x); else if (r.gone || r.error) x.rej(new Error(r.error || 'gone')); else if (this._other(x.set, r.found)) this.play(x.set, Object.assign({}, x.what, { have: 0 })).then((r2) => x.res(Object.assign(r2, { anew: true })), x.rej); else x.res(r);
       });
       // (it was let go of there: started again, or many sets later. All of it is said again)
       if (lost.length) { lost.forEach((x) => this.sent.delete(x.set.key)); this._ask(lost, true); }

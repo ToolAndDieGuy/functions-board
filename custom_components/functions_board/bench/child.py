@@ -18,6 +18,7 @@ if __name__ == "__main__":
     _pkg.__path__ = [_here]
     sys.modules[NAME] = _pkg
 
+import contextlib  # noqa: E402
 import json  # noqa: E402
 import logging  # noqa: E402
 import os  # noqa: E402
@@ -53,6 +54,7 @@ class Bench:
         self.homes: dict[str, Any] = {}
         self.sets: dict[str, tuple[str, dict[str, Any]]] = {}
         self.live: dict[str, Any] = {}
+        self.found: dict[str, set[str]] = {}  # configs → what of the home was gone by that they were not sent with, as told already
 
     def home(self, m: dict[str, Any]) -> Any:
         from functions_bench.home import Home  # noqa: PLC0415
@@ -66,11 +68,14 @@ class Bench:
         """Configs, and what of the home is another for them: what scenarios are played on."""
         self.sets.pop(m["key"], None)
         self.sets[m["key"]] = (m["home"], m["play"])
+        self.found[m["key"]] = set()
         _room(self.sets, SETS)
+        _room(self.found, SETS)
         return True
 
     def play(self, m: dict[str, Any]) -> dict[str, Any]:
         """A scenario's steps, from the first: one that stands where they begin goes on from there."""
+        from functions_bench.given import given  # noqa: PLC0415
         from functions_bench.play import Scenario  # noqa: PLC0415
 
         of = self.sets.get(m["set"])
@@ -93,6 +98,11 @@ class Bench:
             else:
                 s.go(steps[len(s.done):])
             out = s.tell(m.get("have") or 0)
+            if m.get("render"):
+                out["rendered"] = s.render(m["render"])
+            if m.get("given"):
+                out["given"] = given(s.stage)
+            out["found"] = s.found(self.found[m["set"]])
         except BaseException:
             if s is not None:
                 s.end()
@@ -112,6 +122,9 @@ class Bench:
 
 
 def main() -> None:
+    # (Home Assistant goes first)
+    with contextlib.suppress(AttributeError, OSError):
+        os.nice(10)
     out = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")
     os.dup2(2, 1)
     _seal()

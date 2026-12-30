@@ -9,6 +9,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, valid_entity_id
 from homeassistant.helpers import service as service_helper, target as target_helper
 
+from .given import targets as named_targets
 from .record import CAUSE, Blind, Record, Run, plain, who
 from .things import HELPERS, STEP_IN, STEP_ON
 
@@ -32,6 +33,7 @@ def called(rec: Record, run: Run, params: Any) -> int:
     """A run calls this: the line it is told in."""
     dom, svc, data, target = str(params.get("domain")), str(params.get("service")), dict(params.get("service_data") or {}), dict(params.get("target") or {})
     hass, whole = rec.hass, {**data, **target}
+    rec.asked.update(named_targets(whole))
     if dom == "script" and svc not in ("turn_on", "turn_off", "toggle", "reload"):
         ents = [rec.script_of(svc)]
     else:

@@ -136,6 +136,8 @@ class Record:
         self.behave: dict[str, tuple[str, int]] = {}  # how a device answers a call: slowly, not at all, by going away
         self.answers: dict[str, Any] = {}  # ... and the answers on their way
         self.heard: set[str] = set()  # the ones something listens to, whose first change this was
+        self.asked: set[str] = set()  # the areas, floors, labels and devices a call was for
+        self.sent = False  # a message was sent on MQTT
         self.lost: dict[str, str] = {}  # what couldn't be set up here as it is at home, and why
         self.items: Mapping[str, Mapping[str, Any]] = {}  # the configs
         self.hears: Any = None  # (entity, what of it) → would anything have started on it?

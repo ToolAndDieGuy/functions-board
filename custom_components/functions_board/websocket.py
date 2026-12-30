@@ -14,7 +14,8 @@ from homeassistant.core import HomeAssistant, callback, valid_entity_id
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 
-from . import boarddata, changes, render, tplparse, ws_engine
+from . import boarddata, changes, tplparse, ws_engine
+from .bench.host import MAX_PLAYS
 from .boarddata import json_len, layout_problem
 from .checks import HOW, RULES_ID
 from .const import (
@@ -79,7 +80,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_snapshot_current,
         ws_diagnostics,
         ws_template_parse,
-        ws_template_render,
+        ws_bench,
         ws_template_env,
         ws_template_watch,
         ws_aside,
@@ -663,21 +664,23 @@ def ws_template_env(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], tplparse.environment(hass, env, limited))
 
 
-# what a simulated run asks of its templates (0.39.0b12, render.py): many at once, with the states the sandbox made
+# the sandbox (0.39.0b16, bench/host.py): scenarios played on Home Assistant's own core, in a process of its own. Read only: the home is read
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "functions_board/template_render",
-        vol.Optional("before", default=""): vol.All(str, vol.Length(max=render.MAX_TEXT)),
-        vol.Required("templates"): vol.All([vol.All(str, vol.Length(max=render.MAX_TEXT))], vol.Length(max=render.MAX_ITEMS)),
-        vol.Required("items"): vol.All([{vol.Required("t"): int, vol.Required("v"): dict}], vol.Length(max=render.MAX_ITEMS)),
-        vol.Optional("tz"): vol.All(str, vol.Length(max=100)),  # (0.39.0b13; not from a page before that)
+        vol.Required("type"): "functions_board/bench",
+        vol.Required("home"): vol.All(str, vol.Length(min=1, max=64)),
+        vol.Optional("sets", default=dict): {vol.All(str, vol.Length(min=1, max=64)): dict},
+        vol.Required("plays"): vol.All([vol.Schema({vol.Required("set"): str}, extra=vol.ALLOW_EXTRA)], vol.Length(max=MAX_PLAYS)),
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
-async def ws_template_render(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Each template with its variables, rendered once: {rows: [{r: its value} or {e: why there is none}]}."""
-    connection.send_result(msg["id"], {"rows": await _board(hass).renderer(hass).render(msg["before"], msg["templates"], msg["items"], msg.get("tz"))})
+async def ws_bench(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """What came of each scenario: {plays: [an outcome, or {gone}, or {error}]}."""
+    if (bench := _board(hass).bench) is None:
+        connection.send_error(msg["id"], "not_set_up", "Functions Board is turned off in Home Assistant")
+        return
+    connection.send_result(msg["id"], {"plays": await bench.play(msg["home"], msg["sets"], msg["plays"])})
 
 
 # ---------- snapshots of the whole home (0.22.0, snapshots.py) ----------

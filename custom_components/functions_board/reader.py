@@ -41,7 +41,6 @@ from homeassistant.helpers import (
     label_registry as lr,
 )
 from homeassistant.helpers.entity_component import DATA_INSTANCES
-from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
 from homeassistant.loader import async_get_integration
 
 from . import unfinished
@@ -49,6 +48,9 @@ from .const import HELPER_COLLECTIONS, ITEMS, LAYOUT_ASIDE, PAUSE_KEYS
 from .devices import all_devices
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
+from .bench import given
+from .bench.home_of import registries_of, registry_mark
+from .bench.marks import mark_of
 from .prints import canon, device_ids_in, plain, short_hash
 from .sources import rule_of
 from .uses import Uses, read_uses
@@ -617,28 +619,27 @@ class Reader:
             dom = name.split(".", 1)[0]
             if name.startswith("rule:"):
                 if (rule := rule_of(self.hass, name[5:])) is not None or not self._awaited(name[5:]):
-                    out[name] = self._mark_of(rule)
+                    out[name] = mark_of(rule)
             elif name == "zone":
-                out[name] = self._mark_of(self.hass.config.time_zone)
+                out[name] = mark_of(given.where(self.hass))
+            elif name == "registry":
+                out[name] = registry_mark(registries_of(self.hass))
             elif name.startswith("on:"):
                 st = self.hass.states.get(name[3:])
-                out[name] = self._mark_of(st is None or st.state != STATE_OFF)
+                out[name] = mark_of(st is None or st.state != STATE_OFF)
             elif name.startswith("reg:"):
-                entry = er.async_get(self.hass).entities.get_entry(name[4:])
-                out[name] = self._mark_of(entry.entity_id if entry is not None else None)
+                out[name] = mark_of(given.entity_of(self.hass, name[4:]))
             elif name.startswith("dp:"):
-                entry = er.async_get(self.hass).async_get(name[3:])
-                shown = (entry.options.get("sensor") or {}) if entry is not None else {}
-                places = shown.get("display_precision")
-                out[name] = self._mark_of(places if places is not None else shown.get("suggested_display_precision"))
+                out[name] = mark_of(given.places(self.hass, name[3:]))
             elif name.startswith("target:"):
-                out[name] = self._mark_of(self._held_by(*name.split(":", 2)[1:]))
+                kind, _, ref = name[7:].partition(":")
+                out[name] = mark_of(given.held_by(self.hass, kind, ref))
             elif dom in ("automation", "script"):
                 ent = self._running(dom, name)
                 raw = getattr(ent, "raw_config", None) if ent is not None else None
                 held = self._given.get(name)
                 if held is None or held[0] is not raw:  # (a config is another object once it was reloaded)
-                    held = self._given[name] = (raw, self._mark_of(plain(raw)) if isinstance(raw, dict) else None)
+                    held = self._given[name] = (raw, mark_of(plain(raw)) if isinstance(raw, dict) else None)
                 out[name] = held[1]
             elif name != ITEMS:
                 sid = getattr(self.hass.states.get(name), "attributes", {}).get("id") if dom == "scene" else None
@@ -648,7 +649,7 @@ class Reader:
         if scenes:
             try:
                 found = await self.gateway.config_stored_many("scene", list(scenes.values()))
-                out.update({name: self._mark_of(found.get(sid)) for name, sid in scenes.items()})
+                out.update({name: mark_of(found.get(sid)) for name, sid in scenes.items()})
             except Refused as err:  # (not read: not known, which isn't "none")
                 _LOGGER.debug("Scenes weren't read: %s", err)
                 for name in scenes:
@@ -659,19 +660,6 @@ class Reader:
         """Whether Home Assistant knows this entity and hasn't set it up: what it goes by can't be told."""
         entry, comp = er.async_get(self.hass).async_get(entity_id), self.hass.data.get(DATA_INSTANCES, {}).get(entity_id.split(".", 1)[0])
         return entry is not None and entry.disabled_by is None and (comp is None or comp.get_entity(entity_id) is None)
-
-    def _held_by(self, kind: str, ref: str = "") -> list[str] | None:
-        """The entities an area, a floor, a label or a device stands for in a target, as Home Assistant tells the board."""
-        if kind == "device":
-            return sorted(e.entity_id for e in er.async_entries_for_device(er.async_get(self.hass), ref, include_disabled_entities=True))
-        if kind not in ("area", "floor", "label"):
-            return None
-        found = async_extract_referenced_entity_ids(self.hass, TargetSelection({f"{kind}_id": [ref]}), expand_group=False)
-        return sorted(found.referenced | found.indirectly_referenced)
-
-    @staticmethod
-    def _mark_of(value: Any) -> str | None:
-        return None if value is None else short_hash(canon(value))
 
     async def home(self) -> tuple[dict[str, Any], list[str]]:
         """Everything the board can change, read now, keyed as snapshots key it; and what couldn't be read (a

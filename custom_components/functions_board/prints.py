@@ -4,8 +4,7 @@ The board has always told "is the function this version?" by a short fingerprint
 (frontend/lib/constants.js: canon, verPrint, verBehaves). Now that the integration reads a function itself, it makes
 the same fingerprints, character for character: a version saved by a board from before still reads as unchanged.
 
-- canon(v): one text for a value, as JavaScript's JSON.stringify writes it with every object's keys in order
-  (numbers as JavaScript prints them: 1.0 is 1; keys that are array indexes first, by number, as its objects keep them);
+- canon(v) and short_hash(text): bench/marks.py's;
 - ver_print(snapshot, fmt): fmt 1 is the board's verPrint (who is in the function and each automation's, script's and
   UI helper's config); fmt 2 (0.38.0) is everything Make active would write: the same over every kind a version keeps
   now (scenes and form helpers too), each setting's value, and each piece's registry settings. Which automations are
@@ -17,86 +16,17 @@ Held to the board's answers by tests/shared/prints.json (tests/backend/test_prin
 
 from __future__ import annotations
 
-from decimal import Decimal
 import hashlib
 import json
-import math
 from typing import Any
 
 from homeassistant.helpers.json import json_bytes
 
+from .bench.marks import _u16, canon, js_keys, js_number, js_sorted, short_hash  # noqa: F401
 from .const import HELPER_COLLECTIONS
 
 # the kinds of items a version held before 0.38.0 (fmt 1): what its fingerprint was made over
 FMT1_DOMAINS = frozenset({"automation", "script", *HELPER_COLLECTIONS})
-
-
-def _u16(text: str) -> bytes:
-    """A text as JavaScript holds it (UTF-16 code units), for its order and its length."""
-    return text.encode("utf-16-be", "surrogatepass")
-
-
-def _is_index(key: str) -> bool:
-    """A key JavaScript keeps as an array index: a whole number below 2**32 - 1 written with no leading zero."""
-    return key.isascii() and key.isdigit() and (key == "0" or key[0] != "0") and len(key) <= 10 and int(key) < 4294967295
-
-
-def js_keys(keys: Any) -> list[str]:
-    """Keys in the order canon writes them: indexes first by number, then the rest by their UTF-16 code units."""
-    ks = [str(k) for k in keys]
-    return sorted((k for k in ks if _is_index(k)), key=int) + sorted((k for k in ks if not _is_index(k)), key=_u16)
-
-
-def js_sorted(texts: Any) -> list[str]:
-    """Texts sorted as JavaScript's sort() does."""
-    return sorted((str(t) for t in texts), key=_u16)
-
-
-def js_number(n: float | int) -> str:
-    """A number as JavaScript writes it in JSON."""
-    if isinstance(n, bool):
-        return "true" if n else "false"
-    if isinstance(n, int) and abs(n) <= 2**53:
-        return str(n)
-    x = float(n)
-    if math.isnan(x) or math.isinf(x):
-        return "null"
-    if x == 0:
-        return "0"
-    sign, digits, exp = Decimal(repr(x)).as_tuple()
-    ds = "".join(str(d) for d in digits).rstrip("0") or "0"
-    exp += len(digits) - len(ds)
-    k, point = len(ds), len(ds) + exp  # the value is 0.ds × 10**point
-    if k <= point <= 21:
-        out = ds + "0" * (point - k)
-    elif 0 < point <= 21:
-        out = ds[:point] + "." + ds[point:]
-    elif -6 < point <= 0:
-        out = "0." + "0" * (-point) + ds
-    else:
-        e = point - 1
-        out = ds[0] + ("." + ds[1:] if k > 1 else "") + "e" + ("+" if e >= 0 else "-") + str(abs(e))
-    return ("-" if sign else "") + out
-
-
-def canon(v: Any) -> str:
-    """One text for a value: JSON with every object's keys in order, as the board writes it."""
-    if v is None:
-        return "null"
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return js_number(v)
-    if isinstance(v, str):
-        return json.dumps(v, ensure_ascii=False)
-    if isinstance(v, (list, tuple)):
-        return "[" + ",".join(canon(x) for x in v) + "]"
-    if isinstance(v, (set, frozenset)):
-        return "[" + ",".join(canon(x) for x in js_sorted(v)) + "]"
-    if isinstance(v, dict):
-        by = {str(k): x for k, x in v.items()}
-        return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + canon(by[k]) for k in js_keys(by)) + "}"
-    return json.dumps(str(v), ensure_ascii=False)
 
 
 def plain(v: Any) -> Any:
@@ -112,17 +42,6 @@ def plain(v: Any) -> Any:
 def same(a: Any, b: Any) -> bool:
     """Two values alike, whatever the order of their keys."""
     return canon(a) == canon(b)
-
-
-def short_hash(text: str) -> str:
-    """The board's short fingerprint of a text: two 32-bit running hashes and its length."""
-    h1, h2 = 0x811C9DC5, 0x01000193
-    raw = _u16(text)
-    for i in range(0, len(raw), 2):
-        c = (raw[i] << 8) | raw[i + 1]
-        h1 = ((h1 ^ c) * 16777619) & 0xFFFFFFFF
-        h2 = ((h2 ^ c) * 2246822519) & 0xFFFFFFFF
-    return f"{h1:08x}{h2:08x}{len(raw) // 2:x}"
 
 
 def mark(row: Any) -> str:
