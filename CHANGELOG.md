@@ -40,6 +40,9 @@ Home Assistant's own list of what each takes, and where it doesn't know what an 
 - **What an action comes to is what Home Assistant would show**, down to the attributes: a number reads 0.8 and not 0.7999999999999999, a valve says it is closed, a
   player that is off tells nothing of what it plays, a list that has nothing chosen steps back to its last, and a value of the wrong kind stops the run. Held to
   Home Assistant by thousands of made-up actions.
+- **Explore and Shake it tell apart what they took for the same**: a message sent sooner or later, a second time on at another moment, an automation that began and is still
+  waiting, or was stopped before it did anything. What is shown of a scenario goes on until all that is said of it has happened, and a rule about something whose
+  state wasn't known isn't offered. Found by thousands of made-up pairs of runs, which now hold each of these claims to what the runs did.
 - **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
   (`timestamp`).
 

@@ -18979,8 +18979,8 @@
  {
   "name": "explore: a scenario is cut a minute after the last thing done, not after what the function did",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": ": sc.stop) + AFTER);",
-  "replace": ": sc.lastT) + AFTER);",
+  "find": "Math.max(till(sc, idle), whole ? sc.lastT : 0) + AFTER);",
+  "replace": "sc.lastT + AFTER);",
   "suite": "explore",
   "expect": "one that waits"
  },
@@ -20715,8 +20715,8 @@
  {
   "name": "suggest: a state left as it was is read as an answer",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "const said = (e) => (moved(e) ?",
-  "replace": "const said = (e) => (true ?",
+  "find": "const said = (r, e) => (moved(e) ?",
+  "replace": "const said = (r, e) => (true ?",
   "suite": "explore",
   "expect": "suggest: a state left as it was while an attribute was set makes no rule"
  },
@@ -20739,8 +20739,8 @@
  {
   "name": "suggest: an attribute set ends how long it stays on",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "      if (!ok(e.key) || !moved(e)) return;",
-  "replace": "      if (!ok(e.key)) return;",
+  "find": "if (!ok(e.key) || !moved(e) || dim(r, e.key)) return;",
+  "replace": "if (!ok(e.key) || dim(r, e.key)) return;",
   "suite": "explore",
   "expect": "suggest: how long something stays on isn.t cut short by its brightness being set meanwhile"
  },
@@ -20808,8 +20808,8 @@
  {
   "name": "explore, board: a rule is suggested of a state that never changed",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "const said = (e) => (moved(e) ?",
-  "replace": "const said = (e) => (true ?",
+  "find": "const said = (r, e) => (moved(e) ?",
+  "replace": "const said = (r, e) => (true ?",
   "suite": "board-explore",
   "expect": "and no rule is suggested of the thermostat.s state, which never changed",
   "only": "An attribute set"
@@ -21044,8 +21044,8 @@
  {
   "name": "suggest: nothing is read from an attribute that changed",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": ": Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) })));",
-  "replace": ": []);",
+  "find": ": Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) }))).filter(",
+  "replace": ": []).filter(",
   "suite": "explore",
   "expect": "the rule is of what did change: the fan mode on within 10 s of the hob coming on"
  },
@@ -21167,8 +21167,8 @@
  {
   "name": "explore, board: no rule is offered of an attribute that changed",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": ": Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) })));",
-  "replace": ": []);",
+  "find": ": Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) }))).filter(",
+  "replace": ": []).filter(",
   "suite": "board-explore",
   "expect": "the rule suggested is of what did change: its fan mode on",
   "only": "An attribute set"
@@ -27930,6 +27930,118 @@
   "replace": "  map: (v, m) => (v && ",
   "suite": "services",
   "expect": "a map is a map"
+ },
+ {
+  "name": "claims: a brightness is left out of what was done (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "export const effectSig = (f) => f.state + (",
+  "replace": "export const effectSig = (f) => f.state + (true ? '' : ",
+  "suite": "claims",
+  "expect": "nothing is said to happen differently"
+ },
+ {
+  "name": "claims: of two that ended the same way only the first is told (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "ents: (c && c.ents) || [] }, k = canon(x)",
+  "replace": "ents: (c && c.ents) || [] }, k = x.how",
+  "suite": "claims",
+  "expect": "runs told alike are as many"
+ },
+ {
+  "name": "claims: how long something was so says nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "  let held = !long ? [] :",
+  "replace": "  let held = true ? [] :",
+  "suite": "claims",
+  "expect": "as a day with nothing done"
+ },
+ {
+  "name": "claims: words sent at another time are the same (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "'', (d.saidAt || []).map((t) => Math.round((t - sc.t0) / MOMENT))]).sort(",
+  "replace": "'']).sort(",
+  "suite": "claims",
+  "expect": "taken for one another only then"
+ },
+ {
+  "name": "claims: words sent sooner aren't told (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "held, moved: runs, sent,",
+  "replace": "held, moved: runs, sent: [],",
+  "suite": "claims",
+  "expect": "as a day with nothing done"
+ },
+ {
+  "name": "claims: a run stopped before it did anything never was (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "(e.outcome !== 'stopped' || e.started != null)",
+  "replace": "e.outcome !== 'stopped'",
+  "suite": "claims",
+  "expect": "as a day with nothing done"
+ },
+ {
+  "name": "claims: how often is counted, not in how many scenarios (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "b.runs.add(ri);",
+  "replace": "b.runs.add(b.runs.size);",
+  "suite": "claims",
+  "expect": "counts scenarios"
+ },
+ {
+  "name": "claims: what is shown ends before what is said of it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "lasts(sc, idle) ? sc.t0 + sc.ms :",
+  "replace": "false ? sc.t0 + sc.ms :",
+  "suite": "claims",
+  "expect": "goes on until all that is said"
+ },
+ {
+  "name": "claims: what a hand put back isn't waited for (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "Math.max(t, h.last || 0) : t)",
+  "replace": "t : t)",
+  "suite": "claims",
+  "expect": "goes on until all that is said"
+ },
+ {
+  "name": "claims: the longest is the first there was (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (x.ms > q.hi.ms) q.hi = x; ",
+  "replace": "",
+  "suite": "claims",
+  "expect": "the shortest and the longest"
+ },
+ {
+  "name": "claims: one that was stopped is offered as one that ends (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "return r.finished ? { k: 'ran', id } : r.stopped",
+  "replace": "return r.began.length ? { k: 'ran', id } : r.stopped",
+  "suite": "claims",
+  "expect": "passes at once"
+ },
+ {
+  "name": "suggest: what wasn't known shows a rule (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "const dim = (r, id, a) => !!r.vague && r.vague(id, a || '');",
+  "replace": "const dim = () => false;",
+  "suite": "explore",
+  "expect": "about what wasn.t known in one of the scenarios"
+ },
+ {
+  "name": "claims: a later time of several isn't looked at (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "x.at.map(([t, ms]) =>",
+  "replace": "x.at.slice(0, 1).map(([t, ms]) =>",
+  "suite": "claims",
+  "expect": "taken for one another only then"
+ },
+ {
+  "name": "claims: one still at its first wait hasn't begun (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "  going.forEach((g) => at(g.key, g.t));\n",
+  "replace": "",
+  "suite": "claims",
+  "expect": "as a day with nothing done"
  },
  {
   "name": "services: a mode it hasn't is taken (0.39.0b16)",

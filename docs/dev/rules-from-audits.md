@@ -211,4 +211,4 @@ Earlier ones are with the thing they are about.
   Assistant knows (what a service does), it answered where it didn't know, and a protocol lived as four fields and a clock. → **Before fixing a finding, ask which of three it is.**
   *Something Home Assistant knows*: read it from there, by a script or as it runs (`services.js`). *An edge that fails open*: outside what is held to Home Assistant the answer
   is "can't tell", and the code that reads is what notices, not the code that remembers to ask (`engine_vague.js`). *A claim with no property*: state it, and try it on
-  made-up cases or on every order there is (`confirm.test.js`, `services.test.js`, `diff/test_services.py`). A fix that adds a case to a list is none of these, and is the next finding.
+  made-up cases or on every order there is (`confirm.test.js`, `services.test.js`, `claims.test.js`, `diff/test_services.py`). A fix that adds a case to a list is none of these, and is the next finding.

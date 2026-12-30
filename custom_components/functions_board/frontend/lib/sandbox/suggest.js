@@ -24,6 +24,7 @@ const sameRule = ruleSame;
 
 // runs: [{ t0, end, log: [{ id, t, key, from, to, you, set }] }] the changes of state of each scenario (you: the scenario set it;
 // set: an automation or script did). real: the states at the start. have: the rules there are already.
+// vague(id, attr): was that ever unknown in this scenario? (engine_vague.js: then it shows nothing of it, and a rule about it isn't offered)
 // → [{ x: a rule, n: how many scenarios show it, of: how many were looked at }], the likeliest first
 export function suggestRules(runs, real, have = [], o = {}) {
   // (a button's state is the moment it was pressed, and an event's the moment it came: nothing a rule can name)
@@ -39,12 +40,13 @@ export function suggestRules(runs, real, have = [], o = {}) {
   // 80) is the number the scenario happened to try, not something to make a rule of
   const moved = (e) => e.from == null || String(e.from) !== String(e.to), exact = (v) => numWhole(v) == null;
   // what an entry says changed, as what a rule can name: [{ attr: null | name, to }]
-  const said = (e) => (moved(e) ? (exact(e.to) ? [{ attr: null, to: String(e.to) }] : []) : Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) })));
+  const dim = (r, id, a) => !!r.vague && r.vague(id, a || '');
+  const said = (r, e) => (moved(e) ? (exact(e.to) ? [{ attr: null, to: String(e.to) }] : []) : Object.entries(e.attrs || {}).filter(([, v]) => one(v) && exact(v)).map(([attr, v]) => ({ attr, to: attrStr(v) }))).filter((y) => !dim(r, e.key, y.attr));
   runs.forEach((r, ri) => {
     const log = r.log;
     log.forEach((e, i) => {
       if (!e.you || !ok(e.key)) return;
-      const whens = said(e), seen = new Set();
+      const whens = said(r, e), seen = new Set();
       if (!whens.length) return;
       for (let j = i + 1; j < log.length && log[j].t - e.t <= 600000; j++) {
         const f = log[j];
@@ -52,26 +54,26 @@ export function suggestRules(runs, real, have = [], o = {}) {
         if (f.you) break;
         if (!f.set || f.key === e.key || !ok(f.key)) continue;
         // (each thing of it once: its state, each of its attributes)
-        const thens = said(f).filter((y) => !seen.has(f.key + '|' + (y.attr || '')));
+        const thens = said(r, f).filter((y) => !seen.has(f.key + '|' + (y.attr || '')));
         thens.forEach((y) => seen.add(f.key + '|' + (y.attr || '')));
         whens.forEach((w) => thens.forEach((y) => {
           const x = Object.assign({ k: 'within', id: f.key, is: y.to, other: e.key, otherIs: w.to }, y.attr ? { attr: y.attr } : {}, w.attr ? { otherAttr: w.attr } : {});
           note(canon(['within', f.key, y.attr, y.to, e.key, w.attr, w.to]), x, (f.t - e.t) / 1000, ri);
-          if (!y.attr && !w.attr && active(f.key, f.from) && f.t - e.t <= 60000) note(canon(['apart', f.key, f.from, e.key, e.to]), { k: 'apart', id: f.key, is: String(f.from), other: e.key, otherIs: String(e.to) }, (f.t - e.t) / 1000, ri);
+          if (!y.attr && !w.attr && active(f.key, f.from) && !dim(r, f.key) && f.t - e.t <= 60000) note(canon(['apart', f.key, f.from, e.key, e.to]), { k: 'apart', id: f.key, is: String(f.from), other: e.key, otherIs: String(e.to) }, (f.t - e.t) / 1000, ri);
         }));
       }
     });
     // how long it stays in the state an automation put it in: the longest of all the times, shown by the scenarios it was seen in (after
     // 0.39.0b13: three times in one day were counted as three scenarios of the one)
     log.forEach((e) => {
-      if (!ok(e.key) || !moved(e)) return;
+      if (!ok(e.key) || !moved(e) || dim(r, e.key)) return;
       const k = e.key + '|' + ri, was = open.get(k);
       if (was) { const b = bound.get(e.key) || { max: 0, runs: new Set(), s: was.s }; b.max = Math.max(b.max, (e.t - was.t) / 1000); b.runs.add(ri); bound.set(e.key, b); open.delete(k); }
       if (e.set && active(e.key, e.to)) open.set(k, { t: e.t, s: String(e.to) });
     });
     open.forEach((v, k) => { if (k.endsWith('|' + ri)) { unbound.add(k.slice(0, k.lastIndexOf('|'))); open.delete(k); } });
   });
-  const holds = (x) => runs.every((r) => { const res = runRule(x, laneOf(r), r.end, []); return res.ok || res.unsure.length > 0; });
+  const holds = (x) => runs.every((r) => { if (dim(r, x.id, x.attr) || (x.other && dim(r, x.other, x.otherAttr))) return false; const res = runRule(x, laneOf(r), r.end, []); return res.ok || res.unsure.length > 0; });
   const out = [];
   cands.forEach((c) => {
     if (c.runs.size < (o.least || 2)) return;

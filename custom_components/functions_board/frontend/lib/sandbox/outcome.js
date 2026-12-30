@@ -79,15 +79,15 @@ export function endOf(id, log, going) {
 }
 
 // what each automation and script did in a run, in the order they began: [{ id, t: when it first did (null: not known), n: how many times,
-//   at: when each of them began, said: what it sent or asked for that the sandbox only lists (a message's words), as one text,
+//   at: when each of them began, said: what it sent or asked for that the sandbox only lists (a message's words), as one text, saidAt: when each was,
 //   sets: [{ id, path: the states it went through, from the one before, attrs: { name: value } as last set }] }]
 export function didBy(eng, going = []) {
   const byId = new Map(eng.log.map((x) => [x.id, x])), by = new Map();
-  const at = (k, t) => { if (!by.has(k)) by.set(k, { id: k, t, said: [], sets: new Map() }); return by.get(k); };
+  const at = (k, t) => { if (!by.has(k)) by.set(k, { id: k, t, said: [], saidAt: [], sets: new Map() }); return by.get(k); };
   const caller = (e) => { let c = byId.get(e.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
   eng.log.forEach((e) => {
     if (e.by === 'you') return;
-    if (e.kind === 'call' || (e.kind === 'run' && e.outcome !== 'stopped')) { const d = at(e.key, e.started != null ? e.started : e.t); if (e.kind === 'call' && (e.msg || e.unknown)) d.said.push([e.svc, e.data || null]); return; }
+    if (e.kind === 'call' || (e.kind === 'run' && (e.outcome !== 'stopped' || e.started != null))) { const d = at(e.key, e.started != null ? e.started : e.t); if (e.kind === 'call' && (e.msg || e.unknown)) { d.said.push([e.svc, e.data || null]); d.saidAt.push(e.t); } return; }
     const f = e.kind === 'state' && !/^(automation|script)\./.test(e.key || '') ? effectOf(e) : null, k = f && caller(e);
     if (!k) return;
     const sets = at(k, e.t).sets, q = sets.get(e.key) || { id: e.key, path: [], attrs: {} };
@@ -95,13 +95,15 @@ export function didBy(eng, going = []) {
     Object.assign(q.attrs, f.attrs);
     sets.set(e.key, q);
   });
-  return [...by.values()].filter((d) => /^(automation|script)\./.test(d.id)).map((d) => { const b = runsOf(d.id, eng.log, going).began; return { id: d.id, t: b.length ? b[0].t : d.t, n: Math.max(1, b.length), at: b.length ? b.map((x) => x.t) : [d.t], said: d.said.length ? canon(d.said) : '', sets: [...d.sets.values()] }; }).sort((p, q) => p.t - q.t);
+  // (0.39.0b16, found by the generated pairs) one that is still at its first wait has begun too
+  going.forEach((g) => at(g.key, g.t));
+  return [...by.values()].filter((d) => /^(automation|script)\./.test(d.id)).map((d) => { const b = runsOf(d.id, eng.log, going).began; return { id: d.id, t: b.length ? b[0].t : d.t, n: Math.max(1, b.length), at: b.length ? b.map((x) => x.t) : [d.t], said: d.said.length ? canon(d.said) : '', saidAt: d.saidAt, sets: [...d.sets.values()] }; }).sort((p, q) => p.t - q.t);
 }
 // everything a run touched, as it was at its end: { id: { state, attrs } }
 export const endStates = (eng) => Object.fromEntries([...new Set(eng.log.filter((e) => e.kind === 'state' && EXACT_RE.test(e.key || '')).map((e) => e.key))].map((id) => { const v = eng.get(id) || {}; return [id, { state: String(v.state), attrs: v.attributes || {} }]; }));
 // (after 0.39.0b13) for how long each thing that changed was in each state, and each value of it: { key: { id, attr, was: as it began, own: the
 // function set it (after 0.39.0b14: who set it is one thing, and how long it was so another: a lamp put on by hand was on for "0 s"),
-// lasting: it isn't as it began at the end, so how long it was so hangs on how long that is, in: { value: { ms: for how long in all, n: how many times it came to it, t: when first } } } }. How a run ends says nothing of this: a lamp
+// last: when it last changed, lasting: it isn't as it began at the end, so how long it was so hangs on how long that is, in: { value: { ms: for how long in all, n: how many times it came to it, t: when first, at: [[when, for how long] of each time] } } } }. How a run ends says nothing of this: a lamp
 // that was on for an hour and one that was on all day both end off
 export function heldIn(eng) {
   const byId = new Map(eng.log.map((x) => [x.id, x])), t0 = eng.t0 == null ? eng.now : eng.t0, lanes = new Map(), mine = new Set();
@@ -120,28 +122,37 @@ export function heldIn(eng) {
   });
   return Object.fromEntries([...lanes.keys()].map((k) => {
     const l = lanes.get(k), at = {};
-    l.list.forEach((x, i) => { if (x.v == null) return; const o = at[x.v] || (at[x.v] = { ms: 0, n: 0, t: x.t }); o.ms += (l.list[i + 1] ? l.list[i + 1].t : eng.now) - x.t; if (i) o.n++; });
-    return [k, { id: l.id, attr: l.attr, was: l.was, own: mine.has(k), lasting: l.list[l.list.length - 1].v !== l.was, in: at }];
+    l.list.forEach((x, i) => { if (x.v == null) return; const o = at[x.v] || (at[x.v] = { ms: 0, n: 0, t: x.t, at: [] }), ms = (l.list[i + 1] ? l.list[i + 1].t : eng.now) - x.t; o.ms += ms; o.at.push([x.t, ms]); if (i) o.n++; });
+    return [k, { id: l.id, attr: l.attr, was: l.was, own: mine.has(k), last: l.list[l.list.length - 1].t, lasting: l.list[l.list.length - 1].v !== l.was, in: at }];
   }));
 }
 // two times that are one: under a second is how long it took to say so
 const MOMENT = 1000, apart = (a, b) => Math.abs(a - b) >= MOMENT;
 // of one thing in two runs, the state it was in for the most different time (not the one it began in, which is only what is left), or came to at
-// another time or another number of times: { id, attr, state, ms, was, t, t0, n, n0 }, or null: the same in both. (one of them may not have it)
+// another time or another number of times: { id, attr, state, ms, was, t, t0, n, n0, stay: of the one time that began at t it is said for how long }, or null: the same in both. (one of them may not have it)
 export function heldDiff(a, b) {
-  const p = a || b, none = { ms: 0, n: 0, t: null }, all = [...new Set([...Object.keys((a || none).in || {}), ...Object.keys((b || none).in || {})])].filter((v) => v !== p.was);
+  const p = a || b, none = { ms: 0, n: 0, t: null, at: [] }, all = [...new Set([...Object.keys((a || none).in || {}), ...Object.keys((b || none).in || {})])].filter((v) => v !== p.was);
   const l = all.map((v) => { const x = ((a || {}).in || {})[v] || none, y = ((b || {}).in || {})[v] || none; return { id: p.id, attr: p.attr, state: v, ms: x.ms, was: y.ms, t: x.t, t0: y.t, n: x.n, n0: y.n }; });
-  return l.filter((x) => apart(x.ms, x.was)).sort((x, y) => Math.abs(y.ms - y.was) - Math.abs(x.ms - x.was))[0] || l.find((x) => x.n !== x.n0 || (x.t != null && x.t0 != null && apart(x.t, x.t0))) || null;
+  const total = l.filter((x) => apart(x.ms, x.was)).sort((x, y) => Math.abs(y.ms - y.was) - Math.abs(x.ms - x.was))[0] || l.find((x) => x.n !== x.n0);
+  if (total) return total;
+  // (0.39.0b16, found by the generated pairs) as long in all and as often, and each time held beside the same one of the other: going by the first of
+  // them alone, a timer started again at 20 s and one started again at 25 s were one
+  for (const x of l) {
+    const p = ((a || {}).in || {})[x.state] || none, q = ((b || {}).in || {})[x.state] || none, i = p.at.findIndex(([t, ms], k) => q.at[k] && (apart(t, q.at[k][0]) || apart(ms, q.at[k][1])));
+    if (i >= 0) return apart(p.at[i][0], q.at[i][0]) ? Object.assign(x, { t: p.at[i][0], t0: q.at[i][0] }) : Object.assign(x, { t: p.at[i][0], t0: q.at[i][0], ms: p.at[i][1], was: q.at[i][1], stay: true });
+  }
+  return null;
 }
 // all of what a scenario came to, as one mark: how it ended (reach.js sigOf), and when and for how long. Two with the same did the same
-export const wholeSig = (sc) => canon([Object.entries(sc.held || {}).filter(([, h]) => h.own).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, h]) => [k, Object.entries(h.in).sort(([a], [b]) => (a < b ? -1 : 1)).map(([v, x]) => [v, x.n, Math.round((x.t - sc.t0) / MOMENT), Math.round(x.ms / MOMENT)])]),
-  sc.did.map((d) => [d.id, (d.at || [d.t]).map((t) => Math.round((t - sc.t0) / MOMENT)), d.said || '']).sort((a, b) => (a[0] < b[0] ? -1 : 1))]);
+export const wholeSig = (sc) => canon([Object.entries(sc.held || {}).filter(([, h]) => h.own).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, h]) => [k, Object.entries(h.in).sort(([a], [b]) => (a < b ? -1 : 1)).map(([v, x]) => [v, x.at.map(([t, ms]) => [Math.round((t - sc.t0) / MOMENT), Math.round(ms / MOMENT)])])]),
+  sc.did.map((d) => [d.id, (d.at || [d.t]).map((t) => Math.round((t - sc.t0) / MOMENT)), d.said || '', (d.saidAt || []).map((t) => Math.round((t - sc.t0) / MOMENT))]).sort((a, b) => (a[0] < b[0] ? -1 : 1))]);
 // one run beside another of the same length (idle: with nothing done), each { out: { states, attrs }, did, end }. real: the states both
 // began from → { more, fewer: the pieces that only the one, or only the other, ran, times: [{ id, n, was }] those run another number of
 // times, ends: [{ id, attr: of an attribute, state, was (null: it had none), idle: whether the function changes it with nothing done too,
 // by: what it was in between, of one that ends as it began }],
 //   held: [heldDiff] what ends the same and was so for longer or shorter, or at another time, moved: [{ id, t, was }] the pieces that ran at
-//   another time, where nothing of what they set says so, said: [id] those that sent other words }. The last three only of two that took as
+//   another time, where nothing of what they set says so, said: [id] those that sent other words, sent: [{ id, t, was }] the same words at
+//   another time }. The last four only of two that took as
 //   long. (after 0.39.0b13) Without them "goes as a day with nothing done" was said of a lamp on for 17 hours where it is on for one
 export function outcomeDiff(a, idle, real = {}) {
   const at = (r, id) => r.end[id] || (real[id] ? { state: String(real[id].state), attrs: real[id].attributes || {} } : { state: '', attrs: {} });
@@ -163,8 +174,10 @@ export function outcomeDiff(a, idle, real = {}) {
   held = held.filter((x) => !x.attr || !held.some((y) => y.id === x.id && !y.attr));
   const said = new Set([...told, ...held.map((x) => x.id)]), twin = new Map(idle.did.map((d) => [d.id, d])), both = long ? a.did.filter((d) => twin.has(d.id) && twin.get(d.id).n === d.n) : [];
   const runs = both.map((d) => { const w = twin.get(d.id).at || [], i = (d.at || []).findIndex((t, k) => w[k] != null && apart(t, w[k])); return i < 0 || d.sets.concat(twin.get(d.id).sets).some((s) => said.has(s.id)) ? null : { id: d.id, t: d.at[i], was: w[i] }; }).filter(Boolean);
+  // (0.39.0b16, found by the generated pairs) a run that waits for something sends its words sooner or later for it, though it began the same
+  const sent = both.map((d) => { const w = twin.get(d.id).saidAt || [], i = (d.saidAt || []).findIndex((t, k) => w[k] != null && apart(t, w[k])); return i < 0 || (d.said || '') !== (twin.get(d.id).said || '') || runs.some((x) => x.id === d.id) ? null : { id: d.id, t: d.saidAt[i], was: w[i] }; }).filter(Boolean);
   return {
-    held, moved: runs, said: both.filter((d) => (d.said || '') !== (twin.get(d.id).said || '')).map((d) => d.id),
+    held, moved: runs, sent, said: both.filter((d) => (d.said || '') !== (twin.get(d.id).said || '')).map((d) => d.id),
     more: [...A.keys()].filter((k) => !B.has(k)), fewer: [...B.keys()].filter((k) => !A.has(k)),
     times: [...A].filter(([k, n]) => B.has(k) && B.get(k) !== n).map(([id, n]) => ({ id, n, was: B.get(id) })),
     ends: moved.map((id) => ({ id, state: at(a, id).state, was: at(idle, id).state, idle: changes.has(id) })).concat(back, attrs),

@@ -217,8 +217,11 @@ are for. **A scenario is told beside the same time with nothing done** (after 0.
 cards that read alike): `reachIdle` keeps in `ex.idle` what goes on by itself for each length of time a scenario took, `outcomeDiff(a, idle,
 real)` (`outcome.js`) is what goes differently, and `_sbxExDiffHtml` says it. (after 0.39.0b13) That is more than how it ends: `heldIn(eng)` is how
 long, how often and from when each thing that changed was in each state (`own`: the function set it; who set a thing never decides how long it was so; `lasting`: it
-isn't at the end as it began, so `reachSteps` plays the whole time, as what is said of it is measured over that), `outcomeDiff` gives what differs of it (`held`, `moved`, `said`; only of two
-that took as long), and "made no difference" goes by all of it (`wholeSig`). A shake's line is told by one scenario of many: `o.wide` is how far
+isn't at the end as it began, so `reachSteps` plays the whole time, as what is said of it is measured over that), `outcomeDiff` gives what differs of it (`held`, `moved`, `sent`, `said`; only of two
+that took as long), and "made no difference" goes by all of it (`wholeSig`). (0.39.0b16) All of these are held to what the runs did by
+`tests/claims.test.js`: each time a thing came to a state counts (`in[v].at`), not the first and the sum; words are held by when they were sent (`saidAt`); a run
+that is still at its first wait has begun, and so has one stopped before it did anything; and `reachSteps` plays until each thing the function sets last changed,
+by whoever's hand. A shake's line is told by one scenario of many: `o.wide` is how far
 the others lie from it. Every scenario of a search starts at one moment (`x.now`), or two would differ by how long the search had taken. `didBy(eng)` is each piece with when it ran and what it
 changed (`_sbxExDidHtml`: the day itself, and **All that happens**). A shake uses the same: how it ended beside nothing done, and two
 endings of the same things beside each other (`vs`, which tells endings only; `_sbxExTwo` says when each was set where their steps read alike). A suggestion has `rules-edit-from` (its rule as JSON in `data-x`): `_rulesDlg(false, x)`

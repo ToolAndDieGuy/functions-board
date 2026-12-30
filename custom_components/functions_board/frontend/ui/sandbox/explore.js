@@ -294,13 +294,14 @@ export const sandboxPartExplore = {
       const whens = (a, b) => { const f = [a, b].map((x) => this._sbxExWhen(x, s.at, false)); return (f[0] === f[1] ? [a, b].map((x) => this._sbxExWhen(x, s.at)) : f).map((x) => esc(x)); };
       if (!vs) d.held.forEach((x) => {
         const name = x.attr ? `<b title="${esc(x.id)}">${esc(this._subjName(x.id, x.attr))}</b>` : nm(x.id), v = val(x, x.state), at = num(x.state), moved = x.t != null && x.t0 != null && Math.abs(x.t - x.t0) >= 1000, [t, was] = moved ? whens(x.t, x.t0) : [];
-        if (Math.abs(x.ms - x.was) >= 1000) {
+        if (x.stay) { const [d, was] = dur(x.ms, x.was); const t1 = whens(x.t, x.t)[0]; says.push(at ? T('sbx_ex_d_stay_n', { name, v, t: t1, d, was }) : T('sbx_ex_d_stay', { name, v, t: t1, d, was })); } else if (Math.abs(x.ms - x.was) >= 1000) {
           const [f, g] = dur(x.ms, x.was);
           says.push(moved ? (at ? T('sbx_ex_d_for_from_n', { name, v, d: f, was: g, t, t0: was }) : T('sbx_ex_d_for_from', { name, v, d: f, was: g, t, t0: was })) : at ? T('sbx_ex_d_for_n', { name, v, d: f, was: g }) : T('sbx_ex_d_for', { name, v, d: f, was: g }));
         } else if (moved) says.push(at ? T('sbx_ex_d_from_n', { name, v, t, t0: was }) : T('sbx_ex_d_from', { name, v, t, t0: was }));
         else says.push(P('sbx_ex_d_goes_n', x.n, { name, v, was: x.n0 }));
       });
       if (!vs) d.moved.forEach((x) => { const [t, was] = whens(x.t, x.was); says.push(T('sbx_ex_d_at', { name: nm(x.id), t, was })); });
+      if (!vs) d.sent.forEach((x) => { const [t, was] = whens(x.t, x.was); says.push(T('sbx_ex_d_sent', { name: nm(x.id), t, was })); });
       if (!vs) d.said.forEach((id) => says.push(T('sbx_ex_d_said', { name: nm(id) })));
       if (!vs && s.ms > 864e5 + 6e4 && o.did.length) says.push(esc(T('sbx_ex_d_long', { d: this._cmpFor(s.ms) })));
       if (!says.length && d.more.length) says.push(T('sbx_ex_d_runs', { names: this._sbxExNames(d.more) }));

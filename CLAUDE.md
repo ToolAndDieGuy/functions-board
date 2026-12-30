@@ -82,7 +82,8 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 - **What isn't known is never a pass, and a fix adds no guess.** What the sandbox can't know is marked by whoever leaves it so,
   and noted as it is read (`engine_vague.js`). No threshold or rule of thumb unless the answer says it is one and a
   verdict resting on it is "can't tell" (the table in `docs/dev/sandbox.md`); no second telling of something Home
-  Assistant knows without a generated check that holds it to Home Assistant; no claim about every case held by a few.
+  Assistant knows without a generated check that holds it to Home Assistant; no claim about every case held by a few
+  (`tests/claims.test.js`: a claim about runs is a property there).
 - **A tool is measured on a full function over a slow connection** (the weekly reference home: 80 ms on every answer),
   not on six pieces beside the server.
 - **One reader of a thing, one place for a question.** Before writing a second, look for the first and widen it. What a

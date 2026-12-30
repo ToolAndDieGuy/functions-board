@@ -20,7 +20,8 @@ name: Weekly
 #    on everything with a data-act, markup in every name: a name made into an element, or anything thrown and left
 #    uncaught, fails it (issues labelled monkey, with the seeds).
 #  - diff: the sandbox against Home Assistant's own core (tests/diff) on the corpus, 1,000 random small homes and 20,000 made-up calls,
-#    a new seed every week (issues labelled sandbox-diff, with the seed to run it again).
+#    a new seed every week (issues labelled sandbox-diff, with the seed to run it again); and what the board claims of a
+#    run held to what the run did, on 20,000 made-up pairs of runs (tests/claims.test.js).
 #  - pause: a function's pause under 5,000 random sequences of steps, held to a model of a few lines
 #    (tests/backend/test_pause_model.py), new seeds every week (issues labelled pause-model, with the seed).
 #  - pictures: the README's screenshots taken again and compared with docs/images (tests/shots.sh), so pictures
@@ -414,6 +415,12 @@ jobs:
         run: sh tests/setup.sh python
       - name: The corpus, 1,000 random scenarios and 20,000 calls (seed ${{ github.run_id }})
         run: sh tests/run.sh --only '^diff$'
+      - name: What the board claims, on 20,000 made-up pairs of runs (seed ${{ github.run_id }})
+        if: always()
+        env:
+          FB_CLAIMS: "20000"
+          FB_CLAIMS_SEED: ${{ github.run_id }}
+        run: sh tests/run.sh --only '^claims$'
       - name: Reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -427,7 +434,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           run="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          sh .github/issue.sh sandbox-diff "The sandbox differs from Home Assistant" "A random scenario or a made-up call ran differently in the sandbox and in Home Assistant's core: $run (the report says which step and how). Run it again exactly with FB_DIFF_RANDOM=1000 FB_SERVICES=20000 FB_DIFF_SEED=${{ github.run_id }} sh tests/run.sh --only '^diff$', and add the smallest case that shows it to tests/diff/corpus.js with the fix."
+          sh .github/issue.sh sandbox-diff "The sandbox differs from Home Assistant" "A random scenario or a made-up call ran differently in the sandbox and in Home Assistant's core: $run (the report says which step and how). If it is the pairs of runs (tests/claims.test.js, which prints the pair): FB_CLAIMS=20000 FB_CLAIMS_SEED=${{ github.run_id }} node tests/claims.test.js. Else run it again exactly with FB_DIFF_RANDOM=1000 FB_SERVICES=20000 FB_DIFF_SEED=${{ github.run_id }} sh tests/run.sh --only '^diff$', and add the smallest case that shows it to tests/diff/corpus.js with the fix."
 
   pause:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'pause'

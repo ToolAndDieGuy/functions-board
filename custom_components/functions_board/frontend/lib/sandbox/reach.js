@@ -84,7 +84,7 @@ export function reachHarvest(ex, r, o = {}) {
   if (look.loop) { if (!ex.loops.length) ex.loops.push(sc); else if (sc.cost < ex.loops[0].cost) ex.loops[0] = sc; }
   look.unknown.forEach((u) => { if (!ex.unknown.has(u.svc)) ex.unknown.set(u.svc, { svc: u.svc, by: u.by, sc }); });
   if (look.asked) ex.asked++;
-  if (ex.runs.length < RUNS_KEPT) ex.runs.push({ t0: eng.t0, end: eng.now, log: eng.wasVague.size ? look.log.filter((e) => !eng.wasVague.has(e.key)) : look.log });
+  if (ex.runs.length < RUNS_KEPT) ex.runs.push({ t0: eng.t0, end: eng.now, log: look.log, vague: eng.wasVague.size ? (id, a) => eng.everVague(id, a) : null });
   if (o.shake) {
     const sig = sigOf(look.out), m = ex.outcomes.get(sig) || { n: 0, sc, out: look.out, span: new Map() };
     m.n++; spanOf(m.span, sc); if (sc.cost < m.sc.cost) m.sc = sc;
@@ -135,7 +135,10 @@ const idleOf = (ex, eng) => { ex.idle.set(eng.now - eng.t0, { out: reachLook(eng
 // (after 0.39.0b14) ... or all of it, where something the function sets, in it or in a day with nothing done, isn't as it began at the end: how
 // long it is so is only shown by playing that long (a lamp said to be on for a day was shown for fifteen hours)
 const lasts = (sc, idle) => Object.entries(sc.held || {}).some(([k, h]) => h.lasting && (h.own || !!((idle && idle.held[k]) || {}).own));
-export const reachSteps = (sc, whole, idle) => seekTrim(sc.steps, sc.t0, lasts(sc, idle) ? sc.t0 + sc.ms : (whole ? Math.max(sc.stop, sc.lastT) : sc.stop) + AFTER);
+// (0.39.0b16, found by the generated pairs) ... and at least until each thing the function sets last changed, whoever it was: a lamp the function
+// turned off, and a hand turned on again two minutes later, is said to be off for two minutes
+const till = (sc, idle) => Object.entries(sc.held || {}).reduce((t, [k, h]) => (h.own || ((idle && idle.held[k]) || {}).own ? Math.max(t, h.last || 0) : t), sc.stop);
+export const reachSteps = (sc, whole, idle) => seekTrim(sc.steps, sc.t0, lasts(sc, idle) ? sc.t0 + sc.ms : Math.max(till(sc, idle), whole ? sc.lastT : 0) + AFTER);
 
 // what a search over these configs tries besides what can be done (seek.js), with what a day alone can't come to: another
 // day of the week when one is asked for, and sunrise and sunset when the sun is read
