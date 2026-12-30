@@ -1,0 +1,96 @@
+"""The bench's clock (0.39.0b16): a loop on which time stands still while anything is left to do, and then is the next timer's.
+
+Imported before anything of Home Assistant, in the bench's own process and nowhere else: it takes the place of the process's clock, which
+Home Assistant asks (time.time, time.monotonic, dt_util.utcnow) for all it does. So a day goes by in as long as its work takes, in the order
+it would, and the same scenario comes out the same every time."""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import heapq
+import random
+import time
+
+real = time.perf_counter
+# a timer is reached a little after it is due, as in a home: Home Assistant asks the clock whether it is really time, and a float is a hair off
+HAIR = 2e-6
+
+
+class Clock:
+    """What time it is here, in seconds since 1970."""
+
+    now = 0.0
+
+
+time.time = lambda: Clock.now
+time.monotonic = lambda: Clock.now
+
+from homeassistant.util import dt as dt_util  # noqa: E402  (before whatever takes these by name)
+
+dt_util.utcnow = lambda: dt.datetime.fromtimestamp(Clock.now, dt.UTC)
+dt_util.now = lambda time_zone=None: dt.datetime.fromtimestamp(Clock.now, time_zone or dt_util.DEFAULT_TIME_ZONE)
+
+
+class Loop(asyncio.SelectorEventLoop):
+    """asyncio's own, but for how it waits."""
+
+    until: float | None = None
+    arrived: asyncio.Future[None] | None = None
+    order = 0
+
+    def time(self) -> float:
+        return Clock.now
+
+    def next_at(self) -> float | None:
+        """When the next timer is due."""
+        while self._scheduled and self._scheduled[0]._cancelled:
+            handle = heapq.heappop(self._scheduled)
+            handle._scheduled = False
+            self._timer_cancelled_count -= 1
+        return self._scheduled[0]._when if self._scheduled else None
+
+    def _run_once(self) -> None:
+        if not self._ready and self.arrived is not None:
+            when = self.next_at()
+            if self.until is None or when is None or when > self.until + HAIR:
+                # nothing left to do before the moment asked for (or at all, now)
+                if self.until is not None:
+                    Clock.now = max(Clock.now, self.until)
+                arrived, self.arrived = self.arrived, None
+                if not arrived.done():
+                    arrived.set_result(None)
+            elif when > Clock.now:
+                Clock.now = when + HAIR
+        super()._run_once()
+
+    async def still(self) -> None:
+        """Until all there is to do now is done."""
+        self.until, self.arrived = None, self.create_future()
+        await self.arrived
+
+    async def to(self, when: float) -> None:
+        """On to that time, doing all that is due on the way."""
+        self.until, self.arrived = when, self.create_future()
+        try:
+            await self.arrived
+        finally:
+            self.until = None
+
+
+def install() -> None:
+    """Home Assistant's own ways of asking the time, once it is imported."""
+    from homeassistant.helpers import event  # noqa: PLC0415
+
+    event.time_tracker_utcnow = dt_util.utcnow
+    event.time_tracker_timestamp = lambda: Clock.now
+    # a time trigger goes off a random part of a second after its time, so that a home's don't all go off at once. Here they do, at the time
+    # they name, so that two versions of a function are told apart by what they do and not by chance
+    for name in ("RANDOM_MICROSECOND_MIN", "RANDOM_MICROSECOND_MAX"):
+        if hasattr(event, name):
+            setattr(event, name, 0)
+
+
+def seed(n: int) -> None:
+    """The same chances every time: a template's random number is one of them."""
+    random.seed(n)

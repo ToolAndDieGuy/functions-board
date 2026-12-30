@@ -1,0 +1,550 @@
+"""What happens on the bench, written down as it happens (0.39.0b16).
+
+Nothing here works anything out: Home Assistant does what it does, and tells of it by its own traces, its own bus and its own contexts. This
+writes one line for each thing, in the order it was, and for each what it came of: a contextvar holds the line being acted on, and Python
+hands it on by itself to all that is started from there, a timer set now and due in an hour included.
+
+What is read is written down too, by the state machine itself: of which entity, whether it was still as the home had it, and whether what
+was read is something nobody here can know (Dim). So nobody has to think of asking."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from contextvars import ContextVar
+import json
+import re
+from typing import Any
+
+from homeassistant.components.trace.models import ActionTrace
+from homeassistant.core import EventBus, State, StateMachine
+from homeassistant.helpers.trace import TraceElement, trace_id_cv
+from homeassistant.util.read_only_dict import ReadOnlyDict
+
+from .clock import Clock
+
+# the line all that is done now comes of; who does it, where that is the person; and whose triggers are being listened for
+CAUSE: ContextVar[int | None] = ContextVar("bench_cause", default=None)
+WHO: ContextVar[str | None] = ContextVar("bench_who", default=None)
+ATTACH: ContextVar[Any] = ContextVar("bench_attach", default=None)
+# nothing goes by what is read now (it is being written down, or handed on)
+QUIET: ContextVar[bool] = ContextVar("bench_quiet", default=False)
+
+# as many steps as one thing done may set off before it is taken to go round for ever
+LIMIT = 1000
+VARS_MAX = 20000
+# Home Assistant's own, which no function goes by unless it names them
+OWN_EVENTS = {
+    "state_changed", "state_reported", "call_service", "automation_triggered", "script_started", "service_registered", "service_removed",
+    "component_loaded", "core_config_updated", "homeassistant_start", "homeassistant_started", "homeassistant_stop", "homeassistant_final_write",
+    "homeassistant_close", "automation_reloaded", "scene_reloaded", "logging_changed", "repairs_issue_registry_updated", "entity_registry_updated",
+    "device_registry_updated", "area_registry_updated", "floor_registry_updated", "label_registry_updated", "category_registry_updated", "panels_updated",
+    "timer.started", "timer.restarted", "timer.cancelled", "timer.finished", "timer.paused", "timer.changed", "counter.changed", "lovelace_updated", "themes_updated",
+}
+# a condition that is a step of its own, wherever one is asked; what it is made of is told with it
+STEP = re.compile(r"^condition/\d+$|/choose/\d+/conditions/\d+$|/if/condition/\d+$|/(while|until)/\d+$")
+FIXED = {"friendly_name", "icon", "entity_picture", "device_class", "state_class", "unit_of_measurement", "supported_features", "supported_color_modes", "attribution",
+         "options", "min", "max", "step", "min_temp", "max_temp", "min_humidity", "max_humidity", "target_temp_step", "percentage_step", "editable", "id", "assumed_state",
+         "min_color_temp_kelvin", "max_color_temp_kelvin", "initial", "pattern", "restore", "has_date", "has_time", "code_format", "code_arm_required"}
+LISTS = re.compile(r"(^|_)(modes|list|options|sources)$")
+
+
+class Halted(Exception):
+    """This has gone round for longer than anything meant to."""
+
+
+class Ask(Exception):
+    """Something only the person can say (a device's own condition): what is asked."""
+
+
+def who() -> str | None:
+    """Who does this: the person, for the first thing they do; what comes of that is nobody's."""
+    if (by := WHO.get()) is not None:
+        WHO.set(None)
+    return by
+
+
+def covers(key: str, attr: str) -> bool:
+    """Is this of an entity ('': its state) among what isn't known of it (key)?"""
+    if key == "*":
+        return attr != "" and attr not in FIXED and not LISTS.search(attr)
+    return attr.startswith(key[:-1]) if key.endswith("*") else key == attr
+
+
+def plain(value: Any, depth: int = 0) -> Any:
+    """As JSON has it."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        return value if value == value and abs(value) != float("inf") else str(value)
+    if isinstance(value, State):
+        return {"entity_id": value.entity_id, "state": value.state, "attributes": plain(value.attributes, depth + 1), "last_changed": value.last_changed.isoformat(), "last_updated": value.last_updated.isoformat()}
+    if depth > 8:
+        return str(value)
+    if isinstance(value, Mapping):
+        return {str(k): plain(v, depth + 1) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [plain(v, depth + 1) for v in value]
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
+class Run:
+    """One run of an automation or a script, from when it was taken on."""
+
+    __slots__ = ("acted", "cause", "error", "key", "noted", "on", "over", "stop", "t0", "trace", "triggered", "vars", "waits")
+
+    def __init__(self, key: str, trace: Any, cause: int | None) -> None:
+        self.key, self.trace, self.cause, self.t0 = key, trace, cause, Clock.now
+        self.triggered = self.acted = self.over = self.noted = self.on = False
+        self.waits: list[tuple[str, float | None, int | None]] = []  # what it waited for: until when, and how long
+        self.stop: tuple[str, bool] | None = None
+        self.error: BaseException | None = None
+        self.vars: Mapping[str, Any] = {}
+
+
+class Record:
+    """The lines, and what was gone by."""
+
+    now: Record | None = None
+
+    def __init__(self, full: bool, names: str) -> None:
+        self.full, self.names = full, names  # names: all the configs as text, to know whether anything names an event
+        self.log: list[dict[str, Any]] = []
+        self.n = self.steps = 0
+        self.on = self.halted = False
+        self.runs: dict[str, Run] = {}
+        self.lines: dict[int, int] = {}  # an event's data (its identity) → its line
+        self.reach: dict[str, dict[str, list[bool]]] = {}  # item → the place in its config → [ever true, ever false] ([] of a step reached)
+        self.reads: dict[str, bool] = {}  # an entity something read → whether it was still as the home had it
+        self.changed: set[str] = set()
+        self.dim: dict[str, set[str]] = {}  # what isn't known of an entity now
+        self.sure: dict[str, set[str]] = {}  # ... but for these, which were set since
+        self.was_dim: dict[str, set[str]] = {}
+        self.leaned: dict[str, set[str]] = {}  # ... and something went by
+        self.unanswered: set[str] = set()
+        self.coming: dict[str, list[str]] = {}  # what of an entity won't be known once it says what it says next
+        self.behave: dict[str, tuple[str, int]] = {}  # how a device answers a call: slowly, not at all, by going away
+        self.answers: dict[str, Any] = {}  # ... and the answers on their way
+        self.heard: set[str] = set()  # the ones something listens to, whose first change this was
+        self.lost: dict[str, str] = {}  # what couldn't be set up here as it is at home, and why
+        self.hears: Any = None  # (entity, what of it) → would anything have started on it?
+        self.names_of: dict[str, str] = {}  # what Home Assistant's traces call an item → its entity
+
+    # ---- lines
+    def add(self, kind: str, key: str | None, **more: Any) -> int:
+        self.n += 1
+        e = {"id": self.n, "t": round(Clock.now * 1000), "kind": kind, "key": key, "cause": more.pop("cause", CAUSE.get())}
+        e.update((k, v) for k, v in more.items() if v is not None)
+        self.log.append(e)
+        return self.n
+
+    def snap(self, variables: Mapping[str, Any]) -> Any:
+        """A run's variables as they are now, for whoever looks at the run step by step."""
+        if not self.full:
+            return None
+        token = QUIET.set(True)
+        try:
+            out = {k: _short(plain(v)) for k, v in dict(variables).items() if k not in ("this", "context")}
+        finally:
+            QUIET.reset(token)
+        return out if len(json.dumps(out)) <= VARS_MAX else {"…": True}
+
+    def run_now(self) -> Run | None:
+        at = trace_id_cv.get()
+        return self.runs.get(at[1]) if at else None
+
+    def step(self) -> None:
+        self.steps += 1
+        if self.steps > LIMIT:
+            if not self.halted:
+                self.halted = True
+                self.add("note", None, cause=None, code="halted", n=LIMIT, gap="halted", warn=True)
+            raise Halted
+
+    # ---- what isn't known
+    def lean(self, entity_id: str, attr: str) -> None:
+        if self.on and not QUIET.get():
+            self.leaned.setdefault(entity_id, set()).add(attr)
+
+    def is_dim(self, entity_id: str, attr: str) -> bool:
+        return attr not in self.sure.get(entity_id, ()) and any(covers(k, attr) for k in self.dim.get(entity_id, ()))
+
+    def blur(self, entity_id: str, keys: Any, *, silent: bool = False) -> None:
+        """These of it aren't known from here on: it may have changed, and nothing said so. What would have started on it, had it, is told."""
+        keys = [k for k in keys if k]  + ([""] if "" in keys else [])
+        if not keys:
+            return
+        self.sure.get(entity_id, set()).difference_update([a for a in self.sure.get(entity_id, ()) if any(covers(k, a) for k in keys)])
+        self.dim.setdefault(entity_id, set()).update(keys)
+        self.was_dim.setdefault(entity_id, set()).update(keys)
+        if not silent:
+            self.add("note", entity_id, code="vague", vague=sorted(keys))
+        if self.on and self.hears is not None:
+            for k in self.hears(entity_id, keys):
+                self.leaned.setdefault(entity_id, set()).add(k)
+
+    def clear(self, entity_id: str, attrs: Any) -> None:
+        """These of it are known: they were set."""
+        if (d := self.dim.get(entity_id)) is None:
+            return
+        self.sure.setdefault(entity_id, set()).update(attrs)
+        d.difference_update(attrs)
+        if not d:
+            del self.dim[entity_id]
+            self.sure.pop(entity_id, None)
+
+    def line(self, n: int | None) -> dict[str, Any] | None:
+        return self.log[n - 1] if n else None
+
+
+def _short(value: Any) -> Any:
+    if isinstance(value, str):
+        return value[:300] + "…" if len(value) > 300 else value
+    if isinstance(value, dict):
+        return {k: _short(v) for k, v in value.items()}
+    return [_short(v) for v in value] if isinstance(value, list) else value
+
+
+class DimDict(ReadOnlyDict):
+    """The attributes of an entity some of which nobody here can know: reading one is noted."""
+
+    __slots__ = ("_entity",)
+
+    def _at(self, key: Any) -> None:
+        if (rec := Record.now) is not None and isinstance(key, str) and rec.is_dim(self._entity, key):
+            rec.lean(self._entity, key)
+
+    def __getitem__(self, key: Any) -> Any:
+        self._at(key)
+        return super().__getitem__(key)
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        self._at(key)
+        return super().get(key, default)
+
+    def __contains__(self, key: Any) -> bool:
+        self._at(key)
+        return super().__contains__(key)
+
+    def __iter__(self) -> Any:
+        if (rec := Record.now) is not None:
+            for k in rec.dim.get(self._entity, ()):
+                if k:
+                    rec.lean(self._entity, k)
+        return super().__iter__()
+
+
+class Dim(State):
+    """An entity as it is handed out, where something of it isn't known."""
+
+    __slots__ = ("_state",)
+
+    @property
+    def state(self) -> str:  # type: ignore[override]
+        if (rec := Record.now) is not None and rec.is_dim(self.entity_id, ""):
+            rec.lean(self.entity_id, "")
+        return self._state
+
+    @state.setter
+    def state(self, value: str) -> None:
+        self._state = value
+
+
+def dimmed(state: State) -> State:
+    attrs = DimDict(state.attributes)
+    attrs._entity = state.entity_id  # noqa: SLF001
+    out = Dim(state.entity_id, state.state, None, state.last_changed, state.last_reported, state.last_updated, state.context, False)
+    out.attributes = attrs
+    return out
+
+
+class Blind(dict):
+    """What a service answers that nobody here can know: reading it is noted."""
+
+    def __init__(self, svc: str) -> None:
+        super().__init__()
+        self._svc = svc
+
+    def _at(self) -> None:
+        if (rec := Record.now) is not None and rec.on and not QUIET.get():
+            rec.unanswered.add(self._svc)
+
+    def __getitem__(self, key: Any) -> Any:
+        self._at()
+        return super().__getitem__(key)
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        self._at()
+        return default
+
+    def __contains__(self, key: Any) -> bool:
+        self._at()
+        return False
+
+    def __iter__(self) -> Any:
+        self._at()
+        return super().__iter__()
+
+    def __len__(self) -> int:
+        self._at()
+        return 0
+
+    def __str__(self) -> str:
+        self._at()
+        return "{}"
+
+
+class Bus(EventBus):
+    """Home Assistant's bus, each event of it written down as it is fired, and what comes of one told to have come of it."""
+
+    def async_fire_internal(self, event_type: Any, event_data: Any = None, *args: Any, **kwargs: Any) -> None:
+        rec, line = Record.now, None
+        if rec is not None and rec.on:
+            if event_type == "state_changed":
+                line = _changed(rec, event_data)
+                if event_data["entity_id"] in rec.dim and event_data["new_state"] is not None:
+                    event_data["new_state"] = dimmed(event_data["new_state"])
+            elif event_type not in OWN_EVENTS or f'"{event_type}"' in rec.names:
+                if event_type not in ("state_reported", "call_service"):
+                    line = rec.add("event", f"event:{event_type}", text=str(event_type), data=plain(event_data or {}), by=who())
+        if line is None:
+            super().async_fire_internal(event_type, event_data, *args, **kwargs)
+            return
+        rec.lines[id(event_data)] = line
+        token = CAUSE.set(line)
+        try:
+            super().async_fire_internal(event_type, event_data, *args, **kwargs)
+        finally:
+            CAUSE.reset(token)
+
+    def _async_dispatch(self, event_type: Any, event_data: Any, *args: Any) -> None:  # noqa: D102
+        # (one that waited its turn is handed out here, from what was being handed out when it was fired: what it starts comes of it)
+        rec = Record.now
+        line = rec.lines.pop(id(event_data), None) if rec is not None else None
+        if line is None:
+            super()._async_dispatch(event_type, event_data, *args)
+            return
+        token = CAUSE.set(line)
+        try:
+            super()._async_dispatch(event_type, event_data, *args)
+        finally:
+            CAUSE.reset(token)
+
+
+def _changed(rec: Record, data: Any) -> int | None:
+    entity_id, old, new = data["entity_id"], data["old_state"], data["new_state"]
+    domain = entity_id.partition(".")[0]
+    rec.changed.add(entity_id)
+    if domain == "script" or (domain == "automation" and old is not None and new is not None and old.state == new.state):
+        return None  # (that it runs is told by its run)
+    was, now = dict(old.attributes) if old else {}, dict(new.attributes) if new else {}
+    if domain == "automation":
+        was = now = {}
+    token = QUIET.set(True)
+    try:
+        attrs = {k: plain(now.get(k)) for k in {**now, **was} if now.get(k) != was.get(k) or (k in now) != (k in was)}
+        return rec.add("state", entity_id, **{"from": old.state if old else None}, to=new.state if new else None, attrs=attrs or None, by=who(), gone=True if new is None else None)
+    finally:
+        QUIET.reset(token)
+
+
+class States(StateMachine):
+    """Home Assistant's states, each reading of them noted. What an entity here says of itself is taken for what became of it, not for how
+    it is: the home's own has more to say (its icon, what it can do), and that stands as the home had it."""
+
+    __slots__ = ("by_hand", "listens", "told")
+
+    def __init__(self, bus: EventBus, loop: Any) -> None:
+        super().__init__(bus, loop)
+        self.told: dict[str, tuple[str, dict[str, Any]]] = {}  # what each entity here said of itself last
+        self.listens: Any = None  # entity → does anything listen to it?
+        self.by_hand = False  # what is set next is all there is to say, whatever the entity here holds
+
+    def put(self, state: State) -> None:
+        """As the home has it, said to nobody."""
+        self._states[state.entity_id] = state
+
+    def drop(self, entity_id: str) -> None:
+        self._states.pop(entity_id, None)
+
+    def _read(self, entity_id: str, state: State | None) -> State | None:
+        rec = Record.now
+        if rec is None or not rec.on or QUIET.get():
+            return state
+        rec.reads.setdefault(entity_id, entity_id not in rec.changed)
+        return dimmed(state) if state is not None and entity_id in rec.dim else state
+
+    def get(self, entity_id: str) -> State | None:
+        return self._read(entity_id, super().get(entity_id))
+
+    def bare(self, entity_id: str) -> State | None:
+        """As it is, for whoever only writes it down."""
+        return self._states_data.get(entity_id)
+
+    def async_all(self, *args: Any) -> list[State]:
+        return [self._read(s.entity_id, s) or s for s in super().async_all(*args)]
+
+    def async_set_internal(self, entity_id: str, new_state: str, attributes: Any, *args: Any, **kwargs: Any) -> None:
+        attributes, old = dict(attributes or {}), self._states_data.get(entity_id)
+        was = dict(old.attributes) if old else {}
+        by_hand, self.by_hand = self.by_hand, False
+        if not by_hand and (told := self.told.get(entity_id)) is not None:
+            self.told[entity_id] = (new_state, attributes)
+            if old is not None:
+                attributes = {**{k: v for k, v in was.items() if k not in told[1] or k in attributes}, **{k: v for k, v in attributes.items() if k not in told[1] or told[1][k] != v}}
+                new_state = old.state if new_state == told[0] else new_state
+        rec = Record.now
+        if rec is None or not rec.on:
+            super().async_set_internal(entity_id, new_state, attributes, *args, **kwargs)
+            return
+        if entity_id not in rec.changed and self.listens is not None and self.listens(entity_id):
+            rec.heard.add(entity_id)
+        changed = {k for k in {*was, *attributes} if was.get(k) != attributes.get(k)} | ({""} if old is None or old.state != new_state else set())
+        coming = rec.coming.pop(entity_id, None)
+        rec.clear(entity_id, changed)
+        if coming:
+            rec.blur(entity_id, coming, silent=True)
+        super().async_set_internal(entity_id, new_state, attributes, *args, **kwargs)
+
+
+# ---- what Home Assistant's traces tell, as they are made
+def _run_of(rec: Record | None) -> Run | None:
+    if rec is None or not rec.on or (run := rec.run_now()) is None or getattr(run.trace, "not_triggered", False):
+        return None
+    return run
+
+
+def _carried_on(rec: Record, run: Run) -> None:
+    """A step went wrong and the run went on: so it was told to."""
+    if run.error is not None:
+        rec.add("note", run.key, cause=run.cause, code="err_continue", e=said(run.error))
+        run.error = None
+
+
+def said(err: BaseException) -> str:
+    return str(err) or type(err).__name__
+
+
+def install() -> None:
+    """Hang on to Home Assistant's own traces. Once, in the bench's process."""
+    begin, name, more, wrong = TraceElement.__init__, TraceElement.set_result, TraceElement.update_result, TraceElement.set_error
+    taken, over = ActionTrace.__init__, ActionTrace.finished
+
+    def element(self: TraceElement, variables: Any, path: str) -> None:
+        begin(self, variables, path)
+        rec = Record.now
+        if (run := _run_of(rec)) is None:
+            return
+        _carried_on(rec, run)
+        rec.step()
+        if path == "trigger" or path.startswith("trigger/"):
+            run.triggered = True
+            trigger = dict(variables or {}).get("trigger") or {}
+            run.vars = variables
+            to = trigger.get("to_state")
+            run.cause = rec.add("trigger", run.key, cause=CAUSE.get(), idx=trigger.get("idx"), platform=trigger.get("platform"), ent=trigger.get("entity_id"), to=_quietly(lambda: to.state) if to is not None else None,
+                                info=_quietly(lambda: {k: plain(v) for k, v in trigger.items() if k not in ("from_state", "to_state")}), frm=_quietly(lambda: trigger["from_state"].state) if trigger.get("from_state") is not None else None,
+                                by=who(), vars=rec.snap({"trigger": trigger}) if rec.full else None)
+        else:
+            run.vars = variables or {}
+            if not path.startswith("condition"):
+                run.acted = run.on = True
+                rec.reach.setdefault(run.key, {}).setdefault(path, [False, False])
+        CAUSE.set(run.cause)
+
+    def told(self: TraceElement, was: dict[str, Any], now: dict[str, Any]) -> None:
+        rec = Record.now
+        if (run := _run_of(rec)) is None:
+            return
+        new = {k: v for k, v in now.items() if k not in was}
+        if "result" in new and (STEP.search(self.path) or (self.path.startswith(("action", "sequence")) and self.path.rpartition("/")[2].isdigit() and "/conditions/" not in _own(self.path) and "choice" not in now)):
+            ok = bool(new["result"])
+            rec.reach.setdefault(run.key, {}).setdefault(self.path, [False, False])[0 if ok else 1] = True
+            rec.add("cond", run.key, cause=run.cause, ok=ok, path=self.path, was={k: plain(v) for k, v in now.items() if k != "result"} or None, vars=rec.snap(run.vars))
+        if "choice" in new:
+            rec.reach.setdefault(run.key, {}).setdefault(f"{self.path}#{new['choice']}", [False, False])
+        if "delay" in new and not now.get("done"):
+            run.waits.append(("delay", Clock.now + new["delay"], round(new["delay"] * 1000)))
+            rec.add("wait", run.key, cause=run.cause, what="delay", ms=round(new["delay"] * 1000))
+        if "wait" in new and not now.get("timeout"):
+            left = (new["wait"] or {}).get("remaining")
+            if not (new["wait"] or {}).get("completed"):
+                run.waits.append(("wait", None if left is None else Clock.now + left, None if left is None else round(left * 1000)))
+                rec.add("wait", run.key, cause=run.cause, what="wait", path=self.path, ms=None if left is None else round(left * 1000))
+        if "stop" in new:
+            run.stop = (str(new["stop"] or ""), bool(now.get("error")))
+            rec.add("note", run.key, cause=run.cause, code="stop", text=run.stop[0])
+        if "event" in new:
+            CAUSE.set(rec.add("call", run.key, cause=run.cause, fires=str(new["event"]), ents=[f"event:{new['event']}"]))
+        if "params" in new and isinstance(new["params"], Mapping):
+            from .calls import called  # noqa: PLC0415
+
+            CAUSE.set(called(rec, run, new["params"]))
+
+    def set_result(self: TraceElement, **kwargs: Any) -> None:
+        was = self._result or {}
+        name(self, **kwargs)
+        told(self, was, self._result or {})
+
+    def update_result(self: TraceElement, **kwargs: Any) -> None:
+        was = self._result or {}
+        more(self, **kwargs)
+        told(self, was, self._result or {})
+
+    def set_error(self: TraceElement, ex: BaseException | None) -> None:
+        wrong(self, ex)
+        if ex is not None and (run := _run_of(Record.now)) is not None and not self.path.startswith("condition"):
+            run.error = ex
+
+    def taken_on(self: ActionTrace, item_id: Any, *args: Any, **kwargs: Any) -> None:
+        cause = CAUSE.get()
+        taken(self, item_id, *args, **kwargs)
+        if (rec := Record.now) is not None and rec.on and item_id:
+            rec.runs[self.run_id] = Run(rec.names_of.get(self.key, self.key), self, cause)
+
+    def finished(self: ActionTrace) -> None:
+        over(self)
+        rec = Record.now
+        if rec is not None and (run := rec.runs.get(self.run_id)) is not None and not getattr(self, "not_triggered", False):
+            _ended(rec, run, self)
+
+    TraceElement.__init__, TraceElement.set_result, TraceElement.update_result, TraceElement.set_error = element, set_result, update_result, set_error
+    ActionTrace.__init__, ActionTrace.finished = taken_on, finished
+
+
+def _own(path: str) -> str:
+    """The part of a step's path after the last list of steps it is in."""
+    return re.split(r"/(?:sequence|then|else|default)/", path)[-1]
+
+
+def _quietly(fn: Any) -> Any:
+    token = QUIET.set(True)
+    try:
+        return fn()
+    finally:
+        QUIET.reset(token)
+
+
+def _ended(rec: Record, run: Run, trace: ActionTrace) -> None:
+    how, err = trace._script_execution, trace._error  # noqa: SLF001
+    run.over = True
+    if how in ("failed_single", "failed_max_runs", "disallowed_recursion_detected"):
+        rec.add("note", run.key, cause=run.cause, code={"failed_single": "single", "failed_max_runs": "max"}.get(how, "recursion"), warn=None if how == "failed_single" else True)
+        return
+    if rec.halted and how != "finished":
+        return
+    err = err or (run.error if how in ("aborted", "error") else None)
+    why, outcome = "", "finished"
+    if isinstance(err, Halted):
+        return
+    if how == "failed_conditions":
+        outcome, why = "stopped", "cond"
+    elif run.stop and (how == "finished" or run.stop[1]):
+        outcome, why = "error" if run.stop[1] else "stopped", run.stop[0]
+    elif err is not None:
+        outcome, why = "error", said(err)
+    elif how == "aborted":
+        outcome, why = "stopped", "cond"
+    elif how in ("cancelled", None):
+        outcome = "cancelled"
+    run.error = None
+    rec.add("run", run.key, cause=run.cause, outcome=outcome, why=why, started=round(run.t0 * 1000) if how != "failed_conditions" else None, acted=run.acted or None, vars=rec.snap(run.vars))

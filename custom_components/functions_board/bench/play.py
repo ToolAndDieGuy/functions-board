@@ -1,0 +1,343 @@
+"""A scenario played on the bench (0.39.0b16): what the person does and lets happen, step by step, and how it all stands after.
+
+A scenario is told by its home, its configs and its steps, and by nothing else: played again it is the same, line for line. So nobody keeps
+one alive: it is kept while it is asked for again, and made anew from its steps when it isn't there."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Mapping
+import contextlib
+import json
+from typing import Any
+
+from homeassistant.core import Context
+from homeassistant.helpers import script as script_helper
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send_internal
+from homeassistant.helpers.entity_component import DATA_INSTANCES
+from homeassistant.helpers.entity_platform import DATA_DOMAIN_ENTITIES
+from homeassistant.helpers.trace import trace_id_cv
+from homeassistant.util import dt as dt_util
+
+from . import calls, feeds, mqtt, triggers, zwave
+from .clock import Clock, Loop, seed
+from .home import Home, Stage
+from .record import ATTACH, CAUSE, QUIET, WHO, Record, Run, plain, who
+from .things import Things
+
+ANY = "*"  # (Home Assistant's own word for every run and every step, where a breakpoint is set)
+
+
+def _list(v: Any) -> list[Any]:
+    return [] if v is None else list(v) if isinstance(v, (list, tuple)) else [v]
+
+
+class Scenario:
+    """One stage, and the steps done on it so far."""
+
+    def __init__(self, home: Home, play: Mapping[str, Any]) -> None:
+        self.home, self.play = home, play
+        self.stage = Stage(home, play)
+        self.done: list[Any] = []
+        self.paused: dict[int, tuple[str, str]] = {}
+        self.step_all, self.breaks = False, set()
+
+    async def begin(self) -> None:
+        seed(0)
+        Record.now = None
+        await self.stage.set_up()
+        self.loop: Loop = self.stage.hass.loop  # type: ignore[assignment]
+        await self.loop.still()
+        if hasattr(script_helper, "SCRIPT_BREAKPOINT_HIT"):
+            async_dispatcher_connect(self.stage.hass, script_helper.SCRIPT_BREAKPOINT_HIT, self._stopped_at)
+        rec = Record.now = self.stage.rec
+        rec.log.clear()
+        rec.n = rec.steps = 0
+        rec.on = True
+
+    async def end(self) -> None:
+        """Let go of it all: what is still under way is stopped where it is."""
+        rec, hass = self.stage.rec, self.stage.hass
+        rec.on = False
+        Record.now = None
+        if hass is None:
+            return
+        for task in [t for t in asyncio.all_tasks(hass.loop) if t is not asyncio.current_task()]:
+            task.cancel()
+        for handle in self.loop._scheduled:  # noqa: SLF001
+            handle.cancel()
+        await asyncio.sleep(0)
+
+    # ---- the steps
+    async def go(self, steps: list[Any]) -> None:
+        for step in steps:
+            if self.stage.need is not None:
+                return
+            Record.now = self.stage.rec
+            self.stage.rec.steps, self.stage.rec.halted = 0, False
+            await asyncio.create_task(self._do(step))
+            await self.loop.still()
+            self.done.append(step)
+
+    async def _do(self, step: Mapping[str, Any]) -> None:
+        """One thing done, in a task of its own: what comes of it comes of it."""
+        WHO.set("you")
+        CAUSE.set(None)
+        with contextlib.suppress(asyncio.CancelledError):
+            await getattr(self, "do_" + str(step["do"]))(step)
+
+    async def do_advance(self, s: Mapping[str, Any]) -> None:
+        WHO.set(None)
+        await self.loop.to(Clock.now + max(0, float(s["ms"])) / 1000)
+
+    async def do_until(self, s: Mapping[str, Any]) -> None:
+        await self.do_advance({"ms": float(s["at"]) - Clock.now * 1000})
+
+    async def do_next(self, s: Mapping[str, Any]) -> None:
+        for _ in range(int(s.get("n") or 1)):
+            await self.loop.still()
+            at = self.next_at()
+            if at is None:
+                return
+            await self.do_until({"at": at})
+
+    async def do_set(self, s: Mapping[str, Any]) -> None:
+        hass, eid = self.stage.hass, s["id"]
+        old = hass.states.bare(eid)
+        state = s.get("state")
+        state = str(old.state if state is None and old else "" if state is None else state)
+        attrs = dict(s.get("attrs") or {})
+        if eid.partition(".")[0] in ("person", "device_tracker") and "latitude" not in attrs and not s.get("whole"):
+            attrs |= self._where(state)
+        if not Things.take_in(self.stage, eid, state, attrs, whole=bool(s.get("whole"))):
+            self.stage.rec.add("note", eid, code="already", state=state)
+
+    def _where(self, state: str) -> dict[str, Any]:
+        """Somebody said to be in a zone is there: its triggers go by where it is."""
+        for st in self.stage.hass.states._states_data.values():  # noqa: SLF001
+            if st.domain == "zone" and "latitude" in st.attributes and state == ("home" if st.entity_id == "zone.home" else st.attributes.get("friendly_name") or st.entity_id):
+                return {"latitude": st.attributes["latitude"], "longitude": st.attributes["longitude"], "gps_accuracy": 0, "in_zones": [st.entity_id]}
+        return {"latitude": None, "longitude": None, "in_zones": []} if state == "not_home" else {}
+
+    async def do_event(self, s: Mapping[str, Any]) -> None:
+        self.stage.hass.bus.async_fire(str(s["type"]), dict(s.get("data") or {}))
+
+    async def do_mqtt(self, s: Mapping[str, Any]) -> None:
+        payload = s.get("payload")
+        self._client().say(str(s["topic"]), payload if isinstance(payload, str) else "" if payload is None else json.dumps(payload, separators=(",", ":")))
+
+    def _client(self) -> Any:
+        from homeassistant.components.mqtt.models import DATA_MQTT  # noqa: PLC0415
+
+        return self.stage.hass.data[DATA_MQTT].client
+
+    async def do_run(self, s: Mapping[str, Any]) -> None:
+        """An automation or a script run by hand: as if this trigger of it had fired, or with none."""
+        hass, rec, eid = self.stage.hass, self.stage.rec, s["id"]
+        ent = (comp.get_entity(eid) if (comp := hass.data[DATA_INSTANCES].get(eid.partition(".")[0])) else None)
+        if ent is None or eid in self.stage.broken:
+            rec.add("note", eid, code="missing", warn=True, gap="missing", why=self.stage.broken.get(eid) or None)
+            return
+        if eid.startswith("script."):
+            CAUSE.set(rec.add("trigger", eid, by=who()))
+            await ent.async_turn_on(variables=dict(s.get("vars") or {}), context=Context(), wait=False)
+            return
+        data = self._as_trigger(ent, s.get("trigger"))
+        hass.async_create_task(ent.async_trigger({"trigger": data}, Context(), skip_condition=not s.get("conds")), eager_start=True)
+
+    def _as_trigger(self, ent: Any, i: int | None) -> dict[str, Any]:
+        """What a trigger tells its automation, for one that didn't fire."""
+        confs = ent._trigger_config  # noqa: SLF001
+        if i is None or not 0 <= i < len(confs):
+            return {"platform": None}
+        t, hass = triggers._text(confs[i]), self.stage.hass  # noqa: SLF001
+        p = t["platform"]
+        out: dict[str, Any] = {"id": str(t.get("id", i)), "idx": str(i), "alias": t.get("alias"), "platform": p}
+        ids = [e for e in _list(t.get("entity_id")) if isinstance(e, str)] or (sorted(calls.targets(hass, t["target"]).referenced) if t.get("target") else [])
+        if ids and p not in ("calendar",):
+            st = hass.states.get(ids[0])
+            out |= {"entity_id": ids[0], "from_state": st, "to_state": st}
+        at = next((a["entity_id"] if isinstance(a, dict) else a for a in _list(t.get("at"))), None) if p == "time" else None
+        if p in ("time", "time_pattern"):
+            out |= {"now": dt_util.now(), **({"entity_id": at} if isinstance(at, str) and "." in at else {})}
+        elif p == "event":
+            out["event"] = _Fired(str(_list(t.get("event_type"))[0]), dict(t.get("event_data") or {}))
+        elif p == "mqtt":
+            out |= {"topic": t.get("topic"), "payload": str(t.get("payload") if t.get("payload") is not None else ""), "qos": 0}
+        elif p in ("homeassistant", "sun", "zone", "calendar"):
+            out["event"] = t.get("event") or {"sun": "sunrise", "zone": "enter"}.get(p, "start")
+        elif p == "webhook":
+            out |= {"webhook_id": t.get("webhook_id"), "json": {}, "data": {}, "query": {}}
+        elif p == "tag":
+            out["tag_id"] = _list(t.get("tag_id"))[0] if t.get("tag_id") else None
+        elif p == "conversation":
+            out |= {"sentence": str(_list(t.get("command"))[0] or ""), "slots": {}, "details": {}}
+        return out
+
+    # ---- what comes from elsewhere
+    def _did(self, key: str, did: str, **more: Any) -> None:
+        CAUSE.set(self.stage.rec.add("did", key, did=did, by=who(), **more))
+
+    async def do_ha(self, s: Mapping[str, Any]) -> None:
+        event = str(s["event"])
+        self._did(f"ha:{event}", "ha", event=event)
+        triggers.knock(self.stage, "homeassistant", lambda _, t: {"event": event, "description": f"Home Assistant {event}"} if t.get("event", "start") == event else None)
+
+    async def do_webhook(self, s: Mapping[str, Any]) -> None:
+        from homeassistant.components.webhook import async_handle_webhook  # noqa: PLC0415
+        from homeassistant.util.aiohttp import MockRequest  # noqa: PLC0415
+
+        body, hook = s.get("body") if isinstance(s.get("body"), dict) else {}, str(s["id"])
+        self._did(f"webhook:{hook}", "webhook", id=hook, data=body)
+        req = MockRequest(content=json.dumps(body).encode(), mock_source="bench", method=str(s.get("method") or "POST").upper(), headers={"Content-Type": "application/json"}, query_string="&".join(f"{k}={v}" for k, v in (s.get("query") or {}).items()), remote="127.0.0.1")
+        await async_handle_webhook(self.stage.hass, hook, req)
+
+    async def do_tag(self, s: Mapping[str, Any]) -> None:
+        self._did(f"tag:{s['tag']}", "tag", tag=s["tag"])
+        self.stage.hass.bus.async_fire("tag_scanned", {"tag_id": s["tag"], **({"device_id": s["device"]} if s.get("device") else {})})
+
+    async def do_calendar(self, s: Mapping[str, Any]) -> None:
+        eid, event = s["id"], str(s.get("event") or "start")
+        now = dt_util.now()
+        ev = {"summary": s.get("summary") or "", "start": now.isoformat(), "end": (now + dt_util.dt.timedelta(hours=1)).isoformat(), "all_day": False, "description": "", "location": ""}
+        self._did(eid, "calendar", event=event, summary=ev["summary"])
+        triggers.knock(self.stage, None, lambda k, t: {"event": event, "calendar_event": ev, "offset": "0:00:00"} if k.partition(".")[0] == "calendar" and eid in (_list(t.get("entity_id")) or _list((t.get("target") or {}).get("entity_id"))) and (t.get("event", "start") if k == "calendar" else {"calendar.event_ended": "end"}.get(k, "start")) == event else None)
+
+    async def do_say(self, s: Mapping[str, Any]) -> None:
+        text = str(s["text"])
+        self._did("say:", "say", said=text)
+        if self.stage.assist is None:
+            return
+        from homeassistant.components.conversation.models import ConversationInput  # noqa: PLC0415
+
+        known = {"text": text, "context": Context(), "language": self.stage.hass.config.language, "agent_id": "conversation.home_assistant"}
+        said = ConversationInput(**{f: known.get(f) for f in ConversationInput.__dataclass_fields__ if f in known or f in ("conversation_id", "device_id", "satellite_id")})
+        for tell, result in self.stage.assist.matches(text):
+            self.stage.hass.async_create_task(tell(said, result), eager_start=True)
+
+    async def do_press(self, s: Mapping[str, Any]) -> None:
+        """A device's own button, or anything only its integration sees coming."""
+        pick = s["pick"] if isinstance(s.get("pick"), dict) else {}
+        dev = pick.get("device_id") if isinstance(pick.get("device_id"), str) else None
+        self._did(f"device:{dev}" if dev else "press:", "press", pick=pick)
+        if dev and pick.get("domain") == "mqtt" and mqtt.press(self.stage, pick):
+            return
+        if dev and pick.get("domain") == "zwave_js" and zwave.press(self.stage, pick):
+            return
+        given = {k: v for k, v in pick.items() if k not in triggers.SAYS}
+        triggers.knock(self.stage, None, lambda _, t: {**{k: v for k, v in triggers._bare(t).items() if k not in triggers.SAYS}, **given} if triggers.same_press(t, pick) else None)  # noqa: SLF001
+
+    async def do_zwave(self, s: Mapping[str, Any]) -> None:
+        zwave.reported(self.stage, s["dev"], s["id"], s.get("raw"))
+
+    async def do_call(self, s: Mapping[str, Any]) -> None:
+        """A service called by the person."""
+        hass, rec = self.stage.hass, self.stage.rec
+        dom, _, svc = str(s["svc"]).partition(".")
+        target = {"entity_id": _list(s.get("ids"))} if s.get("ids") else {}
+        CAUSE.set(calls.called(rec, Run(None, None, None), {"domain": dom, "service": svc, "service_data": s.get("data") or {}, "target": target}))
+        try:
+            await hass.services.async_call(dom, svc, dict(s.get("data") or {}), blocking=False, context=Context(), target=target or None)
+        except Exception as err:  # noqa: BLE001 - refused, as at home
+            rec.add("note", None, code="refused", e=str(err) or type(err).__name__, warn=True)
+
+    async def do_behave(self, s: Mapping[str, Any]) -> None:
+        how = s.get("how")
+        if how in (None, "", "ok"):
+            self.stage.rec.behave.pop(s["id"], None)
+        else:
+            self.stage.rec.behave[s["id"]] = (how, max(0, float(s.get("ms") or 0)))
+
+    async def do_stop(self, s: Mapping[str, Any]) -> None:
+        """Everything under way is stopped."""
+        for ent in self._scripted():
+            await (ent.action_script if hasattr(ent, "action_script") else ent.script).async_stop()
+
+    # ---- one step at a time
+    async def do_breaks(self, s: Mapping[str, Any]) -> None:
+        self.step_all, self.breaks = bool(s.get("all")), set(s.get("on") or ())
+        script_helper.breakpoint_clear_all(self.stage.hass)
+        for key, eid in self.stage.keys.items():
+            if self.step_all or eid in self.breaks:
+                script_helper.breakpoint_set(self.stage.hass, key, ANY, ANY)
+
+    async def do_resume(self, s: Mapping[str, Any]) -> None:
+        WHO.set(None)
+        for line in ([int(s["line"])] if s.get("line") is not None else list(self.paused)):
+            if (at := self.paused.pop(line, None)) is not None:
+                async_dispatcher_send_internal(self.stage.hass, script_helper.SCRIPT_DEBUG_CONTINUE_STOP.format(*at), "continue")
+
+    def _stopped_at(self, key: str, run_id: str, path: str) -> None:
+        rec = self.stage.rec
+        run = rec.runs.get(run_id)
+        self.paused[rec.add("pause", run.key if run else self.stage.keys.get(key, key), cause=run.cause if run else None, path=path, vars=rec.snap(run.vars) if run else None)] = (key, run_id)
+
+    _stopped_at._hass_callback = True  # type: ignore[attr-defined]  # noqa: SLF001
+
+    # ---- how it stands
+    def _scripted(self) -> list[Any]:
+        comps = self.stage.hass.data[DATA_INSTANCES]
+        return [e for eid in self.stage.items if (c := comps.get(eid.partition(".")[0])) and (e := c.get_entity(eid)) is not None and eid not in self.stage.broken]
+
+    def next_at(self) -> float | None:
+        return min((p["at"] for p in self.pending()), default=None)
+
+    def pending(self) -> list[dict[str, Any]]:
+        """What is to come by itself, and whose it is."""
+        rec, out = self.stage.rec, []
+        answers = {id(h): eid for eid, h in rec.answers.items()}
+        for h in self.loop._scheduled:  # noqa: SLF001
+            if h.cancelled():
+                continue
+            at = round(h.when() * 1000)
+            if (eid := answers.get(id(h))) is not None:
+                out.append({"at": at, "what": "answer", "key": eid})
+                continue
+            ctx = h._context or {}  # noqa: SLF001
+            who, conf = ctx.get(ATTACH) or (None, None)
+            run = rec.runs.get(ctx[trace_id_cv][1]) if ctx.get(trace_id_cv) else None
+            if conf is not None and conf.get("platform") != "template" and not isinstance(who, Run):
+                p = conf["platform"]
+                what = p if p in ("time", "time_pattern", "sun") else "for"
+                out.append({"at": at, "what": what, "key": who, **({"event": conf.get("event"), "offset": bool(conf.get("offset"))} if p == "sun" else {})})
+            elif run is not None and not run.over:
+                w = next((w for w in reversed(run.waits) if w[1] is not None and abs(w[1] - h.when()) < 0.01), None)
+                if w is not None:
+                    out.append({"at": at, "what": w[0], "key": run.key, "ms": w[2]})
+            elif isinstance(who, str) and conf is not None:
+                out.append({"at": at, "what": "for", "key": who})
+        for eid, ent in dict.items(self.stage.hass.data.get(DATA_DOMAIN_ENTITIES, {}).get("timer") or {}):
+            if (end := getattr(ent, "_end", None)) is not None and getattr(ent, "_state", None) == "active":
+                out.append({"at": round(end.timestamp() * 1000), "what": "timer", "key": eid})
+        return sorted(out, key=lambda p: p["at"])
+
+    def tell(self, have: int = 0) -> dict[str, Any]:
+        stage, rec = self.stage, self.stage.rec
+        if stage.need is not None:
+            return {"need": stage.need}
+        token = QUIET.set(True)
+        try:
+            states = {e: None if (st := stage.hass.states.bare(e)) is None else {"state": st.state, "attributes": plain(st.attributes), "last_changed": st.last_changed.isoformat(), "last_updated": st.last_updated.isoformat()} for e in sorted(rec.changed)}
+            running: dict[str, int] = {}
+            for run in rec.runs.values():
+                if not run.over and run.on:
+                    running[run.key] = running.get(run.key, 0) + 1
+            return {
+                "log": rec.log[have:], "now": round(Clock.now * 1000), "changed": states, "reads": sorted(e for e, first in rec.reads.items() if first), "heard": sorted(rec.heard),
+                "dim": {e: [sorted(k), sorted(rec.sure.get(e, ()))] for e, k in rec.dim.items()}, "was_dim": {e: sorted(k) for e, k in rec.was_dim.items()}, "leaned": {e: sorted(k) for e, k in rec.leaned.items()}, "unanswered": sorted(rec.unanswered),
+                "pending": self.pending(), "paused": sorted(self.paused), "running": running, "halted": rec.halted, "reach": rec.reach, "zwave": [[d, i, v] for (d, i), v in stage.zwave.items()],
+                "unfollowed": stage.unfollowed, "broken": stage.broken, "lost": rec.lost,
+            }
+        finally:
+            QUIET.reset(token)
+
+
+class _Fired:
+    """An event as a trigger tells of it, for one nobody fired."""
+
+    def __init__(self, event_type: str, data: dict[str, Any]) -> None:
+        self.event_type, self.data = event_type, data
+        self.origin, self.time_fired, self.context = "LOCAL", dt_util.utcnow(), Context()
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"event_type": self.event_type, "data": self.data}

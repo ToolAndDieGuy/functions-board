@@ -1,0 +1,345 @@
+"""A home on the bench (0.39.0b16): a Home Assistant of its own, made of what the real one says of itself, and nothing of the real one in it.
+
+It is Home Assistant's own core: its bus, its states, its triggers, conditions, scripts, templates and services, its automations and helpers.
+What is made up is the outside of it: the devices (things.py), the services of what isn't here (calls.py), the things that only come from
+elsewhere (triggers.py). It keeps nothing on the disk, opens no connection and is thrown away after."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+import dataclasses
+import datetime as dt
+import json
+import tempfile
+from typing import Any
+
+import attr
+from homeassistant import config_entries, core, loader
+from homeassistant.components import blueprint
+from homeassistant.core import Context, CoreState, HomeAssistant, State
+from homeassistant.helpers import area_registry as ar, category_registry as cr, condition, device_registry as dr, entity, entity_registry as er, floor_registry as fr, issue_registry as ir, label_registry as lr, restore_state, storage, translation, trigger
+from homeassistant.helpers.entity_component import DATA_INSTANCES
+from homeassistant.helpers.entity_platform import DATA_DOMAIN_ENTITIES
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util, slugify, unit_system
+
+from . import calls, feeds, mqtt, record, triggers
+from .clock import Clock
+from .record import Bus, Record, States
+from .things import HELPERS, KINDS, Things, _tells
+
+EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
+# what Home Assistant sets up with an automation or without which it doesn't run
+CORE = ("homeassistant",)
+
+
+async def _nothing(*_: Any, **__: Any) -> None:
+    return None
+
+
+def install() -> None:
+    """What of Home Assistant is another here. Once, in the bench's process."""
+    core.EventBus, core.StateMachine = Bus, States
+    storage.Store.async_load = _nothing
+    storage.Store.async_save = _nothing
+    storage.Store.async_delay_save = lambda *_, **__: None
+    # (the examples it puts in a new home's folder)
+    for cls in {getattr(blueprint, "DomainBlueprints", None), getattr(getattr(blueprint, "models", None), "DomainBlueprints", None)} - {None}:
+        cls.async_populate = _nothing
+    restore_state.RestoreEntity.async_get_last_state = _last_state
+    restore_state.RestoreEntity.async_get_last_extra_data = _nothing
+    record.install()
+    calls.install()
+    triggers.install()
+
+
+async def _last_state(self: Any) -> State | None:
+    return self.hass.data["bench"].home.states.get(self.entity_id)
+
+
+def _when(value: Any) -> dt.datetime | None:
+    if isinstance(value, (int, float)):
+        return dt.datetime.fromtimestamp(value, dt.UTC)
+    return dt_util.parse_datetime(value) if isinstance(value, str) else None
+
+
+def state_of(entity_id: str, s: Mapping[str, Any], now: dt.datetime | None = None) -> State:
+    changed = _when(s.get("last_changed")) or now or EPOCH
+    return State(entity_id, str(s.get("state", "")), s.get("attributes") or {}, changed, _when(s.get("last_reported")), _when(s.get("last_updated")) or changed, Context(id=str(s["context"])) if isinstance(s.get("context"), str) else None, False)
+
+
+def _filled(cls: type, known: Mapping[str, Any]) -> Any:
+    """An entry of one of Home Assistant's registries: what is known of it, and nothing said where nothing is. (Which parts one has differs
+    from one version to the next.)"""
+    out: dict[str, Any] = {}
+    if dataclasses.is_dataclass(cls):
+        fields = [(f.name, f.init, f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING) for f in dataclasses.fields(cls)]
+    else:
+        fields = [(f.name, f.init, f.default is attr.NOTHING) for f in attr.fields(cls)]
+    for name, init, needed in fields:
+        arg = name.lstrip("_") if not dataclasses.is_dataclass(cls) else name
+        if not init:
+            continue
+        if name in known:
+            out[arg] = known[name]
+        elif needed:
+            out[arg] = set() if name in ("labels", "aliases", "config_entries", "connections", "identifiers") else {} if name in ("options", "categories", "config_entries_subentries") else EPOCH if name.endswith("_at") else [] if name.startswith("aliases") else None
+    return cls(**out)
+
+
+class Home:
+    """A home as it was handed over, read once and used for every scenario tried in it."""
+
+    def __init__(self, spec: Mapping[str, Any]) -> None:
+        self.spec = spec
+        self.config = spec.get("config") or {}
+        self.states = {k: state_of(k, v) for k, v in (spec.get("states") or {}).items()}
+        self.services: dict[str, dict[str, Any]] = spec.get("services") or {}
+        self.scenes: dict[str, Any] = dict(spec.get("scenes") or {})
+        self._regs: dict[str, Any] | None = None
+
+    def registries(self) -> dict[str, Any]:
+        if self._regs is None:
+            reg = self.spec.get("reg") or {}
+            areas, floors, labels, devices, entities = ({} for _ in range(5))
+            for a in reg.get("areas") or ():
+                areas[a["area_id"]] = _filled(ar.AreaEntry, {"id": a["area_id"], "name": a.get("name") or a["area_id"], "floor_id": a.get("floor_id"), "labels": set(a.get("labels") or ()), "aliases": set(a.get("aliases") or ())})
+            for f in reg.get("floors") or ():
+                floors[f["floor_id"]] = _filled(fr.FloorEntry, {"floor_id": f["floor_id"], "name": f.get("name") or f["floor_id"], "level": f.get("level"), "aliases": set(f.get("aliases") or ())})
+            for x in reg.get("labels") or ():
+                labels[x["label_id"]] = _filled(lr.LabelEntry, {"label_id": x["label_id"], "name": x.get("name") or x["label_id"]})
+            for d in reg.get("devices") or ():
+                devices[d["id"]] = _filled(dr.DeviceEntry, {"id": d["id"], "area_id": d.get("area_id"), "name": d.get("name"), "name_by_user": d.get("name_by_user"), "labels": set(d.get("labels") or ()), "manufacturer": d.get("manufacturer"), "model": d.get("model"), "sw_version": d.get("sw_version"),
+                                                            "identifiers": {tuple(i) for i in d.get("identifiers") or ()}, "connections": {tuple(i) for i in d.get("connections") or ()}, "via_device_id": d.get("via_device_id")})
+            for e in reg.get("entities") or ():
+                entities[e["entity_id"]] = self.entry(e)
+            self._regs = {"areas": areas, "floors": floors, "labels": labels, "devices": devices, "entities": entities}
+        return self._regs
+
+    @staticmethod
+    def entry(e: Mapping[str, Any]) -> er.RegistryEntry:
+        eid = e["entity_id"]
+        return _filled(er.RegistryEntry, {"entity_id": eid, "id": e.get("id") or f"bench{eid}", "unique_id": str(e.get("unique_id") or eid), "platform": e.get("platform") or "bench", "device_id": e.get("device_id"), "area_id": e.get("area_id"), "labels": set(e.get("labels") or ()),
+                                             "name": e.get("name"), "original_name": e.get("original_name"), "device_class": e.get("device_class"), "original_device_class": e.get("original_device_class"), "capabilities": e.get("capabilities"), "supported_features": e.get("supported_features") or 0,
+                                             "hidden_by": er.RegistryEntryHider.USER if e.get("hidden_by") else None, "disabled_by": er.RegistryEntryDisabler.USER if e.get("disabled_by") else None, "translation_key": e.get("translation_key"), "config_entry_id": None})
+
+
+class Stage:
+    """One Home Assistant made of a home, with these automations and scripts in it: what a scenario is played on."""
+
+    def __init__(self, home: Home, play: Mapping[str, Any]) -> None:
+        self.home, self.play = home, play
+        self.items: dict[str, dict[str, Any]] = {x["id"]: x["cfg"] for x in play.get("items") or () if isinstance(x.get("cfg"), dict)}
+        self.text = ""
+        self.hass: HomeAssistant = None  # type: ignore[assignment]
+        self.unfollowed: dict[str, list[str]] = {}  # an automation → its triggers that nothing here can start
+        self.broken: dict[str, str] = {}  # an item → why Home Assistant doesn't take it
+        self.keys: dict[str, str] = {}  # what Home Assistant's traces call an item → its entity
+        self.doors: dict[int, tuple[str, Any, Any, Any]] = {}  # the triggers only the person can set off (triggers.py)
+        self.listening: dict[int, list[tuple[Any, Any]]] = {}  # the triggers there are, and the waits
+        self.classes: dict[str, type] = {}  # a kind of trigger → its class
+        self.assist: Any = None  # what Assist listens for (feeds.py)
+        self.zwave: dict[tuple[str, str], Any] = {}  # a Z-Wave device's value → what it was last reported as
+        self.answers: dict[str, bool] = {}  # what the person said, by what was asked
+        self.asked: dict[str, int] = {}
+        self.need: dict[str, Any] | None = None  # what they have to say before this goes on
+        self._with_called()
+        self.text = json.dumps([*self.items.values(), play.get("derived") or {}], default=str)
+        self.rec = Record(bool(play.get("full")), self.text)
+        self.feeds = feeds.Feeds(self)
+
+    def _with_called(self) -> None:
+        """The scripts these run, and those they run: a function's automation often runs one of another's."""
+        more = self.home.spec.get("scripts") or {}
+        todo = [json.dumps(c, default=str) for c in self.items.values()]
+        while todo:
+            for m in calls.WORD.finditer(todo.pop()):
+                if m[1] == "script" and (eid := m[0]) in more and eid not in self.items:
+                    self.items[eid] = more[eid]
+                    todo.append(json.dumps(more[eid], default=str))
+
+    def follows(self, entity_id: str, keys: list[str]) -> None:
+        self.feeds.follow(entity_id, keys)
+
+    def ask(self, kind: str, what: Any) -> bool:
+        try:
+            return triggers.ask(self, kind, what)
+        except record.Ask as q:
+            self.need = self.need or {"at": q.args[0], "kind": q.args[1], "what": q.args[2]}
+            raise
+
+    # ---- the core of it
+    async def _core(self) -> None:
+        c = self.home.config
+        self.hass = hass = HomeAssistant(c.get("folder") or tempfile.gettempdir())
+        hass.data["bench"] = self
+        hass.data[loader.DATA_CUSTOM_COMPONENTS] = {}
+        conf = hass.config
+        if c.get("time_zone"):
+            await conf.async_set_time_zone(c["time_zone"])
+        conf.units = unit_system.US_CUSTOMARY_SYSTEM if c.get("unit_system") == "us_customary" else unit_system.METRIC_SYSTEM
+        for k in ("latitude", "longitude", "elevation", "radius", "location_name", "country", "currency", "language", "internal_url", "external_url"):
+            if c.get(k) is not None:
+                setattr(conf, k, c[k])
+        conf.skip_pip = True
+        hass.config_entries = config_entries.ConfigEntries(hass, {"_": "_"})
+        hass.config_entries._initialized.set()  # noqa: SLF001
+        entity.async_setup(hass)
+        loader.async_setup(hass)
+        await condition.async_setup(hass)
+        await trigger.async_setup(hass)
+        hass.data[translation.TRANSLATION_FLATTEN_CACHE] = translation._TranslationCache(hass)  # noqa: SLF001
+        dr.async_setup(hass)
+        for reg in (ar, cr, dr, er, fr, ir, lr, restore_state):
+            await reg.async_load(hass)
+        hass.set_state(CoreState.running)
+
+    def _registries(self) -> None:
+        hass, regs = self.hass, self.home.registries()
+        for of, reg, more in (("areas", ar.async_get(hass).areas, None), ("floors", fr.async_get(hass).floors, None), ("labels", lr.async_get(hass).labels, None), ("devices", dr.async_get(hass).devices, None), ("entities", er.async_get(hass).entities, self._own_entries())):
+            for k, v in {**regs[of], **(more or {})}.items():
+                reg[k] = v
+
+    def _own_entries(self) -> dict[str, er.RegistryEntry]:
+        """The automations and scripts by the ids of these configs, so that each has the entity it has at home."""
+        out, have, ids = {}, self.home.registries()["entities"], set()
+        for eid, cfg in self.items.items():
+            domain, _, name = eid.partition(".")
+            old = have.get(eid)
+            uid = str(cfg["id"]) if domain == "automation" and cfg.get("id") not in (None, "") else old.unique_id if old is not None and domain == "script" else name
+            while (domain, uid) in ids:
+                uid += "_"
+            ids.add((domain, uid))
+            self.keys[f"{domain}.{uid}"] = eid
+            known = {"entity_id": eid, "unique_id": uid, "platform": domain}
+            if old is not None:
+                known |= {"id": old.id, "area_id": old.area_id, "device_id": old.device_id, "labels": old.labels}
+            out[eid] = Home.entry(known)
+        return out
+
+    def _states(self) -> None:
+        states, now = self.hass.states, dt_util.utcnow()
+        for st in self.home.states.values():
+            states.put(st)
+        for k, v in (self.play.get("states") or {}).items():
+            if v is None:
+                states.drop(k)
+            else:
+                states.put(state_of(k, v, now))
+        self.began = dict(states._states_data)  # noqa: SLF001
+
+    # ---- what these configs need of it
+    def _domains(self) -> set[str]:
+        """The kinds of thing they name, call or start on; all there are, where one is found out only as it runs."""
+        named = {m[1] for m in calls.WORD.finditer(self.text)}
+        if '"homeassistant.' in self.text or "area_id" in self.text or "label_id" in self.text or "floor_id" in self.text or "device_id" in self.text or '"{{' in self.text or '"{%' in self.text or self.home.scenes:
+            named |= {k.partition(".")[0] for k in self.began}
+        return named
+
+    async def set_up(self) -> None:
+        """All of it, up to the moment before anything happens."""
+        Clock.now = float(self.play["now"]) / 1000
+        Record.now = None
+        await self._core()
+        hass, rec = self.hass, self.rec
+        self._registries()
+        self._states()
+        rec.names_of = self.keys
+        rec.hass, rec.script_of, rec.kinds = hass, lambda name: self.keys.get(f"script.{name}", f"script.{name}"), {*KINDS, *HELPERS, "timer", "scene"}
+        await async_setup_component(hass, "homeassistant", {})
+        for svc in calls.HELD:
+            calls.stand_in(hass, rec, "homeassistant", svc)
+        named = self._domains()
+        things = hass.data.setdefault(DATA_DOMAIN_ENTITIES, {})
+        confs = self.feeds.confs
+        self.feeds.clear()
+        for domain in sorted((named & {*KINDS, *HELPERS}) | (confs.keys() - {"template"})):
+            lazy = domain in KINDS or domain in HELPERS
+            if lazy:
+                things[domain] = Things(hass, domain)
+            if not await async_setup_component(hass, domain, {domain: confs[domain]} if domain in confs else {}):
+                raise RuntimeError(f"{domain} could not be set up")
+            if lazy:
+                things[domain].platform = hass.data[DATA_INSTANCES][domain]._platforms[domain]  # noqa: SLF001
+        if "template" in confs and not await async_setup_component(hass, "template", {"template": confs["template"]}):
+            raise RuntimeError("template could not be set up")
+        await hass.loop.still()
+        self.feeds.back()
+        # (one that is running ends by itself)
+        if "timer" in things:
+            for eid in hass.states.async_entity_ids("timer"):
+                if hass.states.bare(eid).state == "active":
+                    things["timer"].make(eid)
+        await feeds.outside(self, named)
+        if "mqtt" in named or '"mqtt"' in self.text or any(((d or {}).get("rule") or {}).get("kind") == "mqtt" for d in (self.play.get("derived") or {}).values()):
+            await mqtt.set_up(self)
+        await self._scripts()
+        await self._automations()
+        self._stand_ins()
+        rec.hears = lambda entity_id, keys: triggers.hears(self, entity_id, keys)
+        hass.states.listens = lambda entity_id: triggers.listens(hass, entity_id)
+
+    def _as_it_was(self, ids: Iterable[str]) -> None:
+        """What Home Assistant has just set up says how it is; how the home had it stands."""
+        states = self.hass.states
+        for eid in ids:
+            st, now = self.began.get(eid), states.bare(eid)
+            if now is None:
+                continue
+            states.told[eid] = (now.state, dict(now.attributes))
+            if st is not None:
+                states.put(st)
+
+    async def _made(self, domain: str, config: Any, ids: Iterable[str]) -> None:
+        ids = list(ids)
+        for eid in ids:
+            self.hass.states.drop(eid)
+        if not await async_setup_component(self.hass, domain, {domain: config}):
+            for eid in ids:
+                self.broken.setdefault(eid, "")
+        self._as_it_was(ids)
+        for eid in ids:
+            if self.hass.states.bare(eid) is None and eid in self.began:
+                self.hass.states.put(self.began[eid])
+
+    async def _scripts(self) -> None:
+        cfgs = {}
+        for eid, cfg in self.items.items():
+            if eid.startswith("script."):
+                key = next(k for k, v in self.keys.items() if v == eid and k.startswith("script.")).partition(".")[2]
+                cfgs[slugify(key)] = {k: v for k, v in cfg.items() if k != "id"}
+                self.keys.setdefault(f"script.{slugify(key)}", eid)
+        if cfgs or "script" in self._domains():
+            await self._made("script", cfgs, [e for e in self.items if e.startswith("script.")])
+
+    async def _automations(self) -> None:
+        autos = [(eid, cfg) for eid, cfg in self.items.items() if eid.startswith("automation.")]
+        uid = {v: k.partition(".")[2] for k, v in self.keys.items() if k.startswith("automation.")}
+        # (one that was off is off, whatever its config says of a start; and one whose alias another has is told apart by its id)
+        cfgs = [{"alias": eid.partition(".")[2], **{k: v for k, v in cfg.items() if k != "initial_state"}, "id": uid[eid]} for eid, cfg in autos]
+        await self._made("automation", cfgs, [eid for eid, _ in autos])
+        comp = self.hass.data[DATA_INSTANCES].get("automation")
+        for eid, _ in autos:
+            ent = comp.get_entity(eid) if comp else None
+            if ent is None:
+                self.broken.setdefault(eid, "")
+            elif type(ent).__name__.startswith("Unavailable"):
+                self.broken[eid] = str(getattr(ent, "_validation_error", "") or "")
+        for eid in self.broken:
+            self.unfollowed.setdefault(eid, [])
+
+    def _stand_ins(self) -> None:
+        services = self.hass.services
+        for dom, all_ in self.home.services.items():
+            for svc in all_:
+                if not services.has_service(dom, svc):
+                    calls.stand_in(self.hass, self.rec, dom, svc)
+        # (one that would read the home's files again)
+        for dom, all_ in services.async_services_internal().items():
+            if "reload" in all_:
+                calls.stand_in(self.hass, self.rec, dom, "reload")
+
+    def tells(self, eid: str) -> None:
+        ent = self.hass.data[DATA_INSTANCES].get(eid.partition(".")[0])
+        if ent is not None and (e := ent.get_entity(eid)) is not None:
+            self.hass.states.told[eid] = _tells(e)
