@@ -25111,6 +25111,24 @@
   "expect": "0.39.0b10 drawn again while it is held"
  },
  {
+  "file": "custom_components/functions_board/frontend/lib/drag.js",
+  "suite": "board-home",
+  "only": "an order of their own arranged by hand",
+  "name": "drag: let go, it isn't put there (0.38.0)",
+  "find": "    if (hit && ev.type === 'pointerup') o.drop(hit.over, hit.after);\n",
+  "replace": "",
+  "expect": "0.38.0 dragged by its handle, where it would land is marked, and let go it is there"
+ },
+ {
+  "file": "custom_components/functions_board/frontend/lib/drag.js",
+  "suite": "board-home",
+  "only": "an order of their own arranged by hand",
+  "name": "drag: where it would land is never marked (0.38.0)",
+  "find": "    if (!moved) { moved = true; o.host.classList.add('tdrag'); }\n    look();\n",
+  "replace": "    if (!moved) { moved = true; o.host.classList.add('tdrag'); }\n",
+  "expect": "0.38.0 dragged by its handle, where it would land is marked, and let go it is there"
+ },
+ {
   "name": "functions: a board whose function was merged away goes to the first of the list (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
   "find": "      if (into) await this._open(into, false, { replace: true });",

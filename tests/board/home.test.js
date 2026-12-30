@@ -304,7 +304,9 @@ test('0.38.0 Home\'s order: the menu, an order of their own arranged by hand, up
     await page.mouse.move(g.x, g.y + 12, { steps: 2 });
     await page.mouse.move(o.x + (far ? o.width - 8 : 8), o.y + (far ? o.height - 5 : 5), { steps: 4 });
     const marks = () => el(page, (b, k) => { const x = [...b._$.page.querySelectorAll('.harr')].find((y) => y.dataset.key === k); return (x.classList.contains('tdropb') ? 'before' : x.classList.contains('tdropa') ? 'after' : '') + (b._$.page.querySelector('.harr.tdrag') ? '' : ', nothing held'); }, over);
-    const mark = await until(marks, 1500).catch(() => '');
+    // (what is held and where it would land are put back at the next frame after the list is drawn again: a late answer can have it drawn
+    // between the last move and this look, so the look waits for a mark rather than taking the first thing it reads)
+    const mark = (await until(async () => { const m = await marks(); return m === 'before' || m === 'after' ? m : null; }, 1500).catch(() => null)) || (await marks());
     // (drawn again under the pointer, as a late answer has it do)
     await el(page, (b) => b._pageRefresh()); await page.waitForTimeout(80);
     again = await marks();

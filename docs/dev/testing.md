@@ -34,7 +34,9 @@ The fake (`tests/board/fake-ha.js`) answers the board's calls from `tests/board/
 test Home Assistant by `node tests/board/capture.js` (re-record after changing `tests/e2e/config` or moving Home
 Assistant); a call it doesn't know fails the test (`fake.unknown`), so teach it anything new the board asks.
 `FB_JITTER=<seed>` makes it answer late and out of turn (events before or after their answers; the weekly jitter job
-runs every board suite so). A call the board reports as failed is an error in a board test unless the test expects it
+runs every board suite so). Under it a list can be drawn again between two lines of a test: what the board puts back at the
+next frame (a drag's marks) is waited for, and `until()` waits only on something that is falsy until then (a string that
+always says something is read once). A call the board reports as failed is an error in a board test unless the test expects it
 (`page.allowFail`, as in the real-HA suites); `window.__fbReconnect()` is the connection coming back.
 `fake.faults` (0.37.1) makes calls go wrong: `[{ on(kind, m), how, times }]` with `how` one of `refuse` (Home
 Assistant says no), `lost` (done, and no answer comes), `dropped` (never arrives) and `ignored` (answered as done, not
