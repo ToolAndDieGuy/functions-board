@@ -117,6 +117,9 @@ const ASIDE = ['id', 'cause', 'follows', 'vars', 'why', 'text', 'partly'];
 const canonOf = (v) => (Array.isArray(v) ? v.map(canonOf) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonOf(v[k])])) : v);
 const wholeOf = (log) => log.filter((e) => ['state', 'call', 'event', 'mqtt'].includes(e.kind) || (e.kind === 'run' && e.started != null))
   .map((e) => JSON.stringify(canonOf(Object.fromEntries(Object.entries(e).filter(([k]) => !ASIDE.includes(k)).concat(e.kind === 'call' ? [['ents', (e.ents || []).slice().sort()]] : []))))).sort();
+// (stopped at the sandbox's limit, as something that goes round for ever: the log says so for good. `eng.halted` says it only until the next step,
+// and a weekly run of 20,000 found the one home in which the loop began two steps before the end)
+const looped = (log) => log.some((e) => e.gap === 'halted');
 const near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x[0] - b[i][0]) < 1000 && JSON.stringify(x.slice(1)) === JSON.stringify(b[i].slice(1)));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // (what it was for less than a second on the way to something else is how long it took to say so)
@@ -159,7 +162,7 @@ async function pairOf(h) {
   const [A, B, A2] = [await ran(h.automations), await ran(edited), await ran(h.automations)];
   const one = L.cmpPut(c, A, B), [a, b] = [A, B].map((r) => laneOf(r.log, states, T0)), pair = () => ({ how, id, saved: h.automations[id], edited: edited[id], steps, states: h.states });
   // (one that goes round for ever is stopped, and "can't tell" is what is said of it)
-  const holds = (rows, ...l) => rows.every((r) => (l.some((x) => x.eng.halted) ? r.outcome === 'cant' : r.outcome === 'same' || r.outcome === 'already'));
+  const holds = (rows, ...l) => rows.every((r) => (l.some((x) => looped(x.log)) ? r.outcome === 'cant' : r.outcome === 'same' || r.outcome === 'already'));
   if (!L.cmpDiffers(one)) claim('same', same(a.by, b.by) && same(a.sent, b.sent) && holds(one.rows, A, B), pair);
   if (one.same === true) claim('exact', same(wholeOf(A.log), wholeOf(B.log)), () => Object.assign({ only: [[A, B], [B, A]].map(([p, q]) => { const l = wholeOf(q.log); return wholeOf(p.log).filter((x) => !l.includes(x)).slice(0, 3); }) }, pair()));
   const self = L.cmpPut(c, A, A2);
@@ -206,7 +209,7 @@ async function pairOf(h) {
     const SIDES = [['light.y', null, 'on'], ['light.y', 'brightness', '128'], ['light.z', null, 'on'], ['light.z', 'brightness', '40'], ['light.y', 'brightness', '90']];
     const [p, q] = [pick(SIDES), pick(SIDES)], x = pick(got), side = (s, o) => Object.assign({ [o ? 'other' : 'id']: s[0], [o ? 'otherIs' : 'is']: s[2] }, s[1] ? { [o ? 'otherAttr' : 'attr']: s[1] } : {});
     const said = async (m, n) => { const r = await L.runCheck(L.cleanCheck(Object.assign({}, c, { steps: x.l, expect: [Object.assign({ k: 'apart', secs: 5 }, side(m, false), side(n, true))] })), o); return [r.res.length === 1 && r.res[0].ok, (r.res[0].unsure || []).length > 0, (r.gaps || []).filter((g) => g.why === 'vague').map((g) => g.id).sort().join()]; };
-    if (!x.eng.halted && !(p[0] === q[0] && p[1] === q[1])) { const [u, v] = [await said(p, q), await said(q, p)]; if (u[1] || u[2]) seen.unsure = (seen.unsure || 0) + 1; claim('sides', same(u, v), () => Object.assign({ sides: [p, q], said: [u, v] }, told([x]))); }
+    if (!looped(x.eng.log) && !(p[0] === q[0] && p[1] === q[1])) { const [u, v] = [await said(p, q), await said(q, p)]; if (u[1] || u[2]) seen.unsure = (seen.unsure || 0) + 1; claim('sides', same(u, v), () => Object.assign({ sides: [p, q], said: [u, v] }, told([x]))); }
   }
   /* ---- what is shown of each, the shortest and the longest, and a check of it */
   const ends = new Map();
@@ -224,7 +227,7 @@ async function pairOf(h) {
     const e = await play(h, h.automations, L.reachSteps(x.sc, false, ex.idle.get(x.sc.ms))), lane = laneOf(e.log, states, T0), upTo = (l) => l.filter((z) => z[0] <= e.now);
     const lasts = [...x.lane.own].some((k) => { const l = x.lane.by[k], z = l[l.length - 1]; return z[1] !== l[0][1]; });
     claim('played', [...x.lane.own].every((k) => { const l = x.lane.by[k]; return same(lane.by[k], upTo(l)) && l.filter((z) => z[0] > e.now).length === 0; }) && same(lane.sent, x.lane.sent) && (!lasts || e.now === x.end), () => told([x]));
-    const expect = L.outcomeExpect(x.look.out), k = expect.length && !x.eng.halted ? L.cleanCheck(Object.assign({}, c, { steps: x.l, expect })) : null;
+    const expect = L.outcomeExpect(x.look.out), k = expect.length && !looped(x.eng.log) ? L.cleanCheck(Object.assign({}, c, { steps: x.l, expect })) : null;
     if (k) { const r = await L.runCheck(k, o); claim('recorded', r.res.every((z) => z.ok) && !r.unsure, () => Object.assign({ expect, got: r.res.map((z) => z.got), unsure: r.unsure }, told([x]))); }
   }
 }

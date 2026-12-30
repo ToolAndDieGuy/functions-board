@@ -224,3 +224,6 @@ Earlier ones are with the thing they are about.
   so, it found one more at once: a run that takes longer and does nothing more was "the same". *Verdicts on the review's own suggestions*: a joined two-page test for A, yes
   (`tests/core/saved.test.js`, both directions); a rule told alike in both orders, yes for whether it holds and what can't be told, **no** for whether it came up: "must not
   be X while Y is Z" comes up while Y is Z, which is what the screen says and `docs/rules.md` documents, so the two orders are two rules there.
+  The first weekly run of 20,000 pairs on it failed on one home: a function that begins to go round two steps before its scenario ends. The board said "can't tell" of it, rightly; the
+  test's own guard asked `eng.halted`, which is so only until the next thing is done to the sandbox. → **That a run was stopped as a loop is the log's to say** (`gap: 'halted'`), for
+  `reachHarvest` too.

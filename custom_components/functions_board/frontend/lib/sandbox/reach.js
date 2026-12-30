@@ -50,7 +50,8 @@ export function reachLook(eng) {
     // that runs to the end, which the check, played again on just the same, called false
     ends: [...new Set([...ran, ...halted])].sort().map((id) => endOf(id, eng.log, going)).filter(Boolean).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)),
   };
-  return { started, ran, out, unknown, asked, loop: !!eng.halted, last, log, sc: null };
+  // (that it was stopped as a loop is the log's to say: `halted` is so only until the next thing is done to it)
+  return { started, ran, out, unknown, asked, loop: !!eng.halted || eng.log.some((e) => e.gap === 'halted'), last, log, sc: null };
 }
 
 // what a search is about. targets: the automations and scripts to find a way to start; goals: [{ key, kind, goal(eng) → what

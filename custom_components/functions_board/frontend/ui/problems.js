@@ -1,8 +1,6 @@
 import { analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
 
-// how long an answer the integration has already counts as just told (told again after that, it says when it was last run)
-const TOLD_MS = 6 * 3600e3;
-// ... and one it doesn't take, being of how things no longer are: run again after so long, three times as long each time, so often at most
+// an answer the integration doesn't take, being of how things no longer are: run again after so long, three times as long each time, so often at most
 const LEFT_MS = 1500, LEFT_MAX = 4;
 
 export const problemsPart = {

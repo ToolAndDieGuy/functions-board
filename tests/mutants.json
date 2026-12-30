@@ -28656,5 +28656,13 @@
   "replace": "conds: true, ti: x.ti }",
   "suite": "compare",
   "expect": "its conditions aren't asked then"
+ },
+ {
+  "name": "reach: a loop is one only until the next step (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "loop: !!eng.halted || eng.log.some((e) => e.gap === 'halted'),",
+  "replace": "loop: !!eng.halted,",
+  "suite": "sandbox",
+  "expect": "it is still read as a loop once something more was done after it"
  }
 ]

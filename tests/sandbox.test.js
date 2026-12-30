@@ -160,6 +160,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.start();
     await sb.userSet('input_boolean.a', 'on');
     check('a loop is stopped, and said to be a loop', sb.halted && kinds(sb, 'note').some((e) => /loop/.test(e.text)), kinds(sb, 'note').map((e) => e.text));
+    // (0.39.0b16) time goes on after it: the sandbox is ready for the next thing (`halted` is over), and whoever reads the run still reads a loop
+    await sb.advance(60000);
+    const look = lib.reachHarvest(lib.reachNew(['automation.loop']), { eng: sb, steps: [{ op: 'set', id: 'input_boolean.a', state: 'on' }, { op: 'advance', ms: 60000 }] }, {});
+    check('0.39.0b16 ... and it is still read as a loop once something more was done after it', sb.halted === false && look.loop === true, [sb.halted, look.loop]);
   }
 
   // ---- time: a time trigger, a weekday, a time pattern, a time condition
