@@ -23,8 +23,8 @@ export function sbxRefuse(dom, svc, cur, d, name, ha) {
   if (read && read.bad) return { text: T('sbx_refused_call', { svc: s, what: read.bad }), cfg: true };
   if (!cur) return null;
   const A = cur.attributes || {}, p = read ? read.p : d || {}, v = numOf(p.value);
-  const range = (n, lo, hi) => (n != null && ((lo != null && n < lo) || (hi != null && n > hi)) ? { name, v: n, lo, hi } : null);
-  if (s === 'input_number.set_value') { const out = range(v, numOf(A.min), numOf(A.max)); if (out) return { text: T('sbx_refused_range', out), cfg: true }; }
+  const range = (n, lo, hi) => (n != null && ((lo != null && n < lo) || (hi != null && n > hi)) ? { v: n, lo, hi } : null);
+  if (s === 'input_number.set_value') { const out = range(v, numOf(A.min), numOf(A.max)); if (out) return { text: T('sbx_refused_range', { name, v: out.v, lo: out.lo, hi: out.hi }), cfg: true }; }
   // (rc23) a timer that isn't running can't be changed, nor one changed to less than no time: Home Assistant refuses
   // the call and the run stops there (found by the differential suite's random homes: the sandbox noted it and went on)
   if (s === 'timer.change') {
@@ -36,7 +36,7 @@ export function sbxRefuse(dom, svc, cur, d, name, ha) {
     if (!haAtLeast(ha, '2026.12') && rem && left != null && run != null && left + by > run) return { text: T('sbx_timer_refused', { name }) };
   }
   // (0.16.2: outside a number's min and max: an error that continue_on_error does carry on from)
-  if (HELD[s]) for (const k of HELD[s][0]) { const out = range(numOf(p[k]), numOf(A[HELD[s][1]]), numOf(A[HELD[s][2]])); if (out) return { text: T('sbx_refused_number', out) }; }
+  if (HELD[s]) for (const k of HELD[s][0]) { const out = range(numOf(p[k]), numOf(A[HELD[s][1]]), numOf(A[HELD[s][2]])); if (out) return { text: T('sbx_refused_number', { name, v: out.v, lo: out.lo, hi: out.hi }) }; }
   if (LISTED[s] && p[LISTED[s][0]] != null) {
     const o = String(p[LISTED[s][0]]), list = toList(A[LISTED[s][1]]).map(String);
     if (list.length && !list.includes(o)) return { text: T('sbx_refused_option', { name, v: o, list: list.join(', ') }) };

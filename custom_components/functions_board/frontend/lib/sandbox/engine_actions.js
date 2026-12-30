@@ -274,7 +274,7 @@ export const engineActions = {
   _passes(id, cid) {
     const st = this._now(id);
     if (st && st.state !== 'unavailable') return false;
-    this._log(Object.assign({ kind: 'note', key: id, cause: cid, text: T(st ? 'sbx_pass_unav' : 'sbx_pass_gone', { name: this._name(id) }) }, st ? {} : { absent: true }));
+    this._log(Object.assign({ kind: 'note', key: id, cause: cid, text: st ? T('sbx_pass_unav', { name: this._name(id) }) : T('sbx_pass_gone', { name: this._name(id) }) }, st ? {} : { absent: true }));
     return true;
   },
   _namedIn(x, out = new Set()) {

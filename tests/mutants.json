@@ -1235,7 +1235,7 @@
  {
   "name": "sandbox: scenes set nothing",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "          if (st != null) await this._answer(id, String(st), A, cid);\n",
+  "find": "      if (st != null) await this._answer(id, String(st), A, cid, { vague: vague || [] });\n",
   "replace": "",
   "suite": "sandbox",
   "expect": "a scene sets what its config holds"
@@ -1326,8 +1326,8 @@
  {
   "name": "sandbox: calls ignore how a device answers",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      await this._answer(id, eff[0] == null ? (this.get(id) || {}).state : eff[0], eff[1], cid);",
-  "replace": "      await this.setState(id, eff[0] == null ? (this.get(id) || {}).state : eff[0], eff[1], cid);",
+  "find": "        await this._answer(id, eff[0], eff[1], cid, { vague:",
+  "replace": "        await this.setState(id, eff[0], eff[1], cid, false, null, { vague:",
   "suite": "sandbox",
   "expect": "a light set to go unavailable"
  },
@@ -1460,8 +1460,8 @@
  {
   "name": "sandbox: refuses nothing",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "      if (no) throw Object.assign(new Error(no.text), { cfg: !!no.cfg });\n",
-  "replace": "",
+  "find": "      const sv = full.split('.')[1], no = sbxRefuse(",
+  "replace": "      const sv = full.split('.')[1], no = null && sbxRefuse(",
   "suite": "sandbox",
   "expect": "set past its range"
  },
@@ -2348,7 +2348,7 @@
  {
   "name": "sandbox: target.exclude ignored in action targets",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "this._excludeSet(t.exclude).forEach((e) => out.delete(e));",
+  "find": ".filter((e) => !not.has(e))",
   "replace": "",
   "suite": "sandbox",
   "expect": "Sandbox respects target.exclude"
@@ -2698,8 +2698,8 @@
  {
   "name": "sandbox: a number set out of range is clamped (the differential test sees it)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "    if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_number', { name, v, lo, hi }) };",
-  "replace": "",
+  "find": "'number.set_value': [['value'], 'min', 'max'] };",
+  "replace": "};",
   "suite": "diff",
   "expect": "number_set_past"
  },
@@ -12547,8 +12547,8 @@
  {
   "name": "sandbox: set_datetime pads a short time with ':00' (0.37.1b5)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "      if (d.date != null && d.time != null) return [`${d.date} ${hms(d.time) || d.time}`, {}];",
-  "replace": "      if (d.date != null && d.time != null) return [`${d.date} ${parseHMS(d.time) ? String(d.time).padEnd(8, ':00').slice(0, 8) : d.time}`, {}];",
+  "find": "t = p.time != null ? parseHMS(p.time) : null;",
+  "replace": "t = p.time != null && String(p.time).length === 8 ? parseHMS(p.time) : null;",
   "suite": "sandbox",
   "expect": "0.37.1b5 input_datetime.set_datetime with a date"
  },
@@ -17035,7 +17035,7 @@
  {
   "name": "rc23 sandbox: a refused timer change lets the run go on",
   "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
-  "find": "        if (no) throw new Error(no.text);\n        await this._timer(id, s, data, cid);",
+  "find": "        if (no) throw Object.assign(new Error(no.text), { cfg: !!no.cfg });\n        await this._timer(id, s, data, cid);",
   "replace": "        await this._timer(id, s, data, cid);",
   "suite": "diff",
   "expect": "a_timer_changed_while_it_is_not_running"
@@ -27802,5 +27802,405 @@
   "replace": "false",
   "suite": "confirm",
   "expect": "one check, every order"
+ },
+ {
+  "name": "services: a field is passed over (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "{ odd.push(k); continue; }",
+  "replace": "continue;",
+  "suite": "services",
+  "expect": "0.39.0b16 a field the sandbox doesn't know is no pass"
+ },
+ {
+  "name": "services: a value of the wrong kind is taken (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "    if (v === NO) return { bad: `${k}: ${shown(at[k])}` };\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a temperature that is no number stops the run"
+ },
+ {
+  "name": "services: a whole number is read from a text with a part (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "|| (typeof v === 'string' && !/^\\s*[-+]?\\d+(_\\d+)*\\s*$/.test(v)) ",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a whole number is read as Python reads one"
+ },
+ {
+  "name": "services: nothing is a text (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "str: (v) => (v == null || typeof v === 'object' ? NO",
+  "replace": "str: (v) => (typeof v === 'object' && v ? NO",
+  "suite": "services",
+  "expect": "0.39.0b16 ... a text from a number"
+ },
+ {
+  "name": "services: any word is yes or no (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "'disable'].includes(t) ? false : NO; }",
+  "replace": "'disable'].includes(t) ? false : true; }",
+  "suite": "services",
+  "expect": "0.39.0b16 ... yes and no in each"
+ },
+ {
+  "name": "services: a list is as anyone writes it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "&& m.of.includes(v) ? v : NO",
+  "replace": "&& m.of.includes(v.toLowerCase()) ? v : NO",
+  "suite": "services",
+  "expect": "0.39.0b16 ... one of a list only as it is written"
+ },
+ {
+  "name": "services: a time past midnight is taken (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "time: fits(/^([01]?\\d|2[0-3]):",
+  "replace": "time: fits(/^(\\d\\d?):",
+  "suite": "services",
+  "expect": "0.39.0b16 ... a day and a time"
+ },
+ {
+  "name": "services: what has to be there isn't missed (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "  if (none) return { bad: T('sbx_ref_missing', { what: none }) };\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 what has to be there"
+ },
+ {
+  "name": "services: a call for nobody is made (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/asked.js",
+  "find": "  if (S.who && target === false) return { bad: T('sbx_ref_who') };\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a call for nobody is refused"
+ },
+ {
+  "name": "services: a field does nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "d.duration != null && !(typeof A.supported_features === 'number' && !(A.supported_features & 16)) ? [''] : []",
+  "replace": "[]",
+  "suite": "services",
+  "expect": "0.39.0b16 every field of every service the sandbox does makes a difference"
+ },
+ {
+  "name": "services: said to make none, and it does (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "export const LEAVES = {\n",
+  "replace": "export const LEAVES = {\n  oscillating: 'it makes no difference',\n",
+  "suite": "services",
+  "expect": "0.39.0b16 ... what is said to make none is there and makes none"
+ },
+ {
+  "name": "services: one done is done no more (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "    case 'climate.set_humidity': return set(null, { humidity: num(d.humidity) }, warm());\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a thermostat's humidity is set"
+ },
+ {
+  "name": "services: a mode it hasn't is taken (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "    if (list.length && !list.includes(o)) return",
+  "replace": "    if (false) return",
+  "suite": "services",
+  "expect": "0.39.0b16 a mode it hasn't"
+ },
+ {
+  "name": "services: a value past what it allows is taken (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "'climate.set_temperature': [['temperature', 'target_temp_high', 'target_temp_low'], 'min_temp', 'max_temp'], ",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a mode it hasn't"
+ },
+ {
+  "name": "unknown: an unknown action leaves all as it was (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "if (!eff) { known = false; this._blur(id, ['', '*'], cid, true); continue; }",
+  "replace": "if (!eff) { known = false; continue; }",
+  "suite": "services",
+  "expect": "0.39.0b16 what an unknown action may have changed"
+ },
+ {
+  "name": "unknown: what it names in its data is left as it was (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "    if (!known && !SERVICES[svc] && !generic) this._namedIn",
+  "replace": "    if (false) this._namedIn",
+  "suite": "services",
+  "expect": "0.39.0b16 ... also what it only names in its data"
+ },
+ {
+  "name": "unknown: read, and not noted (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
+  "find": "get state() { at(''); return s.state; }",
+  "replace": "get state() { return s.state; }",
+  "suite": "services",
+  "expect": "0.39.0b16 ... a condition on it"
+ },
+ {
+  "name": "unknown: an attribute read isn't noted (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
+  "find": "{ get: (o, k) => { if (typeof k === 'string') at(k); return o[k]; }",
+  "replace": "{ get: (o, k) => o[k]",
+  "suite": "services",
+  "expect": "0.39.0b16 a step up from a brightness"
+ },
+ {
+  "name": "unknown: what listens for it isn't noted (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
+  "find": "t.enabled !== false && hears(t)))) lean();",
+  "replace": "false))) lean();",
+  "suite": "services",
+  "expect": "0.39.0b16 ... a condition on it"
+ },
+ {
+  "name": "unknown: a template that reads it isn't noted (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
+  "find": "keys.forEach((k) => this._lean(id, k));\n      });",
+  "replace": "keys.forEach(() => {});\n      });",
+  "suite": "services",
+  "expect": "0.39.0b16 ... nor a template that reads it"
+ },
+ {
+  "name": "unknown: a template that reads another thing is noted (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
+  "find": "return (its || this._reads(t, id)) && keys",
+  "replace": "return keys",
+  "suite": "services",
+  "expect": "0.39.0b16 ... nor a template that reads it"
+ },
+ {
+  "name": "unknown: a rule about it holds (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "eng.everVague(id, String(",
+  "replace": "false && eng.everVague(id, String(",
+  "suite": "services",
+  "expect": "0.39.0b16 ... nor a rule about it"
+ },
+ {
+  "name": "unknown: set again, it is as unknown (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_vague.js",
+  "find": "if (state != null && !how.keep) of.delete('');",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 what is set after it is known again"
+ },
+ {
+  "name": "unknown: what comes of it is taken as known (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "      if (of) sbxTaint(",
+  "replace": "      if (false) sbxTaint(",
+  "suite": "services",
+  "expect": "0.39.0b16 a toggle of what isn't known isn't known"
+ },
+ {
+  "name": "unknown: whatever it was, turned on it is unknown (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "if (!alt || alt[0] !== eff[0]) out.add('');",
+  "replace": "out.add('');",
+  "suite": "services",
+  "expect": "0.39.0b16 what is set after it is known again"
+ },
+ {
+  "name": "unknown: a thermostat is what we think (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "(l.length === 1 ? [] : ['']).concat(warm())",
+  "replace": "warm()",
+  "suite": "services",
+  "expect": "0.39.0b16 a thermostat turned on is what it chooses"
+ },
+ {
+  "name": "unknown: a helper is known where what it follows isn't (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": "by.size ? { vague: ['', '*'], silent: true } : ",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a helper worked out from it"
+ },
+ {
+  "name": "unknown: a light comes back on as if known (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": "        vague = vague.concat((this.dim.get(id) || []).filter((k) => !(attrs && k in attrs)));\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a step up from a brightness"
+ },
+ {
+  "name": "unknown: what was unknown before is known (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": "from = this._seen(id, old, known)",
+  "replace": "from = old",
+  "suite": "services",
+  "expect": "0.39.0b16 ... and a trigger from"
+ },
+ {
+  "name": "call: homeassistant.turn_on opens and locks (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "      if (!(SERVICES[x.svc] || !generic || x.ed === 'camera')) continue;\n      if",
+  "replace": "      if (x.ed === 'cover') x.svc = 'cover.open_cover';\n      if",
+  "suite": "services",
+  "expect": "0.39.0b16 homeassistant.turn_on does nothing to a cover"
+ },
+ {
+  "name": "call: a group is passed over (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "if (in1.length) in1.forEach(",
+  "replace": "if (false) in1.forEach(",
+  "suite": "services",
+  "expect": "0.39.0b16 ... it toggles a cover; a group is its members"
+ },
+ {
+  "name": "call: what is unavailable is told (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "if (st && st.state !== 'unavailable') return false;",
+  "replace": "if (st) return false;",
+  "suite": "services",
+  "expect": "0.39.0b16 one that is unavailable is passed over"
+ },
+ {
+  "name": "call: what isn't there is said nothing of (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 one that is unavailable is passed over"
+ },
+ {
+  "name": "call: one that can't do it does it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "      if (cant(x.svc, this._now(x.id).attributes)) {",
+  "replace": "      if (false) {",
+  "suite": "services",
+  "expect": "0.39.0b16 a fan with no speeds told one"
+ },
+ {
+  "name": "call: all of a kind is nobody (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "else if (s === 'all') lost = true; ",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a call for nobody is refused"
+ },
+ {
+  "name": "call: a script that isn't there did nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "if (!it) { adrift(); continue; }\n        const vars",
+  "replace": "if (!it) { unsaid(); continue; }\n        const vars",
+  "suite": "services",
+  "expect": "0.39.0b16 a script, an automation or a scene that can't be read"
+ },
+ {
+  "name": "call: a scene that can't be read did nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "if (of.length) of.forEach((x) => this._blur(x, ['', '*'], cid, true)); else adrift();",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a script, an automation or a scene that can't be read"
+ },
+ {
+  "name": "call: a scene made on the way holds nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "      this.made.set(id, holds);\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 a scene made on the way"
+ },
+ {
+  "name": "call: automation.trigger hands nothing on (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "Object.assign({}, data.variables, { trigger:",
+  "replace": "Object.assign({}, { trigger:",
+  "suite": "services",
+  "expect": "0.39.0b16 what automation.trigger hands on"
+ },
+ {
+  "name": "call: a moment is read in no zone (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "tzParts(p.timestamp * 1000, tz)",
+  "replace": "tzParts(p.timestamp * 1000, 'UTC')",
+  "suite": "services",
+  "expect": "0.39.0b16 a date and time helper is set by a moment"
+ },
+ {
+  "name": "call: a time given clears the day (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
+  "find": "(d || (day.exec(st) || ['1970-01-01'])[0])",
+  "replace": "(d || '1970-01-01')",
+  "suite": "services",
+  "expect": "0.39.0b16 a date and time helper is set by a moment"
+ },
+ {
+  "name": "call: what a service answers is nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 what a service answers isn't known"
+ },
+ {
+  "name": "call: a script's answer is lost (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_actions.js",
+  "find": "      if (a.response_variable) run.response = run.vars[a.response_variable];\n",
+  "replace": "",
+  "suite": "services",
+  "expect": "0.39.0b16 ... what a script of yours answers is"
+ },
+ {
+  "name": "light: a white level counts over a brightness (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
+  "find": "p.white = give('brightness');",
+  "replace": "give('brightness');",
+  "suite": "sandbox",
+  "expect": "0.39.0b16 \\(F02\\) a brightness given beside a white level"
+ },
+ {
+  "name": "light: a color is told in one way (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
+  "find": "  rgb: (v) => ({ hs_color: rgbHs(v), rgb_color: v, xy_color: rgbXy(v) }),",
+  "replace": "  rgb: (v) => ({ rgb_color: v }),",
+  "suite": "sandbox",
+  "expect": "0.39.0b16 \\(F03\\) a color is told in each of its ways at once"
+ },
+ {
+  "name": "light: off, it keeps its brightness (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_states.js",
+  "find": "        lightOut(A, attrs || {});\n",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "0.39.0b16 a light that goes off has no brightness"
+ },
+ {
+  "name": "light: a profile is known (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
+  "find": "  if (p.profile != null) ['brightness', ...TOLD].forEach((k) => vague.add(k));\n",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "0.39.0b16 what can't be known of it is named"
+ },
+ {
+  "name": "light: a device's step is passed over (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/devices.js",
+  "find": "{ brightness_step_pct: ty === 'brightness_increase' ? 10 : -10 }",
+  "replace": "{}",
+  "suite": "sandbox",
+  "expect": "0.39.0b16 a device's step up or down"
+ },
+ {
+  "name": "compare: whose value it is isn't looked at (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "as.both = setSo(one.edited.log, as);",
+  "replace": "as.both = true;",
+  "suite": "compare",
+  "expect": "0.39.0b16 \\(F04\\) what the record is held to"
+ },
+ {
+  "name": "results: two looks at once have one number (0.39.0b16)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        self._looks += 1\n",
+  "replace": "        self._looks += 0\n",
+  "suite": "backend",
+  "expect": "test_two_answers_are_told_apart_by_their_look"
  }
 ]
