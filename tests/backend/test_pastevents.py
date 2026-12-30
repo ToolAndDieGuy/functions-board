@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
@@ -24,6 +25,9 @@ def auto_enable_custom_integrations(request: pytest.FixtureRequest) -> None:
     request.getfixturevalue("enable_custom_integrations")
 
 
+CALL = {"action": "automation.trigger", "target": {"entity_id": "automation.another"}}
+
+
 async def _home(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, "http", {})
     assert await async_setup_component(hass, "automation", {"automation": [
@@ -32,6 +36,10 @@ async def _home(hass: HomeAssistant) -> None:
         {"id": "pe_caller", "alias": "Caller", "triggers": [{"trigger": "event", "event_type": "invoke"}],
          "actions": [{"action": "automation.trigger", "target": {"entity_id": "automation.another"}}]},
         {"id": "pe_other", "alias": "Another", "triggers": [{"trigger": "event", "event_type": "never"}], "actions": []},
+        # (calls made through a script, and by a run that began long before: test_a_call_is_told_by_all_it_came_through)
+        {"id": "pe_through", "alias": "Through", "triggers": [{"trigger": "event", "event_type": "through"}], "actions": [{"action": "script.calls"}]},
+        {"id": "pe_slow", "alias": "Slow", "triggers": [{"trigger": "event", "event_type": "slow"}],
+         "actions": [{"wait_for_trigger": [{"trigger": "event", "event_type": "go_on"}]}, CALL]},
     ]})
     entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
     entry.add_to_hass(hass)
@@ -239,3 +247,33 @@ async def test_distinct_calls_and_parent(recorder_mock, hass: HomeAssistant, has
     await async_wait_recording_done(hass)
     res = (await _ask(await hass_ws_client(hass), event_types=[], automations=[eid]))["result"]
     assert [(r["source"], r.get("caller")) for r in res["starts"]] == [("", None), ("", None), ("", "automation.caller")]
+
+
+async def test_a_call_is_told_by_all_it_came_through(recorder_mock, hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    """(0.39.0b16) A start made by a call: a script somebody started is its caller; an automation's run that went through a script
+    names both, in turn; and a run that began hours before the period is found by its own context, and said to be from before."""
+    eid = "automation.another"
+    assert await async_setup_component(hass, "script", {"script": {"calls": {"sequence": [CALL]}}})
+    await _home(hass)
+    now = dt_util.utcnow()
+    freezer.move_to(now - timedelta(hours=3))
+    hass.bus.async_fire("slow")
+    # (its run waits from here on, so there is nothing to wait out: only to let it begin, and listen)
+    for _ in range(50):
+        await asyncio.sleep(0)
+    assert hass.states.get("automation.slow").attributes["current"] == 1
+    freezer.move_to(now)
+    hass.bus.async_fire("go_on")
+    await hass.async_block_till_done()
+    await hass.services.async_call("script", "calls", blocking=True)
+    hass.bus.async_fire("through")
+    await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/past_events", "start": now.timestamp() - 60, "end": now.timestamp() + 5, "event_types": [], "automations": [eid]})
+    res = (await ws.receive_json())["result"]
+    assert [(r.get("caller"), r.get("via"), r.get("before", False)) for r in res["starts"]] == [
+        ("automation.slow", ["automation.slow"], True),
+        ("script.calls", ["script.calls"], False),
+        ("automation.through", ["automation.through", "script.calls"], False),
+    ]

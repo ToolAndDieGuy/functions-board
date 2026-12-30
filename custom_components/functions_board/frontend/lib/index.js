@@ -53,7 +53,7 @@ export * from './sandbox/templates.js';
 export * from './sandbox/render.js';
 export * from './sandbox/rules.js';
 export * from './sandbox/checks.js';
-export * from './sandbox/evidence.js';
+export * from './sandbox/known.js';
 export * from './sandbox/outcome.js';
 export * from './sandbox/compare.js';
 export * from './sandbox/seek.js';

@@ -131,8 +131,10 @@ of an automation or a script, or a person who did it in Home Assistant.
   where it hangs on it: *did something in these days at a moment when nothing starts it in the replay*.
 - **Run by hand, or by a call**: Home Assistant records that start, without a trigger. It is played at its moment, for both versions, and
   without the automation's conditions, as Home Assistant normally runs it. If your change is to those conditions, it says that they may have been asked.
-  Two direct calls stay separate even at the same time. When the recorder links a call to another automation being replayed,
-  each version makes its own call. This lets an edit take the call out. A run list without a recorded cause leaves the answer uncertain.
+  Two direct calls stay separate even at the same time. When the recorder shows that the call was made by another automation of
+  this function, each version makes its own call, so an edit can take the call out. A call a script made that somebody started is
+  played as it happened. Where the call went through a script that isn't part of this function, Home Assistant doesn't record which
+  of the two made it, and where the recorder couldn't be read nothing says what started the run: Compare says it can't tell.
 - **Recorded as yours, or another automation's**: it stays, for both, even where it is just what your automation had set.
 - **Nobody recorded whose it was**: a wall switch, a remote that isn't Home Assistant's, or a device that answers more than 5 seconds after it was
   told. Then it goes by what the change looks like: it is just what your automation had set, or a step on its way there. That is a guess, and is

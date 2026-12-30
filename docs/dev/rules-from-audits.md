@@ -227,3 +227,21 @@ Earlier ones are with the thing they are about.
   The first weekly run of 20,000 pairs on it failed on one home: a function that begins to go round two steps before its scenario ends. The board said "can't tell" of it, rightly; the
   test's own guard asked `eng.halted`, which is so only until the next thing is done to the sandbox. → **That a run was stopped as a loop is the log's to say** (`gap: 'halted'`), for
   `reachHarvest` too.
+- **Five more, and what the six fixes had been tried on** (a third outside review of the b16 candidate; it came with a build of its own, about 500 lines on top of
+  the six fixes, which was taken whole and then asked its own question). Each finding was tried on the page before it was believed, and each was real. The fix for a
+  start made by hand held in the library and never happened on the page: the page asked the recorder only about automations whose trigger it can't see, and the check
+  had handed the library what the page never fetches. It also went by nearness (two presses of Run within three seconds were one, and a call an edit took out was played
+  anyway), and made a call by hand of every start in the list of runs kept for when the recorder can't be read. "The same things happen" stood under a rule shown broken:
+  the order of two things in one moment was sorted away, in the code and in the oracle that was to hold it, which shared no code with it and shared the assumption. Whether
+  a run can be gone by was the check's own question, and Explore, the rules it offers and a recorded check didn't ask it. Keep saved what Explore's run showed, and the
+  check that came of it is another run. And the open panel was drawn again in three places, one of which missed. → **A fix is tried from where its input is asked for**: on
+  the page, from the request. **Whose a thing was is read from the record of it** (the context a start came from: `caller`, `via`), never from what was near. **Whoever
+  would call a run good asks one function** (`lib/sandbox/known.js`; the static test holds what the engine notes to that reader). **What an oracle leaves out is written
+  down with why**: "sorted, so order doesn't matter" was a claim nobody had made. *Of the build itself*: kept as it was, with two holes closed. A call that came through a
+  script was passed over where a person had started that script (nothing here runs it, so the start is played), and where the script isn't part of the function nobody
+  records which of the two made the call (now `unread`). And the caller was looked for in the hour before the period: now by its own context, however long ago.
+  *Verdicts on what else could be done*: keeping what started each run in the integration's own list, so the fallback could be told, **no**: it is read only when the
+  recorder can't be, and then there is no history to play either. A verdict finer than the whole run (each expectation by itself), **no** for now: what the engine couldn't
+  know counts already only where something went by it; finer needs who goes by what for every state, which is a feature, and until then "can't tell" is the true answer.
+  The order of two different automations in one moment told as "can't tell", **no**: it changes in the sandbox only where a step gives way (a wait, a delay of nothing),
+  which is where Home Assistant gives way too; a step wrapped in an `if` changes nothing.

@@ -1,6 +1,12 @@
-// Shared verdict on an engine run. Read this AFTER evaluating expectations, BEFORE reducing the
-// log. A field the engine could not model invalidates a run only when a decision relied on it.
-// Each caller may supply more gaps (e.g. a check's saved inputs), never remove engine gaps.
+// The sandbox: whether all that a run went by was known (0.39.0b16, an outside review). One place says it, for everyone who
+// would call something that came of a run so: a saved check, Explore's examples and what it found a way to, the rules it offers,
+// the expectations a recorded check is given. It was the check's own (checks.js), and the others didn't ask: Explore offered as
+// an example, and counted towards a rule, what the same scenario saved as a check couldn't tell.
+//   runEvidence(eng, …) → { asked, gaps }: read once a run is over and what it is held to was asked, before its log is cut down.
+//     What the engine couldn't know counts only where something went by it (engine_vague.js: leaned). Whoever asks may add gaps
+//     of its own (a check: what it was saved with); nobody takes one away.
+//   evidenceComplete(r): nothing was asked and no gap. A run with no such record at all is not complete: that is never an else.
+//   evidenceReason(r, nameOf): the first reason, in words.
 import { EXACT_RE } from '../constants.js';
 import { P, T } from '../i18n.js';
 import { vagueWords } from './engine_vague.js';

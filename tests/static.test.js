@@ -1137,6 +1137,12 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const nearPy = fs.readdirSync(CP).filter((f) => f.endsWith('.py') && f !== 'pairs.py').map((f) => [f, (py(f).replace(/^\s*#.*$/gm, '').match(/\babs\([^\n]*?(?:\["t"\]|\bt\b|when)[^\n]*?\)\s*<=?/g) || []).length]).filter(([f, n]) => n && NEAR[f] !== n);
   check('0.39.0b11 moments are paired by lib/pairs.js and pairs.py alone', nearJs.length === 0 && nearPy.length === 0, { nearJs, nearPy });
 
+  // (0.39.0b16, an outside review) whether all a run went by was known is said in one place (lib/sandbox/known.js): what the engine notes
+  // of it (leaned, unanswered) is read there and nowhere else. It was the check's own, and Explore, the rules it offers and a recorded check
+  // each called a run good without asking
+  const knows = mainFiles.filter((f) => /\.(leaned|unanswered)\b/.test(f.text.replace(/^\s*\/\/.*$/gm, ''))).map((f) => f.rel).filter((f) => !/^lib\/sandbox\/engine(_\w+)?\.js$/.test(f));
+  check('0.39.0b16 whether all a run went by was known is said by lib/sandbox/known.js alone', knows.join() === 'lib/sandbox/known.js', knows);
+
   // the board's own data (its functions, their layouts, saved checks and rules): one door on each side
   const oldSends = mainFiles.filter((f) => /functions_board\/(?:set_checks|set_layout|set_functions)\b/.test(f.text)).map((f) => f.rel);
   const doors = mainFiles.filter((f) => /type: 'functions_board\/change'/.test(f.text)).map((f) => f.rel);

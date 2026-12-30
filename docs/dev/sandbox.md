@@ -138,10 +138,17 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   (`setaside.py`), by a mark of its triggers and conditions.
 - **What isn't a state, in history** (0.39.0, `lib/sandbox/past.js`, `pastevents.py`): Home Assistant's history commands give
   states only. `functions_board/past_events` reads the recorder's events of the kinds a function listens for (`sbxHears`), with
-  the automation whose run fired each (`by`, by context), and starts of every automation in scope. `ask` covers direct
-  calls independently of `blind`, which classifies unseen triggers. The recorder resolves a parent to `caller` locally.
-  `sbxPast` lets the replay generate internal calls, preserves external occurrences and flags `unattributed` fallback rows.
-  `sbxHistory` puts them among the changes. `sbxOwn` can reconcile events and MQTT only. Time proximity cannot erase a start.
+  the automation whose run fired each (`by`, by context), and the starts of every automation in scope (0.39.0b16: `ask` is all of
+  them, since any can be started by a call; `blind` still says which triggers are never an event). **Where a start came from is the
+  recorder's to say, never how near another was.** One that names nothing was made by a call, and the integration says whose run made
+  it, by the context its own came from: `caller` (who began that run), `via` (all that had begun in it by then: the automation, and
+  each script it went through; which of them made the call nothing records) and `before` (that run began before the period; looked
+  for by its context however long ago, not only in the hour before). `sbxPast` goes by that: a call made in the run of one of these
+  automations, through nothing but these, is each version's own to make (an edit can take it out), and is `unread` when that run
+  began before the period; one that went through a script that isn't here is `unread` (played, it could be made twice; left out, not
+  at all); a call a script made that somebody started, or a run of something else, is played, as one by hand is. A start from the
+  integration's own list of runs (`unattributed`: the recorder couldn't be read) is `unread`: nothing says what it was.
+  `sbxHistory` puts them among the changes. `sbxOwn` drops an event or a message the sandbox made itself; a start it never drops.
 - **What nobody records** (0.39.0, `heard.py`, `Heard`, store `heard`, option `hear`): messages on MQTT, webhooks, sentences. The
   rule: never listen in a way that answers. MQTT is subscribed to on the topics the automations that are on name (a wait's too), so
   every message is there, matching or not; retained ones aren't messages. Webhooks, sentences and a device's MQTT trigger are read
@@ -479,10 +486,17 @@ about (`BoardData.asked`), what a kept answer is of (`Checks.ruled`) and the pie
 (`{ what: 'sources', ids }`, ids null for many: `_tell_anew`) and looks at each function. An entity Home Assistant knows and hasn't set
 up has no rule *that can be told*: left out by `given_now`, so the answer is "not known", and looked at when it comes.
 
-**What a run proves** lives in `lib/sandbox/evidence.js`. Collect `runEvidence` after evaluating expectations and before
-reducing the trace. Keep the `asked` and `gaps` fields with each reduced run. `evidenceComplete` gates confirmed outcomes and
-suggestion support. An incomplete example remains available through Show. `_sbxExKeepSave` verifies the normalized selection
-with `runCheck` before writing. `_checkViewsChanged` refreshes a label’s views after local runs, confirmations and board changes.
+**Whether all a run went by was known** is said in one place, `lib/sandbox/known.js` (0.39.0b16, an outside review), for everyone
+who would call something that came of a run so: a saved check, Explore's examples and what it found a way to, the rules it offers,
+the expectations a recorded check is given. It was the check's own, and the others didn't ask: Explore showed as an example, and
+counted towards a rule, what the same scenario saved as a check couldn't tell. `runEvidence` is read once the run is over and what
+it is held to was asked, before its log is cut down, and `asked` and `gaps` stay with what is kept of the run. `evidenceComplete`
+is asked before anything is called an outcome, a way to run a piece, or a scenario that shows a rule; a run with no such record is
+not complete. One that isn't stays to be looked at (Show), with its reason, and can't be kept. The static test holds what the
+engine notes of it (`leaned`, `unanswered`) to that one reader. **Keep** runs what it is about to save as the checks they will be
+(`runCheck`, on their own start and steps) and saves all or nothing: what Explore's run showed and what the check will say are two
+runs. And what the Checks panel shows of a function is drawn again by one function (`_checkViewsChanged`) wherever its answers may
+have changed: after a run here, after the integration answered, and when the board's data came in.
 
 **Order within one instant** matters for rules and comparisons. Keep the log order when comparing semantic entries.
 `earlierOrder` finds an earlier state permutation even when a later state differs. `allDiff` also handles otherwise identical

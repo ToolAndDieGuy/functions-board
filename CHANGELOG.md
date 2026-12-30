@@ -2,16 +2,30 @@
 
 ## Unreleased
 
-- History includes direct calls even for time and state automations. Rapid repeats stay separate, and calls linked to
-  another automation in the replay follow that version’s actions.
-- Compare shows changes of order within one instant. Overlap rules point to the transition that began the overlap.
-- Explore explains uncertain scenarios. Keep verifies the selected checks before saving them together.
-- Open checks refresh when a confirmation changes which results are current. Earlier cached answers need a fresh run.
-
 0.39.0b16 has what an outside review found in 0.39.0b15, and what lay behind the findings of the last rounds: the sandbox now reads every action by
 Home Assistant's own list of what each takes, and where it doesn't know what an action comes to it says so, and nothing that goes by it passes.
 0.39.0b15 wasn't published: this has all of it. A second review, of this version before it went out, found six places where a strong word
 ("passes", "exactly the same", "shown by") was what was left when a short telling found nothing to say: each now comes from everything there is.
+
+A third review, of the same version, found five more places where an answer was stronger than what it rested on:
+
+- **Compare on recorded history now has every start made by a call**, for automations with a time or state trigger too. It asked
+  the recorder only about automations whose trigger it can't see, so pressing Run on any other was missing from both versions, and
+  an edit to it came out as "exactly the same". Two calls a moment apart stay two. A call made by another automation of the function
+  is made again by each version, so an edit can take it out; one a script made that somebody started is played as it happened. Where
+  Home Assistant doesn't record who made a call, Compare says it can't tell.
+- **Compare shows when two things happen in another order at the same moment**, and no longer says "the same things happen"
+  under a rule it has just shown broken. A rule about two things being on together points to the step where that began.
+- **Explore no longer offers what it couldn't know.** A scenario in which something was decided by a value the sandbox doesn't
+  have (the brightness a light profile sets, say) is listed as "Couldn't confirm this scenario", with the reason and Show, and
+  doesn't count towards a suggested rule. A saved check already said "couldn't tell" there; Explore, its suggestions and a
+  recorded check now ask the same question in the same place.
+- **Keep checks before it saves.** What you keep from Explore is run as the saved checks it will become; if one can't be
+  confirmed, nothing is saved and it says which.
+- **The Checks panel follows the integration.** A "Passes" that the integration no longer keeps left the open panel only when
+  it was opened again.
+
+Saved checks run once more after this update.
 
 ### Added
 

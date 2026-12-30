@@ -5708,7 +5708,7 @@
  },
  {
   "name": "checks: a template that read the real house ignored (0.36.4, D25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
   "find": "    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });",
   "replace": "",
   "suite": "sandbox",
@@ -18139,7 +18139,7 @@
  },
  {
   "name": "compare: what neither the check nor the home has is passed over",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
   "find": "  if (gone.size) gap('absent'",
   "replace": "  if (false) gap('absent'",
   "suite": "compare",
@@ -28189,7 +28189,7 @@
  },
  {
   "name": "call: what isn't there is said nothing of (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
   "find": "  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });\n",
   "replace": "",
   "suite": "services",
@@ -28261,7 +28261,7 @@
  },
  {
   "name": "call: what a service answers is nothing (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
   "find": "  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));\n",
   "replace": "",
   "suite": "services",
@@ -28679,7 +28679,7 @@
   "expect": "nor is what it was kept"
  },
  {
-  "name": "evidence: request only hidden triggers",
+  "name": "run evidence: request only hidden triggers (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
   "find": "    ask.add(id);",
   "replace": "    if (false) ask.add(id);",
@@ -28687,7 +28687,7 @@
   "expect": "Evidence requests all automation starts"
  },
  {
-  "name": "evidence: collapse coincident occurrences",
+  "name": "run evidence: collapse coincident occurrences (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
   "find": "hand.forEach((s) => starts.push",
   "replace": "hand.slice(0, 1).forEach((s) => starts.push",
@@ -28695,23 +28695,23 @@
   "expect": "Evidence each occurrence is retained"
  },
  {
-  "name": "evidence: inject internal calls",
+  "name": "run evidence: inject internal calls (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
-  "find": "s.caller && mine.has(s.caller)",
-  "replace": "false",
+  "find": "auto = String(via[0]).startsWith('automation.') && mine.has(via[0]);",
+  "replace": "auto = false;",
   "suite": "compare",
   "expect": "Evidence replays only the external occurrence"
  },
  {
-  "name": "evidence: lose parent in the recorder",
+  "name": "run evidence: lose parent in the recorder (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "row[\"caller\"] = by[parent]",
-  "replace": "row[\"caller\"] = None",
+  "find": "    row[\"caller\"] = began[0][1]",
+  "replace": "    row[\"caller\"] = None",
   "suite": "backend",
   "expect": "test_distinct_calls_and_parent"
  },
  {
-  "name": "evidence: invent a start from the fallback",
+  "name": "run evidence: invent a start from the fallback (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
   "find": "s.unattributed || s.source == null",
   "replace": "s.source == null",
@@ -28719,7 +28719,7 @@
   "expect": "Evidence never turns a missing source"
  },
  {
-  "name": "evidence: drop the first ordered transition",
+  "name": "run evidence: drop the first ordered transition (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
   "find": "const first = earlierOrder(",
   "replace": "const first = false && earlierOrder(",
@@ -28727,7 +28727,7 @@
   "expect": "Evidence preserves order"
  },
  {
-  "name": "evidence: choose the last change of the tick",
+  "name": "run evidence: choose the last change of the tick (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
   "find": "b.r.lid === undefined || l.lid === b.r.lid",
   "replace": "true",
@@ -28736,7 +28736,7 @@
   "only": "Evidence inside a single tick"
  },
  {
-  "name": "evidence: publish uncertain branches",
+  "name": "run evidence: publish uncertain branches (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
   "find": "if (!evidenceComplete(look.evidence)) {",
   "replace": "if (false) {",
@@ -28744,15 +28744,15 @@
   "expect": "Evidence excludes a decision"
  },
  {
-  "name": "evidence: treat missing proof as complete",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+  "name": "run evidence: treat missing proof as complete (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
   "find": "!!r && !r.asked",
   "replace": "!r || !r.asked",
   "suite": "explore",
   "expect": "Evidence missing from a reduced trace"
  },
  {
-  "name": "evidence: omit incomplete support",
+  "name": "run evidence: omit incomplete support (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
   "find": "{ open++; continue; }",
   "replace": "{ continue; }",
@@ -28760,7 +28760,7 @@
   "expect": "Evidence counts incomplete support"
  },
  {
-  "name": "evidence: save an example without checking its replay",
+  "name": "run evidence: save an example without checking its replay (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
   "find": "(!s.goal && !r.ok)",
   "replace": "false",
@@ -28769,12 +28769,60 @@
   "only": "Evidence of an unknown decision"
  },
  {
-  "name": "evidence: skip repaint after a confirmation",
+  "name": "run evidence: skip repaint after a confirmation (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "      this._checkViewsChanged(label);\n      this._pageRefresh();",
   "replace": "      this._pageRefresh();",
   "suite": "board-panel",
   "expect": "Evidence withdrawal removes the open pass",
   "only": "Evidence withdrawn by"
+ },
+ {
+  "name": "past: a call a script made that somebody started is the replay's to make (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "auto = String(via[0]).startsWith('automation.') && mine.has(via[0]);",
+  "replace": "auto = mine.has(via[0]);",
+  "suite": "compare",
+  "expect": "a call a script made that somebody started is played"
+ },
+ {
+  "name": "past: a call that came through a script that isn't here is passed over (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "      if (auto) { say(s.id, 'unread'); return; }",
+  "replace": "      if (auto) { return; }",
+  "suite": "compare",
+  "expect": "through a script that isn.t here, who made the call isn.t recorded"
+ },
+ {
+  "name": "past: a call that came through a script that isn't here is played (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "      if (auto) { say(s.id, 'unread'); return; }",
+  "replace": "",
+  "suite": "compare",
+  "expect": "through a script that isn.t here, who made the call isn.t recorded"
+ },
+ {
+  "name": "pastevents: a caller is looked for only in the hour before (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "        if far:\n",
+  "replace": "        if far and False:\n",
+  "suite": "backend",
+  "expect": "test_a_call_is_told_by_all_it_came_through"
+ },
+ {
+  "name": "pastevents: of a call, only who began the run is told (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "    row[\"via\"] = list(dict.fromkeys(eid for _, eid in began))",
+  "replace": "    row[\"via\"] = [began[0][1]]",
+  "suite": "backend",
+  "expect": "test_a_call_is_told_by_all_it_came_through"
+ },
+ {
+  "name": "rule: a second place says whether a run can be gone by (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "export const outcomeExpect = (out) => !evidenceComplete(out.evidence) ? [] : [",
+  "replace": "export const outcomeExpect = (out) => !evidenceComplete(out.evidence) || (out.eng && out.eng.leaned.size) ? [] : [",
+  "suite": "static",
+  "expect": "0.39.0b16 whether all a run went by was known is said by lib/sandbox/known.js alone"
  }
 ]

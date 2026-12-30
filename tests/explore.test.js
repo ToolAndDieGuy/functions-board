@@ -257,7 +257,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     check('0.39.0b14 (D04) suggest: three times in one scenario is one scenario, and no rule; with another it is 2 of 2, and 2 of 3 beside one without it, for as long as the longest', one === null && two === three.replace(',3,', ',2,') && two.startsWith('2,2,') && two === least, [one, two, three, least]);
     // (0.39.0b16) how many show it is counted by holding the rule to each scenario; in which of them the function was seen doing it is what
     // the scenarios kept here say. A lamp somebody turned on, which the function turned off, shows nothing of how long the function leaves it on
-    const hand = (t0, n) => ({ t0, end: t0 + 2e6, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1000 + n * 1000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
+    const hand = (t0, n) => ({ evidence, t0, end: t0 + 2e6, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1000 + n * 1000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
     const lone = of(stays(0, [100, 300]), hand(5e6, 50)), beside = of(stays(0, [100, 300]), hand(5e6, 50), stays(1e7, [50]));
     check('0.39.0b16 suggest: twice in one scenario, beside one in which somebody else turned it on, is one scenario of the function\'s and no rule; with another of its own it is 2 of 3', lone === null && !!beside && beside.startsWith('2,3,'), [lone, beside]);
   }

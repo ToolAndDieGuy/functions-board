@@ -10,7 +10,7 @@ import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
 import { sbxStep } from './effects.js';
 import { durMs, numWhole, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
 import { didBy, endOf, endStates, heldIn, leftBy, wholeSig } from './outcome.js';
-import { evidenceComplete, evidenceReason, runEvidence } from './evidence.js';
+import { evidenceComplete, evidenceReason, runEvidence } from './known.js';
 import { vagueRead } from './engine_vague.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';

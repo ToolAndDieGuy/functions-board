@@ -2,7 +2,7 @@
 // which of its automations ran. And rules the function seems to keep: read from what it did in every scenario tried, offered
 // only when none of them breaks it and at least two show it. They are offers: a rule is the person's word for what must hold,
 // and what held in so many scenarios is only a good guess at it.
-import { evidenceComplete } from './evidence.js';
+import { evidenceComplete } from './known.js';
 import { EXACT_RE, canon } from '../constants.js';
 import { cleanRule, ruleLanes, runRule, ruleStates } from './rules.js';
 import { attrStr, numWhole } from './values.js';

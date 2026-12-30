@@ -248,6 +248,14 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     check('0.39.0b16 Evidence replays only the external occurrence when the draft removes a nested call', nested.h.starts === 1 && nested.lamp('saved') === '0:off,10:on,10.01:off' && nested.lamp('edited') === '0:off,10.01:on', [nested.lamp('saved'), nested.lamp('edited')]);
     const unproven = [null, { starts: [start(1, { unattributed: true })] }, { left_out: ['automation_triggered'] }, { starts: [start(1, { caller: target.id, before: true })] }].map((r) => L.sbxPast(r, L.sbxHears([target]), [target]));
     check('0.39.0b16 Evidence never turns a missing source into a manual call', unproven.every((p) => p.unknown.length && !p.starts.length), unproven);
+    // (0.39.0b16) a call is the replay's own to make only where all it came through is here to run, from an automation the replay starts
+    {
+      const script = { id: 'script.calls', cfg: { sequence: [{ action: 'automation.trigger', target: { entity_id: target.id } }] } }, through = { ...caller, cfg: { ...caller.cfg, actions: [{ action: 'script.calls' }] } };
+      const of = (items, via) => { const p = L.sbxPast({ starts: [start(10, { caller: via[0], via })] }, L.sbxHears(items), items); return [p.starts.length, p.unknown.map((u) => u.why).join()].join(); };
+      const got = { person: of([script, target], [script.id]), inside: of([through, script, target], [caller.id, script.id]), outside: of([through, target], [caller.id, script.id]), other: of([script, target], ['automation.elsewhere', script.id]) };
+      check('0.39.0b16 a call a script made that somebody started is played: no run here makes it; one made in an automation\'s run here, through scripts that are here, is the replay\'s own', got.person === '1,' && got.other === '1,' && got.inside === '0,', got);
+      check('0.39.0b16 ... and through a script that isn\'t here, who made the call isn\'t recorded: it is neither played nor passed over, it isn\'t known', got.outside === '0,unread', got);
+    }
   }
   const p1 = await played([press, mq()], past);
   check('past: a recorded press starts what it started; one of their own isn\'t played again; an MQTT button\'s start is, at its time', p1.lamp('saved') === '0:off,60:on,90:off' && p1.h.n === 2 && p1.pe.unknown.length === 0, [p1.lamp('saved'), p1.h.steps]);

@@ -1,6 +1,6 @@
 // The sandbox: saved checks: what one may hold, and one replayed.
 import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
-import { evidenceComplete, evidenceReason, gapNames, runEvidence } from './evidence.js';
+import { evidenceComplete, evidenceReason, gapNames, runEvidence } from './known.js';
 import { T } from '../i18n.js';
 import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';

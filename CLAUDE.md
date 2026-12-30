@@ -18,8 +18,8 @@ whole home. Published through HACS. Read this before changing anything.
   slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: a service is read by Home
-  Assistant's own list, what isn't known is no pass, and whether an answer stands is one machine; then, from a review of it
-  before it went out: a strong word has evidence of its own). b14 and b15 weren't published. **It is being tried on a real home. No other new
+  Assistant's own list, what isn't known is no pass, and whether an answer stands is one machine; then, from two reviews of it
+  before it went out: a strong word has evidence of its own, and whoever would call a run good asks one function). b14 and b15 weren't published. **It is being tried on a real home. No other new
   feature goes into 0.39.**
 - **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
@@ -73,8 +73,9 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
   another, it is no answer any more, and is dropped: a new kind of answer goes into `_answersMoved()`
   (`docs/dev/structure.md`, "Answers"). What it is of is told by the code that worked it out, from what it was really
   given (a check's `given`: what it was handed, all it met on the way, and what the home adds, such as which automations
-  are on), so nothing it is given may depend on what the page did before. For each input: is it in the mark on both
-  sides, who notices that it changed, and what does the page do when its answer is refused? When the sandbox answers
+  are on), so nothing it is given may depend on what the page did before. For each input: who asks for it (a fix that
+  goes by something new is tried from the request for it, on the page), is it in the mark on both sides, who notices
+  that it changed, and what does the page do when its answer is refused? When the sandbox answers
   differently than it did, raise `ANSWERS` and `CHECK_ANSWERS` together.
 - **"Nobody saw it" is never "it didn't happen".** A count, or a "never", is said with the time it is known for.
 - **A limit on what is shown never sits where the evidence is made**, and a limit on what is looked at travels with the
@@ -91,8 +92,8 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
 - **A tool is measured on a full function over a slow connection** (the weekly reference home: 80 ms on every answer),
   not on six pieces beside the server.
 - **One reader of a thing, one place for a question.** Before writing a second, look for the first and widen it. What a
-  run did is `lib/sandbox/outcome.js`'s to say, why one stopped `lib/stopped.js`'s, and which of two tellings of a thing
-  are one `lib/pairs.js`'s and `pairs.py`'s. When two tools disagree, look for the second description before the fault.
+  run did is `lib/sandbox/outcome.js`'s to say, whether all it went by was known `lib/sandbox/known.js`'s, why one stopped
+  `lib/stopped.js`'s, and which of two tellings of a thing are one `lib/pairs.js`'s and `pairs.py`'s. When two tools disagree, look for the second description before the fault.
 - **Going somewhere is `ui/go.js`'s.** A place is plain data; a part says how its own panel is opened (`places` in its
   plug); whoever leads there leaves the way back. No screen opens another by steps of its own.
 - **What came of something is drawn in one way**: `result`, `evid` and `acts` of `lib/kit.js`, with a sign of its own
@@ -314,7 +315,8 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
       (`cleanLayout`).
     - **the sandbox** (`sandbox/`; `docs/dev/sandbox.md`): `engine.js` (`class Sandbox`, with `engine_*.js`) on
       `values.js`, `templates.js`, `feeds.js`, `devices.js`, `effects.js` (with `lights.js`, `colors.js`), `asked.js` (a call read
-      by the generated `services.js`) and `engine_vague.js` (what isn't known, and who went by it); `render.js` (`Renders`, a service: the one
+      by the generated `services.js`), `engine_vague.js` (what isn't known, and who went by it) and `known.js` (whether all a run went by was known: asked by
+      everyone who would call what came of it so); `render.js` (`Renders`, a service: the one
       place that asks Home Assistant for a simulated run's templates, together and each question once); `checks.js` (`cleanCheck`, `runCheck`),
       `rules.js` (what a run is held to all the way through), `outcome.js` (what a run did and how it ended, for everyone who asks),
       `compare.js` (an edit against what is saved); `replay.js` and `past.js` (recorded history); `explore.js`,
