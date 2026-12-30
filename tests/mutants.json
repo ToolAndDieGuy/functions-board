@@ -28450,5 +28450,23 @@
   "replace": "",
   "suite": "compare",
   "expect": "nor is one more run of it, by hand"
+ },
+ {
+  "name": "change: a part that found all as it asks isn't taken back (0.39.0b16)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        if isinstance(p.get(\"back\"), dict):\n",
+  "replace": "        if False:\n",
+  "suite": "core-saved",
+  "only": "What a phone did the same of",
+  "expect": "0.39.0b16 a check a phone deleted before Redo could is back with Undo"
+ },
+ {
+  "name": "change: a function on the list already isn't a step's any more (0.39.0b16)",
+  "file": "custom_components/functions_board/boarddata.py",
+  "find": "        if (to == \"in\") == (k >= 0):\n            self.stood(p)\n",
+  "replace": "        if (to == \"in\") == (k >= 0):\n",
+  "suite": "backend",
+  "only": "test_boarddata",
+  "expect": "test_shared_cases"
  }
 ]

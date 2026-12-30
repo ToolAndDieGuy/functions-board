@@ -20,7 +20,7 @@ answers:
 
 - {done: True, ...}: with what each function's checks are now (and a layout changed in places), their marks, the new
   revisions, and `undo`: the parts that take it back, each with the mark this change left (so an Undo is a change like any other, and is told when something else
-  changed since)
+  changed since) and with `back`, the part it takes back: a part that finds all as it asks already is still taken back
 - {done: False, changed: [{op, label, id, now, mark}]}: something isn't as it was read; what is there now. (What is asked for is
   there already: nothing to do, whatever it was read as. So a change whose answer was lost can be asked for again)
 - {done: False, over: [{what, label, n, most}]}: more than there can be, in numbers
@@ -173,6 +173,19 @@ class _Draft:
         """Where a check is in its function's list, or -1."""
         return next((i for i, r in enumerate(self.rows(label)) if r["id"] == cid), -1)
 
+    def back(self, undo: dict[str, Any], part: dict[str, Any]) -> None:
+        """A part that takes back what was just done, and with it (`back`) the part that does it again. (0.39.0b16: a part that finds all as
+        it asks does nothing, so its answer had nothing that takes it back. A check deleted, taken back, deleted by a phone, then Redo
+        and Undo: that Undo did nothing, and said it had. What stands as a step leaves it can be taken back, whoever left it so.)
+        A layout named by a revision, or by nothing, comes without: once it was taken back it is at another."""
+        loose = part["op"] == "layout" and part.get("on", NOTHING) is not None and not isinstance(part.get("on"), str)
+        self.undo.append(undo if loose else {**undo, "back": {k: v for k, v in part.items() if k != "back"}})
+
+    def stood(self, p: dict[str, Any]) -> None:
+        """A part that found all as it asks: what takes it back is what it came with."""
+        if isinstance(p.get("back"), dict):
+            self.back(p["back"], p)
+
     # ---- one part each. i: its number in the change, for the answer
 
     def check(self, i: int, p: dict[str, Any]) -> None:
@@ -187,6 +200,7 @@ class _Draft:
         rows, k = self.rows(label), self.at(label, cid)
         now = rows[k] if k >= 0 else None
         if now == to:
+            self.stood(p)
             return
         if not self.force and p.get("on", None) != (mark(now) if now is not None else None):
             self.changed.append({"op": i, "label": label, "id": cid, "now": now, "mark": mark(now) if now is not None else None})
@@ -199,7 +213,10 @@ class _Draft:
             rows[k] = dict(to)
         if to is not None:
             self.wrote.append((label, to))
-        self.undo.append({"op": "check", "label": label, "id": cid, "on": mark(to) if to is not None else None, "to": now, **({"at": k} if to is None else {})})
+        self.back(
+            {"op": "check", "label": label, "id": cid, "on": mark(to) if to is not None else None, "to": now, **({"at": k} if to is None else {})},
+            {"op": "check", "label": label, "id": cid, "on": mark(now) if now is not None else None, "to": to, **({"at": p["at"]} if "at" in p else {})},
+        )
 
     def move(self, i: int, p: dict[str, Any]) -> None:
         """A check to another function: its row as it is stored, its id and its name aside."""
@@ -292,6 +309,7 @@ class _Draft:
         now, rev = self.lays.get(label), self.board.revs.get(label, 0)
         self.laid.add(label)
         if now == to:
+            self.stood(p)
             return
         fits = on is NOTHING or (on is None and blank(now)) or (isinstance(on, int) and not isinstance(on, bool) and on == rev) or (isinstance(on, str) and now is not None and on == layout_mark(now))
         if not fits and not self.force:
@@ -306,7 +324,7 @@ class _Draft:
         if isinstance(lay, dict) and (isinstance(now, dict) or p.get("into")):
             self.undo.append({"op": "layout", "label": label, "set": differ(now if isinstance(now, dict) else {}, lay)})
         else:
-            self.undo.append({"op": "layout", "label": label, "on": layout_mark(lay) if lay is not None else None, "to": now})
+            self.back({"op": "layout", "label": label, "on": layout_mark(lay) if lay is not None else None, "to": now}, p)
 
     def function(self, i: int, p: dict[str, Any]) -> None:
         """One function on the list, or off it."""
@@ -319,21 +337,22 @@ class _Draft:
         if bare and to == "out":
             self.bare.append((i, label))
         if (to == "in") == (k >= 0):
+            self.stood(p)
             return
         if to == "out":
             self.fns.pop(k)
-            self.undo.append({"op": "function", "label": label, "to": "in", "at": k, **bare})
+            self.back({"op": "function", "label": label, "to": "in", "at": k, **bare}, p)
         else:
             self.fns.insert(at if isinstance(at, int) and not isinstance(at, bool) and 0 <= at <= len(self.fns) else len(self.fns), label)
-            self.undo.append({"op": "function", "label": label, "to": "out", **bare})
+            self.back({"op": "function", "label": label, "to": "out", **bare}, p)
 
     def left(self) -> None:
         """What is still kept with a function that goes with all of it: something saved since it was read. (force: it goes too)"""
         for i, label in self.bare:
             for r in list(self.rows(label)):
-                self.check(i, {"label": label, "id": r["id"], "to": None})
+                self.check(i, {"op": "check", "label": label, "id": r["id"], "to": None})
             if label in self.lays:
-                self.layout(i, {"label": label, "on": None, "to": None})
+                self.layout(i, {"op": "layout", "label": label, "on": None, "to": None})
                 self.placed.add(label)
 
     def functions(self, i: int, p: dict[str, Any]) -> None:

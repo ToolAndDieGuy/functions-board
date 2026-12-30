@@ -51,6 +51,18 @@ test('Saving, editing and deleting a check are steps of Undo, which leaves what 
   check('one changed since is asked about', /changed since, somewhere else/.test((await board.said()) || '') && names(await home.checks('Garage')).startsWith('Opens, says the phone'), await board.said());
 });
 
+test('What a phone did the same of is still a step of Undo\'s: deleted here, taken back, deleted there, then Redo and Undo', async ({ start }) => {
+  const { home, board } = await start(HOME());
+  await home.saveCheck('Garage', CK('c1', 'Opens')); await home.saveCheck('Garage', CK('c2', 'Second'));
+  await board.open('Garage'); await board.checks();
+  await board.deleteCheck('Opens'); await board.undo();
+  await home.dropCheck('Garage', 'c1');
+  await board.redo();
+  const gone = names(await home.checks('Garage'));
+  await board.undo();
+  check('0.39.0b16 a check a phone deleted before Redo could is back with Undo, in its place', gone === 'Second' && names(await home.checks('Garage')) === 'Opens,Second', [gone, names(await home.checks('Garage')), await board.said()]);
+});
+
 test('How a check stands is of what it says now, on every board', async ({ start }) => {
   const { home, board, another } = await start(HOME());
   await home.saveCheck('Garage', CK('c1', 'Opens'));

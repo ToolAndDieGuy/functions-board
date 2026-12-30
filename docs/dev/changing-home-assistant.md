@@ -237,7 +237,8 @@ at once. Read it before touching anything that changes a home or the board's own
     `check` (one, or the rules' record, by its mark), `move` (a check to another function, as it is stored), `layout` (by its
     revision or its mark, or some places in it), `function`, `functions`, `checks` (the engine's). A **mark** (`prints.mark`)
     is of what a thing holds, whatever order its keys are in. The answers: `done` with `undo` (the parts that take it back,
-    with the marks it left), `changed` (which, and what is there now), `over` (`{ what, n, most }`), `bad`. `change_now`: on
+    with the marks it left; each has with it `back`, the part it takes back, so that one which finds all as it asks, because somebody else
+    did the same, is still a step that can be taken back: 0.39.0b16), `changed` (which, and what is there now), `over` (`{ what, n, most }`), `bad`. `change_now`: on
     the disk before it is called done. The limits are in `const.py` and `lib/limits.js` (a static rule holds them equal);
     **what is over is refused, never cut**, and what was too much before never stands in the way of less.
   - **The page** has two ways in, by what is changed. `_boardChange(parts, { label, text, rec })` (`ui/saved.js`) for checks,

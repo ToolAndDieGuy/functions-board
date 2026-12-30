@@ -43,6 +43,8 @@ Home Assistant's own list of what each takes, and where it doesn't know what an 
 - **Explore and Shake it tell apart what they took for the same**: a message sent sooner or later, a second time on at another moment, an automation that began and is still
   waiting, or was stopped before it did anything. What is shown of a scenario goes on until all that is said of it has happened, and a rule about something whose
   state wasn't known isn't offered. Found by thousands of made-up pairs of runs, which now hold each of these claims to what the runs did.
+- **Undo takes back what somebody else did too.** A check deleted here, taken back, deleted on a phone, and then Redo and Undo: that Undo said it was done, and the
+  check stayed gone. The same for a function taken off the list, or its layout.
 - **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
   (`timestamp`).
 

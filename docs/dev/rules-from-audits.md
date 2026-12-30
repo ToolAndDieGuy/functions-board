@@ -212,3 +212,5 @@ Earlier ones are with the thing they are about.
   *Something Home Assistant knows*: read it from there, by a script or as it runs (`services.js`). *An edge that fails open*: outside what is held to Home Assistant the answer
   is "can't tell", and the code that reads is what notices, not the code that remembers to ask (`engine_vague.js`). *A claim with no property*: state it, and try it on
   made-up cases or on every order there is (`confirm.test.js`, `services.test.js`, `claims.test.js`, `diff/test_services.py`). A fix that adds a case to a list is none of these, and is the next finding.
+  The random sequences found one more on the way, as old as b9: a step that had *nothing to do* was taken for one that had *done nothing*, so the Undo after it did nothing and
+  said it had. What a step leaves is how things stand, whoever left them so (`back` in `boarddata.py`).

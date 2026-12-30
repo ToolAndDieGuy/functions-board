@@ -33,17 +33,20 @@ function change(st, parts, { dry = false, force = false, client = '' } = {}) {
   let listed = false;
   const rows = (l) => chk[l] || (chk[l] = (chk0[l] || []).slice()), at = (l, id) => rows(l).findIndex((r) => r.id === id);
   const place = (list, x, i) => list.splice(Number.isInteger(i) && i >= 0 && i <= list.length ? i : list.length, 0, x);
+  // (what takes a part back comes with the part itself, for one that finds all as it asks: boarddata.py, back and stood)
+  const back = (u, p) => { const { back: was, ...part } = p, loose = p.op === 'layout' && !(p.on === null || typeof p.on === 'string'); undo.push(loose ? u : Object.assign({}, u, { back: part })); };
+  const stood = (p) => { if (isObj(p.back)) back(p.back, p); };
   const OPS = {
     check(i, p) {
       const to = p.to == null ? null : p.to;
       if (to && !(typeof to.id === 'string' && to.name && Array.isArray(to.steps) && to.steps.length && Array.isArray(to.expect) && to.expect.length)) { bad.push({ op: i, why: 'a check has a step and something to expect' }); return; }
       if (to && to.id !== p.id) { bad.push({ op: i, why: 'the check has another id' }); return; }
       const list = rows(p.label), k = at(p.label, p.id), now = k >= 0 ? list[k] : null;
-      if (same(now, to)) return;
+      if (same(now, to)) { stood(p); return; }
       if (!force && (p.on == null ? null : p.on) !== (now ? mark(now) : null)) { changed.push({ op: i, label: p.label, id: p.id, now, mark: now ? mark(now) : null }); return; }
       if (!to) list.splice(k, 1); else if (!now) place(list, clone(to), p.at); else list[k] = clone(to);
       if (to) wrote.push([p.label, to]);
-      undo.push(Object.assign({ op: 'check', label: p.label, id: p.id, on: to ? mark(to) : null, to: now }, to ? {} : { at: k }));
+      back(Object.assign({ op: 'check', label: p.label, id: p.id, on: to ? mark(to) : null, to: now }, to ? {} : { at: k }), Object.assign({ op: 'check', label: p.label, id: p.id, on: now ? mark(now) : null, to }, 'at' in p ? { at: p.at } : {}));
     },
     move(i, p) {
       const as = p.as || p.id, list = rows(p.label), k = at(p.label, p.id), now = k >= 0 ? list[k] : null;
@@ -73,20 +76,21 @@ function change(st, parts, { dry = false, force = false, client = '' } = {}) {
       const to = p.to == null ? null : p.to, rev = (st.revs || {})[p.label] || 0;
       if (to && !isObj(to)) { bad.push({ op: i, why: 'a layout must be an object' }); return; }
       about.add(p.label);
-      if (same(now, to)) return;
+      if (same(now, to)) { stood(p); return; }
       const fits = !('on' in p) || (p.on === null && blank(now)) || (typeof p.on === 'number' && p.on === rev) || (typeof p.on === 'string' && now !== undefined && p.on === layoutMark(now));
       if (!fits && !force) { changed.push({ op: i, label: p.label, layout: true, now: now === undefined ? null : now, rev }); return; }
       if (to) lays[p.label] = Object.fromEntries(Object.entries(clone(to)).filter(([k]) => !PAUSE.includes(k))); else delete lays[p.label];
       const L = lays[p.label];
-      undo.push(L && (isObj(now) || p.into) ? { op: 'layout', label: p.label, set: differ(isObj(now) ? now : {}, L) } : { op: 'layout', label: p.label, on: L ? layoutMark(L) : null, to: now === undefined ? null : now });
+      if (L && (isObj(now) || p.into)) undo.push({ op: 'layout', label: p.label, set: differ(isObj(now) ? now : {}, L) });
+      else back({ op: 'layout', label: p.label, on: L ? layoutMark(L) : null, to: now === undefined ? null : now }, p);
     },
     function(i, p) {
       if (p.to !== 'in' && p.to !== 'out') { bad.push({ op: i, why: 'a function is put in the list or taken out of it' }); return; }
       listed = true;
       const k = fns.indexOf(p.label), b = p.bare ? { bare: true } : {};
       if (p.bare && p.to === 'out') bare.push([i, p.label]);
-      if ((p.to === 'in') === (k >= 0)) return;
-      if (p.to === 'out') { fns.splice(k, 1); undo.push(Object.assign({ op: 'function', label: p.label, to: 'in', at: k }, b)); } else { place(fns, p.label, p.at); undo.push(Object.assign({ op: 'function', label: p.label, to: 'out' }, b)); }
+      if ((p.to === 'in') === (k >= 0)) { stood(p); return; }
+      if (p.to === 'out') { fns.splice(k, 1); back(Object.assign({ op: 'function', label: p.label, to: 'in', at: k }, b), p); } else { place(fns, p.label, p.at); back(Object.assign({ op: 'function', label: p.label, to: 'out' }, b), p); }
     },
     functions(i, p) {
       if (!Array.isArray(p.to)) { bad.push({ op: i, why: 'the functions must be a list of labels' }); return; }
@@ -102,7 +106,7 @@ function change(st, parts, { dry = false, force = false, client = '' } = {}) {
     else if ((p.op === 'check' || p.op === 'move') && !/^[A-Za-z0-9_-]{1,64}$/.test(p.id || '')) bad.push({ op: i, why: 'no check named' });
     else OPS[p.op](i, p);
   });
-  if (!bad.length) bare.forEach(([i, l]) => { rows(l).slice().forEach((r) => OPS.check(i, { label: l, id: r.id, to: null })); if (lays[l] !== undefined) { OPS.layout(i, { label: l, on: null, to: null }); placed.add(l); } });
+  if (!bad.length) bare.forEach(([i, l]) => { rows(l).slice().forEach((r) => OPS.check(i, { op: 'check', label: l, id: r.id, to: null })); if (lays[l] !== undefined) { OPS.layout(i, { op: 'layout', label: l, on: null, to: null }); placed.add(l); } });
   if (bad.length) return { done: false, bad };
   if (changed.length) return { done: false, changed: clone(changed) };
   const over = [], n = (L, path) => { const v = path.split('.').reduce((o, k) => (isObj(o) ? o[k] : undefined), L); return Array.isArray(v) ? v.length : 0; };

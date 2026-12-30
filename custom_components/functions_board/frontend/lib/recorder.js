@@ -804,7 +804,8 @@ export class Recorder {
     if (!r.done || !r.undo.length) return r;
     let next = r.undo;
     const lay = (L) => (L && L.categories && typeof L.categories === 'object' ? Object.assign({}, L, { categories: Object.fromEntries(Object.entries(L.categories).map(([sc, c]) => [sc, this.idOf(c)])) }) : L);
-    const on = () => next.map((p) => Object.assign({}, p, p.label ? { label: this.idOf(p.label) } : {}, typeof p.into === 'string' ? { into: this.idOf(p.into) } : {}, p.op === 'layout' && 'to' in p ? { to: lay(p.to) } : {}));
+    const as = (p) => Object.assign({}, p, p.label ? { label: this.idOf(p.label) } : {}, typeof p.into === 'string' ? { into: this.idOf(p.into) } : {}, p.op === 'layout' && 'to' in p ? { to: lay(p.to) } : {}, p.back ? { back: as(p.back) } : {});
+    const on = () => next.map(as);
     const why = (a) => Object.assign(new Error(a.changed ? 'it was changed somewhere else since, so nothing was changed' : a.over ? `there would be more than there can be (${a.over.map((x) => `${x.n} of at most ${x.most}`).join(', ')}), so nothing was changed` : 'it can\'t be taken back as it is now'), { code: a.changed ? 'changed_elsewhere' : 'cant', res: a });
     const go = async (o) => {
       if (!next.length) return;

@@ -267,7 +267,7 @@ async def test_what_is_no_change_is_said(hass: HomeAssistant, board: Any, hass_w
     assert (await ws.receive_json())["result"] == {"done": False, "bad": [{"op": 0, "why": "no such change"}]}, "a board names what it changes"
     await ws.send_json_auto_id({"type": "functions_board/change", "parts": [{"op": "check", "label": "a", "id": "k", "on": None, "to": ck("k")}], "now": True, "client": "me"})
     r = (await ws.receive_json())["result"]
-    assert r["done"] and r["checks"]["a"] == [ck("k")] and r["undo"] == [{"op": "check", "label": "a", "id": "k", "on": r["marks"]["a"]["k"], "to": None}]
+    assert r["done"] and r["checks"]["a"] == [ck("k")] and r["undo"] == [{"op": "check", "label": "a", "id": "k", "on": r["marks"]["a"]["k"], "to": None, "back": {"op": "check", "label": "a", "id": "k", "on": None, "to": ck("k")}}]
     await ws.send_json_auto_id({"type": "functions_board/checks"})
     assert (await ws.receive_json())["result"]["marks"] == r["marks"]
 
