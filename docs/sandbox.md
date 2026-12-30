@@ -288,7 +288,7 @@ A change that leaves the state as it was says what did change: *Thermostat: Fan 
 changed" when the state is the same). Each is editable in
 place (**Set…**), and **Put back** returns it to your home's value.
 
-**Couldn’t confirm this scenario** means the sandbox had to rely on something it couldn’t determine.
+**Couldn’t tell what comes of this** means the sandbox had to rely on something it couldn’t determine.
 For example, a lighting profile may set the brightness that a later condition reads. Use **Show** to inspect the steps.
 The scenario contributes no support to a suggested rule. When you keep examples, the board replays the checks with
 their captured inputs and selected expectations. If it can’t confirm one, the whole selection stays unsaved.

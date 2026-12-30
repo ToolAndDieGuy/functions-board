@@ -373,7 +373,7 @@ export const comparePart = {
     // the first difference in words, with what became of it: earlier, later, new, or not any more; and done with other values
     _cmpFirstSays(one) {
       const f = one.first;
-      if (f.kind === 'order') return this._cmpRestSays(one, f);
+      if (f.kind === 'order') return this._cmpRestSays(one, f, false);
       const m = cmpMoved(one);
       if (m.side === 'both') return this._cmpTwo(this._cmpNames(f, 'saved'), this._cmpNames(f, 'edited'), one.sides);
       const what = this._cmpDoes(f.root, m.x, m.vals.length > 0), side = m.side === 'vals' ? 'edited' : m.side, more = f[side].length > 1 ? ' ' + P('cmp_m_more', f[side].length - 1) : '', vals = m.vals.length ? this._cmpVals(f.key, m.vals) : '';
@@ -553,7 +553,8 @@ export const comparePart = {
     },
     // (0.39.0b16) what the two don't share that isn't something done to the home (compare.js cmpPut, rest): asked for in another way, a run at
     // another time, something only the log has. x: which of them (the first that says the most: what was asked, before what followed from it)
-    _cmpRestSays(one, x) {
+    // (timed: false where the line stands beside its time already)
+    _cmpRestSays(one, x, timed = true) {
       const l = one.rest || [], start = x ? '' : this._cmpStartSays(one);
       x = x || l.find((y) => y.kind === 'order' || y.kind === 'call') || (start ? null : l[0]);
       if (!x) return start;
@@ -566,7 +567,7 @@ export const comparePart = {
           return (r.key ? nm(r.key) + ' · ' : '') + esc(cut(val(r.what)));
         };
         const seq = (rows) => rows.slice(0, 2).map(step).join(' · ' + T('cmp_then') + ' · ') || T('cmp_nothing');
-        return T('cmp_order', { t: esc(this._cmpWhen(x.t, one)), two: this._cmpTwo(seq(x.saved), seq(x.edited), one.sides) });
+        return T('cmp_order', { t: timed ? `<span class="cmpt">${esc(this._cmpWhen(x.t, one))}</span>` : '', two: this._cmpTwo(seq(x.saved), seq(x.edited), one.sides) }).trim();
       }
       const words = { call: (r) => [names(r.what[1]), data(r.what[2])].filter(Boolean).join(' · ') || T('cmp_rest_bare'), run: (r) => (r.what[1] == null ? T('cmp_rest_ran', { how: r.what[0] || '' }) : T('cmp_rest_ran_till', { how: r.what[0] || '', t: this._cmpWhen(r.what[1], one) })), state: (r) => `→ ${this._fmtState(r.key, r.what[0])}${r.what[1] ? ' (' + data(r.what[1]) + ')' : ''}`, event: (r) => unhtml(this._cmpOther(r.e)), mqtt: (r) => unhtml(this._cmpOther(r.e)) }[x.kind];
       const side = (rows) => (rows.length ? esc(cut(rows.map(words).join('; '))) : T('cmp_nothing')), two = this._cmpTwo(side(x.saved), side(x.edited), one.sides), t = `<span class="cmpt">${esc(this._cmpWhen(x.t, one))}</span>`;

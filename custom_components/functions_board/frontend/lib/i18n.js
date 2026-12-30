@@ -761,7 +761,7 @@ export const STR = {
     sbx_ex_recheck: 'Nothing saved. Couldn’t confirm “{name}” on replay. {why}',
     sbx_ex_changed: 'Explore again to check what changed.',
     sbx_ex_busy: 'Still checking the previous selection.',
-    sbx_ex_gap: 'Couldn’t confirm this scenario',
+    sbx_ex_gap: 'Couldn’t tell what comes of this',
     sbx_ex_loop_2: 'A loop: this set off more than the sandbox allows.',
     sbx_ex_unknown: '{name} calls {svc}, whose effect the sandbox doesn\'t know.',
     sbx_ex_show: 'Show',

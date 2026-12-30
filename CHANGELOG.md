@@ -17,7 +17,7 @@ A third review, of the same version, found five more places where an answer was 
 - **Compare shows when two things happen in another order at the same moment**, and no longer says "the same things happen"
   under a rule it has just shown broken. A rule about two things being on together points to the step where that began.
 - **Explore no longer offers what it couldn't know.** A scenario in which something was decided by a value the sandbox doesn't
-  have (the brightness a light profile sets, say) is listed as "Couldn't confirm this scenario", with the reason and Show, and
+  have (the brightness a light profile sets, say) is listed as "Couldn’t tell what comes of this", with the reason and Show, and
   doesn't count towards a suggested rule. A saved check already said "couldn't tell" there; Explore, its suggestions and a
   recorded check now ask the same question in the same place.
 - **Keep checks before it saves.** What you keep from Explore is run as the saved checks it will become; if one can't be

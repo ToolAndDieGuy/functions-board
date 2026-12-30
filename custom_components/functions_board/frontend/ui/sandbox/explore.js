@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { runCheck, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
+import { cap, runCheck, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000, SAMPLE = 24;
 const asideKey = (id) => 'nostart|' + id;
@@ -427,7 +427,7 @@ export const sandboxPartExplore = {
           apart: [meant ? btn({ kind: 'text', act: 'sbx-ex-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k: p.id }, label: T('cfl_back_a', { what: this._boxName(p.id) }) }) : meantBtn(p.id)] });
         (meant ? aside : look).push(line);
       });
-      r.incomplete.filter((s) => !r.loops.includes(s)).forEach((s, i) => look.push(result({ key: 'gap-' + i, how: 'look', cls: 'sbxf k-gap', title: esc(T('sbx_ex_gap')), say: esc(s.out.uncertain) + ' ' + this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
+      r.incomplete.filter((s) => !r.loops.includes(s)).forEach((s, i) => look.push(result({ key: 'gap-' + i, how: 'look', cls: 'sbxf k-gap', title: esc(T('sbx_ex_gap')), say: esc(cap(s.out.uncertain)) + ' ' + this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
       r.loops.forEach((s, i) => look.push(result({ key: 'l-' + i, how: 'look', cls: 'sbxf k-loop', title: esc(T('sbx_ex_loop_2')), say: this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
       const started = r.pieces.filter((p) => p.level === 2).length, held = goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = goals.filter((gl) => gl.kind === 'rule').length + since;
       const head = `<p class="sbxhead" role="status"><b>${esc(this._sbxExHead(r))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut', { done: r.singles.done, n: r.singles.n })) : ''}</p>${yet.length ? `<p class="muted sbxyet">${P('sbx_ex_yet', yet.length, { list: yet.map((p) => nm(p.id)).join(', ') })}</p>` : ''}`;
