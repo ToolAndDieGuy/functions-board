@@ -380,6 +380,37 @@ test('0.39.0b11 What a check is given are its function\'s helpers and what those
   check('0.39.0b11 ... with what a rule of the function names, in a check as in the sandbox', ruled.check.join() === [HOT, RULED, WARMEST].sort().join() && ruled.sandbox.join() === [HOT, RULED, WARMEST, T].sort().join(), ruled);
 });
 
+test('0.39.0b16 What follows something in the sandbox: a thermostat that turns what the function reads, what a template switch does, and a person who draws no arrow', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  // a thermostat nothing names, on a heater of the garage's and on another; a switch of its own actions; a person who is where their phone is
+  const DEN = 'climate.fb_den', FAR = 'climate.fb_far', HEATER = 'input_boolean.fb_heater', WARM = 'sensor.fb_den', SHOWN = 'switch.fb_shown', PAIR = 'light.fb_pair', SAM = 'person.fb_sam', PHONE = 'device_tracker.fb_phone';
+  // (one written in YAML with no id of its own isn't in the registry)
+  for (const [id, platform, st] of [[DEN, '', 'heat'], [FAR, 'generic_thermostat', 'heat'], [HEATER, 'input_boolean', 'off'], [WARM, 'mqtt', '20'], [SHOWN, 'template', 'off'], [PAIR, 'group', 'off'], [SAM, 'person', 'home'], [PHONE, 'mobile_app', 'home']]) {
+    if (platform) fake.entities.set(id, { entity_id: id, id: 'fbid' + id, platform, unique_id: id, labels: id === SAM ? [garage] : [], categories: {}, area_id: null, device_id: null, config_entry_id: null, disabled_by: null, hidden_by: null, name: null, original_name: id, icon: null, has_entity_name: false, entity_category: null, translation_key: null, options: {} });
+    await fake.setState(id, st, id === DEN || id === FAR ? { hvac_modes: ['off', 'heat'], temperature: 20, current_temperature: 20, min_temp: 7, max_temp: 35, supported_features: 385 } : {});
+  }
+  const src = (entities, rule) => ({ entities, domains: [], all: false, how: 'helper', rule }), LIGHTS = ['light.fb_a', 'light.fb_b'];
+  const den = (id, heater) => src([heater, WARM], { kind: 'entry', domain: 'generic_thermostat', id, title: id, version: [1, 1], options: { name: id, heater, target_sensor: WARM, ac_mode: false, cold_tolerance: 0.3, hot_tolerance: 0.3 }, entities: [heater, WARM], keeps: true });
+  fake.sources[DEN] = den('fb_den', HEATER); fake.sources[FAR] = den('fb_far', 'switch.fb_elsewhere');
+  fake.sources[SHOWN] = src([], { kind: 'templated', with: { turn_on: [{ action: 'light.turn_on', target: { entity_id: PAIR } }], turn_off: [{ action: 'light.turn_off', target: { entity_id: PAIR } }] }, keeps: true });
+  fake.sources[PAIR] = src(LIGHTS, { kind: 'group', entities: LIGHTS, all: false });
+  for (const id of LIGHTS) await fake.setState(id, 'off', { supported_color_modes: ['onoff'], color_mode: null });
+  fake.sources[SAM] = src([PHONE], { kind: 'person', id: 'sam', entities: [PHONE] });
+  await addPiece(page, fake, 'automation.fb_heater_on', { alias: 'Heater on', mode: 'single', triggers: [{ trigger: 'state', entity_id: HEATER, to: 'on' }, { trigger: 'state', entity_id: SAM }], actions: [{ action: 'switch.turn_on', target: { entity_id: SHOWN } }] }, [garage]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, id) => (b._model && b._model.nodes.has(id) && b._src.has(id)) || null, SAM), 10000);
+  const got = await el(page, async (b, a) => {
+    b._data.ui.sbxIntro = false;
+    await b._openSandbox();
+    const e = b._sbx.eng, derived = Object.keys(b._sbx.opts.derived).sort(), drawn = b._model.nodes.has(a.PHONE);
+    await e.userSet(a.WARM, '15');
+    return { derived, drawn, is: [a.HEATER, a.SHOWN, a.PAIR, a.LIGHTS[1]].map((x) => (e.get(x) || {}).state).join(), dim: [a.HEATER, a.SHOWN, a.PAIR].filter((x) => e.dim[x]) };
+  }, { WARM, HEATER, SHOWN, PAIR, LIGHTS, PHONE });
+  check('0.39.0b16 a thermostat that turns something of the function\'s is in its sandbox, named there or not, and no other thermostat', got.derived.includes(DEN) && !got.derived.includes(FAR), got);
+  check('0.39.0b16 ... and it gets cold: the heater goes on, and what that starts tells a template switch, whose own actions are done', got.is === 'on,on,on,on' && !got.dim.length, got);
+  check('0.39.0b16 a person follows their phone in the sandbox, and the board draws no arrow for it', got.derived.includes(SAM) && !got.drawn, got);
+});
+
 test('0.11.2 the sandbox, whole home: the automations outside the function that its changes reach run too', async ({ browser, fake }) => {
   const { page } = await imported(browser);
   // outside the garage function: one the door reaches, one that reaches, and one nothing in it reaches

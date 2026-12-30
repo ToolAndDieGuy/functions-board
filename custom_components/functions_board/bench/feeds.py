@@ -43,6 +43,8 @@ def _made_of(eid: str, rule: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | 
         return domain, {"platform": "min_max", "name": name, "type": rule.get("type", "max"), "round_digits": int(rule.get("round", 2)), "entity_ids": [str(e) for e in rule.get("entities") or ()]}
     if kind == "threshold":
         return domain, {"platform": "threshold", "name": name, "entity_id": rule["entity"], "hysteresis": float(rule.get("hysteresis") or 0), **{k: float(rule[k]) for k in ("lower", "upper") if rule.get(k) is not None}}
+    if kind == "platform":
+        return domain, {"platform": rule["domain"], "name": name, **rule["with"]}
     if kind == "templated":
         return "template", {**(rule.get("on") or {}), domain: [{**rule["with"], "name": name}]}
     if kind == "group":
@@ -224,7 +226,7 @@ class Feeds:
         kind, domain = rule["kind"], eid.partition(".")[0]
         if kind == "group" and domain not in ("sensor", "event", "button"):
             return [e for e in map(str, rule["entities"]) if self.stage.hass.states.bare(e) is not None]
-        if kind != "entry":
+        if kind not in ("entry", "platform"):
             return None
         if rule["domain"] == "switch_as_x":
             does = (SAYS.get(domain) or SAYS).get(state)

@@ -352,14 +352,18 @@ async def test_a_helper_follows_as_it_does_at_home(hass: HomeAssistant, host: Ho
 # thermostat made of a switch and a sensor, template things that do something, people and zones
 OTHERS = {
     "template": [
-        {"switch": [{"name": "Heater", "turn_on": [], "turn_off": []}, {"name": "Fan", "turn_on": [], "turn_off": []}, {"name": "Bolt", "turn_on": [], "turn_off": []}, {"name": "Damp", "turn_on": [], "turn_off": []}]},
+        {"switch": [{"name": "Heater", "turn_on": [], "turn_off": []}, {"name": "Fan", "turn_on": [], "turn_off": []}, {"name": "Bolt", "turn_on": [], "turn_off": []}, {"name": "Damp", "turn_on": [], "turn_off": []}, {"name": "Vent", "turn_on": [], "turn_off": []}, {"name": "Dryer", "turn_on": [], "turn_off": []}]},
         {"switch": [{"name": "Both", "state": "{{ is_state('switch.fan', 'on') and is_state('switch.bolt', 'on') }}", "turn_on": [{"action": "switch.turn_on", "target": {"entity_id": ["switch.fan", "switch.bolt"]}}], "turn_off": [{"action": "switch.turn_off", "target": {"entity_id": "switch.fan"}}, {"action": "switch.turn_off", "target": {"entity_id": "switch.bolt"}}]}]},
         {"cover": [{"name": n, "open_cover": [], "close_cover": [], "position": "{{ states('sensor.%s') | int(0) }}" % n.lower()} for n in ("Left", "Right")]},
         {"select": [{"name": "Mode", "options": "{{ ['day', 'night'] }}", "optimistic": True, "select_option": []}]},
     ],
     "cover": [{"platform": "group", "name": "Blinds", "entities": ["cover.left", "cover.right"]}],
     "switch": [{"platform": "group", "name": "Some", "entities": ["switch.fan", "switch.bolt"]}],
-    "sensor": [{"platform": "group", "name": "Total", "type": "sum", "entities": ["sensor.left", "sensor.right"], "unit_of_measurement": "%"}],
+    "sensor": [{"platform": "group", "name": "Total", "type": "sum", "entities": ["sensor.left", "sensor.right"], "unit_of_measurement": "%"},
+               {"platform": "mold_indicator", "name": "Mold", "indoor_temp_sensor": "sensor.den", "indoor_humidity_sensor": "sensor.damp", "outdoor_temp_sensor": "sensor.out", "calibration_factor": 2}],
+    "climate": [{"platform": "generic_thermostat", "name": "Attic", "heater": "switch.vent", "target_sensor": "sensor.den", "ac_mode": True, "initial_hvac_mode": "cool", "target_temp": 21, "min_temp": 16, "max_temp": 30, "cold_tolerance": 0.3,
+                 "hot_tolerance": 0.7, "min_cycle_duration": "00:01:00", "eco_temp": 25, "precision": 0.5, "target_temp_step": 0.5}],
+    "humidifier": [{"platform": "generic_hygrostat", "name": "Loft", "humidifier": "switch.dryer", "target_sensor": "sensor.damp", "device_class": "dehumidifier", "target_humidity": 50, "min_humidity": 30, "max_humidity": 70, "dry_tolerance": 1, "wet_tolerance": 4, "initial_state": True, "away_humidity": 65}],
     "binary_sensor": [{"platform": "tod", "name": "Late", "after": "20:00", "before": "23:30", "before_offset": "-00:30:00"}, {"platform": "tod", "name": "Dark", "after": "sunset", "before": "sunrise", "after_offset": "00:15:00"}],
     "schedule": {"heating": {"name": "Heating", "monday": [{"from": "19:00", "to": "20:30", "data": {"warm": 21}}, {"from": "20:30", "to": "22:00", "data": {"warm": 18}}], "tuesday": [{"from": "06:00", "to": "24:00"}]}},
     "person": [{"id": "1", "name": "Ann", "device_trackers": ["device_tracker.phone", "device_tracker.router"]}],
@@ -379,7 +383,8 @@ MORE = [
     ("light.turn_off", {"entity_id": "light.porch"}), ("sensor.left", "40"), ("sensor.right", "100"), ("switch.toggle", {"entity_id": "switch.some"}),
     ("climate.set_hvac_mode", {"entity_id": "climate.den", "hvac_mode": "heat"}), ("climate.set_temperature", {"entity_id": "climate.den", "temperature": 21}), ("sensor.den", "19"), ("sensor.den", "22"), ("climate.set_preset_mode", {"entity_id": "climate.den", "preset_mode": "away"}),
     ("sensor.den", "14"), ("humidifier.turn_on", {"entity_id": "humidifier.cellar"}), ("humidifier.set_humidity", {"entity_id": "humidifier.cellar", "humidity": 50}), ("sensor.damp", "40"), ("sensor.damp", "60"),
-    ("select.select_option", {"entity_id": "select.mode", "option": "night"}), ("select.select_next", {"entity_id": "select.mode"}), ("device_tracker.router", "home", HOME), ("device_tracker.router", "not_home", AWAY), 3600, 5400, 3600, 7200,
+    ("select.select_option", {"entity_id": "select.mode", "option": "night"}), ("select.select_next", {"entity_id": "select.mode"}), 90, ("sensor.den", "24"), ("climate.set_preset_mode", {"entity_id": "climate.attic", "preset_mode": "eco"}), 90, ("sensor.out", "2"),
+    ("climate.set_hvac_mode", {"entity_id": "climate.attic", "hvac_mode": "off"}), ("sensor.den", "27.4"), ("sensor.damp", "52"), ("sensor.damp", "71"), ("humidifier.set_mode", {"entity_id": "humidifier.loft", "mode": "away"}), ("sensor.damp", "48"), ("device_tracker.router", "home", HOME), ("device_tracker.router", "not_home", AWAY), 3600, 5400, 3600, 7200,
 ]
 
 
@@ -388,13 +393,13 @@ def as_sent(st: State) -> tuple[str, Any]:
 
 
 async def made_of_others(hass: HomeAssistant) -> list[str]:
-    for e, s in {"sensor.left": "0", "sensor.right": "0", "sensor.den": "20", "sensor.damp": "55", "device_tracker.router": "not_home", "device_tracker.phone": "unknown"}.items():
-        hass.states.async_set(e, s)
+    for e, s in {"sensor.left": "0", "sensor.right": "0", "sensor.den": "20", "sensor.out": "8", "sensor.damp": "55", "device_tracker.router": "not_home", "device_tracker.phone": "unknown"}.items():
+        hass.states.async_set(e, s, {"sensor.den": {"unit_of_measurement": "°C"}, "sensor.out": {"unit_of_measurement": "°C"}, "sensor.damp": {"unit_of_measurement": "%"}}.get(e))
     assert await async_setup_component(hass, "homeassistant", {})
-    for domain in ("zone", "person", "schedule", "cover", "switch", "sensor", "binary_sensor", "template"):  # (a kind is set up once: with its groups)
+    for domain in ("zone", "person", "schedule", "cover", "switch", "sensor", "binary_sensor", "climate", "humidifier", "template"):  # (a kind is set up once: with its groups)
         assert await async_setup_component(hass, domain, {domain: OTHERS[domain]})
     await hass.async_block_till_done()
-    ids = ["switch.heater", "switch.fan", "switch.bolt", "switch.damp", "switch.both", "cover.left", "cover.right", "select.mode", "cover.blinds", "switch.some", "sensor.total", "binary_sensor.late", "binary_sensor.dark", "schedule.heating", "person.ann"]
+    ids = ["switch.heater", "switch.fan", "switch.bolt", "switch.damp", "switch.vent", "switch.dryer", "climate.attic", "humidifier.loft", "sensor.mold", "switch.both", "cover.left", "cover.right", "select.mode", "cover.blinds", "switch.some", "sensor.total", "binary_sensor.late", "binary_sensor.dark", "schedule.heating", "person.ann"]
     for domain, title, options, eid in ENTRIES:
         entry = MockConfigEntry(domain=domain, title=title, options=options, version=1)
         entry.add_to_hass(hass)
@@ -433,7 +438,7 @@ async def test_everything_that_follows_does(hass: HomeAssistant, host: Host, fre
         elif isinstance(did[1], dict):
             await hass.services.async_call(*did[0].split("."), did[1], blocking=True)
         else:
-            hass.states.async_set(*did)
+            hass.states.async_set(did[0], did[1], did[2] if len(did) > 2 else hass.states.get(did[0]).attributes)
         await hass.async_block_till_done()
         assert "error" not in out and not out["lost"] and not out["without"], out
         for i in ids:

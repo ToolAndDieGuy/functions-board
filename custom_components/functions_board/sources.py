@@ -282,6 +282,20 @@ def _template_rule(domain: str, option: str, config: dict[str, Any], on: dict[st
 # a helper made in the UI that Home Assistant makes the same of from its settings alone; True: it has something of its own besides (what it was
 # told), and goes on from how the home had it
 ENTRIES = {"switch_as_x": False, "mold_indicator": False, "template": False, "group": False, "generic_thermostat": True, "generic_hygrostat": True}
+# ... and one of these written in YAML: each of its settings, and where the entity holds it
+_YAML = {
+    "generic_thermostat": {
+        "heater": "heater_entity_id", "target_sensor": "sensor_entity_id", "ac_mode": "ac_mode", "min_temp": "_min_temp", "max_temp": "_max_temp",
+        "min_cycle_duration": "min_cycle_duration", "max_cycle_duration": "max_cycle_duration", "cycle_cooldown": "cycle_cooldown", "cold_tolerance": "_cold_tolerance",
+        "hot_tolerance": "_hot_tolerance", "keep_alive": "_keep_alive", "precision": "_temp_precision", "target_temp_step": "_temp_target_temperature_step",
+    },
+    "generic_hygrostat": {
+        "humidifier": "_switch_entity_id", "target_sensor": "_sensor_entity_id", "device_class": "_device_class", "min_humidity": "_min_humidity", "max_humidity": "_max_humidity",
+        "min_cycle_duration": "_min_cycle_duration", "dry_tolerance": "_dry_tolerance", "wet_tolerance": "_wet_tolerance", "keep_alive": "_keep_alive", "away_humidity": "_away_humidity",
+        "away_fixed": "_away_fixed", "sensor_stale_duration": "_sensor_stale_duration",
+    },
+    "mold_indicator": {"calibration_factor": "_calib_factor"},
+}
 # (these are helpers, and go by nothing but what is done to them)
 ALONE = {"counter", "input_boolean", "input_button", "input_datetime", "input_number", "input_select", "input_text", "timer", "manual"}
 # worked out anew as time goes by, whatever happens; or at the time one of their attributes names
@@ -300,7 +314,7 @@ def _rule(hass: HomeAssistant, comps: dict[str, Any], entity_id: str) -> dict[st
         entity = comp.get_entity(entity_id)
         if entity is None:
             return None
-        return _made_from(domain, entity) or _from_entry(hass, entity) or _follows(hass, domain, entity)
+        return _made_from(domain, entity) or _from_entry(hass, entity) or _from_yaml(entity) or _follows(hass, domain, entity)
     except Exception:  # noqa: BLE001 - private attributes: no rule beats a failed request
         _note(entity_id)
         return None
@@ -369,6 +383,20 @@ def _from_entry(hass: HomeAssistant, entity: Any) -> dict[str, Any] | None:
     options = _json_safe(dict(entry.options))
     found = _named_entities(hass, er.async_get(hass), entity.entity_id, options, True)
     return {"kind": "entry", "domain": entry.domain, "id": entry.entry_id, "title": entry.title, "version": [entry.version, entry.minor_version], "options": options, "entities": sorted(found), "keeps": ENTRIES[entry.domain]}
+
+
+def _from_yaml(entity: Any) -> dict[str, Any] | None:
+    """The same, written in YAML: Home Assistant keeps nothing of that but the entity itself."""
+    platform = getattr(getattr(entity, "platform", None), "platform_name", None)
+    if platform not in _YAML or getattr(entity.platform, "config_entry", None) is not None:
+        return None
+    held = {k: getattr(entity, a, None) for k, a in _YAML[platform].items()}
+    if platform == "generic_thermostat":
+        held |= {f"{k}_temp": v for k, v in (getattr(entity, "_presets", None) or {}).items()}
+    if platform == "mold_indicator":
+        held |= getattr(entity, "_entities", None) or {}
+    held = {k: v.total_seconds() if isinstance(v, timedelta) else _json_safe(v) for k, v in held.items() if v is not None}
+    return {"kind": "platform", "domain": platform, "with": held, "entities": sorted({v for v in held.values() if isinstance(v, str) and valid_entity_id(v)}), "keeps": ENTRIES[platform]}
 
 
 def _follows(hass: HomeAssistant, domain: str, entity: Any) -> dict[str, Any] | None:

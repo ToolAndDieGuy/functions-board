@@ -337,12 +337,13 @@ export const modelPart = {
       await this._reachPrep(refs);
       let ask = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat(refs.flatMap((r) => [r.ref, ...this._reached(r)]), more);
       // (a thermostat made of a switch and a sensor turns that switch by itself, whether anything here names it or not)
-      const drive = this._ents.filter((e) => ['generic_thermostat', 'generic_hygrostat'].includes(e.platform)).map((e) => e.entity_id);
+      // (one written in YAML may be in no registry: it is asked of those of its kind that aren't)
+      const drive = this._ents.filter((e) => ['generic_thermostat', 'generic_hygrostat'].includes(e.platform)).map((e) => e.entity_id).concat(Object.keys(states).filter((k) => /^(climate|humidifier)\./.test(k) && !this._entMap.has(k)));
       await this._askSources(drive);
       while (ask.length) {
         ask = [...new Set(ask)].filter((k) => k && !seen.has(k));
         ask.forEach((k) => seen.add(k));
-        const by = drive.filter((k) => !seen.has(k) && ((this._src.get(k) || {}).entities || []).some((x) => ask.includes(x)));
+        const by = drive.filter((k) => !seen.has(k) && ((this._src.get(k) || {}).entities || []).some((x) => !x.startsWith('sensor.') && ask.includes(x)));
         by.forEach((k) => { seen.add(k); ask.push(k); });
         await this._askSources(ask);
         ask = ask.flatMap((k) => {

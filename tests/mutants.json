@@ -28273,5 +28273,66 @@
   "replace": "}",
   "suite": "backend",
   "expect": "test_what_hangs_on_the_past_isnt_known"
+ },
+ {
+  "name": "sources: a thermostat written in YAML is only unknown (0.39.0b16)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "    if platform not in _YAML or",
+  "replace": "    if True or",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "bench: a kind of thing is told only its own part of the configuration (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "            if not await self._kind(domain, told):",
+  "replace": "            if not await self._kind(domain, {k: v for k, v in told.items() if k == domain}):",
+  "suite": "backend",
+  "expect": "test_everything_that_follows_does"
+ },
+ {
+  "name": "sandbox: a thermostat that turns what a function reads isn't in its sandbox (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "        by.forEach((k) => { seen.add(k); ask.push(k); });\n",
+  "replace": "",
+  "suite": "board-sandbox",
+  "expect": "0\\.39\\.0b16 a thermostat that turns something of the function",
+  "only": "0.39.0b16 What follows something"
+ },
+ {
+  "name": "sandbox: ... nor one that is in no registry (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": ".concat(Object.keys(states).filter((k) => /^(climate|humidifier)\\./.test(k) && !this._entMap.has(k)))",
+  "replace": "",
+  "suite": "board-sandbox",
+  "expect": "0\\.39\\.0b16 a thermostat that turns something of the function",
+  "only": "0.39.0b16 What follows something"
+ },
+ {
+  "name": "sandbox: ... and one that only reads the same sensor is (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "(x) => !x.startsWith('sensor.') && ask.includes(x)",
+  "replace": "(x) => ask.includes(x)",
+  "suite": "board-sandbox",
+  "expect": "0\\.39\\.0b16 a thermostat that turns something of the function",
+  "only": "0.39.0b16 What follows something"
+ },
+ {
+  "name": "sandbox: what a template switch does stands still (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": ".concat(JSON.stringify(x.rule).match(ENTITY_RE) || [])",
+  "replace": "",
+  "suite": "board-sandbox",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. and it gets cold",
+  "only": "0.39.0b16 What follows something"
+ },
+ {
+  "name": "board: a person draws an arrow from their phone (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "may.has(k) && !k.startsWith('person.') ?",
+  "replace": "may.has(k) ?",
+  "suite": "board-sandbox",
+  "expect": "0\\.39\\.0b16 a person follows their phone",
+  "only": "0.39.0b16 What follows something"
  }
 ]

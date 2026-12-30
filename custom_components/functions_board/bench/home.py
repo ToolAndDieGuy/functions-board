@@ -300,13 +300,14 @@ class Stage:
         if named & {"zone", "person", "device_tracker"}:
             await feeds.zones(self)
         self.feeds.clear()
-        for domain in sorted((named & {*KINDS, *HELPERS}) | (confs.keys() - {"template"})):
-            lazy = domain in KINDS or domain in HELPERS
-            if lazy:
-                things[domain] = Things(hass, domain)
-            if not await self._kind(domain, {domain: confs[domain]} if domain in confs else {}):
+        # (each is handed all of it, as at home: one that wants another, a thermostat its switches, has that set up with what there is of it)
+        kinds, told = sorted((named & {*KINDS, *HELPERS}) | (confs.keys() - {"template"})), {k: v for k, v in confs.items() if k != "template"}
+        lazy = [domain for domain in kinds if domain in KINDS or domain in HELPERS]
+        things.update({domain: Things(hass, domain) for domain in lazy})
+        for domain in kinds:
+            if not await self._kind(domain, told):
                 things.pop(domain, None)
-            elif lazy:
+            elif domain in lazy:
                 things[domain].platform = hass.data[DATA_INSTANCES][domain]._platforms[domain]  # noqa: SLF001
         # (the home's own light profiles; Home Assistant's come with it)
         if (own := self.home.profiles) and (all_ := hass.data.get("light_profiles")) is not None:
