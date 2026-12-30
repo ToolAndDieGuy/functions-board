@@ -262,3 +262,17 @@ Earlier ones are with the thing they are about.
   with* is part of what a check starts from (`setUp`, `checks.js`).
   → **Never write down again what Home Assistant does.** Ask it, on the bench or beside it. What the board writes itself is what only the board knows: what may be tried, how it
   is told, what a rule means.
+- **Eight more, and the engine was no longer where they came from** (an outside audit of `3155caed`, the rebuild; seven real, one found and fixed by the weekly jobs meanwhile). With the copy gone nothing was
+  wrong with what Home Assistant did there. What was wrong was **what it was handed, and what came back out**. A scenario was put together in five places (a check kept, a check played, Compare, a replay,
+  variations), and each let something go on the way without a word: since when a thing had been so, what a call handed over, an attribute over 400 characters. And what isn't known was a mapping with three of
+  its methods taken over by hand, and its process was started by whoever found it missing. → **One form of what a scenario starts from** (`start.js`), and **what isn't known isn't left out: it is handed on as not
+  known** (`late`, `left`, `unsaid`), so that the one who goes by it is noted. **What a guard has to cover is read from the thing guarded** (`dir(dict)`, Python's audit events), never a list written from memory.
+  **A thing that is started has one owner, and closing it is a state, not a moment** (`Host.close`). **A claim about isolation is what a test tried**, and the docs say that and no more.
+  Found by asking the same of the rest, none of which the audit had: a trigger with `for:` that was already waiting as the scenario began (`counting`); Home Assistant's own template cache, which held on to 27 of
+  60 homes that had ended (`let_go`: the audit's leak was real, and was the smaller one); a group of what isn't known, which was known; three ways of keeping a check that didn't hear it first; and screens
+  that read the sandbox as an answer does, so that looking at a thing made the run one that can't be told (`get` and `shown`); the anonymizer, which
+  told what a check keeps of an attribute as it stood (`recorded`: every string is somebody's words but those Home Assistant has); and a suite that ended itself with two checks still to run, which nobody
+  missed (a static rule).
+  *Verdicts on what else it suggested*: ages in a check as the times of day they were, **no**: the same check at another hour would be another scenario, so it is for how long. A check from before treated as if everything in
+  it had just become so, **no**: that is what it did, and it is a guess; it can't tell, where that matters, until recorded again. Container or `seccomp` isolation, **no**: Home Assistant runs where neither can be counted on, and
+  the audit hook goes with every copy of the process.

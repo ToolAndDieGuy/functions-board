@@ -20,7 +20,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from .mqtt import as_shown
-from .record import QUIET, Record
+from .record import QUIET, READER, Record
 from .things import _tells
 
 _LOG = logging.getLogger(__name__)
@@ -77,6 +77,7 @@ class Feeds:
         self.goes: dict[str, set[str]] = {}  # what one that can't be made here goes by → those that do
         self.clocked: list[str] = []  # ... and those that move as time does
         self.going: set[str] = set()
+        self.known: set[str] = set()  # those that begin as they are said to be, not as they are worked out here
         self.of = {eid: (d or {}).get("reads") or () for eid, d in (stage.play.get("derived") or {}).items()}
         for eid, d in (stage.play.get("derived") or {}).items():
             rule = (d or {}).get("rule")
@@ -172,16 +173,29 @@ class Feeds:
         # as it was)
         own = self.stage.play.get("own")
         here = [eid for eid, rule in self.rules.items() if own is None or eid in own or rule.get("on") or rule.get("keeps")]
+        self.known = set(here)
         self.stage.worked_out(eid for eid in self.rules if eid not in here)
         self.stage._as_it_was(here)  # noqa: SLF001
         states = self.stage.hass.states
         states.worked.update(self.rules)
+        self.stage.rec.members.update({eid: [str(e) for e in rule["entities"]] for eid, rule in self.rules.items() if rule["kind"] == "group"})
         for eid, rule in self.rules.items():
             # (one that only changes some way past its limit goes on from the side the home had it on)
             if rule["kind"] == "threshold" and (st := self.stage.began.get(eid)) is not None and (ent := self._entity(eid)) is not None:
                 ent._attr_is_on = {"on": True, "off": False}.get(st.state)  # noqa: SLF001
                 ent._state_position = st.attributes.get("position", ent._state_position)  # noqa: SLF001
                 states.told[eid] = _tells(ent)
+
+    def begins(self) -> None:
+        """What was worked out from what isn't known to begin with isn't either. (What the home says one is, it is.)"""
+        states, rec = self.stage.hass.states, self.stage.rec
+        for eid, keys in list(rec.dim.items()):
+            if any(e != eid and e not in self.known for e in self.rules):
+                self.follow(eid, sorted(keys), known=self.known)
+        # (one worked out here says so since it was made: for how long it had been so isn't known)
+        for eid in self.rules.keys() - self.known:
+            if states.bare(eid) is not None:
+                rec.begins(eid, late=True)
 
     def _entity(self, eid: str) -> Any:
         comp = self.stage.hass.data[DATA_INSTANCES].get(eid.partition(".")[0])
@@ -250,12 +264,13 @@ class Feeds:
         await getattr(ent, does)()
         return []
 
-    def follow(self, entity_id: str, keys: list[str]) -> None:
-        """One worked out from what isn't known is no more known than that is."""
+    def follow(self, entity_id: str, keys: list[str], *, known: set[str] | None = None) -> None:
+        """One worked out from what isn't known is no more known than that is. known: to begin with, these are."""
         rec: Record = self.stage.rec
-        self.moved(entity_id)
+        if known is None:
+            self.moved(entity_id)
         for eid, rule in self.rules.items():
-            if eid == entity_id or rec.is_dim(eid, ""):
+            if eid == entity_id or rec.is_dim(eid, "") or eid in (known or ()):
                 continue
             ent = self._entity(eid)
             if tpls := getattr(ent, "_template_attrs", None):
@@ -272,6 +287,8 @@ class Feeds:
                 by = rule["kind"] not in ("template", "templated") and "" in keys and entity_id in [str(rule.get("entity")), *map(str, rule.get("entities") or ())]
             if by:
                 self._gone(eid)
+        if known is not None:
+            return
         states = self.stage.hass.states
         # (a group.* of the home's is its members', and how many are in a zone is where they are)
         if "" in keys:
@@ -330,6 +347,30 @@ async def _groups(stage: Any) -> None:
     if confs:
         await stage._made("group", confs, ids)  # noqa: SLF001
         stage.hass.states.worked.update(ids)
+        stage.rec.members.update({f"group.{k}": [str(e) for e in v["entities"]] for k, v in confs.items()})
+
+
+def install() -> None:
+    """Hang on to a group working out what it comes to (record.py: READER). Once, in the bench's process."""
+    from homeassistant.components.group.entity import Group, GroupEntity  # noqa: PLC0415
+
+    hears, says = Group._async_state_changed_listener, GroupEntity.async_defer_or_update_ha_state  # noqa: SLF001
+
+    async def heard(self: Group, *args: Any, **kwargs: Any) -> None:
+        token = READER.set(self.entity_id)
+        try:
+            await hears(self, *args, **kwargs)
+        finally:
+            READER.reset(token)
+
+    def said(self: GroupEntity) -> None:
+        token = READER.set(self.entity_id)
+        try:
+            says(self)
+        finally:
+            READER.reset(token)
+
+    Group._async_state_changed_listener, GroupEntity.async_defer_or_update_ha_state = heard, said  # type: ignore[method-assign]  # noqa: SLF001
 
 
 async def zones(stage: Any) -> None:

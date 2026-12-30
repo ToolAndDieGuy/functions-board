@@ -150,13 +150,16 @@ def install() -> None:
         by = STEP_IN & {*said, *(said.get("params") or {})} or STEP_ON.search(name)
         # (a toggle goes by whether it is on, and by nothing else of it)
         dim = set(rec.dim.get(eid, ())) if by and ("toggle" not in name or rec.is_dim(eid, "")) else set()
-        before = hass.states.bare(eid)
-        out = await single(hass, entity, func, data)
         if dim:
-            now = hass.states.bare(eid)
-            moved = {k for k in {*before.attributes, *now.attributes} if before.attributes.get(k) != now.attributes.get(k)} if before and now else set()
-            rec.blur(eid, dim | moved | ({""} if before and now and before.state != now.state else set()), silent=True)
-        elif eid.partition(".")[0] in HELPERS and eid in rec.dim:
+            rec.hangs[eid] = dim
+            try:
+                return await single(hass, entity, func, data)
+            finally:
+                # (one that takes its time to answer has yet to say what came of it: things.py)
+                if eid not in rec.answers:
+                    del rec.hangs[eid]
+        out = await single(hass, entity, func, data)
+        if eid.partition(".")[0] in HELPERS and eid in rec.dim:
             rec.clear(eid, {""})
         return out
 

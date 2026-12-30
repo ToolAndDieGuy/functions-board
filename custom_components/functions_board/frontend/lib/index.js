@@ -47,6 +47,7 @@ export * from './sandbox/values.js';
 export * from './sandbox/feeds.js';
 export * from './sandbox/devices.js';
 export * from './sandbox/rules.js';
+export * from './sandbox/start.js';
 export * from './sandbox/checks.js';
 export * from './sandbox/known.js';
 export * from './sandbox/outcome.js';

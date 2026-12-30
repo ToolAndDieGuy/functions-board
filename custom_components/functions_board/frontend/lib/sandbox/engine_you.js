@@ -17,7 +17,7 @@ export const engineYou = {
       case 'set': return { do: 'set', id: s.id, state: s.state == null ? null : String(s.state), attrs: s.attrs || {}, whole: !!s.whole, press: !!s.press };
       case 'event': return { do: 'event', type: s.type, data: s.data || {} };
       case 'mqtt': return { do: 'mqtt', topic: s.topic, payload: s.payload == null ? '' : s.payload };
-      case 'run': return { do: 'run', id: s.id, conds: !!s.conds, trigger: s.ti == null ? null : s.ti, vars: s.vars || {} };
+      case 'run': return { do: 'run', id: s.id, conds: !!s.conds, trigger: s.ti == null ? null : s.ti, vars: s.vars || {}, unsaid: !!s.unsaid };
       case 'advance': return { do: 'advance', ms: Math.max(0, s.ms) };
       case 'press': { let pick = null; try { pick = JSON.parse(s.key); } catch (e) { pick = null; } return { do: 'press', pick: pick && typeof pick === 'object' ? pick : {} }; }
       case 'zwave': return { do: 'zwave', dev: s.dev, id: s.id, raw: s.value };
@@ -42,7 +42,8 @@ export const engineYou = {
   userEvent(type, data) { return this._do(this.raw({ op: 'event', type, data })); },
   userMqtt(topic, payload) { return this._do(this.raw({ op: 'mqtt', topic, payload })); },
   // run it as if one of its triggers fired (ti), or with none
-  userRun(id, conds, ti, vars) { return this._do(this.raw({ op: 'run', id, conds, ti, vars })); },
+  // vars: what it is handed; unsaid: that isn't known (checks.js)
+  userRun(id, conds, ti, vars, unsaid) { return this._do(this.raw({ op: 'run', id, conds, ti, vars, unsaid })); },
   userHA(event) { return this._do(this.raw({ op: 'ha', event })); },
   userWebhook(id, data, method, query) { return this._do(this.raw({ op: 'webhook', id, data, method, query })); },
   userTag(tag, device) { return this._do(this.raw({ op: 'tag', tag, device })); },
@@ -133,7 +134,7 @@ export const engineYou = {
     // (a limit written with digits after the point keeps them: 21.50 goes on to 21.51)
     const plain = (x) => {
       if (x == null || x === '') return null;
-      const from = typeof x === 'string' && EXACT_RE.test(x) ? x : null, n = this._limit(x), st = from ? this.get(from) : null;
+      const from = typeof x === 'string' && EXACT_RE.test(x) ? x : null, n = this._limit(x), st = from ? this.shown(from) : null;
       return { n, at: n == null ? null : !from && typeof x === 'string' && /^-?\d+(\.\d+)?$/.test(x.trim()) ? x.trim() : n, from, own: n, unit: from ? ((st && st.attributes) || {}).unit_of_measurement || null : null, why: n != null ? null : from && !st ? 'gone' : 'nan' };
     };
     // a per-entity trigger's: worked out as the trigger compares it, and said as the entity would have it
@@ -158,7 +159,7 @@ export const engineYou = {
           any.push([id, t.attribute]);
           if (t.attribute || typeof id !== 'string') return;
           // (0.39.0b12) any change of it: a button pressed, a number one step on, another of its choices
-          if (SBX_PRESSED.test(id)) { const types = id.startsWith('event.') ? toList(((this.get(id) || {}).attributes || {}).event_types) : []; (types.length ? types : ['']).forEach((x) => add(id, null, SBX_PRESS + x, x ? T('sbx_v_press_t', { type: x, name }) : T('sbx_v_press', { name }))); }
+          if (SBX_PRESSED.test(id)) { const types = id.startsWith('event.') ? toList(((this.shown(id) || {}).attributes || {}).event_types) : []; (types.length ? types : ['']).forEach((x) => add(id, null, SBX_PRESS + x, x ? T('sbx_v_press_t', { type: x, name }) : T('sbx_v_press', { name }))); }
           else whole.push([id, trig]);
         });
         if (p === 'state') toList(t.entity_id).forEach((id) => { toList(t.to).forEach((v) => add(id, t.attribute, v, trig)); toList(t.from).forEach((v) => add(id, t.attribute, v, T('sbx_v_from', { name }))); slot(id, t.attribute); });
@@ -177,7 +178,7 @@ export const engineYou = {
         else if (p === 'homeassistant') ha.add(t.event || 'start');
         else if (spec) {
           this._etargets(t, spec).forEach((id) => {
-            const ds = spec.d[id.split('.')[0]] || {}, st = this.get(id), A = (st && st.attributes) || {};
+            const ds = spec.d[id.split('.')[0]] || {}, st = this.shown(id), A = (st && st.attributes) || {};
             const attr = ds.attr && !(ds.attr === 'is_closed' && id.startsWith('cover.')) ? ds.attr : null;
             switch (spec.k) {
               case 'target': case 'transition': toList(sbxTo(spec, t)).forEach((v) => add(id, attr, v, trig)); toList(spec.from).forEach((v) => add(id, attr, v, T('sbx_v_from', { name }))); slot(id, attr); break;
@@ -216,7 +217,7 @@ export const engineYou = {
       });
       // (0.39.0) a template says what it compares with: a number is worth being on either side of, for what the template reads
       // and for what starts this on any change; a state it asks for is worth being
-      const tw = T('sbx_v_tpl', { name }), numeric = (id, attr) => { const st = this.get(id), v = st && (attr ? (st.attributes || {})[attr] : st.state); return v != null && v !== '' && isFinite(Number(v)); };
+      const tw = T('sbx_v_tpl', { name }), numeric = (id, attr) => { const st = this.shown(id), v = st && (attr ? (st.attributes || {})[attr] : st.state); return v != null && v !== '' && isFinite(Number(v)); };
       const nums = [...new Set(tpls.flatMap(sbxTplNums))].slice(0, 6);
       const about = [...any, ...tpls.flatMap((x) => [...String(x || '').matchAll(ENTITY_RE)].map((m) => [m[0], null]))];
       about.forEach(([id, attr]) => { if (numeric(id, attr)) nums.forEach((n) => { add(id, attr, sbxStep(n, true), tw); add(id, attr, sbxStep(n, false), tw); }); });
@@ -229,7 +230,7 @@ export const engineYou = {
     ents.forEach((x) => {
       const pair = !x.attr && sbxPairOf(x.id);
       if (pair && x.vals.length < 2) pair.forEach((v) => add(x.id, null, v, T('sbx_v_other')));
-      else if (!x.attr && x.vals.length === 1 && !x.vals[0].v.startsWith(SBX_PRESS)) add(x.id, null, sbxOtherOf(this.get(x.id), x.vals[0].v), T('sbx_v_other'));
+      else if (!x.attr && x.vals.length === 1 && !x.vals[0].v.startsWith(SBX_PRESS)) add(x.id, null, sbxOtherOf(this.shown(x.id), x.vals[0].v), T('sbx_v_other'));
     });
     // (0.39.0b12) a script of the function that nothing here calls is run by itself, as whoever calls it from elsewhere would. inner: one
     // that something here does call: only when no such call is found (reach.js)
@@ -238,7 +239,7 @@ export const engineYou = {
     // (0.39.0) and what it has been lately, for a search that is given that (o.seen: { entity: [states] })
     Object.entries(this.o.seen || {}).forEach(([id, vals]) => { if (ents.has(id + '|')) toList(vals).slice(0, 8).forEach((v) => add(id, null, v, T('sbx_v_seen'))); });
     // (0.39.0b12) and where nothing says which change of it matters: a number a step on, another of its choices
-    whole.forEach(([id, why]) => { const x = ents.get(id + '|'); if (x && x.vals.length < 2) sbxAnyOf(this.get(id)).forEach((v) => add(id, null, v, why)); });
+    whole.forEach(([id, why]) => { const x = ents.get(id + '|'); if (x && x.vals.length < 2) sbxAnyOf(this.shown(id)).forEach((v) => add(id, null, v, why)); });
     const nm = (id) => this._name(id);
     return {
       ents: [...ents.values()].sort((a, b) => nm(a.id).localeCompare(nm(b.id)) || String(a.attr || '').localeCompare(String(b.attr || ''))),

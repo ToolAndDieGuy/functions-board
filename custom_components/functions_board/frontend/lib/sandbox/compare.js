@@ -8,6 +8,7 @@ import { allDiff, allOf, effectOf, effectSig, tells } from './outcome.js';
 import { vagueWords } from './engine_vague.js';
 import { OWN_NEAR, sbxOwn } from './past.js';
 import { isRule, ruleEnts, ruleLanes, runRule } from './rules.js';
+import { startWith } from './start.js';
 import { attrStr, localAt } from './values.js';
 
 /* ---------- outcomes, worst first: 'broken' newly, 'cant' it can't be told, 'already' in both, 'fixed', 'same' passes in both,
@@ -108,12 +109,12 @@ function earlierOrder(a, b, before) {
 export async function cmpRun(c, o, side) {
   const start = Object.assign({}, c.start), states = Object.assign({}, o.states);
   Object.entries(side.attrs || {}).forEach(([k, a]) => {
-    if (start[k]) start[k] = Object.assign({}, start[k], { attributes: Object.assign({}, start[k].attributes, a) });
+    if (start[k]) start[k] = startWith(start[k], { attributes: Object.assign({}, start[k].attributes, a) });
     if (states[k]) states[k] = Object.assign({}, states[k], { attributes: Object.assign({}, states[k].attributes, a) });
   });
   Object.entries(side.on || {}).forEach(([k, s]) => {
-    if (start[k]) start[k] = Object.assign({}, start[k], { state: s });
-    if (states[k]) states[k] = Object.assign({}, states[k], { state: s });
+    if (start[k]) start[k] = startWith(start[k], { state: s });
+    if (states[k] && states[k].state !== s) states[k] = Object.assign({}, states[k], { state: s, late: true });
   });
   const fetch = side.cfgs && side.cfgs.size ? (id) => (side.cfgs.has(id) ? side.cfgs.get(id) : o.fetch(id)) : o.fetch;
   const r = await runCheck(Object.assign({}, c, { start }), Object.assign({}, o, { items: side.items, states, fetch }));

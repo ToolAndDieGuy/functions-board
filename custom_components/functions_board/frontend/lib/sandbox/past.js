@@ -162,11 +162,11 @@ export function sbxPast(past, hears, items, others = []) {
     if (CARRIED.test(text)) say(s.id, 'carried');
     if (!by.sure && (/"condition": ?"trigger"/.test(text) || /trigger\.(id|idx|platform)\b/.test(text))) say(s.id, 'which');
   });
-  hand.forEach((s) => starts.push({ t: Math.round(s.t * 1000), id: s.id, ti: null, hand: true }));
+  hand.forEach((s) => starts.push(Object.assign({ t: Math.round(s.t * 1000), id: s.id, ti: null, hand: true }, s.call ? { call: s.call } : {})));
   starts.sort((a, b) => a.t - b.t);
   const asks = (cfg) => canon([cfg && (cfg.triggers || cfg.trigger), cfg && (cfg.conditions || cfg.condition)]), conds = (cfg) => canon((cfg && (cfg.conditions || cfg.condition)) || null);
-  // (whether its conditions were asked, by a call that says so, isn't kept: that matters where the edit is to them)
-  others.forEach((x) => { if (hand.some((s) => s.id === x.id) && cfgOf.get(x.id) && conds(x.cfg) !== conds(cfgOf.get(x.id))) say(x.id, 'hand'); });
+  // (whether its conditions were asked is the call's to say (pastevents.py: call). Where that isn't known, it matters where the edit is to them)
+  others.forEach((x) => { if (hand.some((s) => s.id === x.id && !s.call) && cfgOf.get(x.id) && conds(x.cfg) !== conds(cfgOf.get(x.id))) say(x.id, 'hand'); });
   // all of what could start the edited one was listened for, all of the time: for the saved one's sake, so on the same topic, webhook,
   // sentences or button (another payload asked for on the same topic is fine: every message there was heard)
   const about = (x) => canon(x.plat === 'mqtt' ? [x.t.topic] : x.plat === 'webhook' ? [x.t.webhook_id] : x.plat === 'conversation' ? toList(x.t.command) : [x.t.device_id, x.t.type, x.t.subtype, x.t.discovery_id]);
@@ -190,8 +190,9 @@ export function sbxPast(past, hears, items, others = []) {
   });
   return { events, starts, unknown };
 }
-// one of them as a step
-export const pastStep = (x) => (x.step ? x.step : x.id ? { op: 'run', id: x.id, conds: !x.hand, ti: x.ti } : x.type === 'tag_scanned' && x.data.tag_id != null ? Object.assign({ op: 'tag', tag: String(x.data.tag_id) }, x.data.device_id ? { device: x.data.device_id } : {}) : { op: 'event', type: x.type, data: x.data });
+// one of them as a step. (hand: a call started it, with what that call handed over; and with nothing known of that where the recorder hasn't got it)
+const byHand = (x) => (x.call ? Object.assign({ conds: x.call.conds === true }, Object.keys(x.call.vars || {}).length ? { vars: x.call.vars } : {}) : { conds: false, unsaid: true });
+export const pastStep = (x) => (x.step ? x.step : x.id ? Object.assign({ op: 'run', id: x.id, conds: true, ti: x.ti }, x.hand ? byHand(x) : {}) : x.type === 'tag_scanned' && x.data.tag_id != null ? Object.assign({ op: 'tag', tag: String(x.data.tag_id) }, x.data.device_id ? { device: x.data.device_id } : {}) : { op: 'event', type: x.type, data: x.data });
 
 // whether the sandbox did by itself what this step would do again: an event it fired (a timer of its own finishing), an
 // message it published. Starts are already classified by origin. A nearby trigger cannot consume one. taken: a Set, so one of its own stands for one of the record's

@@ -39,6 +39,7 @@ _LOGGER = logging.getLogger(__name__)
 SOURCE = Path(__file__).parent
 HOMES, SETS, SIDS = 3, 60, 64
 READY, LIMIT, IDLE = 60, 45, 900  # seconds: to start, for one scenario, and with nothing asked before it is ended
+WAIT = 5  # ... and for a process that was ended to be gone
 LINE = 256 * 1024 * 1024
 MOST = 4
 MAX_PLAYS = 64  # in one message
@@ -56,6 +57,13 @@ class BenchError(Exception):
 
 class Ended(BenchError):
     """Its process ended by itself."""
+
+
+class Closed(BenchError):
+    """Whoever kept it has ended it, and starts no other."""
+
+    def __init__(self) -> None:
+        super().__init__("the sandbox was closed")
 
 
 def copied(cache: Path) -> Path:
@@ -98,25 +106,34 @@ def _keep(d: OrderedDict[str, Any], n: int) -> None:
 
 
 class _Worker:
-    """One process: asked one thing at a time."""
+    """One process: asked one thing at a time. It is started here and nowhere else, and never once this is closed: whoever was waiting for its answer, or for
+    its turn, is told so, and what was being started then is ended as it comes."""
 
     def __init__(self, source: Path) -> None:
         self.source = source
         self.lock = asyncio.Lock()
         self.proc: asyncio.subprocess.Process | None = None
-        self.waiting = self.n = 0
+        self.waiting = 0
+        self.closed = False
         self.has: set[str] = set()
 
     async def _start(self) -> None:
+        if self.closed:
+            raise Closed
         env = {k: v for k in ENV if (v := os.environ.get(k))}
         env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
         # (Home Assistant takes the entities of an area in the order a set has them, which is another in every process unless it is said)
         env["PYTHONHASHSEED"] = "0"
         self.has = set()
-        self.proc = await asyncio.create_subprocess_exec(
-            sys.executable, str(self.source / "child.py"), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=env, limit=LINE,
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, "-B", str(self.source / "child.py"), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=env, limit=LINE,
             start_new_session=True,  # (a scenario is played in a copy of the process: they are ended together)
         )
+        self.proc = proc
+        # (closed while it was being started: nobody else knows of it)
+        if self.closed:
+            await self.gone()
+            raise Closed
         await self._line(READY)
 
     async def _line(self, limit: float) -> Any:
@@ -133,16 +150,26 @@ class _Worker:
             self.end()
             raise
         if not line:
-            raise Ended(await self._gone())
+            raise await self._ended()
         return json_loads(line)
 
-    async def _gone(self) -> str:
-        """It ended by itself: with what, for whoever has to find out why (-9: the machine had no memory left for it)."""
+    async def _ended(self) -> BenchError:
+        """It ended: closed, or by itself, and then with what, for whoever has to find out why (-9: the machine had no memory left for it)."""
+        how = await self.gone()
+        return Closed() if self.closed else Ended("its process ended" if how is None else f"its process ended ({how})")
+
+    async def gone(self) -> int | None:
+        """Ended, and seen to have: with what."""
         proc = self.proc
         self.end()
         with contextlib.suppress(TimeoutError):
-            return f"its process ended ({await asyncio.wait_for(proc.wait(), 2)})" if proc is not None else "its process ended"
-        return "its process ended"
+            return await asyncio.wait_for(proc.wait(), WAIT) if proc is not None else None
+        return None
+
+    async def close(self) -> None:
+        """For good."""
+        self.closed = True
+        await self.gone()
 
     async def ask(self, message: bytes, limit: float = LIMIT) -> Any:
         """A line sent, and the one that answers it."""
@@ -153,7 +180,7 @@ class _Worker:
             self.proc.stdin.write(message + b"\n")
             await self.proc.stdin.drain()
         except OSError as err:
-            raise Ended(await self._gone()) from err
+            raise await self._ended() from err
         got = await self._line(limit)
         if "error" in got:
             _LOGGER.debug("The bench: %s\n%s", got["error"], got.get("trace"))
@@ -168,7 +195,8 @@ class _Worker:
 
 
 class Host:
-    """What every board asks of the bench."""
+    """What every board asks of the bench. All its processes are in `workers`, from before they are started until they are gone; an idle one is ended and
+    started again when asked (end), and one that is closed starts none, whatever was under way (close)."""
 
     def __init__(self, hass: HomeAssistant, source: Path = SOURCE) -> None:
         self.hass, self.source = hass, source
@@ -176,6 +204,7 @@ class Host:
         self.homes: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
         self.sets: OrderedDict[str, tuple[tuple[str, bytes], tuple[str, bytes]]] = OrderedDict()  # its home, and it
         self.n = 0
+        self.closed = False
         self.at: OrderedDict[str, tuple[_Worker, str]] = OrderedDict()  # a scenario someone goes on with → the process it stands in, and on which set
         self.workers: list[_Worker] = []
         self.most = how_many()
@@ -227,6 +256,8 @@ class Host:
         return w
 
     async def _one(self, play: dict[str, Any]) -> dict[str, Any]:
+        if self.closed:
+            return {"error": str(Closed())}
         if (of := self.sets.get(play["set"])) is None:
             return {"gone": True}
         key, sid = of[1][0], play.get("sid")
@@ -285,7 +316,7 @@ class Host:
     def _busy(self) -> None:
         if self._later is not None:
             self._later()
-        self._later = async_call_later(self.hass, IDLE, self._idle)
+        self._later = None if self.closed else async_call_later(self.hass, IDLE, self._idle)
 
     @callback
     def _idle(self, *_: Any) -> None:
@@ -295,25 +326,25 @@ class Host:
             return
         self.end()
 
-    @callback
-    def _stopping(self, _: Event) -> None:
+    async def _stopping(self, _: Event) -> None:
         self._stop = None
-        self.close()
+        await self.close()
 
     @callback
     def end(self) -> None:
-        """Its processes, until someone asks again."""
+        """Its processes, until someone asks again. (Asked only while nobody waits for one: _idle.)"""
         for w in self.workers:
             w.end()
         self.workers, self.at = [], OrderedDict()
 
-    @callback
-    def close(self) -> None:
-        """For good."""
-        self.end()
-        self.homes.clear()
-        self.sets.clear()
+    async def close(self) -> None:
+        """For good: none is started from here on, and when this is done none is left."""
+        self.closed = True
         for off in (self._later, self._stop, *self._off):
             if off is not None:
                 off()
         self._later, self._stop, self._off = None, None, []
+        self.homes.clear()
+        self.sets.clear()
+        await asyncio.gather(*(w.close() for w in self.workers))
+        self.workers, self.at = [], OrderedDict()

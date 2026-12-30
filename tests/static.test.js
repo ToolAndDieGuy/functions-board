@@ -1146,7 +1146,15 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   // each called a run good without asking
   const knows = mainFiles.filter((f) => /\.(leaned|unanswered)\b/.test(f.text.replace(/^\s*\/\/.*$/gm, ''))).map((f) => f.rel).filter((f) => !/^lib\/sandbox\/engine(_\w+)?\.js$/.test(f));
   check('0.39.0b16 whether all a run went by was known is said by lib/sandbox/known.js alone', knows.join() === 'lib/sandbox/known.js', knows);
+  // ... and what is only drawn, or offered to be done, is read with shown(): get() notes what isn't known as gone by, and that is for whoever
+  // answers from it. (A panel that listed a thing's attributes made the run it showed one that couldn't be told)
+  const ANSWERS_BY = ['checks', 'compare', 'engine', 'outcome'];
+  const gets = mainFiles.filter((f) => /\beng\.get\(/.test(f.text.replace(/^\s*\/\/.*$/gm, '')) || (/^lib\/sandbox\/engine_/.test(f.rel) && /\bthis\.get\(/.test(f.text))).map((f) => f.rel).filter((f) => !ANSWERS_BY.some((x) => f === `lib/sandbox/${x}.js`));
+  check('0.39.0b16 a screen reads the sandbox without a mark on the run: with shown(), never get()', gets.length === 0 && mainFiles.some((f) => /^ui\/sandbox\//.test(f.rel) && /\beng\.shown\(/.test(f.text)), gets);
 
+  // (0.39.0b16) a suite that ends its own process loses the checks its runner had yet to start: two were written, and had never run
+  const ends = fs.readdirSync(__dirname).filter((f) => f.endsWith('.test.js') && f !== 'static.test.js' && /\bprocess\.exit\(/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+  check('0.39.0b16 no Node suite ends itself: it ends once its last check has run', ends.length === 0, ends);
   // (0.39.0b16) what came of a run is said by the judge (lib/sandbox/judge.js), in one word that is read and never worked out again: a screen that
   // played a check or held a run to a rule by itself forgot something another had thought of, once for each screen (an outside audit, 3 to 5)
   const HEARS = { runCheck: ['checks', 'compare', 'judge'], playCheck: ['checks', 'compare'], cmpRun: ['compare', 'judge'], runRule: ['checks', 'compare', 'judge', 'rules', 'suggest'], evidenceComplete: ['checks', 'judge', 'known', 'reach', 'suggest'], rowSays: ['checks', 'rules'] };

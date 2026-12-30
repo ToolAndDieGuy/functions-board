@@ -51,6 +51,14 @@ export class Judge {
   }
 }
 
+// (0.39.0b16, an outside review) a run that is to be kept as a check is heard first as the check would be, and held to the run it is made of: what
+// is kept is never the run itself. r: what hear gave → { cant: why it can't be told (null: it can), own: [the rows of its own expectations that came
+// out otherwise], rules: [those of the function's rules that it breaks] }
+export function asKept(r) {
+  const broken = r.rows.filter((q) => q.says === 'broken');
+  return { cant: r.says === 'cant' || r.says === 'idle' ? r.unsure || '' : null, own: broken.filter((q) => q.own), rules: broken.filter((q) => !q.own) };
+}
+
 // (what the integration keeps of a check is this word, so what is read from it is this too)
 export const howStands = (x) => (x.says === 'pass' ? 'ok' : x.says === 'fail' ? 'failed' : 'unsure');
 export const saysOfKept = (how) => ({ ok: 'pass', failed: 'fail' })[how] || 'cant';

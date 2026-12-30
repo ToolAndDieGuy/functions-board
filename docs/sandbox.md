@@ -30,8 +30,8 @@ Assistant's own engine**: the very version you have installed, started a second 
 condition, a template, a wait or a script's mode does there what it does at home, because it is the same code. Everything is played on
 the board as it happens.
 
-**Nothing here reaches your home.** That second Home Assistant is a separate process that can open no connection, writes nothing to
-disk and is handed only what it needs to know: your states and the function's configs. It has no devices, only stand-ins that do as they are
+**Nothing here reaches your home.** That second Home Assistant is a separate process in which Python itself refuses every network connection,
+every program started and every file written, whoever asks. It is handed only what it needs to know: your states and the function's configs. It has no devices, only stand-ins that do as they are
 told. No device moves, no notification is sent, nothing is published to MQTT. It is started when you open the sandbox (or a saved check
 runs), takes about 200 MB of memory while it is used, and ends by itself a quarter of an hour after.
 
@@ -241,6 +241,10 @@ given, and a change to one that isn't running stops the run there, as Home Assis
 
 The clock in the heading shows the day and time and how far ahead it is of when the sandbox started.
 
+**What was counting already counts on.** A door that has been open for three minutes as you open the sandbox, and an automation for one open
+for five: it starts two minutes later, as it would at home. Where Home Assistant doesn't say since when something was so (a number in its range, an attribute, or what a
+trigger with a **From** had seen before), the Timeline says that it *may be waiting already* at home, and here it doesn't start by itself from that.
+
 ## Settings
 
 **Device** sets how a device answers: by default it does what it's told at once. Make one **slow** (a cover is opening
@@ -393,7 +397,7 @@ The sandbox is a copy from the moment it opens: changes in your home after that 
 
 ## Saved checks
 
-After doing something in the sandbox, **Save as a check** keeps the steps, the states and the time they started from,
+After doing something in the sandbox, **Save as a check** keeps the steps, the states (with since when each had been so) and the time they started from,
 and what came of it: you tick which outcomes it expects (the door ends closed, "Close garage" runs to the end, an
 automation is stopped before the end, or doesn't run).
 
@@ -479,6 +483,8 @@ what isn't known: *"What Hall thermostat comes to isn't known here: its state."*
   known, is as unknown as what it started from, and so is a helper worked out from it.
 - **What happened before it is certain.** Something nobody can know at noon takes nothing from what ran at eight: Explore still says of those that
   they start, and shows the way there.
+- **Since when something has been so** can be one of these too: the sandbox starts from your home as it is, with since when, and a check keeps that. One from an
+  earlier version of the board doesn't have it, so a check that goes by it (*off for ten minutes*) can't tell until you [record it again](testing.md#saved-checks).
 - **What an action answers** (a weather forecast, say) isn't known either. What a script of yours answers is.
 - **An action nobody can say the reach of** (one the sandbox doesn't know that names no entity, `shell_command` or `rest_command`) is
   listed, and that is all that is said of it.

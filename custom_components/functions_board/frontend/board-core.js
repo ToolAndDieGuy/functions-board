@@ -1188,7 +1188,7 @@ export class FunctionsBoard extends HTMLElement {
         const st = this._hass.states[k], it = st && this._ver && this._ver.snap && this._ver.snap.items && this._ver.snap.items[k];
         return it && it.dom === 'automation' && typeof it.on === 'boolean' && (st.state === 'on' || st.state === 'off') ? Object.assign({}, st, { state: it.on ? 'on' : 'off' }) : st;
       }
-      const s = this._sbx.eng.get(k);
+      const s = this._sbx.eng.shown(k);
       return s ? { entity_id: k, state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated, context: {} } : undefined;
     }
     // (0.37.1b3) with a time limit: Home Assistant tries the template in a worker first and refuses one slower than

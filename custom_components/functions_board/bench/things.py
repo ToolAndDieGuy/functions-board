@@ -110,6 +110,8 @@ class Thing:
 
         def now(*_: Any) -> None:
             self._put({**dict.fromkeys(self.MID, False), **attrs}, vague)
+            if rec is not None and rec.answers.pop(eid, None) is not None:
+                rec.hangs.pop(eid, None)
 
         if how == "slow":
             if mid:

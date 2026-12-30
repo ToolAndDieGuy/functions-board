@@ -66,6 +66,13 @@ export function varyExpect(expect, res) {
   }).filter(Boolean);
   return out.length ? out : expect;
 }
+// (0.39.0b16) what a variation, or the check itself shortened, is kept with, and which of it is broken in the very run it is made of: what it is
+// kept for, and no news as it is heard (_checkHeard). was: what the whole check came to, where this is a shorter one of it: what that broke stays
+// as it was expected, since that is what is wrong
+export function varyKept(expect, res, was = null) {
+  const bad = (r, i) => !!r && !!r[i] && r[i].says === 'broken', own = varyExpect(expect, res && res.map((r, i) => (bad(was, i) ? null : r)));
+  return { expect: own, broke: expect.filter((x, i) => bad(res, i) && own.includes(x)) };
+}
 
 const saysOf = (r, i) => (r && r.res[i] ? r.res[i].says : 'cant'), broken = (r, i) => saysOf(r, i) === 'broken', holds = (r, i) => ['ok', 'idle'].includes(saysOf(r, i));
 // A scenario shortened to what a break needs: each step is left out in turn, from the last, and stays out while what is left

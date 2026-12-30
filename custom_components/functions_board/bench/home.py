@@ -11,7 +11,9 @@ from collections.abc import Awaitable, Iterable, Mapping
 import contextlib
 import dataclasses
 import datetime as dt
+from functools import _lru_cache_wrapper
 import json
+import sys
 import tempfile
 from typing import Any
 
@@ -25,8 +27,9 @@ from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.entity_platform import DATA_DOMAIN_ENTITIES
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util, slugify, unit_system
+from lru import LRU
 
-from . import calls, feeds, mqtt, record, triggers
+from . import calls, feeds, mqtt, record, triggers, unsure
 from .clock import Clock
 from .record import Bus, Record, States
 from .things import HELPERS, KINDS, Things, _tells
@@ -55,8 +58,28 @@ def install() -> None:
     with contextlib.suppress(AttributeError):
         del script.Script.__del__
     record.install()
+    unsure.install()
     calls.install()
+    feeds.install()
     triggers.install()
+
+
+_KEEPS: list[Any] = []
+_LOOKED: set[str] = set()
+
+
+def let_go() -> None:
+    """Home Assistant keeps the last states its templates read, and what it worked out for a home, for as long as its process goes: there it has one home. Here
+    each scenario is one, and all of it would stay (an outside review of the rebuilt sandbox): what a cache has of a home goes with that."""
+    for name in [n for n in sys.modules if n.startswith("homeassistant.") and n not in _LOOKED]:
+        _LOOKED.add(name)
+        for of in list(vars(sys.modules[name]).values()):
+            if isinstance(of, LRU):
+                _KEEPS.append(of.clear)
+            elif isinstance(of, _lru_cache_wrapper) and (code := getattr(of.__wrapped__, "__code__", None)) is not None and "hass" in code.co_varnames[: code.co_argcount]:
+                _KEEPS.append(of.cache_clear)
+    for clear in _KEEPS:
+        clear()
 
 
 async def _last_state(self: Any) -> State | None:
@@ -91,6 +114,8 @@ def as_it_is(attrs: Mapping[str, Any], kinds: Mapping[str, str] | None) -> Mappi
 
 def state_of(entity_id: str, s: Mapping[str, Any], now: dt.datetime | None = None, kinds: Mapping[str, str] | None = None) -> State:
     changed = _when(s.get("last_changed")) or now or EPOCH
+    if now is not None and changed > now:
+        changed = now
     return State(entity_id, str(s.get("state", "")), as_it_is(s.get("attributes") or {}, s.get("kinds") or kinds), changed, _when(s.get("last_reported")), _when(s.get("last_updated")) or changed, Context(id=str(s["context"])) if isinstance(s.get("context"), str) else None, False)
 
 
@@ -133,6 +158,8 @@ class Home:
         self.config = spec.get("config") or {}
         self.states = {k: state_of(k, v) for k, v in (spec.get("states") or {}).items()}
         self.kinds: dict[str, dict[str, str]] = {k: v["kinds"] for k, v in (spec.get("states") or {}).items() if v.get("kinds")}
+        # (what of it couldn't be written down, by the home itself or by whoever kept it: home_of.py, the page's start.js)
+        self.left = {k: [*(v.get("left") or ()), *(a for a, kind in (v.get("kinds") or {}).items() if kind not in TYPES)] for k, v in (spec.get("states") or {}).items() if v.get("kinds") or v.get("left")}
         self.services: dict[str, dict[str, Any]] = spec.get("services") or {}
         self.scenes: dict[str, Any] = dict(spec.get("scenes") or {})
         self.profiles: list[list[Any]] = spec.get("profiles") or []
@@ -179,6 +206,8 @@ class Stage:
         self.keys: dict[str, str] = {}  # what Home Assistant's traces call an item → its entity
         self.doors: dict[int, tuple[str, Any, Any, Any]] = {}  # the triggers only the person can set off (triggers.py)
         self.listening: dict[int, list[tuple[Any, Any]]] = {}  # the triggers there are, and the waits
+        self.held: list[tuple[str, Any, Any]] = []  # ... of an automation, that go by how long something has been so: whose, it, and its variables
+        self.told: dict[int, tuple[list[str], Any]] = {}  # ... one of these (its identity) → the entities it listens to, and what is told of them
         self.classes: dict[str, type] = {}  # a kind of trigger → its class
         self.assist: Any = None  # what Assist listens for (feeds.py)
         self.buttons: list[tuple[Any, Any, Any]] = []  # the devices' buttons that are messages on MQTT (mqtt.py)
@@ -273,14 +302,19 @@ class Stage:
         return out
 
     def _states(self) -> None:
-        states, now = self.hass.states, dt_util.utcnow()
+        """How everything is to begin with, and how much of that is known."""
+        states, now, own = self.hass.states, dt_util.utcnow(), self.play.get("states") or {}
         for st in self.home.states.values():
             states.put(st)
-        for k, v in (self.play.get("states") or {}).items():
+        for k, left in self.home.left.items():
+            if k not in own:
+                self.rec.begins(k, left)
+        for k, v in own.items():
             if v is None:
                 states.drop(k)
             else:
                 states.put(state_of(k, v, now, self.home.kinds.get(k)))
+                self.rec.begins(k, {*(v.get("left") or ()), *(a for a in self.home.left.get(k, ()) if a not in (v.get("attributes") or {}))}, late=bool(v.get("late")) or not (at := _when(v.get("last_changed"))) or at > now)
         self.began = dict(states._states_data)  # noqa: SLF001
 
     # ---- what these configs need of it

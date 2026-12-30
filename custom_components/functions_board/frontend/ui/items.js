@@ -18,10 +18,10 @@ export const itemsPart = {
       }
       if (this._sbxOn()) {
         const b = [], eng = this._sbx.eng;
-        if (!n.key.includes(':') && eng.get(n.key)) {
+        if (!n.key.includes(':') && eng.shown(n.key)) {
           b.push(['sbx-setbox', 'mdi:pencil-box-outline', T('sbx_set_here')]);
           // its first suggested values (0.11.2), one click each
-          if (this._sbx.ins) this._sbxValOpts(n.key, '').opts.filter((o) => o.v !== (eng.get(n.key) || {}).state && !['unavailable', 'unknown'].includes(o.v)).slice(0, 3).forEach((o) => b.push(['sbx-setv', 'mdi:arrow-right-bold-circle-outline', o.v.startsWith(SBX_PRESS) ? o.l : T('sbx_set_v', { v: shorten(o.v, 16) }), null, `data-v="${esc(o.v)}" data-k="${esc(n.key)}"`]));
+          if (this._sbx.ins) this._sbxValOpts(n.key, '').opts.filter((o) => o.v !== (eng.shown(n.key) || {}).state && !['unavailable', 'unknown'].includes(o.v)).slice(0, 3).forEach((o) => b.push(['sbx-setv', 'mdi:arrow-right-bold-circle-outline', o.v.startsWith(SBX_PRESS) ? o.l : T('sbx_set_v', { v: shorten(o.v, 16) }), null, `data-v="${esc(o.v)}" data-k="${esc(n.key)}"`]));
         }
         if (eng.items.has(n.key)) {
           b.push(['sbx-runbox', 'mdi:play', T('sbx_run_here')]);

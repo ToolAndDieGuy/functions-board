@@ -2,17 +2,18 @@
 import { EXACT_RE, SAFE_ID, } from '../constants.js';
 import { evidenceComplete, evidenceReason, gapNames, runEvidence } from './known.js';
 import { T } from '../i18n.js';
-import { CHECK_MAX, checkOver } from '../limits.js';
+import { CHECK_MAX, START_BYTES, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { vagueWords } from './engine_vague.js';
 import { cleanRule, isRule, ruleCounts, ruleDim, ruleEnts, ruleLanes, ruleParts, rowSays, runRule, RULE_KINDS, sbxGoing } from './rules.js';
 import { endedOf, runsOf } from './outcome.js';
+import { begun, startKnown, startOf, startOld } from './start.js';
 import { attrStr } from './values.js';
 import { timeText } from '../times.js';
 
 /* ---------- saved checks (0.9.0): a run in the sandbox kept with what should come of it, replayed on the
    function's current configs, so "did I just break it?" has an answer. A check is
-     { id, name, at: the sandbox clock it started at, start: { entity: { state, attributes } } as they were,
+     { id, name, at: the sandbox clock it started at, start: { entity: how it was and since when } (start.js),
        items: the automations and scripts that took part (the function's own and the related ones on its board),
        steps: [{ op: set|event|mqtt|run|advance|next, … }], answers: [{ key, text, value }] given to its questions,
        expect: [{ k: state, id, state } | { k: ran|stopped|notran, id } | { k: apart, atmost, within, times, hold: a rule (rules.js) }] } ---------- */
@@ -25,7 +26,7 @@ export function sbxDoStep(eng, s) {
     case 'set': return eng.userSet(s.id, s.state, s.attrs, s.whole);
     case 'event': return eng.userEvent(s.type, s.data);
     case 'mqtt': return eng.userMqtt(s.topic, s.payload);
-    case 'run': return eng.userRun(s.id, s.conds, s.ti, s.vars);
+    case 'run': return eng.userRun(s.id, s.conds, s.ti, s.vars, s.unsaid);
     case 'advance': return eng.advance(s.ms);
     case 'press': return eng.userPress(s.key);
     case 'zwave': return eng.userZwave(s.dev, s.id, s.value);
@@ -46,7 +47,7 @@ export const CHECK_EXP = new Set(['state', 'attr', 'ran', 'stopped', 'notran', .
 // is not read as if that part weren't there. It is left out and the check marked, as for a kind it doesn't know, so the stored
 // one is kept as it is and never judged on half of what it says. (What this board makes itself is cleaned to these, not held to them)
 const STEP_PARTS = { set: ['id', 'state', 'attrs', 'whole'], press: ['key'], zwave: ['dev', 'id', 'value'], ha: ['event'], webhook: ['id', 'method', 'data', 'query'], tag: ['tag', 'device'],
-  calendar: ['id', 'event', 'summary'], say: ['text'], behave: ['id', 'how', 'ms'], event: ['type', 'data'], mqtt: ['topic', 'payload'], run: ['id', 'conds', 'ti', 'vars'], advance: ['ms'], next: [] };
+  calendar: ['id', 'event', 'summary'], say: ['text'], behave: ['id', 'how', 'ms'], event: ['type', 'data'], mqtt: ['topic', 'payload'], run: ['id', 'conds', 'ti', 'vars', 'unsaid'], advance: ['ms'], next: [] };
 const EXP_PARTS = { state: ['id', 'state'], attr: ['id', 'attr', 'state'], ran: ['id'], stopped: ['id'], notran: ['id'] };
 const only = (x, tag, parts) => Object.keys(x).every((k) => k === tag || parts.includes(k));
 export const stepKnown = (x) => !!x && typeof x === 'object' && CHECK_OPS.has(x.op) && only(x, 'op', STEP_PARTS[x.op]);
@@ -64,10 +65,13 @@ export function cleanCheck(c, o = {}) {
   // (0.37.2, N14) a step or an expectation this board doesn't know (a newer board's, or malformed) is left out and the
   // check marked ('unknown'): a check missing part of itself never passes
   const unknown = () => { cut.add('unknown'); return null; };
-  const plain = (v) => { try { const j = JSON.stringify(v == null ? {} : v); if (j.length <= 4000) return JSON.parse(j); } catch (e) { /* cut below */ } cut.add('value'); return {}; };
+  const plain = (v, most = 4000) => { try { const j = JSON.stringify(v == null ? {} : v); if (j.length <= most) return JSON.parse(j); } catch (e) { /* cut below */ } cut.add('value'); return {}; };
   const start = {};
   Object.entries(c.start && typeof c.start === 'object' ? c.start : {}).slice(0, CHECK_MAX.start).forEach(([k, v]) => {
-    if (EXACT_RE.test(k) && v && typeof v === 'object') start[k] = { state: sem(v.state, 255), attributes: plain(v.attributes) };
+    if (!EXACT_RE.test(k) || !v || typeof v !== 'object') return;
+    // (with a part this board doesn't know, a newer board's, it says something of how it was that would be left out here)
+    if (o.stored && !startKnown(v)) unknown();
+    start[k] = Object.assign(startOf(v, c.at), { state: sem(v.state, 255), attributes: plain(v.attributes, START_BYTES * 1.2) });
   });
   const steps = (Array.isArray(c.steps) ? c.steps : []).slice(0, CHECK_MAX.steps).map((x) => {
     if (!x || !CHECK_OPS.has(x.op) || (o.stored && !stepKnown(x))) return unknown();
@@ -82,9 +86,9 @@ export function cleanCheck(c, o = {}) {
     if (x.op === 'behave') return ((id(x.id) && ['ok', 'slow', 'fails', 'unavailable'].includes(x.how)) || unknown()) && { op: 'behave', id: x.id, how: x.how, ms: Math.max(0, Math.min(864e5, +x.ms || 0)) };
     if (x.op === 'event') return { op: 'event', type: sem(x.type, 255), data: plain(x.data) };
     if (x.op === 'mqtt') return { op: 'mqtt', topic: sem(x.topic, 255), payload: sem(x.payload, 4000) };
-    // (0.36.5, D09) variables are a script's (its fields); an automation is run as Home Assistant runs one, with none,
-    // so none are kept for it that its replay would leave out
-    if (x.op === 'run') return (id(x.id) || unknown()) && Object.assign({ op: 'run', id: x.id, conds: !!x.conds, ti: Number.isInteger(x.ti) ? x.ti : null }, x.vars && typeof x.vars === 'object' && Object.keys(x.vars).length && !x.id.startsWith('automation.') ? { vars: plain(x.vars) } : {});
+    // (0.39.0b16) vars: what whoever started it handed over, a script's fields or an automation's variables. unsaid: there may have been some, and
+    // nobody wrote them down (a call in recorded history the recorder has no more of)
+    if (x.op === 'run') return (id(x.id) || unknown()) && Object.assign({ op: 'run', id: x.id, conds: !!x.conds, ti: Number.isInteger(x.ti) ? x.ti : null }, x.vars && typeof x.vars === 'object' && Object.keys(x.vars).length ? { vars: plain(x.vars) } : {}, x.unsaid === true ? { unsaid: true } : {});
     if (x.op === 'advance') return { op: 'advance', ms: Math.max(0, Math.min(CHECK_WAIT_MAX, Math.round(+x.ms || 0))) };
     return { op: 'next' };
   }).filter(Boolean);
@@ -96,31 +100,6 @@ export function cleanCheck(c, o = {}) {
 }
 // the entities whose states an expectation goes by (a run or a message has none)
 export const expEnts = (x) => (isRule(x) ? ruleEnts(x) : x && (x.k === 'state' || x.k === 'attr') ? [x.id] : []);
-// (0.39.0b9) What a check starts from, by one rule for every way one is made (a new one, one recorded again, what Explore or Try
-// variations found): what its first recording had, never swapped for what the home is now; what this run started from; what is
-// needed to say anything of it (what the run read, what its expectations and the function's rules name); and, while there is room,
-// the rest of the function's pieces. (A rule's entity was left out, so every such check asked to be recorded again, for ever; and
-// one recorded again lost a state it had, of a piece no longer on the board.)
-// (0.39.0b16) what one of these is set up with, which its state says beside what it is: how long a timer runs, what a select can be. Home
-// Assistant goes by it for whatever it is told to do
-const setUp = (id) => ({ timer: 'duration', select: 'options', input_select: 'options' })[id.split('.')[0]];
-// states: the home's as the run started; had, rec: { id: { state, attributes } }; need, more: ids
-// → { start, unknown: the ones needed that nothing knows }
-export function checkStart(states, { had = {}, rec = {}, need = [], more = [] } = {}) {
-  const start = {}, unknown = [];
-  const keep = (k, v) => {
-    if (!EXACT_RE.test(k) || start[k] || !v) return;
-    const attributes = {};
-    // (big attributes left out, but not what the thing is set up with: a select without its options can be told to be none of them)
-    Object.entries(v.attributes || {}).forEach(([n, x]) => { try { if (JSON.stringify(x).length <= (n === setUp(k) ? 3000 : 400)) attributes[n] = x; } catch (e) { /* not kept */ } });
-    start[k] = { state: String(v.state), attributes };
-  };
-  Object.entries(had).forEach(([k, v]) => keep(k, v));
-  Object.entries(rec).forEach(([k, v]) => { if (need.includes(k)) keep(k, v); });
-  [...new Set(need)].forEach((k) => { if (states[k]) keep(k, states[k]); else if (EXACT_RE.test(k) && !start[k]) unknown.push(k); });
-  Object.entries(rec).concat(more.map((k) => [k, states[k]])).forEach(([k, v]) => { if (Object.keys(start).length < CHECK_MAX.start) keep(k, v); });
-  return { start, unknown };
-}
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
@@ -191,16 +170,9 @@ export async function runCheck(c, o0) {
 // one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
 // one that looks at the run on its way (compare.js)
 export async function playCheck(c, o, live) {
-  const states = Object.assign({}, live);
-  // (0.36.4, D10) the states as they were captured, attributes and all (none captured: none), at the check's own time
-  const when = new Date(c.at).toISOString();
-  // (what one was set up with and its capture left out, a select with a long list of options, is the home's now: said below, once it is told to do something)
-  const lent = new Set();
-  Object.entries(c.start).forEach(([k, v]) => {
-    const attributes = Object.assign({}, v.attributes), of = setUp(k), here = of && ((live[k] || {}).attributes || {})[of];
-    if (here != null && attributes[of] == null) { attributes[of] = here; lent.add(k); }
-    states[k] = Object.assign({}, live[k] || {}, { state: v.state, attributes, last_changed: when, last_updated: when });
-  });
+  // (0.36.4, D10) the states as they were captured, attributes and all, each since when it was so. (lent: what one was set up with and its capture
+  // left out, a select with a long list of options, is the home's now: said below, once it is told to do something)
+  const { states, lent } = begun(live, c.start, c.at);
   const answers = c.answers.slice();
   let unsure = null;
   const eng = new Sandbox(Object.assign({}, o, {
@@ -232,7 +204,7 @@ export async function playCheck(c, o, live) {
   // on what it was before, the home's now (a "from", a number crossing a line, the same state set again), whatever the change. Turning it the
   // other way once can't show that (18 and 19 both miss a "from 20"), so such a check is unsure. Something set that no trigger listens to is
   // the check's own: a pass
-  const prevDep = [...eng.heard].filter((id) => !mine(id)).concat([...lent].filter((id) => eng.log.some((e) => e.kind === 'call' && (e.ents || []).includes(id))));
+  const prevDep = [...eng.heard].filter((id) => !mine(id)).concat(lent.filter((id) => eng.log.some((e) => e.kind === 'call' && (e.ents || []).includes(id))));
   // (0.39.0b4) the runs that had begun and weren't over as it ended: how such a run ends isn't known yet. One that is to run to
   // the end or to be stopped, with nothing over that says so, can't be told (never "got none": it is running)
   const going = sbxGoing(eng);
@@ -281,7 +253,7 @@ export async function playCheck(c, o, live) {
   // (0.39.0b16) what isn't known here and something went by, whoever it was: the engine notes it as it is read (engine_vague.js), the
   // expectations above too. A rule is held to all of the run, so to whether it was unknown at any point of it
   c.expect.forEach((x) => ruleDim(eng, x).forEach((s) => gap('vague', { id: s.id, what: vagueWords(eng.wasVague.get(s.id)) })));
-  const evidence = runEvidence(eng, { name: o.name, need: c.expect.flatMap(ruleEnts), extra: gaps, asked: unsure });
+  const evidence = runEvidence(eng, { name: o.name, need: c.expect.flatMap(ruleEnts), extra: gaps, asked: unsure, unsaid: (id) => (startOld(c.start[id]) ? states[id].left || [] : null) });
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
   return { asked: evidence.asked, gaps: evidence.gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => eng.real[id] || null, end: eng.now, going };
 }

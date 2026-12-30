@@ -30,6 +30,12 @@ const pick = (page, f, v) => fbq(page, `.modal .ckrl >> nth=-1 >> [data-f="${f}"
 
 // (0.39.0b10) a check that passes is a line until it is opened: what is said of it closed, and every row opened
 const weakOf = (page) => el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ckr')].map((r) => [r.querySelector('.ckn').textContent, (r.querySelector('.ckweak') || { textContent: '' }).textContent])));
+// (0.39.0b16) something kept where the judge, asked how it would come out as it is kept, can't tell → { n: what fn gives, said: the message }
+const unheard = async (page, fn, arg) => {
+  await el(page, (b) => { b.fbOwnJudge = b._judge; b._judge = { open: async () => ({ hear: async () => ({ says: 'cant', unsure: 'since when it was so', rows: [] }) }) }; });
+  const n = await el(page, fn, arg);
+  return { n, said: await el(page, (b) => { b._judge = b.fbOwnJudge; return b._$.toast.textContent.trim(); }) };
+};
 const openRows = (page) => el(page, (b) => { [...b._$.drawer.querySelectorAll('.ckr:not(.open) .rst')].map((x) => x.dataset.id).forEach((id) => b._chkFold(id, true)); });
 
 test('0.39.0 Rules: each kind in the check\'s editor, kept, held to and said', async ({ browser, fake }) => {
@@ -271,6 +277,9 @@ test('0.39.0 Variations of a saved check: what makes it come out differently, sh
   check('0.39.0b4 ... and trying them wrote nothing', fake.calls.slice(mark).map((c) => c.type || '').filter((t) => /set_|call_service|config\/automation/.test(t)).length === 0);
   // kept as a check of its own: the shortened scenario, this check's expectation, a name that says what was changed
   const key = await el(page, (b) => b._vary.list.find((x) => x.what.kind === 'start' && /away/.test(x.what.id)).key);
+  // (0.39.0b16) heard first as it would be kept: one that can't tell then isn't saved, and why is said
+  const untold = await unheard(page, async (b, [l, k]) => { await b._varyKeep(k); return b._checksOf(l).length; }, [lid, key]);
+  check('0.39.0b16 a variation that can\'t tell as it would be kept isn\'t saved, and why is said', untold.n === 1 && /^Nothing saved\. .*can.t tell: since when it was so$/.test(untold.said), untold);
   await el(page, (b, k) => b._varyKeep(k), key);
   const kept = await until(() => el(page, (b, l) => { const c = b._checksOf(l).find((x) => x.id !== 'base'); return c ? { name: c.name, steps: c.steps.length, away: c.start['input_boolean.fb_away'].state, expect: c.expect, n: b._checksOf(l).length, src: b._checksOf(l).find((x) => x.id === 'base').steps.length, btn: [...b._$.modal.querySelectorAll('.varyr')].some((r) => /Kept/.test(r.textContent)) } : null; }, lid), 5000).catch(() => null);
   check('0.39.0b4 Keep as a check saves the variation as a check of its own, and the one it came from is as it was', !!kept && kept.name === 'Motion, light on: Away starts on instead of off' && kept.steps === 3 && kept.away === 'on' && kept.expect.length === 1 && kept.n === 2 && kept.src === 3 && kept.btn, kept);
@@ -574,6 +583,91 @@ test('0.39.0 A rule and a check about an attribute: picked beside the thing, sai
   done();
 });
 
+// (0.39.0b16, an outside review of the rebuilt sandbox) what a check starts from is what the run started from, or it is said not to be
+const FC = 'sensor.fb_forecast', since = (secs) => new Date(Date.now() - secs * 1000).toISOString();
+const rain = (n) => ({ forecast: Array.from({ length: n }, (_, i) => ({ at: i, rain: 5, wind: 'from the west' })), friendly_name: 'Forecast' });
+const wet = [{ condition: 'template', value_template: `{{ (state_attr('${FC}', 'forecast') or []) | length > 10 }}` }, { condition: 'state', entity_id: AWAY, state: 'off', for: { seconds: 30 } }];
+async function saveRun(page) {
+  await el(page, (b) => { b._closeDrawer(); return b._openSandbox(); });
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
+  await el(page, (b, m) => b._sbxDo((e) => { b._sbxRec({ op: 'set', id: m, state: 'on' }); return e.userSet(m, 'on'); }), MOTION);
+  await el(page, (b) => b._checkSaveDlg());
+}
+const lastCheck = (page, lid) => el(page, (b, l) => b._checksOf(l).slice(-1)[0] || null, lid), dval = (page) => el(page, (b) => (b._$.modal.querySelector('.dval') || { textContent: '' }).textContent);
+
+test('0.39.0b16 A check is played again as it is kept before it is saved: what it can\'t tell then is said first', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, {}, { one: true });
+  await fake.setState(FC, '1', rain(120));
+  await fake.aged(3600, AWAY);
+  await addPiece(page, fake, NI, Object.assign(cfg('Night light off', 'turn_on', wet), {}), [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, k) => (b._model && k.every((x) => b._model.nodes.has(x))) || null, [EV, NI, FC]), 15000);
+  await saveRun(page);
+  await fbq(page, '.modal [data-act="chk-save-go"]').click();
+  const one = await until(() => lastCheck(page, lid), 15000).catch(() => null);
+  check('0.39.0b16 a forecast of a few thousand characters that the run went by is kept, and since when each thing had been so', !!one && one.start[FC].attributes.forecast.length === 120 && one.start[AWAY].age >= 3600e3 && one.start[AWAY].age < 4000e3 && !one.start[FC].left, one && { start: Object.fromEntries(Object.entries(one.start).map(([k, x]) => [k, [x.state, x.age, x.left]])) });
+  const ran = await until(() => el(page, (b, [l, id]) => { const r = b._checkResOf(l).get(id); return r ? r.says : null; }, [lid, one && one.id]), 15000).catch(() => null);
+  check('0.39.0b16 ... so Checks says what the sandbox did: it passes', ran === 'pass', ran);
+  // too long to be kept
+  await fake.setState(FC, '1', rain(2000));
+  await saveRun(page);
+  await fbq(page, '.modal [data-act="chk-save-go"]').click();
+  const no = await until(async () => { const t = await dval(page); return /can.t tell/.test(t) ? t : null; }, 15000).catch(() => null), n = await el(page, (b, l) => b._checksOf(l).length, lid);
+  check('0.39.0b16 one that goes by what is too long to keep isn\'t saved at once: that it can\'t tell, and why, is said in the dialog', /can.t tell: .*Forecast.*forecast.*Save again to keep it all the same/.test(no || '') && n === 1, { no, n });
+  await fbq(page, '.modal [data-act="chk-save-go"]').click();
+  const two = await until(async () => { const c = await lastCheck(page, lid); return c && c.id !== one.id ? c : null; }, 15000).catch(() => null);
+  check('0.39.0b16 ... saved again it is kept, and names what isn\'t in it', !!two && JSON.stringify(two.start[FC].left) === '["forecast"]', two && two.start[FC]);
+  check('0.39.0b16 a check as it is kept: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+test('0.39.0b16 A check from an earlier version doesn\'t say since when things were so: recorded again, it does', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, {}, { one: true });
+  await fake.aged(3600, AWAY);
+  await addPiece(page, fake, EV, cfg('Evening light', 'turn_on', wet.slice(1)), [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'old', name: 'Someone in the hall', at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
+  const row = await until(() => el(page, (b, l) => { const r = b._checkResOf(l).get('old'); return r ? { says: r.says, why: b._$.drawer.querySelector('.ckr').textContent.replace(/\s+/g, ' ') } : null; }, lid), 15000).catch(() => null);
+  check('0.39.0b16 one that goes by it can\'t tell, and says what to do', !!row && row.says === 'cant' && /recorded before those were kept\. Record it again/.test(row.why) && /Away/.test(row.why), row);
+  await openRows(page);
+  await fbq(page, '.drawer .ckr [data-act="chk-again"]').first().click();
+  await fbq(page, '.modal [data-act="chk-save-go"]').waitFor();
+  const from = (await saw(page, 'modal', '.fbsec[data-key="ckfrom"]'))[0] || '';
+  check('0.39.0b16 ... recorded again, the dialog says since when is taken from the home as it is now, and of what', /since when .*taken from your home as it is now: .*Away/.test(from), from);
+  await fbq(page, '.modal [data-act="chk-save-go"]').click();
+  const c = await until(async () => { const x = await lastCheck(page, lid); return x && x.start[AWAY].age != null ? x : null; }, 15000).catch(() => null);
+  const says2 = await until(() => el(page, (b, l) => { const r = b._checkResOf(l).get('old'); return r && r.says !== 'cant' ? r.says : null; }, lid), 15000).catch(() => null);
+  check('0.39.0b16 ... and then it passes', !!c && c.start[AWAY].age >= 3600e3 && says2 === 'pass', { start: c && c.start[AWAY], says2 });
+  check('0.39.0b16 a check recorded again: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+test('0.39.0b16 A stretch of history starts with things as old as they were, and a recorded call with what it handed over', async ({ browser, fake }) => {
+  const { page, lid } = await ready(browser, fake, {}, { one: true });
+  const gate = { condition: 'template', value_template: "{{ room == 'hall' }}" }, at = Math.floor(Date.now() / 1000) - 7200;
+  await addPiece(page, fake, EV, Object.assign(cfg('Evening light', 'turn_on', wet.slice(1), [gate]), { variables: { room: "{{ 'hall' if trigger.entity_id is defined else 'none' }}" } }), [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  const row = (s, t) => ({ s, a: {}, lu: at + t }), play = async (before, call) => {
+    fake.history = { [AWAY]: [row('off', 0)], [MOTION]: call === undefined ? [row('off', 0), row('on', 10)] : [row('off', 0)], [LAMP]: [row('off', 0)] };
+    fake.past = { events: [], starts: call === undefined ? [] : [Object.assign({ t: at + 20, id: EV, source: '' }, call ? { call } : {})], heard: { items: [], since: {} }, before };
+    await el(page, (b) => { b._closeDrawer(); return b._openSandbox(); });
+    await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
+    return el(page, async (b, [f, l]) => {
+      await b._sbxHistory('at', { from: f * 1000, to: (f + 100) * 1000 });
+      const e = b._sbx.eng; await e.settle();
+      return { lamp: e.get(l).state, leaned: [...e.leaned.keys()], notes: e.log.filter((x) => x.kind === 'note' && x.code === 'handed').map((x) => x.text) };
+    }, [at, LAMP]);
+  };
+  const known = await play({ [AWAY]: [at - 3600, at - 3600] }), not = await play({});
+  check('0.39.0b16 off for an hour as the stretch begins is off for thirty seconds, ten seconds in', known.lamp === 'on' && !known.leaned.length, known);
+  check('0.39.0b16 ... and where the recorder doesn\'t say, that is what isn\'t known', JSON.stringify(not.leaned) === JSON.stringify([AWAY]), not);
+  const ago = { [AWAY]: [at - 3600, at - 3600] }, hall = await play(ago, { vars: { room: 'hall' }, conds: false }), bare = await play(ago, { vars: {}, conds: false }), nobody = await play(ago, null);
+  check('0.39.0b16 a recorded call is played with the variables it handed over, and one that handed over none with none', hall.lamp === 'on' && bare.lamp === 'off' && !hall.notes.length && !bare.notes.length, [hall, bare]);
+  check('0.39.0b16 ... one of which that isn\'t known says so, where the run goes by a name it may have handed over', nobody.notes.length === 1 && /isn't known. It uses room/.test(nobody.notes[0]), nobody);
+  check('0.39.0b16 what a stretch of history starts from: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
 test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, and it can be kept as a check', async ({ browser, fake }) => {
   const { page, lid } = await ready(browser, fake, {}, { one: true });
   const rule = (x) => ({ id: 'r' + x.k, name: x.k, at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off') }, steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [x] });
@@ -645,6 +739,8 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   // (0.39.0b11) the scenario kept as a check, with the ending wanted: it fails until that one wins
   const win = await saw(page, 'modal', '.fbsec[data-key="win"] button');
   check('0.39.0b11 it asks which of the two should win, each with how it leaves the lamp', win.join('|') === 'Evening light (on)|Night light off (off)', win);
+  const untold = await unheard(page, async (b, [l, who]) => { await b._cflKeep(who); return b._checksOf(l).length; }, [lid, EV]);
+  check('0.39.0b16 a conflict that can\'t be told as it would be kept isn\'t saved, and why is said', untold.n === 0 && /^Nothing saved\. .*can.t tell: since when it was so$/.test(untold.said), untold);
   await fbq(page, `.modal .fbsec[data-key="win"] [data-act="cfl-keep"][data-who="${EV}"]`).click();
   const ck = await until(() => el(page, (b, l) => { const c = b._checksOf(l)[0]; return c ? { name: c.name, expect: c.expect, steps: c.steps.filter((x) => x.op === 'set').map((x) => x.id + '=' + x.state), items: c.items } : null; }, lid), 8000).catch(() => null);
   check('0.39.0b11 ... kept as a check: the scenario that makes it happen, expecting the ending wanted', !!ck && ck.name === 'Bed Light: Evening light wins' && JSON.stringify(ck.expect) === JSON.stringify([{ k: 'state', id: LAMP, state: 'on' }]) && ck.steps.join() === `${AWAY}=on,${MOTION}=on` && ck.items.includes(EV) && ck.items.includes(NI), ck);

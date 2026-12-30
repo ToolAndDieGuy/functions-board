@@ -35,7 +35,7 @@ from .diagnostics import async_build as async_build_diagnostics
 from .fnlog import DAYS as LOG_DAYS
 from .gateway import Refused
 from .nodered import clean_groups
-from .pastevents import MAX_EVENTS, NoRecorder, async_past_events, async_whose, up_to
+from .pastevents import MAX_EVENTS, NoRecorder, async_before, async_past_events, async_whose, up_to
 from .reader import Unread
 from .setaside import LEVELS, MAX_NOTE
 from .snapshots import Snapshots
@@ -906,6 +906,8 @@ def ws_set_aside(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Optional("automations", default=list): vol.All([vol.All(str, vol.Match(r"^automation\.[a-z0-9_]+\Z"))], vol.Length(max=500)),
         # (0.39.0b16) the entities whose changes are asked about: whose doing each was
         vol.Optional("entities", default=list): vol.All([vol.All(str, vol.Match(r"^[a-z0-9_]+\.[a-z0-9_]+\Z"))], vol.Length(max=300)),
+        # ... and those since when it is asked that they had been so, as the period began
+        vol.Optional("before", default=list): vol.All([vol.All(str, vol.Match(r"^[a-z0-9_]+\.[a-z0-9_]+\Z"))], vol.Length(max=1000)),
         vol.Optional("limit", default=MAX_EVENTS): vol.All(int, vol.Range(min=1, max=MAX_EVENTS)),
     }
 )
@@ -941,7 +943,7 @@ async def ws_past_events(hass: HomeAssistant, connection: websocket_api.ActiveCo
             out["left_out"] = sorted({*out["left_out"], "automation_triggered"})
         out["starts"] = sorted(({"t": r[0], "id": eid, "source": "", "unattributed": True} for eid, runs in (watch.early()["runs"] if watch else {}).items() if eid in asked for r in runs if start <= r[0] <= end), key=lambda x: x["t"])
     out["heard"] = heard.between(msg["start"], msg["end"], msg["automations"]) if heard else {"items": [], "since": {}}
-    out["whose"] = await async_whose(hass, msg["entities"], start, end)
+    out["whose"], out["before"] = await async_whose(hass, msg["entities"], start, end), await async_before(hass, msg["before"], start)
     connection.send_result(msg["id"], out)
 
 

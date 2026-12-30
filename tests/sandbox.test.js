@@ -427,10 +427,14 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       check('D25 a device action it doesn\'t know: unsure', !rd.ok && rd.gaps.some((g) => g.why === 'action'), rd.gaps);
       // D10: captured with no attributes, the sensor has none in the replay, though it has some now
       const TP2 = { 'automation.watch': Object.assign({}, D['automation.watch'], { conditions: ["{{ states('sensor.t') == '3' and state_attr('sensor.t', 'secret_new') is none and states.sensor.t.last_changed == now() }}"] }) };
-      const seen = await runCheck(cleanCheck({ id: 'n6', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {} }, 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2));
+      const seen = await runCheck(cleanCheck({ id: 'n6', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {}, age: 0, still: 0 }, 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2));
       check('D10 a state captured with no attributes is replayed with none (not today\'s), at the check\'s own time', seen.ok, [seen.unsure, seen.res]);
+      // (0.39.0b16) one from before since when it was so was kept: that isn't made up, and it says how to have it
+      const before = await runCheck(cleanCheck({ id: 'n7', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {} }, 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2));
+      check('0.39.0b16 a check from before since when things were so was kept can\'t tell what goes by it, and asks to be recorded again', before.says === 'cant' && before.gaps.length === 1 && before.gaps[0].why === 'unsaid' && before.gaps[0].ids.join() === 'sensor.t', before.gaps);
       const vs = cleanCheck({ id: 'v1', steps: [{ op: 'run', id: 'automation.a', vars: { x: 1 } }, { op: 'run', id: 'script.b', vars: { x: 1 } }], expect: [{ k: 'ran', id: 'a.b' }] }).steps;
-      check('0.36.5 (D09) a run of an automation keeps no variables (Home Assistant runs one with none); a script\'s keeps its own', !('vars' in vs[0]) && vs[1].vars.x === 1, vs);
+      // (0.39.0b16: an automation's too, since its replay is handed them, as automation.trigger hands them on)
+      check('0.36.5 (D09) a run of an automation or a script keeps what it was handed', vs.every((s) => s.vars.x === 1), vs);
       // D23: over a limit, the cut is kept, and it can't pass
       const long = cleanCheck({ id: 'n7', at: at('20:00'), start: {}, steps: Array.from({ length: 101 }, () => ({ op: 'next' })), expect: [{ k: 'notran', id: 'automation.watch' }] });
       check('D23 a check over a limit keeps that it was cut', long.steps.length === 100 && JSON.stringify(long.cut) === '["steps"]', long.cut);
@@ -1593,7 +1597,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     p1.res.every((r) => r.ok) && unc(p1, 'input_select.m') && unc(p1, 'timer.t') && p3.ok, { p1: [p1.res, p1.gaps], p3: [p3.ok, p3.gaps] });
   check('0.39.0b16 ... a check made now keeps a select\'s options, however many: a pass', p2.ok && was['input_select.m'].attributes.options.length === 60, [p2.res, p2.gaps]);
   // (0.39.0b16) the sun moves 340 times a day by itself: shown where something came of it, there for a rule to go by all the same
-  const sky = new Sandbox(o({ 'light.a': S('off'), 'sun.sun': S('above_horizon', { elevation: 10, azimuth: 80 }) }, [{ id: 'automation.low', cfg: { triggers: [{ trigger: 'numeric_state', entity_id: 'sun.sun', attribute: 'elevation', below: -2 }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }] } }]));
+  // (at a time the sun is up, as it is said to be)
+  const sky = new Sandbox(Object.assign(o({ 'light.a': S('off'), 'sun.sun': S('above_horizon', { elevation: 10, azimuth: 80 }) }, [{ id: 'automation.low', cfg: { triggers: [{ trigger: 'numeric_state', entity_id: 'sun.sun', attribute: 'elevation', below: -2 }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }] } }]), { now: Date.parse('2026-07-01T18:00:00Z') }));
   await sky.start(); await sky.advance(864e5);
   const all = sky.log.filter((e) => e.key === 'sun.sun'), shown = lib.newsOf(sky.log).filter((e) => e.key === 'sun.sun'), went = shown.filter((e) => e.from === e.to);
   check('0.39.0b16 the sun moving is shown where it rose, set or started something, and not the other hundreds of times a day', all.length > 200 && shown.length <= 4 && went.length === 1 && sky.log.some((e) => e.kind === 'trigger' && e.cause === went[0].id), [all.length, shown.map((e) => [e.from, e.to, e.attrs])]);
@@ -1651,12 +1656,12 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const iso = (x) => (x == null ? null : new Date(x).toISOString().slice(0, 16)), Z = (t) => Date.parse(t + 'Z');
     const got = [iso(e._timeAt('00:10', Z('2026-11-01T04:30'))), iso(e._timeAt('08:00', Z('2026-03-08T04:30')))];
     check('0.38.0rc21 the next 00:10 on the day the clocks go back is tomorrow\'s, and the next 08:00 on the day they go forward is today\'s', got.join() === '2026-11-02T05:10,2026-03-08T12:00', got);
-    e.get = () => ({ state: '23:30:00', attributes: { has_date: false, has_time: true } });
+    e.shown = () => ({ state: '23:30:00', attributes: { has_date: false, has_time: true } });
     const off = iso(e._timeAt({ entity_id: 'input_datetime.alarm', offset: '01:00:00' }, Z('2026-07-01T04:30') - 1));
     check('0.38.0rc21 a helper\'s time moved past midnight by its offset comes round tonight, not a day late', off === '2026-07-01T04:30', off);
-    e.get = () => ({ state: '2026-07-01 09:00:00', attributes: { has_date: true, has_time: true } });
+    e.shown = () => ({ state: '2026-07-01 09:00:00', attributes: { has_date: true, has_time: true } });
     const dated = iso(e._timeAt('input_datetime.alarm', Z('2026-07-01T11:00')));
-    e.get = () => ({ state: '2026-07-04', attributes: { has_date: true, has_time: false } });
+    e.shown = () => ({ state: '2026-07-04', attributes: { has_date: true, has_time: false } });
     const day = iso(e._timeAt('input_datetime.alarm', Z('2026-07-01T11:00')));
     check('0.38.0rc21 a dated helper is a time in the home\'s zone, and one with only a date is that day\'s midnight', dated === '2026-07-01T13:00' && day === '2026-07-04T04:00', { dated, day });
     const dst = make({ 'light.porch': S('off') }, { 'automation.t': { triggers: [{ trigger: 'time', at: '00:10:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } }, { now: Z('2026-11-01T04:30') });

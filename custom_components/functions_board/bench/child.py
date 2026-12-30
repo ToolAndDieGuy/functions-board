@@ -1,5 +1,5 @@
 """The bench's process (0.39.0b16): asked on its standard input, a line of JSON at a time, and answering on its output. It has no other way in or
-out: every kind of socket is taken from it before Home Assistant is imported.
+out: from before Home Assistant is imported, Python refuses it every connection, every program and every file to write (_seal).
 
 Run by host.py, beside Home Assistant, and only there."""
 
@@ -29,23 +29,66 @@ import signal  # noqa: E402
 import traceback  # noqa: E402
 from typing import Any  # noqa: E402
 
+import orjson  # noqa: E402
+
+_dumps = orjson.dumps
+
+
+def _told(value: Any, default: Any = None, option: int | None = None) -> bytes:
+    """orjson reads a mapping where it lies in memory, and asks nobody: what isn't known of it is noted here (unsure.py). Before Home Assistant takes it by name."""
+    if (unsure := sys.modules.get("functions_bench.unsure")) is not None:
+        unsure.told_of(value)
+    return _dumps(value, default, option)
+
+
+# (by the name it has there: some of Home Assistant's libraries write code that names it)
+_told.__module__, _told.__name__, _told.__qualname__ = _dumps.__module__, "dumps", "dumps"
+orjson.dumps = _told  # type: ignore[assignment]
+
 from functions_bench import clock  # noqa: E402  (first of all: see there)
 
 # how many scenarios stay as they stand, for whoever goes on with one; how many homes; how many sets of configs; and how many of these stand set up
 LIVE, HOMES, SETS, READY = 4, 3, 60, 4
+LIMIT = 90  # seconds, for one thing asked: past what the host waits for it (host.py)
 PLAIN = ("", 0, 0.5, True, None, b"", (), [], {}, set(), dt.datetime.min, dt.timedelta(0))
 
 
+# what Python tells of before it does it (its audit events): every one that changes something outside this process, or reaches something there
+REFUSED = {
+    "os.chflags", "os.chmod", "os.chown", "os.exec", "os.kill", "os.killpg", "os.link", "os.mkdir", "os.posix_spawn", "os.remove", "os.removexattr", "os.rename", "os.rmdir", "os.setxattr",
+    "os.spawn", "os.symlink", "os.system", "os.truncate", "os.utime", "pty.spawn", "signal.pthread_kill", "subprocess.Popen",
+    "socket.bind", "socket.connect", "socket.getaddrinfo", "socket.gethostbyaddr", "socket.gethostbyname", "socket.getnameinfo", "socket.sendmsg", "socket.sendto", "socket.sethostname",
+}
+WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+
+
 def _seal() -> None:
-    """No way out of here: whatever an integration's code would try."""
+    """No way out of here, whatever an integration's code would try: Python asks this before it opens a file, a socket or a program, and it can't be taken
+    off again, here or in a copy of this process. (What only code of its own in C would do, Python isn't asked for.)"""
+
+    def ask(event: str, args: tuple[Any, ...]) -> None:
+        if event == "open":
+            # (one opened by its number is a pipe of this process's own)
+            path, mode, flags = args
+            if isinstance(path, int) or path == os.devnull or not (flags & WRITES if isinstance(flags, int) else set(mode or "") & set("wax+")):
+                return
+        elif event == "socket.__new__":
+            # (a loop wakes itself by a pair of the kind that has no address)
+            if args[1] == getattr(socket, "AF_UNIX", None):
+                return
+        elif event not in REFUSED:
+            return
+        raise PermissionError(f"the bench reaches nothing outside itself ({event})")
+
+    import ctypes.util  # noqa: PLC0415
     import socket  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
 
-    def no(*_: object, **__: object) -> None:
-        raise OSError("the bench has no network")
-
-    for name in ("connect", "connect_ex", "bind", "sendto", "sendmsg"):
-        setattr(socket.socket, name, no)
-    socket.getaddrinfo = socket.create_connection = no  # type: ignore[assignment]
+    # (Python would write a file to find out where a passing one can be, and run a program to find a library: asked by some as they are imported. There is
+    # no such place here; and no name for a library is this process's own, which has the system's)
+    tempfile.tempdir = os.devnull
+    ctypes.util.find_library = lambda name: None  # type: ignore[assignment]
+    sys.addaudithook(ask)
 
 
 class PlayError(Exception):
@@ -68,6 +111,7 @@ class Bench:
         # the sets played on before. The first scenario on one is played here, and what Python and Home Assistant work out once is worked out for
         # all the copies after it
         self.again: set[str] = set()
+        self.settled = False
         self.found: dict[str, set[str]] = {}  # configs → what of the home was gone by that they were not sent with, as told already
 
     def home(self, m: dict[str, Any]) -> Any:
@@ -117,10 +161,15 @@ class Bench:
             for kind in (Mapping, Sequence, Set, Iterable, Hashable):
                 for value in PLAIN:
                     isinstance(value, kind)
-            # (what is there by now is there for good: nothing goes through it again, here or in a copy)
+        return s
+
+    def settle(self) -> None:
+        """Once, after the first scenario of all has ended: what is left then is what Python and Home Assistant hold for good, and nothing goes through
+        that again. Never while one stands: what is there would be there for good too, each home and each scenario of it (0.39.0b16, an outside review)."""
+        if not self.settled and self.again and not self.ready and not self.live:
+            self.settled = True
             gc.collect()
             gc.freeze()
-        return s
 
     def play(self, m: dict[str, Any]) -> dict[str, Any]:
         """A scenario's steps, from the first: one that stands where they begin goes on from there."""
@@ -174,6 +223,10 @@ class Bench:
         source, sink = os.pipe()
         if os.fork() == 0:
             try:
+                # (it ends with its scenario, so what it was made of is gone through for nothing; and one that never ends has nobody else to end it, once the
+                # process it is a copy of is gone)
+                gc.freeze()
+                _within(LIMIT)
                 os.close(source)
                 try:
                     got = {"out": self._played(s, m)}
@@ -201,6 +254,12 @@ class Bench:
         return True
 
 
+def _within(seconds: int) -> None:
+    """This process has so long for what it does now, and is ended by the system if it takes longer: whoever would have ended it may be gone. (0: it is done)"""
+    if hasattr(signal, "alarm"):
+        signal.alarm(seconds)
+
+
 def main() -> None:
     # (Home Assistant goes first)
     with contextlib.suppress(AttributeError, OSError):
@@ -221,6 +280,7 @@ def main() -> None:
     out.write('{"ready":true}\n')
     for line in sys.stdin:
         m = json.loads(line)
+        _within(LIMIT)
         try:
             got: dict[str, Any] = {"out": getattr(bench, m["op"])(m)}
         except PlayError as err:
@@ -228,6 +288,9 @@ def main() -> None:
         except Exception as err:  # noqa: BLE001 - told, and the next one is asked
             got = {"error": f"{type(err).__name__}: {err}", "trace": traceback.format_exc()[-4000:]}
         out.write(json.dumps({"id": m.get("id"), **got}, default=str, separators=(",", ":")) + "\n")
+        del m, got
+        bench.settle()
+        _within(0)
 
 
 if __name__ == "__main__":

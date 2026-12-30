@@ -115,6 +115,8 @@ export const engineTold = {
   _noteText(e) {
     const name = e.key ? this._name(e.key) : '';
     switch (e.code) {
+      case 'handed': return T('sbx_handed', { name, what: e.what });
+      case 'counting': return T('sbx_counting', { name, ent: e.ent ? this._name(e.ent) : '', d: e.sec ? fmtDur(e.sec * 1000) : '' });
       case 'already': return T('sbx_already', { name, state: e.state });
       case 'from_into': return T('sbx_from_into', { name, ent: this._name(e.ent), to: e.to, from: toList(e.from).join(', ') });
       case 'vague': return T('sbx_vague', { name, what: this._vagueWords(e.vague) });

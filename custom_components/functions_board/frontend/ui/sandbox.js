@@ -1,4 +1,4 @@
-import { newsOf, sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { begun, newsOf, sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -169,23 +169,20 @@ export const sandboxPart = joinPart('sandbox', {
       // what you do from here, so the run can be kept as a check: the states it starts from, the clock, the steps
       const now = check ? check.at : Math.ceil(Date.now() / 1000) * 1000, states = Object.assign({}, this._hass.states);
       extras.forEach((x) => {
-        if (x.cfg && !states[x.id]) states[x.id] = { entity_id: x.id, state: 'off', attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' }, last_changed: new Date(now).toISOString(), last_updated: new Date(now).toISOString(), context: {} };
+        if (x.cfg && !states[x.id]) states[x.id] = { entity_id: x.id, state: 'off', attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' }, late: true };
         if (x.state) states[x.id] = x.state;
       });
       // (0.37.0rc3) a saved version's sandbox starts with its automations on and off as the version has them
       const verOff = [];
       if (this._ver && !check) Object.entries((this._ver.snap && this._ver.snap.items) || {}).forEach(([k, it]) => {
         if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || !states[k] || !(states[k].state === 'on' || states[k].state === 'off')) return;
-        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });
+        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off', late: true });
         if (!it.on) verOff.push(k);
       });
       // (0.37.2, N43) as captured: attributes and all (none captured: none, as a saved check is replayed), at the
       // check's own time; nothing of the home now is mixed in (its attributes, its times, its context)
-      if (check) {
-        const when = new Date(check.at || now).toISOString();
-        Object.entries(check.start).forEach(([k, v]) => { const was = states[k] || {}; states[k] = { entity_id: was.entity_id || k, state: v.state, attributes: v.attributes || {}, last_changed: v.last_changed || when, last_updated: v.last_updated || v.last_changed || when }; });
-      }
-      g.rec = { at: now, start: this._checkStart(states), items: ids.slice(), steps: [], answers: [] };
+      if (check) Object.assign(states, begun(states, check.start, now).states);
+      g.rec = { at: now, start: this._checkStart(states, now), items: ids.slice(), steps: [], answers: [] };
       const resolve = (ref) => {
         if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id);
         const t = this._tgt.get(ref);
@@ -465,11 +462,12 @@ export const sandboxPart = joinPart('sandbox', {
       let hist;
       let past;
       const hears = sbxHears(g.opts.items);
-      try { [hist, past] = await Promise.all([H.read(from, to), this._sbxPastOf(hears, from, to)]); }
+      let ages;
+      try { [hist, past, ages] = await Promise.all([H.read(from, to), this._sbxPastOf(hears, from, to), H.ages(from)]); }
       catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
       g.busy = false;
       if (this._sbx !== g) return;
-      const pe = sbxPast(past, hears, g.opts.items), h = sbxHistory(hist, { inputs, outputs, autos, from, to, events: pe.events, starts: pe.starts, short: this._sbxPastEnd(past) });
+      const pe = sbxPast(past, hears, g.opts.items), h = sbxHistory(hist, { inputs, outputs, autos, from, to, before: ages, events: pe.events, starts: pe.starts, short: this._sbxPastEnd(past) });
       // from the home as it was then, the same automations (and outside ones, whole home), the real changes in order
       const dw = this._dw.state;
       await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);
@@ -531,6 +529,9 @@ export const sandboxPart = joinPart('sandbox', {
       const ask = (ids, from, to) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
         include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false }) : Promise.resolve({}));
       return { inputs, outputs, writes, autos, capped: ins.length > 300 || outs.length > 300,
+        // (0.39.0b16) since when each of them had been so at a moment: Home Assistant's history doesn't say (pastevents.py: before)
+        ages: async (at) => (this._storeMode !== 'shared' ? {} : ((await this._ws({ type: 'functions_board/past_events', start: at / 1000, end: at / 1000, before: [...new Set(inputs.concat(autos, outputs))].slice(0, 1000) },
+          { optional: 'without it, since when things were so is told as not known', fallback: null })) || {}).before || {}),
         read: async (from, to) => { const [a, b] = await Promise.all([ask(inputs.concat(autos), from, to), ask(outputs, from, to)]); return Object.assign({}, a, b); } };
     },
     // (0.39.0b11) under a fold, what the record has of each thing the replay went by: from when, how many changes; and of each
@@ -603,9 +604,9 @@ export const sandboxPart = joinPart('sandbox', {
     // (0.37.0rc3) a number moved to a value over a time, in ten steps: one thing done, each step recorded
     async _sbxRamp() {
       const d = this._$.drawer, g = this._sbx, id = (d.querySelector('.sbramp') || {}).value, to = parseFloat((d.querySelector('.sbrampto') || {}).value), ms = +((d.querySelector('.sbrampms') || {}).value);
-      const from = id && g.eng.get(id) ? parseFloat(g.eng.get(id).state) : NaN;
+      const from = id && g.eng.shown(id) ? parseFloat(g.eng.shown(id).state) : NaN;
       if (!isFinite(from) || !isFinite(to) || !(ms > 0)) { this._toast(T('sbx_ramp_bad')); return; }
-      const N = 10, dec = Math.max((String(g.eng.get(id).state).split('.')[1] || '').length, (String(to).split('.')[1] || '').length, 1);
+      const N = 10, dec = Math.max((String(g.eng.shown(id).state).split('.')[1] || '').length, (String(to).split('.')[1] || '').length, 1);
       await this._sbxDo(async (e) => {
         for (let i = 1; i <= N; i++) {
           const a = { op: 'advance', ms: Math.round(ms / N) }, b = { op: 'set', id, state: (from + (to - from) * i / N).toFixed(dec) };

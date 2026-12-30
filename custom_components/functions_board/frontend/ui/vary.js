@@ -1,4 +1,4 @@
-import { btn, canon, checkVariations, cmpPut, dialog, dialogFoot, errText, esc, fold, P, row, isRule, sbxWaitsIn, shrinkCheck, shrinkVariation, T, tag, uid, unhtml, VARY_ORDER, varyExpect, varyOutcome } from '../lib/index.js';
+import { btn, canon, checkVariations, cmpPut, dialog, dialogFoot, errText, esc, fold, P, row, isRule, sbxWaitsIn, shrinkCheck, shrinkVariation, T, tag, uid, unhtml, VARY_ORDER, varyKept, varyOutcome } from '../lib/index.js';
 
 // how many more runs shortening may take, over every variation that breaks
 const SHRINK_RUNS = 60;
@@ -57,7 +57,7 @@ export const varyPart = {
         // (the check fails as it is: the steps that failure needs)
         // (a rule broken at some moment: what is expected at the end has no such moment, and less of the scenario says less of it)
         const firstBad = (r) => r.res.findIndex((x, i) => isRule(held.expect[i]) && x.says === 'broken' && x.at != null);
-        if (firstBad(base) >= 0) { const s = await shrinkCheck(held, firstBad(base), go, 20, base); budget -= s.runs; if (s.cut) v.short = s; if (!mine()) return; }
+        if (firstBad(base) >= 0) { const s = await shrinkCheck(held, firstBad(base), go, 20, base); budget -= s.runs; if (s.cut) { s.res = (await go(s.check)).res; v.short = s; } if (!mine()) return; }
         for (const x of made.list) {
           const r = await go(x.check);
           if (!mine()) return;
@@ -120,7 +120,7 @@ export const varyPart = {
     _varyCheck(key) {
       const v = this._vary;
       if (!v) return null;
-      if (key === 'short') return v.short ? { check: v.short.check, name: T('vary_name_short', { name: v.name }) } : null;
+      if (key === 'short') return v.short ? { check: v.short.check, res: v.short.res, was: v.base.res, name: T('vary_name_short', { name: v.name }) } : null;
       const x = v.list.find((y) => y.key === key);
       return x ? { check: (x.short || x).check, res: x.res, name: `${v.name}: ${unhtml(this._varyWhat(x.what))}` } : null;
     },
@@ -136,10 +136,12 @@ export const varyPart = {
     async _varyKeep(key) {
       const v = this._vary, s = this._varyCheck(key);
       if (!v || !s || this._ver) return;
-      const expect = s.res ? varyExpect(v.own.expect, s.res) : v.own.expect, id = v.ids.get(key) || uid(), name = s.name.slice(0, 160);
+      const { expect, broke } = varyKept(v.own.expect, s.res, s.was), id = v.ids.get(key) || uid(), name = s.name.slice(0, 160);
       v.ids.set(key, id);
-      const c = this._checkMade(Object.assign({}, s.check, { id, name, expect, start: this._checkCapture(v.label, { states: this._hass.states, had: s.check.start, expect, items: s.check.items }).start }), (x) => this._toast(x));
+      const c = this._checkMade(Object.assign({}, s.check, { id, name, expect, start: this._checkCapture(v.label, { states: this._hass.states, at: s.check.at, had: s.check.start, expect, items: s.check.items }).start }), (x) => this._toast(x));
       if (!c) return;
+      const heard = await this._checkHeard(v.label, c, new Set(broke.map(canon)));
+      if (heard.cant || heard.other) { this._toast(T('chk_not_kept', { name, why: heard.cant || heard.other })); return; }
       const r = await this._boardChange([{ op: 'check', label: v.label, id, on: null, to: c }], { label: v.label, text: T('chk_u_save', { name }) });
       if (!r.ok) { this._toast(r.said); return; }
       this._toast(P('sbx_ex_kept_n', 1), [{ text: T('undo'), fn: this._undoLast() }]);

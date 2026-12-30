@@ -1226,8 +1226,8 @@
  {
   "name": "sandbox: a power cut cuts nothing",
   "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
-  "find": "g.cut.set(id, eng.get(id).state); steps.push({ op: 'set', id, state: 'unavailable' });",
-  "replace": "g.cut.set(id, eng.get(id).state);",
+  "find": "g.cut.set(id, eng.shown(id).state); steps.push({ op: 'set', id, state: 'unavailable' });",
+  "replace": "g.cut.set(id, eng.shown(id).state);",
   "suite": "board-sandbox",
   "expect": "power cut",
   "only": "0.11.2 the sandbox: summaries"
@@ -1296,8 +1296,8 @@
  {
   "name": "sandbox: whole home isn't kept for a saved check",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      g.rec = { at: now, start: this._checkStart(states), items: ids.slice(), steps: [], answers: [] };",
-  "replace": "      g.rec = { at: now, start: this._checkStart(states), items: ids.filter((k) => !outside.has(k)), steps: [], answers: [] };",
+  "find": "start: this._checkStart(states, now), items: ids.slice(), steps: [], answers: [] };",
+  "replace": "start: this._checkStart(states, now), items: ids.filter((k) => !outside.has(k)), steps: [], answers: [] };",
   "suite": "board-sandbox",
   "expect": "outside automations that took part",
   "only": "0.11.2 the sandbox, whole home"
@@ -5066,35 +5066,35 @@
  },
  {
   "name": "checks: captured empty attributes filled from now (0.36.4, D10)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "const attributes = Object.assign({}, v.attributes),",
-  "replace": "const attributes = Object.assign({}, Object.keys(v.attributes || {}).length ? {} : (live[k] || {}).attributes, v.attributes),",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "state: String(s.state), attributes: Object.assign({}, s.attributes), last_changed: iso(",
+  "replace": "state: String(s.state), attributes: Object.assign({}, Object.keys(s.attributes || {}).length ? {} : (live || {}).attributes, s.attributes), last_changed: iso(",
   "suite": "sandbox",
   "expect": "D10 a state captured with no attributes"
  },
  {
   "name": "checks: what a select or a timer is set up with, gone by without a word (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "attributes[of] = here; lent.add(k); }",
-  "replace": "attributes[of] = here; }",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "b.attributes[own] = here; lent.push(k);",
+  "replace": "b.attributes[own] = here;",
   "suite": "sandbox",
   "expect": "left out of a check's capture: the home's is gone by, and said"
  },
  {
   "name": "checks: what a select or a timer is set up with, said where nothing was told to it (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "[...lent].filter((id) => eng.log.some((e) => e.kind === 'call' && (e.ents || []).includes(id)))",
-  "replace": "[...lent]",
+  "find": "lent.filter((id) => eng.log.some((e) => e.kind === 'call' && (e.ents || []).includes(id)))",
+  "replace": "lent",
   "suite": "sandbox",
   "expect": "left out of a check's capture: the home's is gone by, and said"
  },
  {
   "name": "checks: a select's many options left out of what a check starts from (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "(n === setUp(k) ? 3000 : 400)",
-  "replace": "400",
-  "suite": "sandbox",
-  "expect": "a check made now keeps a select's options"
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": " || (k === own && n <= START_SET_UP)",
+  "replace": "",
+  "suite": "start",
+  "expect": "what a select or a timer is set up with is kept whoever goes by it"
  },
  {
   "name": "sandbox: the sun's every move shown (0.39.0b16)",
@@ -5193,14 +5193,6 @@
   "replace": "frac = 0;",
   "suite": "tune",
   "expect": "D11"
- },
- {
-  "name": "checks: an automation's run keeps variables its replay ignores (0.36.5, D09)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "Object.keys(x.vars).length && !x.id.startsWith('automation.') ? { vars: plain(x.vars) } : {});",
-  "replace": "Object.keys(x.vars).length ? { vars: plain(x.vars) } : {});",
-  "suite": "sandbox",
-  "expect": "D09"
  },
  {
   "name": "tplPut: another template at the place replaced (0.36.5, D22)",
@@ -9662,7 +9654,7 @@
  {
   "name": "sandbox: a version's sandbox starts with automations on and off as now (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });",
+  "find": "        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off', late: true });",
   "replace": "",
   "suite": "core-versions",
   "only": "A version's tab and its sandbox have the auto",
@@ -10665,8 +10657,8 @@
  {
   "name": "sandbox: a check's start takes the live attributes when none were captured (0.37.2, N43)",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "states[k] = { entity_id: was.entity_id || k, state: v.state, attributes: v.attributes || {}, last_changed: v.last_changed || when,",
-  "replace": "states[k] = { entity_id: was.entity_id || k, state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : was.attributes || {}, last_changed: v.last_changed || when,",
+  "find": "if (check) Object.assign(states, begun(states, check.start, now).states);",
+  "replace": "if (check) Object.entries(begun(states, check.start, now).states).forEach(([k, s]) => { states[k] = Object.assign({}, s, { attributes: Object.keys(s.attributes || {}).length ? s.attributes : (states[k] || {}).attributes || {} }); });",
   "suite": "board-sandbox",
   "only": "0.37.2 a saved check replayed",
   "expect": "0.37.2 replayed from a check"
@@ -10692,7 +10684,7 @@
  {
   "name": "0.37.2 N23: a saved check captures only the board's boxes",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "start: this._checkCapture(d.label, { states: d.real, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect }).start",
+  "find": "start: this._checkCapture(d.label, { states: d.real, at: d.rec.at, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect }).start",
   "replace": "start: d.rec.start",
   "suite": "board-sandbox",
   "only": "0.37.2 a saved check",
@@ -17456,8 +17448,8 @@
  {
   "name": "compare: a helper's edited settings aren't tried",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (start[k]) start[k] = Object.assign({}, start[k], { attributes:",
-  "replace": "if (false) start[k] = Object.assign({}, start[k], { attributes:",
+  "find": "if (start[k]) start[k] = startWith(start[k], { attributes:",
+  "replace": "if (false) start[k] = startWith(start[k], { attributes:",
   "suite": "compare",
   "expect": "a helper's edited settings are what the edited run has"
  },
@@ -20502,8 +20494,8 @@
  {
   "name": "stored: a part this board writes isn't one it knows",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "run: ['id', 'conds', 'ti', 'vars']",
-  "replace": "run: ['id', 'conds', 'ti']",
+  "find": "run: ['id', 'conds', 'ti', 'vars', 'unsaid']",
+  "replace": "run: ['id', 'conds', 'ti', 'unsaid']",
   "suite": "rules",
   "expect": "stored: every step and expectation this board keeps reads back the same"
  },
@@ -25200,8 +25192,8 @@
  {
   "name": "vary: kept, it expects what the other came to (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/vary.js",
-  "find": "const expect = s.res ? varyExpect(v.own.expect, s.res) : v.own.expect, id =",
-  "replace": "const expect = v.own.expect, id =",
+  "find": "varyKept(v.own.expect, s.res, s.was)",
+  "replace": "varyKept(v.own.expect, null)",
   "suite": "board-rules",
   "only": "Variations of a saved check",
   "expect": "0.39.0b11 ... which expects what came of it there"
@@ -25279,7 +25271,7 @@
  {
   "name": "conflict: kept without what it starts from (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/conflict.js",
-  "find": "start: checkStart(r.states, { need: r.reads.concat(c.entity) }).start",
+  "find": "start: checkStart(r.states, { at: r.at, need: r.reads.concat(c.entity) }).start",
   "replace": "start: {}",
   "suite": "board-rules",
   "only": "A conflict looked into",
@@ -26932,8 +26924,8 @@
  {
   "name": "backend: whose changes it can't read fails the rest (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "        return await get_instance(hass).async_add_executor_job(_whose, hass, tuple(entities), start, end)\n    except Exception",
-  "replace": "        return await get_instance(hass).async_add_executor_job(_whose, hass, tuple(entities), start, end)\n    except KeyError",
+  "find": "async_add_executor_job(read, hass, tuple(entities), *when)\n    except Exception",
+  "replace": "async_add_executor_job(read, hass, tuple(entities), *when)\n    except KeyError",
   "suite": "backend",
   "expect": "test_whose_it_was_is_not_known_where"
  },
@@ -27165,7 +27157,7 @@
  {
   "name": "past: a start by hand in the record isn't played (0.39.0b16, E)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
-  "find": "  hand.forEach((s) => starts.push({ t: Math.round(s.t * 1000), id: s.id, ti: null, hand: true }));\n",
+  "find": "  hand.forEach((s) => starts.push(Object.assign({ t: Math.round(s.t * 1000), id: s.id, ti: null, hand: true }, s.call ? { call: s.call } : {})));\n",
   "replace": "",
   "suite": "compare",
   "expect": "and a start by hand that Home Assistant recorded is played"
@@ -27173,8 +27165,8 @@
  {
   "name": "past: a start by hand asks the automation's conditions (0.39.0b16, E)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
-  "find": "conds: !x.hand, ti: x.ti }",
-  "replace": "conds: true, ti: x.ti }",
+  "find": ": { conds: false, unsaid: true });",
+  "replace": ": { conds: true, unsaid: true });",
   "suite": "compare",
   "expect": "its conditions aren't asked then"
  },
@@ -27288,8 +27280,8 @@
  {
   "name": "run evidence: save an example without checking its replay (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "broken.some((q) => q.own)) return stop(y.c);",
-  "replace": "false) return stop(y.c);",
+  "find": "if (aim ? !broken.some(it) : as.own.length) return stop(y.c);",
+  "replace": "",
   "suite": "board-explore",
   "expect": "Evidence requires the whole selection",
   "only": "Evidence of an unknown decision"
@@ -27427,7 +27419,7 @@
  {
   "name": "explore: Keep saves a scenario that can't be told, without a word (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "if (r.says === 'cant' || r.says === 'idle') return stop(y.c, r.unsure);",
+  "find": "          if (as.cant != null) return stop(y.c, as.cant);\n",
   "replace": "",
   "suite": "board-explore",
   "only": "Keep asks what Checks will say",
@@ -27564,17 +27556,17 @@
  },
  {
   "name": "bench: a thing read that isn't known is read without a word (0.39.0b16)",
-  "file": "custom_components/functions_board/bench/record.py",
-  "find": "            rec.lean(self.entity_id, \"\")\n        return self._state",
-  "replace": "            pass\n        return self._state",
+  "file": "custom_components/functions_board/bench/unsure.py",
+  "find": "        self._look(\"\")\n        return self._state",
+  "replace": "        return self._state",
   "suite": "services",
   "expect": "0\\.39\\.0b16 \\.\\.\\. a condition on it, and an automation that listens for it, neither"
  },
  {
   "name": "bench: ... nor an attribute of it (0.39.0b16)",
-  "file": "custom_components/functions_board/bench/record.py",
-  "find": "is_dim(self._entity, key):\n            rec.lean(self._entity, key)",
-  "replace": "is_dim(self._entity, key):\n            pass",
+  "file": "custom_components/functions_board/bench/unsure.py",
+  "find": "        self._look(key if isinstance(key, str) else None)\n        return super().get(key, default)",
+  "replace": "        return super().get(key, default)",
   "suite": "services",
   "expect": "0\\.39\\.0b16 \\.\\.\\. nor a template that reads it"
  },
@@ -27597,8 +27589,8 @@
  {
   "name": "bench: an answer nobody here can know is taken for none (0.39.0b16)",
   "file": "custom_components/functions_board/bench/record.py",
-  "find": "            rec.unanswered.add(self._svc)",
-  "replace": "            pass",
+  "find": "                rec.unanswered.add(svc)\n                rec.doubt()",
+  "replace": "                pass",
   "suite": "services",
   "expect": "0\\.39\\.0b16 what a service answers isn't known, and what goes by it can't be told"
  },
@@ -27789,8 +27781,8 @@
  {
   "name": "bench: a toggle of what isn't known is known (0.39.0b16)",
   "file": "custom_components/functions_board/bench/calls.py",
-  "find": "            rec.blur(eid, dim | moved",
-  "replace": "            0 and rec.blur(eid, dim | moved",
+  "find": "        if dim:\n            rec.hangs[eid] = dim\n",
+  "replace": "        if False:\n            rec.hangs[eid] = dim\n",
   "suite": "services",
   "expect": "0\\.39\\.0b16 a toggle of what isn't known isn't known, and turning it on is"
  },
@@ -28140,9 +28132,9 @@
  },
  {
   "name": "bench: ... and nobody says that it isn't known (0.39.0b16)",
-  "file": "custom_components/functions_board/bench/play.py",
-  "find": "                self.stage.rec.blur(eid, odd, silent=True)",
-  "replace": "                pass",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "            if k not in own:\n                self.rec.begins(k, left)",
+  "replace": "            pass",
   "suite": "backend",
   "expect": "test_an_attribute_is_what_it_is_at_home"
  },
@@ -28398,5 +28390,493 @@
   "replace": "        pass",
   "suite": "rules",
   "expect": "the suite ran to the end"
+ },
+ {
+  "name": "checks: what an automation's run was handed isn't kept (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "Object.keys(x.vars).length ? { vars: plain(x.vars) } : {}, x.unsaid",
+  "replace": "Object.keys(x.vars).length && !x.id.startsWith('automation.') ? { vars: plain(x.vars) } : {}, x.unsaid",
+  "suite": "start",
+  "expect": "a recorded call with variables is played with them"
+ },
+ {
+  "name": "start: since when it had been so isn't kept (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "age == null ? {} : { age, still:",
+  "replace": "true ? {} : { age, still:",
+  "suite": "start",
+  "expect": "for how long it had been so, and for how long nothing of it had been another"
+ },
+ {
+  "name": "start: a time after the start is since when it was so (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "Number.isFinite(t) && t <= at ? Math.round(at - t) : null",
+  "replace": "Number.isFinite(t) ? Math.max(0, Math.round(at - t)) : null",
+  "suite": "start",
+  "expect": "since when nobody knows, or a time after the start"
+ },
+ {
+  "name": "start: what is too long goes without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": " else left.push(k);",
+  "replace": "",
+  "suite": "start",
+  "expect": "a long attribute is kept where something goes by the entity, and named where it isn't kept"
+ },
+ {
+  "name": "start: ... though something goes by it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "(n <= START_ATTR || need ||",
+  "replace": "(n <= START_ATTR ||",
+  "suite": "start",
+  "expect": "a long attribute is kept where something goes by the entity"
+ },
+ {
+  "name": "start: turned the other way it is as old as it was (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "{ delete out.age; delete out.still; }",
+  "replace": "{ /* as it was */ }",
+  "suite": "start",
+  "expect": "turned the other way it is of no known age"
+ },
+ {
+  "name": "start: a part of a newer board's is let go of without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "Object.keys(s).every((k) => PARTS.has(k))",
+  "replace": "true",
+  "suite": "start",
+  "expect": "a part this board doesn't know is noticed"
+ },
+ {
+  "name": "start: one from before says nothing of what may be missing (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "known ? {} : { late: true }",
+  "replace": "{}",
+  "suite": "start",
+  "expect": "played, it has been so since that long before"
+ },
+ {
+  "name": "start: recorded again it doesn't take the home's (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "of && of.age != null ? {} : { age: 0, still: 0 }",
+  "replace": "{ age: 0, still: 0 }",
+  "suite": "start",
+  "expect": "one from before, recorded again"
+ },
+ {
+  "name": "replay: history begins as old as the stretch of it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/replay.js",
+  "find": "agesOf((o.before || {})[id], o.from)",
+  "replace": "agesOf([o.from / 1000, o.from / 1000], o.from)",
+  "suite": "start",
+  "expect": "a stretch of history starts with things as old as the recorder has them"
+ },
+ {
+  "name": "compare: one side of it begins with no ages (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "  const start = Object.assign({}, c.start), states = Object.assign({}, o.states);",
+  "replace": "  const start = Object.fromEntries(Object.entries(c.start).map(([k, s]) => [k, { state: s.state, attributes: s.attributes }])), states = Object.assign({}, o.states);",
+  "suite": "start",
+  "expect": "Compare plays both versions from it"
+ },
+ {
+  "name": "past: what a call handed over isn't played (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "Object.keys(x.call.vars || {}).length ? { vars: x.call.vars } : {}",
+  "replace": "{}",
+  "suite": "start",
+  "expect": "a recorded call with variables is played with them"
+ },
+ {
+  "name": "past: ... nor that its conditions were asked (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "conds: x.call.conds === true",
+  "replace": "conds: false",
+  "suite": "start",
+  "expect": "its conditions are asked where the call said so"
+ },
+ {
+  "name": "past: one of which nobody knows what it handed over handed over nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "{ conds: false, unsaid: true }",
+  "replace": "{ conds: false }",
+  "suite": "start",
+  "expect": "one of which nobody knows what it handed over isn't taken for one with nothing"
+ },
+ {
+  "name": "bench: a name such a call may have given a value is read without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            rec.add(\"note\", run.key, cause=run.cause, code=\"handed\", what=key, gap=\"handed\", warn=True)\n            run.unsaid[key] = True\n            rec.doubt()\n",
+  "replace": "            run.unsaid[key] = True\n",
+  "suite": "start",
+  "expect": "one of which nobody knows what it handed over isn't taken for one with nothing"
+ },
+ {
+  "name": "bench: a group of what isn't known is known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "        if took:\n            self.blur(group, took, silent=True)",
+  "replace": "        if False:\n            pass",
+  "suite": "start",
+  "expect": "a switch toggled from what nobody knows, and a group it is in"
+ },
+ {
+  "name": "history: since when things had been so isn't asked for (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "before: ages, events: pe.events",
+  "replace": "before: {}, events: pe.events",
+  "suite": "board-rules",
+  "expect": "off for an hour as the stretch begins is off for thirty seconds",
+  "only": "A stretch of history starts"
+ },
+ {
+  "name": "check: saved without being heard as it is kept (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (d.told !== mark) {",
+  "replace": "      if (false) {",
+  "suite": "board-rules",
+  "expect": "one that goes by what is too long to keep isn't saved at once",
+  "only": "A check is played again as it is kept"
+ },
+ {
+  "name": "check: one kept for the rule it breaks is held up by it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "r.own.filter((q) => !(broke && broke.has(canon(q.x))))",
+  "replace": "r.own",
+  "suite": "board-rules",
+  "expect": "and fails until what broke it is put right",
+  "only": "looks for a way to break"
+ },
+ {
+  "name": "check: recorded again, whose since when is the home's isn't said (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "this._checkSaveDlg({ label, id, on, c, filled })",
+  "replace": "this._checkSaveDlg({ label, id, on, c })",
+  "suite": "board-rules",
+  "expect": "the dialog says since when is taken from the home as it is now",
+  "only": "A check from an earlier version"
+ },
+ {
+  "name": "vary: one that can't be told is kept without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "if (heard.cant || heard.other) {",
+  "replace": "if (false) {",
+  "suite": "board-rules",
+  "expect": "a variation that can't tell as it would be kept isn't saved",
+  "only": "Variations of a saved"
+ },
+ {
+  "name": "conflict: one that can't be told is kept without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/conflict.js",
+  "find": "if (heard.cant) {",
+  "replace": "if (false) {",
+  "suite": "board-rules",
+  "expect": "a conflict that can't be told as it would be kept isn't saved",
+  "only": "A conflict looked into"
+ },
+ {
+  "name": "sandbox: what is shown counts as gone by (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
+  "find": "  shown(id) {\n",
+  "replace": "  shown(id) { return this.dim[id] && !this.busyShown ? this._seen(id, Object.assign({}, ((this.busyShown = true), this.shown(id)), (this.busyShown = false, {}))) : this._as(id); }\n  _as(id) {\n",
+  "suite": "board-rules",
+  "expect": "saved with a run still going: nothing is proposed of that run",
+  "only": "A check that ends with a run not over"
+ },
+ {
+  "name": "bench: nothing is counting as a scenario begins (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "        triggers.counting(self.stage)\n",
+  "replace": "",
+  "suite": "start",
+  "expect": "two minutes later it starts, as it would at home"
+ },
+ {
+  "name": "bench: what has been so for longer than it asks starts it again (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "            if ago >= for_:\n                continue\n",
+  "replace": "",
+  "suite": "start",
+  "expect": "open for ten it has started already"
+ },
+ {
+  "name": "bench: what may be counting is told of nobody (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "                rec.add(\"note\", who, cause=None, code=\"counting\"",
+  "replace": "                rec.add(\"note\", who, cause=None, code=\"nothing\"",
+  "suite": "start",
+  "expect": "open since nobody knows when is said"
+ },
+ {
+  "name": "bench: a trigger that asks what it was before is taken to have been told (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "for k in (\"from\", \"not_from\"))",
+  "replace": "for k in ())",
+  "suite": "start",
+  "expect": "what it was before nobody knows"
+ },
+ {
+  "name": "bench: ... and nothing doubts it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "                if doubt:\n",
+  "replace": "                if False:\n",
+  "suite": "start",
+  "expect": "what it was before nobody knows"
+ },
+ {
+  "name": "bench: a run that goes by what it was before goes by nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "                if counts:\n",
+  "replace": "                if False:\n",
+  "suite": "start",
+  "expect": "what it was before nobody knows"
+ },
+ {
+  "name": "bench: a number in its range counts for nobody (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "                if quietly(so):\n                    later(now + 0.001, who, conf, eid, so, False)\n                continue",
+  "replace": "                continue",
+  "suite": "start",
+  "expect": "a number in its range, a template or an attribute"
+ },
+ {
+  "name": "bench: nor does a template (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "            if ago < for_ and quietly(so):",
+  "replace": "            if False:",
+  "suite": "start",
+  "expect": "a number in its range, a template or an attribute"
+ },
+ {
+  "name": "bench: a template asked of it takes its chances (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "        self.chance = chances\n",
+  "replace": "",
+  "suite": "start",
+  "expect": "a template asked of a scenario is no part of it"
+ },
+ {
+  "name": "bench: ... and what it reads is the scenario's (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            for k, v in own.items():\n                setattr(self, k, v)\n\n    def lean",
+  "replace": "            pass\n\n    def lean",
+  "suite": "start",
+  "expect": "a template asked of a scenario is no part of it"
+ },
+ {
+  "name": "bench: ... and nobody says that it goes by what isn't known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            unsure = self.since is not None",
+  "replace": "            unsure = False",
+  "suite": "start",
+  "expect": "and its own answer says where it goes by what isn't known"
+ },
+ {
+  "name": "host: one that is closed starts another for whoever waits (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "        if self.closed:\n            raise Closed\n        env = {",
+  "replace": "        env = {",
+  "suite": "backend",
+  "expect": "test_one_that_ended_isnt_started_again_once_closed"
+ },
+ {
+  "name": "host: one closed while it is being started goes on (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "        if self.closed:\n            await self.gone()\n            raise Closed\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_closed_while_one_is_started"
+ },
+ {
+  "name": "host: closed, and nobody waits for its processes to be gone (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "        await asyncio.gather(*(w.close() for w in self.workers))\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_closed_while_it_is_asked"
+ },
+ {
+  "name": "host: Python leaves its files beside the code (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "sys.executable, \"-B\", str(self.source",
+  "replace": "sys.executable, str(self.source",
+  "suite": "backend",
+  "expect": "test_it_is_given_what_it_needs_and_no_more"
+ },
+ {
+  "name": "set-up: unloaded, the sandbox goes on (0.39.0b16)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "await bench.close()",
+  "replace": "bench.end()",
+  "suite": "backend",
+  "expect": "test_the_integration_is_unloaded_and_loaded_again"
+ },
+ {
+  "name": "bench: the seal isn't put on (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/child.py",
+  "find": "    sys.addaudithook(ask)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_it_reaches_nothing"
+ },
+ {
+  "name": "bench: a file can be written (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/child.py",
+  "find": "not (flags & WRITES if isinstance(flags, int) else set(mode or \"\") & set(\"wax+\"))",
+  "replace": "True",
+  "suite": "backend",
+  "expect": "test_it_reaches_nothing"
+ },
+ {
+  "name": "bench: a connection can be made by the kind that has an address (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/child.py",
+  "find": "            if args[1] == getattr(socket, \"AF_UNIX\", None):\n                return",
+  "replace": "            return",
+  "suite": "backend",
+  "expect": "test_it_reaches_nothing"
+ },
+ {
+  "name": "bench: what Home Assistant's caches hold of a home stays (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "    for clear in _KEEPS:\n        clear()\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_it_keeps_nothing_of_the_ones_that_ended"
+ },
+ {
+  "name": "bench: what stands is kept for good at every home (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/child.py",
+  "find": "if not self.settled and self.again and not self.ready and not self.live:",
+  "replace": "if True:",
+  "suite": "backend",
+  "expect": "test_it_keeps_nothing_of_the_ones_that_ended"
+ },
+ {
+  "name": "unsure: all of it read at once is read without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/unsure.py",
+  "find": "        self._look(None)\n        return plain(self, *args, **kwargs)",
+  "replace": "        return plain(self, *args, **kwargs)",
+  "suite": "backend",
+  "expect": "test_every_way_python_has"
+ },
+ {
+  "name": "unsure: a time is as sure as if it were known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/unsure.py",
+  "find": "    if not (above or below):\n        look(what)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_time_is_as_sure_as_it_can_be"
+ },
+ {
+  "name": "unsure: ... or never is (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/unsure.py",
+  "find": "    if not (above or below):\n        look(what)",
+  "replace": "    look(what)",
+  "suite": "backend",
+  "expect": "test_a_time_is_as_sure_as_it_can_be"
+ },
+ {
+  "name": "unsure: written as JSON it is read without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/unsure.py",
+  "find": "        if isinstance(value, Watched):\n            value._look(None)  # noqa: SLF001\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_one_question_in_every_spelling"
+ },
+ {
+  "name": "past: what a call handed over isn't read (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "                row[\"call\"] = call\n",
+  "replace": "                pass\n",
+  "suite": "backend",
+  "expect": "test_what_a_call_handed_over"
+ },
+ {
+  "name": "past: which of two calls it was is a guess (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "    return told[-1] if all(names(data) for data in made if data is not None) or all(x == told[0] for x in told) else None",
+  "replace": "    return told[-1]",
+  "suite": "backend",
+  "expect": "test_what_a_call_handed_over"
+ },
+ {
+  "name": "past: a call that can't be read handed over nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "    if not made or None in made:\n        return None",
+  "replace": "    if not made:\n        return None\n    made = [m or {} for m in made]",
+  "suite": "backend",
+  "expect": "test_what_a_call_handed_over"
+ },
+ {
+  "name": "past: since when it was so is when it was last written (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "out[eid] = [row[0] or row[1], row[1]]",
+  "replace": "out[eid] = [row[1], row[1]]",
+  "suite": "backend",
+  "expect": "test_since_when_things_had_been_so"
+ },
+ {
+  "name": "told: that it may be waiting already isn't said in words (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/told.js",
+  "find": "case 'counting':",
+  "replace": "case 'counting_':",
+  "suite": "start",
+  "expect": "and it is said in words"
+ },
+ {
+  "name": "host: closed, it is asked again and starts another (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "        if self.closed:\n            return {\"error\": str(Closed())}\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_closed_while_it_is_asked"
+ },
+ {
+  "name": "tests: a suite ends itself before its last checks (0.39.0b16)",
+  "file": "tests/start.test.js",
+  "find": "  }\n})();\n",
+  "replace": "  }\n  process.exit(0);\n})();\n",
+  "suite": "static",
+  "expect": "no Node suite ends itself"
+ },
+ {
+  "name": "diagnostics: what a saved check kept of a thing's attributes is told as it is (0.39.0b16)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "key in (\"attributes\", \"vars\", \"data\", \"query\")",
+  "replace": "key in (\"vars\", \"data\", \"query\")",
+  "suite": "backend",
+  "expect": "test_anonymised_diagnostics_keep_shape_not_names"
+ },
+ {
+  "name": "diagnostics: ... and what a call handed over (0.39.0b16)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "key in (\"attributes\", \"vars\", \"data\", \"query\")",
+  "replace": "key in (\"attributes\", \"data\", \"query\")",
+  "suite": "backend",
+  "expect": "test_anonymised_diagnostics_keep_shape_not_names"
+ },
+ {
+  "name": "diagnostics: a function's own list of checks is told as anything else (0.39.0b16)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "not self._in_checks and isinstance(v, (dict, list)):",
+  "replace": "not self._in_checks and isinstance(v, dict):",
+  "suite": "backend",
+  "expect": "test_anonymised_diagnostics_keep_shape_not_names"
+ },
+ {
+  "name": "vary: one kept for the rule it breaks is held up by it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/vary.js",
+  "find": "new Set(broke.map(canon))",
+  "replace": "null",
+  "suite": "board-rules",
+  "expect": "kept, it says both still",
+  "only": "A pump that restarts while a sensor drops out"
+ },
+ {
+  "name": "vary: what was wrong with the check itself is what its shorter one expects (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/vary.js",
+  "find": "(bad(was, i) ? null : r)",
+  "replace": "r",
+  "suite": "rules",
+  "expect": "kept, it says what it is kept for"
  }
 ]

@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { cap, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
+import { asKept, cap, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000, SAMPLE = 24;
 const asideKey = (id) => 'nostart|' + id;
@@ -164,7 +164,7 @@ export const sandboxPartExplore = {
       if (s.out && s.out.uncertain) { say(s.out.uncertain); return null; }
       const x = this._sbx.ex, acts = s.steps.filter((st) => st.op !== 'advance'), name = unhtml((acts.length ? acts : s.steps).slice(0, 3).map((st) => this._chkStepText(st)).join(', ')).slice(0, 160) || T('chk_default');
       const expect = s.goal ? (s.goal.kind === 'rule' ? [s.goal.x] : [{ k: 'state', id: s.goal.x.entity, state: String(s.goal.found.hit.left) }]) : outcomeExpect(s.out);
-      return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, rec: x.start, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
+      return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, at: x.at, rec: x.start, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
     },
     // the rules nothing was found to break: each as far as the scenarios could be held to it (lib/sandbox/judge.js tally). (0.39.0b16, an outside
     // audit: "no way found to break it, in 3111 scenarios" was said of a rule about a light that isn't there, which none of them could tell)
@@ -208,9 +208,9 @@ export const sandboxPartExplore = {
       try {
         const run = await this._judge.open(fn, list.map((y) => y.c)), known = [];
         for (const [i, y] of list.entries()) {
-          const aim = y.s.goal && y.s.goal.kind === 'rule' ? canon(y.s.goal.x) : null, r = await run.hear(i), broken = r.rows.filter((q) => q.says === 'broken'), it = (q) => canon(q.x) === aim;
-          if (r.says === 'cant' || r.says === 'idle') return stop(y.c, r.unsure);
-          if (aim ? !broken.some(it) : broken.some((q) => q.own)) return stop(y.c);
+          const aim = y.s.goal && y.s.goal.kind === 'rule' ? canon(y.s.goal.x) : null, r = await run.hear(i), as = asKept(r), it = (q) => canon(q.x) === aim, broken = as.own.concat(as.rules);
+          if (as.cant != null) return stop(y.c, as.cant);
+          if (aim ? !broken.some(it) : as.own.length) return stop(y.c);
           const bad = broken.filter((q) => !it(q)), mark = canon(bad.map((q) => q.x));
           if (bad.length && y.told !== mark) known.push({ y, mark, bad: bad.map((q) => ({ x: q.x, r: q, one: { at: y.c.at, end: r.end } })) });
         }

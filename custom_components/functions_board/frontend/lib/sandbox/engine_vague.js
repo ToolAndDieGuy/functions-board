@@ -9,7 +9,8 @@ import { ATTR_SETUP, ATTR_SKIP } from './values.js';
 const FIXED = new Set([...ATTR_SETUP, ...ATTR_SKIP].filter((k) => k !== 'mode'));
 const covers = (k, a) => (k === '*' ? a !== '' && !FIXED.has(a) && !/(^|_)(modes|list|options|sources)$/.test(a) : k.endsWith('*') ? a.startsWith(k.slice(0, -1)) : k === a);
 export const vagueRead = (map) => (id, a) => { const e = map.get(id); return !!e && [...e].some((k) => covers(k, a)); };
-export const vagueWords = (l) => [...l].map((k) => (k === '' ? T('sbx_vague_state') : k === '*' ? T('sbx_vague_all') : k)).join(', ');
+// ('@last_changed' and the like: since when it is so. bench/unsure.py)
+export const vagueWords = (l) => [...new Set([...l].map((k) => (k === '' ? T('sbx_vague_state') : k === '*' ? T('sbx_vague_all') : k[0] === '@' ? T('sbx_vague_since') : k)))].join(', ');
 
 export const engineVague = {
   _vagueWords(l) { return vagueWords(l || []); },

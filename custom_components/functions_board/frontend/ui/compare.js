@@ -1,4 +1,4 @@
-import { attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpDiffers, cmpDimWords, cmpFirst, cmpSame, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, ruleSubjects, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { agesOf, startOf, attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpDiffers, cmpDimWords, cmpFirst, cmpSame, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, ruleSubjects, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -293,11 +293,12 @@ export const comparePart = {
       // what a run turns out to read besides (in a value it works out, say) is asked for too, and it is run again
       for (let round = 0; round < 3; round++) {
         H = this._sbxHistOf(items.concat(ed), [...more, 'sun.sun']);
-        try { hist = await H.read(from, now); } catch (e) { throw new Error(T('sbx_hist_none')); }
+        let ages;
+        try { [hist, ages] = await Promise.all([H.read(from, now), H.ages(from)]); } catch (e) { throw new Error(T('sbx_hist_none')); }
         if (!mine()) return null;
         const all = [...new Set(H.inputs.concat(H.outputs))].filter((k) => k !== 'sun.sun'), sun = cmpSun(hist['sun.sun'], this._hass.states['sun.sun'], from);
-        h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, from, to: now, events: pe.events, starts: pe.starts, whose: got ? got.whose : {}, short: this._sbxPastEnd(got) });
-        const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': sun } : {}), items: items.map((x) => x.id), steps: h.steps });
+        h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, from, to: now, before: ages, events: pe.events, starts: pe.starts, whose: got ? got.whose : {}, short: this._sbxPastEnd(got) });
+        const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': startOf(Object.assign(sun, agesOf((ages || {})['sun.sun'], from))) } : {}), items: items.map((x) => x.id), steps: h.steps });
         const { own: n, told: by, took: left, apart: loose, ...ck } = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
         own = n; told = by; took = left; apart = loose;
         if (!mine()) return null;

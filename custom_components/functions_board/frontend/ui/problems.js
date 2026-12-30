@@ -1,4 +1,4 @@
-import { hearRule, saysOfKept, runEvidence, analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, howStands, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
+import { asKept, startAgain, hearRule, saysOfKept, runEvidence, analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, howStands, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
 
 // an answer the integration doesn't take, being of how things no longer are: run again after so long, three times as long each time, so often at most
 const LEFT_MS = 1500, LEFT_MAX = 4;
@@ -99,12 +99,12 @@ export const problemsPart = {
     /* ---------- saved checks (0.9.0): keep a sandbox run with what should come of it; replayed on the current
        configs after every change, a failing one is a problem ---------- */
     // what a check starts from (lib checkStart), as a recording begins: the function's own pieces and what they point at
-    _checkStart(states) { return checkStart(states, { more: this._model ? [...this._model.nodes.keys()] : [] }).start; },
-    // ... and as it is kept: everything that is needed to say what comes of it. of: { states (the home as the run began), had (the
+    _checkStart(states, at) { return checkStart(states, { at, more: this._model ? [...this._model.nodes.keys()] : [] }).start; },
+    // ... and as it is kept: everything that is needed to say what comes of it. of: { states (the home as the run began), at (when that was), had (the
     // check it is a new recording of), rec (what the recording began with), reads, items, expect } → { start, unknown }
     _checkCapture(label, of) {
       const need = (of.reads || []).concat(of.expect.concat(this._fnRules(label).filter((x) => x.k !== 'times')).flatMap(expEnts)).filter((k) => !(of.items || []).includes(k));
-      return checkStart(of.states, { had: of.had, rec: of.rec, need, more: this._model ? [...this._model.nodes.keys()] : [] });
+      return checkStart(of.states, { at: of.at, had: of.had, rec: of.rec, need, more: this._model ? [...this._model.nodes.keys()] : [] });
     },
     _checkName(k) { return this._model && this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k); },
     // (0.39.0b11) the automations and scripts a function's saved checks run to the end between them, as they came out here (a Set): of
@@ -152,7 +152,7 @@ export const problemsPart = {
       // what the function changed (whatever you set yourself is a step, not an outcome), as it ended: its state where that
       // changed, and each value it set (outcome.js): "the lamp ends on" passes however bright the automation makes it
       const evidence = runEvidence(eng);
-      const left = leftBy(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you'), (k) => eng._now(k))
+      const left = leftBy(eng.log.filter((e) => e.kind === 'state' && e.by !== 'you'), (k) => eng.shown(k))
         .map((x) => ({ id: x.id, state: eng.isVague(x.id, '') ? null : x.state, attrs: Object.fromEntries(Object.entries(x.attrs).filter(([k]) => !eng.isVague(x.id, k))) }));
       const runs = new Set(eng.log.filter((e) => e.kind === 'run').map((e) => e.key));
       outcomeExpect({ evidence, states: left.filter((x) => x.state != null), attrs: left, ends: [...runs].map((k) => endOf(k, eng.log, sbxGoing(eng))).filter(Boolean) }).forEach((x) => out.push({ x, on: true }));
@@ -186,7 +186,9 @@ export const problemsPart = {
       if (!g || !g.rec || !g.rec.steps.length || this._ver) return;
       const c = of && of.c, had = c ? c.expect.map((x) => canon(x)) : [];
       const sug = (c ? c.expect.map((x) => ({ x, on: true })) : []).concat(this._checkSuggest().filter((s) => !had.includes(canon(s.x))).map((s) => (c ? { x: s.x, on: false } : s)));
-      this._chkDraft = { label: g.label, nid: uid(), sug, of: of || null, newer: '', name: c ? c.name : unhtml(this._chkStepText(g.rec.steps[0])), rec: g.rec, real: g.eng.real, reads: g.eng.hangsOn, going: [...new Set(sbxGoing(g.eng).map((x) => x.key))] };
+      // (the rules this very run breaks: one it is kept for is broken again as the check is heard, and that is no news)
+      const broke = new Set(sug.filter((s) => isRule(s.x) && hearRule(g.eng, s.x, { at: g.rec.at }).says === 'broken').map((s) => canon(s.x)));
+      this._chkDraft = { label: g.label, nid: uid(), sug, broke, of: of || null, newer: '', name: c ? c.name : unhtml(this._chkStepText(g.rec.steps[0])), rec: g.rec, real: g.eng.real, reads: g.eng.hangsOn, going: [...new Set(sbxGoing(g.eng).map((x) => x.key))] };
       this._checkSaveDraw();
       const n = this._$.modal.querySelector('input[name="ckname"]'); if (n) { n.focus(); n.select(); }
     },
@@ -195,12 +197,13 @@ export const problemsPart = {
       // (0.39.0b9) the check was changed or deleted while this was recorded: said, with what can be done; the recording is kept
       const newer = !d.newer ? '' : `<div class="cknewer" role="alert"><ha-icon icon="mdi:account-alert-outline" aria-hidden="true"></ha-icon><div><p>${d.newer === 'gone' ? T('chk_newer_gone') : T('chk_again_newer')}</p><div class="cknewb">`
         + `${d.newer === 'gone' ? '' : btn({ act: 'chk-save-over', icon: 'mdi:content-save-alert-outline', text: T('chk_newer_mine') })}${btn({ kind: d.newer === 'gone' ? 'secondary' : 'text', act: 'chk-save-new', icon: 'mdi:clipboard-plus-outline', text: T('chk_newer_new') })}</div></div></div>`;
-      const cap = this._checkCapture(d.label, { states: d.real, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect: d.sug.filter((s) => s.on).map((s) => s.x) }), unknown = cap.unknown;
+      const cap = this._checkCapture(d.label, { states: d.real, at: d.rec.at, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect: d.sug.filter((s) => s.on).map((s) => s.x) }), unknown = cap.unknown;
       // (0.39.0b11) recorded again: what it starts from stays as it was first recorded, and what it needs besides is as the home is now.
       // Both are said: a check of a day with Away on isn't quietly one of an ordinary day
       const had = again ? d.of.c.start : {}, set = new Set(d.rec.steps.filter((s) => s.op === 'set').map((s) => s.id)), need = new Set(d.reads.concat(d.sug.flatMap((s) => expEnts(s.x)), this._fnRules(d.label).flatMap(expEnts)));
       const kept = Object.keys(cap.start).filter((k) => had[k]).length, fresh = again ? Object.keys(cap.start).filter((k) => !had[k] && need.has(k) && !set.has(k)) : [];
-      const starts = !again ? '' : section({ title: T('chk_again_from_h'), body: `<p class="muted">${esc(P('chk_again_kept', kept))}${fresh.length ? ' ' + esc(T('chk_again_fresh', { what: fresh.map((k) => this._checkStSays(k, cap.start[k].state)).join(' \u00b7 ') })) : ''}</p>`, key: 'ckfrom' });
+      const since = ((d.of || {}).filled || []).filter((k) => cap.start[k] && need.has(k) && !set.has(k));
+      const starts = !again ? '' : section({ title: T('chk_again_from_h'), body: `<p class="muted">${esc(P('chk_again_kept', kept))}${fresh.length ? ' ' + esc(T('chk_again_fresh', { what: fresh.map((k) => this._checkStSays(k, cap.start[k].state)).join(' \u00b7 ') })) : ''}${since.length ? ' ' + esc(P('chk_again_since', since.length, { what: since.map((k) => this._checkName(k)).join(', ') })) : ''}</p>`, key: 'ckfrom' });
       m.hidden = false;
       m.innerHTML = dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:clipboard-check-outline', title: again ? T('chk_again_h') : T('chk_save_h'), lead: again ? T('chk_again_lead') : T('chk_save_lead'),
@@ -226,8 +229,16 @@ export const problemsPart = {
       const expect = d.sug.filter((s) => s.on).map((s) => s.x);
       if (!expect.length) { say(T('chk_pick_one')); return; }
       const of = how === 'new' ? null : d.of;
-      const c = this._checkMade({ id: of ? of.id : d.nid, name: d.name || T('chk_default'), at: d.rec.at, start: this._checkCapture(d.label, { states: d.real, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect }).start, items: d.rec.items, steps: d.rec.steps, answers: d.rec.answers, expect }, say);
+      const c = this._checkMade({ id: of ? of.id : d.nid, name: d.name || T('chk_default'), at: d.rec.at, start: this._checkCapture(d.label, { states: d.real, at: d.rec.at, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect }).start, items: d.rec.items, steps: d.rec.steps, answers: d.rec.answers, expect }, say);
       if (!c) return;
+      // (0.39.0b16) heard first as it will be, from what is kept of it (lib/sandbox/judge.js asKept). Where that isn't what came of the run, it is said,
+      // and kept only when asked again: the person knows what it is for
+      const mark = canon([c.start, c.steps, c.expect]);
+      if (d.told !== mark) {
+        const heard = await this._dlgSaves(async () => { const h = await this._checkHeard(d.label, c, d.broke); return { ok: !h.cant && !h.other, said: h.cant ? T('chk_save_cant', { why: h.cant }) : T('chk_save_other', { what: h.other }) }; });
+        if (this._chkDraft !== d) return;
+        if (!heard.ok) { d.told = mark; return; }
+      }
       const r = await this._dlgSaves(() => this._boardChange([{ op: 'check', label: d.label, id: c.id, on: !of ? null : how === 'over' ? this._checkMark(d.label, of.id) : of.on, to: c }], { label: d.label, text: T('chk_u_save', { name: c.name }) }));
       if (this._chkDraft !== d) return;
       if (r.why === 'changed' && of) { d.newer = r.res.changed[0].now ? 'changed' : 'gone'; this._checkSaveDraw(); const b = m.querySelector('.cknewb button'); if (b) { b.focus(); b.scrollIntoView({ block: 'nearest' }); } return; }
@@ -235,6 +246,14 @@ export const problemsPart = {
       this._chkDraft = null;
       this._closeModal();
       this._toast(T('chk_saved', { name: c.name }), [{ text: T('undo'), fn: this._undoLast() }]);
+    },
+    // a run that is to be kept as a check, played as it would be kept: whoever keeps one asks this first (here, Try variations, a conflict; Explore for
+    // several at once) → { cant: why it can't be told, in words ('': it can), other: what of its own comes out otherwise than in the run it is made of,
+    // in words ('': nothing) }. broke: the rules that very run broke
+    async _checkHeard(label, c, broke) {
+      let r;
+      try { r = asKept(await (await this._judge.open(label, [c])).hear(0)); } catch (e) { return { cant: errText(e), other: '' }; }
+      return { cant: r.cant == null ? '' : r.cant || T('cmp_o_cant'), other: r.cant != null ? '' : r.own.filter((q) => !(broke && broke.has(canon(q.x)))).map((q) => unhtml(this._expText(q.x, q.got, q))).join('; ') };
     },
     // a check as it can be kept, from what was put together for one; else null, and say(why): more than one may hold, in numbers; a
     // value too long; nothing a check can be made of. (0.36.4, D23: never kept cut short)
@@ -633,7 +652,7 @@ export const problemsPart = {
         let x;
         try {
           const r = await run.hear(idx);
-          x = { says: r.says, ok: r.ok, unsure: r.unsure, res: r.res, exp: run.held[idx].expect, given: r.given, from: this._checkFrom(c, r), ran: [...new Set((r.log || []).filter((e) => e.kind === 'run' && e.outcome === 'finished').map((e) => e.key))], uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
+          x = { says: r.says, ok: r.ok, unsure: r.unsure, res: r.res, exp: run.held[idx].expect, given: r.given, from: this._checkFrom(c, r), ran: [...new Set((r.log || []).filter((e) => e.kind === 'run' && e.outcome === 'finished').map((e) => e.key))], uncap: (r.gaps || []).some((y) => y.why === 'uncaptured' || y.why === 'unsaid'), going: [...new Set((r.going || []).map((y) => y.key))] };
         } catch (e) { x = { says: 'cant', ok: false, unsure: errText(e), res: [] }; }
         const of = this._ckText(c);
         conf.ran(c.id, { of, on, key: x.given ? canon([of, x.given]) : null, x: Object.assign(x, { of: c, at: Date.now() }) }); mine.add(c.id);
@@ -757,8 +776,11 @@ export const problemsPart = {
     // (0.39.0b9) a recording is of the check it was begun for, as that was then: changed meanwhile (on another board, say), it isn't
     // saved over without being asked
     async _checkAgain(id, from) {
-      const label = this._data.ui.current, on = this._checkMark(label, id), c = await this._checkPlay(id, 0, from);
-      if (c && this._sbxOn()) this._checkSaveDlg({ label, id, on, c });
+      const label = this._data.ui.current, on = this._checkMark(label, id), was = this._checksOf(label).find((x) => x.id === id);
+      if (!was) return;
+      // (0.39.0b16) one from an earlier version says nothing of since when things were so: that is filled in, and told in the dialog
+      const { start, filled } = startAgain(was.start, this._hass.states, Date.now()), c = await this._checkPlay(Object.assign({}, was, { start }), 0, from);
+      if (c && this._sbxOn()) this._checkSaveDlg({ label, id, on, c, filled });
     },
     async _checkReplay(id, from) {
       const c = await this._checkPlay(id, 300, from);

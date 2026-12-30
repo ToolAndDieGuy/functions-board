@@ -32,10 +32,7 @@ LAMP = {"triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to
 async def host(hass: HomeAssistant):
     one = Host(hass)
     yield one
-    procs = [w.proc for w in one.workers if w.proc]
-    one.close()
-    for p in procs:
-        await p.wait()
+    await one.close()
 
 
 def a_set(items: dict[str, Any], states: dict[str, Any] | None = None, **more: Any) -> dict[str, Any]:
@@ -216,24 +213,6 @@ async def test_it_ends_with_all_it_started(hass: HomeAssistant, host: Host) -> N
     assert out == {"error": "its process ended (-9)"} and host.counts()["no_answer"]["its process ended (-9)"] == 3
 
 
-async def test_it_is_sealed(hass: HomeAssistant, host: Host) -> None:
-    """It is given none of Home Assistant's environment (its keys are there), and has no way out."""
-    seen: dict[str, Any] = {}
-    real = asyncio.create_subprocess_exec
-
-    async def start(*args: Any, **kw: Any) -> Any:
-        seen.update(kw["env"])
-        return await real(*args, **kw)
-
-    with patch.dict(os.environ, {"SUPERVISOR_TOKEN": "secret"}), patch.object(asyncio, "create_subprocess_exec", start):
-        await host.play("h", {"s": a_set({})}, [{"set": "s", "steps": []}])
-    assert "PYTHONPATH" in seen and "secret" not in seen.values() and "SUPERVISOR_TOKEN" not in seen
-    # (the process's own way of closing every socket, tried by itself)
-    code = "import re, sys\nexec(re.search(r'def _seal.*?(?=\\ndef )', open(sys.argv[1]).read(), re.S)[0])\n_seal()\nimport socket\ntry:\n    socket.create_connection(('127.0.0.1', 9))\nexcept OSError as e:\n    print(e)"
-    proc = await real(sys.executable, "-c", code, str(host.source / "child.py"), stdout=asyncio.subprocess.PIPE)
-    assert b"the bench has no network" in (await proc.communicate())[0]
-
-
 async def test_the_command(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token: str) -> None:
     """Asked by the board; not by one who isn't an administrator, and not while the integration is off."""
     assert await async_setup_component(hass, "http", {})
@@ -253,10 +232,7 @@ async def test_the_command(hass: HomeAssistant, hass_ws_client, hass_read_only_a
     await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": False})
     told = (await ws.receive_json())["result"]["sandbox"]
     assert told["played"] == 1 and told["no_answer"] == {} and told["slowest_ms"] > 0 and set(told) == {"played", "slowest_ms", "no_answer", "processes", "at_most"}
-    procs = [w.proc for w in hass.data[DATA_KEY].bench.workers]
     assert await hass.config_entries.async_unload(entry.entry_id)
-    for p in procs:
-        assert await p.wait() is not None
     await ws.send_json_auto_id(ask)
     assert (await ws.receive_json())["error"]["code"] == "not_set_up"
 
@@ -286,9 +262,7 @@ async def test_a_kind_that_cant_be_set_up(hass: HomeAssistant, tmp_path) -> None
     host = Host(hass, one)
     cfg = {**LAMP, "actions": [*LAMP["actions"], {"event": "after"}]}
     (out,) = await host.play("h", {"s": a_set({"automation.lamp": cfg}, {"binary_sensor.door": {"state": "off"}})}, [{"set": "s", "steps": OPEN}])
-    proc = host.workers[0].proc
-    host.close()
-    await proc.wait()
+    await host.close()
     assert out["without"] == {"light": "RuntimeError: not today"} and {"light.ceiling", "light.lamp"} <= out["dim"].keys() and "light.other" not in out["dim"]
     assert [e["key"] for e in out["log"] if e["kind"] == "event"] == ["event:after"] and not out["broken"]
 
@@ -323,9 +297,7 @@ async def test_a_part_that_cant_be_set_up(hass: HomeAssistant, tmp_path, part: s
     asks = {"triggers": [{"trigger": "conversation", "command": "good night"}, {"trigger": "mqtt", "topic": "probe"}, {"trigger": "state", "entity_id": ["sun.sun", "person.ann", "scene.dusk"]}], "actions": [{"event": "after"}]}
     what = a_set({"automation.all": asks}, derived={"sensor.probe": {"rule": {"kind": "mqtt", "domain": "sensor", "config": {"state_topic": "probe"}}, "reads": []}}, scenes={"scene.dusk": {"entities": {"light.lamp": "on"}}})
     still, moved = await host.play("h", {"s": what}, [{"set": "s", "steps": []}, {"set": "s", "steps": steps}])
-    proc = host.workers[0].proc
-    host.close()
-    await proc.wait()
+    await host.close()
     assert "error" not in still and "error" not in moved, (still, moved)
     assert still["without"] == {part: "AttributeError: not today"} and not still["changed"] and not still["dim"], still
     assert (follows in moved["dim"]) == (follows is not None), moved["dim"]

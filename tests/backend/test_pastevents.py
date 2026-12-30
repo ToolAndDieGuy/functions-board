@@ -238,6 +238,62 @@ async def test_whose_it_was_is_not_known_where_the_tables_cant_be_read(recorder_
     assert res["success"] and res["result"]["whose"] == {} and res["result"]["left_out"] == []
 
 
+async def test_what_a_call_handed_over(recorder_mock, hass: HomeAssistant, hass_ws_client) -> None:
+    """0.39.0b16: a start by a call is told with what the call handed over, from the call itself: its variables, and whether the conditions were to be asked.
+    Where that can't be told (the call is too big for the recorder, or names an area and another says otherwise) it isn't said."""
+    from homeassistant.core import Context  # noqa: PLC0415
+    from homeassistant.helpers import entity_registry as er, label_registry as lr  # noqa: PLC0415
+
+    await _home(hass)
+    eid, other = "automation.another", "automation.on_the_press"
+    er.async_get(hass).async_update_entity(eid, labels={lr.async_get(hass).async_create("Night").label_id})
+
+    async def trigger(data: dict, ctx: Context | None = None) -> None:
+        await hass.services.async_call("automation", "trigger", data, blocking=True, context=ctx or Context())
+        await hass.async_block_till_done()
+
+    await trigger({"entity_id": eid, "variables": {"room": "hall"}})
+    await trigger({"entity_id": [other, eid], "skip_condition": False})
+    await trigger({"entity_id": eid, "variables": {"long": "x" * 40000}})
+    await trigger({"label_id": "night", "variables": {"room": "attic"}})
+    # (in one context, as of one run: each start is the last call's that was made by then; and by a label, whichever it was)
+    one = Context()
+    await trigger({"entity_id": eid, "variables": {"n": 1}}, one)
+    await trigger({"entity_id": other}, one)
+    await trigger({"entity_id": eid, "variables": {"n": 2}}, one)
+    two = Context()
+    await trigger({"label_id": "night", "variables": {"n": 3}}, two)
+    await trigger({"entity_id": eid, "variables": {"n": 4}}, two)
+    hass.bus.async_fire("invoke")
+    await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    starts = (await _ask(await hass_ws_client(hass), event_types=[], automations=[eid]))["result"]["starts"]
+    assert [r.get("call") for r in starts] == [
+        {"vars": {"room": "hall"}, "conds": False}, {"vars": {}, "conds": True}, None, {"vars": {"room": "attic"}, "conds": False},
+        {"vars": {"n": 1}, "conds": False}, {"vars": {"n": 2}, "conds": False}, {"vars": {"n": 3}, "conds": False}, None, {"vars": {}, "conds": False},
+    ]
+    assert "call" not in starts[2]
+
+
+async def test_since_when_things_had_been_so(recorder_mock, hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    """0.39.0b16: as a period begins, since when each entity's state had been so, and since when anything of it: Home Assistant's own history gives that
+    state the time the period begins."""
+    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+
+    await _home(hass)
+    began = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=2)
+    for at, eid, state, attrs in ((0, "sensor.a", "1", {}), (600, "sensor.a", "1", {"x": 1}), (900, "sensor.b", "5", {}), (1000, "sensor.b", "6", {}), (1800, "sensor.a", "2", {}), (1900, "sensor.late", "1", {})):
+        freezer.move_to(began + timedelta(seconds=at))
+        hass.states.async_set(eid, state, attrs)
+        await hass.async_block_till_done()
+        await async_wait_recording_done(hass)
+    freezer.move_to(began + timedelta(hours=2))
+    ws, start = await hass_ws_client(hass), began.timestamp()
+    got = (await _ask(ws, start=start + 1200, end=start + 3000, before=["sensor.a", "sensor.b", "sensor.late", "sensor.gone"]))["result"]["before"]
+    assert got == {"sensor.a": [start, start + 600], "sensor.b": [start + 1000, start + 1000]}
+    assert (await _ask(ws, start=start + 1200, end=start + 3000))["result"]["before"] == {}
+
+
 async def test_distinct_calls_and_parent(recorder_mock, hass: HomeAssistant, hass_ws_client) -> None:
     """Only the nested call has a recorded parent, even when all three arrive together."""
     await _home(hass)

@@ -31,9 +31,11 @@ export class Sandbox {
     Object.entries(o.zwave || {}).forEach(([dev, z]) => { if (z && Array.isArray(z.values)) this.zw.set(dev, { node: z.node_id, home: z.home_id, byId: new Map(z.values.map((v) => [v.id, v])) }); });
     (o.items || []).forEach((x) => { if (x.cfg) this.items.set(x.id, { id: x.id, cfg: x.cfg, kind: x.id.startsWith('script.') ? 'script' : 'automation' }); });
   }
-  // an entity as it is, for whoever goes by it (what of it isn't known is noted as it is read: engine_vague.js); _now: as it stands
-  get(id) { const s = this._now(id); return s && this.dim[id] ? this._seen(id, s) : s; }
-  _now(id) {
+  // an entity as it is now, for whoever answers something from it (a check, a rule, Compare): what isn't known of it is noted as it is read
+  get(id) { const s = this.shown(id); return s && this.dim[id] ? this._seen(id, s) : s; }
+  // ... and for whoever only shows it, or offers what can be done with it: looking at the screen is no part of the run. (The panel read all there
+  // was to show, and a run that had gone by none of it came out as one that couldn't be told)
+  shown(id) {
     if (this.changed.has(id)) return this.changed.get(id);
     const s = this.real[id];
     return s ? { state: s.state, attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated || s.last_changed } : null;
@@ -120,11 +122,12 @@ export class Sandbox {
     this._work = p.catch(() => {});
     return p;
   }
-  // a template, as it comes out as things stand now: { ok, value } or { ok: false, err }, in Home Assistant's words
+  // a template, as it comes out as things stand now: { ok, value, unsure: it goes by what isn't known } or { ok: false, err }, in Home Assistant's words.
+  // Nothing is another for having asked
   async render(t, vars) {
     await this._work;
     const [r] = (await this.o.bench.play(await this._set(), { steps: this.steps, answers: this.answers, sid: this.sid, have: this.have, render: [{ t, v: vars || {} }] })).rendered;
-    return 'r' in r ? { ok: true, value: r.r } : { ok: false, err: r.e };
+    return 'r' in r ? Object.assign({ ok: true, value: r.r }, r.unsure ? { unsure: true } : {}) : { ok: false, err: r.e };
   }
   // until all that was asked for is done
   settle() { return this._work; }

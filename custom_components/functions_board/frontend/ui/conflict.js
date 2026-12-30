@@ -189,8 +189,11 @@ export const conflictPart = {
       const c = this._cfl && this._cfl.c, r = c && this._cflRes(c), label = this._cflWhere(), end = r && r.hit && r.reads && conflictEnds(c, r.hit).find((x) => x.who === who);
       if (!end || !label) return;
       const id = uid(), name = T('cfl_check_name', { name: this._boxName(c.entity), who: this._boxName(who) }).slice(0, 160);
-      const ck = this._checkMade({ id, name, at: r.at, start: checkStart(r.states, { need: r.reads.concat(c.entity) }).start, items: r.extra.map((x) => x.id), steps: r.steps, answers: [], expect: [end.x] }, (w) => this._toast(w));
+      const ck = this._checkMade({ id, name, at: r.at, start: checkStart(r.states, { at: r.at, need: r.reads.concat(c.entity) }).start, items: r.extra.map((x) => x.id), steps: r.steps, answers: [], expect: [end.x] }, (w) => this._toast(w));
       if (!ck) return;
+      // (that the other one wins is what it is kept for: only that it can't be told is a reason not to)
+      const heard = await this._checkHeard(label, ck);
+      if (heard.cant) { this._toast(T('chk_not_kept', { name, why: heard.cant })); return; }
       const out = await this._boardChange([{ op: 'check', label, id, on: null, to: ck }], { label, text: T('chk_u_save', { name }) });
       if (!out.ok) { this._toast(out.said); return; }
       r.kept = { label, id, who };

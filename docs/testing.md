@@ -84,6 +84,8 @@ where it went differently.
   it). What the check itself sets counts as captured, but not where a condition read it before the check set it: that
   read was of your home as it is now. A check saved from a run captures the function's pieces and
   anything else the run read (the sun a sun condition looks at), so this is mostly an older check's;
+- it goes by since when something had been so, or by a long value (a weather forecast, say), and the check doesn't have that: it was recorded by an
+  earlier version, or the value was too long to keep. **Record it again** takes since when from your home as it is now, and the dialog says of what;
 - it has a step or an expectation this board doesn't know (made by a newer board, or damaged; it is stored as it
   was, whatever this board saves): that part is left out,
   so it isn't the whole check. The same goes for one of a kind this board knows with a part it doesn't (a newer board
@@ -102,9 +104,13 @@ The problem says which. A check replays the states it captured, attributes inclu
 entity has today doesn't creep into an old check.
 
 **Limits.** A check holds at most 100 steps, 100 expectations, 50 answers, 300 starting states and 300 pieces, and
-values of 4,000 characters. A function holds at most 50 checks and 100 rules; the rules take no check's place. What
+values of 4,000 characters. Of an attribute of more than 400 characters that nothing in the run read, only the name is kept; one the run went by is kept whole, up to 32,000
+characters for one thing. A function holds at most 50 checks and 100 rules; the rules take no check's place. What
 goes over isn't saved cut short: the board says what is over, in numbers, and what you wrote stays in front of you. A check
 with no steps or no expectations isn't stored at all.
+
+**What you keep is what is played.** Before a run is saved as a check (from the sandbox, Explore, Try variations or a conflict), it is played once more, as it will be kept. If it can't be told then, or
+comes out otherwise than what you saw, that is said and it isn't saved. From the sandbox you can press **Save** again to keep it all the same.
 
 **Managing checks.** The function's own panel has a **Checks** tab, beside Edit and Problems
 ([the function's panel](board.md#the-functions-own-panel)): open it with **Edit** in the toolbar or the problems chip,

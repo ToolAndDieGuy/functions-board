@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import logging
 import re
 import socket
@@ -109,8 +110,9 @@ async def _fill(hass: HomeAssistant, ws, home: dict[str, str]) -> str:
         "notes": [{"id": "n1", "text": NOTE, "x": 0, "y": 400}],
         "tests": [{"id": "t1", "name": "Bramblewood open test", "kind": "state", "target": home["door"], "state": "open"}],
         # a saved check (0.9.0): its name, starting states, steps (an MQTT payload) and the answers it was given
-        "checks": [{"id": "k1", "name": "Bramblewood closes itself", "at": 0, "start": {home["door"]: {"state": "closed", "attributes": {"friendly_name": "Bramblewood door"}}},
-                    "items": ["automation.bramblewood_left_open"], "steps": [{"op": "mqtt", "topic": "home/bramblewood/door", "payload": NOTE}],
+        "checks": [{"id": "k1", "name": "Bramblewood closes itself", "at": 0, "start": {home["door"]: {"state": "closed", "attributes": {"friendly_name": "Bramblewood door", "device_class": "door", "unit_of_measurement": "°C", "agenda": [{"what": f"{NOTE}, says a calendar", "at": "2026-05-04 09:00:00"}]}}},
+                    "items": ["automation.bramblewood_left_open"], "steps": [{"op": "mqtt", "topic": "home/bramblewood/door", "payload": NOTE},
+                                                                               {"op": "run", "id": "automation.bramblewood_left_open", "conds": False, "vars": {"room": f"{NOTE}, says a call", "of": home["door"], "n": 3}}],
                     "answers": [{"key": "automation.bramblewood_left_open", "text": "Is the bramblewood gate shut?", "value": True}],
                     "expect": [{"k": "state", "id": home["door"], "state": "closed"}]}],
         # dismissed problems (0.9.0): what's wrong and with what, an entity, an action, an area by name
@@ -199,6 +201,12 @@ async def test_anonymised_diagnostics_keep_shape_not_names(hass: HomeAssistant, 
     # an MQTT topic keeps its shape and protocol words, not the names in it
     step = d["checks"]["label_1"][0]["steps"][0] if "label_1" in (d.get("checks") or {}) else d["board"]["layouts"]["label_1"]["checks"][0]["steps"][0]
     assert step["topic"] == "home/topic_1/door" or step["topic"].split("/")[1].startswith("topic_"), step
+    # (0.39.0b16) what a thing had, and what a call handed over: whoever's words they are, and what Home Assistant has a word for as it is
+    kept = (d["checks"]["label_1"] if "label_1" in (d.get("checks") or {}) else d["board"]["layouts"]["label_1"]["checks"])[0]
+    had, handed = next(iter(kept["start"].values()))["attributes"], kept["steps"][1]["vars"]
+    said = re.compile(r"\[text, \d+ characters\]")
+    assert had["device_class"] == "door" and had["unit_of_measurement"] == "°C" and had["agenda"][0]["at"] == "2026-05-04 09:00:00" and said.fullmatch(had["agenda"][0]["what"]), had
+    assert said.fullmatch(handed["room"]) and handed["of"] == door and handed["n"] == 3, handed
 
 
 async def test_anonymised_icons_stay_as_they_are(hass: HomeAssistant, hass_ws_client) -> None:
@@ -381,7 +389,7 @@ async def test_home_assistants_own_download_is_anonymised(hass: HomeAssistant, h
     entry = hass.config_entries.async_entries("functions_board")[0]
     d = await async_get_config_entry_diagnostics(hass, entry)
     dump = json.dumps(d)
-    assert _leaks(dump) == [], _leaks(dump)
+    assert _leaks(dump) == [], [dump[max(0, i - 160) : i + 60] for i in [dump.lower().find(MARK.lower())]]
     assert d["about"]["anonymised"] is True and "About dialog" in d["about"]["note"]
     assert "snapshot_now" not in d and "version_snapshots" not in d
 
@@ -441,7 +449,7 @@ BANNED_MODULES = (
 LISTENS = ("heard.py: homeassistant.components.mqtt", "heard.py: homeassistant.components.mqtt.async_subscribe")
 # (0.39.0b16) the sandbox's process: Home Assistant's own code for messages on MQTT and webhooks runs in it, with every kind of socket taken
 # away before any of it is loaded. These of its files run there and nowhere else (the check below); the rest of bench/ is held as all is
-SEALED = {f"bench/{x}.py" for x in ("calls", "child", "clock", "feeds", "home", "mqtt", "play", "record", "things", "triggers", "zwave")}
+SEALED = {f"bench/{x}.py" for x in ("calls", "child", "clock", "feeds", "home", "mqtt", "play", "record", "things", "triggers", "unsure", "zwave")}
 INSIDE = ("homeassistant.components.mqtt", "homeassistant.components.webhook")
 BANNED_CALLS = ("open_connection", "create_connection", "start_server", "async_get_clientsession", "get_async_client", "async_create_clientsession")
 
@@ -472,7 +480,7 @@ def test_python_imports_nothing_that_reaches_the_network() -> None:
     of = lambda m, names: any(m.split(": ", 1)[1] == b or m.split(": ", 1)[1].startswith(b + ".") for b in names)  # noqa: E731
     bad = [m for m in mods if m not in LISTENS and of(m, BANNED_MODULES) and not (m.split(":")[0] in SEALED and of(m, INSIDE))]
     # (the one that takes the sockets away names them)
-    assert bad == ["bench/child.py: socket"] and calls == ["bench/child.py: .create_connection"], (bad, calls)
+    assert bad == ["bench/child.py: socket"] and calls == [], (bad, calls)
     assert not re.search(r"async_publish|\bpublish\(", (INTEGRATION / "heard.py").read_text(encoding="utf-8"))
 
 

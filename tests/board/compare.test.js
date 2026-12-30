@@ -217,7 +217,7 @@ test('0.39.0 Compare on history knows the button presses the recorder kept, and 
   fake.history = (from) => ({ [LIGHT]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
   fake.past = { events: [{ t: at(5.5), type: 'remote_pressed', data: { button: 'a' } }, { t: at(5.2), type: 'remote_pressed', data: { button: 'b' } }] };
   await time(page, '05:00'); await open(page); await over(page);
-  const first = (await say(page, '.cmpm'))[0] || '', asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events').pop();
+  const first = (await say(page, '.cmpm'))[0] || '', asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events' && !c.before).pop();
   check('0.39.0 a press that its condition stopped starts it once the change lets it: found on history, at its time', /05:30/.test(first) && /Dawn light turns Bed Light on\. As saved, that doesn.t happen\./.test(first), first);
   check('0.39.0 ... only the kinds its automations listen for are asked for', !!asked && asked.event_types.includes('remote_pressed') && asked.event_types.every((x) => /^(remote_pressed|timer\.finished)$/.test(x)), asked);
   await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
@@ -270,7 +270,7 @@ test('0.39.0b16 Compare on history goes by whose doing Home Assistant recorded e
   fake.history = (from) => ({ [LIGHT]: [{ s: 'on', a: { brightness: 20 }, lu: from / 1000 }, at(2, 60), at(30, 200), at(3600, 20), at(3700, 200)], [AWAY]: [{ s: 'off', a: {}, lu: from / 1000 }], [K]: [{ s: 'on', a: {}, lu: from / 1000 }] });
   fake.past = { whose: { [LIGHT]: [[dawn + 2, K, dawn + 0.1], [dawn + 3600, 'user', null], [dawn + 3700, 'user', null]] } };
   await time(page, '05:00'); await open(page); await over(page);
-  const asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events').pop(), h = { row: (await say(page, '.cmpr'))[0] || '', took: await say(page, '.cmptook li'), cover: (await say(page, '.cmpcover'))[0] || '' };
+  const asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events' && !c.before).pop(), h = { row: (await say(page, '.cmpr'))[0] || '', took: await say(page, '.cmptook li'), cover: (await say(page, '.cmpcover'))[0] || '' };
   check('0.39.0b16 whose doing the changes of what it sets were is asked for', !!asked && (asked.entities || []).includes(LIGHT), asked);
   check('0.39.0b16 ... what was recorded as theirs says so, before it what only looks like it; a person\'s stays', h.took.length === 2 && /Just what they had set/.test(h.took[0]) && /05:30:02 .*Home Assistant recorded it as Dawn light's doing\. It had set 200\./.test(h.took[1]), h.took);
   check('0.39.0b16 ... and how many of each', /Home Assistant recorded one of them as your automations' doing, so each version does it by itself\. One more looks like it\./.test(h.cover), h.cover);

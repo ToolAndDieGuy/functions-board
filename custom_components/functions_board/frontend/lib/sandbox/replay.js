@@ -1,6 +1,7 @@
 // The sandbox: what really happened, from history: replayed, and compared with what the sandbox did.
 import { runsOf } from './outcome.js';
 import { pastStep } from './past.js';
+import { agesOf, startOf } from './start.js';
 // ---- replay from history (0.11.2): Home Assistant's history (history/history_during_period, compressed rows: s
 // the state, a its attributes, lu and lc the times in seconds) made into what the sandbox needs. o: { inputs (read
 // by the function: their real changes are replayed), outputs (only changed by it: compared), autos (its automations:
@@ -36,7 +37,7 @@ export function sbxHistory(hist, o) {
   [...ins, ...(o.outputs || []), ...(o.autos || [])].forEach((id) => {
     const r = rows(id);
     known[id] = !r.length ? 'none' : at0({ t: histT(r[0]) }) ? 'yes' : 'late';
-    walk(id, (x, i) => { if (i === 0 && at0(x)) start[id] = { state: x.state, attributes: x.attributes, last_changed: new Date(x.lc).toISOString() }; });
+    walk(id, (x, i) => { if (i === 0 && at0(x)) start[id] = startOf(Object.assign({ state: x.state, attributes: x.attributes }, agesOf((o.before || {})[id], o.from))); });
     // not recorded at the start: unknown then, not borrowed from now (an input's later rows are its changes). (0.37.1, a
     // third review: 27) an output too: a toggle or a count from it went from how it is today
     if (known[id] !== 'yes' && (ins.has(id) || outs.has(id))) start[id] = { state: 'unknown', attributes: {} };

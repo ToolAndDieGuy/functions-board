@@ -20,9 +20,19 @@ missing here, it is set up from Home Assistant's own code, or the answer says th
 | The host | `bench/host.py`, `bench/home_of.py` (beside Home Assistant), `functions_board/bench` in `ws_engine.py` | says what the home is like, starts the processes, hands out the work, ends one that doesn't answer |
 | The page | `lib/sandbox/bench.js` (`Bench`, a service: `b._bench`), `engine.js` (`class Sandbox`, a thin client) | says the scenario; keeps the log, the states and what isn't known as they come back |
 
-**Sealed.** Every kind of socket is taken from the process before Home Assistant is imported (`child.py`); it gets Home Assistant's Python and packages and
-nothing of its environment (that holds keys); it writes nothing to disk; it is a session of its own, ended with all it started (`killpg`). Nothing of the real
-`hass` object is ever in it: only what `home_of.py` read, as JSON.
+**Sealed, and what that says exactly** (`_seal`, `child.py`; held by `test_bench_life.py`, which tries each way there is, in the process and in a copy of it). Before Home Assistant is
+imported, a Python **audit hook** is put on, which can't be taken off again and goes with every copy of the process. It refuses whoever asks: a socket of any kind that has an address, a name
+looked up, a program started, a signal sent, a file opened to be written, and a file or folder made, moved or taken away. What it can't see is what an extension written in C does without Python;
+none the bench uses does. Reading a file is allowed: it is Home Assistant's own code that is read. The process is started with `-B`, so Python leaves no `.pyc` beside the code either; its errors go nowhere
+(`stderr`); of the environment it gets what `ENV` in `host.py` names and nothing else (that holds keys). It is a session of its own, ended with all it started (`killpg`). Nothing of the real `hass`
+object is ever in it: only what `home_of.py` read, as JSON. (Until an outside review of the rebuild, sockets were taken away by name and the docs said more than that.)
+
+**One owner of its processes** (`Host`, `host.py`). A process is started in `_Worker._start` and nowhere else, and is in `Host.workers` from before it is started until it is gone. There are two ends, and they are two
+functions: `end()` when nobody has asked for a quarter of an hour (`IDLE`; the next one to ask starts another), and `close()` when the integration is unloaded or Home Assistant stops, which is for good: whoever was waiting is
+told that it was closed, one that was still being started is ended as it comes up, none is started after, and when it is done none is left. A process whose host is gone ends itself (`_within`: an alarm).
+**What ends with a scenario ends**: Home Assistant keeps the states its templates read last, and some of what it worked out for a home, for as long as its process goes; there that is one home. `let_go`
+(`home.py`) empties those caches as each scenario ends, found by what they are (an `LRU`; a cache of a function that takes `hass`) and not by a list. `gc.freeze()` is for what Python and Home Assistant hold for good, so
+it is done once, after the first scenario, and never while one stands (`settle`).
 
 **A clock of its own** (`clock.py`): the loop's time stands still while anything is left to do, and then is the next timer's. `time.time`, `time.monotonic` and
 `dt_util.utcnow` are all it. A day takes as long as its work, in the order it would, and the same scenario comes out the same, line for line (`PYTHONHASHSEED=0`: the
@@ -82,9 +92,26 @@ started or ran* is asked of the log up to there (`reachedBy`, `reach.js`), and E
 of, by a contextvar that Python hands on to everything started from there, timers included. `told.js` puts each line in words from the config at its place
 (`path`: `action/2/choose/0/conditions/1`). A wrong word there can't make a wrong verdict: nothing goes by the words.
 
-**What isn't known is Home Assistant's to run into.** A thing nobody can know is a value of its own kind in the state machine (`Dim`): whatever reads it, by whatever way,
-is noted by the state machine itself, with what it was about. The page has the same list (`engine_vague.js`), for what *it* asks of the end. What is
-taken for granted, on purpose, and said in the docs: a device does what it is told, at once, and a code is the right one.
+**What isn't known is Home Assistant's to run into** (`bench/unsure.py`). A thing nobody can know is a value of its own kind: an entity's state as it is handed out (`Unsure`), its attributes and what an
+action answered (`Watched`), and a time it has been so since, with all that is worked out from one (`Since`, `Gap`, `Amount`). Whoever reads one is noted, *however it is read*, with what it was about. Which ways there are to read
+a mapping isn't a list somebody wrote: every method Python's own has is taken over (`_whole`), and `test_unsure.py` holds that to `dir(dict)`, and one question to 45 spellings of it in a template. (Three of them were taken over by
+hand until 0.39.0b16, and `.items()`, `.keys()` and `.values()` read all of it without a word.) A time known only to be *this or earlier* is noted only where that doesn't settle the question: on for *at least* two minutes answers
+"for one minute?", not "for five?". A group is as known as its members (`READER`, `worked_out`). The page has the same list (`engine_vague.js`), for what *it* asks of the end: there **`get()` is for whoever answers from it, and notes;
+`shown()` for whoever only draws it or offers what can be done**, which is every screen (static test). What is taken for granted, on purpose, and said in the docs: a device does what it is told, at once, and a code
+is the right one.
+
+**What a scenario starts from** (`lib/sandbox/start.js`), one form of it for whoever makes one (a run kept as a check, a stretch of history) and whoever plays one (Checks, Compare, Show, Try variations):
+`{ state, attributes, age, still, left }`. `age` and `still`: for how long its state, and anything of it, had been so when the scenario began; said of its start and not as a time of day, so a check run at another hour is
+the same scenario. Without them it has been so since the start *at the latest*, and is told so (`late`). `left`: the names of the attributes that were too long to keep (`START_*`, `limits.js`). Neither is ever left out without a word: it goes to the bench as not
+known. What makes one of these is `startOf`, what plays one is `begun`, and nobody puts a state together beside them. A check from before has neither (`startOld`): what goes by them can't be told until it is recorded
+again, which takes both from the home where that has it in the same state (`startAgain`), and the dialog says so.
+
+**What was counting already** (`counting`, `triggers.py`). A door open since three minutes, and an automation for one that has been open for five: at home that starts in two. Home Assistant's own trigger is told of the change as
+of when it was, with the clock there, and counts on from it. What it takes to do that and isn't known isn't made up: with `from:`, or a run that reads what it was before, it can't be told; a trigger on a number, a
+template or an attribute is told of as one that *may* be counting (`code: 'counting'`), while what it wants is so.
+
+**Asked of a scenario, and no part of it** (`Record.aside`, `render` in `play.py`): a template tried in Template Studio, or a condition looked at, reads and draws lots like anything else. What it left behind is put back, and
+its own answer says whether it went by what isn't known (`unsure`).
 
 **What an answer rests on** is told by the bench (`bench/given.py`), and held against how things are now by the integration (`reader.py` `given_now`), **by the same
 functions**: so the two can't mean something else by one name. See "What an answer is of" below. `bench/marks.py` makes the marks for both.
@@ -131,6 +158,9 @@ a rule, because it shared its second).
   `hear(i)` plays one; `side(i, …)` plays it on another version of its configs; `stands()` is asked before anything heard is written down.
 - `hearRule(eng, x)`: one rule on a run that is no check yet, and what it couldn't be told for (`about`: `gone`, `vague`, `short`, `unknown`). `tally` counts the words
   over many scenarios: a rule is said to have held in the scenarios it *was judged* in.
+- **What is kept is heard first** (0.39.0b16). A run that is to be a check is played again as the check it would be, from what is kept of it, before anything is written: `_checkHeard` (`problems.js`: the sandbox, Try
+  variations, a conflict) and `_sbxExKeepSave` (Explore, for several), both by `asKept`. Where it can't be told then, or comes out otherwise than the run did, that is said and not saved (from the
+  sandbox: saved when asked again).
 - **What broke a rule is an entry of the log** (`lid`), never a time: two things can happen in one second.
 - The static test holds the screens to it: no `runCheck`, `cmpRun` or `runRule` outside, and no word worked out from other fields. `tests/judge.test.js` plays made-up runs and
   asks each way in: the same word, the same moment.
@@ -218,6 +248,9 @@ a rule, because it shared its second).
   began before the period; one that went through a script that isn't here is `called` too (played, it could be made twice; left out, not
   at all); a call a script made that somebody started, or a run of something else, is played, as one by hand is. A start from the
   integration's own list of runs (`unattributed`: the recorder couldn't be read) is `unread`: nothing says what it was.
+  **What a call handed over is the call's to say** (0.39.0b16): `call`, its variables and whether it asked for the conditions, from the call itself, which the recorder keeps too (`_calls`, `_handed`). Without it
+  (too big, cleaned away, or two that could be the one and say different things) the start is played `unsaid`: any name such a call may have given a value is noted as a run goes by it (`Names`, `record.py`).
+  `before`: since when each thing had been so as the period began; Home Assistant's history gives that state the time the period begins, whenever it was.
   `sbxHistory` puts them among the changes. `sbxOwn` drops an event or a message the sandbox made itself; a start it never drops.
 - **What nobody records** (0.39.0, `heard.py`, `Heard`, store `heard`, option `hear`): messages on MQTT, webhooks, sentences. The
   rule: never listen in a way that answers. MQTT is subscribed to on the topics the automations that are on name (a wait's too), so

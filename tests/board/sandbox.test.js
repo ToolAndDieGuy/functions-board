@@ -394,7 +394,7 @@ test('0.39.0b16 What follows something in the sandbox: a thermostat that turns w
   fake.sources[DEN] = den('fb_den', HEATER); fake.sources[FAR] = den('fb_far', 'switch.fb_elsewhere');
   fake.sources[SHOWN] = src([], { kind: 'templated', with: { turn_on: [{ action: 'light.turn_on', target: { entity_id: PAIR } }], turn_off: [{ action: 'light.turn_off', target: { entity_id: PAIR } }] }, keeps: true });
   fake.sources[PAIR] = src(LIGHTS, { kind: 'group', entities: LIGHTS, all: false });
-  for (const id of LIGHTS) await fake.setState(id, 'off', { supported_color_modes: ['onoff'], color_mode: null });
+  for (const id of LIGHTS) await fake.setState(id, 'off', { supported_color_modes: ['onoff'], color_mode: null, supported_features: 0 });
   fake.sources[SAM] = src([PHONE], { kind: 'person', id: 'sam', entities: [PHONE] });
   await addPiece(page, fake, 'automation.fb_heater_on', { alias: 'Heater on', mode: 'single', triggers: [{ trigger: 'state', entity_id: HEATER, to: 'on' }, { trigger: 'state', entity_id: SAM }], actions: [{ action: 'switch.turn_on', target: { entity_id: SHOWN } }] }, [garage]);
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
@@ -1227,7 +1227,7 @@ test('0.39.0b12 The record of messages and calls: from when each kind is kept is
     const box = document.createElement('div'); box.innerHTML = b._sbxCovFold({ from: x.t0 * 1000, cover: [], startsOf: [], kept: [{ id: x.A, kind: 'trace', t: r.heard.since[x.A].trace * 1000 }, { id: x.A, kind: 'mqtt', t: r.heard.since[x.A].mqtt * 1000 }, { id: 'automation.b', kind: 'trace', t: null }] });
     return { n: r.heard.items.map((y) => y.n).join(), li: [...box.querySelectorAll('li')].map((y) => y.textContent) };
   }, { t0, A }).catch((e) => ({ err: String(e) }));
-  const asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events').map((c) => c.automations.length);
+  const asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events' && !c.before).map((c) => c.automations.length);
   check('0.39.0b12 (B13) 501 automations are asked about in two parts: a message both are about is one, and two that read alike and came together are two', asked.join() === '500,1' && got.n === '1,2,3,4', { asked, got });
   check('0.39.0b12 (B10) from when its messages and its calls are kept is said of each kind, and that nothing keeps them', !!got.li && got.li.length === 2 && /The webhook calls, sentences and MQTT buttons that started it are kept from \w{3}, \w{3} \d+, \d+:\d+.* on\. The MQTT messages it listens for are kept from /.test(got.li[0]) && /started it aren't kept\./.test(got.li[1]), got);
   check('0.39.0b12 the record of messages: no errors', page.logs.length === 0, page.logs);

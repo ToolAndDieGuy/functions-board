@@ -35,6 +35,20 @@ The answers that were stronger than what they rested on:
 - **What broke a rule is the thing that did**, never something that happened in the same second. A message at the same moment as the break was named as its cause.
 - **What came of a kept check is told by one word everywhere.** A saved result that couldn't be told was a failure on one screen and "couldn't tell" on another.
 
+And a scenario now starts from all of what it says it starts from, or says what it doesn't have:
+
+- **Since when something has been so is part of a scenario.** *The door has been open for ten minutes*, asked of a saved check, of Compare or of a stretch of history, went by when the check
+  was made or when the stretch began. A check now keeps for how long each thing had been so, and history asks your recorder. Where nobody knows, the answer is **can't tell**.
+- **What a call handed over is played with it.** An automation started by `automation.trigger` with variables was replayed as one started without any, so an edit that goes by them was compared
+  on a run that never happened.
+- **A long attribute isn't dropped without a word.** A check left out any over 400 characters, so an automation that goes by a weather forecast passed or failed on a forecast that wasn't there.
+  What the run went by is kept, and what is too long to keep is named, and isn't known.
+- **What isn't known can't be read unnoticed**, whichever way a template reads it: `.items()`, a loop, a comparison, as text or as JSON.
+- **A trigger that was already waiting goes on waiting**: a door open for three minutes as you open the sandbox starts what waits for five two minutes later.
+- **Whatever you keep as a check is played once more first**, as it will be kept: from the sandbox, Try variations and a conflict too, where only Explore did.
+
+A check from an earlier version of the board that goes by one of these says that it can't tell, and what to do: **Record it again** takes since when from your home as it is now.
+
 Saved checks run once more after this update.
 
 ### Added
@@ -69,6 +83,8 @@ Saved checks run once more after this update.
   fan with no speeds told one, a call with nothing to do it to. The sandbox went on as if it had worked.
 - **The sandbox takes memory of its own while it is used**, about 200 MB, given back a quarter of an hour after. It starts when you open it or a saved check runs, which takes a few seconds the
   first time.
+- **The sandbox's process is sealed by Python itself**: every network connection, program and written file is refused in it, whoever asks. It also ends for good with the integration: one that was
+  being started as you reloaded the integration could stay behind.
 - **What is unavailable is passed over**, as in Home Assistant. The sandbox turned it on.
 - **`homeassistant.turn_on` does nothing to a cover, a valve or a lock**, as in Home Assistant, which has no such action for them. The sandbox opened or locked
   them. A group is its members.
@@ -101,6 +117,10 @@ Saved checks run once more after this update.
   check stayed gone. The same for a function taken off the list, or its layout.
 - **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
   (`timestamp`).
+- **The sandbox no longer grows with every scenario it plays.** Its process held on to homes it had finished with.
+- **Looking at something in the sandbox no longer counts as the run having gone by it.** Showing a thing whose details aren't known could turn what the run came to into "can't tell".
+- **A template tried in an open sandbox changes nothing in it**, where a `random` in it changed what came after, and it says when its answer goes by something that isn't known.
+- **The anonymized diagnostics file hides what a saved check holds of your words**: what a calendar or a message in an attribute said, and what a call handed over. Only names it knew were taken out.
 - **A check keeps a select's options however many there are.** A long list was left out of what a check starts from, so the check could tell a select to be none of them.
 
 ## 0.39.0b15 (2026-12-29)

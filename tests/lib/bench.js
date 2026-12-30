@@ -24,7 +24,7 @@ let child = null, n = 0;
 const wait = new Map();
 process.on('exit', () => { if (wait.size) { console.error(`the suite ended with ${wait.size} questions to the bench unanswered`); process.exitCode = process.exitCode || 1; } });
 function start() {
-  child = spawn(python(), [path.join(ROOT, 'custom_components', 'functions_board', 'bench', 'child.py')], { env: Object.assign({}, process.env, { PYTHONHASHSEED: '0' }), stdio: ['pipe', 'pipe', process.env.FB_BENCH_LOG ? 'inherit' : 'pipe'] });
+  child = spawn(python(), ['-B', path.join(ROOT, 'custom_components', 'functions_board', 'bench', 'child.py')], { env: Object.assign({}, process.env, { PYTHONHASHSEED: '0' }), stdio: ['pipe', 'pipe', process.env.FB_BENCH_LOG ? 'inherit' : 'pipe'] });
   // (what it said last, for when it stops: a suite once ended after three seconds with nothing to say why)
   let last = '';
   if (child.stderr) { child.stderr.on('data', (d) => { last = (last + d).slice(-2000); }); child.stderr.unref && child.stderr.unref(); }

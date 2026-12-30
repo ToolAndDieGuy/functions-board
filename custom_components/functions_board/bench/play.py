@@ -26,8 +26,8 @@ from homeassistant.util import dt as dt_util
 
 from . import calls, feeds, mqtt, triggers, zwave
 from .clock import Clock, Loop, chance
-from .home import TYPES, Home, Stage, as_it_is
-from .record import ATTACH, CAUSE, QUIET, WHO, Record, Run, plain, who
+from .home import Home, Stage, as_it_is, let_go
+from .record import ATTACH, CAUSE, QUIET, UNSAID, WHO, Record, Run, plain, who
 from .things import Things
 
 DAY, HOUR = 864e5, 36e5
@@ -84,9 +84,8 @@ class Scenario:
         if hasattr(script_helper, "SCRIPT_BREAKPOINT_HIT"):
             async_dispatcher_connect(self.stage.hass, script_helper.SCRIPT_BREAKPOINT_HIT, self._stopped_at)
         self.stage.rec.start()
-        for eid, kinds in self.stage.home.kinds.items():
-            if odd := [k for k, kind in kinds.items() if kind not in TYPES]:
-                self.stage.rec.blur(eid, odd, silent=True)
+        self.stage.feeds.begins()
+        triggers.counting(self.stage)
         random.setstate(chance(0))  # (from here on they are the scenario's: how many were taken in setting up is no part of it)
 
     def end(self) -> None:
@@ -94,6 +93,7 @@ class Scenario:
         self.stage.rec.on = False
         self._run(self._end())
         self.loop.close()
+        let_go()
 
     async def _end(self) -> None:
         tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
@@ -216,7 +216,8 @@ class Scenario:
         return None if "mqtt" in self.stage.without else mqtt.client(self.stage.hass)
 
     async def do_run(self, s: Mapping[str, Any]) -> None:
-        """An automation or a script run by hand: as if this trigger of it had fired, or with none."""
+        """An automation or a script run by hand: as if this trigger of it had fired, or with none. vars: what it is handed. unsaid: it may have been
+        handed something, and nobody knows what (record.py: Names)."""
         hass, rec, eid = self.stage.hass, self.stage.rec, s["id"]
         ent = (comp.get_entity(eid) if (comp := hass.data[DATA_INSTANCES].get(eid.partition(".")[0])) else None)
         if ent is None or eid in self.stage.broken:
@@ -227,7 +228,9 @@ class Scenario:
             await ent.async_turn_on(variables=dict(s.get("vars") or {}), context=Context(), wait=False)
             return
         data = self._as_trigger(ent, s.get("trigger"))
-        hass.async_create_task(ent.async_trigger({"trigger": data}, Context(), skip_condition=not s.get("conds")), eager_start=True)
+        UNSAID.set(eid if s.get("unsaid") else None)
+        hass.async_create_task(ent.async_trigger({**(s.get("vars") or {}), "trigger": data}, Context(), skip_condition=not s.get("conds")), eager_start=True)
+        UNSAID.set(None)
 
     def _as_trigger(self, ent: Any, i: int | None) -> dict[str, Any]:
         """What a trigger tells its automation, for one that didn't fire."""
@@ -419,22 +422,26 @@ class Scenario:
         return out
 
     def render(self, asked: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
-        """Templates as they come out as things stand now, with these variables: a value, or why there is none."""
+        """Templates as they come out as things stand now, with these variables: a value (unsure: it goes by what isn't known), or why there is none. Asking
+        is no part of the scenario: what it read, and the chances it took, are let go of again, and what is done next comes out as though nobody had."""
         out: list[dict[str, Any]] = []
+        chances = self.chance
 
         async def all_of_them() -> None:
             for x in asked:
                 wrong: list[str] = []
                 try:
-                    value = template.Template(str(x["t"]), self.stage.hass).async_render(dict(x.get("v") or {}), log_fn=lambda level, text, wrong=wrong: wrong.append(text) if level > logging.WARNING else None)
-                    json.dumps(value)
-                    out.append({"e": wrong[0]} if wrong else {"r": value})
+                    with self.stage.rec.aside() as gone_by:
+                        value = template.Template(str(x["t"]), self.stage.hass).async_render(dict(x.get("v") or {}), log_fn=lambda level, text, wrong=wrong: wrong.append(text) if level > logging.WARNING else None)
+                        value = json.loads(json.dumps(value))
+                    out.append({"e": wrong[0]} if wrong else {"r": value, **({"unsure": True} if gone_by() else {})})
                 except (TypeError, ValueError):
                     out.append({"e": "its value can't be sent"})
                 except TemplateError as err:
                     out.append({"e": str(err)})
 
         self._run(all_of_them())
+        self.chance = chances
         return out
 
     def tell(self, have: int = 0) -> dict[str, Any]:

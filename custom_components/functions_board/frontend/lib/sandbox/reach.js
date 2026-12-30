@@ -42,7 +42,7 @@ export function reachLook(eng) {
     } else if (e.kind === 'ask') asked++;
   });
   // (0.39.0b16: what of it isn't known here is nothing to hold it to: engine_vague.js)
-  const left = leftBy(own, (id) => eng._now(id)).sort((a, b) => (a.id < b.id ? -1 : 1)).map((x) => ({ id: x.id, state: eng.isVague(x.id, '') ? null : x.state, attrs: Object.fromEntries(Object.entries(x.attrs).filter(([k]) => !eng.isVague(x.id, k))) }));
+  const left = leftBy(own, (id) => eng.shown(id)).sort((a, b) => (a.id < b.id ? -1 : 1)).map((x) => ({ id: x.id, state: eng.isVague(x.id, '') ? null : x.state, attrs: Object.fromEntries(Object.entries(x.attrs).filter(([k]) => !eng.isVague(x.id, k))) }));
   const out = {
     states: left.filter((x) => x.state != null).map((x) => ({ id: x.id, state: x.state })),
     // the values it set, of what it turned on and of what it left on alike: [{ id, attrs: { name: value } }]

@@ -327,6 +327,8 @@ class FakeHA {
     const tell = async () => { await this.push(); await this.emit('state_changed', { entity_id: id, old_state: old || null, new_state: s }); };
     if (lag) setTimeout(() => tell().catch(() => {}), lag); else await tell();
   }
+  // things as they have been for a while (secs): one just set has only just become so, and what waits for it to stay so is counting already
+  async aged(secs, ...ids) { for (const id of ids) { const s = this.states.get(id); s.last_changed = s.last_updated = s.last_reported = new Date(Date.now() - secs * 1000).toISOString(); await this.push(); await this.emit('state_changed', { entity_id: id, old_state: s, new_state: s }); } }
   async removeState(id) { this.states.delete(id); await this.push(); }
 
   /* ---------- the board's calls ---------- */
@@ -629,12 +631,13 @@ class FakeHA {
         return { reset };
       }
       // (0.39.0) the events the recorder kept (pastevents.py): a test sets fake.past ({ events: [{ t, type, data, by }], starts:
-      // [{ t, id, source }], left_out, until: up to when nothing is missing }, times in seconds), or fake.pastOff for an integration from before it
+      // [{ t, id, source, call }], before, left_out, until: up to when nothing is missing }, times in seconds), or fake.pastOff for an integration from before it
       case 'functions_board/past_events': {
         this._admin();
         if (this.pastOff) throw new HAError('unknown_command', 'Unknown command.');
         const p = this.past || {}, left = (m.event_types || []).concat('automation_triggered').filter((x) => (p.left_out || []).includes(x)), within = (x) => x.t >= m.start && x.t <= m.end;
-        return clone({ whose: Object.fromEntries(Object.entries(p.whose || {}).filter(([k]) => (m.entities || []).includes(k)).map(([k, l]) => [k, l.filter((x) => x[0] >= m.start && x[0] <= m.end)])), events: (p.events || []).filter((e) => within(e) && (m.event_types || []).includes(e.type) && !left.includes(e.type)), starts: (p.starts || []).filter((s) => within(s) && (m.automations || []).includes(s.id)), until: p.until == null ? null : p.until, left_out: left, heard: { items: ((p.heard || {}).items || []).filter(within), since: (p.heard || {}).since || {} } });
+        // (before: since when each had been so as the period began, { entity: [changed, updated] })
+        return clone({ before: Object.fromEntries(Object.entries(p.before || {}).filter(([k]) => (m.before || []).includes(k))), whose: Object.fromEntries(Object.entries(p.whose || {}).filter(([k]) => (m.entities || []).includes(k)).map(([k, l]) => [k, l.filter((x) => x[0] >= m.start && x[0] <= m.end)])), events: (p.events || []).filter((e) => within(e) && (m.event_types || []).includes(e.type) && !left.includes(e.type)), starts: (p.starts || []).filter((s) => within(s) && (m.automations || []).includes(s.id)), until: p.until == null ? null : p.until, left_out: left, heard: { items: ((p.heard || {}).items || []).filter(within), since: (p.heard || {}).since || {} } });
       }
       // (0.39.0) what is not as usual, as the integration judges it (early.py): a test sets fake.early ({ found, failed, runs },
       // times in seconds)

@@ -16,6 +16,7 @@ async function ready(browser, fake) {
   await fake.setState(LAMP, 'off', { friendly_name: 'Hall light' });
   await fake.setState(GUEST, 'off', { friendly_name: 'Guest mode', editable: true });
   await fake.setState(TEMP, '20', { friendly_name: 'Hall temperature', unit_of_measurement: '°C' });
+  await fake.aged(3600, MOTION, LAMP, GUEST, TEMP);
   const mk = (id, alias, cfg) => addPiece(page, fake, 'automation.fb_' + id, Object.assign({ alias, description: '', mode: 'single', conditions: [] }, cfg), [lid]);
   await mk('on', 'Hall light on with motion', { triggers: on('on'), actions: lamp('turn_on') });
   await mk('off', 'Hall light off after motion', { triggers: on('off', { for: '00:05:00' }), actions: lamp('turn_off') });

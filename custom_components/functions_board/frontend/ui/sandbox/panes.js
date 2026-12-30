@@ -46,7 +46,7 @@ export const sandboxPartPanes = {
       const ck = d.querySelector('.sbclock');
       // the sandbox clock: the day and the time to the second, how far it is from now, and the sun (0.11.1)
       if (ck) {
-        const off = eng.now - g.rec.at, sun = eng.get('sun.sun');
+        const off = eng.now - g.rec.at, sun = eng.shown('sun.sun');
         // (0.37.0rc3: and how far it has moved, in sight: it was only in the tip)
         const mins = Math.round(off / 6e4), far = mins < 1 ? `${Math.round(off / 1000)} s` : mins < 120 ? `${mins} min` : mins < 2880 ? `${Math.round(mins / 60)} h` : `${Math.round(mins / 1440)} d`;
         // (0.39.0b10: under the panel's name, where there is room for the day too, on a phone as well. It was beside it, and cut the name to
@@ -144,13 +144,13 @@ export const sandboxPartPanes = {
       if (!g || !box) return;
       const eng = g.eng, m = this._model, nm = (k) => this._boxName(k), f = g.stf || 'all';
       const read = new Set(((g.ins && g.ins.ents) || []).map((x) => x.id));
-      const ids = [...new Set([...read, ...[...m.nodes.keys()].filter((k) => !k.includes(':'))])].filter((k) => eng.get(k));
+      const ids = [...new Set([...read, ...[...m.nodes.keys()].filter((k) => !k.includes(':'))])].filter((k) => eng.shown(k));
       const changed = (k) => eng.changed.has(k);
       const list = ids.filter((k) => (f === 'changed' ? changed(k) : f === 'read' ? read.has(k) : true)).sort((a, b) => (changed(b) - changed(a)) || nm(a).localeCompare(nm(b)));
       const attrs = (st) => Object.entries((st && st.attributes) || {}).filter(([a]) => !['friendly_name', 'icon', 'entity_picture'].includes(a));
       const val = (v) => (v != null && typeof v === 'object' ? JSON.stringify(v) : String(v));
       const rows = list.map((k) => {
-        const here = eng.get(k), real = eng.real[k], ch = changed(k);
+        const here = eng.shown(k), real = eng.real[k], ch = changed(k);
         const diff = attrs(here).filter(([a, v]) => !real || val((real.attributes || {})[a]) !== val(v));
         return `<details class="sbsr${ch ? ' ch' : ''}" data-key="${esc(k)}"><summary><span class="sbsn">${esc(nm(k))}</span><span class="sbsv">${esc(here.state)}</span>${ch ? `<span class="sbsw">${esc(real && String(real.state) === String(here.state) ? (diff.length ? P('sbx_st_attrs', diff.length) : '') : T('sbx_st_was', { s: real ? real.state : '—' }))}</span>` : ''}</summary>`
           + `<div class="sbsd"><code>${esc(k)}</code><button class="chip" data-act="sbx-st-set" data-k="${esc(k)}">${T('sbx_st_set')}</button>${ch ? `<button class="chip" data-act="sbx-st-reset" data-k="${esc(k)}">${T('sbx_st_reset')}</button>` : ''}</div>`

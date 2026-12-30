@@ -415,7 +415,7 @@ export const drawingPart = {
       if (this._selEdge || !this._$.edgebar.hidden) { this._selEdge = null; this._$.edgebar.hidden = true; }
       this._applyFocus();
       if (this._dw.state && this._dw.state.mode === 'debug') this._renderWhy();
-      if (this._sbxOn() && this._sel && !this._sel.includes(':') && this._sbx.eng.get(this._sel)) this._sbxPick(this._sel);
+      if (this._sbxOn() && this._sel && !this._sel.includes(':') && this._sbx.eng.shown(this._sel)) this._sbxPick(this._sel);
       // the panel keeps to the selection: a box's panel moves with it and closes when it's let go (a click or a key
       // on a box also opens it: _inspFollow(true) where those are handled)
       this._inspFollow(false, was);

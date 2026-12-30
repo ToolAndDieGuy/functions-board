@@ -497,9 +497,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.log.stop()
     if board.heard:
         board.heard.stop()
-    if board.bench:
-        board.bench.close()
-        board.bench = None
+    bench, board.bench = board.bench, None
     if board.switch:
         board.switch.stop()
     if board.pause:
@@ -507,6 +505,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     board.off = True
     # (a page left open: it changes nothing till the integration is set up again)
     board.notify(hass, {"what": "set_up", "on": False, "client": ""})
+    # (last, since it waits for the sandbox's processes to be gone: whoever asks meanwhile finds all of it off)
+    if bench is not None:
+        await bench.close()
     return True
 
 

@@ -70,6 +70,9 @@ REDACTED_KEYS = frozenset({
 # "svc": a phone's mobile app action, kept by the notification builder (0.11.3: named after the phone)
 # (rc8: `holds`, who holds a function's pause, is a name a person or an automation gave)
 NAME_KEYS = frozenset({"alias", "name", "friendly_name", "name_by_user", "original_name", "by", "before", "user", "tab", "tabLabel", "svc", "holds"})
+# what is under these in a saved check is told as it is: a unit, a picture's name, a topic
+RECORDED_KEEP = frozenset({"unit_of_measurement", "device_class", "state_class", "icon", "topic"})
+MOMENT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$")
 # service names many integrations share say nothing about a home (turn_on, set_value …); others may (notify.mobile_app_jamies_phone)
 CORE_DOMAINS = frozenset({"homeassistant", "automation", "script", "scene", "logbook", "persistent_notification", "input_boolean", "input_number", "input_select", "input_text", "input_datetime", "input_button", "timer", "counter", "schedule", "system_log", "logger", "recorder"})
 
@@ -371,6 +374,26 @@ class Anonymiser:
             return f"[text, {len(v)} characters]"
         return v
 
+    def recorded(self, v: Any, key: str | None = None, depth: int = 0) -> Any:
+        """What a saved check keeps of a thing's attributes, and of what something was handed (0.39.0b16: whole, where one that was long was
+        left out): what a calendar says, a message, a name. Every string is somebody's words, but one Home Assistant has, an entity, a time,
+        a number and a unit."""
+        if depth > 64:
+            return None
+        secret = bool(key) and str(key).lower() in REDACTED_KEYS
+        if isinstance(v, dict) and not secret:
+            return {self.key(k) if isinstance(k, str) else k: self.recorded(x, k if isinstance(k, str) else None, depth + 1) for k, x in v.items()}
+        if isinstance(v, list) and not secret:
+            return [self.recorded(x, key, depth + 1) for x in v]
+        ours = secret or key in RECORDED_KEEP or key in NAME_KEYS or key in FREE_TEXT_KEYS or key in ID_KEYS
+        if ours or not isinstance(v, str) or not v or v in self._words or v.lower() in STRUCTURE or _numberish(v) or TIMEISH_RE.match(v):
+            return self.value(v, key, depth)
+        if MOMENT_RE.match(v):
+            return v  # (a phone number's digits look much like it)
+        if (ENTITY_RE.fullmatch(v) and v.split(".", 1)[0] in self._domains) or REF.fullmatch(v):
+            return self.value(v, key, depth)
+        return f"[text, {len(v)} characters]"
+
     def value(self, v: Any, key: str | None = None, depth: int = 0) -> Any:
         """A value with everything personal in it replaced; its shape stays."""
         if depth > 64:
@@ -385,15 +408,17 @@ class Anonymiser:
         # them as much as a string)
         if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):
             return "[redacted]"
+        # (rc13, an audit: A11) a saved check holds states as they were: whatever a text helper or a person's whereabouts said
+        # among them. (0.39.0b16: a function's own list of them too, not only all of them by function)
+        if key == "checks" and not self._in_checks and isinstance(v, (dict, list)):
+            self._in_checks = True
+            try:
+                return self.value(v, key, depth)
+            finally:
+                self._in_checks = False
         if isinstance(v, dict):
-            if key == "checks" and not self._in_checks:
-                # (rc13, an audit: A11) a saved check holds states as they were: whatever a text helper or a person's
-                # whereabouts said among them
-                self._in_checks = True
-                try:
-                    return self.value(v, key, depth)
-                finally:
-                    self._in_checks = False
+            if self._in_checks and key in ("attributes", "vars", "data", "query"):
+                return self.recorded(v, None, depth + 1)
             if self._in_checks and isinstance(v.get("state"), str):
                 return {self.key(k) if isinstance(k, str) else k: (self._state_of(v, key) if k == "state" else self.value(x, k if isinstance(k, str) else None, depth + 1)) for k, x in v.items()}
             # (rc20) "functions" as a dict too (the pause facts): a label too short or too plain to be known by its

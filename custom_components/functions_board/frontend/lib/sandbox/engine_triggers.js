@@ -10,13 +10,13 @@ export const engineTriggers = {
     if (z == null) return null;
     const id = String(z);
     if (id === 'zone.home') return 'home';
-    const s = this.get(id);
+    const s = this.shown(id);
     return s && s.attributes && s.attributes.friendly_name ? String(s.attributes.friendly_name) : id.split('.')[1];
   },
   // ---- the sun: sun.sun follows the sandbox clock (its next rising and setting, a day apart after that), and sun
   // triggers fire at sunrise or sunset plus their offset
   _sunAt(ev, from) {
-    const s = this.get('sun.sun'), A = (s && s.attributes) || {}, base = Date.parse(ev === 'sunset' ? A.next_setting : A.next_rising);
+    const s = this.shown('sun.sun'), A = (s && s.attributes) || {}, base = Date.parse(ev === 'sunset' ? A.next_setting : A.next_rising);
     if (!isFinite(base)) return null;
     let at = base;
     while (at > from + 86400000) at -= 86400000;
@@ -49,7 +49,7 @@ export const engineTriggers = {
       const ds = spec.d[id.split('.')[0]];
       if (!ds || (ds.since && !haAtLeast(this.o.haVersion, ds.since))) return false;
       if (direct.has(id) || !ds.dc) return true;
-      const st = this.get(id);
+      const st = this.shown(id);
       return !!st && ds.dc.includes(st.attributes.device_class);
     });
   },
@@ -57,7 +57,7 @@ export const engineTriggers = {
   _limit(x) {
     if (x == null) return null;
     if (typeof x === 'number') return x;
-    if (EXACT_RE.test(String(x))) { const s = this.get(String(x)); return s ? numWhole(s.state) : null; }
+    if (EXACT_RE.test(String(x))) { const s = this.shown(String(x)); return s ? numWhole(s.state) : null; }
     return numWhole(x);
   },
   // ---- a trigger on a number: one reading of each number that goes into it, whoever asks (0.39.0b13). Whether it fires, whether it
@@ -81,7 +81,7 @@ export const engineTriggers = {
   _eLim(spec, c) {
     if (c == null) return { n: null, why: 'nan' };
     if (typeof c !== 'object') { const n = numWhole(c); return { n, own: n, unit: spec.vu || null, why: n == null ? 'nan' : null }; }
-    const by = c.number == null && c.entity ? String(c.entity) : null, st = by ? this.get(by) : null, own = by ? (st ? numWhole(st.state) : null) : numWhole(c.number);
+    const by = c.number == null && c.entity ? String(c.entity) : null, st = by ? this.shown(by) : null, own = by ? (st ? numWhole(st.state) : null) : numWhole(c.number);
     const unit = by ? ((st && st.attributes) || {}).unit_of_measurement : c.unit_of_measurement || spec.vu, out = { n: null, from: by, own, unit: unit == null ? null : unit };
     if (by && !st) return Object.assign(out, { why: 'gone' });
     if (own == null) return Object.assign(out, { why: 'nan' });
@@ -103,7 +103,7 @@ export const engineTriggers = {
     const off = typeof at === 'object' && at && at.offset != null ? (durMs(at.offset) || 0) : 0;
     const ref = typeof at === 'object' && at ? at.entity_id : at;
     if (EXACT_RE.test(String(ref))) {
-      const s = this.get(String(ref));
+      const s = this.shown(String(ref));
       if (!s) return null;
       if (String(ref).startsWith('input_datetime.')) {
         const A = s.attributes || {};
