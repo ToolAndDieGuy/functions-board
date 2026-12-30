@@ -499,8 +499,8 @@ def test_manifest_keeps_it_local() -> None:
     # (0.39.0) parts of Home Assistant itself, on this computer, used when they are there: its recorder (the events it kept are
     # read from it: pastevents.py), its MQTT client (listened to, never published with: heard.py, and the check above), and the
     # traces it holds in memory (traces.py). (0.39.0b16) Its blueprints are loaded by the sandbox's own process alone, as automations need
-    # them (bench/home.py). hassfest wants each named
-    assert m.get("after_dependencies", []) == ["blueprint", "mqtt", "recorder", "trace"]
+    # them (bench/home.py), and so is what tells a schedule's turns there (bench/feeds.py). hassfest wants each named
+    assert m.get("after_dependencies", []) == ["blueprint", "mqtt", "recorder", "schedule", "trace"]
     assert m["iot_class"] == "calculated"
     assert not {"zeroconf", "ssdp", "dhcp", "usb", "bluetooth", "mqtt", "homekit", "cloud"} & set(m)
 
