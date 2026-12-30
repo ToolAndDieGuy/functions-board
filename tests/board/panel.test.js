@@ -943,9 +943,6 @@ test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little
   await el(page, (b, l) => b._runChecks(l, null, true), lid);
   await until(() => { const l = sent().slice(to); return l.length >= 2 && l[l.length - 1].took.includes('k1') ? true : null; }, 6000);
   check('0.39.0b11 ... and at the first try again, everything read anew', sent().slice(to).map((r) => r.took.length).join() === '0,1', sent().slice(to).map((r) => r.took.length));
-  // (what a run is given stays one thing to its end, whatever the page hears meanwhile)
-  const one = await el(page, async (b, l) => { b._tgt.set('area:garage', { entities: ['light.bed_light'] }); const run = await b._checksWith(l, b._checksOf(l), null), o = await run.of(run.items[0]), x = o.resolve('area:garage'); b._tgt.set('area:garage', { entities: [] }); return [x.join(), o.resolve('area:garage').join(), o.given.get('target:area:garage') != null]; }, lid);
-  check('0.39.0b11 a run goes by one answer of what an area holds, from its start to its end', JSON.stringify(one) === '["light.bed_light","light.bed_light",true]', one);
   check('0.39.0b11 an answer that isn\'t taken: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

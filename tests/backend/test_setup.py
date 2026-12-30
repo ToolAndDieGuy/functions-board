@@ -201,7 +201,9 @@ async def test_static_served_from_its_snapshot_until_restart(hass: HomeAssistant
     assert (await (await client.get(new)).text()) == "// replaced by an update\n"
     assert "customElements.define" in await (await client.get(old)).text()
     # the copies live in Home Assistant's cache folder (not in backups), one per digest this run serves
-    assert sorted(x.name for x in (Path(hass.config.cache_path(DOMAIN))).iterdir()) == sorted([old.split("/")[2], new.split("/")[2]])
+    # (beside the sandbox's own files as they were at the start, one copy of them: bench/host.py)
+    kept = sorted(x.name for x in (Path(hass.config.cache_path(DOMAIN))).iterdir())
+    assert [x for x in kept if not x.startswith("bench-")] == sorted([old.split("/")[2], new.split("/")[2]]) and len(kept) == 3
 
 
 async def test_old_check_repairs_cleared_on_start(hass: HomeAssistant) -> None:
