@@ -101,9 +101,9 @@ test('reference', async ({ browser }) => {
   check('Home health finds the two that pull the fault lamp two ways', whole.health.conflicts.includes('light.ref_fault_lamp'), whole.health);
 
   // ---- the sandbox on every function: it starts, and Explore finds a way to start what can be started
-  // (0.39.0b12) over a phone's connection: each answer to a template comes 80 ms later. With none, a search that asked for them one by one
+  // (0.39.0b12) over a phone's connection: each answer of the bench comes 80 ms later. With none, a search that asked for them one by one
   // looked quick here for as long as there was one, and took minutes on the phones it was used on
-  await board(page).evaluate((b) => { const ask = b._renders.o.ask; b._renders.o.ask = (m) => new Promise((q) => setTimeout(q, 80)).then(() => ask(m)); });
+  await board(page).evaluate((b) => { const ask = b._bench.o.ask; b._bench.o.ask = (m) => new Promise((q) => setTimeout(q, 80)).then(() => ask(m)); });
   const tried = {};
   for (const name of names) {
     await board(page).evaluate((b, l) => b._open(l), labels[name]);
