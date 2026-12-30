@@ -394,7 +394,7 @@ def as_sent(st: State) -> tuple[str, Any]:
 
 async def made_of_others(hass: HomeAssistant) -> list[str]:
     for e, s in {"sensor.left": "0", "sensor.right": "0", "sensor.den": "20", "sensor.out": "8", "sensor.damp": "55", "device_tracker.router": "not_home", "device_tracker.phone": "unknown"}.items():
-        hass.states.async_set(e, s, {"sensor.den": {"unit_of_measurement": "°C"}, "sensor.out": {"unit_of_measurement": "°C"}, "sensor.damp": {"unit_of_measurement": "%"}}.get(e))
+        hass.states.async_set(e, s, {"sensor.den": {"unit_of_measurement": "°C"}, "sensor.out": {"unit_of_measurement": "°C"}}.get(e, {"unit_of_measurement": "%"} if e.startswith("sensor") else {}))
     assert await async_setup_component(hass, "homeassistant", {})
     for domain in ("zone", "person", "schedule", "cover", "switch", "sensor", "binary_sensor", "climate", "humidifier", "template"):  # (a kind is set up once: with its groups)
         assert await async_setup_component(hass, domain, {domain: OTHERS[domain]})
