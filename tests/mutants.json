@@ -27481,5 +27481,485 @@
   "replace": "",
   "suite": "compare",
   "expect": "nor is a call of a run that began before the period"
+ },
+ {
+  "name": "bench: a lamp comes back on as if known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "        if was is not True and not self._lit:",
+  "replace": "        if False:",
+  "suite": "sandbox",
+  "expect": "0\\.39\\.0b16 what can't be known of it is named: how bright one comes back that was off all along"
+ },
+ {
+  "name": "bench: what wasn't known of a lamp as it went off is known when it comes back (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "        if was is not True:\n            vague += ",
+  "replace": "        if False:\n            vague += ",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a step up from a brightness that isn't known isn't known, one that is given is, and it comes back on as unknown as it went off"
+ },
+ {
+  "name": "bench: a fan told only to go on is known to go at the speed it had (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "self._go(True, [] if self._on else [\"percentage\", \"preset_mode\"])",
+  "replace": "self._go(True)",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what each kind of device settles by itself, once told something, isn't known, and what it was told is"
+ },
+ {
+  "name": "bench: what a thermostat does to get there is known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "def _to(self, vague=(), **attrs): self._is([*vague, \"hvac_action\"], **attrs)",
+  "replace": "def _to(self, vague=(), **attrs): self._is(vague, **attrs)",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what each kind of device settles by itself, once told something, isn't known, and what it was told is"
+ },
+ {
+  "name": "bench: a device told to answer slowly answers at once (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "        if how == \"slow\":",
+  "replace": "        if False:",
+  "suite": "sandbox",
+  "expect": "0\\.11\\.2 a slow cover is opening first"
+ },
+ {
+  "name": "bench: a device that doesn't answer does as it is told (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "        if how == \"fails\":",
+  "replace": "        if False:",
+  "suite": "sandbox",
+  "expect": "0\\.11\\.2 a lock that fails jams, and the timeline says so"
+ },
+ {
+  "name": "bench: a cover on its way isn't on its way (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "            if mid:\n                self._put(mid, ())",
+  "replace": "            if False:\n                self._put(mid, ())",
+  "suite": "sandbox",
+  "expect": "0\\.11\\.2 a slow cover is opening first"
+ },
+ {
+  "name": "bench: a helper set by hand goes on as it was (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "            drive(ent.async_will_remove_from_hass())\n        del self[st.entity_id]",
+  "replace": "            drive(ent.async_will_remove_from_hass())",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a helper set by hand goes on from what it was set to"
+ },
+ {
+  "name": "bench: a cover stopped on the way stands where it was going (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "async def async_stop_cover(self, **kw): self._is([\"current_position\"], is_closed=False) if",
+  "replace": "async def async_stop_cover(self, **kw): self._is(is_closed=False) if",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what each kind of device settles by itself, once told something, isn't known, and what it was told is"
+ },
+ {
+  "name": "bench: a player's volume step is known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/things.py",
+  "find": "async def async_volume_up(self): self._is([\"volume_level\"])",
+  "replace": "async def async_volume_up(self): self._is()",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what each kind of device settles by itself, once told something, isn't known, and what it was told is"
+ },
+ {
+  "name": "bench: a thing read that isn't known is read without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            rec.lean(self.entity_id, \"\")\n        return self._state",
+  "replace": "            pass\n        return self._state",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. a condition on it, and an automation that listens for it, neither"
+ },
+ {
+  "name": "bench: ... nor an attribute of it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "is_dim(self._entity, key):\n            rec.lean(self._entity, key)",
+  "replace": "is_dim(self._entity, key):\n            pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. nor a template that reads it"
+ },
+ {
+  "name": "bench: what would have started on what isn't known isn't said (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            for k in self.hears(entity_id, keys):\n                self.leaned.setdefault(entity_id, set()).add(k)",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. a condition on it, and an automation that listens for it, neither"
+ },
+ {
+  "name": "bench: whether it is a change at all, from what isn't known, isn't said (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            self.leaned.setdefault(entity_id, set()).update(by)",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. and a trigger from \"off\" to \"on\" can't be told where it wasn't known to be off"
+ },
+ {
+  "name": "bench: an answer nobody here can know is taken for none (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            rec.unanswered.add(self._svc)",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what a service answers isn't known, and what goes by it can't be told"
+ },
+ {
+  "name": "bench: one that goes round for ever isn't stopped (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "n > LIMIT or self.steps > ALL",
+  "replace": "False",
+  "suite": "sandbox",
+  "expect": "0\\.38\\.0rc20 a repeat whose steps are all switched off, under a condition that stays true, is stopped at the sandbox's limit \\(it went round for ever and the page with it\\)"
+ },
+ {
+  "name": "bench: a run let go of in its last step is said to have finished (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            run.cut = True",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a run started over in its last step is told as cancelled, and the one after it as finished"
+ },
+ {
+  "name": "bench: one started over isn't said to be (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "code=\"restart\")",
+  "replace": "code=\"single\")",
+  "suite": "sandbox",
+  "expect": "mode restart: two triggers 20 s apart → counter 1"
+ },
+ {
+  "name": "bench: a condition that can't be told is told as a false one (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "weighed(rec, run, self, False, wrong=said(ex))",
+  "replace": "weighed(rec, run, self, False)",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a step that went wrong and was told to go on is said, and so is a condition"
+ },
+ {
+  "name": "bench: a step that went wrong and was told to go on says nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "        rec.add(\"note\", run.key, cause=run.cause, code=\"err_continue\", e=said(run.error))",
+  "replace": "        pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a step that went wrong and was told to go on is said, and so is a condition"
+ },
+ {
+  "name": "bench: what an event sets off comes of nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            super()._async_dispatch(event_type, event_data, *args)\n            return\n        token = CAUSE.set(line)",
+  "replace": "            super()._async_dispatch(event_type, event_data, *args)\n            return\n        token = CAUSE.set(None)",
+  "suite": "sandbox",
+  "expect": "garage: each change knows what caused it, back to you"
+ },
+ {
+  "name": "bench: what it read that isn't there isn't told (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            rec.absent.add(entity_id)",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what a template reads that is nowhere is named, and nothing that went by it passes"
+ },
+ {
+  "name": "bench: one that waits its turn isn't said to (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            self.add(\"note\", run.key, cause=run.cause, code=\"queued\")",
+  "replace": "            pass",
+  "suite": "sandbox",
+  "expect": "mode queued: two triggers 20 s apart → counter 2"
+ },
+ {
+  "name": "bench: a run stopped by a wait's end is an error (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "        outcome, by_what = \"stopped\", \"timeout\"",
+  "replace": "        outcome = \"error\"",
+  "suite": "sandbox",
+  "expect": "wait for trigger: timed out with continue_on_timeout false, it stops"
+ },
+ {
+  "name": "bench: what is to come leaves out a timer (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "                out.append({\"at\": round(end.timestamp() * 1000), \"what\": \"timer\", \"key\": eid})",
+  "replace": "                pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a helper set by hand goes on from what it was set to"
+ },
+ {
+  "name": "bench: what is to come leaves out what a run waits for (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "                if w is not None:\n                    out.append",
+  "replace": "                if False:\n                    out.append",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what a run waits for is among what is to come"
+ },
+ {
+  "name": "bench: somebody said to be home isn't where home is (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "            attrs |= self._where(state)",
+  "replace": "            pass",
+  "suite": "sandbox",
+  "expect": "0\\.11\\.1 entering home \\(state \"home\"\\) fires the zone trigger"
+ },
+ {
+  "name": "bench: a breakpoint isn't stopped at before an automation's conditions (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "if not skip_condition and (self.step_all",
+  "replace": "if False and (self.step_all",
+  "suite": "sandbox",
+  "expect": "0\\.11\\.2 stepping: the run waits before its condition, nothing done yet"
+ },
+ {
+  "name": "bench: the chances one scenario takes are another's (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "        random.setstate(self.chance)",
+  "replace": "        pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 the chances a scenario takes are the same alone and by turns with another"
+ },
+ {
+  "name": "bench: something set to what it was says nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "            self.stage.rec.add(\"note\", eid, code=\"already\", state=state)",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 something unavailable is passed over, something set to what it was stays, and both are said"
+ },
+ {
+  "name": "bench: a time trigger goes off some part of a second late (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/clock.py",
+  "find": "            setattr(event, name, 0)",
+  "replace": "            pass",
+  "suite": "sandbox",
+  "expect": "time: armed again for tomorrow"
+ },
+ {
+  "name": "bench: what is due happens a second late (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/clock.py",
+  "find": "                Clock.now = when + HAIR",
+  "replace": "                Clock.now = when + HAIR + 1",
+  "suite": "sandbox",
+  "expect": "timer: the clock moved exactly 5 minutes"
+ },
+ {
+  "name": "bench: another trigger of an integration's own starts too (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "    return all(k in pick and (_like(v) == _like(pick[k])) for k, v in own.items())",
+  "replace": "    return True",
+  "suite": "sandbox",
+  "expect": "0\\.11\\.1 pressing one fires the automation on it, not the other"
+ },
+ {
+  "name": "bench: a trigger nothing here can start isn't said (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "            hass.data[\"bench\"].unfollowed.setdefault(who, []).append(self.kind)",
+  "replace": "            pass",
+  "suite": "sandbox",
+  "expect": "D25 \\.\\.\\. about one with a trigger the sandbox doesn't follow: unsure"
+ },
+ {
+  "name": "bench: a device's own action is known to have done nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "                    rec.blur(e, [\"\", \"*\"], silent=True)\n                    CAUSE.reset(token)",
+  "replace": "                    CAUSE.reset(token)",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what an integration's own action did to its device isn't known, and who goes by it is noted"
+ },
+ {
+  "name": "bench: what only the person can say is taken for no (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "    raise Ask(at, kind, what)",
+  "replace": "    return False",
+  "suite": "sandbox",
+  "expect": "a condition of a device's own is asked of the person, once, and the run goes by the answer"
+ },
+ {
+  "name": "bench: a template waited for isn't among what listens (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/triggers.py",
+  "find": "        stage.listening[n] = [({\"platform\": \"template\", \"value_template\": template}, variables)]",
+  "replace": "        stage.listening[n] = []",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a run that waits for something whose state isn't known any more can't be told"
+ },
+ {
+  "name": "bench: what a service nobody here does is for stays as it was (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "                if hass.states.bare(e) is not None:\n                    rec.blur(e, [\"\", \"*\"], silent=True)\n            if line",
+  "replace": "                pass\n            if line",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 what an unknown action may have changed can't be told, its state or an attribute, and what doesn't go by it can"
+ },
+ {
+  "name": "bench: a toggle of what isn't known is known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "            rec.blur(eid, dim | moved",
+  "replace": "            0 and rec.blur(eid, dim | moved",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a toggle of what isn't known isn't known, and turning it on is"
+ },
+ {
+  "name": "bench: a call for what isn't there says nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "                    if st is None:\n                        rec.add(\"note\", e, code=\"pass_gone\", absent=True)",
+  "replace": "                    if st is None:\n                        pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 one that is unavailable is passed over, and one that isn't there leaves what was to come of it untold"
+ },
+ {
+  "name": "bench: ... nor one for what is unavailable (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "                        rec.add(\"note\", e, code=\"pass_unav\")",
+  "replace": "                        pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 something unavailable is passed over, something set to what it was stays, and both are said"
+ },
+ {
+  "name": "bench: a helper worked out from what isn't known is known (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "            if by:\n                rec.blur(eid",
+  "replace": "            if False:\n                rec.blur(eid",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. whichever kind of helper it is"
+ },
+ {
+  "name": "bench: ... and so is a group's state (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "                    rec.blur(st.entity_id, [\"\"], silent=True)",
+  "replace": "                    pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a helper worked out from it is no more known than it is, and is again when it is"
+ },
+ {
+  "name": "bench: a scene nobody could read leaves all as it was (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "                    rec.blur(x, [\"\", \"*\"], silent=True)",
+  "replace": "                    pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a script, an automation or a scene that can't be read leaves what it would do untold"
+ },
+ {
+  "name": "bench: a threshold forgets the side it was on (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "                ent._attr_is_on = {\"on\": True, \"off\": False}.get(st.state)  # noqa: SLF001",
+  "replace": "                pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a threshold stays on the side the home had it on until it is well past its limit"
+ },
+ {
+  "name": "bench: a script these run that is another function's isn't here (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "                    self.items[eid] = more[eid]\n                    todo.append(json.dumps(more[eid], default=str))",
+  "replace": "                    pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. what a script of yours answers is"
+ },
+ {
+  "name": "bench: an automation off at home is on here (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "**{k: v for k, v in cfg.items() if k != \"initial_state\"}",
+  "replace": "**cfg",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 an automation is on or off as the home has it, whatever its config says of a start"
+ },
+ {
+  "name": "bench: one Home Assistant doesn't take isn't said to be broken (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "                self.broken[eid] = str(getattr(ent, \"_validation_error\", \"\") or \"\")",
+  "replace": "                pass",
+  "suite": "sandbox",
+  "expect": "one Home Assistant doesn't take at all: said at the start, and nothing starts it"
+ },
+ {
+  "name": "bench: a timer that is running doesn't end by itself (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "                if hass.states.bare(eid).state == \"active\":\n                    things[\"timer\"].make(eid)",
+  "replace": "                pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a helper set by hand goes on from what it was set to"
+ },
+ {
+  "name": "bench: whether an automation is on isn't part of what it rests on (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/given.py",
+  "find": "            out[f\"on:{i}\"] = st is None or st.state != \"off\"",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_what_an_answer_rests_on"
+ },
+ {
+  "name": "bench: what an area holds isn't part of what it rests on (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/given.py",
+  "find": "        out[f\"target:{ref}\"] = held_by(hass, *ref.split(\":\", 1))",
+  "replace": "        pass",
+  "suite": "backend",
+  "expect": "test_what_an_answer_rests_on"
+ },
+ {
+  "name": "bench: a Z-Wave value is another's too (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/zwave.py",
+  "find": "        if not _is(opts.get(\"from\"), before, prev) or not _is(opts.get(\"to\"), label, raw):\n            return None",
+  "replace": "        if False:\n            return None",
+  "suite": "sandbox",
+  "expect": "0\\.13\\.0 the lock reports Secured: to by label, from and to by number \\(found by its entity\\), to as hex digits; not to Unsecured"
+ },
+ {
+  "name": "bench: a lock's own number is read as any (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/zwave.py",
+  "find": "return \"unknown\" if v.get(\"cc\") == 98 and raw == 254 else \"locked\"",
+  "replace": "return \"locked\"",
+  "suite": "sandbox",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. a lock that says it doesn't know how it stands is unknown, not unlocked"
+ },
+ {
+  "name": "bench: a process that ended is asked no more (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "                        if again:\n                            raise",
+  "replace": "                        if True:\n                            raise",
+  "suite": "backend",
+  "expect": "test_it_ends_with_all_it_started"
+ },
+ {
+  "name": "bench: one without an end leaves the copy going (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "os.killpg(proc.pid, signal.SIGKILL)",
+  "replace": "os.kill(proc.pid, signal.SIGKILL)",
+  "suite": "backend",
+  "expect": "test_it_ends_with_all_it_started"
+ },
+ {
+  "name": "bench: a helper the home had otherwise stays as it was (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "if new_state == told[0] and not (entity_id in self.worked and rec is not None and rec.on):",
+  "replace": "if new_state == told[0]:",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a helper goes by what it works out, whatever the home had it at"
+ },
+ {
+  "name": "bench: a group no config names stands still (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "    # (whether the configs name one or not: a check may be of a group's state, and so may what is shown)\n    await _groups(stage)",
+  "replace": "    if \"group\" in named:\n        await _groups(stage)",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 a helper goes by what it works out, whatever the home had it at"
+ },
+ {
+  "name": "bench: the chances begin with what setting up took (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "        random.setstate(chance(0))  # (from",
+  "replace": "        # (from",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 the chances a scenario takes are the same alone and by turns with another"
+ },
+ {
+  "name": "bench: a home goes on as it was first put together (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "        self.homes.clear()\n        self.sets.clear()\n\n    def _name",
+  "replace": "        pass\n\n    def _name",
+  "suite": "backend",
+  "expect": "test_a_home_that_is_another"
+ },
+ {
+  "name": "bench: one gone on with on another home is told from where it was (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "self.at[sid][1] != key and play.get(\"have\")",
+  "replace": "False",
+  "suite": "backend",
+  "expect": "test_a_home_that_is_another"
  }
 ]

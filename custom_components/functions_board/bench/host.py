@@ -1,6 +1,7 @@
 """Whoever keeps the bench (0.39.0b16): starts its processes when a scenario is to be played, hands each what it needs, and ends them.
 
-    home   as Home Assistant has it when a board first names it, put together once (home_of.py)
+    home   as Home Assistant has it when a board first names it, put together once (home_of.py), and again once its settings, its registries
+           or its services are others: nobody has to say so, and nothing is played on a home that was
     sets   the configs of a scenario, and what of the home the board has otherwise, sent by the board
     plays  a scenario's steps, answered by what came of it (play.py)
 
@@ -23,8 +24,9 @@ import signal
 import sys
 from typing import Any
 
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STOP, EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, floor_registry as fr, label_registry as lr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.json import json_bytes
 from homeassistant.util.json import json_loads
@@ -39,6 +41,11 @@ READY, LIMIT, IDLE = 60, 45, 900  # seconds: to start, for one scenario, and wit
 LINE = 256 * 1024 * 1024
 MOST = 4
 MAX_PLAYS = 64  # in one message
+# what a home is made of besides its states, which each board says of its own
+MOVED = (
+    EVENT_CORE_CONFIG_UPDATE, EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED, ar.EVENT_AREA_REGISTRY_UPDATED, dr.EVENT_DEVICE_REGISTRY_UPDATED, er.EVENT_ENTITY_REGISTRY_UPDATED,
+    fr.EVENT_FLOOR_REGISTRY_UPDATED, lr.EVENT_LABEL_REGISTRY_UPDATED,
+)
 ENV = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "HOME", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "LD_LIBRARY_PATH", "LD_PRELOAD", "VIRTUAL_ENV")
 
 
@@ -157,60 +164,75 @@ class Host:
 
     def __init__(self, hass: HomeAssistant, source: Path = SOURCE) -> None:
         self.hass, self.source = hass, source
-        self.homes: OrderedDict[str, bytes] = OrderedDict()
-        self.sets: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
-        self.at: OrderedDict[str, _Worker] = OrderedDict()  # a scenario someone goes on with → the process it stands in
+        # each as it is said to a process, under a name nothing else had: one that was put together again is another
+        self.homes: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
+        self.sets: OrderedDict[str, tuple[tuple[str, bytes], tuple[str, bytes]]] = OrderedDict()  # its home, and it
+        self.n = 0
+        self.at: OrderedDict[str, tuple[_Worker, str]] = OrderedDict()  # a scenario someone goes on with → the process it stands in, and on which set
         self.workers: list[_Worker] = []
         self.most = how_many()
         self.told: dict[str, Any] = {"played": 0, "slowest_ms": 0, "no_answer": {}}  # since Home Assistant started, for the diagnostics
         self._later: CALLBACK_TYPE | None = None
         self._stop: Callable[[], None] | None = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._stopping)
+        self._off = [hass.bus.async_listen(event, self._moved) for event in MOVED]
+
+    @callback
+    def _moved(self, _: Event) -> None:
+        """The home is another: whatever is asked from here on is of it as it is now."""
+        self.homes.clear()
+        self.sets.clear()
+
+    def _name(self) -> str:
+        self.n += 1
+        return str(self.n)
 
     async def play(self, home: str, sets: Mapping[str, Any], plays: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Each scenario's outcome; {"gone"}: its set isn't here any more, and is to be sent again; {"error"}: there is none, and why."""
         if home not in self.homes:
-            self.homes[home] = json_bytes({"op": "home", "key": home, "spec": home_of(self.hass)})
+            name = self._name()
+            self.homes[home] = (name, json_bytes({"op": "home", "key": name, "spec": home_of(self.hass)}))
         self.homes.move_to_end(home)
         _keep(self.homes, HOMES)
         for key, what in sets.items():
-            self.sets[key] = (home, json_bytes({"op": "set", "key": key, "home": home, "play": what}))
+            name = self._name()
+            self.sets[key] = (self.homes[home], (name, json_bytes({"op": "set", "key": name, "home": self.homes[home][0], "play": what})))
             self.sets.move_to_end(key)
         _keep(self.sets, SETS)
         return await asyncio.gather(*(self._one(p) for p in plays))
 
     def _for(self, sid: str | None, key: str) -> _Worker:
         """Where a scenario is played: where it stands, or else where there is the least to do."""
-        if sid and (w := self.at.get(sid)) is not None and w.proc is not None:
-            self.at.move_to_end(sid)
+        if sid and sid in self.at and (w := self.at[sid][0]).proc is not None:
             return w
         w = min(self.workers, key=lambda x: (x.waiting, key not in x.has), default=None)
         if w is None or (w.waiting > 1 and len(self.workers) < self.most):
             w = _Worker(self.source)
             self.workers.append(w)
-        if sid:
-            self.at[sid] = w
-            _keep(self.at, SIDS)
         return w
 
     async def _one(self, play: dict[str, Any]) -> dict[str, Any]:
-        key = play["set"]
-        if (of := self.sets.get(key)) is None or (home := self.homes.get(of[0])) is None:
+        if (of := self.sets.get(play["set"])) is None:
             return {"gone": True}
-        w = self._for(play.get("sid"), key)
+        key, sid = of[1][0], play.get("sid")
+        w = self._for(sid, key)
+        # (one gone on with that stood on another set is played from its start, and told from its start)
+        anew = bool(sid and sid in self.at and self.at[sid][1] != key and play.get("have"))
+        if sid:
+            self.at[sid] = (w, key)
+            self.at.move_to_end(sid)
+            _keep(self.at, SIDS)
         w.waiting += 1
         self._busy()
         began = self.hass.loop.time()
         try:
             async with w.lock:
-                message = json_bytes({"op": "play", **play})
+                message = json_bytes({"op": "play", **play, "set": key, **({"have": 0} if anew else {})})
                 for again in (False, True):
                     try:
-                        if of[0] not in w.has:
-                            await w.ask(home)
-                            w.has.add(of[0])
-                        if key not in w.has:
-                            await w.ask(of[1])
-                            w.has.add(key)
+                        for name, told in of:
+                            if name not in w.has:
+                                await w.ask(told)
+                                w.has.add(name)
                         out = await w.ask(message)
                     except Ended as err:
                         # (it may have ended long before this was asked of it: once more, in a new one)
@@ -220,8 +242,8 @@ class Host:
                         continue
                     # (it has let go of one longest unused: said again, once)
                     if not out.get("gone") or again:
-                        return out
-                    w.has -= {of[0], key}
+                        return {**out, "anew": True} if anew else out
+                    w.has -= {of[0][0], key}
         except BenchError as err:
             return self._no(str(err))
         except OSError as err:
@@ -275,7 +297,7 @@ class Host:
         self.end()
         self.homes.clear()
         self.sets.clear()
-        for off in (self._later, self._stop):
+        for off in (self._later, self._stop, *self._off):
             if off is not None:
                 off()
-        self._later = self._stop = None
+        self._later, self._stop, self._off = None, None, []

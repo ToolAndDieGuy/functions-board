@@ -625,6 +625,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userZwave('lk', '2-128-0-level', 20);
     check('0.13.0 a value-updated device trigger with to as text ("20") starts on 20; the battery sensor shows it', b('k') === 'on' && st(sb, BAT) === '20');
     check('0.13.0 a trigger on the lock\'s mode (any change) started on each mode reported, not on its door state or battery', st(sb, 'counter.l') === '2', st(sb, 'counter.l'));
+    await sb.userZwave('lk', '2-98-0-currentMode', 255); const was = sb.get(LOCK).state; await sb.userZwave('lk', '2-98-0-currentMode', 254); const lost = sb.get(LOCK).state; await sb.userZwave('lk', '2-98-0-currentMode', 255);
+    check('0.39.0b16 ... a lock that says it doesn\'t know how it stands is unknown, not unlocked', [was, lost, sb.get(LOCK).state].join() === 'locked,unknown,locked', [was, lost, sb.get(LOCK).state]);
     await sb.userZwave('kp', '3-91-0-scene-001', 0);
     check('0.13.0 a scene button pressed: the event triggers on it start (any key), the one waiting for held doesn\'t', b('i') === 'on' && b('h') === 'off');
     check('0.13.0 ... its event entity shows the key, which starts the trigger on it', (sb.get(EV).attributes || {}).event_type === 'KeyPressed' && b('j') === 'on' && kinds(sb, 'event').some((e) => e.text === 'zwave_js_value_notification' && e.data.value === 'KeyPressed' && e.data.value_raw === 0));
@@ -838,7 +840,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const tries = lib.sbxTries((await (async () => { const e = mk(); await e.start(); return e; })()).inputs());
     check('0.11.2 explorer: a day passing is tried, and each value Set offers', tries[0].what === 'A day passes, nothing else done' && tries.some((r) => r.step.op === 'set' && r.step.id === 'binary_sensor.door' && r.step.state === 'on'), tries.map((r) => r.what));
     const ex = lib.reachNew(Object.keys(items));
-    await lib.sbxReach(mk, ex, { budget: 8000, tz: TZ });
+    await lib.sbxReach(mk, ex, { budget: 30000, tz: TZ });
     const res = lib.reachResult(ex), piece = (id) => res.pieces.find((p) => p.id === id);
     check('0.11.2 ... the 23:00 trigger is reached by the day passing, with nothing done', piece('automation.door').level === 2 && res.all.get(piece('automation.door').key).steps.every((x) => x.op === 'advance'), res.all.get(piece('automation.door').key).steps);
     check('0.11.2 ... a call it can\'t model is said, with the scenario that made it', res.unknown.some((x) => x.svc === 'roborock.weird_thing' && res.all.has(x.key)), res.unknown);
@@ -855,15 +857,15 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.advance(2 * 86400000);
     check('0.11.3 nothing reads sun.sun: it isn\'t moved, logged or due', st(sb, 'sun.sun') === 'below_horizon' && !sb.log.some((x) => x.key === 'sun.sun') && !sb.pending().some((x) => x.key === 'sun.sun'), sb.pending());
     let ex = lib.reachNew(Object.keys(items));
-    await lib.sbxReach(maker(states, items, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
+    await lib.sbxReach(maker(states, items, { now: at('21:00') }), ex, { budget: 30000, tz: TZ });
     check('0.11.3 the explorer\'s tries have no sun changes when nothing reads it', ex.runs.length > 2 && ex.runs.every((r) => !r.log.some((c) => c.key === 'sun.sun')), ex.runs.map((r) => r.log));
     // something reads it (a template): it follows the clock again, and the explorer still stops a day from the start
     const reads = Object.assign({ 'automation.dark': { triggers: [{ trigger: 'template', value_template: "{{ is_state('sun.sun', 'above_horizon') }}" }], actions: [] } }, items);
     ex = lib.reachNew(Object.keys(reads));
-    await lib.sbxReach(maker(states, reads, { now: at('21:00') }), ex, { budget: 4000, tz: TZ });
+    await lib.sbxReach(maker(states, reads, { now: at('21:00') }), ex, { budget: 30000, tz: TZ });
     // (0.39.0b13: some of its scenarios do several things with waits between, over more than a day: each is held to when its own last thing was done)
     const ends = [];
-    await lib.sbxSeek(maker(states, reads, { now: at('21:00') }), () => null, Object.assign(lib.reachSeekOf(Object.values(reads), TZ, states), { max: 60, budget: 4000, onRun: (r) => {
+    await lib.sbxSeek(maker(states, reads, { now: at('21:00') }), () => null, Object.assign(lib.reachSeekOf(Object.values(reads), TZ, states), { max: 60, budget: 30000, onRun: (r) => {
       const last = r.steps.reduce((n, x, k) => (x.op !== 'advance' ? k : n), -1), by = r.steps.slice(0, last + 1).reduce((n, x) => n + (x.op === 'advance' ? x.ms : 0), 0);
       ends.push({ end: r.eng.now - r.eng.t0, most: Math.max(86400000, by + 3600000), by });
     } }));

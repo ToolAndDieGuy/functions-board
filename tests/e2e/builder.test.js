@@ -95,7 +95,7 @@ test('builder', async ({ browser }) => {
   page.sent.length = 0;
   await fbq(page, '.modal [data-act="nb-try"]').click();
   const sent = await until(() => el(page, (b) => { const e = b._sbx && b._sbx.eng && b._sbx.eng.log.find((x) => x.kind === 'call' && x.svc === 'notify.mobile_app_test_phone'); return (e && e.data && e.data.data && e.data.data.actions[0].action) || null; }), 20000);
-  check('Try in sandbox: the notification sent there, its ids rendered by Home Assistant from the sandbox run\'s context', /^fb_SBX\d+_1$/.test(sent || ''), sent);
+  check('Try in sandbox: the notification sent there, its ids rendered by Home Assistant from the sandbox run\'s context', /^fb_[0-9A-Z]{26}_1$/.test(sent || ''), sent);
   await until(() => el(page, (b, a) => [...b._$.drawer.querySelectorAll('select.sbnact option')].some((o) => o.value === a) || null, sent), 8000);
   await el(page, (b, a) => { b._$.drawer.querySelector('select.sbnact').value = a; }, sent);
   await fbq(page, '.drawer [data-act="sbx-nact"]').click();

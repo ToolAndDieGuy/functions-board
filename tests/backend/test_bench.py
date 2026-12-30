@@ -114,14 +114,36 @@ async def test_templates_as_things_stand(hass: HomeAssistant, host: Host) -> Non
     assert out["rendered"][0] == {"r": 22.5} and "ZeroDivisionError" in out["rendered"][1]["e"]
 
 
+async def test_a_home_that_is_another(hass: HomeAssistant, host: Host) -> None:
+    """Its time zone, its registries or its services changed: nothing is played on the home that was, though the board names it as it did."""
+    await a_home(hass)
+    s = {"s": a_set({"automation.lamp": {**LAMP, "conditions": [{"condition": "template", "value_template": "{{ now().utcoffset().total_seconds() == 0 }}"}]}}, {"binary_sensor.door": {"state": "off"}})}
+    play = {"set": "s", "steps": OPEN, "sid": "x", "have": 0, "given": True}
+    await hass.config.async_update(time_zone="America/New_York")
+    (one,) = await host.play("h", s, [play])
+    await hass.config.async_update(time_zone="UTC")
+    assert await host.play("h", {}, [play]) == [{"gone": True}]
+    (two,) = await host.play("h", s, [{**play, "have": len(one["log"])}])
+    assert "light.lamp" not in lines(one, "state") and "light.lamp" in lines(two, "state")
+    assert two["given"]["zone"] != one["given"]["zone"]
+    # (one that was being gone on with is told from its start: what whoever asked has of it was on another home)
+    assert two["anew"] is True and two["log"][0] == one["log"][0]
+    for change in (lambda: lr.async_get(hass).async_create("Another"), lambda: hass.services.async_register("vendor", "go", lambda _: None)):
+        (still,) = await host.play("h", s, [play])
+        assert not still.get("gone") and (await host.play("h", {}, [play]))[0].get("gone") is None
+        change()
+        await hass.async_block_till_done()
+        assert await host.play("h", {}, [play]) == [{"gone": True}]
+
+
 async def test_one_is_gone_on_with(hass: HomeAssistant, host: Host) -> None:
     """A scenario someone goes on with stays in one process; a set nobody has is asked for again."""
     await a_home(hass)
     s = {"s": a_set({"automation.lamp": LAMP}, {"binary_sensor.door": {"state": "off"}})}
     (one,) = await host.play("h", s, [{"set": "s", "steps": [], "sid": "x"}])
-    w = host.at["x"]
+    w = host.at["x"][0]
     (two,) = await host.play("h", {}, [{"set": "s", "steps": OPEN, "sid": "x", "have": len(one["log"])}])
-    assert host.at["x"] is w and "light.lamp" in lines(two, "state")
+    assert host.at["x"][0] is w and "light.lamp" in lines(two, "state")
     assert (await host.play("h", {}, [{"set": "other", "steps": []}])) == [{"gone": True}]
     # its process lost everything (ended in between): all of it is said to the next one, and the answer is the same
     w.end()

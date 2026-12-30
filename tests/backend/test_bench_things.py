@@ -4,6 +4,7 @@ have it, one that says all, and one that is unavailable or not known. Home Assis
 from __future__ import annotations
 
 from importlib import resources
+from pathlib import Path
 import re
 from typing import Any
 
@@ -11,6 +12,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.util.yaml import parse_yaml
 
+from custom_components.functions_board.bench import host as host_module
 from custom_components.functions_board.bench.host import Host
 
 from test_bench import a_set, host  # noqa: F401
@@ -48,6 +50,8 @@ SAYS: dict[str, tuple[str, dict[str, Any]]] = {
     "vacuum": ("docked", {"supported_features": 30716, "fan_speed": "low", "fan_speed_list": ["low", "max"]}),
     "water_heater": ("eco", {"supported_features": 15, "temperature": 45, "min_temp": 40, "max_temp": 60, "operation_list": ["off", "eco"], "operation_mode": "eco", "away_mode": "off"}),
 }
+# (read, never loaded: what runs in the bench's process stops the clock of the one it is loaded in)
+KINDS = set(re.findall(r'"(\w+)":', Path(host_module.SOURCE, "things.py").read_text(encoding="utf-8").partition("KINDS: dict[str, type[Thing]] = {")[2].partition("}")[0]))
 # what Python says of a fault of its own, and no part of Home Assistant to whoever calls it
 STUMBLES = re.compile(r"has no attribute|unexpected keyword|positional argument|not iterable|not callable|not subscriptable|not supported between|NoneType|KeyError|NotImplemented|local variable")
 
@@ -59,9 +63,7 @@ def _services(domain: str) -> list[str]:
 
 @pytest.mark.parametrize("how", ["bare", "full", "unknown", "unavailable"])
 async def test_no_stand_in_stumbles(hass: HomeAssistant, host: Host, how: str) -> None:  # noqa: F811
-    from custom_components.functions_board.bench import things  # noqa: PLC0415
-
-    assert SAYS.keys() == things.KINDS.keys()
+    assert SAYS.keys() == KINDS
     sets, asked = {}, {}
     for domain, (state, attrs) in SAYS.items():
         eid, all_ = f"{domain}.x", _services(domain)

@@ -12,6 +12,7 @@ Canary data: every field the board keeps, and every name and ID in Home Assistan
 
 from __future__ import annotations
 
+import importlib
 import json
 import logging
 import re
@@ -484,6 +485,8 @@ def test_what_runs_sealed_runs_nowhere_else() -> None:
     sealed = {f[6:-3] for f in SEALED}
     reached = [m for m in mods if m.split(":")[0] not in SEALED and set(re.split(r"[ .:]+", m.split(": ", 1)[1])) & sealed and (m.startswith("bench/") or "bench" in m.split(": ", 1)[1])]
     assert reached == [], reached
+    with pytest.raises(ImportError, match="no other"):
+        importlib.import_module("custom_components.functions_board.bench.clock")
     main = (INTEGRATION / "bench" / "child.py").read_text(encoding="utf-8").partition("def main()")[2]
     assert main.index("_seal()") < main.index("import home") and "homeassistant" not in main.partition("_seal()")[0]
 
@@ -495,7 +498,8 @@ def test_manifest_keeps_it_local() -> None:
     assert sorted(m["dependencies"]) == ["frontend", "http", "panel_custom", "websocket_api"]
     # (0.39.0) parts of Home Assistant itself, on this computer, used when they are there: its recorder (the events it kept are
     # read from it: pastevents.py), its MQTT client (listened to, never published with: heard.py, and the check above), and the
-    # traces it holds in memory (traces.py). hassfest wants each named
+    # traces it holds in memory (traces.py). (0.39.0b16) Its blueprints are loaded by the sandbox's own process alone, as automations need
+    # them (bench/home.py). hassfest wants each named
     assert m.get("after_dependencies", []) == ["blueprint", "mqtt", "recorder", "trace"]
     assert m["iot_class"] == "calculated"
     assert not {"zeroconf", "ssdp", "dhcp", "usb", "bluetooth", "mqtt", "homekit", "cloud"} & set(m)

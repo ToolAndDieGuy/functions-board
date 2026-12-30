@@ -14,6 +14,9 @@ import random
 import time
 from typing import Any
 
+if __name__ != "functions_bench.clock":  # (the name it has there: child.py)
+    raise ImportError("the bench's clock takes the place of the whole process's: it is for the bench's own process and no other")
+
 real = time.perf_counter
 # a timer is reached a little after it is due, as in a home: Home Assistant asks the clock whether it is really time, and a float is a hair off
 HAIR = 2e-6

@@ -79,14 +79,18 @@ function benchFor(o = {}, spec = {}) {
   };
   return new lib.Bench({ ask });
 }
-let there = [];  // the homes the process has (it keeps three)
+let there = [], named = 0;  // the homes the process has (it keeps three)
 function playOn(home) {
-  const kept = new Map();
-  return async ({ home: key, sets, plays }) => {
-    if (!kept.has(key)) { if (kept.size > 3) kept.delete(kept.keys().next().value); kept.set(key, JSON.parse(JSON.stringify(home()))); }
-    if (!child || !there.includes(key)) { if (!child) there = []; there = there.concat(key).slice(-3); tell({ op: 'home', key, spec: kept.get(key) }); }
-    Object.entries(sets).forEach(([k, play]) => tell({ op: 'set', key: k, home: key, play }));
-    const got = await Promise.all(plays.map((p) => tell(Object.assign({ op: 'play' }, p))));
+  const kept = new Map(), sets = new Map();
+  return async ({ home: key, sets: sent, plays }) => {
+    // (as host.py: once its settings, its registries or its services are others it is another home, and what was played on it is asked for again)
+    const now = home(), mark = JSON.stringify([now.config, now.reg, now.services]);
+    if (kept.has(key) && kept.get(key).mark !== mark) { kept.clear(); sets.clear(); }
+    if (!kept.has(key)) { if (kept.size > 3) kept.delete(kept.keys().next().value); kept.set(key, { mark, name: 'h' + ++named, spec: JSON.parse(JSON.stringify(now)) }); }
+    const { name, spec } = kept.get(key);
+    if (!child || !there.includes(name)) { if (!child) there = []; there = there.concat(name).slice(-3); tell({ op: 'home', key: name, spec }); }
+    Object.entries(sent).forEach(([k, play]) => { sets.set(k, 's' + ++named); tell({ op: 'set', key: sets.get(k), home: name, play }); });
+    const got = await Promise.all(plays.map((p) => (sets.has(p.set) ? tell(Object.assign({ op: 'play' }, p, { set: sets.get(p.set) })) : { out: { gone: true } })));
     return { plays: got.map((r) => (r.error ? { error: process.env.FB_BENCH_LOG ? r.error + '\n' + r.trace : r.error } : r.out)) };
   };
 }

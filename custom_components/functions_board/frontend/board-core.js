@@ -678,7 +678,6 @@ export class FunctionsBoard extends HTMLElement {
       this._areaMap = new Map((areas || []).map((a) => [a.area_id, a]));
       this._floorMap = new Map((floors || []).map((f) => [f.floor_id, f]));
       this._tgt = new Map(); this._src = new Map();  // what areas and helpers contain changes with the registries
-      this._bench.fresh();
       setDomains(new Set(Object.keys(this._hass.states).map((id) => id.split('.')[0]).concat((ents || []).map((e) => e.entity_id.split('.')[0]))));
       this._regAt = this._store.at('reg');
       this._labels = labels || []; this._ents = ents || []; this._devs = devs || [];

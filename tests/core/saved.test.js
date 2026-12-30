@@ -6,7 +6,7 @@ const { check, done } = suite('core-saved');
 const LAMP = 'light.porch', AWAY = 'input_boolean.away', DOOR = 'cover.garage_door';
 const HOME = (more = {}) => garage({ entities: { [LAMP]: { state: 'off', name: 'Porch lamp' } }, helpers: { [AWAY]: { name: 'Away' } }, ...more });
 const st = (state) => ({ state, attributes: {} });
-const START = { [DOOR]: st('closed'), 'timer.garage_open': st('idle'), 'input_boolean.garage_auto_close': st('off') };
+const START = { [DOOR]: st('closed'), 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } }, 'input_boolean.garage_auto_close': st('off') };
 const CK = (id, name, more = {}) => ({ id, name: name || id, at: Date.parse('2026-01-12T17:00:00Z'), items: [], answers: [], start: START, steps: [{ op: 'set', id: DOOR, state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }], ...more });
 const RULES = (list) => CK('fn-rules', 'Rules', { start: {}, steps: [{ op: 'next' }], expect: list });
 const names = (l) => l.map((c) => c.name).join();

@@ -5,7 +5,8 @@
 // that couldn't be made again, and whoever asks says all of it:
 //   set    the configs, the clock, and every state the configs name or that isn't as the home has it now. Sent once, then named by its key
 //   home   the rest of the home (its registries, its services, the states nobody named), put together by the integration and kept for as
-//          long as one set after another is of the same home. What changed since is told with each set
+//          long as one set after another is of the same home. What changed since is told with each set; that its settings, its areas,
+//          devices, labels or services are others the integration sees for itself (host.py)
 //   steps  or a plan (scenario.py follows it), the answers the person gave, and how much of the log is here already
 // What is asked in one turn of the page goes in one message, so scenarios played side by side share a round trip.
 import { ENTITY_RE } from '../constants.js';
@@ -16,8 +17,6 @@ export const benchId = () => Math.random().toString(36).slice(2, 12) + Date.now(
 export class Bench {
   // o: { ask({ home, sets, plays }) → Promise<{ plays: [what each came to] }>, states() → the home's states as the page has them, now() }
   constructor(o) { this.o = o; this.sets = new WeakMap(); this.sent = new Set(); this.home = null; this.wait = []; this.asked = 0; this.called = new WeakMap(); }
-  // another home from here on: its areas, devices or labels were changed
-  fresh() { this.home = null; }
   _home() {
     const live = this.o.states ? this.o.states() : {}, now = Date.now(), h = this.home;
     let moved = 0;

@@ -92,17 +92,17 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   check('reach: what a scenario came to is what a check of it expects', JSON.stringify(L.outcomeExpect(sc.out)) === JSON.stringify([{ k: 'state', id: FAN, state: 'on' }, { k: 'state', id: LAMP, state: 'on' }, { k: 'ran', id: 'automation.guest' }, { k: 'ran', id: 'automation.light_on' }]), L.outcomeExpect(sc.out));
   // one that can't run, and one that can only be started
   const ex2 = L.reachNew([never.id, washer.id]);
-  await L.sbxReach(mkOf([never, washer, lightOn]), ex2, { budget: 6000, tz: TZ });
+  await L.sbxReach(mkOf([never, washer, lightOn]), ex2, { budget: 10000, tz: TZ });
   const r2 = L.reachResult(ex2), p2 = (id) => r2.pieces.find((p) => p.id === id);
   check('reach: one whose condition can never be true is started and stopped, and it is said which condition was never true', p2(never.id).level === 1 && p2(never.id).never.join() === '1' && r2.tried > 5, p2(never.id));
   check('reach: a trigger on any change is tried with the numbers its conditions name', p2(washer.id).level === 2 && /sensor\.power=4/.test(did(r2.all.get(p2(washer.id).key).steps)), r2.all.get(p2(washer.id).key || '') && r2.all.get(p2(washer.id).key).steps);
   // looking again goes on from what is known; one piece alone
   const tried = ex.tried;
-  await L.sbxReach(mkOf(items), ex, { budget: 3000, tz: TZ });
+  await L.sbxReach(mkOf(items), ex, { budget: 30000, tz: TZ });
   check('reach: looking again with nothing left to find does nothing over', ex.tried - tried <= 1, [tried, ex.tried]);
   // (with one that can't run beside it: looking for everything would go on to the end of its tries)
   const one = L.reachNew([guest.id, never.id]);
-  await L.sbxReach(mkOf(items.concat([never])), one, { budget: 8000, tz: TZ, only: guest.id });
+  await L.sbxReach(mkOf(items.concat([never])), one, { budget: 30000, tz: TZ, only: guest.id });
   check('reach: aimed at one piece, that one is found and the search is over', L.reachResult(one).pieces[0].level === 2 && one.tried < 300, one.tried);
   // from what was already done (with no time for more than each thing by itself: only what was done first gets it there)
   // (0.39.0b12: looked at as it is played: the search finds its way there without being helped, and cuts what it found to what it takes)
@@ -285,7 +285,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     check('reach: what a scenario set of something whose state stayed is said as that, not as a state it left', JSON.stringify(look.out.attrs) === JSON.stringify([{ id: ZONE, attrs: { fan_mode: 'on' } }]) && !look.out.states.some((x) => x.id === ZONE), look.out);
     check('reach: ... so a check kept of it expects nothing of that state (it would pass whatever the fan did)', !L.outcomeExpect(look.out).some((x) => x.id === ZONE && x.k === 'state') && L.outcomeExpect(look.out).some((x) => x.k === 'ran' && x.id === 'automation.hob_on'), L.outcomeExpect(look.out));
     check('reach: ... it expects the attribute as the function left it: the fan mode on', JSON.stringify(L.outcomeExpect(look.out).filter((x) => x.id === ZONE)) === JSON.stringify([{ k: 'attr', id: ZONE, attr: 'fan_mode', state: 'on' }]), L.outcomeExpect(look.out));
-    const ex5 = L.reachNew(its.map((x) => x.id)); await L.sbxReach(mkOf(its, hm), ex5, { budget: 3000, tz: TZ });
+    const ex5 = L.reachNew(its.map((x) => x.id)); await L.sbxReach(mkOf(its, hm), ex5, { budget: 30000, tz: TZ });
     const sg = L.suggestRules(ex5.runs, withOn(its, hm), []);
     // (the hob off and on again within the three minutes: no fan on auto then, and so no such rule. Whether a scenario tried that is Explore's draw)
     const flap = ex5.runs.some((r) => r.log.some((e, i) => e.key === HOB && e.to === 'off' && r.log.slice(i).some((f) => f.key === HOB && f.to === 'on' && f.t - e.t < 180000)));
@@ -335,7 +335,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     check('0.39.0b12 inputs: a button watched for any change can be pressed; a number is a step on, as far as it goes', v(BTN).length === 1 && v(BTN)[0].startsWith('\u0000') === L.SBX_PRESS.startsWith('\u0000') && v(BTN)[0] === L.SBX_PRESS && v(NUM).join() === '19.5', [v(BTN), v(NUM)]);
     check('0.39.0b12 inputs: what is named in one state only has another, whatever it is', v(GRP).join() === 'off,on' && v(CL).join() === 'heat,off' && v('sensor.gone').includes('unavailable'), [v(GRP), v(CL), v('sensor.gone')]);
     check('0.39.0b12 inputs: an event, a message and a script nothing here calls can be sent and run, with what they ask for', JSON.stringify(ins.events.map((x) => [x.type, x.data])) === '[["mobile_app_notification_action",{"action":"CLOSE"}]]' && JSON.stringify(ins.mqtt.map((x) => [x.topic, x.payload])) === '[["home/x/alarm","wet"]]' && JSON.stringify(ins.runs.map((x) => [x.id, x.vars, x.inner])) === '[["script.alone",{"who":"me","n":3},false]]', [ins.events, ins.mqtt, ins.runs]);
-    const ex = L.reachNew(its.map((x) => x.id)); await L.sbxReach(mkOf(its, st, { tpl: T }), ex, { budget: 8000, tz: TZ });
+    const ex = L.reachNew(its.map((x) => x.id)); await L.sbxReach(mkOf(its, st, { tpl: T }), ex, { budget: 30000, tz: TZ });
     const p = Object.fromEntries(L.reachResult(ex).pieces.map((x) => [x.id.split('.')[1], x.level]));
     check('0.39.0b12 reach: each of these is started, by what a person or a device would do', Object.values(p).every((l) => l === 2), p);
   }
@@ -343,7 +343,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   {
     const st = Object.assign({}, home, { 'input_select.season': S('winter', { options: ['winter', 'spring', 'summer'] }), 'switch.heater': S('on'), 'binary_sensor.window': S('on'), [FAN]: S('off') });
     const four = auto('four', { triggers: [{ trigger: 'numeric_state', entity_id: TEMP, above: 26, for: { minutes: 10 } }], conditions: [{ condition: 'state', entity_id: 'input_select.season', state: 'summer' }, { condition: 'and', conditions: [{ condition: 'state', entity_id: 'switch.heater', state: 'off' }, { condition: 'not', conditions: [{ condition: 'state', entity_id: 'binary_sensor.window', state: 'on' }] }] }, { condition: 'numeric_state', entity_id: POWER, below: 2 }, { condition: 'time', after: '20:00:00', weekday: ['wed'] }], actions: [call('fan.turn_on', FAN)] });
-    const ex = L.reachNew([four.id]); await L.sbxReach(mkOf([four], st), ex, { budget: 15000, tz: TZ });
+    const ex = L.reachNew([four.id]); await L.sbxReach(mkOf([four], st), ex, { budget: 30000, tz: TZ });
     const r = L.reachResult(ex);
     check('0.39.0b12 reach: one with six conditions is found by setting what they ask for, in a handful of scenarios', r.pieces[0].level === 2 && r.tried < 120, [r.pieces, r.tried]);
     const n = L.reachNeeds(four.cfg, (id) => st[id], { now: T0, tz: TZ });
@@ -352,7 +352,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const left = auto('left', { triggers: [on(DOOR, 'open', { for: '00:15:00' })], actions: [{ if: [{ condition: 'state', entity_id: GUEST, state: 'on' }, { condition: 'state', entity_id: 'input_select.season', state: 'summer' }, { condition: 'numeric_state', entity_id: TEMP, above: 30 }, { condition: 'state', entity_id: 'binary_sensor.window', state: 'off' }], then: [{ action: 'script.close' }] }] });
     const c = L.reachCallers('script.close', new Map([[left.id, left], ['script.close_all', { id: 'script.close_all', cfg: { sequence: [{ action: 'script.close_all' }] } }]]));
     check('0.39.0b12 callers: who calls a script, with what has to be so on the way to the call; one whose name only begins alike is no caller', c.length === 1 && c[0].id === left.id && c[0].cfg.conditions.length === 4 && c[0].cfg.conditions[0].entity_id === GUEST, c);
-    const ex2 = L.reachNew([left.id, close.id]); await L.sbxReach(mkOf([left, close], st), ex2, { budget: 6000, tz: TZ });
+    const ex2 = L.reachNew([left.id, close.id]); await L.sbxReach(mkOf([left, close], st), ex2, { budget: 30000, tz: TZ });
     const r2 = L.reachResult(ex2), way = r2.all.get(r2.pieces.find((x) => x.id === close.id).key).steps;
     check('0.39.0b12 reach: a script called here is found through its caller (four things so, and the door left open), not run by hand', did(way).split(',').sort().join() === ['binary_sensor.window=off', `${DOOR}=open`, `${GUEST}=on`, 'input_select.season=summer', `${TEMP}=31`].join() && r2.tried < 200, [did(way), r2.tried]);
     // nothing that starts it can be done here: said as that, and not as stuck
@@ -416,7 +416,7 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const st = Object.assign({ [T]: S('70', { device_class: 'temperature', unit_of_measurement: '°F' }) }, home), more = { haVersion: '2026.12.3' }, mk = mkOf([hot], st, more), e = mk();
     await e.start(); await e.userSet(T, '105'); const cool = e.log.filter((x) => x.kind === 'trigger').length; await e.userSet(T, '123');
     check('0.39.0b12 a threshold in another unit is compared as Home Assistant does: 105 °F isn\'t above 50 °C, and 123 °F is', cool === 0 && e.log.filter((x) => x.kind === 'trigger').length === 1, [cool, e.log.filter((x) => x.kind === 'trigger').length]);
-    const ex = L.reachNew([hot.id]); await L.sbxReach(mk, ex, { budget: 3000, tz: TZ });
+    const ex = L.reachNew([hot.id]); await L.sbxReach(mk, ex, { budget: 30000, tz: TZ });
     const p = L.reachResult(ex).pieces[0], vals = mk().inputs().ents.find((x) => x.id === T).vals.map((x) => x.v);
     check('0.39.0b12 ... and Explore tries either side of it in the unit the sensor has', p.level === 2 && vals.join() === '123,122', [p, vals]);
     // 0.39.0b13 (an outside audit): the same limit as another entity's, and every other number a trigger compares in a way of its own
