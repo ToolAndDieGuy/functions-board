@@ -46,6 +46,12 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
       const day = { lamp: 'on', more: { [VACATION]: S('off') } };
       const swapped = await put(mk([a, b]), mk([b, a]), day), control = await put(mk([a, b]), mk([a, b]), day);
       check('0.39.0b16 Evidence preserves order without an overlap expectation', swapped.same === false && L.cmpDiffers(swapped) && swapped.first?.kind === 'order' && swapped.first.root === M && swapped.first.key === VACATION && control.same === true, swapped.rest);
+      // (0.39.0b16, the weekly run of 20,000 pairs on it: 8 of them) the scenario's own step is part of the order. A message moved before a wait
+      // goes out before what the wait is for, here at the very same time
+      const X = 'input_boolean.x', wait = { wait_for_trigger: [{ trigger: 'state', entity_id: X, to: 'on' }], timeout: 30 }, note = { action: 'notify.phone', data: { message: 'm' } };
+      const both = [{ op: 'set', id: MO, state: 'on' }, { op: 'set', id: X, state: 'on' }, { op: 'advance', ms: 3000 }], around = { steps: both, more: { [X]: S('off') } };
+      const moved = await put(mk([wait, note, on()]), mk([note, wait, on()]), around), kept = await put(mk([wait, note, on()]), mk([wait, note, on()]), around), o1 = moved.rest[0] || moved.first;
+      check('0.39.0b16 what was done before a step of the scenario and is now done after it, at the same time, is not "the same": the order is told, with that step in it', moved.same === false && L.cmpDiffers(moved) && !!o1 && o1.kind === 'order' && [o1.saved, o1.edited].every((l) => l.some((x) => x.key === X)) && kept.same === true, [moved.same, o1, kept.same]);
     }
     const vals = (r) => L.cmpValued(r).map((v) => `${v.key} ${v.attr} ${v.saved}>${v.edited}`).join(', ');
     const off = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 220 })])), was = await put(mk([on({ brightness: 40 })]), mk([on({ brightness: 220 })]), { lamp: 'on' });
@@ -71,7 +77,7 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
       // (what the made-up cases found: a run that goes on for longer is busy for longer, which the next start meets)
       check('0.39.0b16 ... nor are two runs of which one takes a second longer and does nothing more: the run is told, with when each was over', later.same === false && !later.first && restOf(later) === `run ${M} 1 1` && later.rest[0].saved[0].what[1] - later.rest[0].edited[0].what[1] === 1000, [later.same, restOf(later)]);
       const A1 = L.allOf(prof.saved.log, prof.saved.going), twice = L.allDiff(A1.concat(A1.filter((x) => x.kind === 'call')), A1);
-      check('0.39.0b16 ... all that came of a run: every change it made with every value, every call with all it is for, every run; and the same thing twice isn\'t the same thing once', A1.map((x) => x.kind).join() === 'call,state,run' && A1[0].dim[0].id === LAMP && twice.length === 1 && twice[0].saved.length === 1 && !twice[0].edited.length, A1.map((x) => x.sig));
+      check('0.39.0b16 ... all that came of a run: every change it made with every value, every call with all it is for, every run, and what the scenario set, in its place among them; and the same thing twice isn\'t the same thing once', A1.map((x) => x.kind).join() === 'state,call,state,run' && A1[0].key === MO && A1[1].dim[0].id === LAMP && twice.length === 1 && twice[0].saved.length === 1 && !twice[0].edited.length, A1.map((x) => x.sig));
     }
     const heat = (t, m = 'heat') => [{ action: 'climate.set_temperature', target: { entity_id: TH }, data: { temperature: t, hvac_mode: m } }], hot = await put(mk(heat(20)), mk(heat(23)));
     check('values: a thermostat set to another temperature with the same mode', vals(hot) === `${TH} temperature 20>23`, vals(hot));

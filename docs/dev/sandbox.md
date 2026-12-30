@@ -502,6 +502,8 @@ have changed: after a run here, after the integration answered, and when the boa
 `earlierOrder` finds an earlier state permutation even when a later state differs. `allDiff` also handles otherwise identical
 sets of calls and events. For an overlap, `stretches` carries the starting log position to Compare. Log positions identify
 a witness inside one run. They do not establish equality across runs.
+`allOf` has what the scenario itself set as well, in its place among what the function did (the weekly 20,000 pairs found 8 in which
+a step was moved before a wait that the scenario ended at the very same time: the same lines, in another order around that step).
 
 **What a run did has one teller**, `lib/sandbox/outcome.js`. `effectOf(entry)`: the state and the values that changed with it, without
 those that say nothing of it (`IDLE`, `again`: a closed cover's position of 0, how much of a timer is left). `effectSig` is that as

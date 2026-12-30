@@ -28824,5 +28824,13 @@
   "replace": "export const outcomeExpect = (out) => !evidenceComplete(out.evidence) || (out.eng && out.eng.leaned.size) ? [] : [",
   "suite": "static",
   "expect": "0.39.0b16 whether all a run went by was known is said by lib/sandbox/known.js alone"
+ },
+ {
+  "name": "outcome: what the scenario set has no place in the order of a run (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
+  "find": "    if (e.kind === 'state') put('state', e.t, e.key, [e.to == null ? null : String(e.to), e.attrs || null], e);",
+  "replace": "    if (e.kind === 'state' && e.by !== 'you') put('state', e.t, e.key, [e.to == null ? null : String(e.to), e.attrs || null], e);",
+  "suite": "compare",
+  "expect": "what was done before a step of the scenario and is now done after it"
  }
 ]

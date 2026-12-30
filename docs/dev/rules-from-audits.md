@@ -245,3 +245,6 @@ Earlier ones are with the thing they are about.
   know counts already only where something went by it; finer needs who goes by what for every state, which is a feature, and until then "can't tell" is the true answer.
   The order of two different automations in one moment told as "can't tell", **no**: it changes in the sandbox only where a step gives way (a wait, a delay of nothing),
   which is where Home Assistant gives way too; a step wrapped in an `if` changes nothing.
+  The weekly 20,000 pairs then failed on the order check itself, with 8 pairs: it lined up what the function did and left out what the scenario set, so a message
+  moved before a wait was "exactly the same" where the scenario ended that wait at the very same time. The oracle, written as what to leave *out*, had the scenario's
+  steps in; the code, written as what to take *in*, didn't. → `allOf` is all of it, the scenario's steps too.

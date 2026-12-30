@@ -58,7 +58,10 @@ export function dimBy(log) {
 export function allOf(log, going = []) {
   const out = [], dim = dimBy(log), put = (kind, t, key, what, e) => out.push(Object.assign({ kind, t, key, what, sig: canon([kind, t, key, what]), e }, kind === 'call' && dim.has(e.id) ? { dim: dim.get(e.id) } : {}));
   log.forEach((e) => {
-    if (e.kind === 'state') { if (e.by !== 'you') put('state', e.t, e.key, [e.to == null ? null : String(e.to), e.attrs || null], e); }
+    // (0.39.0b16) ... and what the scenario itself set, in its place among them: it is the same in both runs, and where it stands is not. A step
+    // moved before a wait is done before what the wait is for, at the very same time: left out, two such runs were "exactly the same", and
+    // a rule that allows the two not even a moment told them apart
+    if (e.kind === 'state') put('state', e.t, e.key, [e.to == null ? null : String(e.to), e.attrs || null], e);
     else if (e.kind === 'call') put('call', e.t, e.key, [e.svc, (e.ents || []).slice().sort(), e.data || null], e);
     else if (e.kind === 'run') { if (e.started != null) put('run', e.started, e.key, [e.outcome || null, e.t], e); }
     else if (e.kind === 'event' || e.kind === 'mqtt') put(e.kind, e.t, e.key || '', [e.text || null, (e.kind === 'mqtt' ? e.payload : e.data) || null], e);

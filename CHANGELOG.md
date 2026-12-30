@@ -15,7 +15,8 @@ A third review, of the same version, found five more places where an answer was 
   is made again by each version, so an edit can take it out; one a script made that somebody started is played as it happened. Where
   Home Assistant doesn't record who made a call, Compare says it can't tell.
 - **Compare shows when two things happen in another order at the same moment**, and no longer says "the same things happen"
-  under a rule it has just shown broken. A rule about two things being on together points to the step where that began.
+  under a rule it has just shown broken. A rule about two things being on together points to the step where that began. What
+  the scenario itself sets has its place in that order too: a message moved before a wait goes out before what the wait is for.
 - **Explore no longer offers what it couldn't know.** A scenario in which something was decided by a value the sandbox doesn't
   have (the brightness a light profile sets, say) is listed as "Couldn’t tell what comes of this", with the reason and Show, and
   doesn't count towards a suggested rule. A saved check already said "couldn't tell" there; Explore, its suggestions and a
