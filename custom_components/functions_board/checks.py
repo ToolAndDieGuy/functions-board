@@ -17,10 +17,12 @@ Assistant still starting) that is a third answer (`current` None), never the fir
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
 from typing import Any
+from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
@@ -179,6 +181,11 @@ class Checks:
         self.given: dict[str, dict[str, dict[str, str | None]]] = {}
         self._kinds: dict[str, frozenset[str]] = {}
         self._marks: dict[str, tuple[Any, dict[str, str]]] = {}
+        # (0.39.0b16) one look at how the answers stand at a time (`looking`), each with its number: two answers on their way to a page
+        # are told apart by which look was the later one, never by a clock or by which came first
+        self.looking = asyncio.Lock()
+        self._born = uuid4().hex[:12]
+        self._looks = 0
 
     async def async_load(self) -> None:
         """Read the store, one check at a time: a row that isn't a check is kept aside, and its good neighbours stay."""
@@ -262,6 +269,15 @@ class Checks:
         return moved
 
     # ---------- how they came out
+
+    def looked(self) -> None:
+        """(0.39.0b16) How the answers stand was looked at anew. Only while `looking` is held: what Home Assistant has is read and
+        held against them with nobody else's look, and nobody's new answer, in between."""
+        self._looks += 1
+
+    def look(self) -> list[Any]:
+        """The last look: which start of the integration it is of, and its number. Told with every answer that says how checks stand."""
+        return [self._born, self._looks]
 
     def ruled(self) -> frozenset[str]:
         """The entities whose rule an answer kept is of (a helper worked out by its settings)."""

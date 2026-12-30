@@ -9,11 +9,11 @@ import { pyNumber, pyRound } from './values.js';
 
 const COLOR = ['profile', 'color_name', 'color_temp_kelvin', 'hs_color', 'rgb_color', 'rgbw_color', 'rgbww_color', 'xy_color', 'white'], BRIGHT = ['brightness', 'brightness_pct', 'brightness_step', 'brightness_step_pct'];
 const MODES = ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'], TOLD = ['color_mode', 'color_temp_kelvin', 'hs_color', 'rgb_color', 'xy_color', 'rgbw_color', 'rgbww_color'];
-// Python's int() and float() of a value (a number has its part after the point cut off; a text must be whole): null where it has none
 // what goes with a light that is on, and is nothing while it is off: the light itself remembers it
 const LIT = ['brightness', ...TOLD, 'effect'];
 export const lightOut = (A, attrs) => LIT.forEach((k) => { if (k in A && !(k in attrs)) A[k] = null; });
 export const lightBack = (A, attrs, was) => LIT.forEach((k) => { if (!(k in attrs) && was[k] != null) A[k] = was[k]; });
+// Python's int() and float() of a value (a number has its part after the point cut off; a text must be whole): null where it has none
 const real = (v) => (typeof v === 'boolean' ? +v : typeof v === 'number' ? (Number.isFinite(v) ? v : null) : typeof v === 'string' ? pyNumber(v) : null);
 const int = (v) => { const n = real(v); return n == null || (typeof v === 'string' && !/^\s*[-+]?\d+(_\d+)*\s*$/.test(v)) ? null : Math.trunc(n); };
 const clamp = (n, lo, hi) => (n == null ? null : Math.max(lo, Math.min(hi, n))), within = (n, lo, hi) => (n == null || n < lo || n > hi ? null : n);

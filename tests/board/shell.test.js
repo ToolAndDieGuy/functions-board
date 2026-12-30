@@ -695,7 +695,7 @@ test('0.37.0 The registry: the trace reports calls between parts in order, and e
   const unknown = fromParts.filter((x) => { const [from, rest] = x.split('>'), [to, m] = rest.split('.'); return !((USES[from] || {})[to] || []).includes(m) || !offered(to).includes(m); });
   check('0.37.0 every call a part made into another during a tour of the board is in the map (its use logged, the method offered)', fromParts.length > 60 && new Set(fromParts.map((x) => x.split('>')[0])).size >= 8 && unknown.length === 0, { n: fromParts.length, parts: new Set(fromParts.map((x) => x.split('>')[0])).size, unknown: unknown.slice(0, 10) });
   // 0.37.0 (b8) each part plugs itself in: its state, its buttons, its pages. Core names none of them
-  const plugged = await el(page, (b) => ({ n: b._plugs().length, parts: b._plugs().every((g) => typeof g.part === 'string'), state: ['_tune', '_probs', '_checkRes', '_watch', '_pick', '_tw', '_monSubs', '_testLog', '_secView', '_dbgSeq'].filter((k) => b[k] === undefined),
+  const plugged = await el(page, (b) => ({ n: b._plugs().length, parts: b._plugs().every((g) => typeof g.part === 'string'), state: ['_tune', '_probs', '_chkConfs', '_watch', '_pick', '_tw', '_monSubs', '_testLog', '_secView', '_dbgSeq'].filter((k) => b[k] === undefined),
     tables: Object.keys(b._actionTables()).join(), mine: typeof b.plug }));
   check('0.37.0 each part plugs itself into the board: its state is made when the board starts, and its buttons\' table is under its own name beside core\'s three',
     plugged.n >= 20 && plugged.parts && plugged.state.length === 0 && /^canvas,drawer,dialogs,/.test(plugged.tables) && /\btune\b/.test(plugged.tables) && /\bfunctions\b/.test(plugged.tables) && plugged.mine === 'undefined', plugged);

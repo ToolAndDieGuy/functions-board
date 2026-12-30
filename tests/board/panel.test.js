@@ -469,7 +469,7 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   check('0.37.0 ... at the drawer\'s full width, with no box\'s actions', t1.wide && t1.acts === 0, t1);
   // Checks: each saved check, how it does on the configs as they are, and what it can do. (With nothing known of them, as where they
   // couldn't be run before: opening the tab runs them)
-  await el(page, (b, l) => { b._clock.cancel('checks'); b._checkRes.delete(l); b._sync.resultOf = () => null; }, garage);
+  await el(page, (b, l) => { b._clock.cancel('checks'); b._chkConfs.delete(l); b._sync.resultOf = () => null; }, garage);
   await tab('checks');
   const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.fchk .ckr')].map((r) => ({ id: r.dataset.key, cls: r.className.replace(/.*(ck-\w+).*/, '$1'), name: r.querySelector('.ckn').textContent, how: r.querySelector('.ckhow').textContent, acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() })));
   const c1 = (await until(async () => { const r = await rows(); return r.length === 2 && r.every((x) => x.cls !== 'ck-none') ? r : null; }, 15000)) || (await rows());

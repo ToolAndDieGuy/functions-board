@@ -28,9 +28,9 @@ function pretend(o = {}) {
     if (st.failOn && st.failOn(m)) throw Object.assign(new Error('connection lost'), { code: 3 });
     switch (m.type) {
       case 'functions_board/get': if (st.noIntegration) throw Object.assign(new Error('unknown command'), { code: 'unknown_command' }); return clone({ data: st.data, revs: st.revs, fn_rev: st.fnRev, set_up: true, parking: st.parking || {}, changed: st.changed || null });
-      case 'functions_board/checks': return clone(m.label ? { now: 1000, checks: st.checks[m.label] || [], rev: st.checkRevs[m.label] || 0, marks: marks(m.label), results: st.results[m.label] || {} }
-        : { now: 1000, checks: st.checks, revs: st.checkRevs, marks: Object.fromEntries(Object.keys(st.checks).map((l) => [l, marks(l)])), results: st.results });
-      case 'functions_board/check_results': st.told = clone(m); return clone({ now: 1000, took: [], results: st.results[m.label] || {} });
+      case 'functions_board/checks': return clone(m.label ? { now: 1000, checks: st.checks[m.label] || [], rev: st.checkRevs[m.label] || 0, marks: marks(m.label), results: st.results[m.label] || {}, look: st.look }
+        : { now: 1000, checks: st.checks, revs: st.checkRevs, marks: Object.fromEntries(Object.keys(st.checks).map((l) => [l, marks(l)])), results: st.results, look: st.look });
+      case 'functions_board/check_results': st.told = clone(m); return clone({ now: 1000, took: [], results: st.results[m.label] || {}, look: st.look });
       case 'functions_board/change': { st.sent.push(clone(m)); if (st.gate) await st.gate; const r = clone(boarddata.change(kept, m.parts, { dry: m.dry, force: m.force, client: m.client })); if (st.lose) { st.lose = false; throw Object.assign(new Error('connection lost'), { code: 3 }); } return r; }
       case 'frontend/get_user_data': return { value: clone(st.user[m.key]) || null };
       case 'frontend/set_user_data': st.user[m.key] = clone(m.value); return null;
@@ -260,6 +260,17 @@ const up = async (o) => { const x = pretend(o), r = await x.sync.load(); x.sync.
   check('results: one that was given more than can be told isn\'t, and the others are', st.told.rows.map((r) => r.id).join() === 'k2' && st.told.sets.length === 1, { rows: st.told.rows, n: st.told.sets.map((s) => Object.keys(s).length) });
   await sync.checksRan('garage', [{ id: 'k1', how: 'failed', why: 'x'.repeat(3000) }, { id: 'gone', how: 'ok' }]);
   check('results: told with the marks this board has the checks by, one it no longer has left out', st.told.rows.length === 1 && st.told.rows[0].of === mark(chk('k1')) && st.told.rows[0].why.length === 2000 && st.told.rules === null, st.told);
+  // (0.39.0b16, seen under jitter: an older answer's pass was put over a newer one's refusal) by the look each is of, not by which came first
+  {
+    const x = await up({ checks: { garage: [chk('k1')] } }), of = mark(chk('k1')), said = [], put = (look, current) => { x.st.results = { garage: { k1: res(of, { current }) } }; x.st.look = look; };
+    const read = async (one) => { await (one ? x.sync.takeRemoteChecks(x.d, 'garage') : x.sync.checksRead(x.d)); said.push(!!x.sync.resultOf('garage', 'k1')); };
+    put(['a', 5], false); await read(true);
+    put(['a', 4], true); await read(true); await read(false); await x.sync.checksRan('garage', [{ id: 'k1', how: 'ok', given: G }]); said.push(!!x.sync.resultOf('garage', 'k1'));
+    put(['a', 6], true); await read(true);
+    put(['b', 1], false); await read(false);
+    put(undefined, true); await read(true);
+    check('0.39.0b16 results: an answer of an older look isn\'t put over a newer one\'s, whichever way it was asked; after a restart its numbers begin again', said.join() === 'false,false,false,false,true,false,true', said);
+  }
   st.results = { garage: { k1: res(mark(chk('k1'))) } };
   await sync.takeRemoteChecks(d, 'garage');
   const had = !!sync.resultOf('garage', 'k1');

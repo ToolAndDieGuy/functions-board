@@ -279,6 +279,8 @@ class FakeHA {
   }
   // the marks a board would name to change them (what another board has read)
   marksOf(label) { return boarddata.marksOf(this.checks[label]); }
+  // (0.39.0b16) which look at how the checks stand an answer is of (checks.py: look)
+  _look() { this.looks = (this.looks || 0) + 1; return ['fake', this.looks]; }
   _checkSaid(label) {
     const marks = boarddata.marksOf(this.checks[label]), of = (id) => (this.checks[label] || []).find((c) => c.id === id);
     return Object.fromEntries(Object.entries((this.checkResults || {})[label] || {}).filter(([id]) => marks[id]).map(([id, r]) => { const o = Object.assign({}, r, { current: r.of === marks[id] && r.rules === (marks['fn-rules'] || null) ? this._givenSame(label, of(id), r.given) : false }); delete o.given; return [id, o]; }));
@@ -651,7 +653,7 @@ class FakeHA {
           if (!last || key(last) !== key(row) || rows.slice(rows.indexOf(last) + 1).some((r) => r.kind === 'edited' || r.kind === 'version_made_active')) { rows.push(Object.assign({ id: 'k' + rows.length, at: Date.now() / 1000, kind: 'checks' }, row)); await this.notifyStore({ what: 'log', label, client: '' }); }
         }
         if (took.length) await this.notifyStore({ what: 'results', label, client: m.client || '' });
-        return clone({ now: Date.now() / 1000, known: true, took: took.map((r) => r.id), other, results: this._checkSaid(label) });
+        return clone({ now: Date.now() / 1000, known: true, took: took.map((r) => r.id), other, results: this._checkSaid(label), look: this._look() });
       }
       // functions merged (merging.py): a test gives the plan (fake.mergePlan: it, or (m) => it) and the answer; what a merge really
       // does is tried on Home Assistant's own core (tests/core/merge.test.js)
@@ -704,8 +706,8 @@ class FakeHA {
       case 'functions_board/checks': {
         this._admin();
         const revs = this.checkRevs || {}, now = Date.now() / 1000, all = Object.keys(this.checks);
-        return clone(m.label != null ? { now, checks: this.checks[m.label] || [], rev: revs[m.label] || 0, marks: boarddata.marksOf(this.checks[m.label]), results: this._checkSaid(m.label) }
-          : { now, checks: this.checks, revs, marks: Object.fromEntries(all.map((l) => [l, boarddata.marksOf(this.checks[l])])), results: Object.fromEntries(all.map((l) => [l, this._checkSaid(l)])) });
+        return clone(m.label != null ? { now, checks: this.checks[m.label] || [], rev: revs[m.label] || 0, marks: boarddata.marksOf(this.checks[m.label]), results: this._checkSaid(m.label), look: this._look() }
+          : { now, checks: this.checks, revs, marks: Object.fromEntries(all.map((l) => [l, boarddata.marksOf(this.checks[l])])), results: Object.fromEntries(all.map((l) => [l, this._checkSaid(l)])), look: this._look() });
       }
       case 'functions_board/set_checks': {
         this._admin();

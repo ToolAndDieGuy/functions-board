@@ -99,7 +99,7 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
 
   // Home Assistant updated since: the Tools button says so
   check('0.25.0 the Tools button is quiet while the version is the same', await el(page, (b) => !b._$.list.querySelector('[data-act="hh-open"].hhstale')));
-  await el(page, (b, l) => { b._checkRes.clear(); Object.values(b._sync.results[l]).forEach((x) => { x.ha = '2020.1.0'; }); b._renderList(); }, garage);
+  await el(page, (b, l) => { b._chkConfs.clear(); Object.values(b._sync.results[l]).forEach((x) => { x.ha = '2020.1.0'; }); b._renderList(); }, garage);
   check('0.25.0 ... and marked, saying why, once Home Assistant was updated', await el(page, (b) => { const x = b._$.list.querySelector('[data-act="hh-open"].hhstale'); return !!x && /updated/.test(x.textContent + x.title); }));
   await fbq(page, '.lnav [data-act="hh-open"]').click();
   await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });

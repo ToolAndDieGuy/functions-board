@@ -942,7 +942,7 @@ export const LIBS = {
   'arrows': ['constants', 'geometry'],
   'attrs': [],
   'blueprints': [],
-  'boardsync': ['clean', 'constants', 'home', 'limits', 'sandbox/checks', 'sandbox/rules'],
+  'boardsync': ['clean', 'confirm', 'constants', 'home', 'limits', 'sandbox/checks', 'sandbox/rules'],
   'builders': ['constants', 'i18n'],
   'bundles': [],
   'cause': ['wiring'],

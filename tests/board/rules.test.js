@@ -169,7 +169,7 @@ test('0.39.0 Rules: came up, didn\'t, can\'t be told and not tried are four diff
   const dark = Object.assign({ id: 'dark', name: 'Dark all along', start: start('off'), steps: [{ op: 'advance', ms: 10000 }] }, base);
   const breach = Object.assign({ id: 'breach', name: 'On too long', start: start('off'), steps: [{ op: 'set', id: LAMP, state: 'on' }, { op: 'advance', ms: 10000 }] }, base);
   const cover = async (list, until0) => {
-    await el(page, async (b, [l, cs, fr]) => { b._checkRes.clear(); await fbSeed(b, l, cs); await fbRules(b, l, [fr]); if (!b._dw.is('checks')) b._openChecks(); return b._runChecks(l, null, true); }, [lid, list, FN]);
+    await el(page, async (b, [l, cs, fr]) => { b._chkConfs.clear(); await fbSeed(b, l, cs); await fbRules(b, l, [fr]); if (!b._dw.is('checks')) b._openChecks(); return b._runChecks(l, null, true); }, [lid, list, FN]);
     const read = () => el(page, (b) => { const x = b._$.drawer.querySelector('.fnrl .ckrule .ckrest'); return x ? x.textContent.trim() : ''; });
     return await until(async () => { const v = await read(); return until0.test(v) ? v : null; }, 8000).catch(() => null) || read();
   };

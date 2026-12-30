@@ -25907,8 +25907,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 5;",
-  "replace": "export const ANSWERS = 6;",
+  "find": "export const ANSWERS = 6;",
+  "replace": "export const ANSWERS = 7;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -26408,8 +26408,8 @@
  {
   "name": "results, page: one that isn't taken stands (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "      if (n && n <= LEFT_MAX) this",
-  "replace": "      if (n > 99) this",
+  "find": "      if (tries) this._clock.after('chkleft:'",
+  "replace": "      if (tries > 99) this._clock.after('chkleft:'",
   "suite": "board-panel",
   "only": "0.39.0b11 How a check came out here isn't taken",
   "expect": "0.39.0b11 not taken, and tried again by itself"
@@ -26534,8 +26534,8 @@
  {
   "name": "results, page: tried again on what it held (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "() => { this._heldOld(); left.forEach(",
-  "replace": "() => { left.forEach(",
+  "find": "() => { this._heldOld(); conf.due();",
+  "replace": "() => { conf.due();",
   "suite": "board-panel",
   "only": "0.39.0b11 How a check came out here isn",
   "expect": "... and at the first try again, everything read anew"
@@ -26994,27 +26994,25 @@
  },
  {
   "name": "results, page: one said to be of something else still passes (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "if (r && !r.no && r.on === on",
-  "replace": "if (r && r.on === on",
-  "suite": "board-panel",
-  "expect": "one that isn't taken is no pass from then on",
-  "only": "isn't taken: it is run again"
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "      if (s === 'other') q.no = true;\n",
+  "replace": "",
+  "suite": "confirm",
+  "expect": "what was refused never stands"
  },
  {
   "name": "results, page: given up, nothing says so (0.39.0b12)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "n <= LEFT_MAX ? 'again' : 'left'",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "q.tries <= this.max ? 'again' : 'left'",
   "replace": "'again'",
-  "suite": "board-panel",
-  "expect": "given up: one passes and one isn't confirmed",
-  "only": "isn't taken: it is run again"
+  "suite": "confirm",
+  "expect": "one check, every order"
  },
  {
   "name": "results, page: asked for again, it is run on what was read before (0.39.0b12)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "{ this._heldOld(); this._chkLeft.delete(label); }",
-  "replace": "{ return sum(); }",
+  "find": "if (old.length) { this._heldOld(); old.forEach((c) => conf.afresh(c.id)); }",
+  "replace": "if (old.length) return sum();",
   "suite": "board-panel",
   "expect": "pressed, it is run again, and taken",
   "only": "isn't taken: it is run again"
@@ -27567,11 +27565,11 @@
  },
  {
   "name": "sandbox: a light isn't given its white (0.39.0b14)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "'rgb_color', 'rgbw_color', 'rgbww_color',",
-  "replace": "'rgb_color',",
-  "suite": "compare",
-  "expect": "with white beside it"
+  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
+  "find": "  if (white && can.has('white') && p.white != null) at.brightness = p.white;\n",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "\\(F02\\)"
  },
  {
   "name": "checks: a run is given what another of the same automation did (0.39.0b14)",
@@ -27693,17 +27691,17 @@
  },
  {
   "name": "sandbox: a percentage is rounded another way than Home Assistant's (0.39.0b15)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "pyRound((255 * (num(d.brightness_pct) || 0)) / 100, 0)",
-  "replace": "Math.round(((num(d.brightness_pct) || 0) * 255) / 100 + 0.01)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
+  "find": "pyRound((255 * p.brightness_pct) / 100, 0)",
+  "replace": "Math.round((255 * p.brightness_pct) / 100 + 0.01)",
   "suite": "sandbox",
   "expect": "50% is 128"
  },
  {
   "name": "sandbox: a brighter step is passed over (0.39.0b15)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/effects.js",
-  "find": "if (d.brightness_step != null || d.brightness_step_pct != null)",
-  "replace": "if (false)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/lights.js",
+  "find": "if (p.brightness_step != null || p.brightness_step_pct != null) {",
+  "replace": "if (false) {",
   "suite": "sandbox",
   "expect": "so much brighter or darker"
  },
@@ -27725,12 +27723,11 @@
  },
  {
   "name": "checks: what is refused of one run stands by another beside it (0.39.0b15)",
-  "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "=> !!x && !!y && (x === y || ",
-  "replace": "=> !!x && !!y && (x === y || false && ",
-  "suite": "board-panel",
-  "expect": "two runs side by side",
-  "only": "0.39.0b11 How a check"
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "      const r = this._one(id), s = said(id);\n",
+  "replace": "      const r = this._one(id), s = said(id);\n      if (r.run !== run) continue;\n",
+  "suite": "confirm",
+  "expect": "what was refused never stands"
  },
  {
   "name": "edit: what grows late is left under the fold (0.39.0b15)",
@@ -27749,5 +27746,61 @@
   "suite": "board-edit",
   "expect": "once the person scrolls",
   "only": "a step that is opened"
+ },
+ {
+  "name": "checks, page: refused, the next run of it stands before it is taken (0.39.0b16, F01)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "  ran(id, run) { this._one(id).run = run; }",
+  "replace": "  ran(id, run) { const r = this._one(id); r.run = run; r.q.no = false; }",
+  "suite": "confirm",
+  "expect": "what was refused never stands"
+ },
+ {
+  "name": "checks, page: taken for something else, what was refused stands (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "if (!r.run || r.run.key === run.key) Object",
+  "replace": "Object",
+  "suite": "confirm",
+  "expect": "what was refused never stands"
+ },
+ {
+  "name": "checks, page: an answer to an older telling counts (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "n < r.heard || ",
+  "replace": "",
+  "suite": "confirm",
+  "expect": "one check, every order"
+ },
+ {
+  "name": "checks, page: it waits for an answer that was lost (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "if (r.asked === n) r.asked = 0;",
+  "replace": "",
+  "suite": "confirm",
+  "expect": "one check, every order"
+ },
+ {
+  "name": "checks, page: refused, and its answer lost, it is forgotten (0.39.0b16, F01)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "(!s && !this.refused(id, run.of))",
+  "replace": "!s",
+  "suite": "confirm",
+  "expect": "one check, every order"
+ },
+ {
+  "name": "checks, page: what is said of one is said of all (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "if (s === 'other') q.no = true;",
+  "replace": "if (s === 'other') for (const x of this.at.ids.values()) x.q = Object.assign(none(run.of), { no: true, how: 'again' });",
+  "suite": "confirm",
+  "expect": "two checks"
+ },
+ {
+  "name": "results, page: a late answer is put over a newer one (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "was[0] === look[0] && look[1] < was[1]",
+  "replace": "false",
+  "suite": "confirm",
+  "expect": "one check, every order"
  }
 ]

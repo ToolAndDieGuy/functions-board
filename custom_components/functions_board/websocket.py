@@ -446,10 +446,10 @@ async def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     if "label" in msg:
         label = msg["label"]
         results = (await board.check_results([label])).get(label, {})
-        connection.send_result(msg["id"], {"now": time.time(), "checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": results})
+        connection.send_result(msg["id"], {"now": time.time(), "checks": ch.get(label), "rev": ch.rev(label), "marks": ch.marks(label), "results": results, "look": ch.look()})
     else:
         results = await board.check_results(ch.results)
-        connection.send_result(msg["id"], {"now": time.time(), "checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": results})
+        connection.send_result(msg["id"], {"now": time.time(), "checks": dict(ch.by_label), "revs": dict(ch.revs), "marks": {lab: ch.marks(lab) for lab in ch.by_label}, "results": results, "look": ch.look()})
 
 
 @websocket_api.websocket_command(
@@ -988,10 +988,12 @@ async def ws_check_results(hass: HomeAssistant, connection: websocket_api.Active
     if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
         return
     board, label = _board(hass), msg["label"]
-    members = board.reader.pieces(label) if board.reader else set()
-    now = await board.reader.given_now({k for one in msg["sets"] for k in one} | members | ch.names(label)) if board.reader else None
-    took, other = ch.ran(label, msg["rows"], msg.get("rules"), msg["sets"], msg["answers"], now, members, HA_VERSION)
-    said = ch.said(label, now, members)
+    async with ch.looking:
+        members = board.reader.pieces(label) if board.reader else set()
+        now = await board.reader.given_now({k for one in msg["sets"] for k in one} | members | ch.names(label)) if board.reader else None
+        took, other = ch.ran(label, msg["rows"], msg.get("rules"), msg["sets"], msg["answers"], now, members, HA_VERSION)
+        ch.looked()
+        said, look = ch.said(label, now, members), ch.look()
     if took:
         names = {r["id"]: str(r.get("name") or "")[:200] for r in ch.get(label)}
         # (the list says how all of them stand, once each has been run as it is now)
@@ -1001,7 +1003,7 @@ async def ws_check_results(hass: HomeAssistant, connection: websocket_api.Active
         board.notify(hass, {"what": "results", "label": label, "client": msg.get("client", "")})
     # (known: whether anything could be compared; not while Home Assistant starts, and then what wasn't taken may be right all the same.
     # other, 0.39.0b12: what is known to be of something that is another now, which is no answer on the board that ran it either)
-    connection.send_result(msg["id"], {"now": time.time(), "known": now is not None, "took": [r["id"] for r in took], "other": other, "results": said})
+    connection.send_result(msg["id"], {"now": time.time(), "known": now is not None, "took": [r["id"] for r in took], "other": other, "results": said, "look": look})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/log_keep", vol.Required("days"): vol.In(LOG_DAYS)})

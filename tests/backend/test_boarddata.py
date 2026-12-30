@@ -3,6 +3,7 @@ read as, how much there can be, and the way back. And how checks came out, kept 
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import json
 import os
@@ -365,6 +366,44 @@ async def test_how_checks_came_out_is_kept_with_what_it_is_of(hass: HomeAssistan
     del hass_storage["functions_board.checks"]["data"]["given"]
     await old.async_load()
     assert old.said(label, now, set(own))["b"]["current"] is None
+
+
+async def test_two_answers_are_told_apart_by_their_look(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """0.39.0b16 (seen under jitter): each answer that says how checks stand says which look it is of, and a look is one: what Home
+    Assistant runs is read and held against the answers with no other look, and no new answer, in between."""
+    home = await _home(hass, tmp_path)
+    ws, board, label = await hass_ws_client(hass), home.board, home.label
+    add(hass, board, label, ck("a", "Comes on"))
+    own = sorted(board.reader.pieces(label))
+    told = {"label": label, "rows": [{"id": "a", "of": board.checks.marks(label)["a"], "how": "ok", "with": 0}], "sets": [_set(hass, *own)], "answers": CHECK_ANSWERS}
+    one, two, three = await _ask(ws, "checks"), await _ask(ws, "check_results", **told), await _ask(ws, "checks", label=label)
+    born = {x["look"][0] for x in (one, two, three)}
+    assert len(born) == 1 and one["look"][1] < two["look"][1] < three["look"][1]
+    # one that reads slowly, and an answer told while it does: the answer is kept after it, in a look of its own
+    real, gate, order = board.reader.given_now, asyncio.Event(), []
+
+    async def slow(names: Any) -> Any:
+        n = len(order)
+        order.append("in")
+        now = await real(names)
+        if n == 0:
+            await gate.wait()
+        order.append("out")
+        return now
+
+    monkeypatch.setattr(board.reader, "given_now", slow)
+    first = hass.async_create_task(board.check_results([label]))
+    await asyncio.sleep(0)
+    second = hass.async_create_task(board.check_results([label]))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    gate.set()
+    await asyncio.gather(first, second)
+    assert order == ["in", "out", "in", "out"]
+    # started again, its numbers begin again: another start is said, so none of them is taken for an older one
+    from custom_components.functions_board.checks import Checks  # noqa: PLC0415
+
+    assert Checks(hass).look()[0] not in born
 
 
 async def test_an_answer_is_of_everything_its_run_was_given(hass: HomeAssistant, tmp_path: Path, hass_ws_client: Any) -> None:

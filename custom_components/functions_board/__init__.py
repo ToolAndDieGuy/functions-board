@@ -167,12 +167,14 @@ class BoardData:
     async def check_results(self, labels: Iterable[str]) -> dict[str, dict[str, dict[str, Any]]]:
         """(0.39.0b11) How each of these functions' saved checks came out when it was last run, each held against what Home Assistant
         runs now (checks.said): one place for whoever tells it."""
-        ch, reader, labels = self.checks, self.reader, list(labels)
+        ch, reader = self.checks, self.reader
         if ch is None or reader is None:
             return {}
-        members = {lab: reader.pieces(lab) for lab in labels if ch.results.get(lab)}
-        now = await reader.given_now({k for lab, own in members.items() for k in own | ch.names(lab)}) if members else {}
-        return {lab: ch.said(lab, now, own) for lab, own in members.items()}
+        async with ch.looking:  # (0.39.0b16: whoever tells this tells with it which look it was, ch.look)
+            members = {lab: reader.pieces(lab) for lab in list(labels) if ch.results.get(lab)}
+            now = await reader.given_now({k for lab, own in members.items() for k in own | ch.names(lab)}) if members else {}
+            ch.looked()
+            return {lab: ch.said(lab, now, own) for lab, own in members.items()}
 
     def note_stands(self, label: str, said: dict[str, dict[str, Any]] | None) -> bool:
         """How a function's kept answers stand now, noted. True when boards have it another way; the first time, always: one that opened
