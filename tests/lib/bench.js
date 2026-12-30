@@ -72,6 +72,11 @@ function servicesOf(text) {
   for (const m of JSON.stringify(text).matchAll(/"([a-z_][a-z0-9_]*)\.([a-z0-9_]+)"/g)) if (!/^(light|switch|sensor|binary_sensor|automation|script|input_.*|timer|counter|cover|fan|climate|lock|media_player|vacuum|person|zone|sun|homeassistant|scene|group|template|number|select|button|valve|humidifier|siren|event|water_heater|lawn_mower|alarm_control_panel|update|schedule|text|date|time|datetime|calendar|todo|remote|camera|image|device_tracker|mqtt|persistent_notification)$/.test(m[1])) (out[m[1]] = out[m[1]] || {})[m[2]] = {};
   return out;
 }
+// What it answered. Home Assistant goes on without a piece it stumbled over, so a scenario in which it did is no answer at all here: any suite sees it.
+const said = (r) => {
+  const wrong = r.error || (r.out.stumbled || []).join('; ');
+  return wrong ? { error: process.env.FB_BENCH_LOG && r.trace ? wrong + '\n' + r.trace : wrong } : r.out;
+};
 function benchFor(o = {}, spec = {}) {
   const ask = async ({ sets, plays }) => {
     // (all of it said in one go, each set with what is played on it: what is asked at the same time by another suite's scenario comes after)
@@ -82,7 +87,7 @@ function benchFor(o = {}, spec = {}) {
     });
     const by = new Map(told);
     [...new Set(plays.map((p) => p.set))].forEach((k) => { (by.get(k) || []).forEach((m) => tell(m)); plays.forEach((p, i) => { if (p.set === k) got[i] = tell(Object.assign({ op: 'play' }, p)); }); });
-    return { plays: (await Promise.all(got)).map((r) => (r.error ? { error: process.env.FB_BENCH_LOG ? r.error + '\n' + r.trace : r.error } : r.out)) };
+    return { plays: (await Promise.all(got)).map(said) };
   };
   return new lib.Bench({ ask });
 }
@@ -98,7 +103,7 @@ function playOn(home) {
     if (!child || !there.includes(name)) { if (!child) there = []; there = there.concat(name).slice(-3); tell({ op: 'home', key: name, spec }); }
     Object.entries(sent).forEach(([k, play]) => { sets.set(k, 's' + ++named); tell({ op: 'set', key: sets.get(k), home: name, play }); });
     const got = await Promise.all(plays.map((p) => (sets.has(p.set) ? tell(Object.assign({ op: 'play' }, p, { set: sets.get(p.set) })) : { out: { gone: true } })));
-    return { plays: got.map((r) => (r.error ? { error: process.env.FB_BENCH_LOG ? r.error + '\n' + r.trace : r.error } : r.out)) };
+    return { plays: got.map(said) };
   };
 }
 // what a test gives a Sandbox, on the bench as what the board gives it is

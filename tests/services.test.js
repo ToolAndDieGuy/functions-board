@@ -39,6 +39,8 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     check('0.39.0b16 ... nor a rule about it, which is held to all of the run', cannot(rule), rule);
     const again = await held(F, [go, act('light.turn_on', 'light.x'), seen], [isState('light.x', 'on')]), said = await play(F, [act('vendor.sync', 'light.x'), act('light.turn_on', 'light.x', { brightness: 9 })]);
     check('0.39.0b16 what is set after it is known again', again === 'passes' && !said.isVague('light.x', '') && !said.isVague('light.x', 'brightness') && said.isVague('light.x', 'hs_color'), [again, Object.keys(said.dim)]);
+    const part = (x) => held(F, [act('vendor.sync', 'light.x'), act('light.turn_on', 'light.x', { brightness: 9 })], [x]), told = [await part(isAttr('light.x', 'brightness', '9')), await part(isAttr('light.x', 'hs_color', '30, 20'))];
+    check('0.39.0b16 ... and a check that names an attribute goes by that one: known where it was set, not where it wasn\'t', told[0] === 'passes' && cannot(told[1]), told);
     const inData = await held(F, [{ action: 'vendor.link', data: { others: ['light.x'] } }], [isState('light.x', 'off')]);
     check('0.39.0b16 ... also what it only names in its data', cannot(inData), inData);
   }
@@ -192,6 +194,13 @@ const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, 
     // (one it doesn't take without its settings isn't this test's)
     const not = [...any.unfollowed].map((x) => (typeof x === 'string' ? x : x[0])).filter((id) => !(id in any.broken)).map((id) => keys[+id.slice(12)]);
     check('0.39.0b16 every trigger Home Assistant has for a kind of thing is followed', !not.length && keys.some((k) => k.startsWith('assist_satellite.')) && Object.keys(any.broken).length < keys.length / 2, not);
+    // Home Assistant goes on without an entity it stumbled over: one that ran before is there as any is, and a stumble is said
+    const at = Object.assign(S('on', { last_triggered: '2026-01-11T07:00:00+00:00', mode: 'single', current: 0 }), { kinds: { last_triggered: 'datetime' } }), was = "{{ state_attr('automation.a', 'last_triggered').day == 12 and state_attr('script.s', 'last_triggered').day == 11 }}";
+    const ran = { 'automation.a': at, 'script.s': Object.assign({}, at, { state: 'off' }), 'switch.h': S('off') }, ranBoth = autos([{ if: was, then: [{ action: 'script.s' }] }]).concat({ id: 'script.s', cfg: { sequence: [{ action: 'switch.turn_on', target: { entity_id: 'switch.h' } }] } });
+    const again = await play(ran, [], null, { items: ranBoth });
+    check('0.39.0b16 what ran before is set up in the sandbox as what never did, and when that was is a time', st(again, 'switch.h').state === 'on' && !Object.keys(again.broken).length, [again.broken, again.log.map((x) => [x.kind, x.key, x.ok, x.text])]);
+    let fell = ''; try { await play({ 'automation.a': S('on', { last_triggered: [1] }) }, []); } catch (e) { fell = String(e && e.message || e); }
+    check('0.39.0b16 ... and one that Home Assistant stumbled over, and went on without, is never passed over here', /automation\.a .*TypeError/.test(fell), fell);
     const scene = await play({ 'light.x': S('off'), 'scene.dusk': S('unknown') }, [{ scene: 'scene.dusk' }], null, { scene: async () => ({ entities: { 'light.x': 'on' } }) }), told = scene.log.find((x) => x.kind === 'call');
     check('0.39.0b16 a scene a run turns on by its own step is on the Timeline as any action is', !!told && told.svc === 'scene.turn_on' && (told.ents || []).join() === 'scene.dusk' && st(scene, 'light.x').state === 'on', scene.log.map((x) => [x.kind, x.svc, x.ents]));
     // a thermostat made of a switch and a sensor has a mode of its own: a check that doesn't say it goes by the home's, and that can't be told

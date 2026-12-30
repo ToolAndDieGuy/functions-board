@@ -26807,7 +26807,7 @@
   "find": "get state() { at(''); return s.state; }",
   "replace": "get state() { return s.state; }",
   "suite": "services",
-  "expect": "0.39.0b16 ... a condition on it"
+  "expect": "0\\.39\\.0b16 what an unknown action may have changed can't be told"
  },
  {
   "name": "unknown: an attribute read isn't noted (0.39.0b16)",
@@ -26815,7 +26815,7 @@
   "find": "{ get: (o, k) => { if (typeof k === 'string') at(k); return o[k]; }",
   "replace": "{ get: (o, k) => o[k]",
   "suite": "services",
-  "expect": "0.39.0b16 a step up from a brightness"
+  "expect": "0\\.39\\.0b16 \\.\\.\\. and a check that names an attribute goes by that one"
  },
  {
   "name": "unknown: a rule about it holds (0.39.0b16)",
@@ -27592,7 +27592,7 @@
   "find": "            self.went_by(entity_id, self.hears(entity_id, hang))",
   "replace": "            pass",
   "suite": "services",
-  "expect": "0\\.39\\.0b16 \\.\\.\\. and a trigger from \"off\" to \"on\" can't be told where it wasn't known to be off"
+  "expect": "0\\.39\\.0b16 \\.\\.\\. and a trigger from .* can't be told where it wasn't known to be off"
  },
  {
   "name": "bench: an answer nobody here can know is taken for none (0.39.0b16)",
@@ -28354,8 +28354,40 @@
  {
   "name": "bench: a thermostat is told that it was unknown (0.39.0b16)",
   "file": "custom_components/functions_board/bench/home.py",
-  "find": "    return None if was is None or was.state in (STATE_UNKNOWN, STATE_UNAVAILABLE) else was",
+  "find": "    if was is None or was.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):",
+  "replace": "    if was is None:",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: what ran before isn't set up, for when that was (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "    return State.from_dict(json.loads(was.as_dict_json))",
   "replace": "    return was",
+  "suite": "services",
+  "expect": "the suite ran to the end"
+ },
+ {
+  "name": "bench: one Home Assistant stumbled over is passed over (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            Record.now.stumbled.append((record.getMessage(), f\"{type(err).__name__}: {err}\"))",
+  "replace": "            pass",
+  "suite": "services",
+  "expect": "0\\.39\\.0b16 \\.\\.\\. and one that Home Assistant stumbled over"
+ },
+ {
+  "name": "bench: what the home goes on without isn't said to be missing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "                self.stage.rec.lost.setdefault(eid, why)",
+  "replace": "                pass",
+  "suite": "backend",
+  "expect": "test_what_follows_is_set_by_what_it_follows"
+ },
+ {
+  "name": "bench: a helper that is being set up tells its switch how to be (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "        if Clock.starting:\n            return None\n",
+  "replace": "",
   "suite": "backend",
   "expect": "test_what_follows_is_set_by_what_it_follows"
  }

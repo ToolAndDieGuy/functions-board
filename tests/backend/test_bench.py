@@ -595,3 +595,12 @@ async def test_what_follows_is_set_by_what_it_follows(hass: HomeAssistant, host:
     # one that a check says nothing of begins as a new one does
     (new,) = await host.play("h", {"n": {**what, "states": {"climate.den": {"state": "unknown", "attributes": {}}}}}, [{"set": "n", "steps": plays[3]}])
     assert {e: st["state"] for e, st in new["changed"].items()} == is_[3] and not new["dim"], new
+    # ... and one Home Assistant stumbles over, and goes on without, is said to be missing
+    damp = {"rule": entry("generic_hygrostat", "Damp", {"name": "Damp", "device_class": "humidifier", "humidifier": "switch.heater", "target_sensor": "sensor.den", "dry_tolerance": 3, "wet_tolerance": 0}), "reads": ["switch.heater", "sensor.den"]}
+    wet = lambda v: {**what, "derived": {**what["derived"], "humidifier.damp": damp}, "states": {"humidifier.damp": {"state": "on", "attributes": {"humidity": v}}}}
+    fine, fell = await host.play("h", {"f": wet(40), "w": wet("wet")}, [{"set": k, "steps": [say("sensor.den", "30")]} for k in "fw"])
+    assert not fine["lost"] and not fine["stumbled"], fine
+    # (it begins with its switch as it was, whatever it would tell it as Home Assistant starts, and tells it once it hears of its sensor)
+    assert [(x["from"], x["to"]) for x in fine["log"] if x["key"] == "switch.heater"] == [("off", "on")], fine
+    assert "ValueError" in fell["lost"].get("humidifier.damp", "") and fell["stumbled"], fell
+    assert not new["lost"] and not new["stumbled"], new

@@ -210,9 +210,11 @@ def main() -> None:
     if hasattr(signal, "SIGCHLD"):  # (nobody waits for a copy to have ended)
         signal.signal(signal.SIGCHLD, signal.SIG_IGN)
     _seal()
-    logging.disable(logging.CRITICAL)
-    from functions_bench import home  # noqa: PLC0415
+    # (what Home Assistant logs is nobody's to read here, but for what went wrong)
+    logging.disable(logging.WARNING)
+    from functions_bench import home, record  # noqa: PLC0415
 
+    logging.getLogger().handlers = [record.Stumbles()]
     home.install()
     clock.install()
     bench = Bench()

@@ -59,7 +59,10 @@ def install() -> None:
 async def _last_state(self: Any) -> State | None:
     was = self.hass.states.bare(self.entity_id) or self.hass.data["bench"].began.get(self.entity_id)
     # (a check that doesn't say how one was: it begins as a new one does. A thermostat told that it was "unknown" isn't set up at all)
-    return None if was is None or was.state in (STATE_UNKNOWN, STATE_UNAVAILABLE) else was
+    if was is None or was.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        return None
+    # (what Home Assistant kept of it, it kept as text: when an automation last ran is a time in its state, and read back it isn't one yet)
+    return State.from_dict(json.loads(was.as_dict_json))
 
 
 def _when(value: Any) -> dt.datetime | None:
@@ -383,11 +386,9 @@ class Stage:
         ids = list(ids)
         for eid in ids:
             self.hass.states.drop(eid)
-        if not await async_setup_component(self.hass, domain, {domain: config}):
-            if domain not in ("automation", "script"):
-                raise RuntimeError(f"{domain} could not be set up")
-            for eid in ids:
-                self.broken.setdefault(eid, "")
+        # (which of these it has is asked when it is done: _taken)
+        if not await async_setup_component(self.hass, domain, {domain: config}) and domain not in ("automation", "script"):
+            raise RuntimeError(f"{domain} could not be set up")
         self._as_it_was(ids)
         for eid in ids:
             if self.hass.states.bare(eid) is None and eid in self.began:
@@ -402,6 +403,7 @@ class Stage:
                 self.keys.setdefault(f"script.{slugify(key)}", eid)
         if cfgs or "script" in self._domains():
             await self._made("script", cfgs, [e for e in self.items if e.startswith("script.")])
+            self._taken("script")
 
     async def _automations(self) -> None:
         autos = [(eid, cfg) for eid, cfg in self.items.items() if eid.startswith("automation.")]
@@ -409,15 +411,21 @@ class Stage:
         # (one that was off is off, whatever its config says of a start; and one whose alias another has is told apart by its id)
         cfgs = [{"alias": eid.partition(".")[2], **{k: v for k, v in cfg.items() if k != "initial_state"}, "id": uid[eid]} for eid, cfg in autos]
         await self._made("automation", cfgs, [eid for eid, _ in autos])
-        comp = self.hass.data[DATA_INSTANCES].get("automation")
-        for eid, _ in autos:
+        self._taken("automation")
+
+    def _taken(self, domain: str) -> None:
+        """Which of them Home Assistant has, now that it was given them, and why it hasn't the others."""
+        comp = self.hass.data[DATA_INSTANCES].get(domain)
+        for eid in self.items:
+            if not eid.startswith(domain + "."):
+                continue
             ent = comp.get_entity(eid) if comp else None
             if ent is None:
-                self.broken.setdefault(eid, "")
+                self.broken[eid] = next((why for said, why in self.rec.stumbled if eid in said), "")
             elif type(ent).__name__.startswith("Unavailable"):
                 self.broken[eid] = str(getattr(ent, "_validation_error", "") or "")
-        for eid in self.broken:
-            self.unfollowed.setdefault(eid, [])
+            if eid in self.broken:
+                self.unfollowed.setdefault(eid, [])
 
     def _stand_ins(self) -> None:
         services = self.hass.services

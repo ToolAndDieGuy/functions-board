@@ -5,6 +5,7 @@
     "blueprint",
     "mqtt",
     "recorder",
+    "schedule",
     "trace"
   ],
   "categories": [

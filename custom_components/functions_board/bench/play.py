@@ -76,6 +76,11 @@ class Scenario:
             await self.loop.still()
         finally:
             Clock.starting = False
+        # (what Home Assistant went on without, setting it up: nothing that would have come of it is known)
+        for said, why in self.stage.rec.stumbled:
+            eid = next((e for e in sorted(self.stage.began, key=len, reverse=True) if e in said), said)
+            if eid not in self.stage.broken:
+                self.stage.rec.lost.setdefault(eid, why)
         if hasattr(script_helper, "SCRIPT_BREAKPOINT_HIT"):
             async_dispatcher_connect(self.stage.hass, script_helper.SCRIPT_BREAKPOINT_HIT, self._stopped_at)
         self.stage.rec.start()
@@ -447,6 +452,7 @@ class Scenario:
                 "dim": {e: [sorted(k), sorted(rec.sure.get(e, ()))] for e, k in rec.dim.items()}, "was_dim": {e: sorted(k) for e, k in rec.was_dim.items()}, "leaned": {e: sorted(k) for e, k in rec.leaned.items()}, "unanswered": sorted(rec.unanswered), "since": rec.since,
                 "pending": self.pending(), "paused": sorted(self.paused), "going": going, "halted": rec.halted, "reach": rec.reach, "zwave": [[d, i, v] for (d, i), v in stage.zwave.items()],
                 "unfollowed": stage.unfollowed, "broken": stage.broken, "without": stage.without, "worked": {e: told(st) for e, st in stage.worked.items()}, "lost": rec.lost, "waited": self.waited,
+                "stumbled": [f"{said} ({why})" for said, why in rec.stumbled],
             }
         finally:
             QUIET.reset(token)

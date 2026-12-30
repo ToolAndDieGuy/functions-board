@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, val
 from homeassistant.helpers import service as service_helper, target as target_helper
 from homeassistant.helpers.entity_component import EntityComponent
 
+from .clock import Clock
 from .given import targets as named_targets
 from .record import CAUSE, Blind, Record, Run, plain, who
 from .things import HELPERS, STEP_IN, STEP_ON
@@ -137,6 +138,10 @@ def install() -> None:
 
     async def one(hass: HomeAssistant, entity: Any, func: Any, data: Any) -> Any:
         rec, eid = Record.now, entity.entity_id
+        # (a home being set up here has long been running: a humidistat that tells its switch how to be, as it does when Home Assistant starts,
+        # isn't heard. The switch is as the scenario says it is)
+        if Clock.starting:
+            return None
         if rec is None or not rec.on:
             return await single(hass, entity, func, data)
         # (what comes of what isn't known isn't known either: a step up from there, a toggle)

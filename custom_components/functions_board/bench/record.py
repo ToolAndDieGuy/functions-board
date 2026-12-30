@@ -12,12 +12,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from contextvars import ContextVar
 import json
+import logging
 import re
 from typing import Any
 
 from homeassistant.components.trace.models import ActionTrace
 from homeassistant.core import EventBus, State, StateMachine
-from homeassistant.exceptions import ConditionError
+from homeassistant.exceptions import ConditionError, HomeAssistantError
 from homeassistant.helpers.script import _ScriptRun
 from homeassistant.helpers.trace import TraceElement, trace_id_cv
 from homeassistant.util.read_only_dict import ReadOnlyDict
@@ -152,6 +153,7 @@ class Record:
         self.asked: set[str] = set()  # the areas, floors, labels and devices a call was for
         self.sent = False  # a message was sent on MQTT
         self.lost: dict[str, str] = {}  # what couldn't be set up here as it is at home, and why
+        self.stumbled: list[tuple[str, str]] = []  # what Home Assistant logged as gone wrong in a way it has no word for: a fault of the bench's
         self.items: Mapping[str, Mapping[str, Any]] = {}  # the configs
         self.hears: Any = None  # (entity, what of it) → would anything have started on it?
         self.names_of: dict[str, str] = {}  # what Home Assistant's traces call an item → its entity
@@ -505,6 +507,21 @@ def _carried_on(rec: Record, run: Run) -> None:
 
 def said(err: BaseException) -> str:
     return str(err) or type(err).__name__
+
+
+class Stumbles(logging.Handler):
+    """Home Assistant takes what goes wrong in one entity as that one's own: it logs it and goes on without it. Here that would be a home with a piece
+    missing and nothing said, so what it logs with an error it has no word for (anything but a refusal of its own) is kept."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        err = (record.exc_info or (None, None))[1]
+        if err is None or Record.now is None or isinstance(err, HomeAssistantError):
+            return
+        # (a config or an action's data it doesn't take: it has gone from one library for that to another. And the bench's own ways to end a run
+        # early, for a question or for good, are no fault)
+        refused = any(c.__name__ == "Invalid" for c in type(err).__mro__)
+        if not refused and type(err).__module__.rpartition(".")[0] != __name__.rpartition(".")[0]:
+            Record.now.stumbled.append((record.getMessage(), f"{type(err).__name__}: {err}"))
 
 
 def install() -> None:
