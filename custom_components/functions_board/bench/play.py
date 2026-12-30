@@ -9,6 +9,7 @@ import asyncio
 from collections.abc import Mapping
 import contextlib
 import json
+import random
 from typing import Any
 
 from homeassistant.core import Context
@@ -20,7 +21,7 @@ from homeassistant.helpers.trace import trace_id_cv
 from homeassistant.util import dt as dt_util
 
 from . import calls, feeds, mqtt, triggers, zwave
-from .clock import Clock, Loop, seed
+from .clock import Clock, Loop, chance
 from .home import Home, Stage
 from .record import ATTACH, CAUSE, QUIET, WHO, Record, Run, plain, who
 from .things import Things
@@ -46,15 +47,16 @@ class Scenario:
 
     # ---- each has a loop of its own, so that what one waits for is nothing to another. Whoever asks for it holds the clock
     def _run(self, doing: Any) -> None:
+        # (the chances it takes are its own too: a run's id is one of them)
         Clock.now, Record.now = self.clock, self.stage.rec
+        random.setstate(self.chance)
         try:
             self.loop.run_until_complete(doing)
         finally:
-            self.clock, Record.now = Clock.now, None
+            self.clock, Record.now, self.chance = Clock.now, None, random.getstate()
 
     def begin(self) -> None:
-        seed(0)
-        self.loop, self.clock = Loop(), float(self.play["now"]) / 1000
+        self.loop, self.clock, self.chance = Loop(), float(self.play["now"]) / 1000, chance(0)
         self._run(self._begin())
 
     async def _begin(self) -> None:
@@ -151,8 +153,13 @@ class Scenario:
         attrs = dict(s.get("attrs") or {})
         if eid.partition(".")[0] in ("person", "device_tracker") and "latitude" not in attrs and not s.get("whole"):
             attrs |= self._where(state)
+        if eid.startswith("cover.") and "is_closed" not in attrs and not s.get("whole") and old and "is_closed" in old.attributes and state in ("open", "closed", "opening", "closing"):
+            attrs["is_closed"] = state == "closed"
         if not Things.take_in(self.stage, eid, state, attrs, whole=bool(s.get("whole"))):
             self.stage.rec.add("note", eid, code="already", state=state)
+            # (had it been another, this would have been a change)
+            if eid not in self.stage.rec.changed and hass.states.listens(eid):
+                self.stage.rec.heard.add(eid)
 
     def _where(self, state: str) -> dict[str, Any]:
         """Somebody said to be in a zone is there: its triggers go by where it is."""
@@ -342,8 +349,9 @@ class Scenario:
             ctx = h._context or {}  # noqa: SLF001
             who, conf = ctx.get(ATTACH) or (None, None)
             run = rec.runs.get(ctx[trace_id_cv][1]) if ctx.get(trace_id_cv) else None
-            if conf is not None and conf.get("platform") != "template" and not isinstance(who, Run):
-                p = conf["platform"]
+            if conf is not None and not isinstance(who, Run):
+                # (a trigger of a class of its own has its settings under options)
+                p, conf = conf["platform"], {**conf, **(conf.get("options") or {})}
                 what = p if p in ("time", "time_pattern", "sun") else "for"
                 ms = self._held(conf.get("for")) if what == "for" else None
                 out.append({"at": at, "what": what, "key": who, **({"event": conf.get("event"), "offset": bool(conf.get("offset"))} if p == "sun" else {}), **({"ms": ms} if ms is not None else {})})
@@ -351,8 +359,6 @@ class Scenario:
                 w = next((w for w in reversed(run.waits) if w[1] is not None and abs(w[1] - h.when()) < 0.01), None)
                 if w is not None:
                     out.append({"at": at, "what": w[0], "key": run.key, "ms": w[2]})
-            elif isinstance(who, str) and conf is not None:
-                out.append({"at": at, "what": "for", "key": who, **({"ms": ms} if (ms := self._held(conf.get("for"))) is not None else {})})
         for eid, ent in dict.items(self.stage.hass.data.get(DATA_DOMAIN_ENTITIES, {}).get("timer") or {}):
             if (end := getattr(ent, "_end", None)) is not None and getattr(ent, "_state", None) == "active":
                 out.append({"at": round(end.timestamp() * 1000), "what": "timer", "key": eid})

@@ -210,7 +210,7 @@ export async function playCheck(c, o, live) {
   // what it was before may decide whether that was a change
   const captured = new Set(Object.keys(c.start));
   const mine = (id) => captured.has(id) || eng.items.has(id) || /^(automation|script)\./.test(id) || c.items.includes(id) || !eng.real[id];
-  const uncaptured = new Set([...eng.reads, ...eng.changed.keys()].filter((id) => !mine(id)));
+  const uncaptured = new Set([...eng.reads, ...eng.changed.keys(), ...c.expect.filter((x) => !isRule(x)).flatMap(expEnts)].filter((id) => !mine(id)));
   // (0.37.1, a fourth review: 25) the first change of something it didn't capture that a trigger listens to: whether that trigger fires hangs
   // on what it was before, the home's now (a "from", a number crossing a line, the same state set again), whatever the change. Turning it the
   // other way once can't show that (18 and 19 both miss a "from 20"), so such a check is unsure. Something set that no trigger listens to is

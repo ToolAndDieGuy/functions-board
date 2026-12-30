@@ -45,7 +45,7 @@ export const engineTold = {
       return Object.defineProperty(out, 'text', words(() => (c != null && o.o.condText ? o.o.condText(c) : '')));
     }
     if (e.kind === 'call') { if (e.fires != null) out.svc = T('sbx_fires', { type: e.fires }); else if (e.dev) out.svc = T('sbx_device_act', { type: e.dev.type }); return out; }
-    if (e.kind === 'run') { if (e.why === 'cond') out.why = T('sbx_cond_stopped'); return out; }
+    if (e.kind === 'run') { if (e.of) out.why = e.of === 'cond' ? T('sbx_cond_stopped') : T('sbx_timed_out'); return out; }
     if (e.kind === 'state') { const by = this.o.derived && this.o.derived[e.key] && e.cause ? this.log.find((x) => x.id === e.cause) : null; out.follows = by && by.kind === 'state' ? by.key : null; return out; }
     if (e.kind === 'event' || e.kind === 'mqtt') return out;
     const say = { wait: () => o._waitText(e, it), note: () => o._noteText(e), did: () => o._didText(e), ask: () => o._askText({ kind: e.of, what: e.what }), pause: () => o._pauseText(e, it) }[e.kind];

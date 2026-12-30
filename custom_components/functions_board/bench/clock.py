@@ -102,6 +102,6 @@ def install() -> None:
             setattr(event, name, 0)
 
 
-def seed(n: int) -> None:
+def chance(n: int) -> object:
     """The same chances every time: a template's random number is one of them."""
-    random.seed(n)
+    return random.Random(n).getstate()

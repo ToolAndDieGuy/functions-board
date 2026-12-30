@@ -12,9 +12,10 @@ import json
 from typing import Any
 
 from homeassistant.components import automation, device_automation
-from homeassistant.core import Context, HassJob, HomeAssistant
+from homeassistant.core import Context, HassJob, HomeAssistant, callback, is_callback
 from homeassistant.helpers import condition, config_validation as cv, event, script, target as target_helper, trigger
 from homeassistant.helpers.template import Template
+from homeassistant.helpers.trace import trace_id_cv
 from homeassistant.loader import async_get_integration
 
 from .record import ATTACH, CAUSE, Ask, Record, covers
@@ -243,6 +244,7 @@ def install() -> None:
         return off
 
     trigger._async_get_trigger_platform, condition._async_get_condition_platform, trigger._async_attach_trigger_cls = trigger_platform, condition_platform, attach  # noqa: SLF001
+    _whose()
     for mod in (trigger, script, automation, getattr(automation, "entity", None)):
         if hasattr(mod, "async_initialize_triggers"):
             mod.async_initialize_triggers = listen
@@ -253,6 +255,30 @@ def install() -> None:
         if hasattr(mod, "async_get_device_automation_platform"):
             mod.async_get_device_automation_platform = device_platform
     _any_device()
+
+
+def _whose() -> None:
+    """What a trigger is told of is done in its own name, not in that of whatever made the change: a time it then waits out is its own."""
+
+    def mine(action: Any) -> Any:
+        at = ATTACH.get()
+        if at is None or not is_callback(action):
+            return action
+
+        @callback
+        def told(*args: Any) -> Any:
+            a, b = ATTACH.set(at), trace_id_cv.set(None)
+            try:
+                return action(*args)
+            finally:
+                trace_id_cv.reset(b)
+                ATTACH.reset(a)
+
+        return told
+
+    track, begin = event._async_track_state_change_event, event.TrackTemplateResultInfo.__init__  # noqa: SLF001
+    event._async_track_state_change_event = lambda hass, ids, action, job_type: track(hass, ids, mine(action), job_type)  # noqa: SLF001
+    event.TrackTemplateResultInfo.__init__ = lambda self, hass, templates, action, *args, **kwargs: begin(self, hass, templates, mine(action), *args, **kwargs)
 
 
 def _any_device() -> None:

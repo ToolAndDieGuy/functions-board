@@ -47,6 +47,7 @@ function regOf(o, text) {
     });
   };
   walk(text);
+  if (o.devOf) Object.keys(o.states || {}).forEach((e) => { const d = o.devOf(e); if (d) ent(e).device_id = d; });
   (o.zwave ? Object.keys(o.zwave) : []).forEach((d) => { if (!reg.devices.some((x) => x.id === d)) reg.devices.push({ id: d, name: d }); });
   reg.entities = [...ents.values()];
   return reg;

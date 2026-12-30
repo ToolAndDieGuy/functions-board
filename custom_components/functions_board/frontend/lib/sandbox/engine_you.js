@@ -3,7 +3,7 @@
 import { ENTITY_RE, EXACT_RE, SBX_PRESS, TPL_RE, shorten, toList } from '../constants.js';
 import { T } from '../i18n.js';
 import { SBX_DEV_IDENT, SBX_DEV_SKIP, SBX_PLATS, sbxDevCond, sbxPressKey, sbxSay, sbxTo, sbxZwId, sbxZwInt } from './devices.js';
-import { numSteps, sbxAnyOf, sbxFieldsOf, sbxOtherOf, sbxPairOf, sbxTplNums, sbxTplStates } from './values.js';
+import { numSteps, sbxAnyOf, sbxFieldsOf, sbxOtherOf, sbxPairOf, sbxStep, sbxTplNums, sbxTplStates } from './values.js';
 
 // what a state trigger with nothing named hears as a press (its state is when that was)
 const SBX_PRESSED = /^(input_button|button|event)\./;

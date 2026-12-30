@@ -53,7 +53,7 @@ def install() -> None:
 
 
 async def _last_state(self: Any) -> State | None:
-    return self.hass.data["bench"].home.states.get(self.entity_id)
+    return self.hass.states.bare(self.entity_id) or self.hass.data["bench"].began.get(self.entity_id)
 
 
 def _when(value: Any) -> dt.datetime | None:
@@ -84,6 +84,11 @@ def _filled(cls: type, known: Mapping[str, Any]) -> Any:
         elif needed:
             out[arg] = set() if name in ("labels", "aliases", "config_entries", "connections", "identifiers") else {} if name in ("options", "categories", "config_entries_subentries") else EPOCH if name.endswith("_at") else [] if name.startswith("aliases") else None
     return cls(**out)
+
+
+def _of(reg: Any, *names: str) -> Any:
+    """What a registry holds its entries in: what it was called at first, where a later version keeps that name for something else."""
+    return next(v for n in names if (v := getattr(reg, n, None)) is not None)
 
 
 class Home:
@@ -138,6 +143,7 @@ class Stage:
         self.listening: dict[int, list[tuple[Any, Any]]] = {}  # the triggers there are, and the waits
         self.classes: dict[str, type] = {}  # a kind of trigger → its class
         self.assist: Any = None  # what Assist listens for (feeds.py)
+        self.buttons: list[tuple[Any, Any, Any]] = []  # the devices' buttons that are messages on MQTT (mqtt.py)
         self.zwave: dict[tuple[str, str], Any] = {}  # a Z-Wave device's value → what it was last reported as
         self.answers: dict[str, bool] = {}  # what the person said, by what was asked
         self.asked: dict[str, int] = {}
@@ -200,7 +206,7 @@ class Stage:
 
     def _registries(self) -> None:
         hass, regs = self.hass, self.home.registries()
-        for of, reg, more in (("areas", ar.async_get(hass).areas, None), ("floors", fr.async_get(hass).floors, None), ("labels", lr.async_get(hass).labels, None), ("devices", dr.async_get(hass).devices, None), ("entities", er.async_get(hass).entities, self._own_entries())):
+        for of, reg, more in (("areas", ar.async_get(hass).areas, None), ("floors", fr.async_get(hass).floors, None), ("labels", lr.async_get(hass).labels, None), ("devices", _of(dr.async_get(hass), "_devices", "devices"), None), ("entities", er.async_get(hass).entities, self._own_entries())):
             for k, v in {**regs[of], **(more or {})}.items():
                 reg[k] = v
 
@@ -246,7 +252,7 @@ class Stage:
         hass, rec = self.hass, self.rec
         self._registries()
         self._states()
-        rec.names_of = self.keys
+        rec.names_of, rec.items = self.keys, self.items
         rec.hass, rec.script_of, rec.kinds = hass, lambda name: self.keys.get(f"script.{name}", f"script.{name}"), {*KINDS, *HELPERS, "timer", "scene"}
         await async_setup_component(hass, "homeassistant", {})
         for svc in calls.HELD:

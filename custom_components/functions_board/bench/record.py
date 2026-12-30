@@ -137,6 +137,7 @@ class Record:
         self.answers: dict[str, Any] = {}  # ... and the answers on their way
         self.heard: set[str] = set()  # the ones something listens to, whose first change this was
         self.lost: dict[str, str] = {}  # what couldn't be set up here as it is at home, and why
+        self.items: Mapping[str, Mapping[str, Any]] = {}  # the configs
         self.hears: Any = None  # (entity, what of it) → would anything have started on it?
         self.names_of: dict[str, str] = {}  # what Home Assistant's traces call an item → its entity
 
@@ -174,6 +175,11 @@ class Record:
     def run_now(self) -> Run | None:
         at = trace_id_cv.get()
         return self.runs.get(at[1]) if at else None
+
+    def beside(self, run: Run) -> None:
+        """Taken on while another run of it is going: it waits its turn, where its mode says so. (Home Assistant's trace doesn't tell.)"""
+        if (self.items.get(run.key) or {}).get("mode") == "queued" and any(r.key == run.key and r is not run and r.taken and not r.over for r in self.runs.values()):
+            self.add("note", run.key, cause=run.cause, code="queued")
 
     def step(self, cause: int | None) -> None:
         of = self.root[cause or 0]
@@ -326,6 +332,7 @@ class Bus(EventBus):
         if rec is not None and rec.on:
             if event_type in ("automation_triggered", "script_started") and (run := rec.run_now()) is not None:
                 run.taken = True
+                rec.beside(run)
             if event_type == "state_changed":
                 line = _changed(rec, event_data)
                 if event_data["entity_id"] in rec.dim and event_data["new_state"] is not None:
@@ -534,6 +541,7 @@ def install() -> None:
         cause = CAUSE.get()
         taken(self, item_id, *args, **kwargs)
         if (rec := Record.now) is not None and rec.on and item_id:
+            ATTACH.set(None)
             rec.runs[self.run_id] = Run(rec.names_of.get(self.key, self.key), self, cause)
 
     def finished(self: ActionTrace) -> None:
@@ -568,18 +576,23 @@ def _ended(rec: Record, run: Run, trace: ActionTrace) -> None:
     if rec.halted and how != "finished":
         return
     err = err or (run.error if how in ("aborted", "error") else None)
-    why, outcome = "", "finished"
+    why, outcome, by_what = "", "finished", None
     if isinstance(err, Halted):
         return
     if how == "failed_conditions":
-        outcome, why = "stopped", "cond"
+        outcome, by_what = "stopped", "cond"
     elif run.stop and (how == "finished" or run.stop[1]):
         outcome, why = "error" if run.stop[1] else "stopped", run.stop[0]
+    elif how == "aborted" and isinstance(err, TimeoutError):  # (a wait whose time was up, told not to go on then)
+        outcome, by_what = "stopped", "timeout"
     elif err is not None:
         outcome, why = "error", said(err)
     elif how == "aborted":
-        outcome, why = "stopped", "cond"
+        outcome, by_what = "stopped", "cond"
     elif how in ("cancelled", None):
         outcome = "cancelled"
+        # (let go of for the one that began after it)
+        if (rec.items.get(run.key) or {}).get("mode") == "restart" and (by := next((r for r in reversed(rec.runs.values()) if r.key == run.key and r is not run and not r.over), None)):
+            rec.add("note", run.key, cause=by.cause, code="restart")
     run.error = None
-    rec.add("run", run.key, cause=run.cause, outcome=outcome, why=why, started=round(run.t0 * 1000) if how != "failed_conditions" else None, acted=run.acted or None, vars=rec.snap(run.vars))
+    rec.add("run", run.key, cause=run.cause, outcome=outcome, why=why, of=by_what, started=round(run.t0 * 1000) if how != "failed_conditions" else None, acted=run.acted or None, vars=rec.snap(run.vars))

@@ -12,6 +12,7 @@ import logging
 from types import SimpleNamespace
 from typing import Any
 
+from homeassistant.core import Context, HassJob
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import EntityPlatform
 
@@ -50,7 +51,7 @@ def _broker(hass: Any) -> Any:
 
 async def set_up(stage: Any) -> None:
     """The broker, and the entities of the home that go by their topics."""
-    from homeassistant.components.mqtt.const import CONF_PROTOCOL  # noqa: PLC0415
+    from homeassistant.components.mqtt.client import CONF_PROTOCOL  # noqa: PLC0415
     from homeassistant.components.mqtt.models import DATA_MQTT, MqttData  # noqa: PLC0415
     from homeassistant.components.mqtt.services import async_setup_services  # noqa: PLC0415
 
@@ -149,6 +150,7 @@ async def attach_device(hass: Any, config: Any, action: Any, trigger_info: Any) 
         return None
     from homeassistant.components.mqtt import trigger as mqtt_trigger  # noqa: PLC0415
 
+    hass.data["bench"].buttons.append((config, action, trigger_info))
     conf = {"platform": "mqtt", "topic": d["topic"], "encoding": "utf-8", "qos": 0, **{k: d[k] for k in ("payload", "value_template") if d.get(k)}}
     return await mqtt_trigger.async_attach_trigger(hass, mqtt_trigger.TRIGGER_SCHEMA(conf), action, trigger_info)
 
@@ -160,18 +162,33 @@ def press(stage: Any, pick: Mapping[str, Any]) -> bool:
     d = _of(pick, stage.given("mqtt"))
     if d is None:
         return False
-    stage.hass.data[DATA_MQTT].client.say(d["topic"], payload_for(d.get("payload"), d.get("value_template")))
+    said = payload_for(d.get("payload"), d.get("value_template"))
+    if said is None:
+        # (its template does more than read a value: which message is read so can't be told. It is sent as it is, and what waits for that
+        # button is told all the same)
+        said = str(d.get("payload") or "")
+        stage.rec.add("note", None, code="press_as_is", topic=d["topic"], payload=said, warn=True)
+        before = len(stage.rec.runs)
+        stage.hass.data[DATA_MQTT].client.say(d["topic"], said)
+        if len(stage.rec.runs) == before:
+            for config, action, info in stage.buttons:
+                if _of(config, [d]) is not None:
+                    stage.hass.async_run_hass_job(HassJob(action), {"trigger": {**info["trigger_data"], "platform": "mqtt", "topic": d["topic"], "payload": said, "qos": 0, "description": f"mqtt topic {d['topic']}"}}, Context())
+        return True
+    stage.hass.data[DATA_MQTT].client.say(d["topic"], said)
     return True
 
 
-def payload_for(payload: Any, template: Any) -> str:
-    """The message that is read as this payload: {{ value_json.action }} → {"action": payload}."""
+def payload_for(payload: Any, template: Any) -> str | None:
+    """The message that is read as this payload: {{ value_json.action }} → {"action": payload}; None: only its template knows."""
     import re  # noqa: PLC0415
 
     p = "" if payload is None else str(payload)
+    if not template or re.match(r"^\s*\{\{\s*value\s*\}\}\s*$", str(template)):
+        return p
     m = re.match(r"^\s*\{\{\s*value_json((?:\s*\.\s*[A-Za-z_]\w*|\s*\[\s*(?:'[^']*'|\"[^\"]*\")\s*\])+)\s*\}\}\s*$", str(template or ""))
     if not m:
-        return p
+        return None
     out: Any = p
     for k in reversed([a or b or c for a, b, c in re.findall(r"\.\s*([A-Za-z_]\w*)|\[\s*(?:'([^']*)'|\"([^\"]*)\")\s*\]", m[1])]):
         out = {k: out}

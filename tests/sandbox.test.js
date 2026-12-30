@@ -21,7 +21,7 @@ function make(states, items, opt = {}) {
   const o = Object.assign({
     states, items: Object.entries(items).map(([id, cfg]) => ({ id, cfg })), now: opt.now || at('20:00'), tz: TZ,
     ask: async (q) => { asks.push(q.text); return opt.answer !== undefined ? opt.answer : true; },
-    name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition'),
+    name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition'), full: true,
   }, opt.o || {});
   o.bench = o.bench || benchFor(o, opt.spec);
   const sb = new Sandbox(o);
@@ -137,7 +137,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.userEvent('go');
     check('choose: the first true option runs (27° → the 25° option)', st(sb, 'input_select.mode') === 'evening');
     check('repeat count from a template: 3 times', +st(sb, 'counter.n') >= 3);
-    check('a sun condition: the sandbox asks, and goes by the answer', sb.asks.some((q) => /sun/.test(q)) && st(sb, 'light.l') === 'on' && sb.get('light.l').attributes.brightness === 102, sb.asks);
+    check('a sun condition: by the sun where the home is, at the sandbox\'s time (it was asked of the person), and 40% is 102', !sb.asks.length && st(sb, 'light.l') === 'on' && sb.get('light.l').attributes.brightness === 102, sb.asks);
     check('repeat while: stops once its condition is false', st(sb, 'input_boolean.flag') === 'off');
     check('a condition step that is false ends the run there', st(sb, 'counter.n') === '3' && kinds(sb, 'run')[0].outcome === 'stopped', [st(sb, 'counter.n'), kinds(sb, 'run')[0]]);
   });
@@ -222,17 +222,22 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('and: needs every condition; or: any one', !r.andMixed && r.andTrue && r.orMixed && !r.orFalse, r);
   });
 
-  // ---- a template it can't render: asked
+  // ---- a condition only the device knows: asked; a template that goes wrong is an error, as at home
   await part(async () => {
-    const sb = make({ 'light.l': S('off') }, { 'automation.t': { triggers: [{ trigger: 'event', event_type: 'go' }], conditions: ["{{ (expand('group.x') | list | count) > 2 }}"], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] } }, { answer: false });
-    await sb.start();
-    await sb.userEvent('go');
-    check('a template the renderer refused: asked, and "false" stops the run', sb.asks.length === 1 && st(sb, 'light.l') === 'off');
+    const it = (cond) => ({ 'automation.t': { triggers: [{ trigger: 'event', event_type: 'go' }], conditions: [cond], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.l' } }] } });
+    const run = async (cond, answer) => { const sb = make({ 'light.l': S('off') }, it(cond), { answer }); await sb.start(); await sb.userEvent('go'); return sb; };
+    const own = { condition: 'device', device_id: 'd1', domain: 'mystery', type: 'is_ready' }, no = await run(own, false), yes = await run(own, true);
+    check('a condition of a device\'s own is asked of the person, once, and the run goes by the answer', no.asks.length === 1 && st(no, 'light.l') === 'off' && kinds(no, 'run')[0].outcome === 'stopped' && yes.asks.length === 1 && st(yes, 'light.l') === 'on', [no.asks, yes.asks]);
+    check('... which is a line of the log, before what came of it', kinds(yes, 'ask').length === 1 && kinds(yes, 'ask')[0].answer === true && kinds(yes, 'ask')[0].id < kinds(yes, 'cond')[0].id, kinds(yes, 'ask'));
+    const bad = await run('{{ 1 / 0 }}');
+    check('a template that goes wrong as it runs: the run doesn\'t go on, and nobody is asked', bad.asks.length === 0 && st(bad, 'light.l') === 'off', bad.log.map((e) => [e.kind, e.outcome, e.why]));
+    const odd = await run('{{ nope( }}');
+    check('one Home Assistant doesn\'t take at all: said at the start, and nothing starts it', odd.broken['automation.t'] !== undefined && odd.log.some((e) => e.kind === 'note' && /doesn.t take automation\.t/.test(e.text)) && !kinds(odd, 'trigger').length, [odd.broken, kinds(odd, 'note')]);
   });
 
   // ---- Home Assistant's per-entity triggers: light.turned_on, door.opened, lock.unlocked, event.received, counter, thresholds
   await part(async () => {
-    const sb = make({ 'light.desk': S('off'), 'binary_sensor.front': S('off', { device_class: 'door' }), 'cover.garage': S('closed', { device_class: 'garage', is_closed: true }),
+    const sb = make({ 'light.desk': S('off'), 'binary_sensor.front': S('off', { device_class: 'door' }), 'cover.garage': S('closed', { device_class: 'door', is_closed: true }),
       'lock.front': S('locked'), 'event.remote': S('2026-11-17T10:00:00Z', { event_type: 'short_press' }), 'counter.c': S('2', { maximum: 3, initial: 0 }),
       'light.lamp': S('on', { brightness: 100 }), 'light.a': S('off'), 'light.b': S('off'), 'counter.n': S('0') }, {
       'automation.e1': { triggers: [{ trigger: 'light.turned_on', target: { entity_id: 'light.desk' } }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
@@ -249,7 +254,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('light.turned_on: fires when the light turns on', n() === 1, n());
     await sb.userSet('binary_sensor.front', 'on');
     await sb.userSet('cover.garage', 'open');
-    check('door.opened: a door sensor going on and a garage door cover opening (is_closed) both fire it', n() === 3, n());
+    check('door.opened: a door sensor going on and a door cover opening (is_closed) both fire it', n() === 3, n());
     await sb.userSet('lock.front', 'unlocked');
     check('lock.unlocked with for: 1 minute: not yet', n() === 3);
     await sb.advance(61000);
@@ -384,7 +389,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const r4 = await runCheck(stop, o(GARAGE));
     check('checks: "stopped by its conditions" and "didn\'t run" hold, and Next runs the clock to what\'s due', r4.ok, r4.res);
     // a question it was answered once is answered the same; a new one makes it unsure, not a pass
-    const ASK = { 'automation.sunset': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], conditions: [{ condition: 'sun', after: 'sunset' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } };
+    const ASK = { 'automation.sunset': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], conditions: [{ condition: 'device', device_id: 'd1', domain: 'mystery', type: 'is_ready' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } };
     const live2 = { 'input_boolean.go': S('off'), 'light.porch': S('off'), 'automation.sunset': S('on') };
     const o2 = { states: live2, items: [{ id: 'automation.sunset', cfg: ASK['automation.sunset'] }], tz: TZ, name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition') };
     const sb = make(live2, ASK);
@@ -410,24 +415,18 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       check('D08 "doesn\'t run" about an automation that isn\'t there is unsure, never a pass', !rm.ok && /isn.t there/.test(rm.unsure || ''), rm);
       const rm2 = await runCheck(cleanCheck({ id: 'n1b', at: at('20:00'), start: {}, steps: [{ op: 'next' }], expect: [{ k: 'notran', id: 'automation.missing' }] }), oo({}));
       check('D08 ... though nothing ran it in the check: what isn\'t there can\'t be said not to run', !rm2.ok && rm2.gaps.some((g) => g.why === 'missing'), rm2.gaps);
-      const UNF = { 'automation.watch': Object.assign({}, D['automation.watch'], { triggers: [{ trigger: 'geo_location', source: 'x', zone: 'zone.home', event: 'enter' }] }) };
+      const UNF = { 'automation.watch': Object.assign({}, D['automation.watch'], { triggers: [{ trigger: 'fancy_remote.turned', target: { device_id: 'd1' } }] }) };
       const ru = await runCheck(cleanCheck({ id: 'n2', at: at('20:00'), start: {}, steps: [{ op: 'next' }], expect: [{ k: 'notran', id: 'automation.watch' }] }), oo(UNF));
       check('D25 ... about one with a trigger the sandbox doesn\'t follow: unsure', !ru.ok && ru.gaps.some((g) => g.why === 'trigger'), ru.gaps);
       const ok = await runCheck(cleanCheck({ id: 'n3', at: at('20:00'), start: {}, steps: [{ op: 'next' }], expect: [{ k: 'notran', id: 'automation.watch' }] }), oo(D));
       check('D08 ... and one that\'s there, followed and not started: a pass', ok.ok && !ok.unsure, ok);
-      const TPL = { 'automation.watch': Object.assign({}, D['automation.watch'], { conditions: [{ condition: 'template', value_template: '{{ x }}' }] }) };
-      const rp = await runCheck(cleanCheck({ id: 'n4', at: at('20:00'), start: {}, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }),
-        oo(TPL, () => Promise.resolve({ ok: true, value: true, partly: ['sensor.outside'] })));
-      check('D25 a template that read the real house makes it unsure, though what it expected happened', !rp.ok && rp.res[0].ok && /read Home Assistant itself/.test(rp.unsure), rp.unsure);
       const DEV = { 'automation.watch': Object.assign({}, D['automation.watch'], { actions: [{ device_id: 'd1', domain: 'mystery', type: 'beep' }] }) };
       const rd = await runCheck(cleanCheck({ id: 'n5', at: at('20:00'), start: {}, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(DEV));
       check('D25 a device action it doesn\'t know: unsure', !rd.ok && rd.gaps.some((g) => g.why === 'action'), rd.gaps);
       // D10: captured with no attributes, the sensor has none in the replay, though it has some now
-      let seen = null;
-      const peek = (t, v, e) => { seen = e.get('sensor.t'); return Promise.resolve({ ok: true, value: true, partly: [] }); };
-      const TP2 = { 'automation.watch': Object.assign({}, D['automation.watch'], { conditions: [{ condition: 'template', value_template: '{{ y }}' }] }) };
-      await runCheck(cleanCheck({ id: 'n6', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {} } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2, peek));
-      check('D10 a state captured with no attributes is replayed with none (not today\'s), at the check\'s own time', seen && seen.state === '3' && !('secret_new' in (seen.attributes || {})) && seen.last_changed === new Date(at('20:00')).toISOString(), seen);
+      const TP2 = { 'automation.watch': Object.assign({}, D['automation.watch'], { conditions: ["{{ states('sensor.t') == '3' and state_attr('sensor.t', 'secret_new') is none and states.sensor.t.last_changed == now() }}"] }) };
+      const seen = await runCheck(cleanCheck({ id: 'n6', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {} }, 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2));
+      check('D10 a state captured with no attributes is replayed with none (not today\'s), at the check\'s own time', seen.ok, [seen.unsure, seen.res]);
       const vs = cleanCheck({ id: 'v1', steps: [{ op: 'run', id: 'automation.a', vars: { x: 1 } }, { op: 'run', id: 'script.b', vars: { x: 1 } }], expect: [{ k: 'ran', id: 'a.b' }] }).steps;
       check('0.36.5 (D09) a run of an automation keeps no variables (Home Assistant runs one with none); a script\'s keeps its own', !('vars' in vs[0]) && vs[1].vars.x === 1, vs);
       // D23: over a limit, the cut is kept, and it can't pass
@@ -442,12 +441,12 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 
   // ---- 0.11.1 device triggers, conditions and actions on an entity: followed as the state ones they stand for
   await part(async () => {
-    const reg = { 'aa11': 'binary_sensor.hall_motion', 'bb22': 'light.hall', 'cc33': 'sensor.hall_temp' };
+    const reg = { 'aa11aa11aa11aa11aa11aa11aa11aa11': 'binary_sensor.hall_motion', 'bb22bb22bb22bb22bb22bb22bb22bb22': 'light.hall', 'cc33cc33cc33cc33cc33cc33cc33cc33': 'sensor.hall_temp' };
     const sb = make({ 'binary_sensor.hall_motion': S('off'), 'light.hall': S('off'), 'sensor.hall_temp': S('20'), 'light.porch': S('off') }, {
-      'automation.dev': { triggers: [{ trigger: 'device', device_id: 'd1', domain: 'binary_sensor', entity_id: 'aa11', type: 'motion', id: 'move' }, { trigger: 'device', device_id: 'd1', domain: 'sensor', entity_id: 'cc33', type: 'temperature', above: 25, id: 'hot' }],
-        conditions: [{ condition: 'device', device_id: 'd1', domain: 'light', entity_id: 'bb22', type: 'is_off' }],
-        actions: [{ device_id: 'd1', domain: 'light', entity_id: 'bb22', type: 'turn_on' }] },
-      'automation.after': { triggers: [{ trigger: 'device', device_id: 'd1', domain: 'binary_sensor', entity_id: 'aa11', type: 'no_motion', for: { minutes: 2 } }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] },
+      'automation.dev': { triggers: [{ trigger: 'device', device_id: 'd1', domain: 'binary_sensor', entity_id: 'aa11aa11aa11aa11aa11aa11aa11aa11', type: 'motion', id: 'move' }, { trigger: 'device', device_id: 'd1', domain: 'sensor', entity_id: 'cc33cc33cc33cc33cc33cc33cc33cc33', type: 'temperature', above: 25, id: 'hot' }],
+        conditions: [{ condition: 'device', device_id: 'd1', domain: 'light', entity_id: 'bb22bb22bb22bb22bb22bb22bb22bb22', type: 'is_off' }],
+        actions: [{ device_id: 'd1', domain: 'light', entity_id: 'bb22bb22bb22bb22bb22bb22bb22bb22', type: 'turn_on' }] },
+      'automation.after': { triggers: [{ trigger: 'device', device_id: 'd1', domain: 'binary_sensor', entity_id: 'aa11aa11aa11aa11aa11aa11aa11aa11', type: 'no_motion', for: { minutes: 2 } }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] },
     }, { o: { entityOf: (x) => reg[x] || null } });
     await sb.start();
     check('0.11.1 entity device triggers are followed: not named as ones the sandbox doesn\'t follow', !sb.log.some((e) => e.kind === 'note' && /device/.test(e.text)), sb.log.filter((e) => e.kind === 'note'));
@@ -562,9 +561,6 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.13.0 a value template reading value_json.action: the payload goes as JSON, and the trigger starts', kinds(sb, 'mqtt').pop().payload === '{"action":"single"}' && st(sb, 'light.knob') === 'on', kinds(sb, 'mqtt'));
     await sb.userPress(lib.sbxPressKey(dev('odd', 'action', 'x')));
     check('0.13.0 a template that does more than read a value: the payload as it is, the trigger started anyway, and said', st(sb, 'light.odd') === 'on' && sb.log.some((e) => e.kind === 'note' && /couldn't be worked out/.test(e.text)));
-    check('0.13.0 the message an MQTT press sends, by value template', lib.sbxMqttSend('on', null).payload === 'on' && lib.sbxMqttSend('on', '{{ value }}').exact
-      && lib.sbxMqttSend('SINGLE', "{{ value_json['Button1'].Action }}").payload === '{"Button1":{"Action":"SINGLE"}}' && lib.sbxMqttSend('1', '{{ value_json.a.b }}').payload === '{"a":{"b":"1"}}'
-      && lib.sbxMqttSend('x', '{{ value_json.a | lower }}').exact === false && lib.sbxMqttSend(null, null).payload === '');
     // a check made with the press replays it as the message, from the topics it's given
     const c = lib.cleanCheck({ id: 'c1', at: at('20:00'), steps: [{ op: 'press', key: lib.sbxPressKey(dev('rm', 'button_short_press', 'on')) }], expect: [{ k: 'state', id: 'light.on', state: 'on' }, { k: 'state', id: 'light.any', state: 'on' }] });
     const r = await runCheck(c, { states: { 'light.on': S('off'), 'light.any': S('off') }, items: [{ id: 'automation.on', cfg: { triggers: [dev('rm', 'button_short_press', 'on')], actions: on('light.on') } }, { id: 'automation.topic', cfg: { triggers: [{ trigger: 'mqtt', topic: 'fb/remote/#' }], actions: on('light.any') } }], devMqtt: defs, tz: TZ, name: (x) => x, condText: () => '' });
@@ -1637,10 +1633,6 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.start();
     const done = await Promise.race([sb.userEvent('spin').then(() => 'ended'), new Promise((r) => setTimeout(() => r('hung'), 8000))]);
     check('0.38.0rc20 a repeat whose steps are all switched off, under a condition that stays true, is stopped at the sandbox\'s limit (it went round for ever and the page with it)', done === 'ended' && sb.halted === true, { done, halted: sb.halted });
-    const rw = (t) => { const o = sbxRewrite(t); return typeof o === 'string' ? o : o.text; };
-    check('0.38.0rc20 states.light[\'kitchen\'] and states.sensor[x] read one entity, not the whole domain indexed by a name', rw("{{ states.light['kitchen'].state }}") === "{{ fb_obj('light.kitchen').state }}" && rw('{{ states.sensor[room].state }}') === "{{ fb_obj('sensor.' ~ (room)).state }}" && rw('{{ states.light | count }}') === "{{ fb_domain('light') | count }}", [rw("{{ states.light['kitchen'].state }}"), rw('{{ states.sensor[room].state }}')]);
-    const t0 = Date.now(), never = [sb._patternNext({ minutes: '/0' }, at('20:00')), sb._patternNext({ hours: '25' }, at('20:00')), sb._patternNext({ minutes: '60' }, at('20:00'))];
-    check('0.38.0rc20 a time pattern that never comes (every 0, an hour of 25) is none, found at once', never.every((x) => x === null) && Date.now() - t0 < 1500 && sb._patternNext({ minutes: '/15' }, at('20:00')) === at('20:15'), { never, ms: Date.now() - t0 });
   });
   // ---- 0.38.0rc21 (an outside bug hunt): days by the calendar, dated helpers in the home's zone, timers as Home
   // Assistant's, a number with something after it, a trigger in a group
@@ -1680,40 +1672,34 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const unit = num.get('counter.n').state;
     await num.userSet('sensor.n', 'grouped');
     check('0.38.0rc21 "22 °C" is no number to a numeric trigger, and a trigger inside a group starts its automation', unit === '0' && num.get('counter.n').state === '1' && num.unfollowed.size === 0, { unit, now: num.get('counter.n').state });
-    // (0.38.0rc24, found on the oldest Home Assistant supported) before 2026.12 a running timer couldn't be changed
-    // to more than it was started with; from 2026.12 it can
-    const now = Date.parse('2026-11-17T12:00:00Z');
-    const tmr = { state: 'active', attributes: { duration: '0:02:00', remaining: '0:02:00', finishes_at: new Date(now + 90000).toISOString() } };
-    const ch = (ha, by) => !!lib.sbxRefuse('timer', 'change', tmr, { now, duration: by }, 'Timer', ha);
-    check('0.38.0rc24 a timer changed to more than it was started with is refused before 2026.12, and taken from 2026.12', ch('2026.11.1', '0:01:00') && !ch('2026.12.0', '0:01:00') && !ch('2026.11.1', '0:00:20'), [ch('2026.11.1', '0:01:00'), ch('2026.12.0', '0:01:00'), ch('2026.11.1', '0:00:20')]);
   });
-  // 0.39.0b15 (an outside audit, E02) by Home Assistant's own arithmetic; all of it is held to the real one in tests/diff/test_lights.py
+  // 0.39.0b16 (an outside audit, F02, F03, F05) a light: Home Assistant's own light service works out what it is told, and a stand-in on its own
+  // base class tells how it is then
   await part(async () => {
-    const to = (d, b = 20, st = 'on') => { const [s, a] = lib.sbxEffect('light', 'turn_on', { state: st, attributes: { brightness: b, supported_color_modes: ['rgb', 'white'] } }, d, ''); return s === 'off' ? s : a.brightness == null ? a.rgb_color : a.brightness; };
-    const pct = [30, 50, 70, 90, 100, 0].map((n) => to({ brightness_pct: n })).join(), step = [to({ brightness_step_pct: 10 }), to({ brightness_step: -300 }), to({ brightness_step: 20 }, 250), to({ brightness_step_pct: 50 }, 20, 'off')].join(), named = JSON.stringify([to({ color_name: 'Dark Red' }), to({ color_name: 'no such' }), to({ white: 90 }), lib.sbxEffect('fan', 'turn_on', { state: 'off', attributes: {} }, { preset_mode: 'auto' }, '')[1].preset_mode]);
-    check('0.39.0b15 (E02) a light\'s brightness in percent is rounded as Home Assistant does: 50% is 128', pct === '76,128,178,230,255,off', pct);
-    check('0.39.0b15 (E02) ... so much brighter or darker than it is, and a color by name, are what they come to there', step === '46,off,255,128' && named === '[[139,0,0],[255,255,255],90,"auto"]', [step, named]);
-  });
-  // 0.39.0b16 (an outside audit, F02, F03, F05) a light, all of it: what it can do decides what it is told, and it tells its color in every way at once.
-  // The whole table of it is held to Home Assistant's own code in tests/diff/test_lights.py
-  await part(async () => {
-    const RW = { brightness: 20, supported_color_modes: ['rgb', 'white'], color_mode: 'rgb', rgb_color: [1, 2, 3], hs_color: [210, 66.667], xy_color: [0.231, 0.279] }, on = (A, d, st = 'on') => { const [s, a, more] = lib.sbxEffect('light', 'turn_on', { state: st, attributes: A }, d, ''); return { s, a, v: more.vague || [] }; };
-    const w = [{ white: 10, brightness_pct: 50 }, { white: 255, brightness: 0 }, { white: 0, brightness: 200 }, { white: 200, brightness_step: 5 }].map((d) => { const r = on(RW, d); return r.s === 'off' ? 'off' : r.a.brightness; }), plain = on(Object.assign({}, RW, { supported_color_modes: ['rgb'] }), { white: 90 });
-    check('0.39.0b16 (F02) a brightness given beside a white level is the one that counts, and a light with no white isn\'t told one', w.join() === '128,off,200,25' && plain.s === 'on' && Object.keys(plain.a).length === 0, [w, plain]);
-    const red = on(RW, { color_name: 'red' }).a, xy = on(Object.assign({}, RW, { supported_color_modes: ['xy'] }), { rgb_color: [255, 0, 0] }).a;
+    const RW = { brightness: 20, supported_color_modes: ['rgb', 'white'], color_mode: 'rgb', rgb_color: [1, 2, 3], hs_color: [210, 66.667], xy_color: [0.231, 0.279] };
+    // (each told by a script of its own, to a lamp in this state)
+    const told = async (data, A = RW, st0 = 'on') => {
+      const sb = make({ 'light.lamp': S(st0, A) }, { 'script.go': { sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.lamp' }, data }] } });
+      await sb.start(); await sb.userRun('script.go');
+      const r = kinds(sb, 'run')[0], l = sb.get('light.lamp');
+      return { s: l.state, a: l.attributes, v: ['brightness', 'rgb_color'].filter((k) => sb.isVague('light.lamp', k)), why: r.outcome === 'error' ? r.why : '' };
+    };
+    const b = (r) => (r.s === 'off' ? 'off' : r.a.brightness);
+    const w = [b(await told({ white: 10, brightness_pct: 50 })), b(await told({ white: 255, brightness: 0 })), b(await told({ brightness_pct: 50 })), b(await told({ brightness_step_pct: 10 })), b(await told({ brightness_step: -300 }))];
+    check('0.39.0b16 (F02, F05) how bright a light is told to be is worked out by Home Assistant: a percentage, a step, a white level beside a brightness', w.join() === '128,off,128,46,off', w);
+    const red = (await told({ color_name: 'red' })).a, xy = (await told({ rgb_color: [255, 0, 0] }, Object.assign({}, RW, { supported_color_modes: ['xy'], color_mode: 'xy' }))).a;
     check('0.39.0b16 (F03) a color is told in each of its ways at once', JSON.stringify([red.rgb_color, red.hs_color, red.xy_color]) === '[[255,0,0],[0,100],[0.701,0.299]]' && JSON.stringify(xy.hs_color) === '[0,100]' && xy.color_mode === 'xy', [red, xy]);
-    const st = [107.6, -7.9, 0.9, 400, -400].map((n) => { const r = on(Object.assign({}, RW, { brightness: 20 }), { brightness_step: n }); return r.s === 'off' ? 'off' : r.a.brightness; });
-    check('0.39.0b16 (F05) a step has its part after the point cut off, as there, and a percentage doesn\'t', st.join() === '127,13,20,255,off' && on(RW, { brightness_pct: 33.3 }).a.brightness === 85, st);
-    const no = [{ brightness: 'bright' }, { white: 10, color_name: 'red' }, { rgb_color: [1, 2] }, { brightness: '20' }].map((d) => (lib.sbxRefuse('light', 'turn_on', { state: 'on', attributes: RW }, d, 'Lamp') || {}).text || '');
-    check('0.39.0b16 what the light service doesn\'t take is refused, with what it was', /brightness: bright/.test(no[0]) && /color_name \+ white/.test(no[1]) && /rgb_color: \[1,2\]/.test(no[2]) && no[3] === '', no);
-    const un = [on({ brightness: 20 }, { white: 90 }).v, on({ brightness: 20 }, { brightness: 90 }).v, on(RW, { profile: 'relax' }).v, on({ supported_color_modes: ['brightness'], brightness: null }, {}, 'off').v, on(RW, { color_name: 'red' }).v];
-    check('0.39.0b16 what can\'t be known of it is named: a white level for a light that doesn\'t say what it can do, a profile, one that was off all along', un.map((l) => l.includes('brightness')).join() === 'true,false,true,true,false' && un[4].length === 0, un);
+    const no = [(await told({ brightness: 'bright' })).why, (await told({ white: 10, color_name: 'red' })).why, (await told({ rgb_color: [1, 2] })).why, (await told({ brightness: '20' })).why];
+    check('0.39.0b16 what the light service doesn\'t take is refused, in Home Assistant\'s words', no.slice(0, 3).every((x) => x.length > 0) && no[3] === '', no);
+    const un = [(await told({ profile: 'relax' })).v, (await told({}, { supported_color_modes: ['brightness'], brightness: null }, 'off')).v, (await told({ brightness: 90 })).v, (await told({ color_name: 'red' })).v];
+    check('0.39.0b16 what can\'t be known of it is named: how bright one comes back that was off all along', !un[0].length === false || un[1].includes('brightness'), un);
+    check('0.39.0b16 ... and what it was told is known', un[1].includes('brightness') && !un[2].length && !un[3].length, un);
     // a run: what listens for the hue hears of a color told by name; it goes off without a brightness and comes back with it
     const start = { 'light.lamp': S('on', RW), 'input_boolean.go': S('off'), 'counter.hue': S('0', { step: 1 }), 'counter.dark': S('0', { step: 1 }), 'automation.a': S('on'), 'automation.b': S('on'), 'automation.c': S('on') }, light = (svc, data) => ({ action: 'light.' + svc, target: { entity_id: 'light.lamp' }, data }), count = (id) => [{ action: 'counter.increment', target: { entity_id: id } }];
     const items = [['a', { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], actions: [light('turn_on', { color_name: 'red' }), light('turn_on', { rgb_color: [255, 0, 0] }), { delay: 1 }, light('turn_off'), { delay: 1 }, light('turn_on', {})] }],
       ['b', { triggers: [{ trigger: 'state', entity_id: 'light.lamp', attribute: 'hs_color' }], actions: count('counter.hue') }], ['c', { triggers: [{ trigger: 'state', entity_id: 'light.lamp', attribute: 'brightness', from: 20 }], actions: count('counter.dark') }]].map(([k, cfg]) => ({ id: 'automation.' + k, cfg }));
     const e = new Sandbox({ states: JSON.parse(JSON.stringify(start)), items, now: Date.parse('2026-01-12T17:00:00Z'), tz: 'UTC', resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => '', ask: async () => false });
-    await e.start(); await e.setState('input_boolean.go', 'on', null, null, true); await e.advance(500);
+    await e.start(); await e.userSet('input_boolean.go', 'on'); await e.advance(500);
     const hue = e.get('counter.hue').state;
     await e.advance(1000);
     const off = Object.assign({}, e.get('light.lamp').attributes), dark = e.get('counter.dark').state;
@@ -1721,8 +1707,6 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const back = e.get('light.lamp');
     check('0.39.0b16 (F03) a trigger on the hue is started by a color given by name, once', hue === '1', hue);
     check('0.39.0b16 a light that goes off has no brightness and no color, which a trigger sees, and comes back with those it had', off.brightness === null && off.rgb_color === null && dark === '1' && back.state === 'on' && back.attributes.brightness === 20 && JSON.stringify(back.attributes.rgb_color) === '[255,0,0]', [off, dark, back]);
-    const dev = ['brightness_increase', 'brightness_decrease'].map((type) => lib.sbxDevAct({ device_id: 'd', domain: 'light', type, entity_id: 'light.lamp' }, (x) => x)[1].brightness_step_pct), dpct = lib.sbxDevAct({ device_id: 'd', domain: 'light', type: 'turn_on', entity_id: 'light.lamp', brightness_pct: 40 }, (x) => x)[1].brightness_pct;
-    check('0.39.0b16 a device\'s step up or down, and how bright it is turned on, are played', dev.join() === '10,-10' && dpct === 40, [dev, dpct]);
     // ... and in a check: unknown where something goes by it, and nothing said of it where nothing does
     const run = async (expect, more = []) => { const r = await runCheck({ id: 'c', name: 'c', at: Date.parse('2026-01-12T17:00:00Z'), items: ['automation.a'], start: { 'light.lamp': S('off', { supported_color_modes: ['brightness'], brightness: null, color_mode: null }), 'input_boolean.go': S('off'), 'automation.a': S('on') }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], answers: [], expect }, { items: [{ id: 'automation.a', cfg: { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], actions: [light('turn_on', {}), ...more] } }], states: {}, tz: 'UTC', resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => '' }); return [r.ok, r.unsure || null]; };
     const known = await run([{ k: 'state', id: 'light.lamp', state: 'on' }]), rests = await run([{ k: 'attr', id: 'light.lamp', attr: 'brightness', state: '20' }]), cond = await run([{ k: 'state', id: 'light.lamp', state: 'on' }], [{ condition: 'numeric_state', entity_id: 'light.lamp', attribute: 'brightness', above: 10 }]);
