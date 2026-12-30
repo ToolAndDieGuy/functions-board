@@ -85,7 +85,7 @@ export function suggestRules(runs, real, have = [], o = {}) {
       if (!evidenceComplete(r.evidence)) { open++; continue; }
       if (dim(r, x.id, x.attr) || (x.other && dim(r, x.other, x.otherAttr))) return null;
       const res = runRule(x, laneOf(r), r.end, []);
-      if (res.unsure.length) open++; else if (!res.ok) return null; else if (!res.idle && seen.has(ri)) n++;
+      if (res.says === 'cant') open++; else if (res.says === 'broken') return null; else if (res.says === 'ok' && seen.has(ri)) n++;
     }
     return n >= (o.least || 2) ? { n, open } : null;
   };

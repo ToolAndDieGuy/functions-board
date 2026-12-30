@@ -58,7 +58,7 @@ export function varyOutcome(one) {
 export function varyExpect(expect, res) {
   const out = expect.map((x, i) => {
     const r = res && res[i];
-    if (isRule(x) || !r || r.ok || (r.unsure && r.unsure.length)) return x;
+    if (isRule(x) || !r || r.says !== 'broken') return x;
     if (x.k === 'state') return r.got == null ? null : Object.assign({}, x, { state: String(r.got) });
     if (x.k === 'attr') return r.got == null || r.got === 'none' ? null : Object.assign({}, x, { state: String(r.got) });
     const got = String(r.got || 'none').split(', ');
@@ -67,14 +67,12 @@ export function varyExpect(expect, res) {
   return out.length ? out : expect;
 }
 
-const broken = (r, i) => !!r && !r.blind && !!r.res[i] && r.res[i].ok === false && !(r.res[i].unsure && r.res[i].unsure.length);
-const holds = (r, i) => !!r && !r.blind && !!r.res[i] && r.res[i].ok === true;
+const saysOf = (r, i) => (r && r.res[i] ? r.res[i].says : 'cant'), broken = (r, i) => saysOf(r, i) === 'broken', holds = (r, i) => ['ok', 'idle'].includes(saysOf(r, i));
 // A scenario shortened to what a break needs: each step is left out in turn, from the last, and stays out while what is left
 // still shows the same thing. run(check) → what runCheck gives; tries: the most runs it may take.
 // (0.39.0b11) What couldn't be told of the whole one can't be told of the shortened one either (base: what the whole one came to):
 // with the step left out where a sensor drops out, the rule that left open looked kept
-const untold = (r, i) => !!r.res[i] && !!(r.res[i].unsure && r.res[i].unsure.length);
-const noSurer = (base, r) => !base || base.blind || base.res.every((x, i) => !untold(base, i) || untold(r, i));
+const noSurer = (base, r) => !base || base.blind || base.res.every((x, i) => saysOf(base, i) !== 'cant' || saysOf(r, i) === 'cant');
 // → { check, runs: how many were tried, cut: how many steps went }
 // - a variation that breaks expectation i (v: from checkVariations): what is left must still tell the two apart, holding as
 //   it is and breaking with the change. (Only "still breaks" would shorten "the light comes on" to a scenario where nothing

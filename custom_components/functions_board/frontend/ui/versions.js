@@ -1,4 +1,4 @@
-import { VER_DOMAINS, btn, canon, cleanLayout, cmpDiffers, cmpPut, cmpRun, cmpSame, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, FN_RULES_ID, fold, helpBtn, P, platformOf, snapOn, T, tag, dateText } from '../lib/index.js';
+import { VER_DOMAINS, btn, canon, cleanLayout, cmpDiffers, cmpPut, cmpSame, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, FN_RULES_ID, fold, helpBtn, P, platformOf, snapOn, T, tag, dateText } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -653,10 +653,10 @@ export const versionsPart = {
     async _verChecksRun() {
       const c = this._verCmp, label = c && c.label;
       if (!c || (c.chk && c.chk.phase === 'run')) return;
-      const list = this._checksOf(label).map((x) => this._checkHeld(label, x)), id = c.otherId, k = c.chk = { phase: list.length ? 'run' : 'none', i: 0, n: list.length, ones: [], other: id, of: this._checksMark(label), err: '' };
+      const own = this._checksOf(label), id = c.otherId, k = c.chk = { phase: own.length ? 'run' : 'none', i: 0, n: own.length, ones: [], other: id, of: this._checksMark(label), err: '' };
       const mine = () => this._verCmp === c && c.chk === k && c.otherId === id && !this._$.modal.hidden, draw = () => { const box = this._$.modal.querySelector('.vcchk-box'); if (mine() && box) this._put(box, this._verChecksHtml()); };
       draw();
-      if (!list.length) return;
+      if (!own.length) return;
       try {
         const ov = id ? c.vs.find((x) => x.id === id) : null, otherSnap = ov ? await this._verSnapOf(label, ov) : c.live;
         const [A, B] = [await this._verSide(c.v.snapshot), await this._verSide(otherSnap)];
@@ -665,13 +665,13 @@ export const versionsPart = {
         const fn = new Set([...A.cfgs.keys(), ...B.cfgs.keys()]);
         const sideItems = (S, items) => { const out = items.filter((x) => !fn.has(x.id) || S.cfgs.has(x.id)).map((x) => (S.cfgs.has(x.id) ? { id: x.id, cfg: S.cfgs.get(x.id) } : x)); S.cfgs.forEach((cfg, key) => { if (!out.some((x) => x.id === key)) out.push({ id: key, cfg }); }); return out; };
         const given = [...new Map([...B.cfgs, ...A.cfgs])].map(([key, cfg]) => ({ id: key, cfg }));
-        const run = await this._checksWith(label, list, given, [...B.cfgs].map(([key, cfg]) => ({ id: key, cfg })));
+        const run = await this._judge.open(label, own, { given, also: [...B.cfgs].map(([key, cfg]) => ({ id: key, cfg })) }), list = run.held;
         const sides = [c.v.name, ov ? this._verName(ov) : T('ver_chk_now')];
         for (let i = 0; i < list.length && mine(); i++) {
           const ck = list[i];
           try {
             const [a, b] = [sideItems(A, run.items[i]), sideItems(B, run.items[i])];
-            const was = await cmpRun(ck, await run.of(a), { items: a, on: A.on, cfgs: A.cfgs }), now = await cmpRun(ck, await run.of(b), { items: b, on: B.on, cfgs: B.cfgs });
+            const was = await run.side(i, { items: a, on: A.on, cfgs: A.cfgs }), now = await run.side(i, { items: b, on: B.on, cfgs: B.cfgs });
             k.ones.push(Object.assign(cmpPut(ck, was, now), { sides }));
           } catch (e) { k.ones.push({ id: ck.id, name: ck.name, at: ck.at, end: ck.at, c: ck, rows: ck.expect.map((x, j) => ({ x, i: j, outcome: 'cant', saved: null, edited: null })), diffs: [], first: null, unknown: [], unsure: errText(e), outcome: 'cant', sides }); }
           k.i = i + 1;

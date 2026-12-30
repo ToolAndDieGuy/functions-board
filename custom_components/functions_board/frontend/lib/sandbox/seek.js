@@ -3,7 +3,8 @@
 // them, and runs each on for a day. What it finds is cut down to the fewest steps that still do it. It is a search, not a
 // proof: having found nothing says only that nothing was found in so many tries.
 import { sbxTries } from './explore.js';
-import { ruleLanes, ruleVague, runRule, sbxGoing } from './rules.js';
+import { hearRule } from './judge.js';
+import { ruleLanes } from './rules.js';
 import { attrLike, attrValues } from './values.js';
 import { durMs, localAt } from './values.js';
 
@@ -153,9 +154,8 @@ export const seekSets = (x, real) => {
   const now = real[x.other] ? String(real[x.other].state) : null, else1 = now != null && now !== x.otherIs && now !== 'unknown' && now !== 'unavailable' ? now : x.otherIs === 'on' ? 'off' : 'on';
   return [{ id: x.other, state: x.otherIs }, { id: x.other, state: else1 }];
 };
-// a goal: this rule broken → { t, until, r }
-export const seekRule = (x) => (eng) => {
-  const r = runRule(x, seekLanes(eng), eng.now, eng.log, sbxGoing(eng));
-  // (0.39.0b16: nor one about what isn't known here: engine_vague.js)
-  return r.ok || r.unsure.length || ruleVague(eng, x) ? null : { t: r.at, until: Math.min(r.to, r.at + ((x.secs || 0) + 1) * 1000), r };
+// a goal: this rule broken → { t, until, r }. told: what the judge said of it on that run, where it was asked already
+export const seekRule = (x) => (eng, told) => {
+  const r = told || hearRule(eng, x);
+  return r.says === 'broken' ? { t: r.at, until: Math.min(r.to, r.at + ((x.secs || 0) + 1) * 1000), r } : null;
 };

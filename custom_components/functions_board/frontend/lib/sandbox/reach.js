@@ -11,6 +11,7 @@ import { durMs, numWhole, sbxOtherOf, sbxStep, sbxTplStates, tzParts, WD } from 
 import { didBy, endOf, endStates, heldIn, leftBy, wholeSig } from './outcome.js';
 import { evidenceComplete, evidenceReason, runEvidence } from './known.js';
 import { vagueRead } from './engine_vague.js';
+import { hearRule, newTally, tally } from './judge.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
@@ -60,10 +61,10 @@ export function reachLook(eng) {
 }
 
 // what a search is about. targets: the automations and scripts to find a way to start; goals: [{ key, kind, goal(eng) → what
-// was found or null, sets: states to try besides, x: what it is }]
+// was found or null, sets: states to try besides, x: what it is }]. Of a rule, told: how it fared in all the scenarios (judge.js tally)
 export const reachNew = (targets, goals = []) => ({
   tried: 0, ms: 0, singles: null, targets: new Map(targets.map((id) => [id, { id, level: 0, sc: null, conds: new Map() }])),
-  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], incomplete: new Map(), unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null, idle: new Map(), base: '[]',
+  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 }, g.kind === 'rule' ? { told: newTally() } : {})), loops: [], incomplete: new Map(), unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null, idle: new Map(), base: '[]',
 });
 // how a scenario ended, as one mark: what the function left changed and which of its pieces ran
 export const sigOf = (out) => canon([out.states.map((s) => [s.id, s.state]), out.ran, (out.attrs || []).map((a) => [a.id, a.attrs])]);
@@ -80,6 +81,9 @@ export function reachHarvest(ex, r, o = {}) {
   look.unknown.forEach((u) => { if (!ex.unknown.has(u.svc)) ex.unknown.set(u.svc, { svc: u.svc, by: u.by, sc }); });
   if (look.asked) ex.asked++;
   if (ex.runs.length < RUNS_KEPT) ex.runs.push({ t0: eng.t0, end: eng.now, log: look.log, evidence: look.evidence, vague: eng.wasVague.size ? vagueRead(eng.wasVague) : null });
+  // (each rule is asked of every scenario, also of one that couldn't be followed: "no way found to break it" is only as much as was looked at)
+  const told = new Map(ex.goals.filter((g) => g.told).map((g) => [g, hearRule(eng, g.x, { evidence: look.evidence })]));
+  told.forEach((x, g) => tally(g.told, x));
   // One admission point for positive evidence. Keep an inspectable example per reason.
   if (!evidenceComplete(look.evidence)) {
     const why = look.out.uncertain, prev = ex.incomplete.get(why);
@@ -94,7 +98,7 @@ export function reachHarvest(ex, r, o = {}) {
   });
   ex.goals.forEach((g) => {
     if (g.found && g.found.acts <= acts) return;
-    const hit = g.goal(eng);
+    const hit = g.goal(eng, told.get(g));
     if (hit) g.found = { steps: seekTrim(r.steps, eng.t0, Math.min(eng.now, Math.max(hit.until || hit.t, hit.t) + AFTER)), hit, acts, at: eng.t0 };
   });
   if (o.shake) {
@@ -373,7 +377,7 @@ export function reachResult(ex) {
     idle: [...ex.idle.values()].sort((a, b) => a.ms - b.ms)[0] || null,
     scenarios: [...scs.values()].filter((s) => s.covers.length),
     all: scs,
-    goals: ex.goals.map((g) => ({ key: g.key, kind: g.kind, x: g.x, found: g.found, tried: g.tried })),
+    goals: ex.goals.map((g) => ({ key: g.key, kind: g.kind, x: g.x, found: g.found, tried: g.tried, told: g.told || null })),
     incomplete: [...ex.incomplete.values()].map((sc) => add(sc, null)),
     loops: ex.loops.map((sc) => add(sc, null)), unknown: [...ex.unknown.values()].map((u) => ({ svc: u.svc, by: u.by, key: add(u.sc, null).key })), asked: ex.asked,
     outcomes: [...ex.outcomes.values()].sort((a, b) => b.n - a.n).map((m) => { const w = widest(m); return { n: m.n, out: m.out, key: add(m.sc, null, true).key, wide: w && Object.assign({}, w, { far: add(w.far, null, true).key }) }; }),

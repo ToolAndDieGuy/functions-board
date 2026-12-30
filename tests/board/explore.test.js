@@ -487,3 +487,45 @@ test('0.39.0b16 Evidence of an unknown decision stays inspectable in Explore', a
   check('0.39.0b16 Evidence requires the whole selection to replay before saving', refused && !refused.ok && !refused.kept && /Nothing saved/.test(refused.why), refused);
   done();
 });
+
+// (0.39.0b16, an outside audit, 3 and 5) what is kept is heard as Checks hears it, the function's rules too, before it is written; and a rule no
+// scenario could be held to isn't said to be one nothing was found to break
+test('0.39.0b16 Keep asks what Checks will say: a rule that can\'t be told stops it, one that is broken is shown first', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page, lid } = await ready(browser, fake);
+  const rules = (l) => el(page, async (b, [k, x]) => { await b._rulesSave(k, x); }, [lid, l]), atmost = (id, secs) => ({ k: 'atmost', id, is: 'on', secs });
+  const saved = () => el(page, (b, k) => b._checksOf(k).map((c) => { const r = b._checkResOf(k).get(c.id); return { name: c.name, own: c.expect.length, held: b._judge.held(k, c).expect.length, says: r ? r.says : null }; }), lid);
+  const toast = () => el(page, (b) => [...b.shadowRoot.querySelectorAll('.toast')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
+  const dlg = () => el(page, (b) => { const m = b._$.modal, d = m.querySelector('.exkdlg'); return d && !m.hidden ? { bad: [...d.querySelectorAll('.exkbad')].map((x) => x.textContent), say: d.querySelector('.dval').textContent, n: d.querySelectorAll('input[name="exkeep"]').length } : null; });
+  await rules([atmost('light.gone', 5), atmost(LAMP, 5)]);
+  await explore(page);
+  const at = { cant: await txt(page, '.sbex .k-cantrule'), held: await txt(page, '.sbex .sbxheld'), broke: (await rowOf(page, /A way to break a rule/)) };
+  check('0.39.0b16 a rule about a light that isn\'t there is said not to have been checked, and why; the other\'s way to be broken is found all the same', at.cant.length === 1 && /^Couldn’t check this rule: .*gone.*There is no .*gone.* here/.test(at.cant[0]) && !at.held.length && !!at.broke, at);
+  await press(page, /Guest welcome[^.]* run\./, 'sbx-ex-keep');
+  const no = await until(async () => { const t = await toast(); return /Couldn.t confirm/.test(t) ? t : null; }, 20000).catch(() => null);
+  check('0.39.0b16 a scenario held to a rule that can\'t be told isn\'t kept: what couldn\'t be told is said', /gone/.test(no || '') && (await saved()).length === 0, { no, saved: await saved() });
+  await rules([atmost(LAMP, 5)]);
+  await press(page, /Guest welcome[^.]* run\./, 'sbx-ex-keep');
+  const d1 = await until(dlg, 20000).catch(() => null);
+  check('0.39.0b16 one that breaks a rule of the function isn\'t kept at once: which rule, and how, is shown first', !!d1 && d1.n === 1 && d1.bad.length === 1 && /^Breaks a rule of this function\. .*Hall light.*5 s/.test(d1.bad[0]) && /Nothing saved yet/.test(d1.say) && (await saved()).length === 0, { d1, saved: await saved() });
+  await fbq(page, '.modal [data-act="sbx-ex-keep-go"]').click();
+  const s1 = await until(async () => { const l = await saved(); return l.length === 1 && l[0].says ? l : null; }, 20000).catch(() => null);
+  check('0.39.0b16 ... kept all the same, Checks says of it what was shown: it fails', !!s1 && s1[0].says === 'fail' && s1[0].held === s1[0].own + 1, s1);
+  // all of them, with a rule none of them breaks; and one changed while they are heard
+  await rules([atmost(LAMP, 200000)]);
+  const ws = fake.ws.bind(fake);
+  let turn = null;
+  fake.ws = async (m) => { if (m.type === 'functions_board/bench' && turn) { const f = turn; turn = null; await f(); } return ws(m); };
+  const all = async () => { await fbq(page, '.drawer .sbex [data-key="scs"] .sbxsh [data-act="sbx-ex-keep"]').click(); await until(dlg, 5000); };
+  await all();
+  turn = () => rules([atmost(LAMP, 100000)]);
+  await fbq(page, '.modal [data-act="sbx-ex-keep-go"]').click();
+  const d2 = await until(async () => { const d = await dlg(); return d && /Nothing saved/.test(d.say) ? d : null; }, 20000).catch(() => null);
+  check('0.39.0b16 a rule changed while they are heard: nothing is written', !!d2 && (await saved()).length === 1, { d2, saved: (await saved()).length });
+  await fbq(page, '.modal [data-act="sbx-ex-keep-go"]').click();
+  const s2 = await until(async () => { const l = await saved(); return l.length > 1 && l.every((c) => c.says) ? l : null; }, 30000).catch(() => null);
+  check('0.39.0b16 ... heard again, they are kept, and Checks says that they pass', !!s2 && s2.every((c) => c.says === 'pass'), s2);
+  fake.ws = ws;
+  check('0.39.0b16 Keep asks what Checks will say: no errors', page.logs.length === 0, page.logs);
+  done();
+});

@@ -11,10 +11,15 @@ It reads only: the kinds asked for, in the period asked for, at most `limit` of 
 - `starts`: when each automation asked about was started, and by what, in Home Assistant's words. Some of what starts one is
   never an event (a message on MQTT, a webhook, a sentence said): there, that it started is all there is. (0.39.0b16) One started
   by a call names nothing; whose run made the call is told with it (`caller`, `via`, `before`), by the context its own came from;
+  `lost`: something of that run may have been cleaned away by the recorder since, so whose it was isn't known;
 - `whose` (0.39.0b16): of the entities asked about, whose each change was. Home Assistant keeps with every state the context it was
   made in: that of an automation's or script's run (also for what a device reports within five seconds of being told), or of a
   person's own doing. A change with neither (a wall switch, a device that reports later) isn't in the answer: nobody recorded whose
   it was. Never which person: only that it was one.
+
+(0.39.0b16) All three are one question, "whose run was this context?", and one place answers it (`_Runs`), from all that began in that
+context, whenever that was. It was asked in three ways, one of them of what had begun up to an hour before the period: a script that ran a
+moment ago hid the automation that had called it hours earlier, though the recorder had both.
 """
 
 from __future__ import annotations
@@ -45,7 +50,7 @@ def _rows(session: Any, types: tuple[str, ...], start: float, end: float, limit:
 
     return list(
         session.execute(
-            select(Events.time_fired_ts, EventTypes.event_type, EventData.shared_data, Events.context_id_bin, Events.context_parent_id_bin)
+            select(Events.time_fired_ts, Events.event_id, EventTypes.event_type, EventData.shared_data, Events.context_id_bin, Events.context_parent_id_bin)
             .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
             .outerjoin(EventData, Events.data_id == EventData.data_id)
             .where(EventTypes.event_type.in_(types), Events.time_fired_ts >= start, Events.time_fired_ts <= end)
@@ -55,33 +60,50 @@ def _rows(session: Any, types: tuple[str, ...], start: float, end: float, limit:
     )
 
 
-def _called(row: dict[str, Any], began: list[tuple[float, str]], start: float) -> None:
-    """Says of a start made by a call whose run made it: `began` is all that began in that run's context, in turn."""
-    row["caller"] = began[0][1]
-    row["via"] = list(dict.fromkeys(eid for _, eid in began))
-    if began[0][0] < start:
-        row["before"] = True
-
-
-def _began(session: Any, contexts: tuple[bytes, ...], before: float) -> dict[bytes, list[tuple[float, str]]]:
-    """The automations and scripts that began in these contexts earlier than `before`: { context: [(when, who), …] }."""
+def _chains(session: Any, of: Any) -> dict[bytes, list[tuple[float, int, str]]]:
+    """All that began in these contexts, each in turn, whenever it was: { context: [(when, the event's number, who), …] }: the automation,
+    then each script its run went through (a script it calls shares its context). of: the contexts, or a query for them."""
     from homeassistant.components.recorder.db_schema import EventData, Events, EventTypes  # noqa: PLC0415
     from sqlalchemy import select  # noqa: PLC0415
 
-    out: dict[bytes, list[tuple[float, str]]] = {}
-    for i in range(0, len(contexts), 500):
+    asked = [list(of)[i : i + 500] for i in range(0, len(of), 500)] if isinstance(of, set) else [of]
+    out: dict[bytes, list[tuple[float, int, str]]] = {}
+    for some in asked:
         rows = session.execute(
-            select(Events.time_fired_ts, EventData.shared_data, Events.context_id_bin)
+            select(Events.time_fired_ts, Events.event_id, EventData.shared_data, Events.context_id_bin)
             .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
             .outerjoin(EventData, Events.data_id == EventData.data_id)
-            .where(EventTypes.event_type.in_(STARTED), Events.context_id_bin.in_(contexts[i : i + 500]), Events.time_fired_ts < before)
+            .where(EventTypes.event_type.in_(STARTED), Events.context_id_bin.in_(some))
             .order_by(Events.time_fired_ts, Events.event_id)
         )
-        for ts, text, ctx in rows:
+        for ts, num, text, ctx in rows:
             eid = (_data(text) or {}).get("entity_id")
             if isinstance(eid, str):
-                out.setdefault(ctx, []).append((ts, eid))
+                out.setdefault(ctx, []).append((ts, num, eid))
     return out
+
+
+class _Runs:
+    """Whose run a context was, out of what the recorder still has."""
+
+    def __init__(self, session: Any, of: Any) -> None:
+        from homeassistant.components.recorder.db_schema import Events  # noqa: PLC0415
+        from sqlalchemy import func, select  # noqa: PLC0415
+
+        self._all = _chains(session, of)
+        self._first: float = session.execute(select(func.min(Events.time_fired_ts))).scalar() or 0.0
+
+    def upto(self, ctx: bytes | None, ts: float | None = None, num: int = 0) -> list[tuple[float, int, str]]:
+        """What had begun in it, in turn. ts, num: by the time of this event, in the recorder's own order."""
+        chain = self._all.get(ctx, []) if ctx is not None else []
+        return chain if ts is None else [x for x in chain if (x[0], x[1]) < (ts, num)]
+
+    def lost(self, ctx: bytes | None, chain: list[tuple[float, int, str]]) -> bool:
+        """Whether what it began with may be missing from the recorder.
+
+        One that begins with an automation is all there. Of any other the context says when it was made (the first six bytes of its id): made
+        before the oldest event there is, what it began with may have been cleaned away."""
+        return ctx is not None and not (chain and chain[0][2].startswith("automation.")) and int.from_bytes(ctx[:6]) / 1000 < self._first
 
 
 def _data(text: str | None) -> dict[str, Any] | None:
@@ -106,55 +128,46 @@ def up_to(rows: list[Any], limit: int, when: Any) -> tuple[list[Any], float | No
     return [r for r in rows[:limit] if when(r) <= until], until
 
 
-def _read(hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[str], start: float, end: float, limit: int) -> dict[str, Any]:
+def _read(
+    hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[str], start: float, end: float, limit: int, left_out: frozenset[str]
+) -> dict[str, Any]:
     from homeassistant.helpers.recorder import session_scope  # noqa: PLC0415
 
     with session_scope(hass=hass, read_only=True) as session:
-        # (a run a little before the period can have fired something in it)
-        runs = _rows(session, STARTED, start - 3600, end, MAX_STARTS + 1)
+        runs, late = up_to(_rows(session, STARTED, start, end, MAX_STARTS + 1), MAX_STARTS, lambda r: r[0])
         got, short = up_to(_rows(session, types, start, end, limit + 1) if types else [], limit, lambda r: r[0])
-        runs, late = up_to(runs, MAX_STARTS, lambda r: r[0])
         until = min((x for x in (short, late) if x is not None), default=None)
-        by: dict[bytes, str] = {}
+        began = [(ts, num, data, parent) for ts, num, _kind, text, _ctx, parent in runs if (data := _data(text) or {}).get("entity_id") in automations]
+        whose = _Runs(session, {p for _, _, data, p in began if p is not None and not data.get("source")} | {r[4] for r in got if r[4] is not None})
         starts: list[dict[str, Any]] = []
-        # (0.39.0b16) all that began in a run's context, in turn: the automation, then each script it went through
-        chain: dict[bytes, list[tuple[float, str]]] = {}
-        far: list[tuple[dict[str, Any], bytes]] = []
-        for ts, _kind, text, ctx, parent in runs:
-            data = _data(text) or {}
-            eid = data.get("entity_id")
-            if not isinstance(eid, str):
-                continue
-            # (the automation that began it: a script it calls shares its context and comes after)
-            if ctx is not None:
-                by.setdefault(ctx, eid)
-                chain.setdefault(ctx, []).append((ts, eid))
-            if eid in automations and ts >= start:
-                row = {"t": ts, "id": eid, "source": str(data.get("source") or "")}
-                # (0.39.0b16, an outside review) one that names nothing that set it off was started by a call. Whose run made the call is the
-                # context its own came from: resolved here (no context id of the recorder's leaves Home Assistant). `caller`: who began that
-                # run; `via`: all that had begun in it by then, in turn (the call was made by one of them: which, nothing records); `before`:
-                # that run began before the period. A call nobody's run made (a person's, another program's) has none of these
-                if not row["source"] and parent is not None:
-                    if parent in chain:
-                        _called(row, chain[parent], start)
-                    else:
-                        far.append((row, parent))
-                starts.append(row)
-        # (a run that began more than the hour before: looked for by its own context, however long ago)
-        if far:
-            old = _began(session, tuple({p for _, p in far}), start - 3600)
-            for row, parent in far:
-                if parent in old:
-                    _called(row, old[parent], start)
+        for ts, num, data, parent in began:
+            row = {"t": ts, "id": data["entity_id"], "source": str(data.get("source") or "")}
+            # (0.39.0b16, an outside review) one that names nothing that set it off was started by a call. Whose run made the call is the
+            # context its own came from: resolved here (no context id of the recorder's leaves Home Assistant). `caller`: who began that
+            # run; `via`: all that had begun in it by then, in turn (the call was made by one of them: which, nothing records); `before`:
+            # that run began before the period. A call nobody's run made (a person's, another program's) has none of these
+            if not row["source"]:
+                chain = whose.upto(parent, ts, num)
+                if chain:
+                    row |= {"caller": chain[0][2], "via": list(dict.fromkeys(x[2] for x in chain))}
+                    if chain[0][0] < start:
+                        row["before"] = True
+                # (a recorder told to leave the scripts' starts out: which of them the run went through isn't known)
+                if whose.lost(parent, chain) or (chain and "script_started" in left_out):
+                    row["lost"] = True
+            starts.append(row)
         events: list[dict[str, Any]] = []
-        for ts, kind, text, ctx, _parent in got:
+        for ts, _num, kind, text, ctx, _parent in got:
             data = _data(text)
             one: dict[str, Any] = {"t": ts, "type": kind, "data": data or {}}
             if data is None:
                 one["big"] = True
-            if ctx is not None and ctx in by:
-                one["by"] = by[ctx]
+            # (the automation that began it: a script it calls shares its context and comes after)
+            chain = whose.upto(ctx)
+            if chain:
+                one["by"] = chain[0][2]
+            if whose.lost(ctx, chain):
+                one["lost"] = True
             events.append(one)
         return {"events": events, "starts": starts, "until": until}
 
@@ -162,7 +175,7 @@ def _read(hass: HomeAssistant, types: tuple[str, ...], automations: frozenset[st
 def _whose(hass: HomeAssistant, entities: tuple[str, ...], start: float, end: float) -> dict[str, list[list[Any]]]:
     """(0.39.0b16) Whose each change of these was: { entity: [[when, by, the start of its run], …] }, by: an automation or script, or "user". When is
     the recorder's own time of the change, as its history gives it, so the two are matched exactly. One it says nothing of isn't there."""
-    from homeassistant.components.recorder.db_schema import EventData, Events, EventTypes, States, StatesMeta  # noqa: PLC0415
+    from homeassistant.components.recorder.db_schema import States, StatesMeta  # noqa: PLC0415
     from homeassistant.helpers.recorder import session_scope  # noqa: PLC0415
     from sqlalchemy import select  # noqa: PLC0415
 
@@ -176,23 +189,16 @@ def _whose(hass: HomeAssistant, entities: tuple[str, ...], start: float, end: fl
             .limit(MAX_CHANGES)
         ).all()
         # (the runs those contexts are of, whenever they began: asked for by the context, so one that waited for hours is known as well)
-        runs = session.execute(
-            select(Events.time_fired_ts, EventData.shared_data, Events.context_id_bin)
-            .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
-            .join(EventData, Events.data_id == EventData.data_id)
-            .where(EventTypes.event_type.in_(STARTED), Events.context_id_bin.in_(select(States.context_id_bin).join(StatesMeta, States.metadata_id == StatesMeta.metadata_id).where(*of)))
-            .order_by(Events.time_fired_ts, Events.event_id)
-        ).all()
-    by: dict[bytes, tuple[str, float]] = {}
-    for ts, text, ctx in runs:
-        eid = (_data(text) or {}).get("entity_id")
-        # (the automation that began it: a script it calls shares its context and comes after)
-        if isinstance(eid, str):
-            by.setdefault(ctx, (eid, ts))
+        whose = _Runs(session, select(States.context_id_bin).join(StatesMeta, States.metadata_id == StatesMeta.metadata_id).where(*of))
     out: dict[str, list[list[Any]]] = {}
     for ts, eid, ctx, person in rows:
-        if ctx in by:
-            out.setdefault(eid, []).append([ts, *by[ctx]])
+        chain = whose.upto(ctx)
+        # (what its run began with may be gone from the recorder: it isn't in the answer, as any whose nobody recorded)
+        if whose.lost(ctx, chain):
+            continue
+        # (the automation that began it: a script it calls shares its context and comes after)
+        if chain:
+            out.setdefault(eid, []).append([ts, chain[0][2], chain[0][0]])
         elif person:
             out.setdefault(eid, []).append([ts, "user", None])
     return out
@@ -221,10 +227,10 @@ async def async_past_events(
     from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
 
     instance = get_instance(hass)
-    left_out = {str(t) for t in instance.exclude_event_types}
+    left_out = frozenset(str(t) for t in instance.exclude_event_types)
     want = tuple(sorted({t for t in types if t not in left_out and t not in STARTED}))
     try:
-        out = await instance.async_add_executor_job(_read, hass, want, frozenset(automations), start, end, min(limit, MAX_EVENTS))
+        out = await instance.async_add_executor_job(_read, hass, want, frozenset(automations), start, end, min(limit, MAX_EVENTS), left_out)
     except Exception as err:  # noqa: BLE001 (whatever another version's tables make of it: said, never raised)
         _LOGGER.warning("The recorder's events couldn't be read: %s", err)
         return {"events": [], "starts": [], "until": None, "unread": True, "left_out": sorted(t for t in {*types, STARTED[0]} if t in left_out)}

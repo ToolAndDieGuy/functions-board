@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { cap, runCheck, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
+import { cap, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000, SAMPLE = 24;
 const asideKey = (id) => 'nostart|' + id;
@@ -166,6 +166,22 @@ export const sandboxPartExplore = {
       const expect = s.goal ? (s.goal.kind === 'rule' ? [s.goal.x] : [{ k: 'state', id: s.goal.x.entity, state: String(s.goal.found.hit.left) }]) : outcomeExpect(s.out);
       return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, rec: x.start, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
     },
+    // the rules nothing was found to break: each as far as the scenarios could be held to it (lib/sandbox/judge.js tally). (0.39.0b16, an outside
+    // audit: "no way found to break it, in 3111 scenarios" was said of a rule about a light that isn't there, which none of them could tell)
+    _sbxExHeldHtml(held) {
+      const is = (gl) => { const t = gl.told; return t.cant ? (t.ok || t.idle ? 'part' : 'none') : t.ok ? 'sound' : 'quiet'; }, of = (k) => held.filter((gl) => is(gl) === k), n = (gl) => gl.told.ok + gl.told.idle, sound = of('sound');
+      const line = (html) => `<p class="sbxheld">${html}</p>`;
+      return (sound.length ? line(P('sbx_ex_held', sound.length, { tried: Math.max(...sound.map(n)) })) : '')
+        + of('part').map((gl) => line(`${P('sbx_ex_held_part', n(gl), { rule: this._ruleText(gl.x) })} ${P('sbx_ex_held_cant', gl.told.cant)} ${esc(this._sbxExCant(gl.told))}`)).join('')
+        + of('quiet').map((gl) => line(P('sbx_ex_held_quiet', n(gl), { rule: this._ruleText(gl.x) }))).join('');
+    },
+    // what a rule couldn't be told for, the most frequent first
+    _sbxExCant(t) {
+      const by = new Map();
+      Object.entries(t.about).sort((a, b) => b[1] - a[1]).forEach(([k]) => { const [id, why] = k.split('|'); if (!by.has(why)) by.set(why, []); by.get(why).push(this._checkName(id)); });
+      const SAY = { gone: (what) => T('sbx_ex_why_gone', { what }), vague: (what) => T('sbx_ex_why_vague', { what }), unknown: (what) => T('sbx_ex_why_unknown', { what }), short: () => T('sbx_ex_why_short') };
+      return [...by].slice(0, 2).map(([why, ids]) => SAY[why](ids.slice(0, 3).join(', '))).join(' ') || T('sbx_ex_why_run');
+    },
     // the scenarios, those that run what no saved check runs first (adds: which; null: there are no saved checks to go by)
     _sbxExLed(x) { return x.had ? reachFirst(x.res.scenarios, x.res.pieces.map((p) => p.id), x.had) : x.res.scenarios.map((s) => ({ s, adds: null })); },
     // is it one of the function's checks (asked of the function: one undone, or deleted since, can be kept again)
@@ -177,24 +193,29 @@ export const sandboxPartExplore = {
       let why = '';
       const s = this._sbxExSc(key), c = s && this._sbxExCheck(s, (w) => { why = w; });
       if (!c) { this._toast(why || T('chk_cant')); return; }
-      const r = await this._sbxExKeepSave(g, [{ s, c }]);
-      if (!r.ok) this._toast(r.said);
+      const y = { s, c, why: '', on: true, skip: new Set() }, r = await this._sbxExKeepSave(g, [y]);
+      // (it breaks a rule of the function's: said where it can be looked at, and kept or not)
+      if (r.known) this._sbxExKeepDlg([y], r.said); else if (!r.ok) this._toast(r.said);
     },
+    // each is heard as Checks will hear it (lib/sandbox/judge.js: held to the function's rules too), before anything is written. What it was
+    // found for must come of it again: what it ended with; or, of one that breaks a rule, that rule broken. A rule of the function that it breaks
+    // besides is no reason not to keep it, and the person is told of it first (y.bad), once: → { known: how many }
     async _sbxExKeepSave(g, list) {
       const x = g.ex, fn = x.label;
-      // Verify the actual normalized checks (trimmed steps, captured inputs and selection)
-      // before the single write. A deliberate counterexample is allowed to fail its rule.
       const stop = (c, why) => ({ ok: false, said: T('sbx_ex_recheck', { name: c.name, why: why || T('sbx_ex_changed') }) });
       if (x.verifying) return stop(list[0].c, T('sbx_ex_busy'));
       x.verifying = true;
       try {
-        const batch = await this._checksWith(fn, list.map((y) => y.c));
-        for (const [i, { c, s }] of list.entries()) {
-          const opts = await batch.of(batch.items[i], { ids: batch.ids[i] });
-          const r = await runCheck(c, opts);
-          if (r.unsure || (!s.goal && !r.ok) || (s.goal && s.goal.kind === 'rule' && r.ok)) return stop(c, r.unsure);
-          if (this._sbx !== g || g.ex !== x || x.running || this._ver) return stop(c);
+        const run = await this._judge.open(fn, list.map((y) => y.c)), known = [];
+        for (const [i, y] of list.entries()) {
+          const aim = y.s.goal && y.s.goal.kind === 'rule' ? canon(y.s.goal.x) : null, r = await run.hear(i), broken = r.rows.filter((q) => q.says === 'broken'), it = (q) => canon(q.x) === aim;
+          if (r.says === 'cant' || r.says === 'idle') return stop(y.c, r.unsure);
+          if (aim ? !broken.some(it) : broken.some((q) => q.own)) return stop(y.c);
+          const bad = broken.filter((q) => !it(q)), mark = canon(bad.map((q) => q.x));
+          if (bad.length && y.told !== mark) known.push({ y, mark, bad: bad.map((q) => ({ x: q.x, r: q, one: { at: y.c.at, end: r.end } })) });
         }
+        if (this._sbx !== g || g.ex !== x || x.running || this._ver || !run.stands()) return stop(list[0].c);
+        if (known.length) { known.forEach(({ y, mark, bad }) => { y.told = mark; y.bad = bad; }); return { ok: false, known: known.length, said: P('sbx_ex_keep_known', known.length) }; }
         return await this._sbxExCommit(g, list);
       } finally { x.verifying = false; }
     },
@@ -208,15 +229,15 @@ export const sandboxPartExplore = {
       return r;
     },
     // (0.39.0b10) several kept at once: first what each is called, what it runs and what it will hold to, each with a tick
-    _sbxExKeepDlg() {
+    _sbxExKeepDlg(list, said) {
       const g = this._sbx, x = g.ex;
       // (one that adds nothing to the saved checks is there to be ticked, not ticked)
-      g.exKeep = this._sbxExLed(x).filter(({ s }) => !this._sbxExKept(s.key)).map(({ s, adds }) => { let why = ''; const c = this._sbxExCheck(s, (w) => { why = w; }); return { s, c, why, on: !!c && (!adds || adds.length > 0), skip: new Set() }; });
+      g.exKeep = list || this._sbxExLed(x).filter(({ s }) => !this._sbxExKept(s.key)).map(({ s, adds }) => { let why = ''; const c = this._sbxExCheck(s, (w) => { why = w; }); return { s, c, why, on: !!c && (!adds || adds.length > 0), skip: new Set() }; });
       this._$.modal.innerHTML = '';
-      this._sbxExKeepDraw();
+      this._sbxExKeepDraw(said);
       const b = this._$.modal.querySelector('input[name="exkeep"]'); if (b) b.focus();
     },
-    _sbxExKeepDraw() {
+    _sbxExKeepDraw(said = '') {
       const g = this._sbx, list = g && g.exKeep, m = this._$.modal;
       if (!list) return;
       const n = list.filter((y) => y.on).length, names = (ids) => ids.map((k) => `<span title="${esc(k)}">${esc(this._boxName(k))}</span>`).join(' \u00b7 '), line = (k, v) => `<span class="sbxol"><span class="sbxk">${esc(k)}</span> ${v}</span>`;
@@ -226,12 +247,13 @@ export const sandboxPartExplore = {
       const ticks = (y, i) => { const xs = y.c && y.on ? y.c.expect.map((e, j) => [e, j]).filter(([e]) => isEnd(e)) : []; return xs.length ? `<div class="exkx" role="group" aria-label="${T('sbx_ex_keep_ends')}"><span class="sbxk">${T('sbx_ex_keep_ends')}</span>${xs.map(([e, j]) => `<label class="chk"><input type="checkbox" name="exkx" value="${i}:${j}"${y.skip.has(j) ? '' : ' checked'}><span>${this._expText(e)}</span></label>`).join('')}</div>` : ''; };
       const holds = (xs) => { const ran = xs.filter((e) => e.k === 'ran'), rest = xs.filter((e) => !ran.includes(e) && !isEnd(e));
         return (ran.length ? line(T('sbx_ex_keep_run'), names(ran.map((e) => e.id))) : '') + (rest.length ? line(T('sbx_ex_keep_holds'), rest.map((e) => this._expText(e)).join('; ')) : ''); };
+      const breaks = (y) => (y.on && y.bad ? y.bad.map((q) => `<span class="exkbad">${T('sbx_ex_keep_bad', { rule: this._ruleText(q.x), how: esc(this._ruleBroke(q.x, q.r, q.one)) })}</span>`).join('') : '');
       const rows = list.map((y, i) => row({ key: 'k-' + y.s.key, label: !!y.c, lead: y.c ? `<input type="checkbox" name="exkeep" value="${i}"${y.on ? ' checked' : ''}>` : '<ha-icon icon="mdi:cancel"></ha-icon>',
         title: y.c ? esc(y.c.name) : this._sbxExStepsHtml(y.s.steps),
-        sub: !y.c ? esc(y.why || T('chk_cant')) : holds(y.c.expect) }) + ticks(y, i)).join('');
+        sub: !y.c ? esc(y.why || T('chk_cant')) : holds(y.c.expect) + breaks(y) }) + ticks(y, i)).join('');
       m.hidden = false;
       this._put(m, dialog({ help: 'sandbox#timeline-states-explore-and-coverage', cls: 'exkdlg', icon: 'mdi:clipboard-check-multiple-outline', title: T('sbx_ex_keep_h', { fnName: esc(this._fnName(g.label)) }), lead: T('sbx_ex_keep_lead'), wide: true,
-        body: rows + '<div class="dval" role="status"></div>', foot: dialogFoot({ cancel: 'cancel', primary: { act: 'sbx-ex-keep-go', text: P('sbx_ex_keep_go', n), disabled: !n }, reason: n ? '' : T('sbx_ex_keep_none') }) }));
+        body: rows + `<div class="dval" role="status">${esc(said)}</div>`, foot: dialogFoot({ cancel: 'cancel', primary: { act: 'sbx-ex-keep-go', text: P('sbx_ex_keep_go', n), disabled: !n }, reason: n ? '' : T('sbx_ex_keep_none') }) }));
     },
     _sbxExKeepPick(t) {
       const g = this._sbx, [i, j] = String(t.value).split(':').map(Number), y = g && g.exKeep && g.exKeep[i];
@@ -240,10 +262,11 @@ export const sandboxPartExplore = {
       y.on = t.checked; this._sbxExKeepDraw();
     },
     async _sbxExKeepGo() {
-      const g = this._sbx, list = (g && g.exKeep ? g.exKeep.filter((y) => y.on) : []).map((y) => Object.assign({}, y, { c: Object.assign({}, y.c, { expect: y.c.expect.filter((e, k) => !y.skip.has(k)) }) }));
+      const g = this._sbx, from = g && g.exKeep ? g.exKeep.filter((y) => y.on) : [], list = from.map((y) => Object.assign({}, y, { c: Object.assign({}, y.c, { expect: y.c.expect.filter((e, k) => !y.skip.has(k)) }) }));
       if (!list.length) return;
       if (list.some((y) => !y.c.expect.length)) { this._$.modal.querySelector('.dval').textContent = T('chk_pick_one'); return; }
       const r = await this._dlgSaves(() => this._sbxExKeepSave(g, list));
+      if (r.known && this._sbx === g && g.exKeep) { list.forEach((y, i) => Object.assign(from[i], { told: y.told, bad: y.bad })); this._sbxExKeepDraw(r.said); }
       if (r.ok) { g.exKeep = null; this._closeModal(); }
     },
     async _sbxExRule(i) {
@@ -435,8 +458,11 @@ export const sandboxPartExplore = {
       const started = r.pieces.filter((p) => p.level === 2).length, held = goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = goals.filter((gl) => gl.kind === 'rule').length + since;
       const head = `<p class="sbxhead" role="status"><b>${esc(this._sbxExHead(r))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut', { done: r.singles.done, n: r.singles.n })) : ''}</p>${yet.length ? `<p class="muted sbxyet">${P('sbx_ex_yet', yet.length, { list: yet.map((p) => nm(p.id)).join(', ') })}</p>` : ''}`;
       const more = `<div class="sbxgo">${btn({ act: 'sbx-ex-more', icon: 'mdi:magnify-plus-outline', text: T('sbx_ex_way_more') })}${shakeBtn}${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}${one}</div>`;
+      // (a rule no scenario could be held to: that nothing was found to break it would say nothing)
+      held.filter((gl) => gl.told.cant && !gl.told.ok && !gl.told.idle).forEach((gl) => look.push(result({ key: 'c-' + gl.key, how: 'unsure', cls: 'sbxf k-cantrule', title: T('sbx_ex_rule_cant', { rule: this._ruleText(gl.x) }), say: esc(this._sbxExCant(gl.told)),
+        actions: [can ? btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', text: T('sbx_ex_rule_edit') }) : null] })));
       const lookHtml = look.length ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', look.length))}</h4><div class="sbxlook">${look.join('')}</div>` : r.singles && !yet.length ? `<p class="muted sbxclean">${T('sbx_ex_clean')}</p>` : '';
-      const heldHtml = held.length && !r.incomplete.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
+      const heldHtml = held.length ? this._sbxExHeldHtml(held) : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
       const sinceHtml = since ? `<p class="sbxsince">${esc(P('sbx_ex_rules_since', since))} ${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}</p>` : '';
       // scenarios to keep
       // (0.39.0b11) first those that run what no saved check runs; the others, which add nothing to the checks, under a fold

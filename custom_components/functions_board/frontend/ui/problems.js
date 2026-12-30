@@ -1,4 +1,4 @@
-import { evidenceComplete, runEvidence, analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, runRule, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, seekLanes, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, textMark, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
+import { hearRule, saysOfKept, runEvidence, analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, howStands, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
 
 // an answer the integration doesn't take, being of how things no longer are: run again after so long, three times as long each time, so often at most
 const LEFT_MS = 1500, LEFT_MAX = 4;
@@ -109,7 +109,7 @@ export const problemsPart = {
     _checkName(k) { return this._model && this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k); },
     // (0.39.0b11) the automations and scripts a function's saved checks run to the end between them, as they came out here (a Set): of
     // those that could tell. null while one of them has no answer here
-    _checksRun(label) { const res = this._checkResOf(label), l = this._checksOf(label).map((c) => res.get(c.id)); return l.every((x) => x && !x.kept) ? new Set(l.flatMap((x) => (x.unsure ? [] : x.ran || []))) : null; },
+    _checksRun(label) { const res = this._checkResOf(label), l = this._checksOf(label).map((c) => res.get(c.id)); return l.every((x) => x && !x.kept) ? new Set(l.flatMap((x) => (howStands(x) === 'unsure' ? [] : x.ran || []))) : null; },
     // (0.39.0b11) which of what a check starts from its run went by: what it read and no step sets, what stays as it is first (an
     // "away" that is on is what the check is about; a lamp it turns on is off to start with)
     _checkFrom(c, r) {
@@ -161,7 +161,7 @@ export const problemsPart = {
       [...this._model.nodes.values()].filter((n) => n.kind === 'member' && /^(automation|script)$/.test(n.domain) && !runs.has(n.key) && !going.has(n.key)).forEach((n) => out.push({ x: { k: 'notran', id: n.key }, on: false }));
       // (0.39.0) the function's rules, to be held to here too: one this run breaks, ticked (it is why it is worth keeping)
       const fnHas = new Set(this._fnRules(g.label).map((x) => canon(x)));
-      this._checkRules(g.label).filter((x) => !fnHas.has(canon(x))).forEach((x) => { const r = runRule(x, seekLanes(eng, g.rec.at), eng.now, eng.log, sbxGoing(eng)); out.push({ x, on: evidenceComplete(evidence) && !r.ok && !r.unsure.length }); });
+      this._checkRules(g.label).filter((x) => !fnHas.has(canon(x))).forEach((x) => { out.push({ x, on: hearRule(eng, x, { evidence, at: g.rec.at }).says === 'broken' }); });
       return out;
     },
     _renderChecks(soft) {
@@ -273,7 +273,7 @@ export const problemsPart = {
         // (0.39.0b16, an outside audit, A: one decision, in lib/confirm.js, on what came of it here and what the integration keeps)
         const r = conf.stands(c.id, this._ckText(c), on, this._sync.keptOf(label, c.id)), k = r ? null : this._sync.resultOf(label, c.id);
         if (r) out.set(c.id, Object.assign(r.x, { of: c }));
-        else if (k) out.set(c.id, { kept: true, ok: k.how === 'ok', unsure: k.how === 'unsure' ? k.why || T('chk_unsure_w') : null, why: k.why || '', res: [], at: k.at, ha: k.ha });
+        else if (k) out.set(c.id, { kept: true, says: saysOfKept(k.how), ok: k.how === 'ok', unsure: k.how === 'unsure' ? k.why || T('chk_unsure_w') : null, why: k.why || '', res: [], at: k.at, ha: k.ha });
       });
       return out;
     },
@@ -284,16 +284,16 @@ export const problemsPart = {
     // (0.39.0b12) one Home Assistant said is of something that is another now, with nothing else that stands for it: 'again' while it is run
     // again by itself and until that is confirmed; 'left' once that was tried as often as it is (then it is for the person to try); null: not that
     _checkNo(label, c) { return this._sync.resultOf(label, c.id) ? null : this._chkConf(label).waiting(c.id, this._ckText(c), this._checkWith(label)); },
-    _checkNoWas(label, c, words) { const { x } = this._chkConf(label).last(c.id); return words[x.ok ? 'ok' : x.unsure ? 'unsure' : 'bad']; },
+    _checkNoWas(label, c, words) { const { x } = this._chkConf(label).last(c.id); return words[howStands(x)]; },
     // ... counted: { n, ok, failed, unsure, old: those with no answer for how things are now, again, left: how many of these are being run
     // again, and how many couldn't be confirmed (_checkNo), at: when the oldest answer was given }
     _checkStand(label) {
-      const n = this._checksOf(label).length, xs = n ? [...this._checkResOf(label).values()] : [], many = (f) => xs.filter(f).length, no = n > xs.length ? this._checksOf(label).map((c) => this._checkNo(label, c)) : [];
-      return { again: no.filter((x) => x === 'again').length, left: no.filter((x) => x === 'left').length, n, ok: many((x) => x.ok), failed: many((x) => !x.ok && !x.unsure), unsure: many((x) => !x.ok && x.unsure), old: n - xs.length, at: xs.length ? Math.min(...xs.map((x) => x.at)) : null };
+      const n = this._checksOf(label).length, xs = n ? [...this._checkResOf(label).values()] : [], many = (how) => xs.filter((x) => howStands(x) === how).length, no = n > xs.length ? this._checksOf(label).map((c) => this._checkNo(label, c)) : [];
+      return { again: no.filter((x) => x === 'again').length, left: no.filter((x) => x === 'left').length, n, ok: many('ok'), failed: many('failed'), unsure: many('unsure'), old: n - xs.length, at: xs.length ? Math.min(...xs.map((x) => x.at)) : null };
     },
     // the first of its checks, in their order, that failed; else that can't tell: the one meant where a function is said to have one
     _checkFirstBad(label) {
-      const res = this._checkResOf(label), of = (is) => this._checksOf(label).find((c) => { const x = res.get(c.id); return x && !x.ok && is(x); }), c = of((x) => !x.unsure) || of(() => true);
+      const res = this._checkResOf(label), of = (how) => this._checksOf(label).find((c) => { const x = res.get(c.id); return x && howStands(x) === how; }), c = of('failed') || of('unsure');
       return c ? c.id : null;
     },
     _checkCovered(label, k) {
@@ -615,7 +615,7 @@ export const problemsPart = {
       // (0.36.4, D28) → { n, done, failed, unsure }: how many it was asked to replay and how many have an answer that is of how
       // things are now (a caller counting a whole run needs to know what didn't run)
       const list = this._checksOf(label).filter((c) => !ids || ids.includes(c.id));
-      const sum = () => { const res = this._checkResOf(label), xs = list.map((c) => res.get(c.id)).filter(Boolean); return { n: list.length, done: xs.length, failed: xs.filter((x) => !x.ok && !x.unsure).length, unsure: xs.filter((x) => !x.ok && x.unsure).length }; };
+      const sum = () => { const res = this._checkResOf(label), xs = list.map((c) => res.get(c.id)).filter(Boolean); return { n: list.length, done: xs.length, failed: xs.filter((x) => howStands(x) === 'failed').length, unsure: xs.filter((x) => howStands(x) === 'unsure').length }; };
       if (!list.length || this._ver) return { n: list.length, done: 0, failed: 0, unsure: 0 };
       // (0.39.0b12) one that couldn't be confirmed is tried again when it is asked for, or something it is of moved; one that waits to be
       // tried again has its moment (_checksTold)
@@ -627,14 +627,14 @@ export const problemsPart = {
       if (!force && list.some((c) => kept(c) === 'first')) this._heldOld();
       const todo = force ? list : list.filter((c) => (!have.has(c.id) || have.get(c.id).kept) && kept(c) !== 'same' && !conf.rests(c.id, this._ckText(c), this._checkWith(label)));
       if (!todo.length) { this._checksTell(label); return sum(); }
-      const on = this._checkWith(label), run = await this._checksWith(label, todo, given), mine = new Set();
+      const on = this._checkWith(label), run = await this._judge.open(label, todo, { given }), mine = new Set();
       for (let idx = 0; idx < todo.length; idx++) {
         const c = todo[idx];
         let x;
         try {
-          const held = this._checkHeld(label, c), r = await runCheck(held, await run.of(run.items[idx], { ids: run.ids[idx] }));
-          x = { ok: r.ok, unsure: r.unsure, res: r.res, exp: held.expect, given: r.given, from: this._checkFrom(c, r), ran: [...new Set((r.log || []).filter((e) => e.kind === 'run' && e.outcome === 'finished').map((e) => e.key))], uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
-        } catch (e) { x = { ok: false, unsure: errText(e), res: [] }; }
+          const r = await run.hear(idx);
+          x = { says: r.says, ok: r.ok, unsure: r.unsure, res: r.res, exp: run.held[idx].expect, given: r.given, from: this._checkFrom(c, r), ran: [...new Set((r.log || []).filter((e) => e.kind === 'run' && e.outcome === 'finished').map((e) => e.key))], uncap: (r.gaps || []).some((y) => y.why === 'uncaptured'), going: [...new Set((r.going || []).map((y) => y.key))] };
+        } catch (e) { x = { says: 'cant', ok: false, unsure: errText(e), res: [] }; }
         const of = this._ckText(c);
         conf.ran(c.id, { of, on, key: x.given ? canon([of, x.given]) : null, x: Object.assign(x, { of: c, at: Date.now() }) }); mine.add(c.id);
       }
@@ -660,7 +660,7 @@ export const problemsPart = {
       // that was run again on just the same (unless it is the person who asks): two boards would take turns
       const aside = (c) => !force && conf.aside(c.id, this._ckText(c), this._sync.keptOf(label, c.id)) === 'same';
       const list = this._checksOf(label).filter((c) => own(c) && !aside(c) && (ran ? ran.has(c.id) : !no(c) && !this._sync.resultOf(label, c.id)));
-      const told = list.map((c) => { const x = own(c); return { id: c.id, how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why: this._checkWhy(c, x), given: x.given }; });
+      const told = list.map((c) => { const x = own(c); return { id: c.id, how: howStands(x), why: this._checkWhy(c, x), given: x.given }; });
       if (!told.length) return;
       this._ha.quiet(this._checksTold(label, list, told), 'the answer shows here all the same', null);
     },
@@ -680,8 +680,8 @@ export const problemsPart = {
     },
     // why a check didn't pass, in plain words ('' when it did)
     _checkWhy(c, x) {
-      if (x.ok) return '';
-      if (x.unsure) return String(x.unsure);
+      const how = howStands(x);
+      if (how !== 'failed') return how === 'ok' ? '' : String(x.unsure || '');
       const i = firstBad(x.res);
       return i < 0 ? x.why || '' : unhtml(this._expText((x.exp || c.expect)[i], x.res[i].got, x.res[i]));
     },
@@ -714,9 +714,9 @@ export const problemsPart = {
     },
     _checkProblems(label) {
       const res = this._checkResOf(label);
-      return this._checksOf(label).filter((c) => res.has(c.id) && !res.get(c.id).ok).map((c) => {
+      return this._checksOf(label).filter((c) => res.has(c.id) && howStands(res.get(c.id)) !== 'ok').map((c) => {
         const x = res.get(c.id), it = { ref: 'check:' + c.id, by: [], name: c.name, detail: this._checkWhy(c, x) };
-        return x.unsure ? Object.assign({ sev: 'warn', kind: 'c_unsure', uncap: !!x.uncap }, it) : Object.assign({ sev: 'error', kind: 'c_failed' }, it);
+        return howStands(x) === 'unsure' ? Object.assign({ sev: 'warn', kind: 'c_unsure', uncap: !!x.uncap }, it) : Object.assign({ sev: 'error', kind: 'c_failed' }, it);
       });
     },
     _applyCheckProblems(label) {

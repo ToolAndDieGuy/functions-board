@@ -1,11 +1,11 @@
 // The sandbox: saved checks: what one may hold, and one replayed.
-import { EXACT_RE, SAFE_ID, toList } from '../constants.js';
+import { EXACT_RE, SAFE_ID, } from '../constants.js';
 import { evidenceComplete, evidenceReason, gapNames, runEvidence } from './known.js';
 import { T } from '../i18n.js';
 import { CHECK_MAX, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
 import { vagueWords } from './engine_vague.js';
-import { cleanRule, isRule, ruleCounts, ruleDim, ruleEnts, ruleLanes, ruleParts, runRule, RULE_KINDS, sbxGoing } from './rules.js';
+import { cleanRule, isRule, ruleCounts, ruleDim, ruleEnts, ruleLanes, ruleParts, rowSays, runRule, RULE_KINDS, sbxGoing } from './rules.js';
 import { endedOf, runsOf } from './outcome.js';
 import { attrStr } from './values.js';
 import { timeText } from '../times.js';
@@ -147,8 +147,7 @@ export function cantSay(may, o) {
 }
 // (0.39.0b11) which expectation a failed check fails on: the first known to be broken. One that couldn't be told is no reason it fails,
 // wherever it stands (a pump's two starts were told as "what its flow was isn't known")
-const untold = (r) => !!(r.unsure && r.unsure.length);
-export const firstBad = (res) => { const l = res || [], i = l.findIndex((r) => !r.ok && !untold(r)); return i >= 0 ? i : l.findIndex((r) => !r.ok); };
+export const firstBad = (res) => { const l = res || [], i = l.findIndex((r) => r.says === 'broken'); return i >= 0 ? i : l.findIndex((r) => !r.ok); };
 // what a gap is about, by name (0.39.0b8: "it reads input_boolean.vacation_mode"), the first four
 
 // (one of each for both runs of a check: another script in the second would tell of the script)
@@ -156,7 +155,7 @@ const once = (f) => { const m = new Map(); return f ? (id) => { if (!m.has(id)) 
 export async function runCheck(c, o0) {
   // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
   // check alone: it threw, and stopped every check after it
-  if (!Number.isFinite(new Date(c.at).getTime())) return { ok: false, unsure: T('chk_bad_time'), blind: true, gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null })), log: [], eng: null, began: () => null, end: c.at, going: [], given: {} };
+  if (!Number.isFinite(new Date(c.at).getTime())) return { says: 'cant', ok: false, unsure: T('chk_bad_time'), blind: true, gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null, says: 'cant' })), log: [], eng: null, began: () => null, end: c.at, going: [], given: {} };
   const o = Object.assign({}, o0, { fetch: once(o0.fetch), scene: once(o0.scene) }), first = await playCheck(c, o, o.states), given = Object.assign({}, first.eng.given);
   // (0.37.1, a third review: 25) what it read of this home and didn't capture, turned the other way: an outcome that
   // then differs hung on the home as it is now (a toggle, a count, a trigger's "from"), whatever the run changed after
@@ -182,7 +181,9 @@ export async function runCheck(c, o0) {
   const idle = !unsure && res.length > 0 && res.every((r) => r.idle);
   if (idle) unsure = T('chk_idle');
   // (blind: the run itself couldn't be followed, so nothing that came of it is sure; a rule's unknown is that rule's alone)
-  return { ok: !unsure && res.every((r) => r.ok), unsure, idle, blind: !evidenceComplete(first), gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going, given };
+  const blind = !evidenceComplete(first), ok = !unsure && res.every((r) => r.ok);
+  res.forEach((r) => { r.says = blind ? 'cant' : rowSays(r); });
+  return { says: idle ? 'idle' : unsure ? 'cant' : ok ? 'pass' : 'fail', ok, unsure, idle, blind, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going, given };
 }
 // one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
 // one that looks at the run on its way (compare.js)

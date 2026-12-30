@@ -16,6 +16,7 @@ const RULE = { k: 'apart', id: LIGHT, is: 'on', other: AWAY, otherIs: 'on', secs
 async function ready(browser, fake, checks, opts, own) {
   const { page } = await imported(browser, opts), lid = await openFn(page, /garage/i);
   fake.config.time_zone = 'America/New_York';
+  fake.services.notify = Object.assign({ phone: {} }, fake.services.notify);
   await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true });
   await addPiece(page, fake, K, own || cfg('05:30:00'), [lid]);
   await el(page, (b) => { b._hass.config.time_zone = 'America/New_York'; b._store.changed('cfg:'); return b._reload(); });
@@ -543,16 +544,16 @@ test('0.39.0 Compare: a run still going when its check ends is said as that', as
   check('0.39.0b10 a run still going: no errors', page.logs.length === 0, page.logs);
 });
 
-// (0.39.0b16, an outside audit, C) the light asked for by another profile: nothing the sandbox shows differs, since it can't look a profile up. That
+// (0.39.0b16, an outside audit, C) the light asked for with another flash: nothing in the home shows it, since a flash is over by itself. That
 // was "exactly the same in every scenario"
 test('0.39.0b16 Compare: asked for in another way, with nothing in the home to show for it, isn\'t "exactly the same"', async ({ browser, fake }) => {
-  const own = cfg('05:30:00', { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { profile: 'relax' } }] });
+  const own = cfg('05:30:00', { actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT }, data: { flash: 'short' } }] });
   const { page } = await ready(browser, fake, [checkOf('quiet', 'Quiet morning', false)], undefined, own);
-  await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.actions[0].data.profile = 'energize'; b._tuneDraw(); });
+  await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = JSON.parse(JSON.stringify(t.draft)); t.draft.actions[0].data.flash = 'long'; b._tuneDraw(); });
   await open(page); await over(page);
   const at = { v: await say(page, '.cmpv'), no: await say(page, '.cmpno'), rest: await say(page, '.cmprest li'), all: await say(page, '.cmp') };
   check('0.39.0b16 the answer doesn\'t say that nothing happens differently', at.v.length === 1 && !/happens is (exactly )?the same|The same things happen/.test(at.all.join(' ')) && /^Still passes/.test(at.v[0]) && /^Nothing the sandbox shows in the home\. It isn.t exactly the same, though:$/.test(at.no[0] || ''), at);
-  check('0.39.0b16 ... what was asked differently is said, both ways, with what the sandbox can\'t know of it', at.rest.length >= 1 && /Dawn light asks for light\.turn_on differently/.test(at.rest[0] || '') && /relax/.test(at.rest[0]) && /energize/.test(at.rest[0]) && /isn.t known in the sandbox \(brightness,/.test(at.rest[0]), at.rest);
+  check('0.39.0b16 ... what was asked differently is said, both ways, with what the sandbox can\'t know of it', at.rest.length >= 1 && /Dawn light asks for light\.turn_on differently/.test(at.rest[0] || '') && /short/.test(at.rest[0]) && /long/.test(at.rest[0]) && /isn.t known in the sandbox \(brightness,/.test(at.rest[0]), at.rest);
   check('0.39.0b16 asked for in another way: no errors', page.logs.length === 0, page.logs);
 });
 
@@ -717,3 +718,24 @@ test('0.39.0b16 Evidence inside a single tick reaches the explanation', async ({
   check('0.39.0b16 Evidence points to the transition that began the overlap', /Away → on/.test(entry) && !/Bed Light → off/.test(entry), entry);
   done();
 });
+
+// (0.39.0b16, an outside audit, 4) a message sent in the very second the rule is broken: it is the first difference, and it broke nothing. Two
+// moments of one time were one line, so "Would say: Hello" was told to break the rule, and Show led there
+// (what is sent now and wasn't, and what was sent and isn't now)
+for (const [who, saved, draft] of [['a new message', ['off', 'on'], ['hello', 'on', 'off']], ['a message no longer sent', ['hello', 'off', 'on'], ['on', 'off']]]) {
+  test(`0.39.0b16 Compare: what shares its time with a break isn't told to be the break (${who})`, async ({ browser, fake }) => {
+    const does = { off: { action: 'light.turn_off', target: { entity_id: LIGHT } }, on: { action: 'input_boolean.turn_on', target: { entity_id: AWAY } }, hello: { action: 'notify.phone', data: { message: 'Hello' } } };
+    const ck = checkOf('c1', 'Dawn', false, [{ k: 'state', id: AWAY, state: 'on' }, { ...RULE, secs: 0 }]);
+    ck.start[LIGHT].state = 'on'; ck.steps = [{ op: 'advance', ms: 45 * 60000 }];
+    const { page } = await ready(browser, fake, [ck], undefined, { ...cfg('05:30:00'), actions: saved.map((x) => does[x]) });
+    await el(page, (b, l) => { const t = b._tune.cur.items[0]; t.draft = { ...t.draft, actions: l }; b._tuneDraw(); }, draft.map((x) => does[x]));
+    await open(page); await over(page);
+    const l = await el(page, (b) => [...b._$.drawer.querySelectorAll('.cmpm')].map((x) => ({ bad: x.classList.contains('bad'), t: x.dataset.t, say: x.querySelector('.cmpmw').textContent.replace(/\s+/g, ' ').trim(), at: (x.querySelector('[data-act="cmp-show"]') || { dataset: {} }).dataset.at }))), v = (await say(page, '.cmpv'))[0];
+    check(`0.39.0b16 ${who} in the same second is the first difference, and the entity that began the overlap is what broke the rule, each a line`, /^Newly broken/.test(v) && l.length === 2 && l[0].t === l[1].t && !l[0].bad && /Hello/.test(l[0].say) && !/broken/.test(l[0].say) && l[1].bad && /^Away → on/i.test(l[1].say) && /The rule is broken from here$/.test(l[1].say), l);
+    await fbq(page, '.drawer .cmpm.bad [data-act="cmp-show"]').click();
+    const strip = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.sbcmp'); return s && !s.hidden && s.querySelector('.cmpst3') ? { on: [...s.querySelectorAll('.cmpstm[aria-pressed="true"]')].map((x) => x.dataset.at).join(), say: s.querySelector('.cmpst3').textContent.replace(/\s+/g, ' ').trim() } : null; }), 20000).catch(() => null);
+    check(`0.39.0b16 ... and Show goes to it, and says it there (${who})`, !!strip && strip.on === 'break' && /^Away → on/i.test(strip.say), strip);
+    check(`0.39.0b16 a break beside ${who}: no errors`, page.logs.length === 0, page.logs);
+    done();
+  });
+}

@@ -87,6 +87,8 @@ const isHeard = (id, x, h) => !h.big && h.k === KIND[x.plat] && (h.who ? h.who.i
 //   carried (what the start brought with it wasn't kept), which (one of several, it isn't said which),
 //   method (0.39.0b11: how a webhook was called isn't kept, and the edit takes only some of the ways it could have been),
 //   opened (0.39.0b12: what: the ways of calling its webhook that the edit takes and nobody took then, so that a call that way left no trace),
+//   called (0.39.0b16: a call started it, and whose run made that call isn't recorded, or that run isn't all in this replay),
+//   sender (0.39.0b16: whose run fired an event isn't recorded any more: id is its type),
 //   stopped (a start its conditions stopped wasn't kept, and the edit changes what starts it or what it asks)
 // (0.39.0b12) from when what isn't a state is kept for the automations that listen for it, by its kind (heardIn): those of which not all
 // of the period is there. from: its start (ms) → [{ id, kind: mqtt | trace, t: from when (ms), or null: nobody listens for it }]
@@ -108,6 +110,8 @@ export function sbxPast(past, hears, items, others = []) {
   (past.events || []).forEach((e) => {
     // (what these automations fired themselves, they fire again)
     if (e.by && mine.has(e.by)) return;
+    // (0.39.0b16) whose run fired it isn't recorded any more: one of these automations' own would come twice
+    if (e.lost) { say(e.type, 'sender'); return; }
     if (e.big) { say(e.type, 'big'); return; }
     events.push({ t: Math.round(e.t * 1000), type: e.type, data: e.data || {} });
   });
@@ -129,14 +133,16 @@ export function sbxPast(past, hears, items, others = []) {
     // ... and one started by a call (it names nothing that set it off) is told by whose run made the call (pastevents.py: caller, who
     // began that run; via: all that had begun in it by then). It went by how near a start of the replay's own was: two presses of Run
     // within three seconds were one, and a call an edit takes out was played all the same
-    if (s.source === '' && s.caller) {
+    if (s.source === '' && (s.caller || s.lost)) {
+      //   (what that run began with was cleaned away by the recorder, or it is told to leave the scripts out: whose call it was isn't known)
+      if (s.lost) { say(s.id, 'called'); return; }
       const via = s.via && s.via.length ? s.via : [s.caller], auto = String(via[0]).startsWith('automation.') && mine.has(via[0]);
       // - a run of one of these automations, through nothing but these: each version makes the call itself, or no longer does
       //   (one that began before the period isn't played, so neither is its call: not known)
-      if (auto && via.every((id) => mine.has(id))) { if (s.before) say(s.id, 'unread'); return; }
+      if (auto && via.every((id) => mine.has(id))) { if (s.before) say(s.id, 'called'); return; }
       // - through a script that isn't one of these, and so isn't run here: whether the automation made the call or that script did,
       //   nothing records. Played, it could be made twice; left out, not at all
-      if (auto) { say(s.id, 'unread'); return; }
+      if (auto) { say(s.id, 'called'); return; }
       // - a script somebody started, or a run of something else: nothing here makes that call, so it is played, as one by hand is
     }
     // (0.39.0b16, an outside audit, E) started by hand, or by a call from somewhere: Home Assistant names nothing that set it off. No trigger of

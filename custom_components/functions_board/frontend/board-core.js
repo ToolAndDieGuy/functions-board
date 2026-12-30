@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, Bench, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, Bench, Judge, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
 // what the script domain does itself: every other action of it is a script's own
@@ -67,6 +67,8 @@ export class FunctionsBoard extends HTMLElement {
       });
       // (0.39.0b16) the sandbox is Home Assistant's own core, run by the integration in a process of its own (lib/sandbox/bench.js)
       this._bench = new Bench({ ask: (m) => this._ws(Object.assign({ type: 'functions_board/bench' }, m), { timeout: 180000 }), states: () => this._hass.states });
+      // ... and what came of a scenario is the judge's to say, for every screen that asks (lib/sandbox/judge.js)
+      this._judge = new Judge({ rules: (label) => ({ list: this._fnRules(label), cut: this._fnRulesCut(label) }), mark: (label) => this._checkWith(label), read: (...a) => this._checksWith(...a) });
       this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('frame', {
           leave: (st, next) => {

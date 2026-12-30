@@ -1,4 +1,4 @@
-import { acts, ago, btn, canon, clock, errText, esc, evid, firstBad, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, result, section, sign, stepIsOn, stepLines, T, tabs, tag, toList, unhtml, ended } from '../lib/index.js';
+import { acts, ago, btn, canon, clock, errText, esc, evid, firstBad, helpBtn, howStands, inspActions, inspKind, inspRemember, inspTab, inspTabs, isRule, OUTCOME, P, result, section, sign, stepIsOn, stepLines, T, tabs, tag, toList, unhtml, ended } from '../lib/index.js';
 
 // how many triggers or checks Overview says in words before "and N more", and how many lines of what it does (an if-then has two)
 const OV_FEW = 4, OV_STEPS = 6;
@@ -155,8 +155,8 @@ export const inspectorPart = {
       this._renderChecks();
     },
     _chkRowHtml(label, c) {
-      const r = this._checkResOf(label).get(c.id), no = r ? null : this._checkNo(label, c), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad', open = this._chkOpen(c.id, no === 'left' ? 'unsure' : how);
-      const WORD = { none: no === 'left' ? T('chk_no_left', { how: this._checkNoWas(label, c, { ok: T('chk_passes'), bad: T('chk_fails'), unsure: T('chk_unsure_w') }).toLowerCase() }) : no ? T('chk_no_again') : T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, i = how === 'bad' && r.res ? firstBad(r.res) : -1;
+      const r = this._checkResOf(label).get(c.id), no = r ? null : this._checkNo(label, c), how = !r ? 'none' : { ok: 'ok', failed: 'bad', unsure: 'unsure' }[howStands(r)], open = this._chkOpen(c.id, no === 'left' ? 'unsure' : how);
+      const WORD = { none: no === 'left' ? T('chk_no_left', { how: this._checkNoWas(label, c, { ok: T('chk_passes'), failed: T('chk_fails'), unsure: T('chk_unsure_w') }).toLowerCase() }) : no ? T('chk_no_again') : T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, i = how === 'bad' && r.res ? firstBad(r.res) : -1;
       const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText((r.exp || c.expect)[i], r.res[i].got, r.res[i]) : how === 'bad' && r.why ? esc(r.why) : '';
       this._chkMore.set(c.id, [
         { act: 'chk-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { id: c.id } },
@@ -171,7 +171,7 @@ export const inspectorPart = {
       // (0.39.0b3) ... with what its answer rests on in the last run: it didn't come up, how often it did, what was counted
       const of = (x, i) => (r && r.res && canon((r.exp || c.expect)[i]) === canon(x) ? r.res[i] : null), held = c.expect.map((x, i) => (isRule(x) ? { x, rr: of(x, i) } : null)).filter(Boolean);
       // (0.39.0b11: in a check that fails, a rule that couldn't be told says so beside it; one that can't tell as a whole has said why)
-      const rests = ({ x, rr }) => { const w = !rr ? '' : how === 'bad' && rr.unsure && rr.unsure.length ? T('rr_cant', { why: this._ruleCant(rr) }) : this._ruleRests(x, rr); return w ? ` <span class="ckrest${rr.idle ? ' idle' : ''}">${esc(w)}</span>` : ''; };
+      const rests = ({ x, rr }) => { const w = !rr ? '' : how === 'bad' && rr.says === 'cant' ? T('rr_cant', { why: this._ruleCant(rr) }) : this._ruleRests(x, rr); return w ? ` <span class="ckrest${rr.idle ? ' idle' : ''}">${esc(w)}</span>` : ''; };
       const ruleLines = held.map((h) => evid(this._expText(h.x) + rests(h), { icon: 'mdi:ruler', cls: 'ckrule' })).join(''), idle = held.filter((h) => h.rr && h.rr.idle).length;
       // (0.39.0b4) a run that wasn't over as the check ended: what the check says is of the time before that
       const going = r && how !== 'unsure' && r.going && r.going.length ? r.going.map((k) => this._checkName(k)).join(', ') : '';

@@ -1147,6 +1147,14 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const knows = mainFiles.filter((f) => /\.(leaned|unanswered)\b/.test(f.text.replace(/^\s*\/\/.*$/gm, ''))).map((f) => f.rel).filter((f) => !/^lib\/sandbox\/engine(_\w+)?\.js$/.test(f));
   check('0.39.0b16 whether all a run went by was known is said by lib/sandbox/known.js alone', knows.join() === 'lib/sandbox/known.js', knows);
 
+  // (0.39.0b16) what came of a run is said by the judge (lib/sandbox/judge.js), in one word that is read and never worked out again: a screen that
+  // played a check or held a run to a rule by itself forgot something another had thought of, once for each screen (an outside audit, 3 to 5)
+  const HEARS = { runCheck: ['checks', 'compare', 'judge'], playCheck: ['checks', 'compare'], cmpRun: ['compare', 'judge'], runRule: ['checks', 'compare', 'judge', 'rules', 'suggest'], evidenceComplete: ['checks', 'judge', 'known', 'reach', 'suggest'], rowSays: ['checks', 'rules'] };
+  const hears = mainFiles.flatMap((f) => { const t = f.text.replace(/^\s*\/\/.*$/gm, ''); return Object.entries(HEARS).filter(([w, ok]) => new RegExp('\\b' + w + '\\(').test(t) && !ok.some((x) => f.rel === `lib/sandbox/${x}.js`)).map(([w]) => f.rel + ' ' + w); });
+  check('0.39.0b16 no screen says for itself what came of a run: it asks the judge', hears.length === 0 && mainFiles.some((f) => /_judge\.open\(/.test(f.text)), hears);
+  const words = mainFiles.filter((f) => /^(ui\/|board-core)/.test(f.rel) && /\.ok \? '\w+' : \w+(?:\.\w+)*\.unsure\b|\.unsure(?:\.length)? \? '\w+' : \w+(?:\.\w+)*\.ok\b|!\w+\.ok && !?\w+\.unsure\b/.test(f.text)).map((f) => f.rel);
+  check('0.39.0b16 ... and reads its word (says), never works one out from what else it was told', words.length === 0, words);
+
   // the board's own data (its functions, their layouts, saved checks and rules): one door on each side
   const oldSends = mainFiles.filter((f) => /functions_board\/(?:set_checks|set_layout|set_functions)\b/.test(f.text)).map((f) => f.rel);
   const doors = mainFiles.filter((f) => /type: 'functions_board\/change'/.test(f.text)).map((f) => f.rel);

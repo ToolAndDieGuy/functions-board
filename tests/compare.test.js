@@ -262,7 +262,11 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
       const of = (items, via) => { const p = L.sbxPast({ starts: [start(10, { caller: via[0], via })] }, L.sbxHears(items), items); return [p.starts.length, p.unknown.map((u) => u.why).join()].join(); };
       const got = { person: of([script, target], [script.id]), inside: of([through, script, target], [caller.id, script.id]), outside: of([through, target], [caller.id, script.id]), other: of([script, target], ['automation.elsewhere', script.id]) };
       check('0.39.0b16 a call a script made that somebody started is played: no run here makes it; one made in an automation\'s run here, through scripts that are here, is the replay\'s own', got.person === '1,' && got.other === '1,' && got.inside === '0,', got);
-      check('0.39.0b16 ... and through a script that isn\'t here, who made the call isn\'t recorded: it is neither played nor passed over, it isn\'t known', got.outside === '0,unread', got);
+      check('0.39.0b16 ... and through a script that isn\'t here, who made the call isn\'t recorded: it is neither played nor passed over, it isn\'t known', got.outside === '0,called', got);
+      // (0.39.0b16, an outside audit, 2: what the integration says of a run that waited for hours and then went through a script)
+      const long = (more) => { const p = L.sbxPast({ starts: [start(10, { caller: caller.id, via: [caller.id, script.id], ...more })] }, L.sbxHears([through, script, target]), [through, script, target]); return [p.starts.length, p.unknown.map((u) => u.why).join()].join(); };
+      const fired = (more) => { const p = L.sbxPast({ events: [{ t: sec(5), type: 'go', data: {}, ...more }], starts: [] }, L.sbxHears([caller, target]), [caller, target]); return [p.events.length, p.unknown.map((u) => u.id + ' ' + u.why).join()].join(); };
+      check('0.39.0b16 ... nor is a call of a run that began before the period, or one whose beginning the recorder has cleaned away; an event of such a run isn\'t played either', long({ before: true }) === '0,called' && long({ lost: true }) === '0,called' && long({}) === '0,' && of([script, target], [script.id]) === '1,' && fired({}) === '1,' && fired({ lost: true }) === '0,go sender' && fired({ by: caller.id }) === '0,', [long({ before: true }), long({ lost: true }), long({}), fired({}), fired({ lost: true })]);
     }
   }
   const p1 = await played([press, mq()], past);

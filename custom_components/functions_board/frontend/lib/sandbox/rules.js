@@ -191,9 +191,9 @@ const KINDS = {
       if (blind) unsure.push(...unknownIn([x.id], [a], { from: e.t, to: Math.min(till, end) }, end));
       else if (end < till) unsure.push({ id: x.id, from: e.t, until: null, short: true });
       else if (!known(b[i - 1].s)) unsure.push({ id: x.other, from: b[i - 1].t, until: e.t });
-      else { const came = after.find((s) => s.s === x.is); bad.push({ at: e.t, to: came ? came.t : end, never: !came }); each.push({ at: e.t, ok: false, to: came ? came.t : null }); }
+      else { const came = after.find((s) => s.s === x.is); bad.push({ at: e.t, lid: e.lid, to: came ? came.t : end, never: !came }); each.push({ at: e.t, ok: false, to: came ? came.t : null }); }
     });
-    if (bad.length) return rests({ ok: false, at: bad[0].at, to: bad[0].to, never: bad[0].never, n: bad.length, unsure: [], each: each.slice(0, EACH_MAX) }, asked);
+    if (bad.length) return rests({ ok: false, at: bad[0].at, lid: bad[0].lid, to: bad[0].to, never: bad[0].never, n: bad.length, unsure: [], each: each.slice(0, EACH_MAX) }, asked);
     // (it may have been asked while nobody saw: that matters where the answer wouldn't have been there in time. One that was so all along
     // answered whatever was asked)
     const not = a.map((s, i) => ({ from: s.t, to: a[i + 1] ? a[i + 1].t : null, is: s.s === x.is })).filter((s) => !s.is).reduce((l, s) => { const p = l[l.length - 1]; if (p && p.to === s.from && !a.some((y) => y.t === s.from && y.s === x.is)) p.to = s.to; else l.push({ from: s.from, to: s.to }); return l; }, []);
@@ -210,17 +210,17 @@ const KINDS = {
       hits = r.began;
       // (said with the count: how many of them weren't over, waited, were stopped on their way, or ended in an error)
       Object.assign(more, { going: r.still.filter((g) => !g.waiting).length, waiting: r.still.filter((g) => g.waiting).length, errors: n('error'), cancelled: n('cancelled') });
-    } else if (what === 'sent') hits = log.filter((e) => e.kind === 'call' && (e.svc === x.id || (e.ents || []).includes(x.id))).map((e) => ({ t: e.t }));
+    } else if (what === 'sent') hits = log.filter((e) => e.kind === 'call' && (e.svc === x.id || (e.ents || []).includes(x.id))).map((e) => ({ t: e.t, lid: e.id }));
     else {
       const lane = laneOf(x.id), blind = blindOf(lane, end);
-      hits = lane.filter((s, i) => i && s.s === x.is && known(lane[i - 1].s)).map((s) => ({ t: s.t }));
+      hits = lane.filter((s, i) => i && s.s === x.is && known(lane[i - 1].s)).map((s) => ({ t: s.t, lid: s.lid }));
       // (it went into a stretch nobody saw as something else and came out of it so: once at least. Else it may have been so all along)
-      hits = hits.concat(blind.filter((u) => u.next && u.next.s === x.is && u.was != null && u.was !== x.is).map((u) => ({ t: u.to }))).sort((p, q) => p.t - q.t);
+      hits = hits.concat(blind.filter((u) => u.next && u.next.s === x.is && u.was != null && u.was !== x.is).map((u) => ({ t: u.to, lid: u.next.lid }))).sort((p, q) => p.t - q.t);
       may = blind.filter((u) => u.to > u.from || (u.next && u.next.s === x.is && u.was == null)).map((u) => ({ id: x.id, from: u.from, until: u.next ? u.to : null }));
     }
     const n = hits.length, most = x.how !== 'least' ? x.n : Infinity, least = x.how !== 'most' ? x.n : 0;
-    if (n > most) return Object.assign({ ok: false, at: hits[most].t, to: hits[most].t, n: 1, count: n, unsure: [] }, more);
-    if (n < least && !may.length) return Object.assign({ ok: false, at: end, to: end, n: 1, count: n, few: true, unsure: [] }, more);
+    if (n > most) return Object.assign({ ok: false, at: hits[most].t, lid: hits[most].lid == null ? null : hits[most].lid, to: hits[most].t, n: 1, count: n, unsure: [] }, more);
+    if (n < least && !may.length) return Object.assign({ ok: false, at: end, lid: null, to: end, n: 1, count: n, few: true, unsure: [] }, more);
     const could = may.length > 0 && (n < least || most !== Infinity);
     return Object.assign({}, HOLDS, { ok: !could, count: n, unsure: could ? firstOf(may) : [] }, more);
   },
@@ -242,12 +242,20 @@ const KINDS = {
   },
 };
 // a rule over a run. laneOf(id) → its lane; end: when the run was over; log: its log. Returns { ok, at, to: the first time it
-// was broken; n: how many times; unsure: [{ id, from, until, short }] what isn't known and could have broken it, from and until
+// was broken; lid: the entry of the log it was broken by (null: by none, only from that time on); n: how many times; unsure: [{ id, from, until, short }] what isn't known and could have broken it, from and until
 // when (until null: to the end; short: the run ended before the time was up) }; what it rests on: asked, idle (see the top);
 // and what its kind has to say of it: count, few, going, waiting, cancelled and errors (times), never and each (within), became (hold).
 // going: the runs not over when it ended (sbxGoing(eng)): how many times counts them
 // laneOf(id, attr): of an attribute when the rule is about one (ruleLanes makes it)
+// says: all of that in the one word everyone goes by (rowSays)
 export function runRule(x, laneOf, end, log = [], going = []) {
+  const r = ruled(x, laneOf, end, log, going);
+  return Object.assign(r, { says: rowSays(r) });
+}
+// what came of one expectation: broken, ok, idle (a rule that had nothing to say) or cant (it can't be told). One known to be broken is
+// broken, whatever else isn't known: such a one has nothing in `unsure`
+export const rowSays = (r) => (r.unsure && r.unsure.length ? 'cant' : !r.ok ? 'broken' : r.idle ? 'idle' : 'ok');
+function ruled(x, laneOf, end, log, going) {
   if (!x.attr && !x.otherAttr) return KINDS[x.k](x, (id) => laneOf(id, null), end, log, going);
   const y = Object.assign({}, x, { id: subj(x.id, x.attr) }, x.other ? { other: subj(x.other, x.otherAttr) } : {});
   const r = KINDS[x.k](y, (k) => laneOf(...unsubj(k)), end, log, going);

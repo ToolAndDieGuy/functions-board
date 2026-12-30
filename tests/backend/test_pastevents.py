@@ -6,11 +6,13 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from homeassistant.util.ulid import ulid_at_time
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
@@ -277,3 +279,61 @@ async def test_a_call_is_told_by_all_it_came_through(recorder_mock, hass: HomeAs
         ("script.calls", ["script.calls"], False),
         ("automation.through", ["automation.through", "script.calls"], False),
     ]
+
+
+@pytest.mark.parametrize("scripted", [False, True], ids=["direct", "scripted"])
+@pytest.mark.parametrize("ago", [0.5, 30, 180], ids=["inside", "in the hour before", "hours before"])
+async def test_a_call_is_told_by_its_whole_run_however_long_ago_it_began(recorder_mock, hass: HomeAssistant, hass_ws_client, freezer, scripted: bool, ago: float) -> None:
+    """(0.39.0b16, an outside audit, 2) An automation's run that waited, and then made the call itself or through a script: it is the caller
+    however long ago it began. The script's own start, a moment before the call, hid it: what had begun lately was all that was looked at.
+    A script that begins in the same run after the call has no part in it; a script somebody started is its own caller still."""
+    eid, last = "automation.another", {"action": "script.after"}
+    assert await async_setup_component(hass, "script", {"script": {"calls": {"sequence": [CALL]}, "after": {"sequence": []}}})
+    await _home(hass)
+    assert await async_setup_component(hass, "input_boolean", {"input_boolean": {"lamp": {}}})
+    waits = {"wait_for_trigger": [{"trigger": "event", "event_type": "go_on"}]}
+    cfg = {"id": "pe_long", "alias": "Long", "triggers": [{"trigger": "event", "event_type": "long"}],
+           "actions": [waits, {"action": "script.calls"} if scripted else CALL, last, {"event": "told"}, {"action": "input_boolean.turn_on", "target": {"entity_id": "input_boolean.lamp"}}]}
+    with patch("homeassistant.config.async_hass_config_yaml", return_value={"automation": [cfg, {"id": "pe_other", "alias": "Another", "triggers": [{"trigger": "event", "event_type": "never"}], "actions": []}]}):
+        await hass.services.async_call("automation", "reload", blocking=True)
+    now = dt_util.utcnow()
+    freezer.move_to(now - timedelta(minutes=ago))
+    hass.bus.async_fire("long")
+    for _ in range(50):
+        await asyncio.sleep(0)
+    assert hass.states.get("automation.long").attributes["current"] == 1
+    freezer.move_to(now)
+    hass.bus.async_fire("go_on")
+    await hass.async_block_till_done()
+    await hass.services.async_call("script", "calls", blocking=True)
+    await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/past_events", "start": now.timestamp() - 60, "end": now.timestamp() + 5, "event_types": ["told"], "automations": [eid], "entities": ["input_boolean.lamp"]})
+    res = (await ws.receive_json())["result"]
+    long = ["automation.long", "script.calls"] if scripted else ["automation.long"]
+    assert [(r.get("caller"), r.get("via"), r.get("before", False), r.get("lost", False)) for r in res["starts"]] == [
+        ("automation.long", long, ago > 1, False),
+        ("script.calls", ["script.calls"], False, False),
+    ]
+    # (what the same run fired and changed is told by the same answer)
+    assert [(e.get("by"), e.get("lost", False)) for e in res["events"]] == [("automation.long", False)]
+    assert [w[1] for w in res["whose"]["input_boolean.lamp"]] == ["automation.long"]
+
+
+async def test_whose_call_it_was_isnt_known_once_the_recorder_cleaned_it_away(recorder_mock, hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.39.0b16) The run that made the call began before all the recorder still has: the script in it isn't said to have begun it."""
+    eid = "automation.another"
+    assert await async_setup_component(hass, "script", {"script": {"calls": {"sequence": [CALL, {"event": "told"}]}}})
+    await _home(hass)
+    now = dt_util.utcnow()
+    old = Context(id=ulid_at_time((now - timedelta(days=12)).timestamp()))
+    await hass.services.async_call("script", "calls", blocking=True, context=old)
+    await hass.services.async_call("script", "calls", blocking=True)
+    await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/past_events", "start": now.timestamp() - 60, "end": now.timestamp() + 5, "event_types": ["told"], "automations": [eid]})
+    res = (await ws.receive_json())["result"]
+    assert [r.get("lost", False) for r in res["starts"]] == [True, False]
+    assert [e.get("lost", False) for e in res["events"]] == [True, False]

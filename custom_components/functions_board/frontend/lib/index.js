@@ -60,6 +60,7 @@ export * from './sandbox/reach.js';
 export * from './sandbox/shake.js';
 export * from './sandbox/suggest.js';
 export * from './sandbox/vary.js';
+export * from './sandbox/judge.js';
 export * from './sandbox/told.js';
 export * from './sandbox/bench.js';
 export * from './sandbox/engine.js';

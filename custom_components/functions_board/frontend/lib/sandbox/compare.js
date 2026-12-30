@@ -121,8 +121,8 @@ export async function cmpRun(c, o, side) {
 }
 export function cmpPut(c, saved, edited) {
   // (what one version did can be known where the other's can't: each is kept, though the outcome of the two can't be told)
-  const told = (r, i) => (r.blind || (r.res[i] && r.res[i].unsure && r.res[i].unsure.length) ? null : !!(r.res[i] && r.res[i].ok));
-  const idle = (i) => !!(saved.res[i] && edited.res[i] && saved.res[i].idle && edited.res[i].idle) && told(saved, i) && told(edited, i);
+  const says = (r, i) => (r.res[i] ? r.res[i].says : 'cant'), told = (r, i) => (says(r, i) === 'cant' ? null : says(r, i) !== 'broken');
+  const idle = (i) => says(saved, i) === 'idle' && says(edited, i) === 'idle';
   const rows = c.expect.map((x, i) => ({ x, i, outcome: idle(i) ? 'idle' : cmpOutcome(told(saved, i), told(edited, i)), saved: saved.res[i], edited: edited.res[i], told: [told(saved, i), told(edited, i)] }));
   const diffs = cmpDiffs(saved.effects, edited.effects);
   const first = earlierOrder(saved.effects, edited.effects, diffs.length ? diffs[0].t : Infinity) || diffs[0] || null;

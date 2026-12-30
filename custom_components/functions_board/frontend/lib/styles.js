@@ -603,6 +603,7 @@ button.rst{cursor:pointer}
 .exkx{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1) var(--fb-s3);padding:0 0 var(--fb-s2) calc(var(--fb-s5) + var(--fb-s3));font-size:var(--fb-t-md)}
 .exkx .sbxk{flex-basis:100%;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
 .exkx .chk{margin:0}
+.exkbad{display:block;margin-top:var(--fb-s1);color:var(--fb-red-ink)}
 .racts{position:relative;display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s1)}
 .racts .rap{display:inline-flex;gap:var(--fb-s1);margin-inline-start:auto}
 .fbfold>summary{cursor:pointer;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--secondary-text-color);padding:var(--fb-s1) 0}

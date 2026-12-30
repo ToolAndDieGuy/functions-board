@@ -16,10 +16,14 @@ const python = () => process.env.FB_PYTHON || ['venv314', 'venv', 'tests/venv'].
 
 let child = null, n = 0;
 const wait = new Map();
+process.on('exit', () => { if (wait.size) { console.error(`the suite ended with ${wait.size} questions to the bench unanswered`); process.exitCode = process.exitCode || 1; } });
 function start() {
-  child = spawn(python(), [path.join(ROOT, 'custom_components', 'functions_board', 'bench', 'child.py')], { env: Object.assign({}, process.env, { PYTHONHASHSEED: '0' }), stdio: ['pipe', 'pipe', process.env.FB_BENCH_LOG ? 'inherit' : 'ignore'] });
+  child = spawn(python(), [path.join(ROOT, 'custom_components', 'functions_board', 'bench', 'child.py')], { env: Object.assign({}, process.env, { PYTHONHASHSEED: '0' }), stdio: ['pipe', 'pipe', process.env.FB_BENCH_LOG ? 'inherit' : 'pipe'] });
+  // (what it said last, for when it stops: a suite once ended after three seconds with nothing to say why)
+  let last = '';
+  if (child.stderr) { child.stderr.on('data', (d) => { last = (last + d).slice(-2000); }); child.stderr.unref && child.stderr.unref(); }
   readline.createInterface({ input: child.stdout }).on('line', (l) => { const m = JSON.parse(l); if (process.env.FB_BENCH_RAW) console.log('<', l.slice(0, 200)); if (m.ready) return; const w = wait.get(m.id); wait.delete(m.id); if (m.error && process.env.FB_BENCH_LOG) console.error('BENCH', m.error, m.trace); if (!wait.size) child.unref(); w(m); });
-  child.on('exit', (code) => { const all = [...wait.values()]; wait.clear(); child = null; all.forEach((w) => w({ error: `the bench stopped (${code})` })); });
+  child.on('exit', (code, signal) => { const all = [...wait.values()]; wait.clear(); child = null; all.forEach((w) => w({ error: `the bench stopped (${code == null ? signal : code}) ${last}`.trim() })); });
   child.stdout.unref && child.stdout.unref(); child.stdin.unref && child.stdin.unref();
 }
 function tell(m) {

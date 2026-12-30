@@ -511,7 +511,7 @@ export const sandboxPart = joinPart('sandbox', {
     // what the replay can't say of what isn't a state, in words. x: { id, why } (sbxPast)
     _sbxPastSays(x) {
       const name = esc(/^automation\.|^script\./.test(x.id) ? this._boxName(x.id) : x.id);
-      return { unread: () => T('past_unread', { name }), left: () => T('past_left', { name }), loose: () => T('past_loose', { name }), big: () => T('past_big', { name }), carried: () => T('past_carried', { name }), which: () => T('past_which', { name }), method: () => T('past_method', { name }), opened: () => T('past_opened', { name, what: [x.what.filter((m) => m !== 'far').join(', '), x.what.includes('far') ? T('past_far') : ''].filter(Boolean).join(', ') }), stopped: () => T('past_stopped', { name }), hand: () => T('past_hand', { name }), apart: () => T('past_apart', { name }) }[x.why]();
+      return { unread: () => T('past_unread', { name }), called: () => T('past_called', { name }), sender: () => T('past_sender', { name }), left: () => T('past_left', { name }), loose: () => T('past_loose', { name }), big: () => T('past_big', { name }), carried: () => T('past_carried', { name }), which: () => T('past_which', { name }), method: () => T('past_method', { name }), opened: () => T('past_opened', { name, what: [x.what.filter((m) => m !== 'far').join(', '), x.what.includes('far') ? T('past_far') : ''].filter(Boolean).join(', ') }), stopped: () => T('past_stopped', { name }), hand: () => T('past_hand', { name }), apart: () => T('past_apart', { name }) }[x.why]();
     },
     _sbxHistOf(items, more = []) {
       const known = (x) => this._known(x), reads = new Set(more), writes = new Set();

@@ -17512,8 +17512,8 @@
  {
   "name": "compare: a rule that can't be told takes the check's other answers with it",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "(r.blind || (r.res[i]",
-  "replace": "(r.unsure || (r.res[i]",
+  "find": "r.res[i].says : 'cant')",
+  "replace": "(r.unsure ? 'cant' : r.res[i].says) : 'cant')",
   "suite": "compare",
   "expect": "and how it ends, which that hour doesn't touch"
  },
@@ -17830,7 +17830,7 @@
  {
   "name": "backend: what fired an event isn't said",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "                one[\"by\"] = by[ctx]\n",
+  "find": "                one[\"by\"] = chain[0][2]\n",
   "replace": "                pass\n",
   "suite": "backend",
   "expect": "test_what_was_fired_and_by_whom"
@@ -18010,9 +18010,9 @@
  },
  {
   "name": "rules: a check isn't held to the function's rules",
-  "file": "custom_components/functions_board/frontend/ui/rules.js",
-  "find": "      return more.length || lost.length ? Object.assign({}, c, { expect: c.expect.concat(more) }",
-  "replace": "      return lost.length ? Object.assign({}, c, { expect: c.expect.concat(more) }",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/judge.js",
+  "find": "return more.length || cut.length ? Object.assign({}, c, { expect: c.expect.concat(more) }",
+  "replace": "return cut.length ? Object.assign({}, c, { expect: c.expect.concat(more) }",
   "suite": "board-rules",
   "only": "Rules are the function",
   "expect": "fn rules: a saving of checks leaves them be"
@@ -18255,8 +18255,8 @@
  {
   "name": "explore: what it was given to find is dropped",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })),",
-  "replace": "goals: [],",
+  "find": "goals: goals.map((g) => Object.assign({}, g, {",
+  "replace": "goals: [].map((g) => Object.assign({}, g, {",
   "suite": "explore",
   "expect": "a rule is looked for in every scenario, and what breaks it is cut to what it takes"
  },
@@ -18375,8 +18375,8 @@
  {
   "name": "suggest: a rule a scenario breaks is offered",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "open++; else if (!res.ok) return null; else if (",
-  "replace": "open++; else if (",
+  "find": "else if (res.says === 'broken') return null; else if",
+  "replace": "else if",
   "suite": "explore",
   "expect": "nothing is offered that a scenario breaks"
  },
@@ -21042,8 +21042,8 @@
  {
   "name": "compare on the core: a comparison tries what is saved on both sides",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "const now = await cmpRun(ck, o, { items: edit(items), attrs, cfgs });",
-  "replace": "const now = await cmpRun(ck, o, { items, attrs, cfgs });",
+  "find": "const now = await run.side(i, { items: edit(items), attrs, cfgs });",
+  "replace": "const now = await run.side(i, { items, attrs, cfgs });",
   "suite": "core-compare",
   "expect": "0.39.0b4 a comparison answers: half past five moved",
   "only": "A comparison between a pause"
@@ -22677,8 +22677,8 @@
  },
  {
   "name": "rules: a rule that can't be read is left out without a word (0.39.0b9)",
-  "file": "custom_components/functions_board/frontend/ui/rules.js",
-  "find": "lost.length ? { cut: [...new Set((c.cut || []).concat(lost))] } : {}",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/judge.js",
+  "find": "cut.length ? { cut: [...new Set((c.cut || []).concat(cut))] } : {}",
   "replace": "{}",
   "suite": "board-rules",
   "only": "Rules made by a later version",
@@ -23198,8 +23198,8 @@
  {
   "name": "compare: only the first difference can be gone to (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "      else if (b) { const log = one.edited.log,",
-  "replace": "      else if (false) { const log = one.edited.log,",
+  "find": "      else if (b) out.push({ at: 'break',",
+  "replace": "      else if (false) out.push({ at: 'break',",
   "suite": "board-compare",
   "only": "what breaks, changed again where it is",
   "expect": "0.39.0b10 both moments are there to go to"
@@ -25089,7 +25089,7 @@
  {
   "name": "checks: what they run counts one that couldn't tell (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "(x.unsure ? [] : x.ran || [])",
+  "find": "(howStands(x) === 'unsure' ? [] : x.ran || [])",
   "replace": "(x.ran ? [] : [])",
   "suite": "board-explore",
   "only": "Explore beside saved checks",
@@ -25314,7 +25314,7 @@
  {
   "name": "checks: a failed one says the first that isn't kept, known or not (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "i = l.findIndex((r) => !r.ok && !untold(r)); return i >= 0 ? i :",
+  "find": "i = l.findIndex((r) => r.says === 'broken'); return i >= 0 ? i :",
   "replace": "i = -1; return i >= 0 ? i :",
   "suite": "rules",
   "expect": "a pump that restarts while a sensor drops out fails on its two starts"
@@ -25322,7 +25322,7 @@
  {
   "name": "checks, board: beside one that fails, a rule that can't be told says nothing (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "how === 'bad' && rr.unsure && rr.unsure.length ? T('rr_cant',",
+  "find": "how === 'bad' && rr.says === 'cant' ? T('rr_cant',",
   "replace": "how === 'none' ? T('rr_cant',",
   "suite": "board-rules",
   "only": "A pump that restarts",
@@ -26875,8 +26875,8 @@
  {
   "name": "backend: a script an automation ran is said to have done it by itself (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "            by.setdefault(ctx, (eid, ts))",
-  "replace": "            by[ctx] = (eid, ts)",
+  "find": "            out.setdefault(eid, []).append([ts, chain[0][2], chain[0][0]])",
+  "replace": "            out.setdefault(eid, []).append([ts, chain[-1][2], chain[-1][0]])",
   "suite": "backend",
   "expect": "test_whose_each_recorded_change_was"
  },
@@ -26957,20 +26957,20 @@
  {
   "name": "suggest: a scenario that ended too soon to tell shows the rule (0.39.0b16, F)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "if (res.unsure.length) open++; else if",
-  "replace": "if (res.unsure.length) { if (seen.has(ri)) n++; } else if",
+  "find": "if (res.says === 'cant') open++; else if",
+  "replace": "if (res.says === 'cant') { if (seen.has(ri)) n++; } else if",
   "suite": "explore",
   "expect": "a scenario that ends before the rule's time is up"
  },
  {
   "name": "claims: a scenario that ended too soon to tell shows the rule (0.39.0b16, F)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "if (res.unsure.length) open++; else if",
-  "replace": "if (res.unsure.length) { open++; if (seen.has(ri)) n++; } else if",
+  "find": "if (res.says === 'cant') open++; else if",
+  "replace": "if (res.says === 'cant') { open++; if (seen.has(ri)) n++; } else if",
   "suite": "claims",
   "expect": "shown by n scenarios",
   "env": {
-   "FB_CLAIMS": "3000"
+   "FB_CLAIMS": "400"
   }
  },
  {
@@ -27190,8 +27190,8 @@
  {
   "name": "run evidence: lose parent in the recorder (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "    row[\"caller\"] = began[0][1]",
-  "replace": "    row[\"caller\"] = None",
+  "find": "row |= {\"caller\": chain[0][2], ",
+  "replace": "row |= {\"caller\": None, ",
   "suite": "backend",
   "expect": "test_distinct_calls_and_parent"
  },
@@ -27214,11 +27214,11 @@
  {
   "name": "run evidence: choose the last change of the tick (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "b.r.lid === undefined || l.lid === b.r.lid",
-  "replace": "true",
+  "find": "const lid = b && b.r.lid != null ? b.r.lid : null;",
+  "replace": "const lid = b && f && f.edited.length ? f.edited[0].lid : null;",
   "suite": "board-compare",
-  "expect": "Evidence points to the transition",
-  "only": "Evidence inside a single tick"
+  "expect": "the entity that began the overlap is what broke the rule",
+  "only": "shares its time"
  },
  {
   "name": "run evidence: publish uncertain branches (0.39.0b16)",
@@ -27247,8 +27247,8 @@
  {
   "name": "run evidence: save an example without checking its replay (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "(!s.goal && !r.ok)",
-  "replace": "false",
+  "find": "broken.some((q) => q.own)) return stop(y.c);",
+  "replace": "false) return stop(y.c);",
   "suite": "board-explore",
   "expect": "Evidence requires the whole selection",
   "only": "Evidence of an unknown decision"
@@ -27273,7 +27273,7 @@
  {
   "name": "past: a call that came through a script that isn't here is passed over (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
-  "find": "      if (auto) { say(s.id, 'unread'); return; }",
+  "find": "      if (auto) { say(s.id, 'called'); return; }",
   "replace": "      if (auto) { return; }",
   "suite": "compare",
   "expect": "through a script that isn.t here, who made the call isn.t recorded"
@@ -27281,7 +27281,7 @@
  {
   "name": "past: a call that came through a script that isn't here is played (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
-  "find": "      if (auto) { say(s.id, 'unread'); return; }",
+  "find": "      if (auto) { say(s.id, 'called'); return; }",
   "replace": "",
   "suite": "compare",
   "expect": "through a script that isn.t here, who made the call isn.t recorded"
@@ -27289,16 +27289,16 @@
  {
   "name": "pastevents: a caller is looked for only in the hour before (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "        if far:\n",
-  "replace": "        if far and False:\n",
+  "find": ".where(EventTypes.event_type.in_(STARTED), Events.context_id_bin.in_(some))",
+  "replace": ".where(EventTypes.event_type.in_(STARTED), Events.context_id_bin.in_(some), Events.time_fired_ts >= select(func.max(Events.time_fired_ts)).scalar_subquery() - 3600)",
   "suite": "backend",
-  "expect": "test_a_call_is_told_by_all_it_came_through"
+  "expect": "test_a_call_is_told_by_its_whole_run_however_long_ago_it_began"
  },
  {
   "name": "pastevents: of a call, only who began the run is told (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "    row[\"via\"] = list(dict.fromkeys(eid for _, eid in began))",
-  "replace": "    row[\"via\"] = [began[0][1]]",
+  "find": "\"via\": list(dict.fromkeys(x[2] for x in chain))",
+  "replace": "\"via\": [chain[0][2]]",
   "suite": "backend",
   "expect": "test_a_call_is_told_by_all_it_came_through"
  },
@@ -27317,5 +27317,128 @@
   "replace": "    if (e.kind === 'state' && e.by !== 'you') put('state', e.t, e.key, [e.to == null ? null : String(e.to), e.attrs || null], e);",
   "suite": "compare",
   "expect": "what was done before a step of the scenario and is now done after it"
+ },
+ {
+  "name": "judge: how many times something happens is added to every check of the function (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/judge.js",
+  "find": "list.filter((x) => x.k !== 'times' && !have",
+  "replace": "list.filter((x) => !have",
+  "suite": "judge",
+  "expect": "held to the function's rules besides its own"
+ },
+ {
+  "name": "judge: what was heard stands whatever changed since (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/judge.js",
+  "find": "stands: () => this.o.mark(label) === mark,",
+  "replace": "stands: () => true,",
+  "suite": "judge",
+  "expect": "stands only until the rules are others"
+ },
+ {
+  "name": "judge: a rule about what isn't there is one that holds (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/judge.js",
+  "find": "about.length || !evidenceComplete(evidence) ? { says: 'cant' } : {}",
+  "replace": "{}",
+  "suite": "judge",
+  "expect": "a rule by itself and in a check has the same word"
+ },
+ {
+  "name": "judge: a rule that can't be told is counted with those that didn't come up (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/judge.js",
+  "find": "  t[r.says]++;",
+  "replace": "  t[r.says === 'cant' ? 'idle' : r.says]++;",
+  "suite": "judge",
+  "expect": "judged in none of the scenarios"
+ },
+ {
+  "name": "rules: what broke one is told as the change before it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
+  "find": "evs.forEach(([x, i]) => { now[i] = x.s; look(x.t, x.lid); });",
+  "replace": "evs.forEach(([x, i], n) => { now[i] = x.s; look(x.t, n ? evs[n - 1][0].lid : x.lid); });",
+  "suite": "judge",
+  "expect": "what completed it, not what came before it"
+ },
+ {
+  "name": "static: a screen holds a run to a rule by itself (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "hearRule(eng, x, { evidence, at: g.rec.at }).says === 'broken'",
+  "replace": "!runRule(x, [], 0).ok",
+  "suite": "static",
+  "expect": "no screen says for itself what came of a run"
+ },
+ {
+  "name": "static: a screen works a check's word out for itself (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "how: howStands(x), why:",
+  "replace": "how: x.ok ? 'ok' : x.unsure ? 'unsure' : 'failed', why:",
+  "suite": "static",
+  "expect": "and reads its word"
+ },
+ {
+  "name": "explore: a rule no scenario could be held to is said to be one nothing was found to break (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "return t.cant ? (t.ok || t.idle ? 'part' : 'none')",
+  "replace": "return false ? 'none'",
+  "suite": "board-explore",
+  "only": "Keep asks what Checks will say",
+  "expect": "is said not to have been checked, and why"
+ },
+ {
+  "name": "explore: Keep saves a scenario that can't be told, without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "if (r.says === 'cant' || r.says === 'idle') return stop(y.c, r.unsure);",
+  "replace": "",
+  "suite": "board-explore",
+  "only": "Keep asks what Checks will say",
+  "expect": "isn't kept: what couldn't be told is said"
+ },
+ {
+  "name": "explore: Keep saves one that breaks another rule of the function, without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "if (known.length) {",
+  "replace": "if (false) {",
+  "suite": "board-explore",
+  "only": "Keep asks what Checks will say",
+  "expect": "isn't kept at once: which rule, and how"
+ },
+ {
+  "name": "pastevents: a script that began after the call is part of what made it (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "return chain if ts is None else [x for x in chain if (x[0], x[1]) < (ts, num)]",
+  "replace": "return chain",
+  "suite": "backend",
+  "expect": "test_a_call_is_told_by_its_whole_run_however_long_ago_it_began"
+ },
+ {
+  "name": "pastevents: a script is said to have begun a run whose beginning was cleaned away (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "and int.from_bytes(ctx[:6]) / 1000 < self._first",
+  "replace": "and False",
+  "suite": "backend",
+  "expect": "test_whose_call_it_was_isnt_known_once_the_recorder_cleaned_it_away"
+ },
+ {
+  "name": "past: a call of a run that began before the period is passed over without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "{ if (s.before) say(s.id, 'called'); return; }",
+  "replace": "return;",
+  "suite": "compare",
+  "expect": "nor is a call of a run that began before the period"
+ },
+ {
+  "name": "past: a call whose run isn't known is played as one by hand (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "      if (s.lost) { say(s.id, 'called'); return; }\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "nor is a call of a run that began before the period"
+ },
+ {
+  "name": "past: an event is played whoever may have fired it (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "    if (e.lost) { say(e.type, 'sender'); return; }\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "nor is a call of a run that began before the period"
  }
 ]

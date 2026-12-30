@@ -1119,6 +1119,7 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   await fake.setState('cover.garage_door', 'closed', { friendly_name: 'Garage Door', current_position: 0 });
   await addPiece(page, fake, 'automation.fb_garage_dark', { alias: 'Garage in the dark', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], actions: [{ delay: '00:00:01' }] }, [garage]);
   await openFn(page, /garage/i);
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_garage_dark')) || null), 8000);
   // a check captured with the door open and no attributes at all
   await el(page, (b, l) => fbSeed(b, l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();

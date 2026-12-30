@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): the sandbox's tabs: the timeline, the states, Explore, coverage.
-import { attrOnly, attrsText, btn, condText, effectOf, esc, fmtDur, fmtDurLong, P, runCheck, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
+import { attrOnly, attrsText, btn, condText, effectOf, esc, fmtDur, fmtDurLong, P, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
 
 export const sandboxPartPanes = {
     // (0.39.0b3) attributes of an entity as Home Assistant words them ("Fan mode → On"), and a recorded change in words after
@@ -166,11 +166,13 @@ export const sandboxPartPanes = {
       if (!g) return;
       g.cov = { running: true };
       this._renderSbx();
-      const checks = this._checksOf(label);
-      const items = g.opts.items, engs = [];
-      for (const c of checks) {
-        try { const r = await runCheck(c, Object.assign({}, g.opts, { items, onLog: null, onPause: null })); if (r.eng) engs.push(r.eng); } catch (e) { /* a check that can't run shows in Problems */ }
-      }
+      const checks = this._checksOf(label), engs = [];
+      try {
+        const run = await this._judge.open(label, checks, { given: g.opts.items });
+        for (let i = 0; i < checks.length && this._sbx === g; i++) {
+          try { const r = await run.hear(i); if (r.eng) engs.push(r.eng); } catch (e) { /* a check that can't run shows in Problems */ }
+        }
+      } catch (e) { /* (what they run with can't be read: none ran, and it says so) */ }
       if (this._sbx !== g) return;
       g.cov = { running: false, n: engs.length, engs };
       this._renderSbx();

@@ -36,12 +36,6 @@ export const rulesPart = {
     _fnRulesDraft(label) { return fnRulesRecord(JSON.parse(JSON.stringify(this._fnRules(label)))); },
     // the rules its saved checks hold themselves
     _checkRules(label) { return this._checksOf(label).flatMap((c) => c.expect.filter(isRule)).map(cleanRule).filter(Boolean); },
-    // a check as it is run: held to the function's rules as well as its own (how many times something happens is said of one
-    // scenario, so that kind is never the function's to add)
-    _checkHeld(label, c) {
-      const have = new Set(c.expect.map((x) => canon(x))), more = this._fnRules(label).filter((x) => x.k !== 'times' && !have.has(canon(x))), lost = this._fnRulesCut(label);
-      return more.length || lost.length ? Object.assign({}, c, { expect: c.expect.concat(more) }, lost.length ? { cut: [...new Set((c.cut || []).concat(lost))] } : {}) : c;
-    },
     // the rule, said. Each entity by its name, its id a tooltip away
     // (0.39.0b3) what a rule or an expectation names: an entity, or one attribute of it ("Zone fan mode"), and a state of it
     // or a value of that attribute, as Home Assistant words them
@@ -71,7 +65,7 @@ export const rulesPart = {
     // (0.39.0b3) what an answer that isn't a break rests on, in words: it didn't come up, how often it did, what was counted.
     // '' where there is nothing to add (broken, or not known: those are said already)
     _ruleRests(x, r) {
-      if (!r || r.at != null || (r.unsure && r.unsure.length)) return '';
+      if (!r || r.says === 'broken' || r.says === 'cant') return '';
       if (x.k === 'times') return (r.count ? P('rr_times', r.count) : T('rr_times_0')) + this._ruleRuns(r);
       return r.idle ? T('rr_idle') : r.asked ? P('rr_held', r.asked) : '';
     },
@@ -91,7 +85,7 @@ export const rulesPart = {
       const list = this._checksOf(label), res = this._checkResOf(label), k = canon(x);
       if (!list.length) return null;
       const rows = list.map((c) => { const r = res.get(c.id), i = r && r.res ? (r.exp || c.expect).findIndex((y) => canon(y) === k) : -1; return i >= 0 ? r.res[i] : null; }).filter(Boolean);
-      const up = (r) => r.asked > 0 || r.at != null, came = rows.filter(up).length, cant = rows.filter((r) => !up(r) && r.unsure && r.unsure.length).length;
+      const up = (r) => r.asked > 0 || r.at != null, came = rows.filter(up).length, cant = rows.filter((r) => !up(r) && r.says === 'cant').length;
       return { came, cant, tried: rows.length, of: list.length, says: looked({ of: rows.length, found: came, failed: cant > 0 }) };
     },
     // ... and in words
