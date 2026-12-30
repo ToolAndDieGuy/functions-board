@@ -126,6 +126,13 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const same = async (steps, a, b, more = []) => { const e1 = L.reachNew(a.map((x) => x.id)); await L.sbxShakeRun(mkOf(a), e1, [steps], { tz: TZ }); const s1 = [...L.reachResult(e1).all.values()].find((x) => x.idle); return s1 && L.outcomeDiff(s1, s1.idle, home); };
     const quiet = await same([at(TEMP, '25'), w(24 * H)], its), q = quiet && [quiet.held, quiet.moved, quiet.said, quiet.more, quiet.fewer, quiet.times, quiet.ends].map((x) => x.length).join('');
     check('0.39.0b14 (D02) ... and one that did nothing to it has nothing to say', q === '0000000', [q, quiet]);
+    // (0.39.0b16) a run that begins as on a day with nothing done, and waits: what it waited for came, so its words went out an hour and a half
+    // sooner. Nothing else is different, and that is no day with nothing done. (The generated pairs found it; here it is held by one case)
+    {
+      const tells = auto('tells', { triggers: [{ trigger: 'time', at: '06:00:00' }], actions: [{ wait_for_trigger: [on(MOTION, 'on')], timeout: '02:00:00', continue_on_timeout: true }, { action: 'notify.notify', data: { message: 'Up' } }] });
+      const d = await same([w(18.5 * H), at(MOTION, 'on'), w(5.5 * H)], [tells]), rest = d && [d.held, d.moved, d.said, d.more, d.fewer, d.times, d.ends].map((x) => x.length).join('');
+      check('0.39.0b16 words sent sooner than on a day with nothing done, by a run that began just the same, are told: when, and when otherwise', !!d && rest === '0000000' && d.sent.length === 1 && d.sent[0].id === tells.id && Math.round((d.sent[0].was - d.sent[0].t) / 6e4) === 90, [rest, d && d.sent, d]);
+    }
     // (after 0.39.0b14, an outside audit, E03, E04) who set it is one thing, and how long it was so another; and it is shown for as long as it is said to be
     {
       const only = [dawn], play = async (acts, more) => { const e1 = L.reachNew([dawn.id]); await L.sbxShakeRun(mkOf(only, more), e1, [acts], { tz: TZ }); const s1 = [...L.reachResult(e1).all.values()].find((x) => x.steps.some((y) => y.op === 'set')); return { s: s1, d: L.outcomeDiff(s1, s1.idle, home), ms: s1.steps.reduce((a, y) => a + (y.ms || 0), 0) }; }, hrs = (n) => Math.round(n / 36e4) / 10;
@@ -217,8 +224,8 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     // (0.39.0b16, an outside audit, F) motion again two seconds before the scenario ends: whether the lamp answers that in time isn't known. Each of
     // these was counted as showing the rule, by its first answer: "shown by 2 scenarios of 2"
     const cut = (t0) => ({ t0, end: t0 + 100000, log: [...once(t0).log, { id: 3, t: t0 + 50000, key: LAMP, from: 'on', to: 'off', you: false, set: true }, { id: 4, t: t0 + 60000, key: MOTION, from: 'on', to: 'off', you: true, set: false }, { id: 5, t: t0 + 98000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] });
-    const lit = (l) => L.suggestRules(l, home, []).find((x) => x.x.k === 'within' && x.x.id === LAMP && x.x.other === MOTION), none = lit([cut(0), cut(500000)]), some = lit([cut(0), cut(500000), once(1000000), once(1500000)]), all = lit([once(0), once(500000)]);
-    check('0.39.0b16 (F) a scenario that ends before the rule\'s time is up shows nothing of the rule: two of those offer none, and beside two that do show it they are counted apart', !none && !!some && [some.n, some.of, some.open].join() === '2,4,2' && [all.n, all.of, all.open].join() === '2,2,0', [none, some, all]);
+    const lit = (l) => L.suggestRules(l, home, []).find((x) => x.x.k === 'within' && x.x.id === LAMP && x.x.other === MOTION), none = lit([cut(0), cut(500000)]), lone = lit([cut(0), once(500000)]), some = lit([cut(0), cut(500000), once(1000000), once(1500000)]), all = lit([once(0), once(500000)]);
+    check('0.39.0b16 (F) a scenario that ends before the rule\'s time is up shows nothing of the rule: two of those offer none, nor does one beside a single scenario that shows it, and beside two that do show it they are counted apart', !none && !lone && !!some && [some.n, some.of, some.open].join() === '2,4,2' && [all.n, all.of, all.open].join() === '2,2,0', [none, lone, some, all]);
   }
   check('suggest: one scenario alone doesn\'t make a rule; two that show it do', L.suggestRules([once(0)], home, []).length === 0 && L.suggestRules([once(0), once(500000)], home, []).some((x) => x.x.k === 'within' && x.x.id === LAMP && x.n === 2), L.suggestRules([once(0)], home, []));
   // (after 0.39.0b13, an outside audit, D04) scenarios are counted, not how often it happened in them
@@ -226,6 +233,11 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const stays = (t0, secs) => { let t = t0 + 1000; const log = []; secs.forEach((n, i) => { log.push({ id: 2 * i + 1, t, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2 * i + 2, t: t + n * 1000, key: LAMP, from: 'on', to: 'off', you: false, set: true }); t += n * 1000 + 60000; }); return { t0, end: t0 + 2e6, log }; }, of = (...runs) => { const x = L.suggestRules(runs, home, []).find((q) => q.x.k === 'atmost' && q.x.id === LAMP); return x ? [x.n, x.of, x.x.secs].join() : null; };
     const one = of(stays(0, [100, 300, 200])), two = of(stays(0, [100, 300, 200]), stays(5e6, [50])), three = of(stays(0, [100, 300, 200]), stays(5e6, [50]), { t0: 1e7, end: 1.1e7, log: [] }), least = of(stays(0, [50]), stays(5e6, [300]));
     check('0.39.0b14 (D04) suggest: three times in one scenario is one scenario, and no rule; with another it is 2 of 2, and 2 of 3 beside one without it, for as long as the longest', one === null && two === three.replace(',3,', ',2,') && two.startsWith('2,2,') && two === least, [one, two, three, least]);
+    // (0.39.0b16) how many show it is counted by holding the rule to each scenario; in which of them the function was seen doing it is what
+    // the scenarios kept here say. A lamp somebody turned on, which the function turned off, shows nothing of how long the function leaves it on
+    const hand = (t0, n) => ({ t0, end: t0 + 2e6, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1000 + n * 1000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
+    const lone = of(stays(0, [100, 300]), hand(5e6, 50)), beside = of(stays(0, [100, 300]), hand(5e6, 50), stays(1e7, [50]));
+    check('0.39.0b16 suggest: twice in one scenario, beside one in which somebody else turned it on, is one scenario of the function\'s and no rule; with another of its own it is 2 of 3', lone === null && !!beside && beside.startsWith('2,3,'), [lone, beside]);
   }
   // (0.39.0b8) two things answer motion: a light coming on, seen twice, and a fan's mode, seen every time: the state comes first
   const fan = 'fan.f', lit = (t0, on) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1400, key: fan, from: 'on', to: 'on', attrs: { preset_mode: 'high' }, you: false, set: true }]

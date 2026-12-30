@@ -36,6 +36,7 @@ import socket
 import sys
 import tempfile
 import time
+import weakref
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,6 +69,34 @@ class Host:
         self.gone = 0.0
         loop, real = asyncio.get_running_loop(), time.monotonic
         loop.time = lambda: real() + self.gone  # type: ignore[method-assign]
+        # (0.39.0b16) One loop here has every core in its turn, and Home Assistant leaves what a core still had to do later (its looks
+        # now and then, a write a while after a change) on the loop when it stops: its own process ends there. Here it didn't, so a
+        # core that was stopped went on working beside those after it, forty of them in the end, and wrote what it knew into a folder
+        # already removed or, after a restart, into the folder of the core that followed. What is put on the loop for later is kept by
+        # whom it was for, and taken off when that core stops (`stop`)
+        self.due: weakref.WeakSet[asyncio.TimerHandle] = weakref.WeakSet()
+        self.was: weakref.WeakSet[asyncio.TimerHandle] = weakref.WeakSet()
+        at = loop.call_at
+
+        def call_at(when: float, callback: Any, *args: Any, context: Any = None) -> asyncio.TimerHandle:
+            handle = at(when, callback, *args, context=context)
+            self.due.add(handle)
+            return handle
+
+        loop.call_at = call_at  # type: ignore[method-assign]
+
+    async def stop(self, hass: core.HomeAssistant) -> None:
+        """A core stopped, as its process ending stops it: nothing of it is left to happen later."""
+        await hass.async_stop(force=True)
+        for handle in list(self.due):
+            handle.cancel()
+            self.was.add(handle)
+        self.due.clear()
+
+    async def stopped(self) -> int:
+        """How much of the cores that were stopped is still to happen."""
+        now = asyncio.get_running_loop().time()
+        return sum(1 for handle in self.was if not handle.cancelled() and handle.when() > now)
 
     async def open(self, files: dict[str, str], entities: dict[str, Any]) -> dict[str, Any]:
         if self.hass is not None:
@@ -113,7 +142,7 @@ class Host:
         await self.later(5)  # (what is written a moment after a change is written: a cut in that moment is another matter)
         record = self.dir / ".storage" / "core.restore_state"
         was = record.read_bytes() if record.exists() else None
-        await self.hass.async_stop(force=True)
+        await self.stop(self.hass)
         if cut:
             record.write_bytes(was) if was is not None else record.unlink(missing_ok=True)
         hass = await self.boot()
@@ -225,7 +254,7 @@ class Host:
         for point in list(self.wrong):
             await self.go(point)
         if hass is not None:
-            await hass.async_stop(force=True)
+            await self.stop(hass)
         if self.dir is not None:
             shutil.rmtree(self.dir, ignore_errors=True)
             self.dir = None

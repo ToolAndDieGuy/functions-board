@@ -19161,12 +19161,12 @@
   "expect": "the light comes on with motion"
  },
  {
-  "name": "suggest: one scenario is enough to offer a rule",
+  "name": "suggest: one scenario that shows a rule is enough to offer it",
   "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "    if (c.runs.size < (o.least || 2)) return;",
-  "replace": "    if (c.runs.size < 1) return;",
+  "find": "    return n >= (o.least || 2) ? { n, open } : null;",
+  "replace": "    return n >= 1 ? { n, open } : null;",
   "suite": "explore",
-  "expect": "one scenario alone doesn't make a rule"
+  "expect": "a scenario that ends before the rule's time is up"
  },
  {
   "name": "suggest: a rule the function has is offered again",
@@ -26428,9 +26428,9 @@
   "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "      if (!todo.length) { this._checksTell(label); return sum(); }",
   "replace": "      if (!todo.length) return sum();",
-  "suite": "core-saved",
-  "only": "0.39.0b11 A configuration changed",
-  "expect": "changed three times in a row"
+  "suite": "board-panel",
+  "only": "0.39.0b16 What came of a check here and never reached",
+  "expect": "a pass that the integration never heard of stands here"
  },
  {
   "name": "dialog: on a phone its lead is a narrow column again (0.39.0b11)",
@@ -27585,7 +27585,7 @@
   "find": "b.runs.add(ri);",
   "replace": "b.runs.add(b.runs.size);",
   "suite": "explore",
-  "expect": "three times in one scenario is one scenario"
+  "expect": "twice in one scenario, beside one in which somebody else turned it on"
  },
  {
   "name": "explore: how long something was so says nothing (0.39.0b14)",
@@ -27956,12 +27956,12 @@
   "expect": "taken for one another only then"
  },
  {
-  "name": "claims: words sent sooner aren't told (0.39.0b16)",
+  "name": "outcome: words sent sooner aren't told (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/outcome.js",
   "find": "held, moved: runs, sent,",
   "replace": "held, moved: runs, sent: [],",
-  "suite": "claims",
-  "expect": "as a day with nothing done"
+  "suite": "explore",
+  "expect": "words sent sooner than on a day with nothing done"
  },
  {
   "name": "claims: a run stopped before it did anything never was (0.39.0b16)",
@@ -27970,14 +27970,6 @@
   "replace": "e.outcome !== 'stopped'",
   "suite": "claims",
   "expect": "as a day with nothing done"
- },
- {
-  "name": "claims: how often is counted, not in how many scenarios (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
-  "find": "b.runs.add(ri);",
-  "replace": "b.runs.add(b.runs.size);",
-  "suite": "claims",
-  "expect": "counts scenarios"
  },
  {
   "name": "claims: what is shown ends before what is said of it (0.39.0b16)",
@@ -28441,7 +28433,7 @@
   "find": "!used.has(x.id) && ",
   "replace": "",
   "suite": "compare",
-  "expect": "nor is one more run of it, by hand"
+  "expect": "one start here stands for one run in the record, not for two"
  },
  {
   "name": "change: a part that found all as it asks isn't taken back (0.39.0b16)",
@@ -28491,7 +28483,10 @@
   "find": "if (res.unsure.length) open++; else if",
   "replace": "if (res.unsure.length) { open++; if (seen.has(ri)) n++; } else if",
   "suite": "claims",
-  "expect": "shown by n scenarios"
+  "expect": "shown by n scenarios",
+  "env": {
+   "FB_CLAIMS": "3000"
+  }
  },
  {
   "name": "compare: the same is what is left when nothing told differs (0.39.0b16, C)",
@@ -28664,5 +28659,14 @@
   "replace": "loop: !!eng.halted,",
   "suite": "sandbox",
   "expect": "it is still read as a loop once something more was done after it"
+ },
+ {
+  "name": "core host: a Home Assistant that was stopped goes on working (0.39.0b16)",
+  "file": "tests/core/host.py",
+  "find": "            handle.cancel()\n            self.was.add(handle)",
+  "replace": "            self.was.add(handle)",
+  "suite": "core-restart",
+  "only": "A Home Assistant that was stopped does nothing more",
+  "expect": "nothing that the one before the restart had still to do"
  }
 ]

@@ -83,7 +83,11 @@ then look at what was published: the tag first in the list, the latest release, 
   break you made by hand to see the check fail, written down). When code a mutant breaks changes, the mutant goes
   stale and fails: update its text. **The check it names must catch it every time** (0.38.2): never a random sequence (a static
   rule; a new kind of step changes what every seed does), a state that may happen to change, or a look that may come first. See
-  the check pass on the good code before believing that it caught anything.
+  the check pass on the good code before believing that it caught anything. A break that only the made-up pairs see
+  (`claims:`, 0.39.0b16) is seen by what their generator makes from its seed: change the generator and `--changed` runs them
+  all, and one that takes more pairs than the suite's own says how many (`env`: `FB_CLAIMS`). Where one case shows it, hold
+  it by that case in a Node suite instead. Run them with the runner itself, never with a helper at another size: two were
+  believed caught that way, and the weekly run found them unseen.
 - **Flaky and quarantined** (`tests/lib/checks.js`, `tests/quarantine.json`): CI runs a failed browser test once more;
   one that passes then is flaky, passes, and is listed in the run's summary with what the first try failed for (0.39.0b11). It
   has a cause: find it before the release, as for a red one. A check that can't be fixed at once can

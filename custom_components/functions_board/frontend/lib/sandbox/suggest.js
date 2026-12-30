@@ -87,6 +87,7 @@ export function suggestRules(runs, real, have = [], o = {}) {
     return n >= (o.least || 2) ? { n, open } : null;
   };
   const out = [];
+  // (seen in fewer scenarios than it takes, it can't be shown by enough: that is `holds`' to say, and this only saves holding it to them all)
   cands.forEach((c) => {
     if (c.runs.size < (o.least || 2)) return;
     const secs = c.x.k === 'apart' ? Math.max(5, nice(c.max) || 5) : nice(Math.max(c.max, 10));

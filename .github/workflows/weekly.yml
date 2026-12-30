@@ -339,7 +339,14 @@ jobs:
           FB_SEQ_N: "100"
           FB_SEQ_SEED: ${{ github.run_id }}
           FB_OUT: ${{ github.workspace }}/tests/.results-sequences
-        run: sh tests/run.sh --only 'core-sequences'
+        # (0.39.0b16) The runner was lost in this step twice, on two commits, with nothing said of why: no verdict, and no report.
+        # So how the machine stands is said every half minute, and the next time tells what ran out
+        run: |
+          (while sleep 30; do echo "$(date -u +%T) load $(cut -d' ' -f1-3 /proc/loadavg), free $(free -m | awk 'NR==2{print $7}') MB, disk $(df -m / | awk 'NR==2{print $4}') MB, python $(ps -eo rss=,comm= | awk '/python/{s+=$1} END {print int(s/1024)}') MB, node $(ps -eo rss=,comm= | awk '/node/{s+=$1} END {print int(s/1024)}') MB, browsers $(ps -eo rss=,comm= | awk '/chrom|headless/{s+=$1} END {print int(s/1024)}') MB in $(ps -eo comm= | grep -c 'chrom\|headless')"; done) &
+          sampler=$!
+          sh tests/run.sh --only 'core-sequences' && code=0 || code=$?
+          kill $sampler || true
+          exit $code
       - name: Reports
         if: failure()
         uses: actions/upload-artifact@v4

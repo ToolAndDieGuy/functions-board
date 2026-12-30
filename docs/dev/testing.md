@@ -75,6 +75,12 @@ off is the one `home.recorded()` last wrote; never `later()` a quarter of an hou
 `sequences.test.js` does random things as a person would and holds the home to a few rules (Undo to the start puts
 everything back; a paused automation stays off; a version made active is what was saved): `FB_SEQ_N`, `FB_SEQ_SEED`, 200
 of them weekly (their seeds are the job's; one name's number plays it again: `FB_ONLY='<number>'`). When it finds a fault, the smallest sequence that shows it becomes a test of its own.
+One process has every core of a worker in its turn, and Home Assistant leaves what a core still had to do later (its looks now and
+then, a write a while after a change) to its process ending. So `host.py` takes that off the loop when a core stops (`stop`,
+0.39.0b16): until then every stopped core went on working beside the next ones, forty of them at the end, and wrote into a folder
+already removed or, after `restart()`, into the folder of the core that followed. The weekly step of the random sequences says
+every half minute how the machine stands (load, memory, by kind of process): GitHub's machine was lost in that step, twice in a
+row, with nothing in the log to say what had run out.
 
 The real-HA suites run on Playwright Test (`tests/playwright.config.js`, one suite at a time, one worker), with
 `tests/e2e/fixtures.js`: each test starts from a snapshot of what tests may change in Home Assistant (UI automations,

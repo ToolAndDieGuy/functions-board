@@ -994,3 +994,24 @@ test('0.39.0b16 A check that was refused is no pass until a run of it is taken: 
   check('0.39.0b16 (F01) no errors', page.logs.filter((x) => !/no answer/.test(JSON.stringify(x))).length === 0, page.logs);
   await ctx.close();
 });
+
+// (0.39.0b16) What came of a check here is told to the integration, for every board. Where that never arrived (nothing refused it: the connection
+// was gone for that moment), it stands here, rightly, and no other board has it. It is told again the next time the checks are looked at. A
+// saved-checks test on the core held this by the way until the board went by which run the integration keeps: then a run that was dropped there
+// was simply run again, and nothing held this any more
+test('0.39.0b16 What came of a check here and never reached the integration is told again at the next look', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser), lid = await openFn(page, /garage/i);
+  fake.faults = [{ how: 'dropped', on: (k, m) => m.type === 'functions_board/check_results' }];
+  await el(page, (b, l) => fbSeed(b, l, [{ id: 'k1', name: 'Opens', at: 1, items: [], start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} }, 'input_boolean.garage_auto_close': { state: 'off', attributes: {} } }, steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], answers: [], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), lid);
+  const sent = () => (fake.resultsSent || []).filter((r) => r.label === lid && r.took.includes('k1')).length, lost = () => (fake.faulted || []).length;
+  await el(page, (b) => b._openChecks());
+  await until(() => lost() || null, 8000);
+  const stand = () => el(page, (b, l) => { const s = b._checkStand(l); return [s.ok, s.old, s.again, s.left].join(); }, lid);
+  const alone = [await until(async () => ((await stand()) === '1,0,0,0' ? true : null), 8000), sent(), lost()];
+  fake.faults = [];
+  await el(page, (b, l) => b._runChecks(l), lid);
+  const told = await until(() => sent() || null, 8000);
+  check('0.39.0b16 a pass that the integration never heard of stands here, and is told again at the next look: then every board has it', alone[0] === true && alone[1] === 0 && alone[2] >= 1 && told === 1 && (await stand()) === '1,0,0,0', { alone, told, sent: fake.resultsSent, stand: await stand() });
+  check('0.39.0b16 ... no errors', page.logs.filter((x) => !/no answer/.test(JSON.stringify(x))).length === 0, page.logs);
+  await ctx.close();
+});
