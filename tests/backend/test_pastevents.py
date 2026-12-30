@@ -29,6 +29,8 @@ async def _home(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, "automation", {"automation": [
         {"id": "pe_press", "alias": "On the press", "triggers": [{"trigger": "event", "event_type": "remote_pressed", "event_data": {"button": "a"}}],
          "actions": [{"event": "lamp_told", "event_data": {"to": "on"}}]},
+        {"id": "pe_caller", "alias": "Caller", "triggers": [{"trigger": "event", "event_type": "invoke"}],
+         "actions": [{"action": "automation.trigger", "target": {"entity_id": "automation.another"}}]},
         {"id": "pe_other", "alias": "Another", "triggers": [{"trigger": "event", "event_type": "never"}], "actions": []},
     ]})
     entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
@@ -162,6 +164,7 @@ async def test_what_was_heard_needs_no_recorder_and_tables_that_cant_be_read_are
     monkeypatch.setattr(pastevents, "_read", broken)
     res = (await _ask(ws, **want))["result"]
     assert [e["type"] for e in res["events"]] == ["remote_pressed", "remote_pressed"] and res["left_out"] == ["lamp_told"] and "unread" not in res
+    assert res["starts"][0]["unattributed"] is True
     assert [(s["id"], s["source"]) for s in res["starts"]] == [("automation.on_the_press", "")] and abs(res["starts"][0]["t"] - time.time()) < 60
     # an event the automation fired itself is known as its own when heard too
     board.heard.since["event|never"] = time.time() - 120
@@ -223,3 +226,16 @@ async def test_whose_it_was_is_not_known_where_the_tables_cant_be_read(recorder_
     monkeypatch.setattr(pastevents, "_whose", broken)
     res = await _ask(await hass_ws_client(hass), entities=["input_boolean.lamp"], event_types=["remote_pressed"])
     assert res["success"] and res["result"]["whose"] == {} and res["result"]["left_out"] == []
+
+
+async def test_distinct_calls_and_parent(recorder_mock, hass: HomeAssistant, hass_ws_client) -> None:
+    """Only the nested call has a recorded parent, even when all three arrive together."""
+    await _home(hass)
+    eid = "automation.another"
+    for _ in range(2):
+        await hass.services.async_call("automation", "trigger", {"entity_id": eid}, blocking=True)
+    hass.bus.async_fire("invoke")
+    await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    res = (await _ask(await hass_ws_client(hass), event_types=[], automations=[eid]))["result"]
+    assert [(r["source"], r.get("caller")) for r in res["starts"]] == [("", None), ("", None), ("", "automation.caller")]

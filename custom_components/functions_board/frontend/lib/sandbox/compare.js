@@ -85,6 +85,19 @@ export const cmpActive = (id) => { const d = String(id).split('.')[0]; return AC
 // for how long a lane was in one of these states, in ms
 export const cmpTimeIn = (lane, states, end) => lane.reduce((sum, x, i) => sum + (states.includes(x.s) ? (lane[i + 1] ? lane[i + 1].t : end) - x.t : 0), 0);
 
+// Before the first per-entity difference, both sides have exactly the same transitions
+// per entity and time. They can still visit different intermediate states across entities.
+// Carry both witnesses and their original log positions through to Show.
+function earlierOrder(a, b, before) {
+  const changes = (rows) => rows.filter((x) => x.t < before && x.state != null);
+  const p = changes(a), q = changes(b);
+  const i = p.findIndex((x, n) => q[n] && x.t === q[n].t && x.key !== q[n].key);
+  if (i < 0) return null;
+  const t = p[i].t, seq = (l) => l.slice(i, i + 2).filter((x) => x.t === t)
+    .map((x) => Object.assign({ kind: 'state', what: [x.state, x.attrs] }, x));
+  return { kind: 'order', t, key: q[i].key, saved: seq(p), edited: seq(q) };
+}
+
 /* ---------- one scenario, on both versions */
 // c: a check (or a period of history as one). o: what runCheck gets.
 // one version of it run. side: { items, attrs }: its configs, and the settings of the helpers that are part of the edit (their
@@ -111,12 +124,14 @@ export function cmpPut(c, saved, edited) {
   const told = (r, i) => (r.blind || (r.res[i] && r.res[i].unsure && r.res[i].unsure.length) ? null : !!(r.res[i] && r.res[i].ok));
   const idle = (i) => !!(saved.res[i] && edited.res[i] && saved.res[i].idle && edited.res[i].idle) && told(saved, i) && told(edited, i);
   const rows = c.expect.map((x, i) => ({ x, i, outcome: idle(i) ? 'idle' : cmpOutcome(told(saved, i), told(edited, i)), saved: saved.res[i], edited: edited.res[i], told: [told(saved, i), told(edited, i)] }));
-  const diffs = cmpDiffs(saved.effects, edited.effects), first = diffs[0] || null;
+  const diffs = cmpDiffs(saved.effects, edited.effects);
+  const first = earlierOrder(saved.effects, edited.effects, diffs.length ? diffs[0].t : Infinity) || diffs[0] || null;
   // (0.39.0b16, an outside audit, C and D) "the same" is said by all that came of the two runs (outcome.js allOf), not by finding nothing in what is
   // told of them: rest is what they don't share that `diffs` has no word for (what was asked for in another way, a run that began at another
   // time), and same is true only with nothing in either, of two runs that were known all the way; null: nothing differs that can be told here
-  const rest = diffs.length ? [] : allDiff(allOf(saved.log, saved.going), allOf(edited.log, edited.going));
-  const same = diffs.length || rest.length ? false : saved.blind || edited.blind ? null : true;
+  const rest = first ? [] : allDiff(allOf(saved.log, saved.going), allOf(edited.log, edited.going));
+  const changed = rows.some((row) => row.outcome === 'broken' || row.outcome === 'fixed');
+  const same = first || rest.length || changed ? false : saved.blind || edited.blind ? null : true;
   const at = c.at, end = Math.max(saved.end || at, edited.end || at);
   // what wasn't known, of either run: { id, from, until }
   const unknown = new Map();
@@ -413,7 +428,7 @@ export function cmpStart(now, days, times, tz) {
 // follows it closely; null where that is most of the run, or there is nothing to look at
 const NEAR = 2 * 36e5;
 export function cmpWindow(one) {
-  const ts = [...one.diffs.map((d) => d.t), ...one.rows.flatMap((r) => ['saved', 'edited'].flatMap((v) => (r[v] && r[v].at != null ? [r[v].at, Math.min(r[v].to, r[v].at + NEAR)] : [])))].sort((a, b) => a - b);
+  const ts = [...(one.first ? [one.first.t] : []), ...one.diffs.map((d) => d.t), ...one.rows.flatMap((r) => ['saved', 'edited'].flatMap((v) => (r[v] && r[v].at != null ? [r[v].at, Math.min(r[v].to, r[v].at + NEAR)] : [])))].sort((a, b) => a - b);
   if (!ts.length) return null;
   let last = ts[0];
   for (const t of ts) { if (t - last > NEAR) break; last = t; }

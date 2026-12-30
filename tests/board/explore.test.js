@@ -459,3 +459,28 @@ test('0.39.0b12 Explore over a slow connection: templates asked together and onc
   check('0.39.0b12 Explore over a slow connection: no errors', page.logs.length === 0, page.logs);
   done();
 });
+
+test('0.39.0b16 Evidence of an unknown decision stays inspectable in Explore', async ({ browser, fake }) => {
+  test.setTimeout(120000);
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i);
+  await fake.setState(MOTION, 'off', { friendly_name: 'Hall motion', device_class: 'motion' });
+  await fake.setState(LAMP, 'on', { friendly_name: 'Hall light', supported_color_modes: ['hs'], color_mode: 'hs', brightness: 20, hs_color: [10, 10] });
+  await fake.setState(GUEST, 'off', { friendly_name: 'Pump', editable: true });
+  await addPiece(page, fake, 'automation.fb_on', { alias: 'Pump after motion', description: '', mode: 'single', triggers: on('on'), conditions: [],
+    actions: [...lamp('turn_on', { profile: 'relax' }), { condition: 'numeric_state', entity_id: LAMP, attribute: 'brightness', below: 50 }, { action: 'input_boolean.turn_on', target: { entity_id: GUEST } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => b._model.nodes.has('automation.fb_on') || null), 8000);
+  await explore(page);
+  const why = (await txt(page, '.sbex .k-gap')).join(), said = (await txt(page, '.sbex .sbxsc')).join();
+  check('0.39.0b16 Evidence leaves the uncertain pump for inspection only', /Hall light.*brightness.*Show/.test(why) && !/Keep/.test(why) && !/Pump goes/.test(said), [why, said]);
+  // Corrupt only the second normalized example at the save boundary. Nothing in the batch may be committed.
+  const refused = await el(page, async (b) => {
+    const g = b._sbx, list = g.ex.res.scenarios.slice(0, 2).map((s) => ({ s, c: b._sbxExCheck(s, () => {}) }));
+    if (list.length !== 2 || list.some((y) => !y.c)) return null;
+    list[1].c.expect = [{ k: 'state', id: 'light.fb_hall', state: 'impossible' }];
+    const answer = await b._sbxExKeepSave(g, list);
+    return { ok: answer.ok, why: answer.said, kept: b._checksOf(g.label).length };
+  });
+  check('0.39.0b16 Evidence requires the whole selection to replay before saving', refused && !refused.ok && !refused.kept && /Nothing saved/.test(refused.why), refused);
+  done();
+});

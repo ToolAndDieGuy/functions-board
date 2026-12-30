@@ -126,15 +126,15 @@ const subj = (id, attr) => (attr ? id + SUBJ + attr : id), unsubj = (k) => { con
 function stretches(lanes, want, end) {
   const evs = lanes.flatMap((l, i) => l.slice(1).map((x) => [x, i])).sort((x, y) => x[0].t - y[0].t || x[0].lid - y[0].lid);
   const now = lanes.map((l) => l[0].s), sure = [], may = [];
-  let s0 = null, m0 = null;
-  const look = (t) => {
+  let s0 = null, m0 = null, lid = null;
+  const look = (t, entry = null) => {
     const yes = now.every((s, i) => s === want[i]), could = now.every((s, i) => s === want[i] || !known(s));
-    if (yes && s0 == null) s0 = t; else if (!yes && s0 != null) { sure.push({ from: s0, to: t }); s0 = null; }
+    if (yes && s0 == null) { s0 = t; lid = entry; } else if (!yes && s0 != null) { sure.push({ from: s0, to: t, lid }); s0 = null; }
     if (could && m0 == null) m0 = t; else if (!could && m0 != null) { may.push({ from: m0, to: t }); m0 = null; }
   };
   look(lanes[0][0].t);
-  evs.forEach(([x, i]) => { now[i] = x.s; look(x.t); });
-  if (s0 != null) sure.push({ from: s0, to: end });
+  evs.forEach(([x, i]) => { now[i] = x.s; look(x.t, x.lid); });
+  if (s0 != null) sure.push({ from: s0, to: end, lid });
   if (m0 != null) may.push({ from: m0, to: end });
   return { sure, may };
 }
@@ -168,7 +168,7 @@ const KINDS = {
   long(x, ids, want, laneOf, end) {
     const lanes = ids.map(laneOf), over = (s) => s.to - s.from > x.secs * 1000 || x.secs === 0;
     const { sure, may } = stretches(lanes, want, end), bad = sure.filter(over);
-    if (bad.length) return { ok: false, at: bad[0].from, to: bad[0].to, n: bad.length, unsure: [] };
+    if (bad.length) return { ok: false, at: bad[0].from, lid: bad[0].lid, to: bad[0].to, n: bad.length, unsure: [] };
     const maybe = may.filter(over);
     return Object.assign({}, HOLDS, { ok: !maybe.length, unsure: firstOf(maybe.flatMap((m) => unknownIn(ids, lanes, m, end))) });
   },

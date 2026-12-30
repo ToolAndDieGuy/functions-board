@@ -138,9 +138,10 @@ The engine (`lib/sandbox/`), what a check may hold and when it can't say, and ho
   (`setaside.py`), by a mark of its triggers and conditions.
 - **What isn't a state, in history** (0.39.0, `lib/sandbox/past.js`, `pastevents.py`): Home Assistant's history commands give
   states only. `functions_board/past_events` reads the recorder's events of the kinds a function listens for (`sbxHears`), with
-  the automation whose run fired each (`by`, by context), and when automations with a trigger that is never an event were
-  started. `sbxPast` makes events and starts of them and says what isn't known; `sbxHistory` puts them among the changes;
-  `sbxOwn` drops one the sandbox did by itself (a timer of its own finishing, a start that came about).
+  the automation whose run fired each (`by`, by context), and starts of every automation in scope. `ask` covers direct
+  calls independently of `blind`, which classifies unseen triggers. The recorder resolves a parent to `caller` locally.
+  `sbxPast` lets the replay generate internal calls, preserves external occurrences and flags `unattributed` fallback rows.
+  `sbxHistory` puts them among the changes. `sbxOwn` can reconcile events and MQTT only. Time proximity cannot erase a start.
 - **What nobody records** (0.39.0, `heard.py`, `Heard`, store `heard`, option `hear`): messages on MQTT, webhooks, sentences. The
   rule: never listen in a way that answers. MQTT is subscribed to on the topics the automations that are on name (a wait's too), so
   every message is there, matching or not; retained ones aren't messages. Webhooks, sentences and a device's MQTT trigger are read
@@ -477,6 +478,16 @@ page left open worked it out by its old template for as long as it was open. The
 about (`BoardData.asked`), what a kept answer is of (`Checks.ruled`) and the pieces of functions; it tells boards once they have come
 (`{ what: 'sources', ids }`, ids null for many: `_tell_anew`) and looks at each function. An entity Home Assistant knows and hasn't set
 up has no rule *that can be told*: left out by `given_now`, so the answer is "not known", and looked at when it comes.
+
+**What a run proves** lives in `lib/sandbox/evidence.js`. Collect `runEvidence` after evaluating expectations and before
+reducing the trace. Keep the `asked` and `gaps` fields with each reduced run. `evidenceComplete` gates confirmed outcomes and
+suggestion support. An incomplete example remains available through Show. `_sbxExKeepSave` verifies the normalized selection
+with `runCheck` before writing. `_checkViewsChanged` refreshes a label’s views after local runs, confirmations and board changes.
+
+**Order within one instant** matters for rules and comparisons. Keep the log order when comparing semantic entries.
+`earlierOrder` finds an earlier state permutation even when a later state differs. `allDiff` also handles otherwise identical
+sets of calls and events. For an overlap, `stretches` carries the starting log position to Compare. Log positions identify
+a witness inside one run. They do not establish equality across runs.
 
 **What a run did has one teller**, `lib/sandbox/outcome.js`. `effectOf(entry)`: the state and the values that changed with it, without
 those that say nothing of it (`IDLE`, `again`: a closed cover's position of 0, how much of a timer is left). `effectSig` is that as

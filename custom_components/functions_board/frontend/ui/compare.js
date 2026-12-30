@@ -312,6 +312,7 @@ export const comparePart = {
       H.inputs.filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes').forEach((id) => unk.set(id, { id, never: h.known[id] !== 'late', first: true, until: h.known[id] === 'late' ? histT(hist[id][0]) : null }));
       // (0.39.0b16) ... and what the record says a run of theirs did, where no run here is known to be that one (compare.js cmpOwnOut, apart)
       r.unknown = [...unk.values()].concat(pe.unknown.map((x) => ({ id: x.id, past: x })), [...new Set(apart.map((x) => x.by))].map((id) => ({ id, past: { id, why: 'apart', t: apart.find((x) => x.by === id).t } })));
+      if ((r.unknown.length || r.unsure) && r.same) r.same = null;
       if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';
       // (0.39.0b8) ran: how many runs came of it, in both versions: with nothing recorded, a time of day can still start one
       const ran = [r.saved, r.edited].reduce((n, x) => n + x.log.filter((e) => e.kind === 'trigger').length, 0);
@@ -371,7 +372,9 @@ export const comparePart = {
     },
     // the first difference in words, with what became of it: earlier, later, new, or not any more; and done with other values
     _cmpFirstSays(one) {
-      const f = one.first, m = cmpMoved(one);
+      const f = one.first;
+      if (f.kind === 'order') return this._cmpRestSays(one, f);
+      const m = cmpMoved(one);
       if (m.side === 'both') return this._cmpTwo(this._cmpNames(f, 'saved'), this._cmpNames(f, 'edited'), one.sides);
       const what = this._cmpDoes(f.root, m.x, m.vals.length > 0), side = m.side === 'vals' ? 'edited' : m.side, more = f[side].length > 1 ? ' ' + P('cmp_m_more', f[side].length - 1) : '', vals = m.vals.length ? this._cmpVals(f.key, m.vals) : '';
       if (m.side === 'vals') return T('cmp_m_vals', { what, vals });
@@ -384,7 +387,7 @@ export const comparePart = {
     // what it is broken by, as it begins: "Vacation turns on"
     _cmpBreakSays(one, side, b) {
       // (0.39.0b16: each side of the rule as what it is of, its state or an attribute of it)
-      const hit = ruleSubjects(b.x).map((y) => ({ k: y.id, a: y.attr || null, s: cmpLane(one, side, y.id, y.attr || null).find((l, i) => i > 0 && l.t === b.t) })).find((y) => y.s);
+      const hit = ruleSubjects(b.x).map((y) => ({ k: y.id, a: y.attr || null, s: cmpLane(one, side, y.id, y.attr || null).find((l, i) => i > 0 && l.t === b.t && (b.r.lid === undefined || l.lid === b.r.lid)) })).find((y) => y.s);
       return hit ? `<span class="cmpen" title="${esc(hit.k)}">${esc(this._subjName(hit.k, hit.a))}</span> → ${esc(hit.a ? String(this._subjVal(hit.k, hit.a, hit.s.s)) : this._fmtState(hit.k, hit.s.s))}` : '';
     },
     // why neither version breaks what was broken in the record. as: what they take for granted (compare.js cmpRecordPut)
@@ -448,7 +451,7 @@ export const comparePart = {
       if (c.phase === 'run') return say('v-run', 'mdi:progress-clock', c.n > 1 ? T('cmp_run_n', { i: c.i, n: c.n }) : T('cmp_run')) + this._cmpSaidHtml(c);
       if (c.phase === 'err') return say('v-cant', OUT.cant[2], T('cmp_err', { e: esc(c.err) }));
       if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
-      const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some(cmpDiffers), shows = ones.some((x) => x.first), same = cmpSame(ones);
+      const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some(cmpDiffers), shows = ones.some((x) => x.first || (x.rest || []).some((d) => d.kind === 'order')), same = cmpSame(ones);
       // the whole, never better than its worst part
       const rows = ones.flatMap((x) => x.rows), many = ones.length > 1;
       // (0.39.0b8) a stretch with nothing in it to try the change on isn't "exactly the same" (lib/looked.js). (0.39.0b9) A rule that
@@ -533,7 +536,9 @@ export const comparePart = {
       return `<section class="fbsec cmpunk" data-key="unk"><h4>${T('cmp_h_unknown')}</h4><ul>${li}${by.size > 8 ? `<li>${esc(T('and_more', { n: by.size - 8 }))}</li>` : ''}</ul></section>`;
     },
     // what it does differently (0.39.0b10): the moments worth going to, for how long things were on, and the bars
-    _cmpShown(one) { return [...new Set(one.diffs.map((x) => x.key))].filter((k) => !k.includes(':') && this._hass.states[k]); },
+    _cmpShown(one) {
+      const order = one.first && one.first.kind === 'order' ? one.first.edited.map((x) => x.key) : [];
+      return [...new Set(order.concat(one.diffs.map((x) => x.key)))].filter((k) => !k.includes(':') && this._hass.states[k]); },
     // for how long something was on in the two versions: [{ k, state, s, e }], those that differ
     _cmpOns(one) {
       return this._cmpShown(one).slice(0, SHOWN).map((k) => { const a = cmpActive(k); if (!a) return null; const [s, e] = ['saved', 'edited'].map((v) => cmpTimeIn(cmpLane(one, v, k), a, one.end)); return s === e ? null : { k, state: a[0], s, e }; }).filter(Boolean);
@@ -541,6 +546,7 @@ export const comparePart = {
     // (0.39.0b11) what happens differently, in a sentence or two, for wherever an answer says no more than that every check passes: for how
     // long something is on, and the first values it is done with; else only that it is different
     _cmpDiffSays(one) {
+      if (one && one.first && one.first.kind === 'order') return this._cmpFirstSays(one);
       if (one && !one.first && one.rest && one.rest.length) return this._cmpRestSays(one);
       const v = one && one.saved ? cmpValued(one)[0] : null, vals = v ? cmpValued(one).filter((x) => x.key === v.key) : [];
       return [this._cmpLonger(one), v ? T('cmp_valued', { name: `<b>${esc(this._boxName(v.key))}</b>`, vals: this._cmpVals(v.key, vals) }) : ''].filter(Boolean).join(' ') || T('cmp_s_diff');
@@ -549,10 +555,19 @@ export const comparePart = {
     // another time, something only the log has. x: which of them (the first that says the most: what was asked, before what followed from it)
     _cmpRestSays(one, x) {
       const l = one.rest || [], start = x ? '' : this._cmpStartSays(one);
-      x = x || l.find((y) => y.kind === 'call') || (start ? null : l[0]);
+      x = x || l.find((y) => y.kind === 'order' || y.kind === 'call') || (start ? null : l[0]);
       if (!x) return start;
       const nm = (k) => `<b title="${esc(k)}">${esc(this._boxName(k))}</b>`, cut = (s) => (s.length > 140 ? s.slice(0, 139) + '…' : s), val = (v) => (v != null && typeof v === 'object' ? JSON.stringify(v) : String(v));
       const data = (d) => Object.entries(d || {}).map(([k, v]) => `${k}: ${val(v)}`).join(', '), names = (ids) => ids.filter((k) => !k.includes(':')).map((k) => this._boxName(k)).join(', ');
+      if (x.kind === 'order') {
+        const step = (r) => {
+          if (r.kind === 'state') return nm(r.key) + ' → ' + esc(this._fmtState(r.key, r.what[0]) + (r.what[1] && Object.keys(r.what[1]).length ? ' (' + cut(data(r.what[1])) + ')' : ''));
+          if (r.kind === 'call') return nm(r.key) + ' · ' + esc(cut([r.what[0], names(r.what[1]), data(r.what[2])].filter(Boolean).join(' · ')));
+          return (r.key ? nm(r.key) + ' · ' : '') + esc(cut(val(r.what)));
+        };
+        const seq = (rows) => rows.slice(0, 2).map(step).join(' · ' + T('cmp_then') + ' · ') || T('cmp_nothing');
+        return T('cmp_order', { t: esc(this._cmpWhen(x.t, one)), two: this._cmpTwo(seq(x.saved), seq(x.edited), one.sides) });
+      }
       const words = { call: (r) => [names(r.what[1]), data(r.what[2])].filter(Boolean).join(' · ') || T('cmp_rest_bare'), run: (r) => (r.what[1] == null ? T('cmp_rest_ran', { how: r.what[0] || '' }) : T('cmp_rest_ran_till', { how: r.what[0] || '', t: this._cmpWhen(r.what[1], one) })), state: (r) => `→ ${this._fmtState(r.key, r.what[0])}${r.what[1] ? ' (' + data(r.what[1]) + ')' : ''}`, event: (r) => unhtml(this._cmpOther(r.e)), mqtt: (r) => unhtml(this._cmpOther(r.e)) }[x.kind];
       const side = (rows) => (rows.length ? esc(cut(rows.map(words).join('; '))) : T('cmp_nothing')), two = this._cmpTwo(side(x.saved), side(x.edited), one.sides), t = `<span class="cmpt">${esc(this._cmpWhen(x.t, one))}</span>`;
       if (x.kind !== 'call') return x.kind === 'run' ? T('cmp_rest_run', { who: nm(x.key), t, two }) : T('cmp_rest_other', { what: x.kind === 'state' ? nm(x.key) : esc(x.kind === 'mqtt' ? 'MQTT' : T('cmp_rest_event')), t, two });
@@ -578,8 +593,10 @@ export const comparePart = {
     _cmpMoments(one) {
       const f = one.first, b = cmpBreak(one, 'edited', ['broken']) || cmpBreak(one, 'edited', ['already']), out = [];
       if (f) out.push({ at: 'first', t: f.t, says: this._cmpFirstSays(one), notes: [T('cmp_n_first')], word: T('cmp_k_first'), log: one[f.edited.length ? 'edited' : 'saved'].log, lid: (f.edited[0] || f.saved[0]).lid });
-      if (b && f && b.t === f.t) { out[0].notes.push(T('cmp_n_broken')); out[0].bad = true; out[0].word = T('cmp_k_bad'); }
-      else if (b) { const log = one.edited.log, e = log.filter((x) => x.kind === 'state' && x.t === b.t && ruleEnts(b.x).includes(x.key)).pop(); out.push({ at: 'break', t: b.t, says: this._cmpBreakSays(one, 'edited', b), notes: [T('cmp_n_broken')], word: T('cmp_k_bad'), bad: true, log, lid: e ? e.id : null }); }
+      const order = (one.rest || []).find((x) => x.kind === 'order');
+      if (order && (!b || b.t !== order.t)) out.push({ at: 'first', t: order.t, says: '', notes: [T('cmp_n_first')], word: T('cmp_k_first'), log: one.edited.log, lid: order.edited[0] && order.edited[0].e && order.edited[0].e.id });
+      if (b && f && b.t === f.t && f.kind !== 'order') { out[0].notes.push(T('cmp_n_broken')); out[0].bad = true; out[0].word = T('cmp_k_bad'); }
+      else if (b) { const log = one.edited.log, e = b.r.lid !== undefined ? log.find((x) => x.id === b.r.lid) : log.filter((x) => x.kind === 'state' && x.t === b.t && ruleEnts(b.x).includes(x.key)).pop(); out.push({ at: 'break', t: b.t, says: this._cmpBreakSays(one, 'edited', b), notes: [T('cmp_n_broken')], word: T('cmp_k_bad'), bad: true, log, lid: e ? e.id : null }); }
       return out.sort((x, y) => x.t - y.t);
     },
     // (0.39.0b13) the recorded changes that were taken for the automations' own, and why each: those that are worked out come first, and of
@@ -599,7 +616,7 @@ export const comparePart = {
       // (0.39.0b16) nothing done to the home differently: said as "the same" only where nothing at all differs (compare.js cmpPut, same), with what
       // does differ listed where something does, and as what can be told where the sandbox couldn't follow all of it
       const rest = (one.rest || []).slice().sort((p, q) => (q.kind === 'call') - (p.kind === 'call')), more = rest.length > SHOWN ? `<p class="muted">${esc(P('cmp_m_more', rest.length - SHOWN))}</p>` : '';
-      const none = rest.length ? `<p class="cmpno">${T('cmp_no_diff_rest')}</p><ul class="cmpms cmprest">${rest.slice(0, SHOWN).map((x, i) => `<li class="cmpm" data-key="r-${i}"><div class="cmpmw">${this._cmpRestSays(one, x)}</div></li>`).join('')}</ul>${more}` : `<p class="cmpno">${one.same === true ? T('cmp_no_diff') : T('cmp_no_diff_cant')}</p>`;
+      const none = rest.length ? `<p class="cmpno">${rest.some((x) => x.kind === 'order') ? '' : T('cmp_no_diff_rest')}</p><ul class="cmpms cmprest">${rest.slice(0, SHOWN).map((x, i) => `<li class="cmpm" data-key="r-${i}"><div class="cmpmw">${this._cmpRestSays(one, x)}</div></li>`).join('')}</ul>${more}` : `<p class="cmpno">${one.same === true ? T('cmp_no_diff') : T('cmp_no_diff_cant')}</p>`;
       if (!f) return `<section class="fbsec cmpw1" data-key="what">${head}${li ? `<ul class="cmpms">${li}</ul>` : ''}${none}${!rest.length && this._cmpStartSays(one) ? `<p class="cmpst">${this._cmpStartSays(one)}</p>` : ''}${cover}</section>`;
       // (each value it is done with that is another, by name: the bars below are of states)
       const vs = cmpValued(one), vals = vs.slice(0, SHOWN).map((v) => `<p class="cmpon" data-key="val-${esc(v.key + v.attr)}"><b title="${esc(v.key)}">${esc(this._subjName(v.key, v.attr))}</b>: ${this._cmpTwo(...[v.saved, v.edited].map((x) => (x == null ? T('cmp_val_none') : esc(String(this._subjVal(v.key, v.attr, x))))), one.sides)}</p>`).join('') + (vs.length > SHOWN ? `<p class="muted">${esc(P('cmp_more_vals', vs.length - SHOWN))}</p>` : '');

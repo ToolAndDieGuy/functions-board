@@ -8,6 +8,7 @@ import { T } from '../i18n.js';
 import { ATTR_SETUP, ATTR_SKIP } from './values.js';
 
 const FIXED = new Set([...ATTR_SETUP, ...ATTR_SKIP].filter((k) => k !== 'mode')), ALL = ['', '*'];
+export const vagueRead = (map) => (id, a) => { const e = map.get(id); return !!e && [...e].some((k) => covers(k, a)); };
 const covers = (k, a) => (k === '*' ? a !== '' && !FIXED.has(a) && !/(^|_)(modes|list|options|sources)$/.test(a) : k.endsWith('*') ? a.startsWith(k.slice(0, -1)) : k === a);
 const isIn = (b, a) => !!b && !b.sure.has(a) && [...b.of].some((k) => covers(k, a));
 export const vagueWords = (l) => [...l].map((k) => (k === '' ? T('sbx_vague_state') : k === '*' ? T('sbx_vague_all') : k)).join(', ');
@@ -71,7 +72,7 @@ export const engineVague = {
   },
   isVague(id, a) { return isIn(this.vague.get(id), a); },
   // was this ever unknown in this run? (a rule is held to all of it)
-  everVague(id, a) { const e = this.wasVague.get(id); return !!e && [...e].some((k) => covers(k, a)); },
+  everVague(id, a) { return vagueRead(this.wasVague)(id, a); },
   _lean(id, a) { if (this.unheard) return; if (!this.leaned.has(id)) this.leaned.set(id, new Set()); this.leaned.get(id).add(a); },
   // read to be handed on, or written down: nothing goes by it yet
   _quiet(fn) { this.unheard++; try { return fn(); } finally { this.unheard--; } },

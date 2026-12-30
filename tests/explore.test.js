@@ -20,6 +20,27 @@ const mkOf = (items, states, more) => () => new L.Sandbox(opts(withOn(items, sta
 const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.id}=${s.state}`).join(',');
 
 (async () => {
+  {
+    const pump = 'input_boolean.pump', states = { ...home, [pump]: S('off'), [LAMP]: S('on', { supported_color_modes: ['hs'], color_mode: 'hs', brightness: 20, hs_color: [10, 10] }) };
+    const go = { op: 'set', id: MOTION, state: 'on' }, plans = [[go], [{ wait: 15000 }, go]];
+    const run = async (data, loop = false) => {
+      const items = [auto('watch', { triggers: [on(MOTION, 'on')], actions: [{ ...call('light.turn_on', LAMP), data }, { condition: 'numeric_state', entity_id: LAMP, attribute: 'brightness', below: 50 }, call('input_boolean.turn_on', pump), ...(loop ? [call('input_boolean.turn_on', GUEST)] : [])] })];
+      if (loop) items.push(auto('loop', { mode: 'parallel', max: 1000, triggers: [{ trigger: 'state', entity_id: GUEST }], actions: [call('input_boolean.toggle', GUEST)] }));
+      const ex = L.reachNew(items.map((x) => x.id));
+      await L.sbxShakeRun(mkOf(items, states), ex, plans, { tz: TZ });
+      const r = L.reachResult(ex), scenario = r.incomplete[0] || r.all.get(r.outcomes[0].key);
+      const c = L.cleanCheck({ id: 'c', name: 'Example', at: T0, items: items.map((x) => x.id), start: states, steps: scenario.steps, answers: [], expect: [{ k: 'state', id: pump, state: 'on' }] });
+      const check = await L.runCheck(c, opts(withOn(items, states), items));
+      return { runs: ex.runs, uncertain: scenario.out.uncertain, offered: L.outcomeExpect(scenario.out), check: check.unsure, ok: check.ok, outcomes: r.outcomes.length, loops: r.loops.length };
+    };
+    const yes = await run({ brightness: 20 }), dim = await run({ profile: 'relax' }), cut = await run({ brightness: 20 }, true);
+    const pumpRule = (rows) => L.suggestRules(rows, states).find((s) => s.x.id === pump);
+    check('0.39.0b16 Evidence permits a known decision and its suggestion', yes.ok && yes.outcomes && yes.offered.some((x) => x.id === pump) && pumpRule(yes.runs)?.n === 2, yes.check);
+    check('0.39.0b16 Evidence excludes a decision on unknown brightness and a truncated run', /brightness/.test(dim.uncertain) && cut.loops && [dim, cut].every((x) => x.check === x.uncertain && !x.outcomes && !x.offered.length && !pumpRule(x.runs)), [dim.check, dim.uncertain, cut.check, cut.uncertain]);
+    check('0.39.0b16 Evidence missing from a reduced trace cannot support a suggestion', !pumpRule(yes.runs.map(({ evidence, ...rest }) => rest)) && !L.outcomeExpect({ states: [{ id: pump, state: 'on' }] }).length);
+    const mixed = pumpRule([...yes.runs, ...dim.runs, ...cut.runs]);
+    check('0.39.0b16 Evidence counts incomplete support as open', mixed && mixed.n === 2 && mixed.of === 6 && mixed.open === 4, mixed);
+  }
   const lightOn = auto('light_on', { triggers: [on(MOTION, 'on')], actions: [call('light.turn_on', LAMP)] });
   const lightOff = auto('light_off', { triggers: [on(MOTION, 'off', { for: '00:05:00' })], actions: [call('light.turn_off', LAMP)] });
   const guest = auto('guest', { triggers: [on(MOTION, 'on')], conditions: [{ condition: 'state', entity_id: GUEST, state: 'on' }], actions: [call('fan.turn_on', FAN)] });
@@ -219,19 +240,20 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
   const has = (x) => sug.some((s) => Object.entries(x).every(([k, v]) => s.x[k] === v));
   check('suggest: what answers what, read from the scenarios: the light comes on with motion', has({ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 10 }), sug.map((s) => s.x));
   check('suggest: each is shown by at least two scenarios and broken by none', sug.every((s) => s.n >= 2 && s.of === ex.runs.length) && sug.length <= 8, sug);
-  const once = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+  const evidence = { asked: null, gaps: [] }; // Synthetic, complete scenario traces below.
+  const once = (t0) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
   {
     // (0.39.0b16, an outside audit, F) motion again two seconds before the scenario ends: whether the lamp answers that in time isn't known. Each of
     // these was counted as showing the rule, by its first answer: "shown by 2 scenarios of 2"
-    const cut = (t0) => ({ t0, end: t0 + 100000, log: [...once(t0).log, { id: 3, t: t0 + 50000, key: LAMP, from: 'on', to: 'off', you: false, set: true }, { id: 4, t: t0 + 60000, key: MOTION, from: 'on', to: 'off', you: true, set: false }, { id: 5, t: t0 + 98000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] });
+    const cut = (t0) => ({ evidence, t0, end: t0 + 100000, log: [...once(t0).log, { id: 3, t: t0 + 50000, key: LAMP, from: 'on', to: 'off', you: false, set: true }, { id: 4, t: t0 + 60000, key: MOTION, from: 'on', to: 'off', you: true, set: false }, { id: 5, t: t0 + 98000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] });
     const lit = (l) => L.suggestRules(l, home, []).find((x) => x.x.k === 'within' && x.x.id === LAMP && x.x.other === MOTION), none = lit([cut(0), cut(500000)]), lone = lit([cut(0), once(500000)]), some = lit([cut(0), cut(500000), once(1000000), once(1500000)]), all = lit([once(0), once(500000)]);
     check('0.39.0b16 (F) a scenario that ends before the rule\'s time is up shows nothing of the rule: two of those offer none, nor does one beside a single scenario that shows it, and beside two that do show it they are counted apart', !none && !lone && !!some && [some.n, some.of, some.open].join() === '2,4,2' && [all.n, all.of, all.open].join() === '2,2,0', [none, lone, some, all]);
   }
   check('suggest: one scenario alone doesn\'t make a rule; two that show it do', L.suggestRules([once(0)], home, []).length === 0 && L.suggestRules([once(0), once(500000)], home, []).some((x) => x.x.k === 'within' && x.x.id === LAMP && x.n === 2), L.suggestRules([once(0)], home, []));
   // (after 0.39.0b13, an outside audit, D04) scenarios are counted, not how often it happened in them
   {
-    const stays = (t0, secs) => { let t = t0 + 1000; const log = []; secs.forEach((n, i) => { log.push({ id: 2 * i + 1, t, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2 * i + 2, t: t + n * 1000, key: LAMP, from: 'on', to: 'off', you: false, set: true }); t += n * 1000 + 60000; }); return { t0, end: t0 + 2e6, log }; }, of = (...runs) => { const x = L.suggestRules(runs, home, []).find((q) => q.x.k === 'atmost' && q.x.id === LAMP); return x ? [x.n, x.of, x.x.secs].join() : null; };
-    const one = of(stays(0, [100, 300, 200])), two = of(stays(0, [100, 300, 200]), stays(5e6, [50])), three = of(stays(0, [100, 300, 200]), stays(5e6, [50]), { t0: 1e7, end: 1.1e7, log: [] }), least = of(stays(0, [50]), stays(5e6, [300]));
+    const stays = (t0, secs) => { let t = t0 + 1000; const log = []; secs.forEach((n, i) => { log.push({ id: 2 * i + 1, t, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2 * i + 2, t: t + n * 1000, key: LAMP, from: 'on', to: 'off', you: false, set: true }); t += n * 1000 + 60000; }); return { evidence, t0, end: t0 + 2e6, log }; }, of = (...runs) => { const x = L.suggestRules(runs, home, []).find((q) => q.x.k === 'atmost' && q.x.id === LAMP); return x ? [x.n, x.of, x.x.secs].join() : null; };
+    const one = of(stays(0, [100, 300, 200])), two = of(stays(0, [100, 300, 200]), stays(5e6, [50])), three = of(stays(0, [100, 300, 200]), stays(5e6, [50]), { evidence, t0: 1e7, end: 1.1e7, log: [] }), least = of(stays(0, [50]), stays(5e6, [300]));
     check('0.39.0b14 (D04) suggest: three times in one scenario is one scenario, and no rule; with another it is 2 of 2, and 2 of 3 beside one without it, for as long as the longest', one === null && two === three.replace(',3,', ',2,') && two.startsWith('2,2,') && two === least, [one, two, three, least]);
     // (0.39.0b16) how many show it is counted by holding the rule to each scenario; in which of them the function was seen doing it is what
     // the scenarios kept here say. A lamp somebody turned on, which the function turned off, shows nothing of how long the function leaves it on
@@ -240,14 +262,14 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     check('0.39.0b16 suggest: twice in one scenario, beside one in which somebody else turned it on, is one scenario of the function\'s and no rule; with another of its own it is 2 of 3', lone === null && !!beside && beside.startsWith('2,3,'), [lone, beside]);
   }
   // (0.39.0b8) two things answer motion: a light coming on, seen twice, and a fan's mode, seen every time: the state comes first
-  const fan = 'fan.f', lit = (t0, on) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1400, key: fan, from: 'on', to: 'on', attrs: { preset_mode: 'high' }, you: false, set: true }]
+  const fan = 'fan.f', lit = (t0, on) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1400, key: fan, from: 'on', to: 'on', attrs: { preset_mode: 'high' }, you: false, set: true }]
     .concat(on ? [{ id: 3, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] : []) });
   const dark = (a) => [once(0), once(500000), Object.assign(once(900000), { vague: (id, attr) => id === LAMP && attr === a })];
   check('0.39.0b16 suggest: a rule about what wasn\'t known in one of the scenarios isn\'t offered, and one about the rest of it is', !L.suggestRules(dark(''), home, []).some((x) => x.x.id === LAMP) && L.suggestRules(dark('brightness'), home, []).some((x) => x.x.id === LAMP && x.n === 3), [dark('')].map((r) => L.suggestRules(r, home, [])));
   const both = L.suggestRules([lit(0, true), lit(500000, true), lit(1000000), lit(1500000)], Object.assign({}, home, { [LAMP]: S('on'), [fan]: S('on', { preset_mode: 'low' }) }), []).filter((y) => y.x.k === 'within');
   check('0.39.0b8 suggest: rules about states come before those about an attribute, however often each was seen', both.length === 2 && both[0].x.id === LAMP && !both[0].x.attr && both[1].x.attr === 'preset_mode' && both[1].n > both[0].n, both.map((y) => [y.x.id, y.x.attr, y.n]));
   check('suggest: a rule the function has already is not offered again', !L.suggestRules(ex.runs, withOn(items), [{ k: 'within', id: LAMP, is: 'on', other: MOTION, otherIs: 'on', secs: 30 }]).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
-  check('suggest: nothing is offered that a scenario breaks', !L.suggestRules(ex.runs.concat([{ t0: 0, end: 100000, log: [{ id: 1, t: 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] }]), withOn(items), []).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
+  check('suggest: nothing is offered that a scenario breaks', !L.suggestRules(ex.runs.concat([{ evidence, t0: 0, end: 100000, log: [{ id: 1, t: 1000, key: MOTION, from: 'off', to: 'on', you: true, set: false }] }]), withOn(items), []).some((s) => s.x.k === 'within' && s.x.id === LAMP && s.x.otherIs === 'on'));
 
   // ---- (0.39.0b3) a change that leaves the state as it was: an attribute set (a thermostat's fan, a light's brightness).
   // Found on a real home: stove on → the thermostat's fan on was offered as "the thermostat must be heat within 10 s"
@@ -271,21 +293,21 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const look2 = L.reachLook(e2);
     check('reach: scenarios that end with another fan mode end another way', JSON.stringify(look2.out.attrs) === JSON.stringify([{ id: ZONE, attrs: { fan_mode: 'auto' } }]) && L.sigOf(look.out) !== L.sigOf(Object.assign({}, look.out, { attrs: look2.out.attrs })) && L.sigOf(look.out) === L.sigOf(JSON.parse(JSON.stringify(look.out))), [look.out, look2.out]);
     // a measurement at one exact number is no start for a rule, and no answer to one
-    const num = (t0, v) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: AIR, from: '700', to: v, you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+    const num = (t0, v) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: AIR, from: '700', to: v, you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
     check('suggest: a measurement at one exact number is no start for a rule ("when it becomes 1,101 ppm")', L.suggestRules([num(0, '1101'), num(500000, '1101')], hm, []).length === 0, L.suggestRules([num(0, '1101'), num(500000, '1101')], hm, []).map((x) => x.x));
-    const same = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: ZONE, from: 'heat', to: 'heat', you: false, set: true, attrs: { fan_mode: 'on' } }, { id: 3, t: t0 + 2000, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
+    const same = (t0) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: ZONE, from: 'heat', to: 'heat', you: false, set: true, attrs: { fan_mode: 'on' } }, { id: 3, t: t0 + 2000, key: LAMP, from: 'off', to: 'on', you: false, set: true }] });
     const sg2 = L.suggestRules([same(0), same(500000)], hm, []);
     check('suggest: ... while what did change state right after it is still read', sg2.length === 2 && sg2.some((q) => q.x.id === LAMP && !q.x.attr && q.x.other === HOB) && sg2.some((q) => q.x.id === ZONE && q.x.attr === 'fan_mode'), sg2.map((x) => x.x));
     // a brightness is a number: no rule of it, as of no measurement
-    const dim = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80, effect: 'calm' } }] });
+    const dim = (t0) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: HOB, from: 'off', to: 'on', you: true, set: false }, { id: 2, t: t0 + 1500, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80, effect: 'calm' } }] });
     const sg4 = L.suggestRules([dim(0), dim(500000)], Object.assign({}, hm, { [LAMP]: S('on', { brightness: 255, effect: 'none' }) }), []);
     check('suggest: of the attributes set, one that is a number makes no rule; one that is a word does', sg4.length === 1 && sg4[0].x.attr === 'effect' && sg4[0].x.is === 'calm', sg4.map((x) => x.x));
     // what the scenario itself set of an attribute can be what a rule starts from
-    const mode = (t0) => ({ t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: ZONE, from: 'heat', to: 'heat', you: true, set: false, attrs: { preset_mode: 'away' } }, { id: 2, t: t0 + 1500, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
+    const mode = (t0) => ({ evidence, t0, end: t0 + 100000, log: [{ id: 1, t: t0 + 1000, key: ZONE, from: 'heat', to: 'heat', you: true, set: false, attrs: { preset_mode: 'away' } }, { id: 2, t: t0 + 1500, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
     const sg5 = L.suggestRules([mode(0), mode(500000)], Object.assign({}, hm, { [LAMP]: S('on') }), []);
     check('suggest: an attribute the scenario set can be what a rule starts from', sg5.some((q) => JSON.stringify(q.x) === JSON.stringify({ k: 'within', id: LAMP, is: 'off', other: ZONE, otherAttr: 'preset_mode', otherIs: 'away', secs: 10 })), sg5.map((x) => x.x));
     // how long something stays as an automation put it isn't cut short by an attribute set meanwhile
-    const stay = (t0) => ({ t0, end: t0 + 400000, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2, t: t0 + 100000, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80 } }, { id: 3, t: t0 + 200000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
+    const stay = (t0) => ({ evidence, t0, end: t0 + 400000, log: [{ id: 1, t: t0 + 1000, key: LAMP, from: 'off', to: 'on', you: false, set: true }, { id: 2, t: t0 + 100000, key: LAMP, from: 'on', to: 'on', you: false, set: true, attrs: { brightness: 80 } }, { id: 3, t: t0 + 200000, key: LAMP, from: 'on', to: 'off', you: false, set: true }] });
     const sg3 = L.suggestRules([stay(0), stay(1000000)], hm, []).find((x) => x.x.k === 'atmost' && x.x.id === LAMP);
     check('suggest: how long something stays on isn\'t cut short by its brightness being set meanwhile', !!sg3 && sg3.x.secs === 300 && sg3.n === 2, sg3);
   }

@@ -10,6 +10,8 @@ import { runStep, sbxCoverage, sbxTries, setKey } from './explore.js';
 import { sbxStep } from './effects.js';
 import { durMs, numWhole, sbxOtherOf, sbxTplStates, tzParts, WD } from './values.js';
 import { didBy, endOf, endStates, heldIn, leftBy, wholeSig } from './outcome.js';
+import { evidenceComplete, evidenceReason, runEvidence } from './evidence.js';
+import { vagueRead } from './engine_vague.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
@@ -51,14 +53,18 @@ export function reachLook(eng) {
     ends: [...new Set([...ran, ...halted])].sort().map((id) => endOf(id, eng.log, going)).filter(Boolean).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)),
   };
   // (that it was stopped as a loop is the log's to say: `halted` is so only until the next thing is done to it)
-  return { started, ran, out, unknown, asked, loop: !!eng.halted || eng.log.some((e) => e.gap === 'halted'), last, log, sc: null };
+  // Explore answers prompts with a placeholder. Only a captured answer can settle a check.
+  const evidence = runEvidence(eng, { asked: asked ? eng.log.find((e) => e.kind === 'ask').text || '?' : null, name: eng.o.name });
+  out.evidence = evidence;
+  if (!evidenceComplete(evidence)) out.uncertain = evidenceReason(evidence, eng.o.name);
+  return { started, ran, out, unknown, asked, evidence, loop: !!eng.halted || eng.log.some((e) => e.gap === 'halted'), last, log, sc: null };
 }
 
 // what a search is about. targets: the automations and scripts to find a way to start; goals: [{ key, kind, goal(eng) → what
 // was found or null, sets: states to try besides, x: what it is }]
 export const reachNew = (targets, goals = []) => ({
   tried: 0, ms: 0, singles: null, targets: new Map(targets.map((id) => [id, { id, level: 0, sc: null, conds: new Map() }])),
-  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null, idle: new Map(), base: '[]',
+  goals: goals.map((g) => Object.assign({}, g, { found: null, tried: 0 })), loops: [], incomplete: new Map(), unknown: new Map(), asked: 0, runs: [], outcomes: new Map(), byCombo: new Map(), inert: [], orders: null, idle: new Map(), base: '[]',
 });
 // how a scenario ended, as one mark: what the function left changed and which of its pieces ran
 export const sigOf = (out) => canon([out.states.map((s) => [s.id, s.state]), out.ran, (out.attrs || []).map((a) => [a.id, a.attrs])]);
@@ -70,6 +76,17 @@ export function reachHarvest(ex, r, o = {}) {
   const waited = r.steps.slice(0, lastAct + 1).reduce((a, s) => a + (s.op === 'advance' ? s.ms : 0), 0);
   const sc = { steps: r.steps, t0: eng.t0, stop: look.last, lastT: eng.t0 + waited, acts, cost: (acts + (o.inner && r.steps.some((s) => s.op === 'run' && o.inner.has(s.id)) ? 20 : 0)) * 1e9 + (lastAct + 1) * 1e6 + Math.min(999999, Math.round(waited / 1000)), out: look.out, reads: [...eng.reads], did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 };
   ex.tried++;
+  look.sc = sc;
+  if (look.loop) { if (!ex.loops.length) ex.loops.push(sc); else if (sc.cost < ex.loops[0].cost) ex.loops[0] = sc; }
+  look.unknown.forEach((u) => { if (!ex.unknown.has(u.svc)) ex.unknown.set(u.svc, { svc: u.svc, by: u.by, sc }); });
+  if (look.asked) ex.asked++;
+  if (ex.runs.length < RUNS_KEPT) ex.runs.push({ t0: eng.t0, end: eng.now, log: look.log, evidence: look.evidence, vague: eng.wasVague.size ? vagueRead(eng.wasVague) : null });
+  // One admission point for positive evidence. Keep an inspectable example per reason.
+  if (!evidenceComplete(look.evidence)) {
+    const why = look.out.uncertain, prev = ex.incomplete.get(why);
+    if (!prev || sc.cost < prev.cost) ex.incomplete.set(why, sc);
+    return look;
+  }
   ex.targets.forEach((t) => {
     const lvl = look.ran.has(t.id) ? 2 : look.started.has(t.id) ? 1 : 0;
     if (lvl > t.level || (lvl && lvl === t.level && sc.cost < t.sc.cost)) { t.level = lvl; t.sc = sc; }
@@ -81,11 +98,6 @@ export function reachHarvest(ex, r, o = {}) {
     const hit = g.goal(eng);
     if (hit) g.found = { steps: seekTrim(r.steps, eng.t0, Math.min(eng.now, Math.max(hit.until || hit.t, hit.t) + AFTER)), hit, acts, at: eng.t0 };
   });
-  look.sc = sc;
-  if (look.loop) { if (!ex.loops.length) ex.loops.push(sc); else if (sc.cost < ex.loops[0].cost) ex.loops[0] = sc; }
-  look.unknown.forEach((u) => { if (!ex.unknown.has(u.svc)) ex.unknown.set(u.svc, { svc: u.svc, by: u.by, sc }); });
-  if (look.asked) ex.asked++;
-  if (ex.runs.length < RUNS_KEPT) ex.runs.push({ t0: eng.t0, end: eng.now, log: look.log, vague: eng.wasVague.size ? (id, a) => eng.everVague(id, a) : null });
   if (o.shake) {
     const sig = sigOf(look.out), m = ex.outcomes.get(sig) || { n: 0, sc, out: look.out, span: new Map() };
     m.n++; spanOf(m.span, sc); if (sc.cost < m.sc.cost) m.sc = sc;
@@ -130,7 +142,7 @@ async function reachIdle(mk, ex, base, halt) {
     if (!ex.idle.has(ms)) await sbxSeek(mk, () => null, Object.assign({}, base, { singles: false, random: false, plans: [ms > DAY && ms - before > 36e5 ? [{ wait: ms - before - 36e5 }] : []], max: 1, budget: 5000, stopped: halt, onRun: (r) => idleOf(ex, r.eng) }));
   }
 }
-const idleOf = (ex, eng) => { ex.idle.set(eng.now - eng.t0, { out: reachLook(eng).out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 }); };
+const idleOf = (ex, eng) => { const { out } = reachLook(eng); if (evidenceComplete(out.evidence)) ex.idle.set(eng.now - eng.t0, { out, at: eng.t0, did: didBy(eng, sbxGoing(eng)), end: endStates(eng), held: heldIn(eng), ms: eng.now - eng.t0 }); };
 // a scenario as it is shown and kept: its steps up to a minute after the last thing the function did (whole: or after the
 // last thing done to it, when that is later: a shake's scenario is all of what it set)
 // (after 0.39.0b14) ... or all of it, where something the function sets, in it or in a day with nothing done, isn't as it began at the end: how
@@ -263,7 +275,7 @@ export async function sbxReach(mk, ex, o = {}) {
     const all = [reads(t.id), ...up.map((c) => reads(c.id))], only = (s) => all.some((f) => f(s)), n = acts.filter(only).length;
     t.none = !n;
     if (!n || done()) continue;
-    const goal = (eng) => { const l = reachLook(eng); return l.ran.has(t.id) ? { t: l.last, until: l.last } : null; };
+    const goal = (eng) => { const l = reachLook(eng); return evidenceComplete(l.evidence) && l.ran.has(t.id) ? { t: l.last, until: l.last } : null; };
     const r = await sbxSeek(mk, goal, base({ only, singles: false, plans: (up.length ? up : [{ id: t.id, cfg: cfgOf(t.id) }]).flatMap((c) => reachPlans(c.cfg, acts.filter(reads(c.id)), (id) => probe.get(id), { now: probe.now, tz: o.tz })), max: 150, budget: Math.max(1500, left() / (open().length + 1)), shrink: 1500 }));
     t.tried = (t.tried || 0) + r.tried;
     if (r.tried >= Math.min(LOOKED, n)) t.looked = true;
@@ -271,7 +283,7 @@ export async function sbxReach(mk, ex, o = {}) {
   // 4. what it was given to find, each with what it is about
   for (const g of ex.goals) {
     if (done() || g.found) continue;
-    const r = await sbxSeek(mk, g.goal, base({ sets: g.sets, singles: false, max: 300, budget: Math.max(1500, left() / (ex.goals.filter((x) => !x.found).length + 1)), shrink: 1500 }));
+    const r = await sbxSeek(mk, (eng) => { const hit = g.goal(eng); return hit && evidenceComplete(reachLook(eng).evidence) ? hit : null; }, base({ sets: g.sets, singles: false, max: 300, budget: Math.max(1500, left() / (ex.goals.filter((x) => !x.found).length + 1)), shrink: 1500 }));
     g.tried += r.tried;
     if (r.found && (!g.found || r.found.steps.length <= g.found.steps.length)) g.found = { steps: r.found.steps, hit: r.found.hit, acts: r.found.steps.filter((s) => s.op !== 'advance').length, at: r.found.eng.t0 };
   }
@@ -289,7 +301,7 @@ export async function sbxReach(mk, ex, o = {}) {
   const trim = Date.now() + Math.max(3000, budget * 0.3);
   for (const t of ex.targets.values()) {
     if (halt() || Date.now() > trim || !t.sc || t.sc.acts < 2 || t.sc.cut) continue;
-    const lvl = t.level, goal = (eng) => { const l = reachLook(eng); return (lvl === 2 ? l.ran : l.started).has(t.id) ? { t: l.last, until: l.last } : null; };
+    const lvl = t.level, goal = (eng) => { const l = reachLook(eng); return evidenceComplete(l.evidence) && (lvl === 2 ? l.ran : l.started).has(t.id) ? { t: l.last, until: l.last } : null; };
     await sbxSeek(mk, goal, base({ singles: false, random: false, plans: [seekPlan(reachSteps(t.sc))], bare: true, max: 40, budget: 2500, shrink: 1500, stopped: halt }));
     if (t.sc) t.sc.cut = true;
   }
@@ -302,7 +314,7 @@ export async function sbxReach(mk, ex, o = {}) {
 // shaken (setKey). Each of those is then tried for whether it made any difference: a few of the scenarios that set it are played again
 // without it, and it is said to have made none only when every one of them ended as before
 // (after 0.39.0b13: and went as before: what decided only how long the lamp was on was said to make no difference)
-const allOf = (look) => sigOf(look.out) + wholeSig(look.sc);
+const allOf = (look) => !evidenceComplete(look.evidence) ? null : sigOf(look.out) + wholeSig(look.sc);
 export async function sbxShakeRun(mk, ex, plans, o = {}) {
   const began = Date.now(), probe = mk();
   await probe.start();
@@ -317,13 +329,13 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
       const with1 = plans.map((p, i) => ({ p, i })).filter((x) => x.p.some((s) => s.op === 'set' && setKey(s) === id)), pick = with1.filter((x, j) => j % Math.max(1, Math.floor(with1.length / 6)) === 0).slice(0, 6), got = [];
       if (pick.length < 3) continue;
       await sbxSeek(mk, () => null, Object.assign({}, of, { plans: pick.map((x) => x.p.filter((s) => !(s.op === 'set' && setKey(s) === id))), max: pick.length, budget: 15000, onRun: (r) => { got.push(allOf(reachHarvest(ex, r, { cfgOf, inner }))); } }));
-      if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);
+      if (got.length === pick.length && got.every((g, j) => g != null && g === sigs[pick[j].i])) inert.push(id);
     }
     ex.inert = inert;
     // the same things set, ending two ways: each such pair of scenarios is cut down, one thing at a time left out of both,
     // for as long as the two still end differently. What is left is what the order, or the time between, decides
     const until = Date.now() + (o.reduce || 20000), halt = () => Date.now() > until || (o.stopped && o.stopped());
-    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && setKey(s) === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf, inner }); got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
+    const play = async (sc, id) => { let got = null; await sbxSeek(mk, () => null, Object.assign({}, of, { plans: [seekPlan(sc.steps.filter((s) => !(s.op === 'set' && setKey(s) === id)))], bare: true, max: 1, budget: 10000, onRun: (r) => { const l = reachHarvest(ex, r, { cfgOf, inner }); if (evidenceComplete(l.evidence)) got = { sig: sigOf(l.out), sc: l.sc }; } })); return got; };
     const cands = [...ex.byCombo].filter(([, m]) => m.size > 1).map(([ck, m]) => ({ ids: [...new Set(JSON.parse(ck).map((s) => s[0]))], two: [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2) })).sort((a, b) => a.ids.length - b.ids.length);
     const found = new Map();
     for (const c of cands.slice(0, 12)) {
@@ -346,7 +358,7 @@ export async function sbxShakeRun(mk, ex, plans, o = {}) {
 
 // what a search came to, as it is shown: each scenario worth keeping once, with what it reaches
 export function reachResult(ex) {
-  const scs = new Map(), add = (sc, what, whole) => { const steps = reachSteps(sc, whole, ex.idle.get(sc.ms)), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, held: sc.held, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
+  const scs = new Map(), add = (sc, what, whole) => { const steps = sc.out.uncertain ? sc.steps : reachSteps(sc, whole, ex.idle.get(sc.ms)), k = canon(steps), s = scs.get(k) || { key: k, steps, out: sc.out, at: sc.t0, reads: sc.reads || [], covers: [], did: sc.did, end: sc.end, held: sc.held, ms: sc.ms, idle: ex.idle.get(sc.ms) || null, none: actsOf(sc.steps) === ex.base }; if (what) s.covers.push(what); scs.set(k, s); return s; };
   const pieces = [...ex.targets.values()].map((t) => {
     const s = t.sc ? add(t.sc, t.level === 2 ? t.id : null) : null;
     return { id: t.id, level: t.level, looked: !!t.looked, none: !!t.none, key: s ? s.key : null, tried: ex.tried, never: [...t.conds].filter(([, m]) => m.f && !m.t).map(([p]) => +p.slice(2)) };
@@ -363,6 +375,7 @@ export function reachResult(ex) {
     scenarios: [...scs.values()].filter((s) => s.covers.length),
     all: scs,
     goals: ex.goals.map((g) => ({ key: g.key, kind: g.kind, x: g.x, found: g.found, tried: g.tried })),
+    incomplete: [...ex.incomplete.values()].map((sc) => add(sc, null)),
     loops: ex.loops.map((sc) => add(sc, null)), unknown: [...ex.unknown.values()].map((u) => ({ svc: u.svc, by: u.by, key: add(u.sc, null).key })), asked: ex.asked,
     outcomes: [...ex.outcomes.values()].sort((a, b) => b.n - a.n).map((m) => { const w = widest(m); return { n: m.n, out: m.out, key: add(m.sc, null, true).key, wide: w && Object.assign({}, w, { far: add(w.far, null, true).key }) }; }),
     orders: ex.orders ? ex.orders.list.map((f) => [f.a, f.b].map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))) : least.map(({ m }) => [...m.values()].sort((a, b) => a.cost - b.cost).slice(0, 2).map((sc) => ({ key: add(sc, null, true).key, out: sc.out }))),

@@ -5708,7 +5708,7 @@
  },
  {
   "name": "checks: a template that read the real house ignored (0.36.4, D25)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
   "find": "    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });",
   "replace": "",
   "suite": "sandbox",
@@ -18108,7 +18108,7 @@
  {
   "name": "compare: a rule still broken at the end isn't counted",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "  if (s0 != null) sure.push({ from: s0, to: end });\n",
+  "find": "  if (s0 != null) sure.push({ from: s0, to: end, lid });\n",
   "replace": "",
   "suite": "compare",
   "expect": "the rule: still together at the end"
@@ -18139,7 +18139,7 @@
  },
  {
   "name": "compare: what neither the check nor the home has is passed over",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
   "find": "  if (gone.size) gap('absent'",
   "replace": "  if (false) gap('absent'",
   "suite": "compare",
@@ -18333,7 +18333,7 @@
  {
   "name": "rules: a stretch still going at the end isn't counted",
   "file": "custom_components/functions_board/frontend/lib/sandbox/rules.js",
-  "find": "  if (s0 != null) sure.push({ from: s0, to: end });\n",
+  "find": "  if (s0 != null) sure.push({ from: s0, to: end, lid });\n",
   "replace": "",
   "suite": "rules",
   "expect": "at most: still on at the end counts"
@@ -18730,7 +18730,7 @@
  {
   "name": "heard: a message only a step waits for isn't asked about",
   "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
-  "find": "    if (everyTrigger(cfg).some((t) => platOf(t) === 'mqtt')) ask.add(id);\n",
+  "find": "    ask.add(id);\n",
   "replace": "",
   "suite": "compare",
   "expect": "heard: a message only a step waits for"
@@ -19139,7 +19139,7 @@
  {
   "name": "shake: nothing is ever found to make no difference",
   "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
-  "find": "if (got.length === pick.length && got.every((g, j) => g === sigs[pick[j].i])) inert.push(id);",
+  "find": "if (got.length === pick.length && got.every((g, j) => g != null && g === sigs[pick[j].i])) inert.push(id);",
   "replace": "if (false) inert.push(id);",
   "suite": "explore",
   "expect": "what made no difference is found by playing scenarios again without it"
@@ -25907,8 +25907,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 7;",
-  "replace": "export const ANSWERS = 8;",
+  "find": "export const ANSWERS = 8;",
+  "replace": "export const ANSWERS = 9;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -28189,7 +28189,7 @@
  },
  {
   "name": "call: what isn't there is said nothing of (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
   "find": "  eng.log.forEach((e) => { if (e.absent) gone.add(e.key); });\n",
   "replace": "",
   "suite": "services",
@@ -28261,7 +28261,7 @@
  },
  {
   "name": "call: what a service answers is nothing (0.39.0b16)",
-  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
   "find": "  eng.unanswered.forEach((svc) => gap('answer', { what: svc }));\n",
   "replace": "",
   "suite": "services",
@@ -28491,8 +28491,8 @@
  {
   "name": "compare: the same is what is left when nothing told differs (0.39.0b16, C)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "const same = diffs.length || rest.length ? false : saved.blind",
-  "replace": "const same = diffs.length ? false : saved.blind",
+  "find": "const same = first || rest.length || changed ? false : saved.blind",
+  "replace": "const same = first ? false : saved.blind",
   "suite": "compare",
   "expect": "a light asked for by another profile"
  },
@@ -28507,7 +28507,7 @@
  {
   "name": "claims: all that came of two runs isn't looked at (0.39.0b16, C)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "const rest = diffs.length ? [] : allDiff(",
+  "find": "const rest = first ? [] : allDiff(",
   "replace": "const rest = true ? [] : allDiff(",
   "suite": "claims",
   "expect": "is said only of two runs with the same lines"
@@ -28515,7 +28515,7 @@
  {
   "name": "compare, board: asked for differently is the same on the screen (0.39.0b16, C)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "const rest = diffs.length ? [] : allDiff(",
+  "find": "const rest = first ? [] : allDiff(",
   "replace": "const rest = true ? [] : allDiff(",
   "suite": "board-compare",
   "only": "0.39.0b16 Compare: asked",
@@ -28677,5 +28677,104 @@
   "suite": "core-restart",
   "only": "A Home Assistant that was stopped does nothing more",
   "expect": "nor is what it was kept"
+ },
+ {
+  "name": "evidence: request only hidden triggers",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "    ask.add(id);",
+  "replace": "    if (false) ask.add(id);",
+  "suite": "compare",
+  "expect": "Evidence requests all automation starts"
+ },
+ {
+  "name": "evidence: collapse coincident occurrences",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "hand.forEach((s) => starts.push",
+  "replace": "hand.slice(0, 1).forEach((s) => starts.push",
+  "suite": "compare",
+  "expect": "Evidence each occurrence is retained"
+ },
+ {
+  "name": "evidence: inject internal calls",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "s.caller && mine.has(s.caller)",
+  "replace": "false",
+  "suite": "compare",
+  "expect": "Evidence replays only the external occurrence"
+ },
+ {
+  "name": "evidence: lose parent in the recorder",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "row[\"caller\"] = by[parent]",
+  "replace": "row[\"caller\"] = None",
+  "suite": "backend",
+  "expect": "test_distinct_calls_and_parent"
+ },
+ {
+  "name": "evidence: invent a start from the fallback",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/past.js",
+  "find": "s.unattributed || s.source == null",
+  "replace": "s.source == null",
+  "suite": "compare",
+  "expect": "Evidence never turns a missing source"
+ },
+ {
+  "name": "evidence: drop the first ordered transition",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "const first = earlierOrder(",
+  "replace": "const first = false && earlierOrder(",
+  "suite": "compare",
+  "expect": "Evidence preserves order"
+ },
+ {
+  "name": "evidence: choose the last change of the tick",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "b.r.lid === undefined || l.lid === b.r.lid",
+  "replace": "true",
+  "suite": "board-compare",
+  "expect": "Evidence points to the transition",
+  "only": "Evidence inside a single tick"
+ },
+ {
+  "name": "evidence: publish uncertain branches",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "if (!evidenceComplete(look.evidence)) {",
+  "replace": "if (false) {",
+  "suite": "explore",
+  "expect": "Evidence excludes a decision"
+ },
+ {
+  "name": "evidence: treat missing proof as complete",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/evidence.js",
+  "find": "!!r && !r.asked",
+  "replace": "!r || !r.asked",
+  "suite": "explore",
+  "expect": "Evidence missing from a reduced trace"
+ },
+ {
+  "name": "evidence: omit incomplete support",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/suggest.js",
+  "find": "{ open++; continue; }",
+  "replace": "{ continue; }",
+  "suite": "explore",
+  "expect": "Evidence counts incomplete support"
+ },
+ {
+  "name": "evidence: save an example without checking its replay",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "(!s.goal && !r.ok)",
+  "replace": "false",
+  "suite": "board-explore",
+  "expect": "Evidence requires the whole selection",
+  "only": "Evidence of an unknown decision"
+ },
+ {
+  "name": "evidence: skip repaint after a confirmation",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      this._checkViewsChanged(label);\n      this._pageRefresh();",
+  "replace": "      this._pageRefresh();",
+  "suite": "board-panel",
+  "expect": "Evidence withdrawal removes the open pass",
+  "only": "Evidence withdrawn by"
  }
 ]

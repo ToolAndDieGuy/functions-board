@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
+import { runCheck, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, evid, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000, SAMPLE = 24;
 const asideKey = (id) => 'nostart|' + id;
@@ -158,6 +158,7 @@ export const sandboxPartExplore = {
     },
     // a scenario as a check: its steps from the start it was found from, expecting what came of it (one that breaks a rule: the rule)
     _sbxExCheck(s, say) {
+      if (s.out && s.out.uncertain) { say(s.out.uncertain); return null; }
       const x = this._sbx.ex, acts = s.steps.filter((st) => st.op !== 'advance'), name = unhtml((acts.length ? acts : s.steps).slice(0, 3).map((st) => this._chkStepText(st)).join(', ')).slice(0, 160) || T('chk_default');
       const expect = s.goal ? (s.goal.kind === 'rule' ? [s.goal.x] : [{ k: 'state', id: s.goal.x.entity, state: String(s.goal.found.hit.left) }]) : outcomeExpect(s.out);
       return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, rec: x.start, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
@@ -177,6 +178,24 @@ export const sandboxPartExplore = {
       if (!r.ok) this._toast(r.said);
     },
     async _sbxExKeepSave(g, list) {
+      const x = g.ex, fn = x.label;
+      // Verify the actual normalized checks (trimmed steps, captured inputs and selection)
+      // before the single write. A deliberate counterexample is allowed to fail its rule.
+      const stop = (c, why) => ({ ok: false, said: T('sbx_ex_recheck', { name: c.name, why: why || T('sbx_ex_changed') }) });
+      if (x.verifying) return stop(list[0].c, T('sbx_ex_busy'));
+      x.verifying = true;
+      try {
+        const batch = await this._checksWith(fn, list.map((y) => y.c));
+        for (const [i, { c, s }] of list.entries()) {
+          const opts = await batch.of(batch.items[i], { ids: batch.ids[i], start: c.start });
+          const r = await runCheck(c, opts);
+          if (r.unsure || (!s.goal && !r.ok) || (s.goal && s.goal.kind === 'rule' && r.ok)) return stop(c, r.unsure);
+          if (this._sbx !== g || g.ex !== x || x.running || this._ver) return stop(c);
+        }
+        return await this._sbxExCommit(g, list);
+      } finally { x.verifying = false; }
+    },
+    async _sbxExCommit(g, list) {
       const x = g.ex, fn = x.label;
       const r = await this._boardChange(list.map((y) => ({ op: 'check', label: fn, id: y.c.id, on: null, to: y.c })), { label: fn, text: list.length > 1 ? P('chk_u_save_n', list.length) : T('chk_u_save', { name: list[0].c.name }) });
       if (!r.ok) return r;
@@ -396,8 +415,8 @@ export const sandboxPartExplore = {
       });
       // (0.39.0b12) a piece is said to be stuck only when it was looked for: not when the time ran out before, nor when nothing that starts it
       // can be done here
-      const none = r.pieces.filter((p) => p.level === 0 && p.none), yet = r.pieces.filter((p) => p.level < 2 && !p.looked && !none.includes(p));
-      r.pieces.filter((p) => p.level < 2 && p.looked).forEach((p) => {
+      const none = r.pieces.filter((p) => p.level === 0 && p.none), yet = r.pieces.filter((p) => p.level < 2 && (!p.looked || r.incomplete.length) && !none.includes(p));
+      r.pieces.filter((p) => p.level < 2 && p.looked && !r.incomplete.length).forEach((p) => {
         const meant = this._sbxExMeant(p.id), live = (this._hass.states[p.id] || {}).attributes || {}, ran = p.level === 0 && live.last_triggered ? Date.parse(live.last_triggered) : NaN;
         const never = p.never.map((i) => toList(cfgOf(p.id).conditions != null ? cfgOf(p.id).conditions : cfgOf(p.id).condition)[i]).filter(Boolean).map((c) => esc(condText(c, ...this._condWords())));
         const title = p.level ? T('sbx_ex_blocked', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` }) : T('sbx_ex_nostart', { name: `<b title="${esc(p.id)}">${nm(p.id)}</b>` });
@@ -408,12 +427,13 @@ export const sandboxPartExplore = {
           apart: [meant ? btn({ kind: 'text', act: 'sbx-ex-back', icon: 'mdi:undo-variant', text: T('cfl_back'), data: { k: p.id }, label: T('cfl_back_a', { what: this._boxName(p.id) }) }) : meantBtn(p.id)] });
         (meant ? aside : look).push(line);
       });
+      r.incomplete.filter((s) => !r.loops.includes(s)).forEach((s, i) => look.push(result({ key: 'gap-' + i, how: 'look', cls: 'sbxf k-gap', title: esc(T('sbx_ex_gap')), say: esc(s.out.uncertain) + ' ' + this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
       r.loops.forEach((s, i) => look.push(result({ key: 'l-' + i, how: 'look', cls: 'sbxf k-loop', title: esc(T('sbx_ex_loop_2')), say: this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
       const started = r.pieces.filter((p) => p.level === 2).length, held = goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = goals.filter((gl) => gl.kind === 'rule').length + since;
       const head = `<p class="sbxhead" role="status"><b>${esc(this._sbxExHead(r))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut', { done: r.singles.done, n: r.singles.n })) : ''}</p>${yet.length ? `<p class="muted sbxyet">${P('sbx_ex_yet', yet.length, { list: yet.map((p) => nm(p.id)).join(', ') })}</p>` : ''}`;
       const more = `<div class="sbxgo">${btn({ act: 'sbx-ex-more', icon: 'mdi:magnify-plus-outline', text: T('sbx_ex_way_more') })}${shakeBtn}${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}${one}</div>`;
       const lookHtml = look.length ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', look.length))}</h4><div class="sbxlook">${look.join('')}</div>` : r.singles && !yet.length ? `<p class="muted sbxclean">${T('sbx_ex_clean')}</p>` : '';
-      const heldHtml = held.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
+      const heldHtml = held.length && !r.incomplete.length ? `<p class="sbxheld">${P('sbx_ex_held', held.length, { tried: Math.max(...held.map((h) => h.tried), r.tried) })}</p>` : rules || !can ? '' : `<p class="muted">${T('sbx_ex_norules')} ${btn({ kind: 'text', act: 'rules-edit', icon: 'mdi:ruler', data: { add: '1' }, text: T('chk_rule_add') })}</p>`;
       const sinceHtml = since ? `<p class="sbxsince">${esc(P('sbx_ex_rules_since', since))} ${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}</p>` : '';
       // scenarios to keep
       // (0.39.0b11) first those that run what no saved check runs; the others, which add nothing to the checks, under a fold

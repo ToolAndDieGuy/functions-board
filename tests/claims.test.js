@@ -116,7 +116,7 @@ function readRuns(log, id) {
 const ASIDE = ['id', 'cause', 'follows', 'vars', 'why', 'text', 'partly'];
 const canonOf = (v) => (Array.isArray(v) ? v.map(canonOf) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonOf(v[k])])) : v);
 const wholeOf = (log) => log.filter((e) => ['state', 'call', 'event', 'mqtt'].includes(e.kind) || (e.kind === 'run' && e.started != null))
-  .map((e) => JSON.stringify(canonOf(Object.fromEntries(Object.entries(e).filter(([k]) => !ASIDE.includes(k)).concat(e.kind === 'call' ? [['ents', (e.ents || []).slice().sort()]] : []))))).sort();
+  .map((e) => JSON.stringify(canonOf(Object.fromEntries(Object.entries(e).filter(([k]) => !ASIDE.includes(k)).concat(e.kind === 'call' ? [['ents', (e.ents || []).slice().sort()]] : [])))));
 // (stopped at the sandbox's limit, as something that goes round for ever: the log says so for good. `eng.halted` says it only until the next step,
 // and a weekly run of 20,000 found the one home in which the loop began two steps before the end)
 const looped = (log) => log.some((e) => e.gap === 'halted');

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- History includes direct calls even for time and state automations. Rapid repeats stay separate, and calls linked to
+  another automation in the replay follow that version’s actions.
+- Compare shows changes of order within one instant. Overlap rules point to the transition that began the overlap.
+- Explore explains uncertain scenarios. Keep verifies the selected checks before saving them together.
+- Open checks refresh when a confirmation changes which results are current. Earlier cached answers need a fresh run.
+
 0.39.0b16 has what an outside review found in 0.39.0b15, and what lay behind the findings of the last rounds: the sandbox now reads every action by
 Home Assistant's own list of what each takes, and where it doesn't know what an action comes to it says so, and nothing that goes by it passes.
 0.39.0b15 wasn't published: this has all of it. A second review, of this version before it went out, found six places where a strong word
