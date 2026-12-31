@@ -116,7 +116,9 @@ export const engineTold = {
     const name = e.key ? this._name(e.key) : '';
     switch (e.code) {
       case 'handed': return T('sbx_handed', { name, what: e.what });
-      case 'counting': return T('sbx_counting', { name, ent: e.ent ? this._name(e.ent) : '', d: e.sec ? fmtDur(e.sec * 1000) : '' });
+      case 'counting': return T('sbx_counting', { name });
+      case 'underway': return T('sbx_underway', { name, t: timeText(e.began, { tz: this.tz, secs: true }) });
+      case 'midrun': return T('sbx_midrun', { name });
       case 'already': return T('sbx_already', { name, state: e.state });
       case 'from_into': return T('sbx_from_into', { name, ent: this._name(e.ent), to: e.to, from: toList(e.from).join(', ') });
       case 'vague': return T('sbx_vague', { name, what: this._vagueWords(e.vague) });
@@ -154,6 +156,8 @@ export const engineTold = {
   // what is to come, in words
   _dueText(d) {
     const name = d.key ? this._name(d.key) : '', ms = d.ms == null ? '' : fmtDur(d.ms);
+    // (a trigger of it that may have been waiting as the scenario began: whether it was isn't known)
+    if (d.may) return T('sbx_may_label', { name });
     switch (d.what) {
       case 'time': return T('sbx_time_label', { name });
       case 'time_pattern': return T('sbx_pattern_label', { name });

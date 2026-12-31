@@ -1134,7 +1134,7 @@ test('0.37.2 replay from history: what wasn\'t recorded is said and not compared
   await D((b) => { const x = b._$.drawer.querySelector('.sbhist'); x.value = 'h6'; });
   await fbq(page, '.drawer [data-act="sbx-history"]').click();
   await until(() => D((b) => (b._sbx && b._sbx.hist && !b._sbx.busy) || null), 20000);
-  const r = await D((b) => ({ start: b._sbx.rec.start['cover.garage_door'], steps: b._sbx.rec.steps.filter((x) => x.op === 'set'), pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '', cmp: b._sbx.hist.cmp.map((x) => [x.id, x.same]) }));
+  const r = await D((b) => ({ start: b._sbx.eng.real['cover.garage_door'], steps: b._sbx.rec.steps.filter((x) => x.op === 'set'), pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '', cmp: b._sbx.hist.cmp.map((x) => [x.id, x.same]) }));
   // (0.39.0b11) one by one, under a fold: from when each input is recorded, and how many of its changes were played
   const cov = await D((b) => { const f = b._$.drawer.querySelector('.sbhp [data-key="hist-cover"]'); if (!f) return null; const was = f.open; f.open = true; return { was, h: f.querySelector('summary').textContent.trim(), li: [...f.querySelectorAll('li')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()) }; });
   check('0.39.0b11 ... and one by one, under a fold: from when the door is recorded, with how many of its changes were played', !!cov && !cov.was && cov.h === 'What the record covers, one by one' && cov.li.some((x) => /^Garage Door: recorded from \w{3}, \w{3} \d+, \d\d:\d\d(:\d\d)? on \(1 change\); before that it isn't known$/.test(x)), cov);
@@ -1160,7 +1160,8 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
   const got = await el(page, async (b, l) => { const c = b._checksOf(l)[0]; await b._sbxNew(l, c, b._sbx.extra, b._dw.state); const s = b._sbx.eng.get('cover.garage_door'); return { state: s.state, attrs: s.attributes, changed: s.last_changed }; }, garage);
-  check('0.37.2 replayed from a check: its captured state, with no attributes (the live ones were put in), at the check\'s own time', got.state === 'open' && !('current_position' in got.attrs) && Date.parse(got.changed) < Date.now() - 3600e3, got);
+  // (0.39.0b16: one that says nothing of since when is of no known time, where it was taken to have become so as the check began)
+  check('0.37.2 replayed from a check: its captured state, with no attributes (the live ones were put in), and nothing made up for since when', got.state === 'open' && !('current_position' in got.attrs) && got.changed === undefined, got);
   // (N23) a run recorded and saved as a check captures what it read that isn't a box, so replayed later it reads that as it was, and isn't
   // unsure for it. (The sun stood here: it is a box now, and at some hours of the day it moved by itself in the minute before it was read)
   await el(page, (b) => fbSeed(b, b._model.label, []));

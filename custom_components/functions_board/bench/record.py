@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
 import contextlib
+import copy
 from contextvars import ContextVar
 import json
 import logging
@@ -18,15 +19,18 @@ import re
 from typing import Any
 
 from homeassistant.components.trace.models import ActionTrace
-from homeassistant.core import EventBus, State, StateMachine
+from homeassistant import core
+from homeassistant.core import EventBus, ServiceRegistry, State, StateMachine
 from homeassistant.exceptions import ConditionError, HomeAssistantError
 from homeassistant.helpers.script import _ScriptRun
 from homeassistant.helpers.template import TemplateEnvironment
+from homeassistant.helpers.template.extensions.state import StateExtension
+from homeassistant.helpers.template.states import TemplateStateBase
 from homeassistant.helpers.trace import TraceElement, trace_id_cv
 from jinja2.runtime import Context, missing
 
 from .clock import Clock
-from .unsure import CHANGED, REPORTED, TIMES, UPDATED, Unsure, Watched
+from .unsure import DOING, HELD, MORE, REPORTED, SOMEONE, TIMES, UPDATED, WHICH, Unsure, Watched, Whose
 
 # the line all that is done now comes of; who does it, where that is the person; and whose triggers are being listened for
 CAUSE: ContextVar[int | None] = ContextVar("bench_cause", default=None)
@@ -58,11 +62,15 @@ LOOKED = re.compile(r"/entity_id/(\d+)$")
 FIXED = {"friendly_name", "icon", "entity_picture", "device_class", "state_class", "unit_of_measurement", "supported_features", "supported_color_modes", "attribution",
          "options", "min", "max", "step", "min_temp", "max_temp", "min_humidity", "max_humidity", "target_temp_step", "percentage_step", "editable", "id", "assumed_state",
          "min_color_temp_kelvin", "max_color_temp_kelvin", "initial", "pattern", "restore", "has_date", "has_time", "code_format", "code_arm_required"}
+# ... those of them that may be too long to have been kept (the rest are a word or a number, and one that isn't there isn't)
+LONG = {"options", "entity_picture", "attribution", "pattern"}
 LISTS = re.compile(r"(^|_)(modes|list|options|sources)$")
 
 
 # what reading leaves behind (Record)
 EVIDENCE = ("seen", "reads", "absent", "leaned", "unanswered", "since")
+# ... and what else a scenario has set off
+TRACKS = (*EVIDENCE, "at", "asked", "changed", "coming", "halted", "heard", "hangs", "lines", "reach", "sent", "spent", "steps", "stumbled", "unkept", "unknown")
 
 
 class Halted(Exception):
@@ -82,6 +90,8 @@ def who() -> str | None:
 
 def covers(key: str, attr: str) -> bool:
     """Is this of an entity ('': its state) among what isn't known of it (key)?"""
+    if key == MORE:  # (whoever knows which it had: handed)
+        return False
     if key == "*":
         return attr != "" and attr not in FIXED and not LISTS.search(attr)
     return attr.startswith(key[:-1]) if key.endswith("*") else key == attr
@@ -109,11 +119,14 @@ def plain(value: Any, depth: int = 0) -> Any:
 class Run:
     """One run of an automation or a script, from when it was taken on."""
 
-    __slots__ = ("acted", "cause", "cut", "error", "key", "noted", "on", "over", "saw", "stop", "t0", "taken", "trace", "triggered", "unsaid", "vars", "waits", "wrong")
+    __slots__ = ("acted", "called", "cause", "cut", "error", "key", "noted", "on", "over", "saw", "stop", "t0", "t1", "taken", "trace", "triggered", "unsaid", "unsure", "vars", "waits", "wrong")
 
     def __init__(self, key: str, trace: Any, cause: int | None) -> None:
         self.key, self.trace, self.cause, self.t0 = key, trace, cause, Clock.now
+        self.t1: float | None = None  # when it was over
         self.cut = False  # stopped from outside it, before it was over
+        self.unsure = False  # it went by what isn't known, before the scenario began (underway.py)
+        self.called = False  # ... and it had something done then, which took who knows how long
         self.triggered = self.acted = self.over = self.noted = self.on = self.taken = False
         self.waits: list[tuple[str, float | None, int | None]] = []  # what it waited for: until when, and how long
         self.saw: dict[str, dict[str, Any]] = {}  # a condition → what it looked at of each of its entities
@@ -155,8 +168,8 @@ class Record:
         self.changed: set[str] = set()
         self.dim: dict[str, set[str]] = {}  # what isn't known of an entity now
         self.sure: dict[str, set[str]] = {}  # ... but for these, which were set since
-        # ... and since when it is so (unsure.py: TIMES) → True: by then at the latest, False: nobody can say
-        self.times: dict[str, dict[str, bool]] = {}
+        # ... and since when it is so (unsure.py: TIMES) → somewhere from this moment on, or up to it (a number: seconds since 1970), or None: nobody can say
+        self.times: dict[str, dict[str, float | None]] = {}
         self.before: tuple[str, Any] | None = None  # the entity that is being set → it as it was, for whoever is handed that
         self.was_dim: dict[str, set[str]] = {}
         self.leaned: dict[str, set[str]] = {}  # ... and something went by
@@ -166,6 +179,7 @@ class Record:
         self.members: dict[str, list[str]] = {}  # a group → those it is worked out from, and from nothing else
         self.took: dict[str, set[str]] = {}  # ... → what it has read of them that isn't known, since it last said what it comes to
         self.coming: dict[str, list[str]] = {}  # what of an entity won't be known once it says what it says next
+        self.unkept: dict[str, set[str]] = {}  # ... and what of a change that was recorded nobody wrote down: that it was one is known
         self.unknown: dict[str, list[str]] = {}  # ... and what of it wasn't, not told yet
         self.behave: dict[str, tuple[str, int]] = {}  # how a device answers a call: slowly, not at all, by going away
         self.answers: dict[str, Any] = {}  # ... and the answers on their way
@@ -177,6 +191,9 @@ class Record:
         self.items: Mapping[str, Mapping[str, Any]] = {}  # the configs
         self.hears: Any = None  # (entity, what of it) → would anything have started on it?
         self.names_of: dict[str, str] = {}  # what Home Assistant's traces call an item → its entity
+        # while what led up to the scenario is played (underway.py): nothing of it is written down, nobody is told what came of it, and what of it went by what
+        # isn't known is its own to say
+        self.led: Any = None
 
     def start(self) -> None:
         """From here on it is written down."""
@@ -191,8 +208,12 @@ class Record:
 
     # ---- lines
     def add(self, kind: str, key: str | None, **more: Any) -> int:
+        if self.led is not None:
+            if more.get("gap"):
+                self.led.doubt()
+            return 0
         self.n += 1
-        e = {"id": self.n, "t": round(Clock.now * 1000), "kind": kind, "key": key, "cause": more.pop("cause", CAUSE.get())}
+        e = {"id": self.n, "t": round(Clock.now * 1000), "kind": kind, "key": key, "cause": more.pop("cause", CAUSE.get()) or None}
         e.update((k, v) for k, v in more.items() if v is not None)
         self.log.append(e)
         self.root.append(self.root[e["cause"]] if e["cause"] else self.n)
@@ -228,6 +249,14 @@ class Record:
                 self.add("note", None, cause=None, code="halted", n=n, gap="halted", warn=True)
             raise Halted
 
+    def keep(self) -> dict[str, Any]:
+        return {k: copy.deepcopy(getattr(self, k)) if k == "reach" else copy.copy(getattr(self, k)) for k in TRACKS}
+
+    def back(self, kept: Mapping[str, Any]) -> None:
+        """As it was then."""
+        for k, v in kept.items():
+            setattr(self, k, v)
+
     # ---- what isn't known
     @contextlib.contextmanager
     def aside(self) -> Iterator[Callable[[], bool]]:
@@ -244,6 +273,9 @@ class Record:
 
     def lean(self, entity_id: str, attr: str) -> None:
         if not self.on or QUIET.get():
+            return
+        if self.led is not None:
+            self.led.doubt()
             return
         # (a group is no more known than what it is made of: that is said of the group, and it is no doubt until something goes by it)
         if (group := READER.get()) is None or group not in self.members or entity_id == group:
@@ -269,25 +301,41 @@ class Record:
 
     def doubt(self) -> None:
         """Something goes by what isn't known, here for the first time: what comes after this may have come out otherwise."""
-        if self.since is None:
+        if self.led is not None:
+            self.led.doubt()
+        elif self.since is None:
             self.since = (self.n, round(Clock.now * 1000))
 
-    def begins(self, entity_id: str, left: Any = (), *, late: bool = False) -> None:
-        """How much is known of what it is to begin with. left: what of it whoever sent it couldn't send. late: it has been so for as long as this
-        scenario goes, and nobody said for how long before."""
+    def begins(self, entity_id: str, left: Any = (), times: Mapping[str, float | None] | None = None) -> None:
+        """How much is known of what it is to begin with. left: what of it whoever sent it couldn't send (MORE: and there may be more to it than anybody
+        wrote down). times: those of its times that aren't known, and between which moments each is (its own, and this)."""
         if left:
             self.dim.setdefault(entity_id, set()).update(left)
             self.was_dim.setdefault(entity_id, set()).update(left)
-        if late:
-            self.times[entity_id] = dict.fromkeys(TIMES, True)
+        if times:
+            self.times[entity_id] = dict(times)
+
+    def whom(self, entity_id: str, whose: int | None) -> core.Context:
+        """Whose doing it was, as much of that as was kept: 1, a person's; 2, of something else, a run's most often; both, or neither. None: nobody says."""
+        by = core.Context(user_id=SOMEONE if (whose or 0) & 1 else None, parent_id=SOMEONE if (whose or 0) & 2 else None)
+        return self.whose(entity_id, by, DOING if whose is None else {WHICH})
+
+    def whose(self, entity_id: str, context: core.Context, unknown: Any) -> core.Context:
+        """Whose doing a state of it was, where some of that isn't known (unsure.py: DOING): whoever goes by it is noted."""
+        return Whose.of(context, lambda what: self.lean(entity_id, what), frozenset(unknown)) if unknown or SOMEONE in (context.user_id, context.parent_id) else context
 
     def handed(self, state: State, *, was: bool = False) -> State:
         """An entity as whoever asks gets it: all of it known, or each reading of what isn't noted. Which of it isn't is so of this state, whatever becomes
         known of the entity after. was: it is what the entity was before a change. (Whether a trigger goes by that is known already: hears.)"""
         eid = state.entity_id
-        if eid not in self.dim and eid not in self.times:
+        if type(state) is Unsure or (eid not in self.dim and eid not in self.times and type(state.context) is not Whose):
             return state
-        keys, sure, times = frozenset(self.dim.get(eid, ())), frozenset(self.sure.get(eid, ())), dict(self.times.get(eid, {}))
+        return self.unsure(state, frozenset(self.dim.get(eid, ())), frozenset(self.sure.get(eid, ())), dict(self.times.get(eid, {})), was=was)
+
+    def unsure(self, state: State, keys: frozenset[str], sure: frozenset[str], times: Mapping[str, float | None], *, was: bool = False, other: str | None = None) -> Unsure:
+        """One of which these aren't known (but for `sure`), nor these times; of whose state all that is known may be that it wasn't `other`."""
+        eid = state.entity_id
+        more, has = MORE in keys, state.attributes.keys()
 
         def note(what: str | None) -> None:
             if not was or self.run_now() is not None:
@@ -295,9 +343,11 @@ class Record:
                     self.lean(eid, k)
 
         def unknown(what: str) -> bool:
-            return times.get(what) is False if what in TIMES else what not in sure and any(covers(k, what) for k in keys)
+            if what in TIMES:
+                return what in times and times[what] is None
+            return what not in sure and (any(covers(k, what) for k in keys) or (more and what != "" and what not in has and (what not in FIXED or what in LONG)))
 
-        return Unsure.of(state, note, unknown, frozenset(k for k, late in times.items() if late))
+        return Unsure.of(state, note, unknown, {k: far for k, far in times.items() if far is not None}, other)
 
     def is_dim(self, entity_id: str, attr: str) -> bool:
         return attr not in self.sure.get(entity_id, ()) and any(covers(k, attr) for k in self.dim.get(entity_id, ()))
@@ -310,7 +360,7 @@ class Record:
         self.sure.get(entity_id, set()).difference_update([a for a in self.sure.get(entity_id, ()) if any(covers(k, a) for k in keys)])
         self.dim.setdefault(entity_id, set()).update(keys)
         self.was_dim.setdefault(entity_id, set()).update(keys)
-        self.times.setdefault(entity_id, {}).update(dict.fromkeys(TIMES if "" in keys else (UPDATED, REPORTED), False))
+        self.times.setdefault(entity_id, {}).update(dict.fromkeys(TIMES if "" in keys else (UPDATED, REPORTED), None))
         if not silent:
             self.add("note", entity_id, code="vague", vague=sorted(keys))
         if self.on and self.hears is not None:
@@ -321,12 +371,21 @@ class Record:
         if keys := self.unknown.pop(entity_id, None):
             self.add("note", entity_id, code="vague", vague=keys)
 
+    def only(self, entity_id: str, keys: set[str]) -> None:
+        """All of it is known now but these."""
+        self.sure.pop(entity_id, None)
+        self.dim.pop(entity_id, None)
+        if keys:
+            self.dim[entity_id] = set(keys)
+            self.was_dim.setdefault(entity_id, set()).update(keys)
+
     def clear(self, entity_id: str, attrs: Any) -> None:
         """These of it are known: they were set."""
         if (d := self.dim.get(entity_id)) is None:
             return
         # (whether this is a change at all, for whoever starts on one, hangs on what it was, and that isn't known)
-        if self.on and self.hears is not None and (hang := [a for a in attrs if self.is_dim(entity_id, a)]):
+        has = st.attributes if (st := self.hass.states.bare(entity_id)) is not None else {}
+        if self.on and self.hears is not None and (hang := [a for a in attrs if self.is_dim(entity_id, a) or (a and MORE in d and a not in has)]):
             self.went_by(entity_id, self.hears(entity_id, hang))
         self.sure.setdefault(entity_id, set()).update(attrs)
         d.difference_update(attrs)
@@ -375,6 +434,8 @@ class Bus(EventBus):
             if event_type in ("automation_triggered", "script_started") and (run := rec.run_now()) is not None:
                 run.taken = True
                 rec.beside(run)
+            if rec.led is not None:
+                return
             if event_type == "state_changed":
                 line = _changed(rec, event_data)
                 if event_data["new_state"] is not None:
@@ -452,7 +513,9 @@ class States(StateMachine):
         rec = Record.now
         if rec is None or QUIET.get():
             return state
-        if not rec.on:
+        if rec.led is not None:
+            rec.led.looked(entity_id)
+        if not rec.on or rec.led is not None:
             return rec.handed(state) if state is not None else None
         rec.seen.append(entity_id)
         if state is None:
@@ -476,9 +539,14 @@ class States(StateMachine):
         return [self._read(s.entity_id, s) or s for s in super().async_all(*args)]
 
     def async_set_internal(self, entity_id: str, new_state: str, attributes: Any, *args: Any, **kwargs: Any) -> None:
-        attributes, old = dict(attributes or {}), self._states_data.get(entity_id)
+        attributes, by_hand, self.by_hand, rec = dict(attributes or {}), self.by_hand, False, Record.now
+        # (what came of that is in how the scenario begins)
+        if rec is not None and rec.led is not None:
+            if entity_id in self.told:
+                self.told[entity_id] = (new_state, attributes)
+            return
+        old = self._states_data.get(entity_id)
         was = dict(old.attributes) if old else {}
-        by_hand, self.by_hand, rec = self.by_hand, False, Record.now
         if not by_hand and (told := self.told.get(entity_id)) is not None:
             self.told[entity_id] = (new_state, attributes)
             if old is not None:
@@ -491,8 +559,12 @@ class States(StateMachine):
         if entity_id not in rec.changed and self.listens is not None and self.listens(entity_id):
             rec.heard.add(entity_id)
         changed = {k for k in {*was, *attributes} if was.get(k) != attributes.get(k)} | ({""} if old is None or old.state != new_state else set())
-        coming = rec.coming.pop(entity_id, None)
+        coming, unkept = rec.coming.pop(entity_id, None), rec.unkept.pop(entity_id, None)
         rec.before = (entity_id, rec.handed(old, was=True)) if old is not None else None
+        if unkept is not None and old is not None and not changed:
+            # (it was written down, so something of it was another, and whoever starts on any change did: Home Assistant is to see one)
+            changed = {MORE}
+            self._states_data[entity_id] = quietly(lambda: State(entity_id, old.state, {**old.attributes, MORE: None}, old.last_changed, old.last_reported, old.last_updated, old.context, False))
         rec.clear(entity_id, changed)
         rec.moves(entity_id, changed)
         if entity_id in rec.members and READER.get() == entity_id:
@@ -500,6 +572,8 @@ class States(StateMachine):
         # (before anyone is told of it: a group that hears of a lamp hears of one nobody knows the state of)
         if (hangs := rec.hangs.get(entity_id)) is not None:
             rec.blur(entity_id, hangs | changed, silent=True)
+        if unkept is not None:
+            rec.only(entity_id, unkept)
         if coming:
             rec.blur(entity_id, coming, silent=True)
             rec.unknown[entity_id] = sorted(coming)
@@ -574,7 +648,7 @@ def install() -> None:
 
     def element(self: TraceElement, variables: Any, path: str) -> None:
         # (it holds each variable against what it was a step before: nothing goes by that)
-        _quietly(lambda: begin(self, variables, path))
+        quietly(lambda: begin(self, variables, path))
         rec = Record.now
         if (run := _run_of(rec)) is None:
             return
@@ -585,8 +659,8 @@ def install() -> None:
             trigger = dict(variables or {}).get("trigger") or {}
             run.vars = variables
             to = trigger.get("to_state")
-            run.cause = rec.add("trigger", run.key, cause=CAUSE.get(), idx=trigger.get("idx"), platform=trigger.get("platform"), event=getattr(trigger.get("event"), "event_type", None), ent=trigger.get("entity_id"), to=_quietly(lambda: to.state) if to is not None else None,
-                                info=None if rec.brief else _quietly(lambda: {k: plain(v) for k, v in trigger.items() if k not in ("from_state", "to_state")}), frm=_quietly(lambda: trigger["from_state"].state) if trigger.get("from_state") is not None else None,
+            run.cause = rec.add("trigger", run.key, cause=CAUSE.get(), idx=trigger.get("idx"), platform=trigger.get("platform"), event=getattr(trigger.get("event"), "event_type", None), ent=trigger.get("entity_id"), to=quietly(lambda: to.state) if to is not None else None,
+                                info=None if rec.brief else quietly(lambda: {k: plain(v) for k, v in trigger.items() if k not in ("from_state", "to_state")}), frm=quietly(lambda: trigger["from_state"].state) if trigger.get("from_state") is not None else None,
                                 by=who(), vars=rec.snap({"trigger": trigger}) if rec.full else None)
             if path != "trigger":
                 rec.reach.setdefault(run.key, {}).setdefault(path, [False, False])
@@ -676,6 +750,16 @@ def install() -> None:
         if rec is not None and (run := rec.runs.get(self.run_id)) is not None and not getattr(self, "not_triggered", False):
             _ended(rec, run, self)
 
+    calls = ServiceRegistry.async_call
+
+    async def call(self: ServiceRegistry, domain: str, service: str, *args: Any, **kwargs: Any) -> Any:
+        """While what led up to the scenario is played, only a script does anything: a run may be waiting for it."""
+        if (rec := Record.now) is None or rec.led is None or domain == "script":
+            return await calls(self, domain, service, *args, **kwargs)
+        if (run := rec.run_now()) is not None:
+            run.called = True
+        return Blind(f"{domain}.{service}") if kwargs.get("return_response") else None
+
     async def runs(self: _ScriptRun) -> Any:
         self.of = (rec := Record.now) is not None and rec.run_now() or None
         token = SCOPE.set(self)
@@ -690,8 +774,22 @@ def install() -> None:
             run.cut = True
         await stops(self)
 
+    ServiceRegistry.async_call = call  # type: ignore[method-assign]
     _ScriptRun.async_run, _ScriptRun.async_stop = runs, stopped
     TemplateEnvironment.context_class = Names
+    # (an entity as a mapping is what the state machine handed out: a template would make one of its own of it, and read all of it for that)
+    for of in ("_as_dict", "_as_read_only_dict"):
+        setattr(TemplateStateBase, of, property(lambda self, of=of: (self._collect_state(), getattr(self._state, of))[1]))
+    is_state = StateExtension.is_state
+
+    def held(self: StateExtension, *args: Any) -> bool:
+        token = HELD.set(True)
+        try:
+            return is_state(self, *args)
+        finally:
+            HELD.reset(token)
+
+    StateExtension.is_state = held  # type: ignore[method-assign]
     TraceElement.__init__, TraceElement.set_result, TraceElement.update_result, TraceElement.set_error = element, set_result, update_result, set_error
     ActionTrace.__init__, ActionTrace.finished = taken_on, finished
 
@@ -701,7 +799,8 @@ def _own(path: str) -> str:
     return re.split(r"/(?:sequence|then|else|default)/", path)[-1]
 
 
-def _quietly(fn: Any) -> Any:
+def quietly(fn: Any) -> Any:
+    """Asked without anything going by it."""
     token = QUIET.set(True)
     try:
         return fn()
@@ -713,7 +812,7 @@ def _ended(rec: Record, run: Run, trace: ActionTrace) -> None:
     how, err = trace._script_execution, trace._error  # noqa: SLF001
     if run.cut and how == "finished" and not run.stop:
         how = "cancelled"
-    run.over = True
+    run.over, run.t1 = True, Clock.now
     if how in ("failed_single", "failed_max_runs", "disallowed_recursion_detected"):
         rec.add("note", run.key, cause=run.cause, code={"failed_single": "single", "failed_max_runs": "max"}.get(how, "recursion"), warn=None if how == "failed_single" else True)
         return

@@ -69,12 +69,15 @@ async def test_closed_while_it_is_asked(hass: HomeAssistant, started: Started) -
     sets = {"long": a_set({"automation.x": LONG}), "s": a_set({})}
     await host.play("h", sets, [{"set": "s", "steps": []}])
     host.most = 1
-    under_way = asyncio.create_task(host.play("h", {}, [{"set": "long", "steps": [{"do": "event", "type": "go"}]}, {"set": "s", "steps": []}, {"set": "s", "steps": []}]))
+    # (what led up to it is asked first: that is there already for the others)
+    under_way = [asyncio.create_task(host.play("h", {}, [{"set": "long", "steps": [{"do": "event", "type": "go"}]}]))]
+    await asyncio.sleep(0.5)
+    under_way.append(asyncio.create_task(host.play("h", {}, [{"set": "s", "steps": []}, {"set": "s", "steps": []}])))
     await asyncio.sleep(0.3)
-    assert len(started.pids) == 1 and not under_way.done()
+    assert len(started.pids) == 1 and not any(t.done() for t in under_way) and host.workers[0].waiting == 3
     await host.close()
     assert not any(there(p) for p in started.pids) and host.workers == []
-    assert await under_way == [CLOSED] * 3
+    assert [x for t in under_way for x in await t] == [CLOSED] * 3
     assert await host.play("h", sets, [{"set": "s", "steps": []}]) == [CLOSED]
     assert len(started.pids) == 1 and host.counts()["processes"] == 0
 

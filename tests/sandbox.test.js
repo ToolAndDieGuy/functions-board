@@ -107,6 +107,25 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('timer: the clock moved exactly 5 minutes', sb.now - at('20:00') === 5 * MIN, (sb.now - at('20:00')) / MIN);
   });
 
+  // (0.39.0b16) each wait of a run is counted from the end of the one before: a hair late every time, the last of them was over a moment after the very second it should be
+  await part(async () => {
+    const t0 = at('20:00') + 59500, d = (s) => ({ delay: { seconds: s } });
+    const sb = make({ 'light.porch': S('off'), 'light.hall': S('off'), 'input_boolean.away': S('off') }, {
+      'automation.thrice': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.away', to: 'on' }], actions: [d(45), d(30), d(30), d(30), d(30), { action: 'light.turn_on', target: { entity_id: 'light.porch' } }] },
+      'automation.nine': { triggers: [{ trigger: 'time', at: '20:01:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.hall' } }] },
+    }, { now: t0 });
+    await sb.start();
+    await sb.userSet('input_boolean.away', 'on');
+    await sb.advance(400);
+    const early = st(sb, 'light.hall');
+    await sb.advance(600);
+    check('0.39.0b16 clock: begun half a second before eight o one, what is set for that time happens then', early === 'off' && st(sb, 'light.hall') === 'on', [early, st(sb, 'light.hall')]);
+    await sb.advance(163999);
+    const before = st(sb, 'light.porch');
+    await sb.advance(1);
+    check('0.39.0b16 clock: a run that waits five times is over on the very second, and not before', before === 'off' && st(sb, 'light.porch') === 'on', [before, st(sb, 'light.porch')]);
+  });
+
   // ---- run modes
   await part(async () => {
     const cfg = (mode) => ({ mode, triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ delay: '00:01:00' }, { action: 'counter.increment', target: { entity_id: 'counter.n' } }] });
@@ -427,7 +446,7 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       check('D25 a device action it doesn\'t know: unsure', !rd.ok && rd.gaps.some((g) => g.why === 'action'), rd.gaps);
       // D10: captured with no attributes, the sensor has none in the replay, though it has some now
       const TP2 = { 'automation.watch': Object.assign({}, D['automation.watch'], { conditions: ["{{ states('sensor.t') == '3' and state_attr('sensor.t', 'secret_new') is none and states.sensor.t.last_changed == now() }}"] }) };
-      const seen = await runCheck(cleanCheck({ id: 'n6', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {}, age: 0, still: 0 }, 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2));
+      const seen = await runCheck(cleanCheck({ id: 'n6', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {}, all: true, age: 0, still: 0 }, 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2));
       check('D10 a state captured with no attributes is replayed with none (not today\'s), at the check\'s own time', seen.ok, [seen.unsure, seen.res]);
       // (0.39.0b16) one from before since when it was so was kept: that isn't made up, and it says how to have it
       const before = await runCheck(cleanCheck({ id: 'n7', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {} }, 'input_boolean.go': { state: 'off' } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2));

@@ -4,6 +4,8 @@
            or its services are others: nobody has to say so, and nothing is played on a home that was
     sets   the configs of a scenario, and what of the home the board has otherwise, sent by the board
     plays  a scenario's steps, answered by what came of it (play.py)
+    past   what led up to a scenario, of what is as Home Assistant has it or had it then (Lead): looked up here, for whoever asks for one, and
+           told to the board with the answer, which keeps it with a check. No screen has to think of it, so none can forget to
 
 A process here is this Home Assistant's own Python with this Home Assistant's own packages, and with nothing of what is set for Home Assistant
 itself (its environment holds keys). It is given a line at a time and has so long for it: one that doesn't answer is ended, and whoever asked
@@ -13,7 +15,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 import contextlib
 import hashlib
 import logging
@@ -29,10 +31,12 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, floor_registry as fr, label_registry as lr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.json import json_bytes, json_encoder_default
+from homeassistant.util import dt as dt_util
 from homeassistant.util.json import json_loads
 import orjson
 
-from .home_of import home_of
+from ..pastevents import SAME, async_led
+from .home_of import home_of, kinds_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +47,8 @@ WAIT = 5  # ... and for a process that was ended to be gone
 LINE = 256 * 1024 * 1024
 MOST = 4
 MAX_PLAYS = 64  # in one message
+BACK = 3600  # what led up to it is looked up this far at least (seconds)
+LOOKS = 5  # how often a scenario's lead-up is asked what it goes by: what is looked up last may be what it goes by next
 # what a home is made of besides its states, which each board says of its own
 MOVED = (
     EVENT_CORE_CONFIG_UPDATE, EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED, ar.EVENT_AREA_REGISTRY_UPDATED, dr.EVENT_DEVICE_REGISTRY_UPDATED, er.EVENT_ENTITY_REGISTRY_UPDATED,
@@ -194,6 +200,88 @@ class _Worker:
                 os.killpg(proc.pid, signal.SIGKILL)
 
 
+class Lead:
+    """A set of configs as a board sent it, on its home; and what led up to its start.
+
+    A state says how a thing is. That it had been something else three minutes before, that an automation is in the middle of its delay, when a sensor last said
+    the same again, are in none. Home Assistant knows some of it (since when, whose doing, when last heard of), its recorder most of the rest, and the bench says
+    what of it a scenario goes by (underway.py). So it is asked, and looked up, and asked again with that, until there is nothing more it wants: before the
+    first scenario on this set is played, and once for all of them."""
+
+    def __init__(self, host: Host, home: tuple[str, bytes], what: dict[str, Any]) -> None:
+        self.host, self.home, self.what = host, home, what
+        self.past: dict[str, dict[str, Any]] = {k: dict(v) for k, v in (what.pop("past", None) or {}).items()}
+        self._looks: asyncio.Task[None] | None = None
+        self._named()
+
+    def _named(self) -> None:
+        name = self.host.name()
+        self.told = (name, json_bytes({"op": "set", "key": name, "home": self.home[0], "play": {**self.what, "past": self.past}}))
+
+    async def ready(self) -> None:
+        if self._looks is None:
+            self._looks = self.host.hass.async_create_task(self._look(), "functions_board: what led up to a scenario")
+        # (whoever asked may be gone before it is done: the others go by it too)
+        await asyncio.shield(self._looks)
+
+    async def _look(self) -> None:
+        now, states = float(self.what["now"]) / 1000, self.what.get("states") or {}
+        # (one as it was recorded, told by its state alone)
+        recorded = [k for k, s in states.items() if s and s.get("recorded") and k not in self.past]
+        for eid, had in (await async_led(self.host.hass, dict.fromkeys(recorded), [k for k in recorded if k.startswith(("automation.", "script."))], now, 0)).items():
+            if had.pop("state", None) == states[eid].get("state"):
+                self.past[eid] = had
+        for eid, s in states.items():
+            if s and s.get("live") and eid not in self.past and (told := self._now(eid, s, now)):
+                self.past[eid] = told
+        if self.past:
+            self._named()
+        looked: dict[str, int] = {}
+        for _ in range(LOOKS):
+            try:
+                wants = await self.host.lead(self)
+            except BenchError:  # (whoever plays it is told)
+                return
+            back = wants.get("back") or 0
+            asked = {k: at for k in wants.get("ids") or () if looked.get(k, -1) < back and (at := self._as_home_had_it(k, states, now)) is not None}
+            if not asked:
+                return
+            looked |= dict.fromkeys(asked, back)
+            # (further back than this asks for: an edit of it may wait for longer, and a check of it is played again when the recorder has let go of that)
+            found = await async_led(self.host.hass, asked, [k for k in wants["runs"] if k in asked], now, max(back / 1000, BACK))
+            if not found:
+                return
+            for eid, had in found.items():
+                self.past[eid] = {**self.past.get(eid, {}), **had}
+            self._named()
+
+    def _now(self, eid: str, s: Mapping[str, Any], now: float) -> dict[str, Any]:
+        """Of one that is still as the board has it, what the board hasn't: when it last said so, and what its attributes are."""
+        if (st := self.host.hass.states.get(eid)) is None or st.state != s.get("state") or abs(st.last_updated_timestamp - _seconds(s.get("last_updated"))) > SAME:
+            return {}
+        out: dict[str, Any] = {"last_reported": st.last_reported_timestamp} if st.last_reported_timestamp <= now else {}
+        return {**out, "kinds": kinds} if (kinds := kinds_of(st.attributes)) else out
+
+    def _as_home_had_it(self, eid: str, states: Mapping[str, Any], now: float) -> float | None:
+        """When one that Home Assistant had just so was last another. None: it isn't one of those."""
+        if (s := states.get(eid)) is not None:
+            if s.get("was") is not None or not (s.get("live") or eid in self.past):
+                return None
+            at = _seconds(self.past.get(eid, {}).get("last_updated") or s.get("last_updated"))
+        elif eid in states or (st := self.host.hass.states.get(eid)) is None:
+            return None
+        else:
+            at = st.last_updated_timestamp
+        return at if 0 < at <= now else None
+
+
+def _seconds(value: Any) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    when = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    return when.timestamp() if when is not None else 0.0
+
+
 class Host:
     """What every board asks of the bench. All its processes are in `workers`, from before they are started until they are gone; an idle one is ended and
     started again when asked (end), and one that is closed starts none, whatever was under way (close)."""
@@ -202,7 +290,7 @@ class Host:
         self.hass, self.source = hass, source
         # each as it is said to a process, under a name nothing else had: one that was put together again is another
         self.homes: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
-        self.sets: OrderedDict[str, tuple[tuple[str, bytes], tuple[str, bytes]]] = OrderedDict()  # its home, and it
+        self.sets: OrderedDict[str, Lead] = OrderedDict()
         self.n = 0
         self.closed = False
         self.at: OrderedDict[str, tuple[_Worker, str]] = OrderedDict()  # a scenario someone goes on with → the process it stands in, and on which set
@@ -227,26 +315,50 @@ class Host:
         except (TypeError, ValueError):
             return orjson.dumps({**told, "spec": home_of(self.hass, careful=True)}, default=_somehow, option=orjson.OPT_NON_STR_KEYS)
 
-    def _name(self) -> str:
+    def name(self) -> str:
         self.n += 1
         return str(self.n)
 
     async def play(self, home: str, sets: Mapping[str, Any], plays: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Each scenario's outcome; {"gone"}: its set isn't here any more, and is to be sent again; {"error"}: there is none, and why."""
         if home not in self.homes:
-            name = self._name()
+            name = self.name()
             self.homes[home] = (name, self._home(name))
         self.homes.move_to_end(home)
         _keep(self.homes, HOMES)
         for key, what in sets.items():
-            name = self._name()
-            self.sets[key] = (self.homes[home], (name, json_bytes({"op": "set", "key": name, "home": self.homes[home][0], "play": what})))
+            self.sets[key] = Lead(self, self.homes[home], dict(what))
             self.sets.move_to_end(key)
         _keep(self.sets, SETS)
         return await asyncio.gather(*(self._one(p) for p in plays))
 
+    @callback
+    def past(self, sets: Iterable[str]) -> dict[str, Any]:
+        """Of each of these, what was looked up of what led up to it, for the board to keep."""
+        return {key: of.past for key in sets if (of := self.sets.get(key)) is not None and of.past}
+
+    async def lead(self, of: Lead) -> dict[str, Any]:
+        """What of the time before it a scenario on this set goes by."""
+        w = self._for(None, of.told[0])
+        w.waiting += 1
+        self._busy()
+        try:
+            async with w.lock:
+                for name, told in (of.home, of.told):
+                    if name not in w.has:
+                        await w.ask(told)
+                        w.has.add(name)
+                out: dict[str, Any] = await w.ask(json_bytes({"op": "lead", "key": of.told[0]}))
+                return out
+        except OSError as err:
+            raise BenchError(str(err)) from err
+        finally:
+            w.waiting -= 1
+
     def _for(self, sid: str | None, key: str) -> _Worker:
-        """Where a scenario is played: where it stands, or else where there is the least to do."""
+        """Where a scenario is played: where it stands, or else where there is the least to do. (Nowhere, once it is closed: whoever is given one starts it.)"""
+        if self.closed:
+            raise Closed
         if sid and sid in self.at and (w := self.at[sid][0]).proc is not None:
             return w
         w = min(self.workers, key=lambda x: (x.waiting, key not in x.has), default=None)
@@ -256,12 +368,15 @@ class Host:
         return w
 
     async def _one(self, play: dict[str, Any]) -> dict[str, Any]:
-        if self.closed:
-            return {"error": str(Closed())}
-        if (of := self.sets.get(play["set"])) is None:
-            return {"gone": True}
+        if (lead := self.sets.get(play["set"])) is None:
+            return {"error": str(Closed())} if self.closed else {"gone": True}
+        await lead.ready()
+        of = (lead.home, lead.told)
         key, sid = of[1][0], play.get("sid")
-        w = self._for(sid, key)
+        try:
+            w = self._for(sid, key)
+        except Closed as err:
+            return {"error": str(err)}
         # (one gone on with that stood on another set is played from its start, and told from its start)
         anew = bool(sid and sid in self.at and self.at[sid][1] != key and play.get("have"))
         if sid:

@@ -287,6 +287,13 @@ class Anonymiser:
             return state
         return f"[text, {len(state)} characters]"
 
+    def _led(self, rows: Any, key: str | None, depth: int) -> Any:
+        """(0.39.0b16) What a thing was before a saved check begins, as a state in one is, and what started it: whoever's words those are."""
+        return [
+            [self._state_of({"state": x}, key) if i == 1 and isinstance(x, str) and len(row) > 2 else self.recorded(x, None, depth + 2) for i, x in enumerate(row)] if isinstance(row, list) else None
+            for row in (rows if isinstance(rows, list) else ())
+        ]
+
     def entity(self, domain: str, obj: str) -> str:
         """An entity ID's stand-in: its domain kept, the rest numbered."""
         key = f"{domain}.{obj}"
@@ -420,7 +427,7 @@ class Anonymiser:
             if self._in_checks and key in ("attributes", "vars", "data", "query"):
                 return self.recorded(v, None, depth + 1)
             if self._in_checks and isinstance(v.get("state"), str):
-                return {self.key(k) if isinstance(k, str) else k: (self._state_of(v, key) if k == "state" else self.value(x, k if isinstance(k, str) else None, depth + 1)) for k, x in v.items()}
+                return {self.key(k) if isinstance(k, str) else k: (self._state_of(v, key) if k == "state" else self._led(x, key, depth) if k in ("was", "ran") else self.value(x, k if isinstance(k, str) else None, depth + 1)) for k, x in v.items()}
             # (rc20) "functions" as a dict too (the pause facts): a label too short or too plain to be known by its
             # text (home, away, tv) stood there as itself, and as its stand-in everywhere else
             if key in LABEL_KEYED:

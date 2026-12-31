@@ -286,9 +286,16 @@ class FakeHA {
     const at = (x) => Date.parse(x) / 1000, reg = { areas: this.areas, floors: this.floors, labels: this.labels, devices: this.devices, entities: [...this.entities.values()] };
     return {
       config: Object.assign({}, this.config, { unit_system: this.config.unit_system.temperature === '°F' ? 'us_customary' : 'metric' }),
-      states: Object.fromEntries([...this.states].map(([id, s]) => [id, { state: s.state, attributes: s.attributes, last_changed: at(s.last_changed), last_reported: at(s.last_reported || s.last_updated), last_updated: at(s.last_updated), context: (s.context || {}).id }])),
+      states: Object.fromEntries([...this.states].map(([id, s]) => [id, { state: s.state, attributes: s.attributes, last_changed: at(s.last_changed), last_reported: at(s.last_reported || s.last_updated), last_updated: at(s.last_updated), context: s.context || {} }])),
       reg, mark: textMark(canon(reg)), services: Object.fromEntries(Object.entries(this.services).map(([d, all]) => [d, Object.keys(all).sort()])),
     };
+  }
+  // what the integration looks up of what led up to how a thing is, or was as a recorded stretch began (host.py: Lead). A test sets fake.led ({ entity:
+  // that }), and has all there is. Else, of one from the recorder: that it had been so since its first row there, with nothing under way
+  _ledTo(id, s) {
+    if (this.led) return this.led[id];
+    const row = s.recorded && (this._historyOf || {})[id], at = row && row[0] && row[0].lu;
+    return s.recorded ? Object.assign(at ? { last_changed: at, last_updated: at, last_reported: at } : {}, { whose: 0, was: [], unkept: [] }, /^(automation|script)\./.test(id) ? { ran: [] } : {}) : null;
   }
   // whether what a run was given is what there is now, the function's own pieces and the check's among it (checks.py: _same)
   _givenSame(label, check, given) {
@@ -603,7 +610,7 @@ class FakeHA {
       }
       case 'history/history_during_period': {
         const from = Date.parse(m.start_time), to = m.end_time ? Date.parse(m.end_time) : Date.now(), ids = m.entity_ids || [];
-        const h = typeof this.history === 'function' ? this.history(from, to, ids) : this.history;
+        const h = this._historyOf = typeof this.history === 'function' ? this.history(from, to, ids) : this.history;
         return Object.fromEntries(ids.filter((k) => (h && h[k]) || this.states.has(k)).map((k) => [k, h && h[k] ? clone(h[k])
           : [Object.assign({ s: this.states.get(k).state, lu: from / 1000 }, m.no_attributes ? {} : { a: clone(this.states.get(k).attributes || {}) })]]));
       }
@@ -636,8 +643,7 @@ class FakeHA {
         this._admin();
         if (this.pastOff) throw new HAError('unknown_command', 'Unknown command.');
         const p = this.past || {}, left = (m.event_types || []).concat('automation_triggered').filter((x) => (p.left_out || []).includes(x)), within = (x) => x.t >= m.start && x.t <= m.end;
-        // (before: since when each had been so as the period began, { entity: [changed, updated] })
-        return clone({ before: Object.fromEntries(Object.entries(p.before || {}).filter(([k]) => (m.before || []).includes(k))), whose: Object.fromEntries(Object.entries(p.whose || {}).filter(([k]) => (m.entities || []).includes(k)).map(([k, l]) => [k, l.filter((x) => x[0] >= m.start && x[0] <= m.end)])), events: (p.events || []).filter((e) => within(e) && (m.event_types || []).includes(e.type) && !left.includes(e.type)), starts: (p.starts || []).filter((s) => within(s) && (m.automations || []).includes(s.id)), until: p.until == null ? null : p.until, left_out: left, heard: { items: ((p.heard || {}).items || []).filter(within), since: (p.heard || {}).since || {} } });
+        return clone({ whose: Object.fromEntries(Object.entries(p.whose || {}).filter(([k]) => (m.entities || []).includes(k)).map(([k, l]) => [k, l.filter((x) => x[0] >= m.start && x[0] <= m.end)])), events: (p.events || []).filter((e) => within(e) && (m.event_types || []).includes(e.type) && !left.includes(e.type)), starts: (p.starts || []).filter((s) => within(s) && (m.automations || []).includes(s.id)), until: p.until == null ? null : p.until, left_out: left, heard: { items: ((p.heard || {}).items || []).filter(within), since: (p.heard || {}).since || {} } });
       }
       // (0.39.0) what is not as usual, as the integration judges it (early.py): a test sets fake.early ({ found, failed, runs },
       // times in seconds)
@@ -706,12 +712,12 @@ class FakeHA {
       // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
       // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it
       // (0.39.0b16) a scenario of the sandbox: played by Home Assistant's own core, as the integration has it played (tests/lib/bench.js).
-      // fake.benchLag: how long the way there and back takes; fake.benchFails: what goes wrong instead
+      // fake.benchLag: how long the way there and back takes; fake.benchFails: what goes wrong instead; fake.led: _ledTo
       case 'functions_board/bench': {
         this._admin();
         if (this.benchLag) await new Promise((r) => setTimeout(r, this.benchLag));
         if (this.benchFails) throw new HAError('unknown_error', this.benchFails);
-        return (this._bench = this._bench || playOn(() => this.home()))(m);
+        return (this._bench = this._bench || playOn(() => this.home(), (id, s) => this._ledTo(id, s)))(m);
       }
       case 'functions_board/template_parse': {
         this._admin();

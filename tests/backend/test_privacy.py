@@ -110,7 +110,8 @@ async def _fill(hass: HomeAssistant, ws, home: dict[str, str]) -> str:
         "notes": [{"id": "n1", "text": NOTE, "x": 0, "y": 400}],
         "tests": [{"id": "t1", "name": "Bramblewood open test", "kind": "state", "target": home["door"], "state": "open"}],
         # a saved check (0.9.0): its name, starting states, steps (an MQTT payload) and the answers it was given
-        "checks": [{"id": "k1", "name": "Bramblewood closes itself", "at": 0, "start": {home["door"]: {"state": "closed", "attributes": {"friendly_name": "Bramblewood door", "device_class": "door", "unit_of_measurement": "°C", "agenda": [{"what": f"{NOTE}, says a calendar", "at": "2026-05-04 09:00:00"}]}}},
+        "checks": [{"id": "k1", "name": "Bramblewood closes itself", "at": 0, "start": {home["door"]: {"state": "closed", "attributes": {"friendly_name": "Bramblewood door", "device_class": "door", "unit_of_measurement": "°C", "agenda": [{"what": f"{NOTE}, says a calendar", "at": "2026-05-04 09:00:00"}]},
+                     "was": [[600000, "open", {"agenda": f"{NOTE}, said before"}, 600000, 1, None], [900000, f"{NOTE}, it was", None, 900000, 0, None]], "unkept": ["entity_picture"], "ran": [[5000, f"webhook {NOTE}"]]}},
                     "items": ["automation.bramblewood_left_open"], "steps": [{"op": "mqtt", "topic": "home/bramblewood/door", "payload": NOTE},
                                                                                {"op": "run", "id": "automation.bramblewood_left_open", "conds": False, "vars": {"room": f"{NOTE}, says a call", "of": home["door"], "n": 3}}],
                     "answers": [{"key": "automation.bramblewood_left_open", "text": "Is the bramblewood gate shut?", "value": True}],
@@ -206,6 +207,10 @@ async def test_anonymised_diagnostics_keep_shape_not_names(hass: HomeAssistant, 
     had, handed = next(iter(kept["start"].values()))["attributes"], kept["steps"][1]["vars"]
     said = re.compile(r"\[text, \d+ characters\]")
     assert had["device_class"] == "door" and had["unit_of_measurement"] == "°C" and had["agenda"][0]["at"] == "2026-05-04 09:00:00" and said.fullmatch(had["agenda"][0]["what"]), had
+    # (... and what it was before that, and what set it off)
+    led = next(iter(kept["start"].values()))
+    assert led["was"][0][:2] == [600000, "open"] and said.fullmatch(led["was"][0][2]["agenda"]) and said.fullmatch(led["was"][1][1]) and led["was"][1][2:] == [None, 900000, 0, None], led
+    assert led["unkept"] == ["entity_picture"] and led["ran"][0][0] == 5000 and said.fullmatch(led["ran"][0][1]), led
     assert said.fullmatch(handed["room"]) and handed["of"] == door and handed["n"] == 3, handed
 
 
@@ -449,7 +454,7 @@ BANNED_MODULES = (
 LISTENS = ("heard.py: homeassistant.components.mqtt", "heard.py: homeassistant.components.mqtt.async_subscribe")
 # (0.39.0b16) the sandbox's process: Home Assistant's own code for messages on MQTT and webhooks runs in it, with every kind of socket taken
 # away before any of it is loaded. These of its files run there and nowhere else (the check below); the rest of bench/ is held as all is
-SEALED = {f"bench/{x}.py" for x in ("calls", "child", "clock", "feeds", "home", "mqtt", "play", "record", "things", "triggers", "unsure", "zwave")}
+SEALED = {f"bench/{x}.py" for x in ("calls", "child", "clock", "feeds", "home", "mqtt", "play", "record", "things", "triggers", "underway", "unsure", "zwave")}
 INSIDE = ("homeassistant.components.mqtt", "homeassistant.components.webhook")
 BANNED_CALLS = ("open_connection", "create_connection", "start_server", "async_get_clientsession", "get_async_client", "async_create_clientsession")
 

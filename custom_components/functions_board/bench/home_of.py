@@ -15,6 +15,7 @@ from homeassistant.helpers.json import json_bytes
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 
 from ..devices import all_devices
+from .marks import may_be_more
 
 CONFIG = ("latitude", "longitude", "elevation", "radius", "location_name", "country", "currency", "language", "internal_url", "external_url", "time_zone")
 
@@ -49,9 +50,15 @@ def _attributes(attrs: Mapping[str, Any], careful: bool) -> tuple[Mapping[str, A
     return {k: v.total_seconds() if kinds.get(k) == "timedelta" else v for k, v in attrs.items() if kinds.get(k) != ODD}, kinds
 
 
+def kinds_of(attrs: Mapping[str, Any]) -> dict[str, str]:
+    """What each of these is, where it can't be told from how it is written down: what goes with a state that is to outlast its entity."""
+    return {**{k: type(v).__name__ for k, v in attrs.items() if may_be_more(v)}, **_attributes(attrs, False)[1]}
+
+
 def _state(st: State, careful: bool) -> dict[str, Any]:
+    """All that a state is, as Home Assistant has it (State.__slots__; tests/backend/test_start.py)."""
     attrs, kinds = _attributes(st.attributes, careful)
-    told = {"state": st.state, "attributes": attrs, "last_changed": st.last_changed.timestamp(), "last_reported": st.last_reported.timestamp(), "last_updated": st.last_updated.timestamp(), "context": st.context.id}
+    told = {"state": st.state, "attributes": attrs, "last_changed": st.last_changed.timestamp(), "last_reported": st.last_reported.timestamp(), "last_updated": st.last_updated.timestamp(), "context": {"id": (c := st.context).id, "user_id": c.user_id, "parent_id": c.parent_id}}
     return {**told, "kinds": kinds} if kinds else told
 
 

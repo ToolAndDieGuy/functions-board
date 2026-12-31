@@ -161,6 +161,12 @@ class Bench:
                     isinstance(value, kind)
         return s
 
+    def lead(self, m: dict[str, Any]) -> Any:
+        """What led up to a scenario on this set, as far as it goes by that (underway.py): for whoever can look it up."""
+        if (of := self.sets.get(m["key"])) is None or of[0] not in self.homes:
+            return {"gone": True}
+        return self._fresh(m["key"], keep=True).stage.lead.asks()
+
     def settle(self) -> None:
         """Once, after the first scenario of all has ended: what is left then is what Python and Home Assistant hold for good, and nothing goes through
         that again. Never while one stands: what is there would be there for good too, each home and each scenario of it (0.39.0b16, an outside review)."""

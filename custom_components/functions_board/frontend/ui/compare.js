@@ -1,4 +1,4 @@
-import { agesOf, startOf, attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpDiffers, cmpDimWords, cmpFirst, cmpSame, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, ruleSubjects, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpDiffers, cmpDimWords, cmpFirst, cmpSame, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, ruleSubjects, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -286,19 +286,18 @@ export const comparePart = {
       const run = await this._judge.open(c.label, [one], { also: edit(items0), alone: true }), items = run.items[0], ed = edit(items), o = await run.of(0);
       const from = cmpStart(now, c.days, this._tuneChangeRows(new Set()).times, tz), more = new Set(about);
       let H, hist, h, r, own = 0, told = 0, took = [], apart = [];
-      // (0.39.0) presses, tags and the like: the recorder has them, though its history doesn't. (0.39.0b16) And whose doing each change was of
-      // what these automations set
-      const hears = sbxHears(items.concat(ed)), got = await this._sbxPastOf(hears, from, now, [...this._sbxHistOf(items.concat(ed)).writes]), pe = sbxPast(got, hears, items, ed);
+      // (0.39.0) presses, tags and the like: the recorder has them, though its history doesn't. (0.39.0b16) And whose doing each change was, of
+      // what these automations set or ask that of
+      const hears = sbxHears(items.concat(ed)), got = await this._sbxPastOf(hears, from, now, this._sbxHistOf(items.concat(ed)).whose), pe = sbxPast(got, hears, items, ed);
       if (!mine()) return null;
       // what a run turns out to read besides (in a value it works out, say) is asked for too, and it is run again
       for (let round = 0; round < 3; round++) {
         H = this._sbxHistOf(items.concat(ed), [...more, 'sun.sun']);
-        let ages;
-        try { [hist, ages] = await Promise.all([H.read(from, now), H.ages(from)]); } catch (e) { throw new Error(T('sbx_hist_none')); }
+        try { hist = await H.read(from, now); } catch (e) { throw new Error(T('sbx_hist_none')); }
         if (!mine()) return null;
         const all = [...new Set(H.inputs.concat(H.outputs))].filter((k) => k !== 'sun.sun'), sun = cmpSun(hist['sun.sun'], this._hass.states['sun.sun'], from);
-        h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, from, to: now, before: ages, events: pe.events, starts: pe.starts, whose: got ? got.whose : {}, short: this._sbxPastEnd(got) });
-        const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': startOf(Object.assign(sun, agesOf((ages || {})['sun.sun'], from))) } : {}), items: items.map((x) => x.id), steps: h.steps });
+        h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, scripts: H.scripts, from, to: now, events: pe.events, starts: pe.starts, whose: got ? got.whose : {}, short: this._sbxPastEnd(got) });
+        const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': Object.assign(sun, { recorded: true }) } : {}), items: items.map((x) => x.id), steps: h.steps });
         const { own: n, told: by, took: left, apart: loose, ...ck } = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
         own = n; told = by; took = left; apart = loose;
         if (!mine()) return null;

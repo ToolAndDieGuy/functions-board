@@ -1,4 +1,4 @@
-import { begun, newsOf, sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { asBegun, begun, startNew, newsOf, sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -167,22 +167,22 @@ export const sandboxPart = joinPart('sandbox', {
       more.forEach((k, i) => { if (moreCfgs[i]) { ids.push(k); cfgs.push(moreCfgs[i]); } });
       const g = { label, asks: [], pre: check ? check.answers.slice() : [], outside, extra: extra || null };
       // what you do from here, so the run can be kept as a check: the states it starts from, the clock, the steps
-      const now = check ? check.at : Math.ceil(Date.now() / 1000) * 1000, states = Object.assign({}, this._hass.states);
+      const now = check ? check.at : Math.ceil(Date.now() / 1000) * 1000, states = this._bench.states();
       extras.forEach((x) => {
-        if (x.cfg && !states[x.id]) states[x.id] = { entity_id: x.id, state: 'off', attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' }, late: true };
+        if (x.cfg && !states[x.id]) states[x.id] = asBegun(x.id, startNew({ attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' } }, 'off'), now);
         if (x.state) states[x.id] = x.state;
       });
       // (0.37.0rc3) a saved version's sandbox starts with its automations on and off as the version has them
       const verOff = [];
       if (this._ver && !check) Object.entries((this._ver.snap && this._ver.snap.items) || {}).forEach(([k, it]) => {
         if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || !states[k] || !(states[k].state === 'on' || states[k].state === 'off')) return;
-        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off', late: true });
+        if ((states[k].state === 'on') !== it.on) states[k] = asBegun(k, startNew(states[k], it.on ? 'on' : 'off'), now);
         if (!it.on) verOff.push(k);
       });
       // (0.37.2, N43) as captured: attributes and all (none captured: none, as a saved check is replayed), at the
       // check's own time; nothing of the home now is mixed in (its attributes, its times, its context)
-      if (check) Object.assign(states, begun(states, check.start, now).states);
-      g.rec = { at: now, start: this._checkStart(states, now), items: ids.slice(), steps: [], answers: [] };
+      if (check) Object.assign(states, begun(states, check.start, now, ids).states);
+      g.rec = { at: now, items: ids.slice(), steps: [], answers: [] };
       const resolve = (ref) => {
         if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id);
         const t = this._tgt.get(ref);
@@ -462,12 +462,11 @@ export const sandboxPart = joinPart('sandbox', {
       let hist;
       let past;
       const hears = sbxHears(g.opts.items);
-      let ages;
-      try { [hist, past, ages] = await Promise.all([H.read(from, to), this._sbxPastOf(hears, from, to), H.ages(from)]); }
+      try { [hist, past] = await Promise.all([H.read(from, to), this._sbxPastOf(hears, from, to, H.whose)]); }
       catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
       g.busy = false;
       if (this._sbx !== g) return;
-      const pe = sbxPast(past, hears, g.opts.items), h = sbxHistory(hist, { inputs, outputs, autos, from, to, before: ages, events: pe.events, starts: pe.starts, short: this._sbxPastEnd(past) });
+      const pe = sbxPast(past, hears, g.opts.items), h = sbxHistory(hist, { inputs, outputs, autos, scripts: H.scripts, from, to, events: pe.events, starts: pe.starts, whose: past ? past.whose : {}, short: this._sbxPastEnd(past) });
       // from the home as it was then, the same automations (and outside ones, whole home), the real changes in order
       const dw = this._dw.state;
       await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);
@@ -483,7 +482,7 @@ export const sandboxPart = joinPart('sandbox', {
       this._renderSbx();
     },
     // what history a set of automations and scripts goes by: { inputs: what they read, outputs: what they only change,
-    // autos, capped, read(from, to) → Home Assistant's history of all of it }. more: these read too (what a rule is about)
+    // autos, scripts (whether one of them was running as it began), capped, read(from, to) → Home Assistant's history of all of it }. more: these read too (what a rule is about)
     // (0.39.0) what isn't a state, as the recorder has it (the integration reads it: pastevents.py), or null when nobody could
     // ask. hears: sbxHears
     // (0.39.0b11) as many as the integration answers for at once are asked at a time: none is left out without a word. (0.39.0b12) One
@@ -524,15 +523,15 @@ export const sandboxPart = joinPart('sandbox', {
       });
       const have = (k) => !!this._hass.states[k] && !/^(automation|script)\./.test(k);
       const ins = [...reads].filter(have), outs = [...writes].filter((k) => have(k) && !reads.has(k)), inputs = ins.slice(0, 300), outputs = outs.slice(0, 300);
-      const autos = [...new Set(items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id))];
+      const autos = [...new Set(items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id))], scripts = items.map((x) => x.id).filter((id) => id.startsWith('script.') && !!this._hass.states[id]);
       // (0.37.2, N11, N43) with their attributes, outputs too: what the replay starts from is the state as it was
       const ask = (ids, from, to) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
         include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false }) : Promise.resolve({}));
-      return { inputs, outputs, writes, autos, capped: ins.length > 300 || outs.length > 300,
-        // (0.39.0b16) since when each of them had been so at a moment: Home Assistant's history doesn't say (pastevents.py: before)
-        ages: async (at) => (this._storeMode !== 'shared' ? {} : ((await this._ws({ type: 'functions_board/past_events', start: at / 1000, end: at / 1000, before: [...new Set(inputs.concat(autos, outputs))].slice(0, 1000) },
-          { optional: 'without it, since when things were so is told as not known', fallback: null })) || {}).before || {}),
-        read: async (from, to) => { const [a, b] = await Promise.all([ask(inputs.concat(autos), from, to), ask(outputs, from, to)]); return Object.assign({}, a, b); } };
+      // (0.39.0b16) whose: those whose changes it is asked about, whose doing each was. What these set; and where one of them goes by a context, all of it.
+      // (Left out otherwise, for there can be tens of thousands: one that turns out to be gone by all the same is told as not known)
+      const ctx = items.some((it) => /context/.test(JSON.stringify(it.cfg || null)));
+      return { inputs, outputs, writes, whose: [...new Set([...writes, ...(ctx ? inputs : [])])], autos, capped: ins.length > 300 || outs.length > 300,
+        scripts, read: async (from, to) => { const [a, b, c] = await Promise.all([ask(inputs.concat(autos), from, to), ask(outputs, from, to), ask(scripts, from, from)]); return Object.assign({}, c, a, b); } };
     },
     // (0.39.0b11) under a fold, what the record has of each thing the replay went by: from when, how many changes; and of each
     // automation how many of its starts were only known to have been, and from when what sets it off is kept. h: { from, cover,
@@ -628,7 +627,7 @@ export const sandboxPart = joinPart('sandbox', {
     // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What if), with no sandbox open.
     // states: { entity_id: { state, attributes, last_changed, last_updated } }
     async _sbxTplIf(t, states, vars) {
-      const eng = new Sandbox({ bench: this._bench, states: Object.assign({}, this._hass.states, states), items: [], now: Date.now(), tz: this._hass.config && this._hass.config.time_zone });
+      const eng = new Sandbox({ bench: this._bench, states: Object.assign(this._bench.states(), states), items: [], now: Date.now(), tz: this._hass.config && this._hass.config.time_zone });
       try { return await eng.render(t, vars); } catch (e) { return { ok: false, err: T('sbx_bench_no', { e: errText(e) }) }; }
     },
     // what the sandbox can't know, answered by you

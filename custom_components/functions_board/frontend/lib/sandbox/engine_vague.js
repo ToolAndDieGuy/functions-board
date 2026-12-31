@@ -9,8 +9,9 @@ import { ATTR_SETUP, ATTR_SKIP } from './values.js';
 const FIXED = new Set([...ATTR_SETUP, ...ATTR_SKIP].filter((k) => k !== 'mode'));
 const covers = (k, a) => (k === '*' ? a !== '' && !FIXED.has(a) && !/(^|_)(modes|list|options|sources)$/.test(a) : k.endsWith('*') ? a.startsWith(k.slice(0, -1)) : k === a);
 export const vagueRead = (map) => (id, a) => { const e = map.get(id); return !!e && [...e].some((k) => covers(k, a)); };
-// ('@last_changed' and the like: since when it is so. bench/unsure.py)
-export const vagueWords = (l) => [...new Set([...l].map((k) => (k === '' ? T('sbx_vague_state') : k === '*' ? T('sbx_vague_all') : k[0] === '@' ? T('sbx_vague_since') : k)))].join(', ');
+// ('@last_changed' and the like: since when it is so; '@user' and the like: whose doing it was; '?': what else it had. bench/unsure.py)
+const PART = { '': () => T('sbx_vague_state'), '*': () => T('sbx_vague_all'), '?': () => T('sbx_vague_more'), '@user': () => T('sbx_vague_whose'), '@parent': () => T('sbx_vague_whose'), '@context': () => T('sbx_vague_whose'), '@trigger': () => T('sbx_vague_trigger') };
+export const vagueWords = (l) => [...new Set([...l].map((k) => (PART[k] ? PART[k]() : k[0] === '@' ? T('sbx_vague_since') : k)))].join(', ');
 
 export const engineVague = {
   _vagueWords(l) { return vagueWords(l || []); },

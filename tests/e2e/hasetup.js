@@ -44,22 +44,25 @@ async function wsCall(token, msg) {
 const home = require('../home/home');
 const save = (who, t) => fs.writeFileSync(path.join(STATE, who + '_token.json'), JSON.stringify({ access_token: t.access_token, refresh_token: t.refresh_token, expires_in: t.expires_in }));
 
-// the test home (tests/home): an integration set up through its own config flow, as a person adds it
-async function flow(token, handler, steps) {
+// the test home (tests/home): an integration set up through its own config flow, as a person adds it. menu: what is picked where it asks for a way first;
+// a setting its form doesn't ask for (any more, or yet) is left out
+async function flow(token, handler, steps, menu) {
   const auth = { Authorization: 'Bearer ' + token };
   const have = await fetch(BASE + '/api/config/config_entries/entry?domain=' + handler, { headers: auth }).then(json);
   if (have.length) return false;
   let f = await post('/api/config/config_entries/flow', { handler, show_advanced_options: false }, token);
   for (const body of steps) {
+    if (f.type === 'menu') f = await post('/api/config/config_entries/flow/' + f.flow_id, { next_step_id: menu }, token);
     if (f.type !== 'form') break;
-    f = await post('/api/config/config_entries/flow/' + f.flow_id, body, token);
+    const asks = new Set((f.data_schema || []).map((x) => x.name));
+    f = await post('/api/config/config_entries/flow/' + f.flow_id, Object.fromEntries(Object.entries(body).filter(([k]) => asks.has(k))), token);
   }
   if (f.type !== 'create_entry') throw new Error(`hasetup: setting up ${handler} stopped at ${f.step_id || f.type}: ${JSON.stringify(f.errors || f.reason || '')}`);
   return true;
 }
 async function testHome(token) {
-  // MQTT on the test home's broker (3.1.1: the broker, aedes, doesn't speak MQTT 5)
-  if (await flow(token, 'mqtt', [{ broker: '127.0.0.1', port: home.PORTS.mqtt, protocol: '3.1.1', other_settings: { set_client_cert: false, set_ca_cert: 'off', transport: 'tcp' } }])) console.log('set up MQTT');
+  // MQTT on the test home's broker (3.1.1 where it can be picked; from 2027.1 Home Assistant speaks MQTT 5 alone, and asks first how to connect)
+  if (await flow(token, 'mqtt', [{ broker: '127.0.0.1', port: home.PORTS.mqtt, protocol: '3.1.1', other_settings: { set_client_cert: false, set_ca_cert: 'off', transport: 'tcp' } }], 'broker')) console.log('set up MQTT');
   // Z-Wave JS on the server in front of the mock controller
   if (await flow(token, 'zwave_js', [{ url: home.zwave.url }])) console.log('set up Z-Wave JS');
   // a phone in the mobile app, which pushes only over its websocket (nothing goes to a push service)

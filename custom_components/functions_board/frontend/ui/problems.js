@@ -98,13 +98,12 @@ export const problemsPart = {
     },
     /* ---------- saved checks (0.9.0): keep a sandbox run with what should come of it; replayed on the current
        configs after every change, a failing one is a problem ---------- */
-    // what a check starts from (lib checkStart), as a recording begins: the function's own pieces and what they point at
-    _checkStart(states, at) { return checkStart(states, { at, more: this._model ? [...this._model.nodes.keys()] : [] }).start; },
-    // ... and as it is kept: everything that is needed to say what comes of it. of: { states (the home as the run began), at (when that was), had (the
-    // check it is a new recording of), rec (what the recording began with), reads, items, expect } → { start, unknown }
+    // what a check starts from, as it is kept (lib checkStart): everything that is needed to say what comes of it, and the function's own pieces and what they
+    // point at. of: { states (the home as the run began), at (when that was), had (what the check it is a new recording of starts from), reads, items, expect }
+    // → { start, unknown }
     _checkCapture(label, of) {
       const need = (of.reads || []).concat(of.expect.concat(this._fnRules(label).filter((x) => x.k !== 'times')).flatMap(expEnts)).filter((k) => !(of.items || []).includes(k));
-      return checkStart(of.states, { at: of.at, had: of.had, rec: of.rec, need, more: this._model ? [...this._model.nodes.keys()] : [] });
+      return checkStart(of.states, { at: of.at, had: of.had, need, more: (of.items || []).concat(this._model ? [...this._model.nodes.keys()] : []) });
     },
     _checkName(k) { return this._model && this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k); },
     // (0.39.0b11) the automations and scripts a function's saved checks run to the end between them, as they came out here (a Set): of
@@ -198,7 +197,7 @@ export const problemsPart = {
       // (0.39.0b9) the check was changed or deleted while this was recorded: said, with what can be done; the recording is kept
       const newer = !d.newer ? '' : `<div class="cknewer" role="alert"><ha-icon icon="mdi:account-alert-outline" aria-hidden="true"></ha-icon><div><p>${d.newer === 'gone' ? T('chk_newer_gone') : T('chk_again_newer')}</p><div class="cknewb">`
         + `${d.newer === 'gone' ? '' : btn({ act: 'chk-save-over', icon: 'mdi:content-save-alert-outline', text: T('chk_newer_mine') })}${btn({ kind: d.newer === 'gone' ? 'secondary' : 'text', act: 'chk-save-new', icon: 'mdi:clipboard-plus-outline', text: T('chk_newer_new') })}</div></div></div>`;
-      const cap = this._checkCapture(d.label, { states: d.real, at: d.rec.at, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect: d.sug.filter((s) => s.on).map((s) => s.x) }), unknown = cap.unknown;
+      const cap = this._checkCapture(d.label, { states: d.real, at: d.rec.at, had: d.of ? d.of.c.start : {}, reads: d.reads, items: d.rec.items, expect: d.sug.filter((s) => s.on).map((s) => s.x) }), unknown = cap.unknown;
       // (0.39.0b11) recorded again: what it starts from stays as it was first recorded, and what it needs besides is as the home is now.
       // Both are said: a check of a day with Away on isn't quietly one of an ordinary day
       const had = again ? d.of.c.start : {}, set = new Set(d.rec.steps.filter((s) => s.op === 'set').map((s) => s.id)), need = new Set(d.reads.concat(d.sug.flatMap((s) => expEnts(s.x)), this._fnRules(d.label).flatMap(expEnts)));
@@ -230,7 +229,7 @@ export const problemsPart = {
       const expect = d.sug.filter((s) => s.on).map((s) => s.x);
       if (!expect.length) { say(T('chk_pick_one')); return; }
       const of = how === 'new' ? null : d.of;
-      const c = this._checkMade({ id: of ? of.id : d.nid, name: d.name || T('chk_default'), at: d.rec.at, start: this._checkCapture(d.label, { states: d.real, at: d.rec.at, had: d.of ? d.of.c.start : {}, rec: d.rec.start, reads: d.reads, items: d.rec.items, expect }).start, items: d.rec.items, steps: d.rec.steps, answers: d.rec.answers, expect }, say);
+      const c = this._checkMade({ id: of ? of.id : d.nid, name: d.name || T('chk_default'), at: d.rec.at, start: this._checkCapture(d.label, { states: d.real, at: d.rec.at, had: d.of ? d.of.c.start : {}, reads: d.reads, items: d.rec.items, expect }).start, items: d.rec.items, steps: d.rec.steps, answers: d.rec.answers, expect }, say);
       if (!c) return;
       // (0.39.0b16) heard first as it will be, from what is kept of it (lib/sandbox/judge.js asKept). Where that isn't what came of the run, it is said,
       // and kept only when asked again: the person knows what it is for

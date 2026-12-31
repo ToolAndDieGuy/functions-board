@@ -6,6 +6,7 @@
 import { canon, SBX_PRESS } from '../constants.js';
 import { CHECK_WAIT_MAX } from './checks.js';
 import { isRule } from './rules.js';
+import { startIf } from './start.js';
 
 export const VARY_MAX = 60;
 const isLogic = (id) => /^(automation|script)\./.test(id);
@@ -24,7 +25,7 @@ export function checkVariations(c, ins, waits = [], max = VARY_MAX) {
   // what it starts from (what an automation or a script is isn't a scenario: it is the function)
   Object.entries(c.start || {}).forEach(([id, st]) => {
     if (isLogic(id)) return;
-    alts(id, st.state).forEach((to) => put({ kind: 'start', id, from: String(st.state), to }, (x) => Object.assign({}, x, { start: Object.assign({}, x.start, { [id]: Object.assign({}, st, { state: to }) }) })));
+    alts(id, st.state).forEach((to) => put({ kind: 'start', id, from: String(st.state), to }, (x) => Object.assign({}, x, { start: Object.assign({}, x.start, { [id]: startIf(st, to) }) })));
   });
   // each value a step sets
   steps.forEach((s, i) => {

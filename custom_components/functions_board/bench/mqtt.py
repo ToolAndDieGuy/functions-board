@@ -164,6 +164,7 @@ async def _entities(stage: Any, entry: Any, domain: str, all_: list[tuple[str, M
             if home is not None:
                 states.put(home)
             continue
+        stage.messaged[eid] = ent
         if old is not None:
             as_shown(ent, old)
         now = states.bare(eid)

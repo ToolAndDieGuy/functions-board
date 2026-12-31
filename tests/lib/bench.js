@@ -3,8 +3,9 @@
 // and not on a stand-in for that. It needs the Python environment the backend tests use (sh tests/setup.sh backend).
 //   benchFor(o) → what a Sandbox takes as o.bench, for a home that is only these settings: its states are the test's, its registries what
 //   o.resolve and o.entityOf say of the areas, labels and devices the configs name, its services those the configs call.
-//   playOn(home) → what answers functions_board/bench for a whole home (the board suites' fake): home() is what home_of.py makes of a real one,
-//   read once for each home a page names, as the integration reads it.
+//   spec.led: { entity: what the integration would look up of what led up to how it is (host.py: Lead) }: the board is given it with the answer, as at home.
+//   playOn(home, led) → what answers functions_board/bench for a whole home (the board suites' fake): home() is what home_of.py makes of a real one,
+//   read once for each home a page names, as the integration reads it. led: as spec.led, or (entity, its state) → that.
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -92,11 +93,19 @@ async function keptOr(what, ask) {
   fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + process.pid, JSON.stringify(got)); fs.renameSync(file + process.pid, file);
   return got;
 }
+// a set, with what was looked up of each state in it that is the home's own, or as it was recorded
+function ledBy(play, led) {
+  const past = {}, of = typeof led === 'function' ? led : (id) => led[id];
+  Object.entries(play.states || {}).forEach(([id, s]) => { const x = s && (s.live || s.recorded) && of(id, s); if (x) past[id] = x; });
+  return Object.keys(past).length ? Object.assign({}, play, { past: Object.assign(past, play.past) }) : play;
+}
 function benchFor(o = {}, spec = {}) {
   const known = new Map(), toldIt = new Set();
   const ask = async ({ sets, plays }) => {
     // (all of it said in one go, each set with what is played on it: what is asked at the same time by another suite's scenario comes after)
-    const got = [], told = Object.entries(sets).map(([key, play]) => {
+    const got = [], past = {}, told = Object.entries(sets).map(([key, sent]) => {
+      const play = ledBy(sent, spec.led || {});
+      if (play.past) past[key] = play.past;
       const text = [play.items, play.scripts, play.derived, play.scenes];
       const home = Object.assign({ config: Object.assign({ time_zone: o.tz || 'America/New_York', latitude: 40.7128, longitude: -74.006 }, spec.config), states: {}, reg: regOf(o, text, spec.options), services: Object.assign(servicesOf(text), { script: Object.keys(o.states || {}).filter((x) => x.startsWith('script.')).map((x) => x.slice(7)) }) }, spec.home);
       return [key, [{ op: 'home', key, spec: home }, { op: 'set', key, home: key, play }]];
@@ -108,15 +117,15 @@ function benchFor(o = {}, spec = {}) {
       return { plays: (await Promise.all(plays.map((p) => (!known.has(p.set) ? { out: { gone: true } } : keptOr(known.get(p.set)[1] + JSON.stringify(Object.assign({}, p, { set: '', sid: '' })), () => {
         if (!toldIt.has(p.set)) { toldIt.add(p.set); known.get(p.set)[0].forEach((m) => tell(m)); }
         return tell(Object.assign({ op: 'play' }, p));
-      }))))).map(said) };
+      }))))).map(said), past };
     }
     [...new Set(plays.map((p) => p.set))].forEach((k) => { (by.get(k) || []).forEach((m) => tell(m)); plays.forEach((p, i) => { if (p.set === k) got[i] = tell(Object.assign({ op: 'play' }, p)); }); });
-    return { plays: (await Promise.all(got)).map(said) };
+    return { plays: (await Promise.all(got)).map(said), past };
   };
-  return new lib.Bench({ ask });
+  return new lib.Bench(Object.assign({ ask }, spec.led ? { states: () => o.states } : {}));
 }
 let there = [], named = 0;  // the homes the process has (it keeps three)
-function playOn(home) {
+function playOn(home, led = {}) {
   const kept = new Map(), sets = new Map();
   return async ({ home: key, sets: sent, plays }) => {
     // (as host.py: once its settings, its registries or its services are others it is another home, and what was played on it is asked for again)
@@ -125,9 +134,14 @@ function playOn(home) {
     if (!kept.has(key)) { if (kept.size > 3) kept.delete(kept.keys().next().value); kept.set(key, { mark, name: 'h' + ++named, spec: JSON.parse(JSON.stringify(now)) }); }
     const { name, spec } = kept.get(key);
     if (!child || !there.includes(name)) { if (!child) there = []; there = there.concat(name).slice(-3); tell({ op: 'home', key: name, spec }); }
-    Object.entries(sent).forEach(([k, play]) => { sets.set(k, 's' + ++named); tell({ op: 'set', key: sets.get(k), home: name, play }); });
+    const past = {};
+    Object.entries(sent).forEach(([k, what]) => {
+      const play = ledBy(what, led);
+      if (play.past) past[k] = play.past;
+      sets.set(k, 's' + ++named); tell({ op: 'set', key: sets.get(k), home: name, play });
+    });
     const got = await Promise.all(plays.map((p) => (sets.has(p.set) ? tell(Object.assign({ op: 'play' }, p, { set: sets.get(p.set) })) : { out: { gone: true } })));
-    return { plays: got.map(said) };
+    return { plays: got.map(said), past };
   };
 }
 // what a test gives a Sandbox, on the bench as what the board gives it is

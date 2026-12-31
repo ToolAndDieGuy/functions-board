@@ -1,5 +1,5 @@
 // The sandbox: saved checks: what one may hold, and one replayed.
-import { EXACT_RE, SAFE_ID, } from '../constants.js';
+import { EXACT_RE, SAFE_ID } from '../constants.js';
 import { evidenceComplete, evidenceReason, gapNames, runEvidence } from './known.js';
 import { T } from '../i18n.js';
 import { CHECK_MAX, START_BYTES, checkOver } from '../limits.js';
@@ -23,7 +23,7 @@ export const CHECK_OPS = new Set(['set', 'event', 'mqtt', 'run', 'advance', 'nex
 // one step of a check (or of what you do in the sandbox), done on an engine
 export function sbxDoStep(eng, s) {
   switch (s.op) {
-    case 'set': return eng.userSet(s.id, s.state, s.attrs, s.whole);
+    case 'set': return eng.userSet(s.id, s.state, s.attrs, s.whole, s.whose);
     case 'event': return eng.userEvent(s.type, s.data);
     case 'mqtt': return eng.userMqtt(s.topic, s.payload);
     case 'run': return eng.userRun(s.id, s.conds, s.ti, s.vars, s.unsaid);
@@ -46,7 +46,7 @@ export const CHECK_EXP = new Set(['state', 'attr', 'ran', 'stopped', 'notran', .
 // know says something this board can't read (a newer board gave its kind another part, as 0.39.0b3 gave a rule its attribute): it
 // is not read as if that part weren't there. It is left out and the check marked, as for a kind it doesn't know, so the stored
 // one is kept as it is and never judged on half of what it says. (What this board makes itself is cleaned to these, not held to them)
-const STEP_PARTS = { set: ['id', 'state', 'attrs', 'whole'], press: ['key'], zwave: ['dev', 'id', 'value'], ha: ['event'], webhook: ['id', 'method', 'data', 'query'], tag: ['tag', 'device'],
+const STEP_PARTS = { set: ['id', 'state', 'attrs', 'whole', 'whose'], press: ['key'], zwave: ['dev', 'id', 'value'], ha: ['event'], webhook: ['id', 'method', 'data', 'query'], tag: ['tag', 'device'],
   calendar: ['id', 'event', 'summary'], say: ['text'], behave: ['id', 'how', 'ms'], event: ['type', 'data'], mqtt: ['topic', 'payload'], run: ['id', 'conds', 'ti', 'vars', 'unsaid'], advance: ['ms'], next: [] };
 const EXP_PARTS = { state: ['id', 'state'], attr: ['id', 'attr', 'state'], ran: ['id'], stopped: ['id'], notran: ['id'] };
 const only = (x, tag, parts) => Object.keys(x).every((k) => k === tag || parts.includes(k));
@@ -71,11 +71,14 @@ export function cleanCheck(c, o = {}) {
     if (!EXACT_RE.test(k) || !v || typeof v !== 'object') return;
     // (with a part this board doesn't know, a newer board's, it says something of how it was that would be left out here)
     if (o.stored && !startKnown(v)) unknown();
-    start[k] = Object.assign(startOf(v, c.at), { state: sem(v.state, 255), attributes: plain(v.attributes, START_BYTES * 1.2) });
+    // (attributes that are more than there is room for are taken out, and the cut is said: it is no longer all of them)
+    const s = startOf(v, c.at), attributes = plain(v.attributes, START_BYTES * 1.2);
+    if (s.all && Object.keys(attributes).length < Object.keys(s.attributes).length) delete s.all;
+    start[k] = Object.assign(s, { state: sem(v.state, 255), attributes });
   });
   const steps = (Array.isArray(c.steps) ? c.steps : []).slice(0, CHECK_MAX.steps).map((x) => {
     if (!x || !CHECK_OPS.has(x.op) || (o.stored && !stepKnown(x))) return unknown();
-    if (x.op === 'set') return (id(x.id) || unknown()) && Object.assign({ op: 'set', id: x.id, state: x.state == null ? null : sem(x.state, 255) }, x.attrs && typeof x.attrs === 'object' && (Object.keys(x.attrs).length || x.whole === true) ? { attrs: plain(x.attrs) } : {}, x.whole === true ? { whole: true } : {});
+    if (x.op === 'set') return (id(x.id) || unknown()) && Object.assign({ op: 'set', id: x.id, state: x.state == null ? null : sem(x.state, 255) }, x.attrs && typeof x.attrs === 'object' && (Object.keys(x.attrs).length || x.whole === true) ? { attrs: plain(x.attrs) } : {}, x.whole === true ? { whole: true } : {}, x.whole === true && [0, 1, 2, 3].includes(x.whose) ? { whose: x.whose } : {});
     if (x.op === 'press') return { op: 'press', key: sem(x.key, 1000) };
     if (x.op === 'zwave') return { op: 'zwave', dev: sem(x.dev, 64), id: sem(x.id, 255), value: x.value == null || typeof x.value === 'boolean' || typeof x.value === 'number' ? (x.value == null ? null : x.value) : sem(x.value, 255) };
     if (x.op === 'ha') return { op: 'ha', event: x.event === 'shutdown' ? 'shutdown' : 'start' };
@@ -172,7 +175,7 @@ export async function runCheck(c, o0) {
 export async function playCheck(c, o, live) {
   // (0.36.4, D10) the states as they were captured, attributes and all, each since when it was so. (lent: what one was set up with and its capture
   // left out, a select with a long list of options, is the home's now: said below, once it is told to do something)
-  const { states, lent } = begun(live, c.start, c.at);
+  const { states, lent } = begun(live, c.start, c.at, c.items);
   const answers = c.answers.slice();
   let unsure = null;
   const eng = new Sandbox(Object.assign({}, o, {
@@ -253,7 +256,7 @@ export async function playCheck(c, o, live) {
   // (0.39.0b16) what isn't known here and something went by, whoever it was: the engine notes it as it is read (engine_vague.js), the
   // expectations above too. A rule is held to all of the run, so to whether it was unknown at any point of it
   c.expect.forEach((x) => ruleDim(eng, x).forEach((s) => gap('vague', { id: s.id, what: vagueWords(eng.wasVague.get(s.id)) })));
-  const evidence = runEvidence(eng, { name: o.name, need: c.expect.flatMap(ruleEnts), extra: gaps, asked: unsure, unsaid: (id) => (startOld(c.start[id]) ? states[id].left || [] : null) });
+  const evidence = runEvidence(eng, { name: o.name, need: c.expect.flatMap(ruleEnts), extra: gaps, asked: unsure, unsaid: (id, k) => startOld(c.start[id]) && (k[0] === '@' || k === '?' || (k !== '' && !(k in c.start[id].attributes))) });
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
   return { asked: evidence.asked, gaps: evidence.gaps, res, log: eng.log, eng, touched: [...uncaptured].sort(), began, startOf: (id) => eng.real[id] || null, end: eng.now, going };
 }

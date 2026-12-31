@@ -137,7 +137,7 @@ of an automation or a script, or a person who did it in Home Assistant.
   played as it happened. Where the call went through a script that isn't part of this function, Home Assistant doesn't record which
   of the two made it, and where the recorder couldn't be read nothing says what started the run: Compare says it can't tell.
 - **What was so before the days compared** is as old in the replay as it was at home: a door open since an hour before has been open for ten minutes ten seconds in.
-  Where your recorder has nothing from before, that isn't known, and what goes by it is **Can't tell**.
+  An automation that was waiting by then goes on waiting, for as long as each version would have it: both are taken to have been in place all along. Where your recorder has nothing from before, that isn't known, and what goes by it is **Can't tell**.
 - **Recorded as yours, or another automation's**: it stays, for both, even where it is just what your automation had set.
 - **Nobody recorded whose it was**: a wall switch, a remote that isn't Home Assistant's, or a device that answers more than 5 seconds after it was
   told. Then it goes by what the change looks like: it is just what your automation had set, or a step on its way there. That is a guess, and is

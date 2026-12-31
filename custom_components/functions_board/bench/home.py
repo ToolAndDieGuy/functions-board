@@ -15,6 +15,7 @@ from functools import _lru_cache_wrapper
 import json
 import sys
 import tempfile
+from types import SimpleNamespace
 from typing import Any
 
 import attr
@@ -31,8 +32,10 @@ from lru import LRU
 
 from . import calls, feeds, mqtt, record, triggers, unsure
 from .clock import Clock
+from .marks import may_be_more
 from .record import Bus, Record, States
 from .things import HELPERS, KINDS, Things, _tells
+from .unsure import CHANGED, MORE, NEVER, SOMEONE, TIMES, UPDATED
 
 EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
 # what Home Assistant sets up with an automation or without which it doesn't run
@@ -92,13 +95,22 @@ async def _last_state(self: Any) -> State | None:
 
 
 def _when(value: Any) -> dt.datetime | None:
+    """A time, however it is said."""
     if isinstance(value, (int, float)):
         return dt.datetime.fromtimestamp(value, dt.UTC)
-    return dt_util.parse_datetime(value) if isinstance(value, str) else None
+    return dt_util.parse_datetime(value) if isinstance(value, str) else value
 
 
 # an attribute that is no text, no number and no list of them, from what it was written down as (home_of.py)
 TYPES = {"datetime": dt_util.parse_datetime, "date": dt_util.parse_date, "time": dt_util.parse_time, "timedelta": lambda v: dt.timedelta(seconds=float(v)), "set": set, "tuple": tuple}
+
+
+# ... and what Home Assistant's own are, whatever they are now (one that has never run has no time it last did)
+OWN = {"automation": {"last_triggered": "datetime"}, "script": {"last_triggered": "datetime"}, "light": dict.fromkeys(("hs_color", "rgb_color", "xy_color"), "tuple")}
+
+
+# ... and what one is made as, by its device or its config, which the recorder leaves out
+MADE = {"supported_features", "mode", "max", "id"}
 
 
 def as_it_is(attrs: Mapping[str, Any], kinds: Mapping[str, str] | None) -> Mapping[str, Any]:
@@ -113,10 +125,46 @@ def as_it_is(attrs: Mapping[str, Any], kinds: Mapping[str, str] | None) -> Mappi
 
 
 def state_of(entity_id: str, s: Mapping[str, Any], now: dt.datetime | None = None, kinds: Mapping[str, str] | None = None) -> State:
+    """One as it was handed over. now: when the scenario begins, for one it brings itself (begins_as): what it says of no time is so by then."""
     changed = _when(s.get("last_changed")) or now or EPOCH
-    if now is not None and changed > now:
-        changed = now
-    return State(entity_id, str(s.get("state", "")), as_it_is(s.get("attributes") or {}, s.get("kinds") or kinds), changed, _when(s.get("last_reported")), _when(s.get("last_updated")) or changed, Context(id=str(s["context"])) if isinstance(s.get("context"), str) else None, False)
+    updated = _when(s.get("last_updated")) or changed
+    return State(entity_id, str(s.get("state", "")), as_it_is(s.get("attributes") or {}, kinds), changed, _when(s.get("last_reported")) or updated, updated, _by(s), False)
+
+
+def _by(s: Mapping[str, Any]) -> Context:
+    """Whose doing it was, as the home has it."""
+    c = s.get("context") or {}
+    return Context(id=c.get("id"), user_id=c.get("user_id"), parent_id=c.get("parent_id"))
+
+
+def begins_as(rec: Record, home: Home, entity_id: str, s: Mapping[str, Any], now: dt.datetime) -> State:
+    """One that a scenario brings itself, and how much of it is known: each part it doesn't say is noted when it is gone by. A time it doesn't say is between two it does: it was last updated since it became so, and last heard of since then."""
+    times: dict[str, float | None] = {}
+    low, told, at = NEVER, {}, now.timestamp()
+    for name in TIMES:
+        when = None if s.get("late") else _when(s.get(name[1:]))
+        if when is not None and when <= now:
+            low = max(low, when.timestamp())
+            told[name[1:]] = dt.datetime.fromtimestamp(low, dt.UTC) if low > when.timestamp() else when
+        else:
+            # (as the latest of the two for one that was so by then, as the earliest for the others: a home most often says a thing once)
+            told[name[1:]] = now if low == NEVER else dt.datetime.fromtimestamp(low, dt.UTC)
+            times[name] = NEVER if low == NEVER else at
+    if told[CHANGED[1:]] > told[UPDATED[1:]]:
+        told[CHANGED[1:]] = told[UPDATED[1:]]
+    attrs, untold = home.typed(entity_id, s.get("attributes") or {}, s.get("kinds"))
+    # (what there was to it and nobody wrote down: whoever kept it, the recorder, or the home itself)
+    left = {*(s.get("left") or ()), *((s.get("unkept") or ()) if s.get("recorded") else ()), *home.left.get(entity_id, ())}
+    if (ran := s.get("ran")) and "last_triggered" in left:
+        attrs["last_triggered"] = dt.datetime.fromtimestamp(at - ran[0][0] / 1000, dt.UTC)
+    # (what it is made as doesn't change by itself: that it is as it is now)
+    attrs = {**{k: v for k, v in ((home.states[entity_id].attributes if entity_id in home.states else None) or {}).items() if k in MADE and k in left}, **attrs}
+    st = state_of(entity_id, {**s, **told, "attributes": attrs}, now)
+    more = s.get("more") or (s.get("recorded") and s.get("unkept") is None)
+    rec.begins(entity_id, {*(left - attrs.keys()), *untold, *([MORE] if more else ())}, times)
+    if not isinstance(s.get("context"), Mapping):
+        st.context = rec.whom(entity_id, s.get("whose"))
+    return st
 
 
 def _filled(cls: type, known: Mapping[str, Any]) -> Any:
@@ -143,6 +191,16 @@ def _of(reg: Any, *names: str) -> Any:
     return next(v for n in names if (v := getattr(reg, n, None)) is not None)
 
 
+class _Auth:
+    """Who may do what: whoever tries something here is who they are at home, and may."""
+
+    def __init__(self) -> None:
+        self.user = SimpleNamespace(id=SOMEONE, is_admin=True, is_active=True, is_owner=True)
+
+    async def async_get_user(self, _: str) -> Any:
+        return self.user
+
+
 class _Shut:
     """Home Assistant's web server, as a kind of thing asks for it to be reached by: here nobody comes in."""
 
@@ -156,7 +214,7 @@ class Home:
     def __init__(self, spec: Mapping[str, Any]) -> None:
         self.spec = spec
         self.config = spec.get("config") or {}
-        self.states = {k: state_of(k, v) for k, v in (spec.get("states") or {}).items()}
+        self.states = {k: state_of(k, v, kinds=v.get("kinds")) for k, v in (spec.get("states") or {}).items()}
         self.kinds: dict[str, dict[str, str]] = {k: v["kinds"] for k, v in (spec.get("states") or {}).items() if v.get("kinds")}
         # (what of it couldn't be written down, by the home itself or by whoever kept it: home_of.py, the page's start.js)
         self.left = {k: [*(v.get("left") or ()), *(a for a, kind in (v.get("kinds") or {}).items() if kind not in TYPES)] for k, v in (spec.get("states") or {}).items() if v.get("kinds") or v.get("left")}
@@ -164,6 +222,12 @@ class Home:
         self.scenes: dict[str, Any] = dict(spec.get("scenes") or {})
         self.profiles: list[list[Any]] = spec.get("profiles") or []
         self._regs: dict[str, Any] | None = None
+
+    def typed(self, entity_id: str, attrs: Mapping[str, Any], kinds: Mapping[str, str] | None = None) -> tuple[dict[str, Any], set[str]]:
+        """Attributes as they were written down, made what they were; and those of which nobody says what that is. kinds: as told with them, by whoever had
+        the thing itself. Else it is what the home says of it now."""
+        kinds, has = {**OWN.get(entity_id.partition(".")[0], {}), **self.kinds.get(entity_id, {}), **(kinds or {})}, ((self.spec.get("states") or {}).get(entity_id) or {}).get("attributes") or {}
+        return dict(as_it_is(attrs, kinds)), {k for k, v in attrs.items() if may_be_more(v) and k not in kinds and not isinstance(has.get(k), (str, list))}
 
     def registries(self) -> dict[str, Any]:
         if self._regs is None:
@@ -206,8 +270,10 @@ class Stage:
         self.keys: dict[str, str] = {}  # what Home Assistant's traces call an item → its entity
         self.doors: dict[int, tuple[str, Any, Any, Any]] = {}  # the triggers only the person can set off (triggers.py)
         self.listening: dict[int, list[tuple[Any, Any]]] = {}  # the triggers there are, and the waits
-        self.held: list[tuple[str, Any, Any]] = []  # ... of an automation, that go by how long something has been so: whose, it, and its variables
-        self.told: dict[int, tuple[list[str], Any]] = {}  # ... one of these (its identity) → the entities it listens to, and what is told of them
+        self.armed: dict[str, Any] = {}  # an automation → its triggers, to be set up again (underway.py)
+        self.follows_of: dict[int, set[str]] = {}  # a trigger's config (its identity) → the entities it listens to
+        self.messaged: dict[str, Any] = {}  # the entities made of messages (mqtt.py)
+        self.lead: Any = None  # what led up to the scenario (underway.py)
         self.classes: dict[str, type] = {}  # a kind of trigger → its class
         self.assist: Any = None  # what Assist listens for (feeds.py)
         self.buttons: list[tuple[Any, Any, Any]] = []  # the devices' buttons that are messages on MQTT (mqtt.py)
@@ -235,6 +301,10 @@ class Stage:
         if when > Clock.now:
             asyncio.get_running_loop().call_at(when, do)
 
+    def said(self, entity_id: str) -> dict[str, Any]:
+        """All that was handed over of how one began: by the board, and with it what Home Assistant's recorder had of what led up to that (host.py)."""
+        return {**((self.play.get("states") or {}).get(entity_id) or {}), **((self.play.get("past") or {}).get(entity_id) or {})}
+
     def given(self, what: str) -> Any:
         """What is known of the home for these configs (what a device sends, how a Z-Wave node stands): as they say, or the home."""
         return self.play.get(what) or self.home.spec.get(what) or {}
@@ -243,6 +313,9 @@ class Stage:
         self.feeds.follow(entity_id, keys)
 
     def ask(self, kind: str, what: Any) -> bool:
+        if self.rec.led is not None:
+            self.rec.led.doubt()
+            return False
         try:
             return triggers.ask(self, kind, what)
         except record.Ask as q:
@@ -265,6 +338,7 @@ class Stage:
                 setattr(conf, k, c[k])
         conf.skip_pip = True
         hass.http = _Shut()  # type: ignore[assignment]
+        hass.auth = _Auth()  # type: ignore[assignment]
         conf.components.add("http")
         hass.config_entries = config_entries.ConfigEntries(hass, {"_": "_"})
         hass.config_entries._initialized.set()  # noqa: SLF001
@@ -305,7 +379,7 @@ class Stage:
 
     def _states(self) -> None:
         """How everything is to begin with, and how much of that is known."""
-        states, now, own = self.hass.states, dt_util.utcnow(), self.play.get("states") or {}
+        states, now, own = self.hass.states, dt_util.utcnow(), {k: v and self.said(k) for k, v in (self.play.get("states") or {}).items()}
         for st in self.home.states.values():
             states.put(st)
         for k, left in self.home.left.items():
@@ -315,8 +389,7 @@ class Stage:
             if v is None:
                 states.drop(k)
             else:
-                states.put(state_of(k, v, now, self.home.kinds.get(k)))
-                self.rec.begins(k, {*(v.get("left") or ()), *(a for a in self.home.left.get(k, ()) if a not in (v.get("attributes") or {}))}, late=bool(v.get("late")) or not (at := _when(v.get("last_changed"))) or at > now)
+                states.put(begins_as(self.rec, self.home, k, v, now))
         self.began = dict(states._states_data)  # noqa: SLF001
 
     # ---- what these configs need of it

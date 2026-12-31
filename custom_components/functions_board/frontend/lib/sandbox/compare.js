@@ -8,7 +8,7 @@ import { allDiff, allOf, effectOf, effectSig, tells } from './outcome.js';
 import { vagueWords } from './engine_vague.js';
 import { OWN_NEAR, sbxOwn } from './past.js';
 import { isRule, ruleEnts, ruleLanes, runRule } from './rules.js';
-import { startWith } from './start.js';
+import { asBegun, startNew, startWith } from './start.js';
 import { attrStr, localAt } from './values.js';
 
 /* ---------- outcomes, worst first: 'broken' newly, 'cant' it can't be told, 'already' in both, 'fixed', 'same' passes in both,
@@ -113,8 +113,8 @@ export async function cmpRun(c, o, side) {
     if (states[k]) states[k] = Object.assign({}, states[k], { attributes: Object.assign({}, states[k].attributes, a) });
   });
   Object.entries(side.on || {}).forEach(([k, s]) => {
-    if (start[k]) start[k] = startWith(start[k], { state: s });
-    if (states[k] && states[k].state !== s) states[k] = Object.assign({}, states[k], { state: s, late: true });
+    if (start[k] && String(start[k].state) !== s) start[k] = startNew(start[k], s);
+    if (states[k] && states[k].state !== s) states[k] = asBegun(k, startNew(states[k], s), c.at);
   });
   const fetch = side.cfgs && side.cfgs.size ? (id) => (side.cfgs.has(id) ? side.cfgs.get(id) : o.fetch(id)) : o.fetch;
   const r = await runCheck(Object.assign({}, c, { start }), Object.assign({}, o, { items: side.items, states, fetch }));

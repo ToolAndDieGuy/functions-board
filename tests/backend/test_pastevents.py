@@ -10,9 +10,11 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers.recorder import get_instance
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.ulid import ulid_at_time
+from custom_components.functions_board.pastevents import async_led
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
@@ -214,10 +216,11 @@ async def test_whose_each_recorded_change_was(recorder_mock, hass: HomeAssistant
     await async_wait_recording_done(hass)
     ws = await hass_ws_client(hass)
     whose = (await _ask(ws, entities=[boolean, "input_boolean.door", "input_boolean.gone"], start=start - 5))["result"]["whose"]
-    assert [x[1] for x in whose[boolean]] == ["automation.lamp_on", "user", "user", "automation.lamp_off_later"]
-    assert [x[1] for x in whose["input_boolean.door"]] == ["user"] and set(whose) == {boolean, "input_boolean.door"}
+    # (what it began as, and what became so by itself, are there with nobody. And how it came about: 1 is a person's, 2 comes of something else)
+    assert [(x[1], x[3]) for x in whose[boolean]] == [(None, 0), ("automation.lamp_on", 2), ("user", 1), ("user", 1), ("automation.lamp_off_later", 2), (None, 0)]
+    assert [x[1] for x in whose["input_boolean.door"]] == [None, "user"] and set(whose) == {boolean, "input_boolean.door"}
     # when its run began, and no more of a person than that it was one
-    assert abs(whose[boolean][0][2] - whose[boolean][0][0]) < 5 and whose[boolean][1][2] is None
+    assert abs(whose[boolean][1][2] - whose[boolean][1][0]) < 5 and whose[boolean][2][2] is None
     assert hass_admin_user.id not in str(whose)
     await ws.send_json_auto_id({"type": "history/history_during_period", "start_time": datetime.fromtimestamp(start - 5, UTC).isoformat(), "entity_ids": [boolean], "significant_changes_only": False, "minimal_response": False})
     times = {row["lu"] for row in (await ws.receive_json())["result"][boolean]}
@@ -275,23 +278,62 @@ async def test_what_a_call_handed_over(recorder_mock, hass: HomeAssistant, hass_
     assert "call" not in starts[2]
 
 
-async def test_since_when_things_had_been_so(recorder_mock, hass: HomeAssistant, hass_ws_client, freezer) -> None:
-    """0.39.0b16: as a period begins, since when each entity's state had been so, and since when anything of it: Home Assistant's own history gives that
-    state the time the period begins."""
-    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
-
-    await _home(hass)
+async def test_what_led_up_to_a_moment(recorder_mock, hass: HomeAssistant, freezer) -> None:
+    """0.39.0b16 (an outside review): of a moment that has been, what the states of then don't say: since when each had been so and when it last said it, whose
+    doing it was, what it was before, which attributes nobody wrote down, and when an automation or a script was started. What the recorder can't tell is told as that."""
     began = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=2)
-    for at, eid, state, attrs in ((0, "sensor.a", "1", {}), (600, "sensor.a", "1", {"x": 1}), (900, "sensor.b", "5", {}), (1000, "sensor.b", "6", {}), (1800, "sensor.a", "2", {}), (1900, "sensor.late", "1", {})):
+    freezer.move_to(began)
+    await _home(hass)
+    someone, start = Context(user_id="a" * 32), began.timestamp()
+
+    async def said(at: float, eid: str, state: str, attrs: dict | None = None, by: Context | None = None) -> None:
         freezer.move_to(began + timedelta(seconds=at))
-        hass.states.async_set(eid, state, attrs)
+        hass.states.async_set(eid, state, attrs or {}, context=by)
         await hass.async_block_till_done()
         await async_wait_recording_done(hass)
+
+    await said(0, "sensor.a", "1", {"x": "y" * 20000})  # (more than the recorder keeps of a state's attributes)
+    await said(600, "sensor.a", "1", {"x": 1}, someone)
+    await said(700, "sensor.a", "1", {"x": 1})  # (the same again)
+    await said(900, "sensor.b", "5")
+    await said(1000, "sensor.b", "6", {}, Context(parent_id="01KDQ4TNN0000000000000000A"))
+    await said(1100, "sensor.b", "7")
+    freezer.move_to(began + timedelta(seconds=1150))
+    await hass.services.async_call("automation", "trigger", {"entity_id": "automation.another"}, blocking=True)
+    await hass.async_block_till_done()
+    await async_wait_recording_done(hass)
+    await said(1800, "sensor.a", "2")
+    await said(1900, "sensor.late", "1")
     freezer.move_to(began + timedelta(hours=2))
-    ws, start = await hass_ws_client(hass), began.timestamp()
-    got = (await _ask(ws, start=start + 1200, end=start + 3000, before=["sensor.a", "sensor.b", "sensor.late", "sensor.gone"]))["result"]["before"]
-    assert got == {"sensor.a": [start, start + 600], "sensor.b": [start + 1000, start + 1000]}
-    assert (await _ask(ws, start=start + 1200, end=start + 3000))["result"]["before"] == {}
+
+    # as a day of the past begins: whichever each was by then
+    ids = ["sensor.a", "sensor.b", "sensor.late", "sensor.gone", "automation.another"]
+    led = await async_led(hass, dict.fromkeys(ids), ["automation.another"], start + 1200, 1200)
+    assert set(led) == {"sensor.a", "sensor.b", "automation.another"}
+    a, b, auto = led["sensor.a"], led["sensor.b"], led["automation.another"]
+    assert (a["state"], a["last_changed"], a["last_updated"], a["last_reported"], a["whose"]) == ("1", start, start + 600, start + 700, 1)
+    assert a["was"] == [[1200000, "1", False, 1200000, 0, 1200000]] and a["unkept"] == led["sensor.b"]["unkept"]
+    assert [(r[0], r[1] and r[1][:3], r[4]) for r in b["was"]] == [(200000, "6", 2), (300000, "5", 0)]
+    # (nothing came after it, so nobody wrote down when it last said that)
+    assert b["last_changed"] == start + 1100 and "last_reported" not in b
+    assert [len(r) for r in b["was"]] == [6, 6] and auto["ran"] == [[50000, None]]
+    # of one Home Assistant still has just so: only what it was before, and only where that one is written down
+    led = await async_led(hass, {"sensor.a": start + 1800, "sensor.b": start + 1050}, (), start + 1810, 60)
+    assert set(led) == {"sensor.a"} and "state" not in led["sensor.a"] and [r[:3] for r in led["sensor.a"]["was"]] == [[1210000, "1", {"x": 1}]]
+    # nothing before it is asked for: nothing before it is told
+    assert "was" not in (await async_led(hass, {"sensor.a": None}, (), start + 1200, 0))["sensor.a"]
+    # what the recorder has been told and hasn't written down yet is waited for
+    told = hass.loop.create_future()
+    with patch.object(type(get_instance(hass)), "async_get_commit_future", lambda self: told):
+        asks = hass.async_create_task(async_led(hass, {"sensor.b": None}, (), start + 1200, 0))
+        await hass.loop.run_in_executor(None, time.sleep, 0.3)  # (the loop's own clock stands still here)
+        assert not asks.done()
+        told.set_result(None)
+        assert "sensor.b" in await asks
+    # one that is gone: nobody can say which of its attributes weren't written down
+    hass.states.async_remove("sensor.a")
+    await hass.async_block_till_done()
+    assert "unkept" not in (await async_led(hass, {"sensor.a": None}, (), start + 1200, 1200))["sensor.a"]
 
 
 async def test_distinct_calls_and_parent(recorder_mock, hass: HomeAssistant, hass_ws_client) -> None:
@@ -374,7 +416,7 @@ async def test_a_call_is_told_by_its_whole_run_however_long_ago_it_began(recorde
     ]
     # (what the same run fired and changed is told by the same answer)
     assert [(e.get("by"), e.get("lost", False)) for e in res["events"]] == [("automation.long", False)]
-    assert [w[1] for w in res["whose"]["input_boolean.lamp"]] == ["automation.long"]
+    assert [w[1] for w in res["whose"]["input_boolean.lamp"] if w[1]] == ["automation.long"]
 
 
 async def test_whose_call_it_was_isnt_known_once_the_recorder_cleaned_it_away(recorder_mock, hass: HomeAssistant, hass_ws_client) -> None:

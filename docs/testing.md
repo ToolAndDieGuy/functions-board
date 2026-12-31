@@ -84,7 +84,9 @@ where it went differently.
   it). What the check itself sets counts as captured, but not where a condition read it before the check set it: that
   read was of your home as it is now. A check saved from a run captures the function's pieces and
   anything else the run read (the sun a sun condition looks at), so this is mostly an older check's;
-- it goes by since when something had been so, or by a long value (a weather forecast, say), and the check doesn't have that: it was recorded by an
+- an automation may have been waiting already as it began, or in the middle of a run, and nobody knows: what led up to that is from before the oldest your recorder has, or an earlier version recorded
+  the check without it ([Time](sandbox.md#time));
+- it goes by since when something had been so, whose doing it was, or by a long value (a weather forecast, say), and the check doesn't have that: it was recorded by an
   earlier version, or the value was too long to keep. **Record it again** takes since when from your home as it is now, and the dialog says of what;
 - it has a step or an expectation this board doesn't know (made by a newer board, or damaged; it is stored as it
   was, whatever this board saves): that part is left out,

@@ -44,7 +44,11 @@ And a scenario now starts from all of what it says it starts from, or says what 
 - **A long attribute isn't dropped without a word.** A check left out any over 400 characters, so an automation that goes by a weather forecast passed or failed on a forecast that wasn't there.
   What the run went by is kept, and what is too long to keep is named, and isn't known.
 - **What isn't known can't be read unnoticed**, whichever way a template reads it: `.items()`, a loop, a comparison, as text or as JSON.
-- **A trigger that was already waiting goes on waiting**: a door open for three minutes as you open the sandbox starts what waits for five two minutes later.
+- **What was already under way goes on**: a door open for three minutes as you open the sandbox starts what waits for five two minutes later, an automation in the middle of its delay finishes it, and
+  a helper with a delay goes on waiting. What led up to that (when a number came above its limit, how long the wait was set to then, whether the automation was on by then) is read from your recorder and
+  played by Home Assistant first. Until now a check could pass over a wait that nobody could know of, with only a note beside it: where your recorder doesn't have it, the answer is now **can't tell**.
+- **When a sensor was last heard of, and whether a person did it**, are part of a scenario too. An automation that asks either was answered with what the sandbox made up. A check keeps that it was a person, never who.
+- **Waits are on time to the second**, however many a run has one after another: the last of several came out a moment after the second it should be over at.
 - **Whatever you keep as a check is played once more first**, as it will be kept: from the sandbox, Try variations and a conflict too, where only Explore did.
 
 A check from an earlier version of the board that goes by one of these says that it can't tell, and what to do: **Record it again** takes since when from your home as it is now.

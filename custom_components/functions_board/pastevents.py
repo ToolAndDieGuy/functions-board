@@ -14,25 +14,34 @@ It reads only: the kinds asked for, in the period asked for, at most `limit` of 
   `lost`: something of that run may have been cleaned away by the recorder since, so whose it was isn't known. `call`: what the call handed
   over, its variables and whether the conditions were to be asked, from the call itself, which the recorder keeps as well; not there: it
   isn't known, and nobody may take it for a call that handed over nothing;
-- `before`: since when each entity asked about had been as it was when the period began. Home Assistant's history gives that state the time
-  the period begins, whenever it was;
 - `whose` (0.39.0b16): of the entities asked about, whose each change was. Home Assistant keeps with every state the context it was
   made in: that of an automation's or script's run (also for what a device reports within five seconds of being told), or of a
-  person's own doing. A change with neither (a wall switch, a device that reports later) isn't in the answer: nobody recorded whose
+  person's own doing. A change with neither (a wall switch, a device that reports later) is there with nobody: it isn't recorded whose
   it was. Never which person: only that it was one.
 
-(0.39.0b16) All three are one question, "whose run was this context?", and one place answers it (`_Runs`), from all that began in that
-context, whenever that was. It was asked in three ways, one of them of what had begun up to an hour before the period: a script that ran a
+And for a scenario of the sandbox, which begins with things as they were at a moment (0.39.0b16, an outside review), what a state doesn't say of that moment:
+
+- since when each had been so, and when it last said so. (Home Assistant's history gives that state the time the period begins, whenever it was);
+- whose doing it was, and which of its attributes the recorder doesn't keep;
+- what it was before, as far back as is asked (`was`), and when an automation or script was started (`ran`): what was under way by then is in
+  none of the states of that moment. The sandbox plays it (bench/underway.py), and asks for just what that goes by (bench/host.py).
+
+(0.39.0b16) Whose run something was is one question, "whose run was this context?", and one place answers it (`_Runs`), from all that began in that
+context, whenever that was. That was asked in three ways, one of them of what had begun up to an hour before the period: a script that ran a
 moment ago hid the automation that had called it hours earlier, though the recorder had both.
 """
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Iterable
+import contextlib
 import json
 import logging
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.const import MATCH_ALL
+from homeassistant.core import HomeAssistant, callback
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +50,8 @@ MAX_STARTS = 20000
 MAX_CHANGES = 50000
 # one event's data longer than this isn't handed over: said (`big`), not cut
 MAX_DATA = 20000
+# how long is waited for the recorder to write down what it has been told (seconds: it does so every few)
+COMMIT = 10
 STARTED = ("automation_triggered", "script_started")
 
 
@@ -222,8 +233,8 @@ def _read(
 
 
 def _whose(hass: HomeAssistant, entities: tuple[str, ...], start: float, end: float) -> dict[str, list[list[Any]]]:
-    """(0.39.0b16) Whose each change of these was: { entity: [[when, by, the start of its run], …] }, by: an automation or script, or "user". When is
-    the recorder's own time of the change, as its history gives it, so the two are matched exactly. One it says nothing of isn't there."""
+    """(0.39.0b16) Whose each change of these was: { entity: [[when, by, the start of its run, how], …] }, by: an automation or script, "user", or None (it
+    says nothing of whose), how: _flags. When is the recorder's own time of the change, as its history gives it, so the two are matched exactly."""
     from homeassistant.components.recorder.db_schema import States, StatesMeta  # noqa: PLC0415
     from homeassistant.helpers.recorder import session_scope  # noqa: PLC0415
     from sqlalchemy import select  # noqa: PLC0415
@@ -231,7 +242,7 @@ def _whose(hass: HomeAssistant, entities: tuple[str, ...], start: float, end: fl
     of = (StatesMeta.entity_id.in_(entities), States.last_updated_ts >= start, States.last_updated_ts <= end)
     with session_scope(hass=hass, read_only=True) as session:
         rows = session.execute(
-            select(States.last_updated_ts, StatesMeta.entity_id, States.context_id_bin, States.context_user_id_bin.is_not(None))
+            select(States.last_updated_ts, StatesMeta.entity_id, States.context_id_bin, States.context_user_id_bin, States.context_parent_id_bin)
             .join(StatesMeta, States.metadata_id == StatesMeta.metadata_id)
             .where(*of)
             .order_by(States.last_updated_ts)
@@ -240,50 +251,145 @@ def _whose(hass: HomeAssistant, entities: tuple[str, ...], start: float, end: fl
         # (the runs those contexts are of, whenever they began: asked for by the context, so one that waited for hours is known as well)
         whose = _Runs(session, select(States.context_id_bin).join(StatesMeta, States.metadata_id == StatesMeta.metadata_id).where(*of))
     out: dict[str, list[list[Any]]] = {}
-    for ts, eid, ctx, person in rows:
+    for ts, eid, ctx, person, parent in rows:
         chain = whose.upto(ctx)
-        # (what its run began with may be gone from the recorder: it isn't in the answer, as any whose nobody recorded)
-        if whose.lost(ctx, chain):
-            continue
-        # (the automation that began it: a script it calls shares its context and comes after)
-        if chain:
-            out.setdefault(eid, []).append([ts, chain[0][2], chain[0][0]])
-        elif person:
-            out.setdefault(eid, []).append([ts, "user", None])
+        # (what its run began with may be gone from the recorder: whose it was is as little known as where nobody recorded it. The automation that
+        # began it, else: a script it calls shares its context and comes after)
+        lost = whose.lost(ctx, chain)
+        by = [None, None] if lost else [chain[0][2], chain[0][0]] if chain else ["user" if person is not None else None, None]
+        out.setdefault(eid, []).append([ts, *by, _flags(person, parent)])
     return out
 
 
-def _before(hass: HomeAssistant, entities: tuple[str, ...], start: float) -> dict[str, list[float]]:
-    """Since when each of these had been as it was at that time: { entity: [when its state became so, when anything of it was last another] }. One with
-    nothing recorded by then isn't there."""
-    from homeassistant.components.recorder.db_schema import States, StatesMeta  # noqa: PLC0415
+# of one entity, and of one automation or script: more than these aren't handed on, and the last of them says since when they are all there were
+MAX_WAS, MAX_RAN = 300, 20
+# a moment as the recorder has it and as Home Assistant says it are the same one, this far apart (seconds)
+SAME = 0.002
+
+
+def _flags(user: Any, parent: Any) -> int:
+    """Whose doing it was: 1, a person's; 2, of something else, a run's most often. Never which."""
+    return (1 if user is not None else 0) + (2 if parent is not None else 0)
+
+
+def _was(session: Any, num: int, at: float | None, now: float, back: float) -> tuple[list[Any], list[float | None]] | None:
+    """An entity's row for the state it had then (at: when that was last another; None: whichever it was by `now`), those before it as far as `back`, and the one
+    before that, the last first; and when it last said each of them. None: the recorder hasn't that one, so nor does it say what was before."""
+    from homeassistant.components.recorder.db_schema import StateAttributes, States  # noqa: PLC0415
+    from sqlalchemy import select  # noqa: PLC0415
+
+    upto = now if at is None else at + SAME
+    rows = session.execute(
+        select(States.state, States.last_updated_ts, States.last_changed_ts, States.last_reported_ts, States.context_user_id_bin, States.context_parent_id_bin, StateAttributes.shared_attrs, States.state_id, States.old_state_id)
+        .outerjoin(StateAttributes, States.attributes_id == StateAttributes.attributes_id)
+        .where(States.metadata_id == num, States.last_updated_ts <= upto)
+        .order_by(States.last_updated_ts.desc())
+        .limit(MAX_WAS + 1 if back else 1)
+    ).all()
+    if not rows or rows[0][1] is None or (at is not None and abs(rows[0][1] - at) > SAME):
+        return None
+    kept = [rows[0]]
+    for row in rows[1:] if back else ():
+        kept.append(row)
+        if row[1] <= now - back:
+            break
+    # (when it last said so is written down as another comes after it, where that isn't when it first did. Not where Home Assistant was started again in between)
+    after = session.execute(select(States.old_state_id).where(States.metadata_id == num, States.last_updated_ts > upto).order_by(States.last_updated_ts).limit(1)).first()
+    before = [after[0] if after else None, *(row[8] for row in kept)]
+    return kept, [row[3] or (row[1] if row[7] == then else None) for row, then in zip(kept, before, strict=False)]
+
+
+def _ran(session: Any, entity_id: str, now: float) -> list[list[Any]]:
+    """The last times it was started, the last first, and by what: [[so long before, in Home Assistant's words, or None], …]."""
+    from homeassistant.components.recorder.db_schema import EventData, Events, EventTypes  # noqa: PLC0415
+    from sqlalchemy import select  # noqa: PLC0415
+
+    rows = session.execute(
+        select(Events.time_fired_ts, EventData.shared_data)
+        .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
+        .join(EventData, Events.data_id == EventData.data_id)
+        .where(EventTypes.event_type == ("script_started" if entity_id.startswith("script.") else "automation_triggered"), Events.time_fired_ts <= now, EventData.shared_data.contains(f'"{entity_id}"'))
+        .order_by(Events.time_fired_ts.desc())
+        .limit(MAX_RAN * 2)
+    ).all()
+    out = [[round((now - ts) * 1000, 3), str(data["source"]) if data.get("source") else None] for ts, text in rows if (data := _data(text) or {}).get("entity_id") == entity_id]
+    return out[:MAX_RAN]
+
+
+def _led(hass: HomeAssistant, asked: dict[str, float | None], runs: tuple[str, ...], now: float, back: float) -> dict[str, dict[str, Any]]:
+    """What led up to a moment (above): of each entity asked about, by when it was last another then, or None for whichever it was. runs: of these, when they
+    were started as well. One the recorder says nothing of isn't there."""
+    from homeassistant.components.recorder.db_schema import StatesMeta  # noqa: PLC0415
     from homeassistant.helpers.recorder import session_scope  # noqa: PLC0415
     from sqlalchemy import select  # noqa: PLC0415
 
-    out: dict[str, list[float]] = {}
+    out: dict[str, dict[str, Any]] = {}
+    ids = list(asked)
+
+    def ago(ts: float) -> float:
+        # (to a millionth of a second: of two things within one thousandth, one was first)
+        return round((now - ts) * 1000, 3)
+
     with session_scope(hass=hass, read_only=True) as session:
-        for num, eid in session.execute(select(StatesMeta.metadata_id, StatesMeta.entity_id).where(StatesMeta.entity_id.in_(entities))).all():
-            row = session.execute(
-                select(States.last_changed_ts, States.last_updated_ts).where(States.metadata_id == num, States.last_updated_ts <= start).order_by(States.last_updated_ts.desc()).limit(1)
-            ).first()
-            # (the recorder writes when its state became so only where that was before)
-            if row is not None and row[1] is not None:
-                out[eid] = [row[0] or row[1], row[1]]
+        nums = {eid: num for some in (ids[i : i + 500] for i in range(0, len(ids), 500)) for num, eid in session.execute(select(StatesMeta.metadata_id, StatesMeta.entity_id).where(StatesMeta.entity_id.in_(some)))}
+        for eid, at in asked.items():
+            one: dict[str, Any] = {}
+            if eid in nums and (got := _was(session, nums[eid], at, now, back)) is not None:
+                rows, heard = got
+                if at is None:
+                    state, updated, changed, _, user, parent, *_ = rows[0]
+                    one = {"state": state, "last_changed": changed or updated, "last_updated": updated, "whose": _flags(user, parent)}
+                    if heard[0] is not None and heard[0] <= now:
+                        one["last_reported"] = heard[0]
+                if back:
+                    # (the recorder writes when its state became so only where that was before; and of a state too long for it, none of its attributes)
+                    one["was"] = [
+                        [ago(r[1]), r[0], None if r[0] is None else (a if (a := _data(r[6])) else False), ago(r[2] or r[1]), _flags(r[4], r[5]), None if last is None else ago(last)]
+                        for r, last in zip(rows[1:], heard[1:], strict=True)
+                    ]
+            if eid in runs:
+                one["ran"] = _ran(session, eid, now)
+            if one:
+                out[eid] = one
     return out
 
 
-async def async_before(hass: HomeAssistant, entities: list[str], start: float) -> dict[str, list[float]]:
-    """Since when they had been so (_before), or nothing where nobody can say."""
-    return await _asked(hass, _before, entities, start, what="Since when things had been as they were")
+@callback
+def unkept(hass: HomeAssistant, entity_id: str) -> list[str] | None:
+    """The attributes of this one that the recorder leaves out. None: that can't be told."""
+    from homeassistant.components.recorder.const import ALL_DOMAIN_EXCLUDE_ATTRS  # noqa: PLC0415
+
+    if (st := hass.states.get(entity_id)) is None:
+        return None
+    left = (st.state_info or {}).get("unrecorded_attributes") or frozenset()
+    return None if MATCH_ALL in left else sorted({*left, *ALL_DOMAIN_EXCLUDE_ATTRS})
 
 
-async def _asked(hass: HomeAssistant, read: Any, entities: list[str], *when: float, what: str) -> dict[str, Any]:
+async def async_led(hass: HomeAssistant, asked: dict[str, float | None], runs: Iterable[str], now: float, back: float) -> dict[str, dict[str, Any]]:
+    """What led up to a moment (_led), or nothing where nobody can say."""
+    if not asked or "recorder" not in hass.config.components:
+        return {}
+    from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
+
+    # (what is another since a moment ago may be on its way to the recorder still)
+    if (waits := get_instance(hass).async_get_commit_future()) is not None:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(asyncio.shield(waits), COMMIT)
+    out = await _asked(hass, _led, asked, tuple(runs), now, back, what="What led up to a moment")
+    for eid, one in out.items():
+        if "was" in one or "last_updated" in one:
+            left = unkept(hass, eid)
+            one |= {"unkept": left} if left is not None else {}
+    return out
+
+
+async def _asked(hass: HomeAssistant, read: Any, entities: Any, *more: Any, what: str) -> dict[str, Any]:
     if not entities or "recorder" not in hass.config.components:
         return {}
     from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
 
     try:
-        out: dict[str, Any] = await get_instance(hass).async_add_executor_job(read, hass, tuple(entities), *when)
+        out: dict[str, Any] = await get_instance(hass).async_add_executor_job(read, hass, entities, *more)
     except Exception as err:  # noqa: BLE001 (as below: another version's tables)
         _LOGGER.warning("%s couldn't be read: %s", what, err)
         return {}
@@ -292,7 +398,7 @@ async def _asked(hass: HomeAssistant, read: Any, entities: list[str], *when: flo
 
 async def async_whose(hass: HomeAssistant, entities: list[str], start: float, end: float) -> dict[str, list[list[Any]]]:
     """Whose the recorded changes were (_whose), or nothing where nobody can say."""
-    return await _asked(hass, _whose, entities, start, end, what="Whose the recorded changes were")
+    return await _asked(hass, _whose, tuple(entities), start, end, what="Whose the recorded changes were")
 
 
 async def async_past_events(

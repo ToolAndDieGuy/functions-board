@@ -14,7 +14,7 @@ export const engineYou = {
   raw(s) {
     switch (s.op) {
       // (press: what is pressed has the time it was pressed as its state)
-      case 'set': return { do: 'set', id: s.id, state: s.state == null ? null : String(s.state), attrs: s.attrs || {}, whole: !!s.whole, press: !!s.press };
+      case 'set': return { do: 'set', id: s.id, state: s.state == null ? null : String(s.state), attrs: s.attrs || {}, whole: !!s.whole, press: !!s.press, ...(s.whole ? { recorded: true, whose: s.whose == null ? null : s.whose } : {}) };
       case 'event': return { do: 'event', type: s.type, data: s.data || {} };
       case 'mqtt': return { do: 'mqtt', topic: s.topic, payload: s.payload == null ? '' : s.payload };
       case 'run': return { do: 'run', id: s.id, conds: !!s.conds, trigger: s.ti == null ? null : s.ti, vars: s.vars || {}, unsaid: !!s.unsaid };
@@ -38,7 +38,7 @@ export const engineYou = {
   },
   // whole (0.37.2, N11): the state as recorded, all of it: its attributes are those given (none: none), where a change made by hand keeps the
   // ones it doesn't name
-  userSet(id, state, attrs, whole) { return this._do(this.raw({ op: 'set', id, state, attrs, whole })); },
+  userSet(id, state, attrs, whole, whose) { return this._do(this.raw({ op: 'set', id, state, attrs, whole, whose })); },
   userEvent(type, data) { return this._do(this.raw({ op: 'event', type, data })); },
   userMqtt(topic, payload) { return this._do(this.raw({ op: 'mqtt', topic, payload })); },
   // run it as if one of its triggers fired (ti), or with none

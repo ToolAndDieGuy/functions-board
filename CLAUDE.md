@@ -18,7 +18,7 @@ whole home. Published through HACS. Read this before changing anything.
   slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: **the sandbox is Home Assistant's own core**, run sealed off in a process of its own, where it was a copy written by hand; **one
-  place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't; and a strong word has evidence of its own). b14 and b15 weren't published. **It is being tried on a real home. No other new
+  place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b14 and b15 weren't published. **It is being tried on a real home. No other new
   feature goes into 0.39.**
 - **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
@@ -83,10 +83,12 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
   `bench/calls.py`), and noted as it is read, by the state machine itself. No threshold or rule of thumb unless the answer says it is one and a
   verdict resting on it is "can't tell" (the table in `docs/dev/sandbox.md`); no claim about every case held by a few
   (`tests/claims.test.js`: a claim about runs is a property there).
-- **What isn't known isn't left out: it is handed on as not known.** What a scenario starts from is put together in one place (`lib/sandbox/start.js`), and what of it nobody has (since when it was so, a value too long to keep, what a call handed
-  over) goes with it by name, so whoever goes by it is noted. Whatever is kept as a check is played as it will be kept first (`_checkHeard`). A screen reads the sandbox with `shown()`; `get()` is for whoever answers from it.
+- **What isn't known isn't left out: it is handed on as not known.** What a scenario starts from is put together in one place (`lib/sandbox/start.js`): **it says what is known, and what it doesn't say isn't**, so whoever goes by that is noted. No list of what is missing: it is the
+  list that turns out to be short. What costs the verdict is in the verdict, never a note beside it. Whatever is kept as a check is played as it will be kept first (`_checkHeard`). A screen reads the sandbox with `shown()`; `get()` is for whoever answers from it.
 - **What is started has one owner, and closed is a state.** Whatever comes up after it is ended there (`Host.close`). And what a guard has to cover is read from the thing guarded (`dir(dict)`, Python's audit events), never
   a list written from memory.
+- **How things are now says nothing of how they came to be.** What was waiting or in the middle by then is played (`bench/underway.py`), from what the recorder has. Two histories that become one saved scenario and answer a
+  question differently: keep what tells them apart, or don't answer (`tests/backend/test_cut.py`).
 - **Never write down again what Home Assistant does.** The sandbox plays a scenario on its own core (`bench/`); beside it, ask Home Assistant. What is missing on the
   bench is set up there from Home Assistant's code, or the answer says that it isn't known. What the board writes itself is what only the board knows: what may be tried, how it is told, what a rule
   means. (Six rounds of outside findings were a hand-written copy doing a little less than Home Assistant.)
@@ -241,10 +243,12 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     `putback.py` (`PutBack`: a snapshot put back), `pause.py` (`Pause`: the pause's facts and its one reconciler),
     `kept.py` (`KeptItems`: a copy of what is deleted), `unfinished.py` (an automation made again only in part says so
     in its own config), `gateway.py` (`Gateway`: the one place this side changes Home Assistant).
-  - **the bench** (0.39.0b16; `docs/dev/sandbox.md`): the sandbox's engine, `bench/`. Beside Home Assistant: `host.py` (starts the processes, hands out scenarios, ends them), `home_of.py`
-    (what the home is like), `given.py` (what an answer rests on) and `marks.py` (a value's fingerprint). In the sealed process alone, never imported beside Home Assistant: `child.py` (its way in and out),
-    `clock.py`, `home.py` (a home set up from Home Assistant's own core), `play.py` (a scenario's steps), `record.py` (what happened, written down), `things.py` (stand-ins for devices), `calls.py`
-    (actions of what isn't here), `feeds.py` (sun, zones, scenes, groups, people, and every helper that follows something), `triggers.py` (doors for what only comes from outside, and what was counting already), `unsure.py` (what isn't known, as whoever reads it gets
+  - **the bench** (0.39.0b16; `docs/dev/sandbox.md`): the sandbox's engine, `bench/`. Beside Home Assistant: `host.py` (starts the processes, hands out scenarios, ends them; its `Lead` looks up
+    what led up to one), `home_of.py`
+    (what the home is like), `given.py` (what an answer rests on) and `marks.py` (a value's fingerprint, and whether it may be more than it looks). In the sealed process alone, never imported beside Home Assistant: `child.py` (its way in and out),
+    `clock.py`, `home.py` (a home set up from Home Assistant's own core), `play.py` (a scenario's steps), `underway.py` (**what was under way as it begins**: what led up to it,
+    played), `record.py` (what happened, written down), `things.py` (stand-ins for devices), `calls.py`
+    (actions of what isn't here), `feeds.py` (sun, zones, scenes, groups, people, and every helper that follows something), `triggers.py` (doors for what only comes from outside), `unsure.py` (what isn't known, as whoever reads it gets
     it: noted however it is read), `mqtt.py`, `zwave.py`.
   - **in Home Assistant** (0.38.0): `entities.py` (`Hub`, `View`: how each function stands, for the entities and the
     board; it also tells boards when a check's answer no longer counts or a helper was set up again), its platforms
@@ -260,8 +264,8 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     listening only; and the one listener for runs, each automation's last ones kept with how they ended), `days.py` (a
     row a day for each automation: ran, failed, how long, stopped), `fnlog.py` (`FunctionLog`: what was changed about a
     function, and what its checks said), `heard.py` (`Heard`: MQTT messages, webhooks and sentences, which Home
-    Assistant keeps nothing of), `pastevents.py` (the events its recorder kept, and whose
-    doing each recorded change was), `traces.py` (one way to the runs it
+    Assistant keeps nothing of), `pastevents.py` (the events its recorder kept, whose
+    doing each recorded change was, and what led up to a moment), `traces.py` (one way to the runs it
     keeps traces of), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
     automation held to its own usual).
   - **what is worked out for the board**: `sources.py` (derived helper sources/rules, plus optional `include_templates`

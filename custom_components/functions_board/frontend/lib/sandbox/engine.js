@@ -7,6 +7,7 @@ import { engineTold } from './told.js';
 import { engineTriggers } from './engine_triggers.js';
 import { engineVague } from './engine_vague.js';
 import { engineYou } from './engine_you.js';
+import { startLed } from './start.js';
 
 /* ---------- Sandbox: a function run on a copy of the home, by Home Assistant itself ----------
    (0.39.0b16) This isn't an engine: it is one scenario on the bench (bench.js), as the page holds it. What a trigger is, when a condition holds, what
@@ -91,6 +92,8 @@ export class Sandbox {
     if (out.given) this.given = out.given;
     // (what began otherwise than it was sent: a helper worked out there from what it goes by)
     Object.entries(out.worked).forEach(([id, s]) => { this.real[id] = s; });
+    // (... and what led up to how it began: a check made of this keeps that with it)
+    if (out.past && out.past !== this._past) { this._past = out.past; Object.entries(out.past).forEach(([id, led]) => { if (this.real[id]) this.o.bench.mine.add(this.real[id] = startLed(this.real[id], led)); }); }
     this.now = out.now; this.due = out.pending; this.going = out.going; this.reach = out.reach; this.halted = out.halted; this.dim = out.dim; this.broken = out.broken; this.without = out.without; this.lost = out.lost;
     this.changed = new Map(Object.entries(out.changed)); this.reads = new Set(out.reads); this.heard = new Set(out.heard); this.absent = new Set(out.absent);
     this.wasVague = new Map(Object.entries(out.was_dim).map(([k, v]) => [k, new Set(v)]));

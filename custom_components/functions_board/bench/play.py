@@ -24,11 +24,12 @@ from homeassistant.helpers.entity_platform import DATA_DOMAIN_ENTITIES
 from homeassistant.helpers.trace import trace_id_cv
 from homeassistant.util import dt as dt_util
 
-from . import calls, feeds, mqtt, triggers, zwave
+from . import calls, feeds, mqtt, triggers, underway, zwave
 from .clock import Clock, Loop, chance
-from .home import Home, Stage, as_it_is, let_go
+from .home import MADE, Home, Stage, let_go
 from .record import ATTACH, CAUSE, QUIET, UNSAID, WHO, Record, Run, plain, who
 from .things import Things
+from .unsure import DOING, MORE, SOMEONE
 
 DAY, HOUR = 864e5, 36e5
 ANY = "*"  # (Home Assistant's own word for every run and every step, where a breakpoint is set)
@@ -85,7 +86,7 @@ class Scenario:
             async_dispatcher_connect(self.stage.hass, script_helper.SCRIPT_BREAKPOINT_HIT, self._stopped_at)
         self.stage.rec.start()
         self.stage.feeds.begins()
-        triggers.counting(self.stage)
+        await underway.lead_up(self.stage)
         random.setstate(chance(0))  # (from here on they are the scenario's: how many were taken in setting up is no part of it)
 
     def end(self) -> None:
@@ -156,6 +157,7 @@ class Scenario:
         WHO.set(None)
         if float(s["ms"]) > 0:
             self.stage.feeds.later()
+            self.stage.lead.moves()
         await self.loop.to(Clock.now + max(0, float(s["ms"])) / 1000)
 
     async def do_until(self, s: Mapping[str, Any]) -> None:
@@ -176,7 +178,14 @@ class Scenario:
         if s.get("press"):  # (a button's state is when it was pressed)
             state = f"{dt_util.utcnow().isoformat(timespec='milliseconds').removesuffix('+00:00')}Z"
         state = str(old.state if state is None and old else "" if state is None else state)
-        attrs = dict(as_it_is(s.get("attrs") or {}, self.stage.home.kinds.get(eid)))
+        attrs, untold = self.stage.home.typed(eid, s.get("attrs") or {}, s.get("kinds"))
+        if s.get("whole") and untold:
+            self.stage.rec.coming[eid] = sorted(untold)
+        if s.get("recorded"):
+            # (the recorder wrote down that it was another, and not all that it was: what it is made as is as it was)
+            unkept = self.stage.said(eid).get("unkept")
+            attrs = {**{k: v for k, v in (old.attributes if old else {}).items() if k in MADE and k in (unkept or ())}, **attrs}
+            self.stage.rec.unkept[eid] = {MORE} if unkept is None else {k for k in unkept if k not in attrs}
         # (what is itself worked out from others is so when they are. What was recorded is taken as it was: they have a row of their own)
         if not s.get("whole") and (by := await self.stage.feeds.told(eid, state, attrs)) is not None:
             for e in by:
@@ -189,7 +198,7 @@ class Scenario:
             attrs |= self._where(state)
         if eid.startswith("cover.") and "is_closed" not in attrs and not s.get("whole") and old and "is_closed" in old.attributes and state in ("open", "closed", "opening", "closing"):
             attrs["is_closed"] = state == "closed"
-        if not Things.take_in(self.stage, eid, state, attrs, whole=bool(s.get("whole"))):
+        if not Things.take_in(self.stage, eid, state, attrs, whole=bool(s.get("whole")), whose=s.get("whose")):
             self.stage.rec.add("note", eid, code="already", state=state)
             # (had it been another, this would have been a change)
             if eid not in self.stage.rec.changed and hass.states.listens(eid):
@@ -223,13 +232,14 @@ class Scenario:
         if ent is None or eid in self.stage.broken:
             rec.add("note", eid, code="missing", warn=True, gap="missing", why=self.stage.broken.get(eid) or None)
             return
+        by = rec.whose(eid, Context(), DOING)
         if eid.startswith("script."):
             CAUSE.set(rec.add("trigger", eid, by=who()))
-            await ent.async_turn_on(variables=dict(s.get("vars") or {}), context=Context(), wait=False)
+            await ent.async_turn_on(variables=dict(s.get("vars") or {}), context=by, wait=False)
             return
         data = self._as_trigger(ent, s.get("trigger"))
         UNSAID.set(eid if s.get("unsaid") else None)
-        hass.async_create_task(ent.async_trigger({**(s.get("vars") or {}), "trigger": data}, Context(), skip_condition=not s.get("conds")), eager_start=True)
+        hass.async_create_task(ent.async_trigger({**(s.get("vars") or {}), "trigger": data}, by, skip_condition=not s.get("conds")), eager_start=True)
         UNSAID.set(None)
 
     def _as_trigger(self, ent: Any, i: int | None) -> dict[str, Any]:
@@ -324,7 +334,7 @@ class Scenario:
         target = {"entity_id": _list(s.get("ids"))} if s.get("ids") else {}
         CAUSE.set(calls.called(rec, Run(None, None, None), {"domain": dom, "service": svc, "service_data": s.get("data") or {}, "target": target}))
         try:
-            await hass.services.async_call(dom, svc, dict(s.get("data") or {}), blocking=False, context=Context(), target=target or None)
+            await hass.services.async_call(dom, svc, dict(s.get("data") or {}), blocking=False, context=rec.whose(next(iter(_list(s.get("ids"))), str(s["svc"])), Context(user_id=SOMEONE), ()), target=target or None)
         except Exception as err:  # noqa: BLE001 - refused, as at home
             rec.add("note", None, code="refused", e=str(err) or type(err).__name__, warn=True)
 
@@ -394,13 +404,16 @@ class Scenario:
                 continue
             ctx = h._context or {}  # noqa: SLF001
             who, conf = ctx.get(ATTACH) or (None, None)
+            if isinstance(who, underway.Maybe) and who.late:
+                continue
             run = rec.runs.get(ctx[trace_id_cv][1]) if ctx.get(trace_id_cv) else None
             if conf is not None and not isinstance(who, Run):
                 # (a trigger of a class of its own has its settings under options)
                 p, conf = conf["platform"], {**conf, **(conf.get("options") or {})}
                 what = p if p in ("time", "time_pattern", "sun") else "for"
                 ms = self._held(conf.get("for")) if what == "for" else None
-                out.append({"at": at, "what": what, "key": who, **({"event": conf.get("event"), "offset": bool(conf.get("offset"))} if p == "sun" else {}), **({"ms": ms} if ms is not None else {})})
+                may = {"may": True, "key": who.who} if isinstance(who, underway.Maybe) else {"key": who}
+                out.append({"at": at, "what": what, **may, **({"event": conf.get("event"), "offset": bool(conf.get("offset"))} if p == "sun" else {}), **({"ms": ms} if ms is not None else {})})
             elif run is not None and not run.over:
                 w = next((w for w in reversed(run.waits) if w[1] is not None and abs(w[1] - h.when()) < 0.01), None)
                 if w is not None:

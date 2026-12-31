@@ -10,19 +10,20 @@ KINDS = """
 import copy, datetime as dt
 from homeassistant.helpers.template.context import template_cv
 template_cv.set(("a template", "rendering"))  # (what is written out as text is gone by there; Home Assistant's own log is nobody's to go by)
-from functions_bench.unsure import Amount, Gap, Since, Watched, _Side
+from functions_bench.unsure import EVER, NEVER, Amount, Gap, Other, Since, Someone, Watched, _Side
 noted = []
 look = noted.append
 utc = dt.UTC
 NOW = dt.datetime(2026, 1, 12, 17, tzinfo=utc)
 things = {
-    "Watched": ({"a": 1, "b": 2}, lambda v: Watched(v, look)), "Amount": (60.5, lambda v: Amount.of(v, look, "@", 1)),
-    "Gap": (dt.timedelta(days=1, seconds=60), lambda v: Gap.of(v, look, "@", 1)), "Since": (NOW, lambda v: Since.of(v, look, "@", -1)),
+    "Watched": ({"a": 1, "b": 2}, lambda v: Watched(v, look)), "Amount": (60.5, lambda v: Amount.of(v, look, "@", EVER)),
+    "Gap": (dt.timedelta(days=1, seconds=60), lambda v: Gap.of(v, look, "@", EVER)), "Since": (NOW, lambda v: Since.of(v, look, "@", NEVER)),
+    "Other": ("abc", lambda v: Other.of(v, look, "@", "on")), "Someone": ("abc", lambda v: Someone.of(v, look, "@")),
 }
 NOTHING = {"__class__", "__class_getitem__", "__delattr__", "__dir__", "__doc__", "__getattribute__", "__getstate__", "__init__", "__init_subclass__", "__new__", "__setattr__", "__sizeof__", "__subclasshook__",
            "__getnewargs__", "__getformat__", "fromkeys", "from_number", "fromhex", "min", "max", "resolution", "now", "utcnow", "today", "combine", "strptime", "fromtimestamp", "utcfromtimestamp", "fromisoformat",
-           "fromisocalendar", "fromordinal", "tzinfo", "tzname", "utcoffset", "dst", "timetz", "fold"}
-ARGS = [(), ("a",), ("a", 0), (3,), (3, 1), ({"a": 1},), (dt.timedelta(seconds=5),), (NOW,), (NOW - dt.timedelta(days=9),), (utc,), ("%H",), ("",), (None, 3), (2,)]
+           "fromisocalendar", "fromordinal", "tzinfo", "tzname", "utcoffset", "dst", "timetz", "fold", "maketrans", "__bool__"}
+ARGS = [(), ("a",), ("a", 0), ("a", "b"), (["a"],), (3,), (3, 1), ({"a": 1},), (dt.timedelta(seconds=5),), (NOW,), (NOW - dt.timedelta(days=9),), (utc,), ("%H",), ("",), (None, 3), (2,)]
 let = {}
 def ask(one, way, args):
     try:
@@ -62,24 +63,25 @@ def test_every_way_python_has() -> None:
 
 
 def test_a_time_is_as_sure_as_it_can_be() -> None:
-    """Something was so by then at the latest: what is said without a note is so whatever it was before that, and what could be told that way isn't noted."""
+    """Something was so by then at the latest, or between two moments: what is said without a note is so whichever it was, and what could be told that way isn't
+    noted."""
     wrong, sure, unsure = inside("""
 import operator
-from functions_bench.unsure import _held
+from functions_bench.unsure import EVER, NEVER, _held
 wrong, n = [], [0, 0]
 for op in ("lt", "le", "gt", "ge", "eq", "ne"):
-    for side in (1, -1):
+    for far in (EVER, NEVER, *range(-5, 6)):
         for value in range(-3, 4):
             for other in range(-3, 4):
                 noted = []
-                answer = _held(op, value, side, other, noted.append, "@")
-                could = {getattr(operator, op)(value + side * by, other) for by in range(0, 9)}
+                answer = _held(op, value, far, other, noted.append, "@")
+                could = {getattr(operator, op)(x, other) for x in range(max(-12, min(value, far)), min(12, max(value, far)) + 1)}
                 n[bool(noted)] += 1
                 if bool(noted) != (len(could) > 1) or (not noted and could != {answer}):
-                    wrong.append([op, side, value, other, answer, sorted(could), bool(noted)])
+                    wrong.append([op, far, value, other, answer, sorted(could), bool(noted)])
 tell(wrong); tell(n[0]); tell(n[1])
 """)
-    assert wrong == [] and sure > 100 and unsure > 100
+    assert wrong == [] and sure > 1000 and unsure > 1000
 
 
 # the forecast was too long to keep, and since when the door has been open nobody wrote down

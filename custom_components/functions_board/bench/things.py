@@ -8,7 +8,7 @@ None is made before something reaches for it (Things): a home has thousands, a f
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import suppress
 from importlib import import_module
 import re
@@ -42,6 +42,7 @@ from homeassistant.helpers.entity_platform import DATA_DOMAIN_ENTITIES
 from homeassistant.util import dt as dt_util
 
 from .record import QUIET, Record
+from .unsure import MORE
 
 GONE = ("unavailable", "unknown")
 # told to be something that goes by what it is: of one whose state isn't known here, what it comes to isn't either
@@ -653,19 +654,20 @@ class Things(dict):
         return ent
 
     @staticmethod
-    def take_in(stage: Any, eid: str, state: str, attrs: dict[str, Any] | None, *, whole: bool = False) -> bool:
-        """It says it is so now: the person set it, or its device told. False: it was so already."""
+    def take_in(stage: Any, eid: str, state: str, attrs: dict[str, Any] | None, *, whole: bool = False, whose: int | None = None) -> bool:
+        """It says it is so now: the person set it, or its device told. False: it was so already. whole: it was recorded so (whose doing it was with it, as
+        much as is known), and that is all there was to it."""
         hass, rec, domain = stage.hass, stage.rec, eid.partition(".")[0]
         old = hass.states.bare(eid)
         a = dict(attrs or {}) if whole else {**(old.attributes if old else {}), **(attrs or {})}
         if isinstance(things := hass.data.get(DATA_DOMAIN_ENTITIES, {}).get(domain), Things):
             things.take(State(eid, state, a))
-        rec.clear(eid, {"", *(a if whole else attrs or {})})
-        if old is not None and old.state == state and dict(old.attributes) == a:
-            return False
+        rec.clear(eid, {"", *(a if whole else attrs or {}), *((MORE,) if whole else ())})
+        by = rec.whom(eid, whose) if whole else Context()
         hass.states.by_hand = True
-        hass.states.async_set_internal(eid, state, a, False, Context(), None, hass.loop.time())
-        return True
+        # (said again, it is what it was, and has been heard of now)
+        hass.states.async_set_internal(eid, state, a, False, by, None, hass.loop.time())
+        return old is None or old.state != state or dict(old.attributes) != a
 
     def take(self, st: State) -> None:
         """Somebody set it so by hand: it is so."""

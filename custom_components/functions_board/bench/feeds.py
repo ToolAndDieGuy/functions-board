@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 from .mqtt import as_shown
 from .record import QUIET, READER, Record
 from .things import _tells
+from .unsure import NEVER, TIMES
 
 _LOG = logging.getLogger(__name__)
 # a thermostat made of a switch and a sensor: what it does to the switch is its doing
@@ -195,7 +196,7 @@ class Feeds:
         # (one worked out here says so since it was made: for how long it had been so isn't known)
         for eid in self.rules.keys() - self.known:
             if states.bare(eid) is not None:
-                rec.begins(eid, late=True)
+                rec.begins(eid, times=dict.fromkeys(TIMES, NEVER))
 
     def _entity(self, eid: str) -> Any:
         comp = self.stage.hass.data[DATA_INSTANCES].get(eid.partition(".")[0])

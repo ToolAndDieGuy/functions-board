@@ -632,7 +632,7 @@ test('0.39.0b16 A check from an earlier version doesn\'t say since when things w
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, [c]); b._save(); b._openChecks(); }, { id: 'old', name: 'Someone in the hall', at: T0, items: [EV], start: { [LAMP]: st('off'), [AWAY]: st('off'), [MOTION]: st('off') }, steps: [{ op: 'set', id: MOTION, state: 'on' }], answers: [], expect: [{ k: 'state', id: LAMP, state: 'on' }] });
   const row = await until(() => el(page, (b, l) => { const r = b._checkResOf(l).get('old'); return r ? { says: r.says, why: b._$.drawer.querySelector('.ckr').textContent.replace(/\s+/g, ' ') } : null; }, lid), 15000).catch(() => null);
-  check('0.39.0b16 one that goes by it can\'t tell, and says what to do', !!row && row.says === 'cant' && /recorded before those were kept\. Record it again/.test(row.why) && /Away/.test(row.why), row);
+  check('0.39.0b16 one that goes by it can\'t tell, and says what to do', !!row && row.says === 'cant' && /recorded before that was kept\. Record it again/.test(row.why) && /Away/.test(row.why), row);
   await openRows(page);
   await fbq(page, '.drawer .ckr [data-act="chk-again"]').first().click();
   await fbq(page, '.modal [data-act="chk-save-go"]').waitFor();
@@ -651,9 +651,11 @@ test('0.39.0b16 A stretch of history starts with things as old as they were, and
   const gate = { condition: 'template', value_template: "{{ room == 'hall' }}" }, at = Math.floor(Date.now() / 1000) - 7200;
   await addPiece(page, fake, EV, Object.assign(cfg('Evening light', 'turn_on', wet.slice(1), [gate]), { variables: { room: "{{ 'hall' if trigger.entity_id is defined else 'none' }}" } }), [lid]);
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
-  const row = (s, t) => ({ s, a: {}, lu: at + t }), play = async (before, call) => {
+  let whoseOf = {};
+  const row = (s, t) => ({ s, a: {}, lu: at + t }), play = async (led, call) => {
     fake.history = { [AWAY]: [row('off', 0)], [MOTION]: call === undefined ? [row('off', 0), row('on', 10)] : [row('off', 0)], [LAMP]: [row('off', 0)] };
-    fake.past = { events: [], starts: call === undefined ? [] : [Object.assign({ t: at + 20, id: EV, source: '' }, call ? { call } : {})], heard: { items: [], since: {} }, before };
+    fake.past = { events: [], starts: call === undefined ? [] : [Object.assign({ t: at + 20, id: EV, source: '' }, call ? { call } : {})], heard: { items: [], since: {} }, whose: whoseOf };
+    fake.led = led;
     await el(page, (b) => { b._closeDrawer(); return b._openSandbox(); });
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
     return el(page, async (b, [f, l]) => {
@@ -662,12 +664,20 @@ test('0.39.0b16 A stretch of history starts with things as old as they were, and
       return { lamp: e.get(l).state, leaned: [...e.leaned.keys()], notes: e.log.filter((x) => x.kind === 'note' && x.code === 'handed').map((x) => x.text) };
     }, [at, LAMP]);
   };
-  const known = await play({ [AWAY]: [at - 3600, at - 3600] }), not = await play({});
+  const ago = { [AWAY]: { last_changed: at - 3600, last_updated: at - 3600, last_reported: at - 3600, whose: 0, unkept: [] } }, known = await play(ago), not = await play({});
   check('0.39.0b16 off for an hour as the stretch begins is off for thirty seconds, ten seconds in', known.lamp === 'on' && !known.leaned.length, known);
   check('0.39.0b16 ... and where the recorder doesn\'t say, that is what isn\'t known', JSON.stringify(not.leaned) === JSON.stringify([AWAY]), not);
-  const ago = { [AWAY]: [at - 3600, at - 3600] }, hall = await play(ago, { vars: { room: 'hall' }, conds: false }), bare = await play(ago, { vars: {}, conds: false }), nobody = await play(ago, null);
+  const hall = await play(ago, { vars: { room: 'hall' }, conds: false }), bare = await play(ago, { vars: {}, conds: false }), nobody = await play(ago, null);
   check('0.39.0b16 a recorded call is played with the variables it handed over, and one that handed over none with none', hall.lamp === 'on' && bare.lamp === 'off' && !hall.notes.length && !bare.notes.length, [hall, bare]);
   check('0.39.0b16 ... one of which that isn\'t known says so, where the run goes by a name it may have handed over', nobody.notes.length === 1 && /isn't known. It uses room/.test(nobody.notes[0]), nobody);
+  // whose doing a change was is asked where one of them goes by it, and not otherwise: there can be tens of thousands
+  const asked = () => fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events' && !c.before).pop().entities || [], unasked = asked();
+  await addPiece(page, fake, 'automation.by_a_person', { alias: 'By a person', mode: 'single', triggers: [{ trigger: 'state', entity_id: MOTION, to: 'on' }], conditions: [{ condition: 'template', value_template: '{{ trigger.to_state.context.user_id is not none }}' }], actions: [{ action: 'light.turn_on', target: { entity_id: LAMP } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  const by = async (whose) => { const led = Object.assign({}, ago, { [AWAY]: Object.assign({}, ago[AWAY], { last_changed: at - 5, last_updated: at - 5, last_reported: at - 5 }) }); whoseOf = { [MOTION]: [[at + 10, whose ? 'user' : null, null, whose]] }; const got = await play(led); whoseOf = {}; return got.lamp; };
+  const person = await by(1), theirs = asked(), nobodys = await by(0);
+  check('0.39.0b16 whose doing a change was is asked of what an automation reads, where one goes by that', !unasked.includes(MOTION) && theirs.includes(MOTION), [unasked, theirs]);
+  check('0.39.0b16 ... and the recorded change is played as theirs: a person\'s is one, nobody\'s isn\'t', person === 'on' && nobodys === 'off', [person, nobodys]);
   check('0.39.0b16 what a stretch of history starts from: no errors', page.logs.length === 0, page.logs);
   done();
 });

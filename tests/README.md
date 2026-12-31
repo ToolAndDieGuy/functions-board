@@ -130,8 +130,8 @@ a delay. It turns the loop until nothing is ready to run and no thread is workin
 The corpus has no templates (the sandbox renders those through Home Assistant, which this test doesn't have) and
 covers state, numeric, time, time pattern and event triggers, conditions, every action, the four modes, waits,
 helpers and their chains, timers, errors Home Assistant refuses, and the order things happen in when one change
-starts several runs. Each scenario that once found a difference stays in it. Weekly, `random.js` adds 1,000 random
-small homes (`FB_DIFF_RANDOM=1000 FB_DIFF_SEED=<seed>`: the same seed makes the same homes); one that differs opens
+starts several runs. Each scenario that once found a difference stays in it. Weekly, `random.js` adds 1,000 random (in two halves)
+small homes (`FB_DIFF_RANDOM=500 FB_DIFF_SEED=<seed>`: the same seed makes the same homes); one that differs opens
 an issue with the seed, and its smallest form goes into the corpus with the fix.
 
 ### Layer 4: a real Home Assistant

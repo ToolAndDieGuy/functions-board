@@ -88,6 +88,11 @@ every half minute how the machine stands (load, memory, by kind of process). The
 cores. When memory grows in a long-lived test process, look at who holds the old ones (`gc.get_referrers`, or empty one memory
 at a time and count) before blaming the collector: Python 3.14.4's was the first suspect here, and was not it.
 
+**A stretch of a home's life, cut in two** (0.39.0b16, `tests/backend/test_cut.py`): a home of random automations on a real Home Assistant with its recorder and a clock the test moves lives through random things; at each cut the sandbox is asked, as a
+board asks it, what comes of the rest, and that is held to what came of it. It may say that it can't tell; it may never say something else. 12 histories with every run of the backend's tests, 200 weekly (`diff`), `FB_CUTS`, `FB_CUT_SEED`, `FB_CUT_LOST`. One that fails prints
+itself and its number. Where the sandbox does say it can't tell, look whether it has to: the first version of this said so of one cut in six, now it is one in three hundred. The smallest case that shows a fault goes into `tests/backend/test_start.py`, whose cases the page's suite plays too
+(`tests/shared/start.json`; `FB_RECORD=1` writes it again, then read the diff).
+
 The real-HA suites run on Playwright Test (`tests/playwright.config.js`, one suite at a time, one worker), with
 `tests/e2e/fixtures.js`: each test starts from a snapshot of what tests may change in Home Assistant (UI automations,
 scripts, helpers and scenes, helpers set up through Settings (template helpers), areas, entity and device registry

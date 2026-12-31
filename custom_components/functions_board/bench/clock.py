@@ -18,8 +18,15 @@ if __name__ != "functions_bench.clock":  # (the name it has there: child.py)
     raise ImportError("the bench's clock takes the place of the whole process's: it is for the bench's own process and no other")
 
 real = time.perf_counter
-# a timer is reached a little after it is due, as in a home: Home Assistant asks the clock whether it is really time, and a float is a hair off
+# a timer is reached a hair after it is due, as in a home: a door open for five minutes has been so for more than five by the time anyone asks
 HAIR = 2e-6
+
+
+def reached(when: float) -> float:
+    """What time it is once a timer goes off. The hair is of the moment and not of the timer: a run that waits ten times, each wait counted from
+    the end of the one before, isn't ten hairs late (and so not over yet when a scenario looks, on the very second it should be)."""
+    on = round(when, 3)
+    return round((on if abs(when - on) < HAIR * 1.25 else when) + HAIR, 6)
 
 
 class Clock:
@@ -45,6 +52,11 @@ class Loop(asyncio.SelectorEventLoop):
     arrived: asyncio.Future[None] | None = None
     order = 0
 
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        # (seconds since 1970 as a float are a quarter of a millionth of a second apart: as near as that, it is time)
+        self._clock_resolution = HAIR / 2
+
     def time(self) -> float:
         return Clock.now
 
@@ -68,15 +80,15 @@ class Loop(asyncio.SelectorEventLoop):
     def _run_once(self) -> None:
         if not self._ready and self.arrived is not None:
             when = self.next_at()
-            if self.until is None or when is None or when > self.until + HAIR:
+            if self.until is None or when is None or when > self.until + 2 * HAIR:
                 # nothing left to do before the moment asked for (or at all, now)
                 if self.until is not None:
                     Clock.now = max(Clock.now, self.until)
                 arrived, self.arrived = self.arrived, None
                 if not arrived.done():
                     arrived.set_result(None)
-            elif when + HAIR > Clock.now:
-                Clock.now = when + HAIR
+            else:
+                Clock.now = max(Clock.now, reached(when))
         super()._run_once()
 
     async def still(self) -> None:

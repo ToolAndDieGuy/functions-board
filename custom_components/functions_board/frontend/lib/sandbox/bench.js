@@ -7,6 +7,9 @@
 //   home   the rest of the home (its registries, its services, the states nobody named), put together by the integration and kept for as
 //          long as one set after another is of the same home. What changed since is told with each set; that its settings, its areas,
 //          devices, labels or services are others the integration sees for itself (host.py)
+//   past   what led up to it, which no state says (a trigger that was counting, a run in the middle, what a sensor was before): told back with the
+//          answer. The integration looks it up by itself, of each state that is one of the home's own as Home Assistant has it (live). One somebody
+//          made up, or that was kept with a check, isn't one of those, whatever it looks like: only what this has seen to be the home's is (mine)
 //   steps  or a plan (scenario.py follows it), the answers the person gave, and how much of the log is here already
 // What is asked in one turn of the page goes in one message, so scenarios played side by side share a round trip.
 import { ENTITY_RE } from '../constants.js';
@@ -19,8 +22,10 @@ const sizeOf = (x) => { const s = JSON.stringify(x); return s.length * 3 > MOST 
 export const benchId = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
 export class Bench {
-  // o: { ask({ home, sets, plays }) → Promise<{ plays: [what each came to] }>, states() → the home's states as the page has them, now() }
-  constructor(o) { this.o = o; this.sets = new WeakMap(); this.sent = new Set(); this.home = null; this.wait = []; this.asked = 0; this.called = new WeakMap(); }
+  // o: { ask({ home, sets, plays }) → Promise<{ plays: [what each came to], past: { a set: what led up to it } }>, states() → the home's states as the page has them }
+  constructor(o) { this.o = o; this.sets = new WeakMap(); this.sent = new Set(); this.home = null; this.wait = []; this.asked = 0; this.called = new WeakMap(); this.mine = new WeakSet(); }
+  // the home as it is now, for whoever starts a scenario from it, and changes some of it first
+  states() { const out = Object.assign({}, this.o.states()); for (const k in out) this.mine.add(out[k]); return out; }
   _home() {
     const live = this.o.states ? this.o.states() : {}, now = Date.now(), h = this.home;
     let moved = 0;
@@ -32,9 +37,11 @@ export class Bench {
   set(of, make) {
     let s = this.sets.get(of);
     if (!s) {
-      const home = this._home(), play = make(), states = play.states || {}, base = home.base, out = {};
+      const home = this._home(), play = make(), states = play.states || {}, base = home.base, out = {}, live = this.o.states ? this.o.states() : {};
+      // (a check says what it starts from: what it doesn't is told as the home has it, and nothing is looked up for it)
+      const told = (k) => (states[k] && !play.own && (this.mine.has(states[k]) || states[k] === base[k] || states[k] === live[k]) ? Object.assign({}, states[k], { live: true }) : states[k]);
       const names = new Set(JSON.stringify([play.items, play.scripts, play.derived, play.scenes]).match(ENTITY_RE) || []);
-      for (const k in states) if (states[k] !== base[k] || names.has(k)) out[k] = states[k];
+      for (const k in states) if (states[k] !== base[k] || names.has(k)) out[k] = told(k);
       for (const k in base) if (!states[k]) out[k] = null;
       s = { key: benchId(), home: home.key, base, play: Object.assign({}, play, { states: out }) };
       this.sets.set(of, s);
@@ -72,7 +79,7 @@ export class Bench {
     Object.entries(found || {}).forEach(([id, was]) => {
       const has = set.base[id] || null;
       if (id in set.play.states || (!has && !was) || (has && was && has.state === was[0] && Math.abs(ms(has) - was[1]) <= 1)) return;
-      set.play.states[id] = has; n++;
+      set.play.states[id] = has && !set.play.own ? Object.assign({}, has, { live: true }) : has; n++;
     });
     if (n) { set.key = benchId(); set.bytes = null; }
     return n > 0;
@@ -87,10 +94,12 @@ export class Bench {
       let got;
       try { got = await this.o.ask({ home, sets, plays: xs.map((x) => Object.assign({ set: x.set.key }, x.what)) }); } catch (e) { xs.forEach((x) => x.rej(e)); continue; }
       Object.keys(sets).forEach((k) => this.sent.add(k));
+      // (it goes with the set from here on: one that has to be told again starts from the same)
+      xs.forEach(({ set }) => { const past = (got.past || {})[set.key]; if (past) set.play.past = past; });
       const lost = [];
       xs.forEach((x, i) => {
         const r = got.plays[i] || { error: 'no answer' };
-        if (r.gone && !again) lost.push(x); else if (r.gone || r.error) x.rej(new Error(r.error || 'gone')); else if (this._other(x.set, r.found)) this.play(x.set, Object.assign({}, x.what, { have: 0 })).then((r2) => x.res(Object.assign(r2, { anew: true })), x.rej); else x.res(r);
+        if (r.gone && !again) lost.push(x); else if (r.gone || r.error) x.rej(new Error(r.error || 'gone')); else if (this._other(x.set, r.found)) this.play(x.set, Object.assign({}, x.what, { have: 0 })).then((r2) => x.res(Object.assign(r2, { anew: true })), x.rej); else x.res(Object.assign(r, { past: x.set.play.past }));
       });
       // (it was let go of there: started again, or many sets later. All of it is said again)
       if (lost.length) { lost.forEach((x) => this.sent.delete(x.set.key)); this._parts(lost, true).forEach((part) => this._ask(part, true)); }

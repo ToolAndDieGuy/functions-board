@@ -1039,10 +1039,11 @@ test('0.39.0b16 Evidence withdrawn by a later snapshot leaves the open panel', a
   await until(() => sent() > before || null, 8000);
   fake.givenNow = { [A]: 'f'.repeat(18) };
   release();
-  // (read with a guard: under late answers the board has drawn its own run before anything of it is kept, and a crash here names no check)
+  // (read with a guard: under late answers the board has drawn its own run before anything of it is kept, and a crash here names no check. And it may be at
+  // the next run already by the time it is read: that is said in the pass's place too)
   await until(() => el(page, (b, l) => { const r = (b._sync.results[l] || {}).k1; return r && r.current === false && b._checkStand(l).old === 1 || null; }, lid), 8000);
   const text = await panel();
-  check('0.39.0b16 Evidence withdrawal removes the open pass', !/Passes|on what is saved/.test(text) && /not run yet/i.test(text), text);
+  check('0.39.0b16 Evidence withdrawal removes the open pass', !/Passes|on what is saved/.test(text) && /not run yet|Checking again/i.test(text), text);
   await ctx.close();
   done();
 });

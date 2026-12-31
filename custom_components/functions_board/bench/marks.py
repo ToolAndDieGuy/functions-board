@@ -4,7 +4,8 @@ file needs nothing but Python.
 - canon(v): one text for a value, as JavaScript's JSON.stringify writes it with every object's keys in order
   (numbers as JavaScript prints them: 1.0 is 1; keys that are array indexes first, by number, as its objects keep them);
 - short_hash(text): the board's short fingerprint of a text;
-- mark_of(v): the two of them, None for nothing.
+- mark_of(v): the two of them, None for nothing;
+- may_be_more(v): written down, may it be something else than it looks?
 
 Held to the board's answers by tests/shared/prints.json (tests/backend/test_prints.py)."""
 
@@ -14,7 +15,18 @@ from decimal import Decimal
 from functools import lru_cache
 import json
 import math
+import re
 from typing import Any
+
+_TIME = r"\d\d:\d\d(:\d\d(\.\d+)?)?"
+_WHEN = re.compile(rf"\d{{4}}-\d\d-\d\d([T ]{_TIME}([+-]\d\d:?\d\d|Z)?)?|{_TIME}")
+
+
+def may_be_more(value: Any) -> bool:
+    """A time and a text that says one are written down alike, and so are a list of numbers and a color; to a template they aren't."""
+    if isinstance(value, list):
+        return bool(value) and all(type(x) in (int, float) for x in value)
+    return isinstance(value, str) and _WHEN.fullmatch(value) is not None
 
 
 def _u16(text: str) -> bytes:

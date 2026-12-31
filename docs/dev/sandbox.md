@@ -101,14 +101,28 @@ hand until 0.39.0b16, and `.items()`, `.keys()` and `.values()` read all of it w
 is the right one.
 
 **What a scenario starts from** (`lib/sandbox/start.js`), one form of it for whoever makes one (a run kept as a check, a stretch of history) and whoever plays one (Checks, Compare, Show, Try variations):
-`{ state, attributes, age, still, left }`. `age` and `still`: for how long its state, and anything of it, had been so when the scenario began; said of its start and not as a time of day, so a check run at another hour is
-the same scenario. Without them it has been so since the start *at the latest*, and is told so (`late`). `left`: the names of the attributes that were too long to keep (`START_*`, `limits.js`). Neither is ever left out without a word: it goes to the bench as not
-known. What makes one of these is `startOf`, what plays one is `begun`, and nobody puts a state together beside them. A check from before has neither (`startOld`): what goes by them can't be told until it is recorded
-again, which takes both from the home where that has it in the same state (`startAgain`), and the dialog says so.
+`{ state, attributes, all, left, age, still, seen, whose, was, unkept, ran, kinds }`, each part explained at the top of the file. **Each is there because it is known, and what isn't there isn't**: it goes to the bench as not known and is noted
+there when something goes by it. (Until the sixth review it was the other way about: `late` and `left` said what was missing, so whatever nobody had thought of was silently taken as known.) `all` says that these are all the attributes there were;
+without it there may have been others (`more`, `MORE`). Times are for how long before the start and not times of day, so a check run at another hour is the same scenario. `whose` is that it was a person's doing, or came of something else: never which
+person. What makes one is `startOf`, what plays one is `begun`; one made up from another says what it is: `startWith` (another state or attribute: what led up to the first didn't lead up to this), `startIf` (what if it had been that, for as long),
+`startNew` (put there by whoever asks). Nobody puts a state together beside them. That the form has a place for all a state is, is asked of Home Assistant's own `State` and `Context` (`test_start.py`), so one that a later version adds to is a failed test and
+not a seventh review. A check from before (`startOld`) says nothing of most of it: what goes by that can't be told until it is recorded again, which takes it from the home where that has it in the same state (`startAgain`).
 
-**What was counting already** (`counting`, `triggers.py`). A door open since three minutes, and an automation for one that has been open for five: at home that starts in two. Home Assistant's own trigger is told of the change as
-of when it was, with the clock there, and counts on from it. What it takes to do that and isn't known isn't made up: with `from:`, or a run that reads what it was before, it can't be told; a trigger on a number, a
-template or an attribute is told of as one that *may* be counting (`code: 'counting'`), while what it wants is so.
+**What led up to a scenario is played, not worked out** (`bench/underway.py`). How everything is at a moment doesn't say what is under way then: a door open since three minutes is told of in two, unless its automation was turned on a minute ago; by how
+long it waits, and by what else it looks at, as those were when it opened. A rule for that would be Home Assistant written down again (the first one was, in `triggers.py`, and the review took it apart in four ways). So the clock goes back, each thing is as it was
+then (`Past`) and becomes what it became, and Home Assistant's own triggers with a `for:`, runs that were in the middle, and helpers with a delay are told of it (`Lead.go`). What they wait for as the scenario begins is theirs, and goes on. Nobody else hears of any of it,
+no action is called, nothing is logged.
+
+- *Where what was is known from.* The state's own times; `was`, `ran` and `unkept` from the recorder (`pastevents.py`, `async_led`), looked up by the integration and not by a screen (`host.py`, `Lead`): the bench is asked what of the past this scenario goes by
+  (`asks`), that is looked up, and it is asked again, until it wants nothing more. So no screen can forget to. It comes back with the answer (`past`), and a check kept from the run keeps it (`startLed`). `live` marks a state that is the home's own; one of a check is never looked up:
+  it says itself what it starts from. `recorded` marks one of a stretch of history, of which the rest is asked at that moment.
+- *Where it isn't.* A trigger that went by what isn't known is asked again with that taken as something else (`may`, `otherwise`): would it be counting then, and until when? Only if it would is anything said (`code: 'counting'`, gap `waiting`), at the first
+  moment it could have come true, and not at all where Home Assistant gives the wait up before then. A run that can't be gone on with is `midrun`. The runs that are going must be those that were (`reconcile`, `fits`), or it is said that nobody knows.
+- *What holds it.* `test_cut.py`: a random history on a real Home Assistant with its recorder, cut at random moments; what the sandbox says comes after each cut is held to what did, with all that was recorded, with none of it, and with parts of it left out. It may
+  say that it can't tell; it may never say something else. `test_start.py` and `tests/start.test.js` share nine cases (`tests/shared/start.json`): played at home, on the bench, kept as a check, and tried again later from the recorder alone.
+- *Known limits, each of which leads to "can't tell" and not to an answer.* What began before the recorder's oldest event; more than `MAX_WAS` changes, or more than there is room for in a check (`START_WAS`); an MQTT sensor's `off_delay` that may be running;
+  a queued automation whose runs' own beginnings nobody wrote down; an action a run waited for longer than `CALL`. An MQTT `expire_after` is not looked at: a sensor stays what it is until it is told something.
+- *What is taken for granted.* Compare takes both versions to have been in place all along; an automation one of them has turned on or off is turned so as the scenario begins.
 
 **Asked of a scenario, and no part of it** (`Record.aside`, `render` in `play.py`): a template tried in Template Studio, or a condition looked at, reads and draws lots like anything else. What it left behind is put back, and
 its own answer says whether it went by what isn't known (`unsure`).
@@ -251,7 +265,8 @@ a rule, because it shared its second).
   integration's own list of runs (`unattributed`: the recorder couldn't be read) is `unread`: nothing says what it was.
   **What a call handed over is the call's to say** (0.39.0b16): `call`, its variables and whether it asked for the conditions, from the call itself, which the recorder keeps too (`_calls`, `_handed`). Without it
   (too big, cleaned away, or two that could be the one and say different things) the start is played `unsaid`: any name such a call may have given a value is noted as a run goes by it (`Names`, `record.py`).
-  `before`: since when each thing had been so as the period began; Home Assistant's history gives that state the time the period begins, whenever it was.
+  Since when each thing had been so as the period began, and what led up to that, is asked as the scenario is played (`async_led`, above): Home Assistant's history gives that state the time the period begins, whenever it was. Whose doing each change
+  was (`whose`) is asked of what the automations set, and of all they read where one of them names a context.
   `sbxHistory` puts them among the changes. `sbxOwn` drops an event or a message the sandbox made itself; a start it never drops.
 - **What nobody records** (0.39.0, `heard.py`, `Heard`, store `heard`, option `hear`): messages on MQTT, webhooks, sentences. The
   rule: never listen in a way that answers. MQTT is subscribed to on the topics the automations that are on name (a wait's too), so

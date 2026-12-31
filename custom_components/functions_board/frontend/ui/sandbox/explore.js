@@ -45,7 +45,7 @@ export const sandboxPartExplore = {
     _sbxExOf(g) { return canon([g.label, this._ver ? this._ver.id : '', g.opts.items.filter((x) => !x.outside).map((x) => x.id).sort(), this._cfgGen || 0]); },
     _sbxExNew(g, o = {}) {
       const p = this._sbxExPieces(g), here = o.from === 'here' && g.rec.steps.length ? g.rec.steps.slice() : null;
-      return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, now: g.opts.now || Date.now(), at: g.rec.at, start: g.rec.start, items: g.rec.items.slice(), real: g.eng.real,
+      return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, now: g.opts.now || Date.now(), at: g.rec.at, items: g.rec.items.slice(), real: g.eng.real,
         kept: new Map(), sug: [], shake: null, label: g.label, of: this._sbxExOf(g) };
     },
     _sbxExDone(g, x) {
@@ -164,7 +164,7 @@ export const sandboxPartExplore = {
       if (s.out && s.out.uncertain) { say(s.out.uncertain); return null; }
       const x = this._sbx.ex, acts = s.steps.filter((st) => st.op !== 'advance'), name = unhtml((acts.length ? acts : s.steps).slice(0, 3).map((st) => this._chkStepText(st)).join(', ')).slice(0, 160) || T('chk_default');
       const expect = s.goal ? (s.goal.kind === 'rule' ? [s.goal.x] : [{ k: 'state', id: s.goal.x.entity, state: String(s.goal.found.hit.left) }]) : outcomeExpect(s.out);
-      return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, at: x.at, rec: x.start, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
+      return this._checkMade({ id: uid(), name, at: x.at, start: this._checkCapture(x.label, { states: x.real, at: x.at, reads: s.reads || [], items: x.items, expect }).start, items: x.items, steps: s.steps, answers: [], expect }, say);
     },
     // the rules nothing was found to break: each as far as the scenarios could be held to it (lib/sandbox/judge.js tally). (0.39.0b16, an outside
     // audit: "no way found to break it, in 3111 scenarios" was said of a rule about a light that isn't there, which none of them could tell)
