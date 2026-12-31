@@ -49,13 +49,13 @@ then look at what was published: the tag first in the list, the latest release, 
   0.37.0b1, 0.37.0b2 and 0.37.0, with what was written under `## Unreleased` since at its top).
 - **Releases are automatic** (`.github/workflows/release.yml`): when a push to `main` passes Validate and the
   manifest's version has no tag yet, it tags `vX.Y.Z` and publishes the GitHub release HACS installs from, with that
-  version's CHANGELOG section as the notes. So bump the version only when you mean to release, and in a stack of PRs
+  version's short notes. So bump the version only when you mean to release, and in a stack of PRs
   bump only in the last one (the others write under `## Unreleased`). It releases only the tip of `main`, so quick
-  merges in a row release once. **A full release has short notes of its own** (0.38.0), `docs/releases/X.Y.Z.md`: what
+  merges in a row release once. **Every version has short notes of its own** (0.38.0; pre-releases too since 0.39.0b17), `docs/releases/X.Y.Z.md`: what
   Home Assistant shows when it offers the update. A summary of what's new, the fixes worth a line, and last the link
   to the whole CHANGELOG at that tag; whole addresses only, one line to a paragraph (GitHub keeps line breaks), under
-  4,000 characters (a static rule). `release.yml` refuses a full release without it. A pre-release's notes are its
-  CHANGELOG section. **A pre-release** (a version ending `a1`, `b1`, `rc1`: `node scripts/bump.js 0.37.0b1`) is
+  4,000 characters (a static rule). `release.yml` refuses a version without it. A pre-release's say what is new
+  since the one before it: its CHANGELOG section has all of them in it, and went out as 15,000 words (0.39.0b16). **A pre-release** (a version ending `a1`, `b1`, `rc1`: `node scripts/bump.js 0.37.0b1`) is
   published by hand from the branch it is on (Actions → Release → Run workflow → that branch), marked as a pre-release
   and never as latest, and only once Validate has passed on that commit. HACS offers it only to a home whose
   Pre-release switch for the integration is on. A branch can publish nothing else. Work on branches with PRs; stacked

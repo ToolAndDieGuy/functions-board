@@ -20,6 +20,7 @@ from contextlib import contextmanager
 import datetime as dt
 import itertools
 import json
+import re
 from typing import Any
 
 from homeassistant.core import Context, Event, State
@@ -29,6 +30,7 @@ from homeassistant.helpers.template import Template, render_complex, result_as_b
 
 from .clock import Clock
 from .drafts import WATCHES, Drafts
+from .marks import mark_of, mark_vars
 from .record import ATTACH, UNSAID, Run, quietly
 from .turns import goes_by
 from .unsure import CHANGED, DOING, MORE, NEVER, REPORTED, UPDATED, Watched, _aloud
@@ -40,6 +42,8 @@ SOON = 2.0
 # ... and is this far behind where it is played, at most: its steps take no time here, and what it has others do does at home. What changed within that is
 # taken for not known, never for known
 STEP, CALL = 0.05, 10.0
+# right before a thing became what it is (seconds): it wasn't that then, which is all that is known
+JUST = 1e-3
 # a state that no entity has
 NOBODY_KNOWS = "…"
 # what takes a run any time at all
@@ -183,7 +187,9 @@ class Past:
         if t >= v.since:
             st = State(eid, last.state, last.attributes, _time(v.since), _time(v.since), _time(v.since), Context(), False)
             return self._seen(st, {"*", MORE}, {UPDATED: after, REPORTED: after})
-        return self._seen(State(eid, NOBODY_KNOWS, last.attributes, validate_entity_id=False), {"*", MORE}, {k: None for k in (CHANGED, UPDATED, REPORTED)}, last.state)
+        # (it wasn't that right before it became so. Earlier it may have been, and something else in between)
+        just = v.since - t < JUST
+        return self._seen(State(eid, NOBODY_KNOWS, last.attributes, validate_entity_id=False), {"*", MORE} if just else {"", "*", MORE}, {k: None for k in (CHANGED, UPDATED, REPORTED)}, last.state if just else None)
 
     def _row(self, eid: str, v: Version, t: float, after: float) -> State | None:
         """One that the recorder had: all of it that it keeps. (It said so again after that moment, or may have: that is between the two)"""
@@ -208,6 +214,31 @@ def _time(t: float) -> dt.datetime:
     return dt.datetime.fromtimestamp(t, dt.UTC)
 
 
+class Pace:
+    """How far one run had come at home as the scenario begins, as Home Assistant's trace of it has that (traces.py: went). It is played all the same, for what it is
+    waiting for has to be waited for here: each step begins when it did there; and as it is then known which way it went, and what became of its variables, what
+    nobody knows that it went by on the way there makes no difference any more."""
+
+    def __init__(self, told: Mapping[str, Any], now: float) -> None:
+        self.vars, self.names = told.get("vars"), frozenset(told.get("names") or ())
+        self.steps = [(path, now - ago / 1000, mark) for path, ago, mark in told["steps"]] if told.get("steps") else None
+
+    def left(self, path: str, run: Run) -> float:
+        """How long until it is at that step."""
+        nth, there = sum(p == path for p, _, _ in run.went), [at for p, at, _ in self.steps or () if p == path]
+        return there[nth] - Clock.now if nth < len(there) else 0
+
+    def is_there(self, run: Run) -> bool:
+        """Is it where it was at home? The same steps in the same order, and the last begun when it was."""
+        if self.vars and run.went and any(k in (had := run.went[0][2]._variables) and mark_of(had[k]) != mark_of(v) for k, v in self.vars.items()):  # noqa: SLF001
+            return False
+        return self.steps is None or ([p for p, _, _ in self.steps] == [p for p, _, _ in run.went] and abs(self.steps[-1][1] - run.went[-1][1]) <= SOON)
+
+    def settles(self, run: Run) -> bool:
+        """Is what it went by of no matter by now? It was read before the step it is at, and all its variables came to what they came to at home."""
+        return bool(self.steps) and run.unsure < len(run.went) and self.is_there(run) and all(quietly(lambda el=el: mark_vars(el._variables)) == mark for (_, _, mark), (_, _, el) in zip(self.steps, run.went, strict=True) if mark is not None or not f"{run.went[-1][0]}/".startswith(f"{el.path}/"))  # noqa: SLF001
+
+
 class Lead:
     """What led up to one scenario, played."""
 
@@ -219,7 +250,8 @@ class Lead:
         self.home: dict[int, Any] = {}  # those who hear of nothing here
         self.fired: dict[str, list[tuple[float, dict[str, Any], Any]]] = {}  # an automation → when a trigger of it fired, and what it said
         self.read: set[str] = set()  # what of the home anything went by
-        self.runs: dict[str, tuple[int | None, list[tuple[float, str | None]]]] = {}  # an item → how many of it were running (None: nobody knows), and when each began
+        # an item → how many of it were running (None: nobody knows), and of each when it began, by what, and how far it had come (None: that isn't told)
+        self.runs: dict[str, tuple[int | None, list[tuple[float, str | None, Any]]]] = {}
         # the triggers that may have been counting for longer than anybody knows: whose, and is it so still?
         self.late: list[tuple[str, Callable[[], bool]]] = []
         self.bad: list[str] = []  # those in the middle of something nobody here can go on with
@@ -236,9 +268,69 @@ class Lead:
         if run is None and at is not None and isinstance(at[0], Run):
             run = at[0]
         if run is not None:
-            run.unsure = True
+            self.doubted(run)
         elif at is not None and at[1] is not None:
             self.unsure.add((at[0], id(at[1])))
+
+    @staticmethod
+    def doubted(run: Run, waiting: bool = False) -> None:
+        """At which step it was: what it goes by at the last of them is nothing anybody has seen it get past. waiting: whether it is still at that one is all it was about."""
+        run.unsure = max(run.unsure, 1, len(run.went)) if not waiting else max(run.unsure, len(run.went) - 0.5, 0.5)
+
+    def listens(self, run: Run, conf: Mapping[str, Any], ids: Iterable[str]) -> None:
+        """One waits for something: it may have come while nobody knows how that was."""
+        by_state = conf.get("platform") == "state" and not conf.get("attribute") and any(conf.get(k) is not None for k in ("from", "not_from", "to", "not_to"))
+        if any(Clock.now < self.past.known(eid)[0 if by_state else 1] for eid in ids if self.past.began.get(eid) is not None):
+            self.doubted(run, waiting=True)
+
+    def shared(self) -> None:
+        """A script goes on for whoever started it last, or for whoever was first: a call of it took as long as it did here only where nobody else started it
+        meanwhile. Those that are over by now aren't played; when it was last started, and who may have been at it, is told by the home."""
+        calls = [r for r in self.rec.runs.values() if r.key.startswith("script.") and self.stage.items[r.key].get("mode") != "parallel"]
+        for r in calls:
+            run, at, held = r.by or (None, 0, False)
+            own, near = [x for x in calls if x.key == r.key], CALL if run is not None and run.called and not (run.pace is not None and run.pace.steps) else STEP
+            end = self.now if r.t1 is None else r.t1
+            by_others = any((x.by or (None,))[0] is not run and any(abs(x.t0 - t) <= near for t in (r.t0, end)) for x in own)
+            if run is not None and (run.key not in self.drafts.ids or self.drafts.asis):
+                last = quietly(lambda key=r.key: self.past.began[key].attributes.get("last_triggered"))
+                last = quietly(lambda last=last: cv.datetime(last)) if isinstance(last, str) else last
+                if not isinstance(last, dt.datetime) or self.rec.is_dim(r.key, "last_triggered"):
+                    by_others = True
+                else:
+                    # (it wasn't started then after all, or once more before it was over, and by nobody here)
+                    by_others |= (last := last.timestamp()) < r.t0 - SOON or (last <= end + near and all(abs(last - x.t0) > SOON for x in own))
+            if by_others or (run is not None and any(self.at_it(eid, r.key, r.t0 - near, end + near) for eid in self.stage.items if eid not in (run.key, r.key))):
+                self.doubted(r)
+                if run is not None and held:
+                    run.unsure = max(run.unsure, 1, at)
+
+    def at_it(self, eid: str, script: str, since: float, until: float) -> bool:
+        """May this one have started that script between these two, and be over by now? (One that is still going is played.)"""
+        if eid in self.runs or eid in self.drafts.ids or (st := self.past.began.get(eid)) is None or not re.search(rf"\b{re.escape(script)}\b", json.dumps(self.stage.items[eid], default=str)):
+            return False
+        last = quietly(lambda: st.attributes.get("last_triggered"))
+        last = quietly(lambda: cv.datetime(last)) if isinstance(last, str) else last
+        if last is None and not self.rec.is_dim(eid, "last_triggered"):
+            return False
+        # (an automation says anew how many of it are running as each of them ends)
+        ended = NEVER if UPDATED in self.rec.times.get(eid, {}) else st.last_updated.timestamp()
+        return (not isinstance(last, dt.datetime) or last.timestamp() <= until) and (ended == NEVER or ended >= since)
+
+    def taken_on(self, run: Run) -> None:
+        """One begins: which of those at home it is, where that is told."""
+        if self.drafts is not None and (run.key not in self.drafts.ids or self.drafts.asis):
+            near = [told for at, told in self.told_of(run.key) if abs(at - Clock.now) <= SOON]
+            run.pace = near[0] if len(near) == 1 else None
+            if run.unsaid is not None and run.pace is not None and run.pace.vars is not None:
+                run.unsaid, run.names = {}, run.pace.names
+
+    def told_of(self, eid: str) -> list[tuple[float, Pace]]:
+        """Those of its runs of which Home Assistant has a trace: when they began, and how far they had come."""
+        return [(self.now - row[0] / 1000, Pace(row[2], self.now)) for row in self.stage.said(eid).get("ran") or () if len(row) > 2]
+
+    def unsure_of(self, run: Run) -> bool:
+        return bool(run.unsure) and not (run.pace is not None and run.pace.settles(run))
 
     def did(self, run: Run, *what: Any) -> None:
         if self.drafts is not None:
@@ -252,7 +344,7 @@ class Lead:
             self.drafts.saw.add(eid)
         # (how it is itself, each run takes with it as it begins)
         if run is not None and run.key != eid:
-            until = Clock.now + (CALL if run.called else STEP)
+            until = Clock.now + (CALL if run.called and not (run.pace is not None and run.pace.steps) else STEP)
             if any(Clock.now < t <= until and t < self.now for t in self.past.moments(eid)):
                 self.doubt()
 
@@ -265,7 +357,7 @@ class Lead:
         at = NEVER if CHANGED in self.rec.times.get(who, {}) else st.last_changed.timestamp()
         return at if at < self.now - 1e-3 else None
 
-    def running(self, eid: str) -> tuple[int | None, list[tuple[float, str | None]]] | None:
+    def running(self, eid: str) -> tuple[int | None, list[tuple[float, str | None, Any]]] | None:
         """How many of it were, and what is known of when they began. None: none was."""
         st = self.past.began.get(eid)
         if st is None or eid in self.stage.broken:
@@ -280,11 +372,11 @@ class Lead:
         if (ran := self.stage.said(eid).get("ran")) is not None:
             # (one that goes on with one run at a time goes on with the last)
             one = (self.stage.items[eid].get("mode") or "single") in ("single", "restart")
-            return n, [(self.now - ago / 1000, source) for ago, source in (ran[:1] if one else ran)]
+            return n, [(self.now - row[0] / 1000, row[1], Pace(row[2], self.now) if len(row) > 2 else None) for row in (ran[:1] if one else ran)]
         last = st.attributes.get("last_triggered")
         last = quietly(lambda: cv.datetime(last)) if isinstance(last, str) else last
         if n == 1 and isinstance(last, dt.datetime):
-            return n, [(last.timestamp(), None)]
+            return n, [(last.timestamp(), None, None)]
         return n, []
 
     def takes(self, eid: str) -> bool:
@@ -357,8 +449,8 @@ class Lead:
             plan.append((on, again))
         ents = {}
         for eid, (_, starts) in self.runs.items():
-            for at, source in starts:
-                plan += self.begun(eid, at, source)
+            for at, source, pace in starts:
+                plan += self.begun(eid, at, source, pace)
         for who in {*held, *self.runs}:
             if who.startswith("automation.") and who not in self.drafts.ids and (ent := self.entity(who)) is not None:
                 ents[who] = ent
@@ -377,7 +469,7 @@ class Lead:
         comp = self.hass.data[DATA_INSTANCES].get(eid.partition(".")[0])
         return comp.get_entity(eid) if comp else None
 
-    def begun(self, eid: str, at: float, source: str | None) -> list[tuple[float, Callable[[], Any]]]:
+    def begun(self, eid: str, at: float, source: str | None, pace: Pace | None = None) -> list[tuple[float, Callable[[], Any]]]:
         """One of its runs, begun then: by the trigger that did it, where that can be told."""
         ent, off = self.entity(eid), []
         if ent is None:
@@ -403,7 +495,7 @@ class Lead:
                 # (one that a run of ours has just called is there already)
                 if not any(r.key == eid and at - SOON <= r.t0 for r in self.rec.runs.values()):
                     UNSAID.set(eid)
-                    self.hass.async_create_task(ent.async_turn_on(variables={}, context=by, wait=False), eager_start=True)
+                    self.hass.async_create_task(ent.async_turn_on(variables=dict((pace and pace.vars) or {}), context=by, wait=False), eager_start=True)
                     UNSAID.set(None)
                 return
             # (one that is counting for the scenario too is told of twice)
@@ -463,12 +555,17 @@ class Lead:
         ends = [await self.since_then(ent, begin, was) for was in before]
         # (what it went by isn't known for all of that time. It is as it is, though, where it would be so by now whatever it was when that began)
         if any(guessed for _, guessed, _ in ends) and (known := [k for e in self.read for k in self.past.known(e) if begin < k < self.now]):
-            ends = [await self.since_then(ent, max(known), was) for was in (True, False)]
-            ends = [(is_so, guessed or due is not None, due) for is_so, guessed, due in ends]
+            # (from right before that: what it wasn't then is known. A wait that begins as that changes is known too; one that was there already began who knows when)
+            at = max(known)
+            ends = [await self.since_then(ent, at - JUST * 0.9, was) for was in (True, False)]
+            ends = [(is_so, guessed or (due is not None and not any(abs(due - x - at) < JUST * 0.4 for x in spans)), due and round(due, 2)) for is_so, guessed, due in ends]
+            if any(guessed for _, guessed, _ in ends):
+                ends = [await self.since_then(ent, at, was) for was in (True, False)]
+                ends = [(is_so, guessed or due is not None, due) for is_so, guessed, due in ends]
         read |= self.read
         self.read = read
         is_so, guessed, _ = ends[-1]
-        if len(set(ends)) == 1 and not guessed and (is_so is is_on or not said):
+        if len({(so, by, due and round(due, 2)) for so, by, due in ends}) == 1 and not guessed and (is_so is is_on or not said):
             if not said and is_so is not is_on:
                 st = quietly(lambda: State(eid, "on" if is_so else "off", st.attributes, st.last_changed, st.last_reported, st.last_updated, st.context, False))
                 self.hass.states.put(st)
@@ -493,7 +590,7 @@ class Lead:
             with self.in_place():
                 self.let_go(ent)
                 await self.through([(begin, start)])
-            return ent._attr_is_on, self.guessed, min((round(h.when(), 2) for h in self.loop._scheduled if not h.cancelled() and id(h) not in there), default=None)  # noqa: SLF001
+            return ent._attr_is_on, self.guessed, min((h.when() for h in self.loop._scheduled if not h.cancelled() and id(h) not in there), default=None)  # noqa: SLF001
         finally:
             self.rec.led, self.guessed = None, None
             self.rec.back(kept)
@@ -722,6 +819,7 @@ class Lead:
     # ---- the runs
     async def reconcile(self) -> None:
         """Those that are going now are the ones that were at home; or it isn't known what those do from here on."""
+        self.shared()
         rec, bad = self.rec, {eid for eid, (_, starts) in self.runs.items() if not starts and self.stage.said(eid).get("ran") is None} | self.drafts.settle()
         while True:
             going: dict[str, list[Run]] = {}
@@ -731,8 +829,8 @@ class Lead:
             out = {eid for eid, rs in going.items() if (eid not in self.runs and eid not in self.drafts.ids) or eid in bad}
             for eid, (n, starts) in self.runs.items():
                 rs = going.get(eid, [])
-                unsure = any(r.unsure for r in (rs if n is not None else rec.runs.values()) if r.key == eid)
-                if (n is not None and len(rs) != n) or (unsure and (rs or self.takes(eid))) or not self.fits(eid):
+                unsure = any(self.unsure_of(r) for r in (rs if n is not None else rec.runs.values()) if r.key == eid)
+                if (n is not None and len(rs) != n) or (unsure and (rs or self.takes(eid))) or any(r.pace is not None and not r.pace.is_there(r) for r in rs) or not self.fits(eid):
                     bad.add(eid)
                     out |= {eid} & going.keys()
             if not out:

@@ -1,7 +1,7 @@
 name: Release
 
 # When a new version reaches main and every check on it has passed, tag it and publish the GitHub release that
-# HACS installs from, with that version's CHANGELOG section as its notes. A version only goes out once: if its tag
+# HACS installs from, with its short notes (docs/releases/<version>.md). A version only goes out once: if its tag
 # exists already, nothing happens. To leave a change unreleased, don't change the version (scripts/bump.js).
 #
 # A pre-release (a version ending a1, b1, rc1 …, as 0.37.0b1): started by hand from the branch it is on (Actions →
@@ -67,26 +67,18 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" > releases.json
           python3 scripts/release_order.py "$v" "$(git show -s --format=%cI HEAD)" < releases.json || { echo "::error::$v would not be the first of the list of releases (see above)"; exit 1; }
           echo "out=no" >> "$GITHUB_OUTPUT"
-      # (0.38.0) a full release has notes of its own, short (docs/releases/<version>.md): Home Assistant shows them when it
-      # offers the update, and the CHANGELOG's section can run to hundreds of lines. A pre-release has the section
-      - name: Its notes, its own or from the CHANGELOG
+      # (0.38.0) every version has notes of its own, short (docs/releases/<version>.md): Home Assistant shows them when it offers the
+      # update. (0.39.0b17) a pre-release too: it had its CHANGELOG section, which has every pre-release before it in it, 15,000 words by b16
+      - name: Its own notes
         if: steps.v.outputs.out == 'no'
         run: |
           python3 - "${{ steps.v.outputs.version }}" > notes.md <<'PY'
-          import os, re, sys
+          import os, sys
           v = sys.argv[1]
           own = f"docs/releases/{v}.md"
-          if os.path.isfile(own):
-              print(open(own, encoding="utf-8").read().strip())
-              sys.exit()
-          if re.fullmatch(r"[0-9.]+", v):
-              sys.exit(f"{own} isn't there: a full release needs its short notes")
-          text = open("CHANGELOG.md", encoding="utf-8").read()
-          m = re.search(rf"^## {re.escape(v)} \(.*?\)\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-          if not m or not m.group(1).strip():
-              sys.exit(f"CHANGELOG.md has no entry for {v}: add one (scripts/bump.js writes the heading)")
-          print(m.group(1).strip())
-          print("\nFull history: [CHANGELOG](https://github.com/" + "ToolAndDieGuy/functions-board/blob/main/CHANGELOG.md)")
+          if not os.path.isfile(own):
+              sys.exit(f"{own} isn't there: every version needs its short notes")
+          print(open(own, encoding="utf-8").read().strip())
           PY
           cat notes.md
       # (0.39.0b8) what HACS installs: the integration's folder at this commit as a zip, attached to the release (hacs.json:

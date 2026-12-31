@@ -18,7 +18,7 @@ whole home. Published through HACS. Read this before changing anything.
   slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: **the sandbox is Home Assistant's own core**, run sealed off in a process of its own, where it was a copy written by hand; **one
-  place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b14 and b15 weren't published. **It is being tried on a real home. No other new
+  place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b17: Explore starts with nothing under way, and the sandbox knows from Home Assistant's traces where a run is; every version has short release notes of its own (`docs/releases/`). b14 and b15 weren't published. **It is being tried on a real home. No other new
   feature goes into 0.39.**
 - **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
@@ -269,7 +269,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     function, what its pieces were before that, and what its checks said), `heard.py` (`Heard`: MQTT messages, webhooks and sentences, which Home
     Assistant keeps nothing of), `pastevents.py` (the events its recorder kept, whose
     doing each recorded change was, and what led up to a moment), `traces.py` (one way to the runs it
-    keeps traces of), `asrun.py` (`AsRun`: which version of an automation the home had, at a moment), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
+    keeps traces of; `went`: how far one had come), `asrun.py` (`AsRun`: which version of an automation the home had, at a moment), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
     automation held to its own usual).
   - **what is worked out for the board**: `sources.py` (derived helper sources/rules, plus optional `include_templates`
     for Template Studio), `zwave.py` (a Z-Wave device's values, read from the node Z-Wave JS holds, including
@@ -378,7 +378,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   `replace`, `where-used`, `versions`, `snapshots`, `template-studio`, `import`, `node-red`, `home-assistant` (the
   entities and actions), `blueprints`, `accessibility`, `translating`, `troubleshooting`, `what-it-changes` with
   privacy); `docs/worked-example.md` is one problem from start to finish, for whoever is new to it; `docs/guide.md` is
-  the one-page overview, each feature linking to its page; `docs/releases/` holds each full release's short notes;
+  the one-page overview, each feature linking to its page; `docs/releases/` holds each version's short notes;
   `docs/handoff/` is history (0.14 to 0.16). **Every release updates the docs**: a new feature or a changed behaviour
   goes on its page in the same PR (the README only when it changes what the board is for), with a help link to it where
   it's opened.

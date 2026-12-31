@@ -192,9 +192,11 @@ class Drafts:
             self.lost = self.lost or here
             self.outside.setdefault(eid, []).append((at, source))
         by = rec.whose(eid, Context(), DOING)
+        # (what the home's version was handed is told of that one)
+        told = next((p.vars for t, p in self.lead.told_of(eid) if abs(t - at) < 0.01 and p.vars), {}) if self.asis else {}
         UNSAID.set(eid)
         if eid.startswith("script."):
-            self.stage.hass.async_create_task(ent.async_turn_on(variables={}, context=by, wait=False), eager_start=True)
+            self.stage.hass.async_create_task(ent.async_turn_on(variables=dict(told), context=by, wait=False), eager_start=True)
         else:
             self.stage.hass.async_create_task(ent.async_trigger({"trigger": self.lead.untold(eid)}, by, skip_condition=self.asis or source is None), eager_start=True)
         UNSAID.set(None)
@@ -248,7 +250,7 @@ class Drafts:
         if eid.startswith("automation.") and st is not None and st.state == "off" and CHANGED not in self.stage.rec.times.get(eid, {}) and not self._late(st.last_changed.timestamp()):
             return []  # (turned off, those it has are ended)
         if (ran := self.stage.said(eid).get("ran")) is not None:
-            out = [(self.now - ago / 1000, source) for ago, source in ran if self._late(self.now - ago / 1000)]
+            out = [(self.now - row[0] / 1000, row[1]) for row in ran if self._late(self.now - row[0] / 1000)]
             return None if len(out) >= STARTS else out
         if st is None or self.stage.rec.is_dim(eid, "last_triggered"):
             return None
@@ -260,7 +262,7 @@ class Drafts:
         """Did one of its runs, or whether there was one, go by what isn't known?"""
         lead, runs = self.lead, self._runs(eid)
         # (one that a condition stopped was none, unless that one went by what isn't known)
-        if self.lost or any(r.unsure and r.key == eid and (not r.over or self._late(r.t1 or r.t0)) for r in self.ran or self.stage.rec.runs.values()) or any(who == eid for who, _ in lead.unsure):
+        if self.lost or any(lead.unsure_of(r) and r.key == eid and (not r.over or self._late(r.t1 or r.t0)) for r in self.ran or self.stage.rec.runs.values()) or any(who == eid for who, _ in lead.unsure):
             return True
         since = lead.since(eid)
         if eid.startswith("automation.") and since == NEVER and any(self._late(r.t0) for r in runs):

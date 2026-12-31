@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { asKept, cap, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, errText, esc, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
+import { asKept, cap, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, startRest, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000, SAMPLE = 24;
 const asideKey = (id) => 'nostart|' + id;
@@ -12,10 +12,12 @@ export const sandboxPartExplore = {
     // ---- what a search is given
     // the engine of each scenario: a new one from the same start; nothing is asked (a question is answered no, and counted)
     // (now: every scenario of a search begins at the one moment, or two of them held beside each other differ by how long the search had taken)
+    // (after 0.39.0b16) ... and from the home's values with nothing under way (lib/sandbox/start.js: startRest)
     _sbxExMk(g, seen, now) {
-      const o = Object.assign({}, g.opts, now ? { now } : {}, { onLog: null, onPause: null, ask: () => Promise.resolve(false), seen: seen || null, full: false, brief: true });
+      const o = Object.assign({}, g.opts, this._sbxExStart(g, now), { onLog: null, onPause: null, ask: () => Promise.resolve(false), seen: seen || null, full: false, brief: true });
       return () => new Sandbox(o);
     },
+    _sbxExStart(g, now = g.opts.now) { return { now, states: startRest(g.opts.states, g.opts.items.map((x) => x.id), now).states }; },
     // the pieces to find a way to start: the function's own that are on (one turned off can't start, and is said)
     _sbxExPieces(g) {
       const mine = g.opts.items.filter((x) => !x.outside && x.cfg), off = (x) => x.id.startsWith('automation.') && (g.opts.states[x.id] || {}).state === 'off';
@@ -44,8 +46,8 @@ export const sandboxPartExplore = {
     // what a search is of: the function (or the version of it), its pieces, and the configs
     _sbxExOf(g) { return canon([g.label, this._ver ? this._ver.id : '', g.opts.items.filter((x) => !x.outside).map((x) => x.id).sort(), this._cfgGen || 0]); },
     _sbxExNew(g, o = {}) {
-      const p = this._sbxExPieces(g), here = o.from === 'here' && g.rec.steps.length ? g.rec.steps.slice() : null;
-      return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, now: g.opts.now || Date.now(), at: g.rec.at, items: g.rec.items.slice(), real: g.eng.real,
+      const p = this._sbxExPieces(g), at = g.opts.now, rest = startRest(g.eng.real, g.opts.items.map((x) => x.id), at), named = new Set(g.opts.items.flatMap((x) => [x.id, ...(JSON.stringify(x.cfg || '').match(ENTITY_RE) || [])])), here = o.from === 'here' && g.rec.steps.length ? g.rec.steps.slice() : null;
+      return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, now: at, at: g.rec.at, items: g.rec.items.slice(), real: rest.states, rested: rest.rested.filter((k) => named.has(k)),
         kept: new Map(), sug: [], shake: null, label: g.label, of: this._sbxExOf(g) };
     },
     _sbxExDone(g, x) {
@@ -152,12 +154,15 @@ export const sandboxPartExplore = {
       const g = this._sbx, s = this._sbxExSc(key);
       if (!g || !s || g.busy) return;
       const mine = g.rec.steps.length && !g.exShown ? { steps: g.rec.steps.slice(), answers: g.rec.answers.slice() } : null;
+      // (what was under way as the sandbox was opened is no part of it. It is again once what the person had done is brought back)
+      const own = g.exOwn || (g.exOwn = g.opts);
+      g.opts = Object.assign({}, own, this._sbxExStart(g));
       await this._sbxRewind(0);
       await this._sbxDo(async (e) => { for (const st of s.steps) { this._sbxRec(st); await sbxDoStep(e, st); } });
       if (this._sbx !== g) return;
       g.exShown = true;
       this._sbxShowTab('tl');
-      if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const st of mine.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); } })(), 'the sandbox says what it couldn\'t do', null); } }]);
+      if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { g.opts = own; g.exOwn = null; await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const st of mine.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); } })(), 'the sandbox says what it couldn\'t do', null); } }]);
     },
     // a scenario as a check: its steps from the start it was found from, expecting what came of it (one that breaks a rule: the rule)
     _sbxExCheck(s, say) {
@@ -414,7 +419,7 @@ export const sandboxPartExplore = {
       const go = () => `<div class="sbxgo">${btn({ kind: 'primary', act: 'sbx-explore', icon: 'mdi:compass-outline', text: T('sbx_ex_go') })}${one}</div>`;
       // (0.39.0b12) the shake is a thing of its own, there from the start: under a menu of what Explore had found, nobody saw it
       const shakeBtn = btn({ act: 'sbx-shake', icon: 'mdi:vibrate', text: T('sbx_ex_way_shake') });
-      if (!x) { this._put(box, `<div class="pad"><p>${T('sbx_ex_for')}</p>${from}${go()}<p class="sbxshfor">${T('sbx_sh_for')}</p><div class="sbxgo">${shakeBtn}</div>${fold({ key: 'ex-how', title: T('sbx_ex_how_h'), body: `<p class="muted">${T('sbx_ex_about')}</p><p class="muted">${T('sbx_sh_about')}</p>` })}</div>`); return; }
+      if (!x) { this._put(box, `<div class="pad"><p>${T('sbx_ex_for')}</p>${from}${go()}<p class="sbxshfor">${T('sbx_sh_for')}</p><div class="sbxgo">${shakeBtn}</div>${fold({ key: 'ex-how', title: T('sbx_ex_how_h'), body: `<p class="muted">${T('sbx_ex_about')}</p><p class="muted">${T('sbx_ex_rest')}</p><p class="muted">${T('sbx_sh_about')}</p>` })}</div>`); return; }
       if (x.running) {
         const got = [...x.ex.targets.values()].filter((t) => t.level === 2), a = got.length, n = x.ex.targets.size, si = x.ex.singles;
         const bar = x.running === 'shake' ? (x.n ? [x.i || 0, x.n] : null) : si && !si.all ? [si.done, si.n] : null, so = a && x.running !== 'shake' ? `<p class="muted sbxsofar">${T('sbx_ex_found', { list: got.map((t) => nm(t.id)).join(', ') })}</p>` : '';
@@ -457,6 +462,8 @@ export const sandboxPartExplore = {
       r.loops.forEach((s, i) => look.push(result({ key: 'l-' + i, how: 'look', cls: 'sbxf k-loop', title: esc(T('sbx_ex_loop_2')), say: this._sbxExStepsHtml(s.steps), actions: [show1(s.key)] })));
       const shown = r.pieces.filter((p) => r.scenarios.some((s) => s.covers.includes(p.id))).length, held = goals.filter((gl) => gl.kind === 'rule' && !gl.found), rules = goals.filter((gl) => gl.kind === 'rule').length + since;
       const head = `<p class="sbxhead" role="status"><b>${esc(this._sbxExHead(r))}</b> ${esc(P('sbx_ex_tried', r.tried, { d: this._cmpFor(Math.max(1000, Math.round(r.ms / 1000) * 1000)) }))}${x.stopped ? ' ' + esc(T('sbx_ex_stopped')) : ''}${r.singles && !r.singles.all ? ' ' + esc(T('sbx_ex_cut', { done: r.singles.done, n: r.singles.n })) : ''}</p>${yet.length ? `<p class="muted sbxyet">${P('sbx_ex_yet', yet.length, { list: yet.map((p) => nm(p.id)).join(', ') })}</p>` : ''}`;
+      // (what was under way of what is played, so that nobody takes this for what would happen now)
+      const rested = (x.rested || []).length ? `<p class="muted sbxrested">${P('sbx_ex_rested', x.rested.length, { list: this._sbxExNames(x.rested) })}</p>` : '';
       const more = `<div class="sbxgo">${btn({ act: 'sbx-ex-more', icon: 'mdi:magnify-plus-outline', text: T('sbx_ex_way_more') })}${shakeBtn}${btn({ kind: 'text', act: 'sbx-explore', icon: 'mdi:refresh', text: T('sbx_ex_way_again') })}${one}</div>`;
       // (a rule no scenario could be held to: that nothing was found to break it would say nothing)
       held.filter((gl) => gl.told.cant && !gl.told.ok && !gl.told.idle).forEach((gl) => look.push(result({ key: 'c-' + gl.key, how: 'unsure', cls: 'sbxf k-cantrule', title: T('sbx_ex_rule_cant', { rule: this._ruleText(gl.x) }), say: esc(this._sbxExCant(gl.told)),
@@ -519,6 +526,6 @@ export const sandboxPartExplore = {
       if (slots || ins.zwave.length) cant.push(`<p>${esc(T('sbx_ex_not_tried', { what: [slots ? P('sbx_ex_nt_say', slots) : '', ins.zwave.length ? P('sbx_ex_nt_zw', ins.zwave.length) : ''].filter(Boolean).join(', ') }))}</p>`);
       const cantHtml = cant.length ? fold({ key: 'ex-cant', title: T('sbx_ex_cant_h'), body: cant.join('') }) : '';
       const asideHtml = aside.length ? fold({ key: 'ex-meant', title: P('cfl_meant_n', aside.length), body: aside.join('') }) : '';
-      this._put(box, `<div class="pad sbxres">${head}${from}${more}${x.last === 'shake' ? shake : ''}${lookHtml}${heldHtml}${sinceHtml}${scs}${byPiece}${sug}${x.last === 'shake' ? '' : shake}${asideHtml}${cantHtml}</div>`);
+      this._put(box, `<div class="pad sbxres">${head}${rested}${from}${more}${x.last === 'shake' ? shake : ''}${lookHtml}${heldHtml}${sinceHtml}${scs}${byPiece}${sug}${x.last === 'shake' ? '' : shake}${asideHtml}${cantHtml}</div>`);
     },
 };

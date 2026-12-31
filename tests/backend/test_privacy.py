@@ -111,7 +111,7 @@ async def _fill(hass: HomeAssistant, ws, home: dict[str, str]) -> str:
         "tests": [{"id": "t1", "name": "Bramblewood open test", "kind": "state", "target": home["door"], "state": "open"}],
         # a saved check (0.9.0): its name, starting states, steps (an MQTT payload) and the answers it was given
         "checks": [{"id": "k1", "name": "Bramblewood closes itself", "at": 0, "start": {home["door"]: {"state": "closed", "attributes": {"friendly_name": "Bramblewood door", "device_class": "door", "unit_of_measurement": "°C", "agenda": [{"what": f"{NOTE}, says a calendar", "at": "2026-05-04 09:00:00"}]},
-                     "was": [[600000, "open", {"agenda": f"{NOTE}, said before"}, 600000, 1, None], [900000, f"{NOTE}, it was", None, 900000, 0, None]], "unkept": ["entity_picture"], "ran": [[5000, f"webhook {NOTE}"]]}},
+                     "was": [[600000, "open", {"agenda": f"{NOTE}, said before"}, 600000, 1, None], [900000, f"{NOTE}, it was", None, 900000, 0, None]], "unkept": ["entity_picture"], "ran": [[5000, f"webhook {NOTE}", {"vars": {"say": f"{NOTE}, handed over", "n": 3}, "names": ["bramblewood_room"], "steps": [["sequence/0", 5000, "1a2b3c"]]}]]}},
                     "items": ["automation.bramblewood_left_open"], "steps": [{"op": "mqtt", "topic": "home/bramblewood/door", "payload": NOTE},
                                                                                {"op": "run", "id": "automation.bramblewood_left_open", "conds": False, "vars": {"room": f"{NOTE}, says a call", "of": home["door"], "n": 3}}],
                     "answers": [{"key": "automation.bramblewood_left_open", "text": "Is the bramblewood gate shut?", "value": True}],
@@ -211,6 +211,7 @@ async def test_anonymised_diagnostics_keep_shape_not_names(hass: HomeAssistant, 
     led = next(iter(kept["start"].values()))
     assert led["was"][0][:2] == [600000, "open"] and said.fullmatch(led["was"][0][2]["agenda"]) and said.fullmatch(led["was"][1][1]) and led["was"][1][2:] == [None, 900000, 0, None], led
     assert led["unkept"] == ["entity_picture"] and led["ran"][0][0] == 5000 and said.fullmatch(led["ran"][0][1]), led
+    assert said.fullmatch(led["ran"][0][2]["vars"]["say"]) and led["ran"][0][2]["vars"]["n"] == 3 and led["ran"][0][2]["steps"][0][:2] == ["sequence/0", 5000], led
     assert said.fullmatch(handed["room"]) and handed["of"] == door and handed["n"] == 3, handed
 
 

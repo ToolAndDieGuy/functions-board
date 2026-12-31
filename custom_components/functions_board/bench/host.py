@@ -38,6 +38,7 @@ import orjson
 
 from ..asrun import AsRun, version
 from ..pastevents import SAME, async_led
+from ..traces import went
 from .home_of import home_of, kinds_of
 
 _LOGGER = logging.getLogger(__name__)
@@ -240,7 +241,7 @@ class Lead:
         recorded = [k for k, s in states.items() if s and s.get("recorded") and k not in self.past]
         for eid, had in (await async_led(self.host.hass, dict.fromkeys(recorded), [k for k in recorded if k.startswith(("automation.", "script."))], now, 0)).items():
             if had.pop("state", None) == states[eid].get("state"):
-                self.past[eid] = had
+                self.past[eid] = self._ran(eid, had, now)
         for eid, s in states.items():
             if s and s.get("live") and eid not in self.past and (told := self._now(eid, s, now)):
                 self.past[eid] = told
@@ -294,9 +295,15 @@ class Lead:
             if not found:
                 break
             for eid, had in found.items():
-                self.past[eid] = {**self.past.get(eid, {}), **had}
+                self.past[eid] = {**self.past.get(eid, {}), **self._ran(eid, had, now)}
             self._named()
         return wants
+
+    def _ran(self, eid: str, had: dict[str, Any], now: float) -> dict[str, Any]:
+        """... and of each run the recorder has the start of, how far it had come, where Home Assistant has a trace of it (traces.py)."""
+        if had.get("ran"):
+            had["ran"] = [[*row[:2], *([told] if (told := went(self.host.hass, eid, now - row[0] / 1000, now)) else [])] for row in had["ran"]]
+        return had
 
     def _now(self, eid: str, s: Mapping[str, Any], now: float) -> dict[str, Any]:
         """Of one that is still as the board has it, what the board hasn't: when it last said so, and what its attributes are."""

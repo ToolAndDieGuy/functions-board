@@ -16871,7 +16871,7 @@
   "find": "          own = f\"docs/releases/{v}.md\"\n",
   "replace": "          own = \"\"\n",
   "suite": "static",
-  "expect": "a full release has its own short notes"
+  "expect": "every version has its own short notes"
  },
  {
   "name": "versions: the open list doesn't follow a layout saved since (0.38.1)",
@@ -28503,7 +28503,7 @@
  {
   "name": "bench: a name such a call may have given a value is read without a word (0.39.0b16)",
   "file": "custom_components/functions_board/bench/record.py",
-  "find": "            rec.add(\"note\", run.key, cause=run.cause, code=\"handed\", what=key, gap=\"handed\", warn=True)\n            run.unsaid[key] = True\n            rec.doubt()\n",
+  "find": "            rec.add(\"note\", run.key, cause=run.cause, code=\"handed\", what=key, gap=\"handed\", warn=True)\n            run.unsaid[key] = rec.led is None\n            rec.doubt()\n",
   "replace": "            run.unsaid[key] = True\n",
   "suite": "start",
   "expect": "one of which nobody knows what it handed over isn't taken for one with nothing"
@@ -28932,6 +28932,14 @@
   "expect": "what can be done there is asked once, not by every search again"
  },
  {
+  "name": "seek: what was found is cut down for so long and no longer, though there is time (after 0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "Math.max(until, Date.now() + (o.shrink || 4000))",
+  "replace": "Date.now() + (o.shrink || 4000)",
+  "suite": "explore",
+  "expect": "with time left, what was found is cut down to the fewest steps"
+ },
+ {
   "name": "bench: what a set told again is known by is let go of before it (0.39.0b16)",
   "file": "custom_components/functions_board/bench/child.py",
   "find": "        self.sets.pop(key, None)\n",
@@ -29248,8 +29256,8 @@
  {
   "name": "led up: what is done on the way is done (0.39.0b16)",
   "file": "custom_components/functions_board/bench/record.py",
-  "find": "        if (rec := Record.now) is None or rec.led is None or domain == \"script\":",
-  "replace": "        if True:",
+  "find": "        if (rec := Record.now) is None or rec.led is None:\n            return await calls",
+  "replace": "        if True:\n            return await calls",
   "suite": "start",
   "expect": "what it had done before the scenario began isn"
  },
@@ -29491,8 +29499,8 @@
  {
   "name": "led up: a run that waits looks again at what isn't known, without a word (0.39.0b16)",
   "file": "custom_components/functions_board/bench/underway.py",
-  "find": "            run = at[0]\n        if run is not None:\n            run.unsure",
-  "replace": "            pass\n        if run is not None:\n            run.unsure",
+  "find": "            run = at[0]\n        if run is not None:\n            self.doubted",
+  "replace": "            pass\n        if run is not None:\n            self.doubted",
   "suite": "backend",
   "expect": "test_what_the_cuts_found"
  },
@@ -29699,7 +29707,7 @@
  {
   "name": "edited: whether its condition held is known, whatever it went by (0.39.0b16)",
   "file": "custom_components/functions_board/bench/drafts.py",
-  "find": "        if self.lost or any(r.unsure and r.key == eid",
+  "find": "        if self.lost or any(lead.unsure_of(r) and r.key == eid",
   "replace": "        if self.lost or any(False and r.key == eid",
   "suite": "backend",
   "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
@@ -29880,5 +29888,157 @@
   "replace": "",
   "suite": "demo",
   "expect": "demo: every automation is there under an id of its own"
+ },
+ {
+  "name": "explore: it starts from what is under way at home (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "return { now, states: startRest(g.opts.states, g.opts.items.map((x) => x.id), now).states }; },",
+  "replace": "return { now, states: g.opts.states }; },",
+  "suite": "board-explore",
+  "expect": "0.39.0b17 Explore has a way to run every piece"
+ },
+ {
+  "name": "explore: what was running isn't named (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "const rested = (x.rested || []).length ?",
+  "replace": "const rested = false ?",
+  "suite": "board-explore",
+  "expect": "0.39.0b17 ... and says what was running"
+ },
+ {
+  "name": "explore: a scenario is shown from what is under way (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "g.opts = Object.assign({}, own, this._sbxExStart(g));",
+  "replace": "g.opts = own;",
+  "suite": "board-explore",
+  "expect": "0.39.0b17 the sandbox itself begins with what is running"
+ },
+ {
+  "name": "explore: what was done here is brought back without what was running (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
+  "find": "g.opts = own; g.exOwn = null; await",
+  "replace": "await",
+  "suite": "board-explore",
+  "expect": "0.39.0b17 ... and brought back"
+ },
+ {
+  "name": "reach: one that waits hasn't run (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "} else if (e.kind === 'wait') { put(ran, e.key, e); last = e.t; }",
+  "replace": "} else if (e.kind === 'wait') { last = e.t; }",
+  "suite": "board-explore",
+  "expect": "0.39.0b17 Explore has a way to run every piece"
+ },
+ {
+  "name": "start: a timer runs on in a start with nothing under way (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "kind === 'timer' ? 'idle' : s.state",
+  "replace": "s.state",
+  "suite": "start",
+  "expect": "0.39.0b17 start: with nothing under way"
+ },
+ {
+  "name": "start: what was in the middle isn't named (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "if (busy) rested.push(id);",
+  "replace": "",
+  "suite": "start",
+  "expect": "0.39.0b17 start: ... one that is off stays off"
+ },
+ {
+  "name": "start: how far a run had come is dropped (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "r[1].slice(0, 300), ...toldOf(r[2])]",
+  "replace": "r[1].slice(0, 300)]",
+  "suite": "start",
+  "expect": "0.39.0b17 start: how far a run had come is kept"
+ },
+ {
+  "name": "start: how far a run had come is taken however long (0.39.0b17)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "isObj(x) && sizeOf(x) <= START_RAN",
+  "replace": "isObj(x)",
+  "suite": "start",
+  "expect": "0.39.0b17 start: ... or none of it"
+ },
+ {
+  "name": "traces: what its first step gives a value too is told as handed (0.39.0b17)",
+  "file": "custom_components/functions_board/traces.py",
+  "find": "if k not in given and is_plain(v)}",
+  "replace": "if is_plain(v)}",
+  "suite": "backend",
+  "expect": "test_how_far_a_run_had_come_is_read_from_its_trace"
+ },
+ {
+  "name": "traces: steps of one that goes round are told (0.39.0b17)",
+  "file": "custom_components/functions_board/traces.py",
+  "find": "\"/repeat/\" in x[\"path\"] or ",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_how_far_a_run_had_come_is_read_from_its_trace"
+ },
+ {
+  "name": "led up: what a script was handed isn't given to it (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "variables=dict((pace and pace.vars) or {})",
+  "replace": "variables={}",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: a step takes no time, whatever it took at home (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            if left > 0:\n                await asyncio.wait",
+  "replace": "            if False:\n                await asyncio.wait",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: a run that was past what isn't known can't be told all the same (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "return bool(run.unsure) and not (run.pace is not None and run.pace.settles(run))",
+  "replace": "return bool(run.unsure)",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: what a run waits for is taken not to have come while nobody knew (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "            self.doubted(run, waiting=True)",
+  "replace": "            pass",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: who else started a script isn't asked (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "if by_others or (run is not None and any(self.at_it(",
+  "replace": "if by_others or (False and any(self.at_it(",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "diagnostics: a step's place in a config is hidden (0.39.0b17)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "if MOMENT_RE.match(v) or PLACE_RE.fullmatch(v):",
+  "replace": "if MOMENT_RE.match(v):",
+  "suite": "backend",
+  "expect": "test_anonymised_diagnostics_keep_shape_not_names"
+ },
+ {
+  "name": "led up: what it wasn't right before is taken for all the time before (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "just = v.since - t < JUST",
+  "replace": "just = True",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: a helper's wait that began as a thing changed isn't known (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "self.since_then(ent, at - JUST * 0.9, was)",
+  "replace": "self.since_then(ent, at, was)",
+  "suite": "start",
+  "expect": "a helper that waits by itself goes on waiting"
  }
 ]

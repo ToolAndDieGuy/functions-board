@@ -1,20 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Added
-
-- **A demo in the browser**: the board on an invented home of 16 functions, 106 automations and 63 devices, with nothing to install:
-  <https://toolanddieguy.github.io/functions-board/>. It is Home Assistant's own core and the integration itself, running in
-  your browser, so everything works there as it does at home: the sandbox, Edit, Versions, Home Assistant's own editors. Nothing is kept, and
-  nothing leaves the page.
-
-### Changed
-
-- **The README is a tour now**: from Home, to a function on its board, to what each of the other tools is good for. It
-  says in plain words what the MIT license means, and credits Home Assistant, whose engine the sandbox runs on.
-
-## 0.39.0b16 (2026-12-31)
+## 0.39.0b17 (2026-12-31)
 
 **The sandbox is now Home Assistant itself.** Until now it was written for the board by hand, some 4,000 lines that did what Home Assistant does, and most of what
 outside reviews found in the last six rounds was a place where it did a little less, and answered all the same. That copy is gone. A scenario is now
@@ -94,6 +80,10 @@ a line that names something leads to it, and there is one way back.
 
 ### Added
 
+- **A demo in the browser**: the board on an invented home of 16 functions, 106 automations and 63 devices, with nothing to install:
+  <https://toolanddieguy.github.io/functions-board/>. It is Home Assistant's own core and the integration itself, running in
+  your browser, so everything works there as it does at home: the sandbox, Edit, Versions, Home Assistant's own editors. Nothing is kept, and
+  nothing leaves the page.
 - **What isn't known in the sandbox is told apart from what is.** An action of an integration's own, a scene it can't read, a thermostat only told to
   turn on: what comes of those isn't known, the Timeline says so, and a check that something in it goes by says **can't tell**, with what it
   was. Such a check could pass. It is known again as soon as it is set.
@@ -282,6 +272,13 @@ a line that names something leads to it, and there is one way back.
 
 ### Changed
 
+- **The README is a tour now**: from Home, to a function on its board, to what each of the other tools is good for. It
+  says in plain words what the MIT license means, and credits Home Assistant, whose engine the sandbox runs on.
+- **Explore starts with nothing under way.** It looks at what a function can do, so each scenario starts from the values your home has now, as if Home
+  Assistant had just started: nothing in the middle of a run, no timer running. What was running is named above the results. The sandbox itself still
+  starts from exactly how things are.
+- **The sandbox knows where a running script or automation is.** It reads that from the trace Home Assistant keeps of each run: what a script was handed
+  as it was started, which step it had got to, and when. Before, a script started with a variable that it goes by made all that followed *can't tell*.
 - **Explore comes to the end of a big function**, also from a phone: it looks for a way to several pieces side by side, where it took them one after another and could run out of time.
 - **Compare on recorded history asks Home Assistant whose each change was**, where it went by what the change looked like. Your own change stays, for both versions, even
   where it is just what your automation had set, and a lamp that makes 127 of 128 did as it was told. What nobody recorded an origin for (a wall switch) is still
@@ -506,6 +503,18 @@ a line that names something leads to it, and there is one way back.
   Home Assistant's side, versions are now in smaller files by what they do. Nothing works differently.
 
 ### Fixed
+
+- **Explore found nothing, slowly, while a script of the function was running.** Nobody knew what the script had been handed, so no scenario counted
+  and Explore went on to the end of its time. On an invented function like the one this was reported for, it had a way to run none of 9 pieces, and now
+  has one for all 9.
+- **A simulated day is lighter**: about a fifth of the data for one with an automation that starts every five minutes.
+- **On a slow machine Explore's scenarios are as short as on a fast one.** Cutting one down to the steps it needs stopped after a second and a half, though
+  there was time left.
+- **A script that waits for days counts as run** in Explore: it is past its conditions, though it has done nothing yet.
+- **Three answers the sandbox had no ground for**, where the past can't be looked up: a run that waits for a door was taken to have heard nothing
+  while nobody knew what the door did, and of two runs that start one script at the same moment one was taken to be first, and a switch that is on since a
+  moment was taken to have been off all the time before. All say *can't tell* now.
+- **A pre-release's notes are short**: they were its whole CHANGELOG entry, with every pre-release before it in it.
 
 - **Ready for Home Assistant 2027.1.** Its first beta keeps the record of an automation's runs, and reads your automations from their file, another way. On it the board no longer heard
   which MQTT messages, webhooks and sentences had started something, and read a home's automations one at a time, which is slow in a big one. Both are followed, on every version from 2026.11.1.
@@ -3331,7 +3340,6 @@ administrator. The README's new **Privacy** section has the details.
 
 Changed: the board now refuses to open, or fetch from, anything but a path on your Home Assistant (the drawer's
 pages and Node-RED's flows), so a bad address from elsewhere can't send it somewhere else.
-
 
 ## 0.8.1 (2026-11-18)
 

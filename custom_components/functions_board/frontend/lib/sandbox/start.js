@@ -16,7 +16,7 @@
 // Two reviews found eleven parts of a state that were lost on the way, each in another place, and each time the sandbox went on as if there
 // were nothing to know. tests/backend/test_start.py asks Home Assistant what a state has, and holds this form to having a place for all of it.
 import { EXACT_RE } from '../constants.js';
-import { START_ATTR, START_BYTES, START_MAX, START_SET_UP, START_WAS } from '../limits.js';
+import { START_ATTR, START_BYTES, START_MAX, START_RAN, START_SET_UP, START_WAS } from '../limits.js';
 
 const ms = (x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.round(x) : null);
 // from when until `at`. (Later than that: it became so after the scenario began, so this isn't since when it was so then)
@@ -34,7 +34,10 @@ export const setUp = (id) => ({ timer: 'duration', select: 'options', input_sele
 // what led up to it, as far as each row of it can be read and there is room, the last first: what comes after that isn't known either
 const num = (x) => typeof x === 'number' && Number.isFinite(x), flags = (x) => (Number.isInteger(x) && x >= 0 && x <= 3 ? x : null);
 const wasOf = (l) => { let n = START_WAS; const i = l.findIndex((r) => (n -= sizeOf(r)) < 0 || !(Array.isArray(r) && r.length === 6 && num(r[0]) && (r[1] == null || typeof r[1] === 'string') && (r[2] == null || r[2] === false || isObj(r[2])) && (r[3] == null || num(r[3])) && (r[4] == null || flags(r[4]) != null) && (r[5] == null || num(r[5])))); return i < 0 ? l : l.slice(0, i); };
-const ranOf = (l) => l.filter((r) => Array.isArray(r) && num(r[0]) && (r[1] == null || typeof r[1] === 'string')).map((r) => [r[0], r[1] == null ? null : r[1].slice(0, 300)]);
+// (after 0.39.0b16) how far that run had come: what it was handed, and its steps (traces.py: went). All of it or none: a part of it would be another run
+const toldOf = (x) => (isObj(x) && sizeOf(x) <= START_RAN && (x.vars == null || isObj(x.vars)) && (x.names == null || (Array.isArray(x.names) && x.names.every((n) => typeof n === 'string')))
+  && (x.steps == null || (Array.isArray(x.steps) && x.steps.every((s) => Array.isArray(s) && s.length === 3 && typeof s[0] === 'string' && num(s[1]) && (s[2] == null || typeof s[2] === 'string')))) ? [some({ vars: x.vars, names: x.names, steps: x.steps })] : []);
+const ranOf = (l) => l.filter((r) => Array.isArray(r) && num(r[0]) && (r[1] == null || typeof r[1] === 'string')).map((r) => [r[0], r[1] == null ? null : r[1].slice(0, 300), ...toldOf(r[2])]);
 const byWhom = (s) => (isObj(s.context) ? (s.context.user_id ? 1 : 0) + (s.context.parent_id ? 2 : 0) : flags(s.whose));
 
 // one entity as it was at a moment (at), from its state as Home Assistant has it or as it goes to the bench (asBegun), or from one of these
@@ -74,6 +77,24 @@ export function startWith(s, o) {
 export const startIf = (s, state) => Object.assign(startWith(startOf(s), {}), { state: String(state) });
 // ... an automation or a script put there, turned on or off as the scenario begins, by whoever asks: it is in the middle of nothing, and has listened for nothing yet
 export const startNew = (s, state) => ({ state, attributes: Object.assign({}, s.attributes, { current: 0 }), all: true, age: 0, still: 0, seen: 0, whose: 1 });
+// (after 0.39.0b16) How things are, with nothing under way: as Home Assistant has them right after it started. For whoever asks what a function can do, and not what
+// comes of a thing done now (Explore, a conflict looked for): a script that was in the middle of a run as the search began, of another function even, left every scenario
+// of it one that couldn't be told. The values stay as they are: automations have listened for nothing yet, scripts aren't running, no timer runs.
+// ids: the automations and scripts played → { states, rested: [those that were in the middle of something] }
+export function startRest(states, ids, at) {
+  const out = Object.assign({}, states), rested = [], mine = new Set(ids);
+  Object.keys(states).forEach((id) => {
+    const s = states[id], kind = id.split('.')[0], a = (s && s.attributes) || {};
+    if (!s || !['automation', 'script', 'timer'].includes(kind)) return;
+    const busy = kind === 'automation' ? a.current > 0 : kind === 'script' ? s.state === 'on' : s.state === 'active';
+    if (busy) rested.push(id);
+    if (!busy && !mine.has(id)) return;
+    const { all, left } = startOf(s, at), attributes = Object.assign({}, a, kind === 'timer' ? {} : { current: 0 });
+    if (kind === 'timer') ['remaining', 'finishes_at'].forEach((k) => { delete attributes[k]; });
+    out[id] = asBegun(id, Object.assign({ state: kind === 'automation' ? s.state : kind === 'script' && s.state === 'on' ? 'off' : kind === 'timer' ? 'idle' : s.state, attributes, age: 0, still: 0, seen: 0, whose: 0 }, all ? { all } : {}, left ? { left } : {}), at);
+  });
+  return { states: out, rested };
+}
 // one that was stored, or comes from elsewhere: all of it is known to this board. (Home Assistant's own state as it hands it out, in a check
 // written by hand or a very old one, is no part of a newer board's: what isn't gone by of it says nothing of the scenario)
 const PARTS = new Set(['state', 'attributes', 'all', 'left', 'age', 'still', 'seen', 'whose', 'was', 'unkept', 'ran', 'kinds', 'of', 'entity_id', 'last_changed', 'last_updated', 'last_reported', 'context']);
