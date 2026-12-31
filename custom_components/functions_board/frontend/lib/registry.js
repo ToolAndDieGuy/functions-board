@@ -1003,7 +1003,7 @@ export const LIBS = {
   'sandbox/devices': ['builders', 'constants', 'sandbox/values'],
   'sandbox/engine_triggers': ['constants', 'sandbox/devices', 'sandbox/values'],
   'sandbox/engine_vague': ['i18n', 'sandbox/values'],
-  'sandbox/engine_you': ['constants', 'i18n', 'sandbox/devices', 'sandbox/values'],
+  'sandbox/engine_you': ['constants', 'i18n', 'sandbox/devices', 'sandbox/feeds', 'sandbox/values'],
   'sandbox/engine': ['constants', 'runtime', 'sandbox/bench', 'sandbox/devices', 'sandbox/engine_triggers',
     'sandbox/engine_vague', 'sandbox/engine_you', 'sandbox/feeds', 'sandbox/start', 'sandbox/told'],
   'sandbox/explore': ['constants', 'i18n', 'sandbox/devices'],

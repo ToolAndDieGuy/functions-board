@@ -8,7 +8,6 @@ from collections.abc import Mapping
 import datetime as dt
 from functools import partial
 from importlib import import_module
-import json
 import logging
 from types import SimpleNamespace
 from typing import Any
@@ -219,7 +218,7 @@ def press(stage: Any, pick: Mapping[str, Any]) -> bool:
     d = _of(pick, stage.given("mqtt"))
     if d is None:
         return False
-    said = payload_for(d.get("payload"), d.get("value_template"))
+    said = d.get("said")  # (the message its template reads that payload out of: feeds.js, the one place that works it out)
     if said is None:
         # (its template does more than read a value: which message is read so can't be told. It is sent as it is, and what waits for that
         # button is told all the same)
@@ -234,19 +233,3 @@ def press(stage: Any, pick: Mapping[str, Any]) -> bool:
         return True
     client(stage.hass).say(d["topic"], said)
     return True
-
-
-def payload_for(payload: Any, template: Any) -> str | None:
-    """The message that is read as this payload: {{ value_json.action }} → {"action": payload}; None: only its template knows."""
-    import re  # noqa: PLC0415
-
-    p = "" if payload is None else str(payload)
-    if not template or re.match(r"^\s*\{\{\s*value\s*\}\}\s*$", str(template)):
-        return p
-    m = re.match(r"^\s*\{\{\s*value_json((?:\s*\.\s*[A-Za-z_]\w*|\s*\[\s*(?:'[^']*'|\"[^\"]*\")\s*\])+)\s*\}\}\s*$", str(template or ""))
-    if not m:
-        return None
-    out: Any = p
-    for k in reversed([a or b or c for a, b, c in re.findall(r"\.\s*([A-Za-z_]\w*)|\[\s*(?:'([^']*)'|\"([^\"]*)\")\s*\]", m[1])]):
-        out = {k: out}
-    return json.dumps(out, separators=(",", ":"))

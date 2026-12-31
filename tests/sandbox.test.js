@@ -552,14 +552,14 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       { device_id: 'rm', type: 'button_short_press', subtype: 'on', discovery_id: 'rm on', topic: 'fb/remote/action', payload: 'on_single', value_template: null },
       { device_id: 'rm', type: 'button_short_press', subtype: 'off', discovery_id: 'rm off', topic: 'fb/remote/action', payload: 'off_single', value_template: null },
       { device_id: 'z2', type: 'action', subtype: 'single', discovery_id: 'z2 single', topic: 'z2m/knob', payload: 'single', value_template: '{{ value_json.action }}' },
-      { device_id: 'odd', type: 'action', subtype: 'x', discovery_id: 'odd x', topic: 'odd/t', payload: 'X', value_template: '{{ value | upper }}' },
+      { device_id: 'odd', type: 'action', subtype: 'x', discovery_id: 'odd x', topic: 'odd/t', payload: 'X', value_template: "{{ value | replace('x', 'X') }}" },
     ];
     const dev = (device_id, type, subtype) => ({ trigger: 'device', domain: 'mqtt', device_id, type, subtype });
     const on = (id) => [{ action: 'light.turn_on', target: { entity_id: id } }];
     let sb;
     const tpl = async (t, v) => {
       if (/value_json\.action/.test(t)) return { ok: true, value: v && v.value_json ? v.value_json.action : undefined };
-      if (/value \| upper/.test(t)) return { ok: true, value: String((v && v.value) || '').toUpperCase() };
+      if (/value \| replace/.test(t)) return { ok: true, value: String((v && v.value) || '').toUpperCase() };
       return { ok: false };
     };
     sb = make({ 'light.on': S('off'), 'light.off': S('off'), 'light.any': S('off'), 'light.knob': S('off'), 'light.odd': S('off') }, {
@@ -1115,8 +1115,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   // ---- 0.11.2 integrations: the MQTT message a trigger fires on, and what well-known ones send
   await part(async () => {
     const { sbxPayloadFor, sbxKnownPayloads } = lib;
-    check('0.11.2 an MQTT trigger\'s payload as it is, or as the JSON its value_template reads (Zigbee2MQTT\'s action)', sbxPayloadFor({ payload: 'on' }) === 'on' && sbxPayloadFor({ payload: 'single', value_template: '{{ value_json.action }}' }) === '{"action":"single"}'
-      && sbxPayloadFor({ payload: 'true', value_template: "{{ value_json['occupancy'] }}" }) === '{"occupancy":"true"}' && sbxPayloadFor({ payload: 'x', value_template: '{{ value_json.a | lower }}' }) === 'x');
+    check('0.11.2 an MQTT trigger\'s payload as it is, or as the JSON its value_template reads (Zigbee2MQTT\'s action); one only its template knows isn\'t said', sbxPayloadFor({ payload: 'on' }) === 'on' && sbxPayloadFor({ payload: 'single', value_template: '{{ value_json.action }}' }) === '{"action":"single"}'
+      && sbxPayloadFor({ payload: 'true', value_template: "{{ value_json['occupancy'] }}" }) === '{"occupancy":"true"}' && sbxPayloadFor({ payload: 'x', value_template: '{{ value_json.a | tojson }}' }) === null);
     const ev = sbxKnownPayloads('frigate/events'), cnt = sbxKnownPayloads('frigate/driveway/person'), mo = sbxKnownPayloads('frigate/driveway/motion');
     check('0.11.2 Frigate: its events (a person, a car, gone), a label\'s count on a camera, and motion; nothing for other topics', ev.length === 3 && JSON.parse(ev[0].v).type === 'new' && JSON.parse(ev[0].v).after.label === 'person' && JSON.parse(ev[2].v).type === 'end'
       && cnt.map((x) => x.v).join() === '1,0' && mo.map((x) => x.v).join() === 'ON,OFF' && sbxKnownPayloads('zigbee2mqtt/hall').length === 0);
