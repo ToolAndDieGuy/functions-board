@@ -88,7 +88,8 @@ def waits_at(task: asyncio.Task) -> str:
 def processes() -> list[str]:
     """What this run started and is still there (the sandbox's processes), and what each is doing. In a test whose clock is held, no limit on
     waiting for one ever comes up."""
-    told = subprocess.run(["ps", "-eo", "pid,ppid,stat,wchan:24,etimes,args"], capture_output=True, text=True, check=False).stdout.splitlines()  # noqa: S607
+    # (-ww: how wide its lines are is undefined where nobody looks at them, and at 80 there is nothing left of what each is)
+    told = subprocess.run(["ps", "-ww", "-eo", "pid,ppid,stat,wchan:24,etimes,args"], capture_output=True, text=True, check=False).stdout.splitlines()  # noqa: S607
     return [line[:200] for line in told if "child.py" in line or f" {os.getpid()} " in line]
 
 

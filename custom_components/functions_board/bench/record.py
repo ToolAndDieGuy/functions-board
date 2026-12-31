@@ -22,7 +22,7 @@ from homeassistant.components.trace.models import ActionTrace
 from homeassistant import core
 from homeassistant.core import EventBus, ServiceRegistry, State, StateMachine
 from homeassistant.exceptions import ConditionError, HomeAssistantError
-from homeassistant.helpers.script import _ScriptRun
+from homeassistant.helpers.script import _HaltScript, _ScriptRun
 from homeassistant.helpers.template import TemplateEnvironment
 from homeassistant.helpers.template.extensions.state import StateExtension
 from homeassistant.helpers.template.states import TemplateStateBase
@@ -31,7 +31,7 @@ from jinja2.runtime import Context, missing
 
 from .clock import Clock
 from .turns import Telling
-from .unsure import DOING, HELD, MORE, REPORTED, SOMEONE, TIMES, UPDATED, WHICH, Unsure, Watched, Whose
+from .unsure import CHANGED, DOING, HELD, MORE, NEVER, REPORTED, SOMEONE, TIMES, UPDATED, WHICH, Unsure, Watched, Whose
 
 # the line all that is done now comes of; who does it, where that is the person; and whose triggers are being listened for
 CAUSE: ContextVar[int | None] = ContextVar("bench_cause", default=None)
@@ -181,6 +181,7 @@ class Record:
         self.members: dict[str, list[str]] = {}  # a group → those it is worked out from, and from nothing else
         self.took: dict[str, set[str]] = {}  # ... → what it has read of them that isn't known, since it last said what it comes to
         self.coming: dict[str, list[str]] = {}  # what of an entity won't be known once it says what it says next
+        self.hung: dict[str, set[str]] = {}  # what it was told by what it says now, and wasn't known before: whether that is a change isn't either
         self.unkept: dict[str, set[str]] = {}  # ... and what of a change that was recorded nobody wrote down: that it was one is known
         self.unknown: dict[str, list[str]] = {}  # ... and what of it wasn't, not told yet
         self.behave: dict[str, tuple[str, int]] = {}  # how a device answers a call: slowly, not at all, by going away
@@ -390,19 +391,30 @@ class Record:
         has = st.attributes if (st := self.hass.states.bare(entity_id)) is not None else {}
         if self.on and self.hears is not None and (hang := [a for a in attrs if self.is_dim(entity_id, a) or (a and MORE in d and a not in has)]):
             self.went_by(entity_id, self.hears(entity_id, hang))
+            self.hung.setdefault(entity_id, set()).update(hang)
         self.sure.setdefault(entity_id, set()).update(attrs)
         d.difference_update(attrs)
         if not d:
             del self.dim[entity_id]
             self.sure.pop(entity_id, None)
 
-    def moves(self, entity_id: str, changed: set[str]) -> None:
-        """It is set now, and what of it is another: since when it is so is known from here on."""
-        if (times := self.times.get(entity_id)) is not None:
-            for k in TIMES if "" in changed else (UPDATED, REPORTED) if changed else (REPORTED,):
+    def moves(self, entity_id: str, changed: set[str], *, sure: bool = False) -> bool:
+        """It is set now, and what of it is another: since when it is so is known from here on. But where that is a change only if it wasn't so before, and
+        nobody knows whether it was, it is so since now or since whenever it was before. sure: a change it is. Is it known whether anything of it is another?"""
+        hung, times, old = self.hung.pop(entity_id, set()), self.times.setdefault(entity_id, {}), self.hass.states.bare(entity_id)
+        hung = set() if sure or old is None else hung
+        for k in TIMES:
+            new, may = ({""} & x if k == CHANGED else x for x in (changed, hung))
+            if k == REPORTED or new - may:
                 times.pop(k, None)
-            if not times:
-                del self.times[entity_id]
+            elif may:
+                was = getattr(old, k[1:]).timestamp()
+                far = times.get(k, was)
+                # (it is seen as the one end of that time, and may be as far off as the other)
+                times[k] = (NEVER if far is None else min(was, far)) if new else Clock.now if far is not None and far >= was else None
+        if not times:
+            del self.times[entity_id]
+        return not hung or bool(changed - hung)
 
     def line(self, n: int | None) -> dict[str, Any] | None:
         return self.log[n - 1] if n else None
@@ -572,7 +584,11 @@ class States(StateMachine):
             changed = {MORE}
             self._states_data[entity_id] = quietly(lambda: State(entity_id, old.state, {**old.attributes, MORE: None}, old.last_changed, old.last_reported, old.last_updated, old.context, False))
         rec.clear(entity_id, changed)
-        rec.moves(entity_id, changed)
+        # (whose doing it is hangs on that too: said again, a thing goes on as whoever made it so)
+        by = None
+        if not rec.moves(entity_id, changed, sure=unkept is not None) and len(args) > 1:
+            by = quietly(lambda: rec.whose(entity_id, args[1] or core.Context(), DOING))
+            args = (args[0], by, *args[2:])
         if entity_id in rec.members and READER.get() == entity_id:
             rec.worked_out(entity_id)
         # (before anyone is told of it: a group that hears of a lamp hears of one nobody knows the state of)
@@ -589,6 +605,8 @@ class States(StateMachine):
             super().async_set_internal(entity_id, new_state, attributes, *args, **kwargs)
         finally:
             READER.reset(token)
+        if by is not None and not changed:
+            old.context = by
         rec.before = None
         rec.unsaid(entity_id)
         if changed and self.moved is not None:
@@ -637,7 +655,8 @@ class Stumbles(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         err = (record.exc_info or (None, None))[1]
-        if err is None or Record.now is None or (isinstance(err, HomeAssistantError) and record.module != "entity_platform"):
+        # (_HaltScript is how a run ends itself early. Where it was ended from outside in that very moment there is nobody to take it, and Python says so)
+        if err is None or Record.now is None or isinstance(err, _HaltScript) or (isinstance(err, HomeAssistantError) and record.module != "entity_platform"):
             return
         # (a config or an action's data it doesn't take: it has gone from one library for that to another. And the bench's own ways to end a run
         # early, for a question or for good, are no fault)

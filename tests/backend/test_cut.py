@@ -355,6 +355,19 @@ IF_LEFT = {"if": [{"condition": "state", "entity_id": LEFT, "state": "on"}], "th
 IF_HELD = {"if": [{"condition": "state", "entity_id": HELD, "state": "on"}], "then": [says("on by then")], "else": [says("not yet")]}
 IF_FLAG = {"if": [{"condition": "state", "entity_id": FLAG, "state": "on"}], "then": [says("on by then")], "else": [says("not yet")]}
 SETS_FLAG = {"action": "input_boolean.turn_on", "target": {"entity_id": FLAG}}
+
+
+def lately(when: str) -> dict[str, Any]:
+    return {"if": [{"condition": "template", "value_template": f"{{{{ (now() - {when}).total_seconds() < 90 }}}}"}], "then": [says("lately")], "else": [says("long since")]}
+
+
+def vaguely(eid: str, **more: Any) -> Any:
+    """What a check has of an entity that somebody kept without all there was to it."""
+    return lambda what: {**what, "states": {**what["states"], eid: {**{k: v for k, v in what["states"][eid].items() if k in ("state", "attributes", "last_changed", "last_updated")}, "whose": 0, **more}}}
+
+
+ON_TEMP = {"mode": "single", "triggers": [{"trigger": "state", "entity_id": TEMP}]}
+FLAG_ON = {"do": "call", "svc": "input_boolean.turn_on", "ids": [FLAG]}
 # what random histories found, each as small as it gets: the automations, what happens, where it is cut, and what of it is known. sure: it can be told
 FOUND: dict[str, dict[str, Any]] = {
     "a helper that waits hears of a door before the automation does": {
@@ -389,6 +402,34 @@ FOUND: dict[str, dict[str, Any]] = {
     "of two automations, the one that has been on for longer is told first, wherever it is written": {
         "autos": [{"mode": "single", "triggers": [on_door()], "actions": [SETS_FLAG]}, {"mode": "single", "triggers": [on_door()], "actions": [IF_FLAG]}],
         "steps": [(20.0, {"do": "call", "svc": "automation.turn_off", "ids": ["automation.cut_0"]}), (40.0, {"do": "call", "svc": "automation.turn_on", "ids": ["automation.cut_0"]}), (171.0, door("on"))], "cut": 100.2, "sure": True,
+    },
+    "a door that says it is shut may have said just that before, where not all of it was known: it is so since then, or since now": {
+        "autos": [{**ON_TEMP, "actions": [lately("states.binary_sensor.door.last_updated")]}],
+        "steps": [(171.0, {**door("off"), "attrs": {"n": 0}}), (200.0, temp("high"))], "cut": 100.2, "sure": False, "ways": vaguely(DOOR, attributes={}, more=True),
+    },
+    "... and what it says now may be less than it said": {
+        "autos": [{**ON_TEMP, "actions": [lately("states.binary_sensor.door.last_updated")]}],
+        "steps": [(20.0, {**door("off"), "attrs": {"n": 0, "m": 1}}), (171.0, {**door("off"), "attrs": {"n": 0}}), (200.0, temp("high"))], "cut": 100.2, "sure": False, "ways": vaguely(DOOR, attributes={"n": 0}, more=True),
+    },
+    "... and it is still whoever's doing it was": {
+        "autos": [{**ON_TEMP, "actions": [says("{{ states.binary_sensor.door.context.user_id is none }}")]}],
+        "steps": [(171.0, {**door("off"), "attrs": {"n": 0}, "whose": 1}), (200.0, temp("high"))], "cut": 100.2, "sure": False, "ways": vaguely(DOOR, attributes={}, more=True),
+    },
+    "... or whoever's it is now": {
+        "autos": [{**ON_TEMP, "actions": [says("{{ states.binary_sensor.door.context.user_id is none }}")]}],
+        "steps": [(20.0, {**door("off"), "attrs": {"n": 0, "m": 1}}), (171.0, {**door("off"), "attrs": {"n": 0}, "whose": 1}), (200.0, temp("high"))], "cut": 100.2, "sure": False, "ways": vaguely(DOOR, attributes={"n": 0}, more=True),
+    },
+    "... but where something that was known is another now, it is so since now": {
+        "autos": [{**ON_TEMP, "actions": [lately("states.binary_sensor.door.last_updated")]}],
+        "steps": [(171.0, door("off")), (200.0, temp("high"))], "cut": 100.2, "sure": True, "ways": vaguely(DOOR, more=True),
+    },
+    "a helper that is turned on may have been on, where nobody knows": {
+        "autos": [{**ON_TEMP, "actions": [lately("states.input_boolean.flag.last_changed")]}],
+        "steps": [(20.0, FLAG_ON), (171.0, FLAG_ON), (200.0, temp("high"))], "cut": 100.2, "sure": False, "ways": vaguely(FLAG, state="off", left=[""]),
+    },
+    "... and may not have been, though it was taken to be": {
+        "autos": [{**ON_TEMP, "actions": [lately("states.input_boolean.flag.last_changed")]}],
+        "steps": [(171.0, FLAG_ON), (200.0, temp("high"))], "cut": 100.2, "sure": False, "ways": vaguely(FLAG, state="on", left=[""]),
     },
 }
 

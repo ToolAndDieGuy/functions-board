@@ -576,3 +576,24 @@ async def test_what_follows_is_set_by_what_it_follows(hass: HomeAssistant, host:
     assert [(x["from"], x["to"]) for x in fine["log"] if x["key"] == "switch.heater"] == [("off", "on")], fine
     assert "ValueError" in fell["lost"].get("humidifier.damp", "") and fell["stumbled"], fell
     assert not new["lost"] and not new["stumbled"], new
+
+
+async def test_a_run_ended_as_it_gives_up_by_itself_is_no_fault(hass: HomeAssistant, host: Host) -> None:
+    """It is started again in the very moment its wait runs out: nobody waits any more for the part of it that gives up then, and Python says so in the log, at home too."""
+    waits = {"wait_for_trigger": [{"trigger": "state", "entity_id": "binary_sensor.a", "to": "on"}], "timeout": 30, "continue_on_timeout": False}
+    at = dt_util.as_local(dt_util.utc_from_timestamp(NOW / 1000 + 30)).strftime("%H:%M:%S")
+    one = {"triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to": "on"}, {"trigger": "time", "at": at}], "actions": [{"repeat": {"count": 3, "sequence": [waits]}}], "mode": "restart"}
+    (out,) = await host.play("h", {"s": a_set({"automation.b": one}, {"binary_sensor.door": {"state": "off"}, "binary_sensor.a": {"state": "off"}})}, [{"set": "s", "steps": [*OPEN, {"do": "advance", "ms": 40000}]}])
+    assert len(lines(out, "trigger")) == 2 and not out["stumbled"], out["stumbled"]
+
+
+@pytest.mark.parametrize(("recorded", "sure"), [(True, True), (False, False)])
+async def test_what_the_recorder_wrote_down_was_a_change(hass: HomeAssistant, host: Host, recorded: bool, sure: bool) -> None:
+    """Of a door of which an attribute isn't known, that it is shut may have been said before. But the recorder only has a row where something was another."""
+    lately = {"condition": "template", "value_template": "{{ (now() - states.binary_sensor.door.last_updated).total_seconds() < 90 }}"}
+    one = {"triggers": [{"trigger": "state", "entity_id": "sensor.t"}], "actions": [{"if": [lately], "then": [{"action": "notify.mark", "data": {"message": "lately"}}]}]}
+    before = dt_util.utc_from_timestamp(NOW / 1000 - 600).isoformat()
+    states = {"binary_sensor.door": {"state": "off", "attributes": {}, "more": True, "unkept": [], "last_changed": before, "last_updated": before, "whose": 0}, "sensor.t": {"state": "20"}}
+    again = {"do": "set", "id": "binary_sensor.door", "state": "off", "attrs": {"n": 1}, "whole": True, **({"recorded": True} if recorded else {})}
+    (out,) = await host.play("h", {"s": a_set({"automation.a": one}, states)}, [{"set": "s", "steps": [again, {"do": "advance", "ms": 5000}, {"do": "set", "id": "sensor.t", "state": "21"}]}])
+    assert "notify.mark" in [e.get("svc") for e in out["log"]] and (out["since"] is None) is sure, (out["since"], out["log"])

@@ -59,7 +59,8 @@ async def test_a_test_that_hangs_says_how_far_in_it_waits():
     assert at == ["test_harness.py", "test_harness.py", "locks.py"]
 
 
-def test_a_test_that_hangs_says_what_it_started():
+def test_a_test_that_hangs_says_what_it_started(monkeypatch):
+    monkeypatch.setenv("COLUMNS", "80")
     with subprocess.Popen([sys.executable, "-c", "input()  # a planted child"], stdin=subprocess.PIPE) as one:  # noqa: S603
         there = [line for line in processes() if f"{one.pid} " in line and "a planted child" in line]
     assert there

@@ -29777,6 +29777,78 @@
   "expect": "test_a_test_that_hangs_says_what_it_started"
  },
  {
+  "name": "record: said again, a thing of which not all was known has changed, and nobody doubts it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            self.hung.setdefault(entity_id, set()).update(hang)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "record: ... and where it looks the same it has not (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "else Clock.now if far is not None and far >= was else None",
+  "replace": "else far",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "record: ... though something that was known is another (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            if k == REPORTED or new - may:",
+  "replace": "            if k == REPORTED or (new and not may):",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "record: ... and it is whoever's doing that was (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            args = (args[0], by, *args[2:])\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "record: ... or was before (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "            old.context = by\n",
+  "replace": "            pass\n",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "record: a change that was recorded may have been none (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "sure=unkept is not None)",
+  "replace": "sure=False)",
+  "suite": "backend",
+  "expect": "test_what_the_recorder_wrote_down_was_a_change"
+ },
+ {
+  "name": "bench: a helper that is turned on, where nobody knows whether it was, has been on for as long as it says (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/calls.py",
+  "find": "            rec.moves(eid, set())\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "record: a run ended as it gives up by itself is a fault (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/record.py",
+  "find": "isinstance(err, _HaltScript) or ",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_run_ended_as_it_gives_up"
+ },
+ {
+  "name": "the tests: what one that hangs started is cut at the width of a screen (0.39.0b16)",
+  "file": "tests/backend/conftest.py",
+  "find": "[\"ps\", \"-ww\", \"-eo\"",
+  "replace": "[\"ps\", \"-eo\"",
+  "suite": "backend",
+  "expect": "test_a_test_that_hangs_says_what_it_started"
+ },
+ {
   "name": "past: since when it was so is when it was last written (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
   "find": "\"last_changed\": changed or updated,",

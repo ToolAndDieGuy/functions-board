@@ -299,3 +299,5 @@ Earlier ones are with the thing they are about.
   → **A test by chance is let run until it stops finding things, before anyone outside looks.**
   *The line that was drawn*, so that this ends somewhere: how things are is as the home had them; what an edit would have done differently counts for as long as a run of it could still be going. Of 600 random edits tried at 2,372 moments the sandbox was wrong once, for something the edit would have done
   otherwise minutes before that. Asking for more is asking what the house would be like had it been another all along, which no recorder says.
+  *And one the weekly job found in 300 more*: a check that had lost one attribute of a door took "shut", said once more, for a change, and the door for one that had changed just now. Whether a thing was told something new hangs on all it was before. → **Where what it was isn't known, it is so since then or since now** (`Record.moves`):
+  a condition that comes out the same either way is as sure as ever, and any other is "can't tell". What the recorder has a row of was a change.

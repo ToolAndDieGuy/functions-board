@@ -161,6 +161,7 @@ def install() -> None:
         out = await single(hass, entity, func, data)
         if eid.partition(".")[0] in HELPERS and eid in rec.dim:
             rec.clear(eid, {""})
+            rec.moves(eid, set())
         return out
 
     # (a script's own services find theirs in another way)
