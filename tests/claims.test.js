@@ -163,7 +163,7 @@ async function pairOf(h) {
   const items = Object.keys(h.automations), steps = stepsOf(h.steps), states = statesOf(h);
   /* ---- one thing changed in what is configured: Compare */
   const edited = copy(h.automations), id = pick(items), how = change(EDITS, edited[id]);
-  const c = L.cleanCheck({ id: 'c1', name: 'c', at: T0, start: Object.fromEntries(Object.entries(states).map(([k, v]) => [k, { state: v.state, attributes: v.attributes }])), items: items.map((k) => 'automation.' + k), steps, answers: [], expect: Object.keys(h.states).map((k) => ({ k: 'state', id: k, state: 'on' })) });
+  const c = L.cleanCheck({ id: 'c1', name: 'c', at: T0, start: Object.fromEntries(Object.entries(states).map(([k, v]) => [k, L.startOf(v, T0)])), items: items.map((k) => 'automation.' + k), steps, answers: [], expect: Object.keys(h.states).map((k) => ({ k: 'state', id: k, state: 'on' })) });
   const o = optsOf(h, h.automations), ran = async (autos) => L.cmpRun(c, o, { items: itemsOf(autos) });
   const [A, B, A2] = [await ran(h.automations), await ran(edited), await ran(h.automations)];
   const one = L.cmpPut(c, A, B), [a, b] = [A, B].map((r) => laneOf(r.log, states, T0)), pair = () => ({ how, id, saved: h.automations[id], edited: edited[id], steps, states: h.states });

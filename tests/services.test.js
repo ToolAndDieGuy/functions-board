@@ -16,7 +16,7 @@ const autos = (acts, b) => [{ id: 'automation.a', cfg: { triggers: [sw('input_bo
 const play = async (states, acts, b, more) => { const e = new Sandbox(opts(Object.assign({}, GO, states), autos(acts, b), more)); await e.start(); await e.userSet('input_boolean.go', 'on'); return e; };
 // a check of it: 'passes', 'fails', or why it can't be told
 const held = async (states, acts, expect, b, more) => {
-  const start = Object.assign({}, GO, states), r = await runCheck({ id: 'c', name: 'c', at: T0, items: ['automation.a'].concat(b ? ['automation.b'] : []), start, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], answers: [], expect }, opts(start, autos(acts, b), more));
+  const start = Object.assign({}, GO, states), r = await runCheck({ id: 'c', name: 'c', at: T0, items: ['automation.a'].concat(b ? ['automation.b'] : []), start: Object.fromEntries(Object.entries(start).map(([k, s]) => [k, lib.startOf(s, T0)])), steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], answers: [], expect }, opts(start, autos(acts, b), more));
   return r.unsure ? String(r.unsure) : r.ok ? 'passes' : 'fails: ' + JSON.stringify(r.res.map((x) => x.got));
 };
 const isState = (id, state) => ({ k: 'state', id, state }), isAttr = (id, attr, state) => ({ k: 'attr', id, attr, state }), SEEN = [isState('input_boolean.seen', 'on')], cannot = (r) => /isn't known|doesn't know|doesn't follow|neither in the check/.test(r);
