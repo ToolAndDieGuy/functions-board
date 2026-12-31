@@ -2,6 +2,9 @@
 
 From nothing to your first function on a board, in about ten minutes. [All the documentation](README.md).
 
+To look around before you install anything, there is [a demo in your browser](https://toolanddieguy.github.io/functions-board/):
+the board on a whole invented home, to click, change and break as you like.
+
 - [What you need](#what-you-need)
 - [Install](#install)
 - [Add the integration](#add-the-integration)

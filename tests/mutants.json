@@ -29864,5 +29864,21 @@
   "replace": "\"last_changed\": updated,",
   "suite": "backend",
   "expect": "test_what_led_up_to_a_moment"
+ },
+ {
+  "name": "demo: the README says another size than the demo has",
+  "file": "demo/home.js",
+  "find": "counts: { functions: fns.length,",
+  "replace": "counts: { functions: fns.length + 1,",
+  "suite": "demo",
+  "expect": "demo: the README says the size it is"
+ },
+ {
+  "name": "demo: a function names an automation the home doesn't have",
+  "file": "demo/home.js",
+  "find": "(dom !== 'automation' || have.has(id)) && ",
+  "replace": "",
+  "suite": "demo",
+  "expect": "demo: every automation is there under an id of its own"
  }
 ]

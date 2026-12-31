@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **A demo in the browser**: the board on an invented home of 16 functions, 106 automations and 63 devices, with nothing to install:
+  <https://toolanddieguy.github.io/functions-board/>. It is Home Assistant's own core and the integration itself, running in
+  your browser, so everything works there as it does at home: the sandbox, Edit, Versions, Home Assistant's own editors. Nothing is kept, and
+  nothing leaves the page.
+
+### Changed
+
+- **The README is a tour now**: from Home, to a function on its board, to what each of the other tools is good for. It
+  says in plain words what the MIT license means, and credits Home Assistant, whose engine the sandbox runs on.
+
 ## 0.39.0b16 (2026-12-31)
 
 **The sandbox is now Home Assistant itself.** Until now it was written for the board by hand, some 4,000 lines that did what Home Assistant does, and most of what

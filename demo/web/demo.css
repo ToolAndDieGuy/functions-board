@@ -1,0 +1,27 @@
+:root{color-scheme:light dark;--bg:#fafafa;--fg:#212121;--dim:#5f6368;--line:#dadce0;--on:#0288d1;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--fg:#e1e1e1;--dim:#9b9b9b;--line:#333;--on:#29b6f6;--card:#1c1c1c}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--fg);font:15px/1.5 Roboto,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;min-height:36px;padding:0 max(12px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--card);font-size:13px;white-space:nowrap}
+header .what{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+nav{margin-left:auto;display:flex;gap:4px}
+nav a,nav button{padding:8px;border:0;background:none;color:var(--on);font:inherit;font-weight:500;text-decoration:none;cursor:pointer}
+nav a:hover,nav button:hover{text-decoration:underline}
+#stage{position:relative;flex:1;min-height:0}
+#home{position:absolute;inset:0;width:100%;height:100%;border:0}
+#start{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto;background:var(--bg);text-align:center}
+#start[hidden]{display:none}
+#start h1{margin:16px 0 8px;font-size:24px;font-weight:500}
+#start p{max-width:520px;margin:0 0 16px}
+.track{width:min(360px,80%);height:6px;margin:8px 0 12px;border-radius:3px;background:var(--line);overflow:hidden}
+#bar{width:2%;height:100%;border-radius:3px;background:var(--on);transition:width .4s}
+.small,#step{color:var(--dim)}
+.small{font-size:13px}
+.failed #bar{background:#c62828}
+#why{max-width:min(720px,100%);max-height:40%;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:8px;text-align:left;font-size:12px;white-space:pre-wrap}
+article{max-width:720px;margin:0 auto;padding:24px 16px 64px}
+article h1{font-weight:500}article h2{margin-top:32px;font-size:18px;font-weight:500}
+article a{color:var(--on)}
+@media (max-width:600px){header .what{display:none}nav a,nav button{padding:8px 6px}}
+@media (prefers-reduced-motion:reduce){#bar{transition:none}}

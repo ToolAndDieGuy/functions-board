@@ -4,7 +4,7 @@
 // It resets the board, imports the demo functions and writes docs/images/<name>.png (FB_SHOTS_OUT to change).
 // Tests run for real on the test Home Assistant; the garage is put back at rest at the end.
 // With sharp installed (NODE_PATH), the PNGs are written with a palette, about a fifth of the size, and the sandbox's
-// run is also written as docs/images/sandbox.gif (each step a frame; the README's first picture).
+// run is also written as docs/images/sandbox.gif (each step a frame).
 const path = require('path');
 const fs = require('fs');
 const { chromium, BASE, session, ws, svc, states, ready, fbq, board, barAct, until, reset } = require('./lib');

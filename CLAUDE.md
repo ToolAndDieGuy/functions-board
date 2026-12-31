@@ -362,13 +362,16 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   - `tests/board/yamlhome.js`: a function written as Home Assistant YAML (the Diagnostics dialog's "YAML of a function",
     read into JSON) loaded into the fake under a label of its own, with a state for everything it names; for layout work
     on shapes like a real home's. Its fixtures are invented; a real home's YAML stays out of the repo.
+- `demo/` (its README): the website that shows the board on an invented home in the visitor's browser, on Home Assistant's own core
+  (Pyodide), built and published by `.github/workflows/demo.yml`. It has no copy of anything of the board's, so a change to the board needs
+  nothing there; one to how the page reaches Home Assistant, or what the integration imports, is tried with `demo/check.js`.
 - `scripts/`: `bump.js` (version), `gen_registry.js` (the registry's log; `--check`, `--prune`), `release_zip.py` (the
   zip HACS installs, compared with the commit) and `release_order.py` (whether a version would be first in GitHub's
   list), both run by the release job, `gen_sandbox_triggers.py` (`docs/dev/sandbox.md`), `gen_entity_states.py` and
   `gen_entity_attrs.py` (Home health's facts about Home Assistant; `--check` weekly), `gen_template_catalog.py`,
   `gen_blueprints.py`, `compare-builds.js` (every function built with the installed board and a new one, side by side),
   `demo_requirements.py` (what `setup.sh` installs before Home Assistant first starts).
-- `README.md` is the short version (what it does, install, a quick tour, what it changes, questions, feedback).
+- `README.md` is the short version: a tour from Home, to a function on its board, to what each other part is good for (the maintainer's order: it doesn't open with the sandbox), then install, what it changes, questions, feedback. Its last paragraph is the maintainer's own words: leave it as it is.
   `docs/dev/` is the notes for working on the board, like this file. **The documentation is `docs/`**: `docs/README.md`
   is its index; a page per part of the board (`getting-started`, `concepts`, `home`, `board`, `big-functions`,
   `building`, `edit`, `compare`, `rules`, `map`, `debugging`, `sandbox`, `testing`, `problems`, `home-health`, `labels`,
@@ -384,7 +387,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   `docs/<page>.md` at the tag of the version installed, a plain link in a new tab). About lists the main pages, the
   first-run screen links Getting started. `tests/static.test.js` holds every `helpBtn`, `help:` and `docUrl` to a page
   of `docs/` and a heading on it (GitHub's slug), so renaming a heading means updating its links.
-- `docs/images/`: the README's screenshots, and `sandbox.gif` (its first picture: the sandbox's run, step by step),
+- `docs/images/`: the README's screenshots, and `sandbox.gif` (the sandbox's run, step by step),
   taken by `tests/e2e/screens.js` on a fresh test Home Assistant in CI (weekly, or by hand: Actions → Weekly →
   pictures). When they change, the job pushes the new ones to the branch `readme-pictures` (over what was there) to take
   by pull request; don't commit pictures taken locally (fonts differ by machine).
