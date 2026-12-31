@@ -238,6 +238,22 @@ const lived = async (states, items, steps, { led = {}, expect = is('on'), withou
     check('0.39.0b16 start: ... and its conditions are asked where the call said so', await asked(true) === 'fail' && await asked(false) === 'pass');
   }
 
+  // ---- with nothing under way (Explore, a conflict looked for)
+  {
+    const at = T0, st = { [A]: S('on', 60, { current: 1, last_triggered: iso(T0 - 5000) }), 'automation.off': S('off', 60, { current: 0 }), 'script.s': S('on', 5, { current: 1 }), 'script.other': S('off', 5), 'timer.t': S('active', 5, { duration: '0:01:00', remaining: '0:00:55', finishes_at: iso(T0 + 55000) }), 'switch.h': S('on', 60) };
+    const { states: r, rested } = L.startRest(st, [A, 'automation.off', 'script.s'], at), of = (id) => L.startOf(r[id], at);
+    check('0.39.0b17 start: with nothing under way, what was running isn\'t, no timer runs, and an automation has listened for nothing yet', r['script.s'].state === 'off' && r['script.s'].attributes.current === 0 && r[A].state === 'on' && r[A].attributes.current === 0 && of(A).age === 0 && r['timer.t'].state === 'idle' && !('finishes_at' in r['timer.t'].attributes) && r['timer.t'].attributes.duration === '0:01:00', r);
+    check('0.39.0b17 start: ... one that is off stays off, every value stays as the home has it, and what was in the middle of something is named', r['automation.off'].state === 'off' && r['switch.h'] === st['switch.h'] && r['script.other'] === st['script.other'] && J(rested) === J([A, 'script.s', 'timer.t']) && st['script.s'].state === 'on', { r, rested });
+  }
+
+  // ---- how far a run had come, as the integration read it from Home Assistant's trace
+  {
+    const told = { vars: { room: 'hall' }, names: ['when'], steps: [['sequence/0', 5000, 'ab'], ['sequence/1', 4000, null]] }, back = (x) => (L.startKept('script.s', Object.assign(S('on'), { was: [], unkept: [], ran: [[5000, null, x]] }), true, T0).ran || [])[0];
+    check('0.39.0b17 start: how far a run had come is kept with it, all of it', J(back(told)) === J([5000, null, told]), back(told));
+    const bad = [Object.assign({}, told, { steps: [['sequence/0', 'x', null]] }), Object.assign({}, told, { vars: [1] }), Object.assign({}, told, { names: [1] }), Object.assign({}, told, { vars: { room: 'x'.repeat(9000) } }), 'x'].map(back);
+    check('0.39.0b17 start: ... or none of it, where part of it can\'t be read or there is no room: the run is still told of', bad.every((x) => J(x) === '[5000,null]'), bad);
+  }
+
   // ---- a change as it was recorded: whose doing it was, and what of it the recorder doesn't have
   {
     const manual = auto(['{{ trigger.to_state.context.user_id is not none }}'], [ON], [{ trigger: 'state', entity_id: D }]), st = Object.assign({}, base, { [D]: S('off') }), step = (more) => Object.assign({ op: 'set', id: D, state: 'on', attrs: {}, whole: true }, more);

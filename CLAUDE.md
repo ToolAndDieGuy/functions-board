@@ -269,7 +269,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     function, what its pieces were before that, and what its checks said), `heard.py` (`Heard`: MQTT messages, webhooks and sentences, which Home
     Assistant keeps nothing of), `pastevents.py` (the events its recorder kept, whose
     doing each recorded change was, and what led up to a moment), `traces.py` (one way to the runs it
-    keeps traces of), `asrun.py` (`AsRun`: which version of an automation the home had, at a moment), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
+    keeps traces of; `went`: how far one had come), `asrun.py` (`AsRun`: which version of an automation the home had, at a moment), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
     automation held to its own usual).
   - **what is worked out for the board**: `sources.py` (derived helper sources/rules, plus optional `include_templates`
     for Template Studio), `zwave.py` (a Z-Wave device's values, read from the node Z-Wave JS holds, including

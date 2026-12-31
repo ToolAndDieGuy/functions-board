@@ -724,6 +724,8 @@ export const STR = {
     sbx_ex_for: 'Finds what nobody thought to try: a piece that never gets to run, a way to break a rule, two automations that pull one thing two ways.',
     sbx_ex_how_h: 'How it looks',
     sbx_ex_about: 'It does each thing that could happen here by itself, then several in a row with waits between, and runs the clock on up to a day after each: to make each automation and script run, to break each of the function\'s rules, and to have two automations set one thing two ways. What it finds can be kept as checks. It is a search, not a proof.',
+    sbx_ex_rest: 'Each scenario starts from the values your home has now, as if Home Assistant had just started: nothing is in the middle of a run, and no timer is running.',
+    sbx_ex_rested: { one: '{list} was running. Explore looks at what the function can do, so it starts without that.', other: '{n} were running: {list}. Explore looks at what the function can do, so it starts without them.' },
     sbx_ex_go: 'Explore',
     sbx_ex_running: 'Exploring: {i} scenarios tried, {a} of {n} pieces run so far…',
     sbx_ex_found: 'Ways found: {list}.',

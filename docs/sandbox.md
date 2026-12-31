@@ -244,7 +244,8 @@ The clock in the heading shows the day and time and how far ahead it is of when 
 **What was under way already goes on.** A door that has been open for three minutes as you open the sandbox, and an automation for one open
 for five: it starts two minutes later, as it would at home. An automation in the middle of a delay finishes it, and a helper with a delay of its own goes on waiting. What led up to that moment
 (when the number came above its limit, how long the wait was set to then, whether the automation was on by then) isn't in how things are now, so it is read from your recorder, and played by
-Home Assistant before the scenario begins.
+Home Assistant before the scenario begins. How far a running automation or script had come, and what a script was handed as it was started, is read from the trace
+Home Assistant keeps of that run.
 
 Where your recorder doesn't have it, that isn't made up. The Timeline says that an automation *may have been waiting* or *may have been in the middle of a run*, from the moment it would matter, and a check
 that goes on past that says **can't tell**. That is so for what began before the oldest thing your recorder has, for an MQTT sensor that turns itself off after a while, and for a sensor with more attributes than your recorder keeps (16 KB).
@@ -319,6 +320,10 @@ row with waits between them, and lets the clock run on up to a day after each. S
 finds what one thing alone can't reach: an automation whose trigger is already as it names it (the door is closed, and it
 starts on *closed*), one that needs two things (guest mode on, then motion), one that waits, one for another day of the week.
 What it finds is cut to the fewest steps.
+
+It looks at what the function can do, not at what would come of something done now. So each of its scenarios starts from the values your home
+has now, but as if Home Assistant had just started: nothing is in the middle of a run, and no timer is running. What was running is named
+above the results. **Show** plays a scenario from that same start; **Bring them back** returns to your own steps, and to the home as it was.
 
 It then says, most important first (**No trouble found** when there is nothing worth a look):
 

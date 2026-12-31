@@ -39,7 +39,8 @@ export function reachLook(eng) {
       put(ran, e.key, e); last = e.t;
       [e.svc, ...(e.ents || [])].forEach((x) => { if (/^script\.[a-z0-9_]+$/.test(String(x))) put(started, x, e); });
       if (e.unknown) unknown.push({ svc: e.svc, by: e.key });
-    } else if (e.kind === 'ask') asked++;
+    // (after 0.39.0b16) one that is at a wait is past its conditions, though it has done nothing yet and may go on for days
+    } else if (e.kind === 'wait') { put(ran, e.key, e); last = e.t; } else if (e.kind === 'ask') asked++;
   });
   // (0.39.0b16: what of it isn't known here is nothing to hold it to: engine_vague.js)
   const left = leftBy(own, (id) => eng.shown(id)).sort((a, b) => (a.id < b.id ? -1 : 1)).map((x) => ({ id: x.id, state: eng.isVague(x.id, '') ? null : x.state, attrs: Object.fromEntries(Object.entries(x.attrs).filter(([k]) => !eng.isVague(x.id, k))) }));

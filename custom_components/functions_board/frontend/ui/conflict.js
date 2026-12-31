@@ -1,4 +1,4 @@
-import { analyze, asBegun, startNew, btn, checkStart, conflictEnds, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, sourceEntity, T, tag, uid, unhtml, dateText, dayText } from '../lib/index.js';
+import { analyze, asBegun, startNew, startRest, btn, checkStart, conflictEnds, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxDoStep, sbxSeek, sbxSeekOf, section, sourceEntity, T, tag, uid, unhtml, dateText, dayText } from '../lib/index.js';
 
 const DAYS = 10;
 
@@ -88,8 +88,7 @@ export const conflictPart = {
       }
       const run = await this._checksWith(null, [{ items: ids, start: {}, expect: [{ id: c.entity }] }]), items = run.items[0], cfgs = items.map((x) => x.cfg), o = await run.of(items);
       r.off = [c.a.who, c.b.who].filter((k) => (this._hass.states[k] || {}).state === 'off');
-      const states = Object.assign({}, o.states);
-      const now = Date.now();
+      const now = Date.now(), { states } = startRest(o.states, items.map((x) => x.id), now);
       r.off.forEach((k) => { states[k] = asBegun(k, startNew(states[k], 'on'), now); });
       const o2 = Object.assign({}, o, { states, now, given: false, brief: true, onLog: null, onPause: null, ask: () => Promise.resolve(false) }), mk = () => new Sandbox(o2);
       // (0.39.0b3) the conflict is the two doing it from what they share. Told close together from starts they don't share is

@@ -12,6 +12,8 @@ export const START_SET_UP = 3000;
 export const START_BYTES = 32000;
 // ... and what led up to it, the last of it first: how far back a check can be edited to wait and still be told. What there is no room for isn't known
 export const START_WAS = 8000;
+// ... and of how far each of its runs had come
+export const START_RAN = 8000;
 // one function's layout: the lists in it, by where they are
 export const LAYOUT_MAX = { pins: 200, 'panel.groups': 50, 'panel.presets': 30, dismissed: 500, tools: 100 };
 // (0.39.0b11) the things one run of a check can have been given and still be told to the integration (one that acts on a whole big home

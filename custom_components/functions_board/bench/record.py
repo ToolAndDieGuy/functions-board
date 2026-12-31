@@ -9,6 +9,7 @@ was read is something nobody here can know (Dim). So nobody has to think of aski
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Iterator, Mapping
 import contextlib
 import copy
@@ -26,7 +27,7 @@ from homeassistant.helpers.script import _HaltScript, _ScriptRun
 from homeassistant.helpers.template import TemplateEnvironment
 from homeassistant.helpers.template.extensions.state import StateExtension
 from homeassistant.helpers.template.states import TemplateStateBase
-from homeassistant.helpers.trace import TraceElement, trace_id_cv
+from homeassistant.helpers.trace import TraceElement, trace_id_cv, trace_path_get
 from jinja2.runtime import Context, missing
 
 from .clock import Clock
@@ -41,6 +42,8 @@ WHO: ContextVar[str | None] = ContextVar("bench_who", default=None)
 # the group that is working out what it comes to from its members, now
 READER: ContextVar[str | None] = ContextVar("bench_reader", default=None)
 ATTACH: ContextVar[Any] = ContextVar("bench_attach", default=None)
+# whose run is calling a script, before the scenario began
+CALLER: ContextVar[Any] = ContextVar("bench_caller", default=None)
 # nothing goes by what is read now (it is being written down, or handed on)
 QUIET: ContextVar[bool] = ContextVar("bench_quiet", default=False)
 SCOPE: ContextVar[Any] = ContextVar("bench_scope", default=None)  # the list of steps being gone through: Home Assistant's own run of it
@@ -120,14 +123,14 @@ def plain(value: Any, depth: int = 0) -> Any:
 class Run:
     """One run of an automation or a script, from when it was taken on."""
 
-    __slots__ = ("acted", "called", "cause", "cut", "error", "key", "noted", "on", "over", "saw", "stop", "t0", "t1", "taken", "told", "trace", "triggered", "unsaid", "unsure", "vars", "waits", "wrong")
+    __slots__ = ("acted", "by", "called", "cause", "cut", "error", "key", "names", "noted", "on", "over", "pace", "saw", "stop", "t0", "t1", "taken", "told", "trace", "triggered", "unsaid", "unsure", "vars", "waits", "went", "wrong")
 
     def __init__(self, key: str, trace: Any, cause: int | None) -> None:
         self.key, self.trace, self.cause, self.t0 = key, trace, cause, Clock.now
         self.t1: float | None = None  # when it was over
         self.told: Any = None  # what everybody was being told of as it began (turns.py)
         self.cut = False  # stopped from outside it, before it was over
-        self.unsure = False  # it went by what isn't known, before the scenario began (underway.py)
+        self.unsure: float = 0  # the step at which it last went by what isn't known, before the scenario began (underway.py)
         self.called = False  # ... and it had something done then, which took who knows how long
         self.triggered = self.acted = self.over = self.noted = self.on = self.taken = False
         self.waits: list[tuple[str, float | None, int | None]] = []  # what it waited for: until when, and how long
@@ -139,6 +142,11 @@ class Run:
         # what a call may have handed it that nobody knows of: any name nothing here gives a value, and those its own config gives one, which a
         # call's comes before: name → whether that was noted. (None: all it was handed is known)
         self.unsaid: dict[str, bool] | None = None
+        self.names: frozenset[str] | None = None  # ... only these: what else it was handed is told (None: any)
+        # before the scenario began: how far it had come at home (underway.py: Pace), and the steps it has been at here: its place, when, and Home Assistant's own of it
+        self.pace: Any = None
+        self.by: tuple[Run, int, bool] | None = None  # ... and whose run called it, at which of its steps, and whether that waits for it
+        self.went: list[tuple[str, float, TraceElement]] = []
 
     def scope(self) -> Mapping[str, Any]:
         """Its variables where it is now: all of them. (Home Assistant's trace leaves out what a wait came to and what an action answered.)"""
@@ -641,9 +649,9 @@ class Names(Context):
 
     def resolve_or_missing(self, key: str) -> Any:
         value, rec = super().resolve_or_missing(key), Record.now
-        if rec is not None and (run := _run_of(rec)) is not None and run.unsaid is not None and key not in GIVEN and not run.unsaid.get(key, value is not missing) and not QUIET.get():
+        if rec is not None and (run := _run_of(rec)) is not None and run.unsaid is not None and key not in GIVEN and (run.names is None or key in run.names) and not run.unsaid.get(key, value is not missing) and not QUIET.get():
             rec.add("note", run.key, cause=run.cause, code="handed", what=key, gap="handed", warn=True)
-            run.unsaid[key] = True
+            run.unsaid[key] = rec.led is None
             rec.doubt()
         return value
 
@@ -668,8 +676,15 @@ class Stumbles(logging.Handler):
 def install() -> None:
     """Hang on to Home Assistant's own traces. Once, in the bench's process."""
     begin, name, more, wrong = TraceElement.__init__, TraceElement.set_result, TraceElement.update_result, TraceElement.set_error
-    taken, over = ActionTrace.__init__, ActionTrace.finished
-    goes, stops = _ScriptRun.async_run, _ScriptRun.async_stop
+    taken, over, snapped = ActionTrace.__init__, ActionTrace.finished, TraceElement.update_variables
+    goes, stops, steps = _ScriptRun.async_run, _ScriptRun.async_stop, _ScriptRun._async_step  # noqa: SLF001
+
+    def variables_of(self: TraceElement, variables: Any) -> None:
+        """What became of a run's variables at each step is for whoever looks at its trace, which nobody does of one that is only asked what came of it."""
+        if (rec := Record.now) is not None and rec.brief and rec.led is None:
+            self._variables = {}
+        else:
+            snapped(self, variables)
 
     def element(self: TraceElement, variables: Any, path: str) -> None:
         # (it holds each variable against what it was a step before: nothing goes by that)
@@ -690,6 +705,8 @@ def install() -> None:
             if path != "trigger":
                 rec.reach.setdefault(run.key, {}).setdefault(path, [False, False])
         else:
+            if rec.led is not None and path.startswith(("action/", "sequence/")):
+                run.went.append((path, Clock.now, self))
             run.vars = variables or {}
             rec.at[id(self)] = len(rec.seen)
             if not path.startswith("condition"):
@@ -703,7 +720,11 @@ def install() -> None:
             return
         run.wrong = (el.path, Clock.now) if "wrong" in more else None
         rec.reach.setdefault(run.key, {}).setdefault(el.path, [False, False])[0 if ok else 1] = True
-        ents, saw, tell = sorted(set(rec.seen[rec.at.get(id(el), len(rec.seen)):])), run.saw.pop(el.path, None), not ok and not rec.brief
+        saw, tell = run.saw.pop(el.path, None), not ok
+        # (whoever only asks what came of it goes by that. A line for each was most of a day of an automation that starts every five minutes)
+        if rec.brief:
+            return
+        ents = sorted(set(rec.seen[rec.at.get(id(el), len(rec.seen)):]))
         rec.add("cond", run.key, cause=run.cause, ok=ok, path=el.path, ents=ents, saw=saw if tell else None,
                 sts={e: st.state if (st := rec.hass.states.bare(e)) is not None else None for e in ents} if tell else None, vars=rec.snap(run.scope()), **more)
 
@@ -715,7 +736,7 @@ def install() -> None:
         if "result" in new and (of := LOOKED.search(self.path)) and "state" in now:
             run.saw.setdefault(self.path[: of.start()], {})[of[1]] = plain(now["state"])
         if "result" in new and (STEP.search(self.path) or (self.path.startswith(("action", "sequence")) and self.path.rpartition("/")[2].isdigit() and "/conditions/" not in _own(self.path) and "choice" not in now)):
-            weighed(rec, run, self, bool(new["result"]), was={k: plain(v) for k, v in now.items() if k != "result"} or None if not rec.brief else None)
+            weighed(rec, run, self, bool(new["result"]), was=None if rec.brief else {k: plain(v) for k, v in now.items() if k != "result"} or None)
         if "choice" in new:
             rec.reach.setdefault(run.key, {}).setdefault(f"{self.path}#{new['choice']}", [False, False])
         if "delay" in new and not now.get("done"):
@@ -769,6 +790,9 @@ def install() -> None:
             if UNSAID.get() == run.key:
                 run.unsaid = dict.fromkeys((rec.items.get(run.key) or {}).get("variables") or (), False)
             UNSAID.set(None)
+            if rec.led is not None:
+                run.by = CALLER.get()
+                rec.led.taken_on(run)
 
     def finished(self: ActionTrace) -> None:
         over(self)
@@ -780,8 +804,14 @@ def install() -> None:
 
     async def call(self: ServiceRegistry, domain: str, service: str, *args: Any, **kwargs: Any) -> Any:
         """While what led up to the scenario is played, only a script does anything: a run may be waiting for it."""
-        if (rec := Record.now) is None or rec.led is None or domain == "script":
+        if (rec := Record.now) is None or rec.led is None:
             return await calls(self, domain, service, *args, **kwargs)
+        if domain == "script":
+            token = CALLER.set((run, len(run.went), service != "turn_on") if (run := rec.run_now()) is not None else None)
+            try:
+                return await calls(self, domain, service, *args, **kwargs)
+            finally:
+                CALLER.reset(token)
         if (run := rec.run_now()) is not None:
             run.called = True
             rec.led.did(run, domain, service, (args[0] if args else kwargs.get("service_data")) or {}, kwargs.get("target") or {})
@@ -795,6 +825,14 @@ def install() -> None:
         finally:
             SCOPE.reset(token)
 
+    async def step(self: _ScriptRun, log_exceptions: bool) -> None:
+        """What takes a run time at home and none here (a speaker that is a second about it) is over when it was over there, where that is told."""
+        if (rec := Record.now) is not None and rec.led is not None and (run := rec.run_now()) is not None and run.pace is not None:
+            left = run.pace.left(f"{trace_path_get()}/{self._step}", run)
+            if left > 0:
+                await asyncio.wait([self._stop], timeout=left)
+        await steps(self, log_exceptions)
+
     async def stopped(self: _ScriptRun) -> None:
         """Let go of. (Home Assistant's trace says of one let go of in its last step that it finished.)"""
         if (rec := Record.now) is not None and (run := getattr(self, "of", None)) is not None and self._script.top_level and rec.run_now() is not run:
@@ -802,7 +840,7 @@ def install() -> None:
         await stops(self)
 
     ServiceRegistry.async_call = call  # type: ignore[method-assign]
-    _ScriptRun.async_run, _ScriptRun.async_stop = runs, stopped
+    _ScriptRun.async_run, _ScriptRun.async_stop, _ScriptRun._async_step = runs, stopped, step  # noqa: SLF001
     TemplateEnvironment.context_class = Names
     # (an entity as a mapping is what the state machine handed out: a template would make one of its own of it, and read all of it for that)
     for of in ("_as_dict", "_as_read_only_dict"):
@@ -818,7 +856,7 @@ def install() -> None:
 
     StateExtension.is_state = held  # type: ignore[method-assign]
     TraceElement.__init__, TraceElement.set_result, TraceElement.update_result, TraceElement.set_error = element, set_result, update_result, set_error
-    ActionTrace.__init__, ActionTrace.finished = taken_on, finished
+    ActionTrace.__init__, ActionTrace.finished, TraceElement.update_variables = taken_on, finished, variables_of
 
 
 def _own(path: str) -> str:

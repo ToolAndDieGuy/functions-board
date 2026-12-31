@@ -290,7 +290,7 @@ class Anonymiser:
     def _led(self, rows: Any, key: str | None, depth: int) -> Any:
         """(0.39.0b16) What a thing was before a saved check begins, as a state in one is, and what started it: whoever's words those are."""
         return [
-            [self._state_of({"state": x}, key) if i == 1 and isinstance(x, str) and len(row) > 2 else self.recorded(x, None, depth + 2) for i, x in enumerate(row)] if isinstance(row, list) else None
+            [self._state_of({"state": x}, key) if i == 1 and isinstance(x, str) and len(row) == 6 else self.recorded(x, None, depth + 2) for i, x in enumerate(row)] if isinstance(row, list) else None
             for row in (rows if isinstance(rows, list) else ())
         ]
 

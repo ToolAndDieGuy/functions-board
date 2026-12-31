@@ -111,3 +111,23 @@ def short_hash(text: str) -> str:
 
 def mark_of(v: Any) -> str | None:
     return None if v is None else short_hash(canon(v))
+
+
+# what of a run's variables is no part of where it had come: which entity it is, whose doing, and what set it off (told of by itself)
+APART = ("context", "this", "trigger")
+
+
+def mark_vars(variables: Any) -> str | None:
+    """What became of a run's variables at a step, as Home Assistant's trace of it has them. Of what a wait came to: whether it was over, and by what."""
+    out = {str(k): v for k, v in dict(variables or {}).items() if k not in APART}
+    if isinstance(wait := out.get("wait"), dict):
+        by = wait.get("trigger")
+        out["wait"] = [wait.get("completed"), *([by.get("idx"), by.get("entity_id"), getattr(by.get("to_state"), "state", None)] if isinstance(by, dict) else [])]
+    return mark_of(out) if out else None
+
+
+def is_plain(value: Any) -> bool:
+    """Is it all there is to it, written as JSON?"""
+    if isinstance(value, dict):
+        return all(isinstance(k, str) and is_plain(v) for k, v in value.items())
+    return all(is_plain(v) for v in value) if isinstance(value, list) else value is None or isinstance(value, (str, bool, int)) or (isinstance(value, float) and math.isfinite(value))

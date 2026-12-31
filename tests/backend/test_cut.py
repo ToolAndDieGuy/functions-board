@@ -42,7 +42,7 @@ HELPERS = [
     {"name": "Left", "unique_id": "left", "state": "{{ is_state('binary_sensor.door', 'on') }}", "delay_off": {"seconds": 75}},
 ]
 # a script they may call, or start
-SCRIPT = {"mode": "restart", "sequence": [{"delay": {"seconds": 25}}, {"action": "notify.mark", "data": {"message": "script {{ states('sensor.temp') }}"}}]}
+SCRIPT = {"mode": "restart", "sequence": [{"variables": {"told": "{{ keep | default('-') }}"}}, {"delay": {"seconds": 25}}, {"action": "notify.mark", "data": {"message": "script {{ told }} {{ states('sensor.temp') }}"}}]}
 
 
 @pytest.fixture(autouse=True)
@@ -90,6 +90,11 @@ class Home:
         self.patch.setattr(event, "RANDOM_MICROSECOND_MIN", 0)
         self.patch.setattr(event, "RANDOM_MICROSECOND_MAX", 0)
         async_mock_service(hass, "notify", "mark")
+
+        async def slowly(_: Any) -> None:
+            await asyncio.sleep(3)
+
+        hass.services.async_register("speaker", "play", slowly)  # (a device that is three seconds about it)
         hass.bus.async_listen("call_service", self._called)
         assert await async_setup_component(hass, "input_boolean", {"input_boolean": {"go": {}, "flag": {}}})
         for eid, (state, attrs) in states.items():
@@ -146,7 +151,7 @@ class Home:
             hass.bus.async_fire(step["event"], step.get("data") or {}, context=by)
         elif step["do"] == "call":
             dom, svc = step["svc"].split(".")
-            await hass.services.async_call(dom, svc, {"entity_id": step["ids"]}, blocking=False, context=Context(user_id=self.person))
+            await hass.services.async_call(dom, svc, {"entity_id": step["ids"], **(step.get("data") or {})}, blocking=False, context=Context(user_id=self.person))
         else:
             hass.states.async_set(step["id"], step["state"], step["attrs"], context=by)
         await self.still()
@@ -237,7 +242,7 @@ def a_step(r: random.Random, deep: int = 0) -> dict[str, Any]:
         lambda: {"variables": {"seen": "{{ states('sensor.temp') }}"}},
         lambda: says("{{ seen | default('-') }} {{ states('sensor.temp') }} {{ (trigger.to_state.state if trigger.to_state is defined and trigger.to_state else '') }}"),
         lambda: {"action": r.choice(["input_boolean.turn_on", "input_boolean.turn_off"]), "target": {"entity_id": FLAG}},
-        lambda: r.choice([{"action": "script.cut"}, {"action": "script.turn_on", "target": {"entity_id": "script.cut"}}]),
+        lambda: r.choice([{"action": "script.cut"}, {"action": "script.turn_on", "target": {"entity_id": "script.cut"}}, {"action": "script.cut", "data": {"keep": "{{ states('sensor.temp') }}"}}, {"action": "script.turn_on", "target": {"entity_id": "script.cut"}, "data": {"variables": {"keep": "{{ states('sensor.temp') }}"}}}]),
         lambda: {"wait_template": "{{ (now() - states.sensor.temp.last_reported).total_seconds() > 40 }}", "timeout": {"seconds": 100}},
     ]
     if deep < 1 and r.random() < 0.15:
@@ -278,6 +283,8 @@ def a_history(r: random.Random, autos: int, until: int) -> list[tuple[float, dic
             out.append((t, {"do": "set", "id": TEMP, "state": str(r.choice([15, 19, 21, 22, 26])), "attrs": {"level": r.choice(["low", "high"]), "n": 0}, **who}))
         elif kind < 0.82:
             out.append((t, {"do": "set", "id": WAIT, "state": str(r.choice([30, 60, 120])), "attrs": {}, **who}))
+        elif kind < 0.85:
+            out.append((t, {"do": "call", "svc": "script.turn_on", "ids": ["script.cut"], **r.choice([{}, {"data": {"variables": {"keep": n}}}])}))
         elif kind < 0.92:
             out.append((t, {"do": "call", "svc": f"input_boolean.{r.choice(['turn_on', 'turn_off'])}", "ids": [r.choice([GO, GO, FLAG])]}))
         else:
@@ -390,7 +397,33 @@ FOUND: dict[str, dict[str, Any]] = {
     "... also where it went by nothing of the kind until then, and by nothing after": {
         "autos": [{"mode": "single", "triggers": [on_door()], "actions": [{"wait_template": "{{ is_state('input_boolean.flag', 'on') and (now() - states.sensor.temp.last_reported).total_seconds() > 20 }}", "timeout": 100}, {"delay": 60}, says("done")]}],
         "steps": [(20.0, temp("low")), (30.0, door("on")), (50.0, FLAG_ON)], "cut": 65.2, "sure": False,
+        "ways": lambda what: {**what, "states": {**what["states"], TEMP: {k: v for k, v in what["states"][TEMP].items() if k in ("state", "attributes", "last_changed")}, "automation.cut_0": {k: v for k, v in what["states"]["automation.cut_0"].items() if k != "live"}}},
+    },
+    "... but where Home Assistant's trace has it past that, at the step it is at here, that makes no difference any more": {
+        "autos": [{"mode": "single", "triggers": [on_door()], "actions": [{"wait_template": "{{ is_state('input_boolean.flag', 'on') and (now() - states.sensor.temp.last_reported).total_seconds() > 20 }}", "timeout": 100}, {"delay": 60}, says("done")]}],
+        "steps": [(20.0, temp("low")), (30.0, door("on")), (50.0, FLAG_ON)], "cut": 65.2, "sure": True,
         "ways": lambda what: {**what, "states": {**what["states"], TEMP: {k: v for k, v in what["states"][TEMP].items() if k in ("state", "attributes", "last_changed")}}},
+    },
+    "a script was handed something as it was started, which only its trace has": {
+        "autos": [{"mode": "single", "triggers": [on_door()], "actions": [says("door")]}],
+        "steps": [(50.0, {"do": "call", "svc": "script.turn_on", "ids": ["script.cut"], "data": {"variables": {"keep": "the rain"}}})], "cut": 60.2, "sure": True,
+    },
+    "a step that took a while at home is over when it was over there, and what was so by then is what was gone by": {
+        "autos": [{"mode": "single", "triggers": [on_door()], "actions": [{"action": "speaker.play"}, {"if": [{"condition": "state", "entity_id": DARK, "state": "on"}], "then": [{"delay": 60}, says("dark")], "else": [says("light")]}]}],
+        "steps": [(50.0, door("on")), (51.0, {"do": "set", "id": DARK, "state": "on", "attrs": {}})], "cut": 65.2, "sure": True,
+    },
+    "a door that a run waits for may have opened while nobody knows what it did": {
+        "autos": [{"mode": "single", "triggers": ON_TEMP["triggers"], "actions": [{"wait_for_trigger": [on_door()], "timeout": 60}, {"delay": 60}, says("done")]}],
+        "steps": [(50.0, temp("high")), (60.0, door("on")), (70.0, door("off"))], "cut": 100.2, "sure": False,
+        "ways": blind,
+    },
+    "of two that start one script at the same moment, whose comes first can't be told": {
+        "autos": [
+            {"mode": "single", "triggers": [{**on_door(), "for": 10}], "actions": [{"wait_template": "{{ is_state('binary_sensor.door', 'on') }}"}, {"action": "script.cut"}, says("one")]},
+            {"mode": "single", "triggers": [{**on_door(), "for": 10}], "actions": [{"action": "script.cut"}, {"delay": 60}, says("other")]},
+        ],
+        "steps": [(50.0, door("on"))], "cut": 90.2, "sure": False,
+        "ways": blind,
     },
     "a number worked out from another too, which was something else by then": {
         "autos": [{"mode": "single", "triggers": [{"trigger": "numeric_state", "entity_id": TEMP, "value_template": "{{ state.state | float - states('sensor.wait') | float }}", "above": 5, "for": 300}], "actions": [says("done")]}],

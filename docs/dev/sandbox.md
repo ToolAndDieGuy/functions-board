@@ -116,6 +116,11 @@ no action is called, nothing is logged.
 - *Where what was is known from.* The state's own times; `was`, `ran` and `unkept` from the recorder (`pastevents.py`, `async_led`), looked up by the integration and not by a screen (`host.py`, `Lead`): the bench is asked what of the past this scenario goes by
   (`asks`), that is looked up, and it is asked again, until it wants nothing more. So no screen can forget to. It comes back with the answer (`past`), and a check kept from the run keeps it (`startLed`). `live` marks a state that is the home's own; one of a check is never looked up:
   it says itself what it starts from. `recorded` marks one of a stretch of history, of which the rest is asked at that moment.
+- *How far a run had come* (after 0.39.0b16) is in Home Assistant's own trace of it (`traces.py`, `went`), and goes with its row in `ran`: `vars` (what a script was handed), `names` (what it was handed besides, not known what), `steps` (each step, when, and a mark
+  of the variables after it). The run is played all the same, at the trace's pace (`Pace`): what it waits for has to be waited for here. When it comes by the same steps at the same times with the same variables, what it went by on the way that nobody knows
+  makes no difference any more (`settles`); at the step it is at, it does. No trace, or one of a run that goes round or does several things at once: as before.
+- *A call of a script takes as long as it does here only where nobody else started that script meanwhile* (`shared`): those that are over by now aren't played, so the script's own `last_triggered` and those of whoever names it are asked. And *a wait that began while nobody knows how the thing was* may have
+  been over since (`listens`).
 - *Where it isn't.* A trigger that went by what isn't known is asked again with that taken as something else (`may`, `otherwise`): would it be counting then, and until when? Only if it would is anything said (`code: 'counting'`, gap `waiting`), at the first
   moment it could have come true, and not at all where Home Assistant gives the wait up before then. A run that can't be gone on with is `midrun`. The runs that are going must be those that were (`reconcile`, `fits`), or it is said that nobody knows.
 - *What holds it.* `test_cut.py`: a random history on a real Home Assistant with its recorder, cut at random moments; what the sandbox says comes after each cut is held to what did, with all that was recorded, with none of it, and with parts of it left out. It may
@@ -244,6 +249,8 @@ a rule, because it shared its second).
   own tries; it asks the judge), a conflict another (`conflictGoal`, `lib/conflict.js`). It stops at a number of tries and a time;
   finding nothing proves nothing, and the words say so. A search with more than one thing to find gives a goal that is never
   met and looks at every scenario itself (`onRun`; `only`, `prefix`, `plans`, `singles`, `random`, `bare`, `shrink`).
+- **What a function can do doesn't hang on what it is in the middle of** (after 0.39.0b16): Explore and a conflict looked for start from `startRest` (`start.js`): the home's values, with nothing under way. A script that was running as Explore was opened, of which nobody knew what it had been
+  handed, had left every one of 112 scenarios one that can't be told. The sandbox itself, and what comes of a thing done now, start from how things are. A `brief` scenario writes no line for each condition (`weighed`): Explore goes by `reach`.
 - **Explore** (0.39.0, rebuilt: `lib/sandbox/reach.js`, `ui/sandbox/explore.js`) is that kind of search. There is no explorer of
   its own any more (`sbxExplore`, `sbxFlags` and its "fight" detector are gone: a conflict is `conflictGoal`'s to judge).
   `reachNew(targets, goals)` is what a search knows; `sbxReach(mk, ex, o)` adds to it in five rounds: each thing by itself

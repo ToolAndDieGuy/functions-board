@@ -13,6 +13,21 @@
 
 - **The README is a tour now**: from Home, to a function on its board, to what each of the other tools is good for. It
   says in plain words what the MIT license means, and credits Home Assistant, whose engine the sandbox runs on.
+- **Explore starts with nothing under way.** It looks at what a function can do, so each scenario starts from the values your home has now, as if Home
+  Assistant had just started: nothing in the middle of a run, no timer running. What was running is named above the results. The sandbox itself still
+  starts from exactly how things are.
+- **The sandbox knows where a running script or automation is.** It reads that from the trace Home Assistant keeps of each run: what a script was handed
+  as it was started, which step it had got to, and when. Before, a script started with a variable that it goes by made all that followed *can't tell*.
+
+### Fixed
+
+- **Explore found nothing, slowly, while a script of the function was running.** Nobody knew what the script had been handed, so no scenario counted
+  and Explore went on to the end of its time. On an invented function like the one this was reported for, it had a way to run none of 9 pieces, and now
+  has one for all 9.
+- **A simulated day is lighter**: about a fifth of the data for one with an automation that starts every five minutes.
+- **A script that waits for days counts as run** in Explore: it is past its conditions, though it has done nothing yet.
+- **Two answers the sandbox had no ground for**, where the past can't be looked up: a run that waits for a door was taken to have heard nothing
+  while nobody knew what the door did, and of two runs that start one script at the same moment one was taken to be first. Both say *can't tell* now.
 
 ## 0.39.0b16 (2026-12-31)
 

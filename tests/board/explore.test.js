@@ -196,7 +196,7 @@ test('0.39.0 Explore: a scenario shown, what was intended, and what was found is
   check('0.39.0 Show plays the scenario in the sandbox, from the start it was found from', shown.steps.join() === `${GUEST}=on,${MOTION}=on` && shown.lamp === 'on' && shown.ran, shown);
   const said = await toastSaid(page, /set aside/);
   check('0.39.0 ... what was done here before is set aside, and said', /Showing it\. The 1 thing you had done here was set aside\./.test(said || ''), said);
-  await el(page, (b) => [...b._$.toast.querySelectorAll('button')].find((x) => /Bring them back/.test(x.textContent)).click());
+  await el(page, (b) => [...b.shadowRoot.querySelectorAll('.toast button')].find((x) => /Bring them back/.test(x.textContent)).click());
   const back = await until(() => el(page, (b) => (!b._sbx.busy && b._sbx.rec.steps.length === 1 && b._sbx.rec.steps[0].id === 'input_boolean.garage_auto_close' ? b._sbx.eng.get('input_boolean.garage_auto_close').state : null)), 10000).catch(() => null);
   check('0.39.0 ... and can be brought back', back === 'on', back);
   // intended
@@ -387,7 +387,7 @@ test('0.39.0 Explore on a phone, opened from Checks: its answer is in sight, and
   await found(page);
   const s2 = await until(() => el(page, (b) => (!b._$.toast.hidden && /pieces have a way to run/.test(b._$.toast.textContent) ? { view: b._sbx.view, focus: b.shadowRoot.activeElement ? b.shadowRoot.activeElement.dataset.v || '' : '', says: b._$.toast.textContent } : null)), 8000).catch(() => null);
   check('0.39.0b9 gone back to Do while it looked: left there, the focus where it was, and the end is said', !!s2 && s2.view === 'do' && s2.focus === 'do', s2);
-  if (s2) await el(page, (b) => [...b._$.toast.querySelectorAll('button')].find((x) => /See it/.test(x.textContent)).click());
+  if (s2) await el(page, (b) => [...b.shadowRoot.querySelectorAll('.toast button')].find((x) => /See it/.test(x.textContent)).click());
   await page.waitForTimeout(200);
   check('0.39.0b9 ... with one press to it', (await seen(page, '.drawer .sbex .sbxhead')) === '', await seen(page, '.drawer .sbex .sbxhead'));
   // a rule made since: not looked for, and said
@@ -529,5 +529,45 @@ test('0.39.0b16 Keep asks what Checks will say: a rule that can\'t be told stops
   check('0.39.0b16 ... heard again, they are kept, and Checks says that they pass', !!s2 && s2.every((c) => c.says === 'pass'), s2);
   fake.ws = ws;
   check('0.39.0b16 Keep asks what Checks will say: no errors', page.logs.length === 0, page.logs);
+  done();
+});
+
+// (0.39.0b17, reported from a real home: 112 scenarios, none of which could be told) a script of the function was in the middle of a run as Explore was
+// opened, and nobody knew how far it had come. What a function can do doesn't hang on that
+test('0.39.0b17 Explore starts with nothing under way: a script running at home as it is opened takes nothing from what is found', async ({ browser, fake }) => {
+  test.setTimeout(240000);
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i), RAIN = 'script.fb_rain', SAY = 'script.fb_say', SPK = 'media_player.fb_hall', PUMP = 'input_boolean.fb_pump';
+  await fake.setState(MOTION, 'off', { friendly_name: 'Hall motion', device_class: 'motion' });
+  await fake.setState(SPK, 'playing', { friendly_name: 'Hall speaker' });
+  await fake.setState(PUMP, 'off', { friendly_name: 'Pump', editable: true });
+  await fake.setState(GUEST, 'off', { friendly_name: 'Alert', editable: true });
+  await fake.setState(TEMP, '20', { friendly_name: 'Hall temperature', unit_of_measurement: '°C' });
+  await fake.aged(3600, MOTION, SPK, PUMP, GUEST, TEMP);
+  const act = (svc, id) => ({ action: svc, target: { entity_id: id } }), mk = (id, cfg) => addPiece(page, fake, id, Object.assign({ description: '' }, cfg), [lid]);
+  // (what it was handed as it was started, nobody can tell; it goes on for as long as the rain plays)
+  await mk(RAIN, { alias: 'Rain sound', mode: 'restart', sequence: [{ if: [{ condition: 'template', value_template: '{{ keep | default(false) }}' }], then: [act('input_boolean.turn_on', PUMP)] }, { wait_for_trigger: [{ trigger: 'state', entity_id: SPK, from: 'playing', for: '00:00:30' }] }] });
+  await mk(SAY, { alias: 'Say it is warm', mode: 'queued', sequence: [{ variables: { was: `{{ is_state('${RAIN}', 'on') }}` } }, { delay: 5 }, { if: '{{ was }}', then: [act('script.turn_on', RAIN)] }] });
+  await mk('automation.fb_heat', { alias: 'Hall heating', mode: 'single', triggers: [{ trigger: 'state', entity_id: TEMP }, { trigger: 'time_pattern', minutes: '/5' }], conditions: [],
+    actions: [{ variables: { room: `{{ states('${TEMP}') | float(20) }}`, pump: `{{ is_state('${PUMP}', 'on') }}` } }, { choose: [{ conditions: '{{ not pump and room <= 18 }}', sequence: [act('input_boolean.turn_on', PUMP)] }, { conditions: '{{ pump and room >= 21 }}', sequence: [act('input_boolean.turn_off', PUMP)] }] }] });
+  await mk('automation.fb_warm', { alias: 'Hall too warm', mode: 'queued', triggers: [{ trigger: 'numeric_state', entity_id: TEMP, above: 25, for: { minutes: 30 } }], conditions: [], actions: [act('input_boolean.turn_on', GUEST), { action: SAY }] });
+  const running = () => fake.setState(RAIN, 'on', { friendly_name: 'Rain sound', mode: 'restart', current: 1, last_triggered: new Date(Date.now() - 240000).toISOString() });
+  await running();
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, id) => b._model.nodes.has(id) || null, RAIN), 8000);
+  await explore(page);
+  const got = await D(page, (b) => { const x = b._sbx.ex, r = x.res; return { levels: Object.fromEntries(r.pieces.map((p) => [p.id.replace(/^[a-z]+\.(fb_)?/, ''), p.level])), gaps: r.incomplete.length, key: r.pieces.find((p) => p.id === 'script.fb_say').key, start: x.real['script.fb_rain'].state }; });
+  check('0.39.0b17 Explore has a way to run every piece, the one that is running at home among them', Object.keys(got.levels).length === 9 && Object.values(got.levels).every((n) => n === 2) && !got.gaps, got);
+  const says = (await txt(page, '.sbex .sbxrested')).join();
+  check('0.39.0b17 ... and says what was running, and that it starts without it', /^Rain sound was running\./.test(says) && /starts without that/.test(says), says);
+  // a scenario shown is played from where it was found from; what the person had done here comes back with the home as it was
+  await D(page, async (b) => { await b._sbxDo((e) => { b._sbxRec({ op: 'set', id: 'sensor.fb_temp', state: '15' }); return e.userSet('sensor.fb_temp', '15'); }); });
+  const state = () => D(page, (b) => ({ rain: b._sbx.eng.shown('script.fb_rain').state, doubt: b._sbx.eng.log.some((e) => e.gap === 'midrun'), steps: b._sbx.rec.steps.length }));
+  const own = await state();
+  await D(page, (b, k) => b._sbxExShow(k), got.key);
+  const shown = await state();
+  check('0.39.0b17 the sandbox itself begins with what is running, and a scenario of Explore\'s is shown without it', own.rain === 'on' && own.doubt && shown.rain === 'off' && !shown.doubt && shown.steps > 0, { own, shown });
+  await el(page, (b) => { [...b.shadowRoot.querySelectorAll('.toast button')].find((x) => /Bring them back/.test(x.textContent)).click(); });
+  const back = await until(async () => { const s = await state(); return s.rain === 'on' && s.steps === 1 ? s : null; }, 15000).catch(() => null);
+  check('0.39.0b17 ... and brought back, what was done here is again of the home as it was', !!back && back.doubt, back);
   done();
 });

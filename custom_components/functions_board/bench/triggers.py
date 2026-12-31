@@ -18,7 +18,7 @@ from homeassistant.helpers.template import Template
 from homeassistant.helpers.trace import trace_id_cv
 from homeassistant.loader import async_get_integration
 
-from .record import ATTACH, CAUSE, Ask, Record, covers
+from .record import ATTACH, CAUSE, Ask, Record, Run, covers
 from .unsure import MORE
 from .underway import Armed, ask_openly, waits
 
@@ -310,7 +310,10 @@ def _whose() -> None:
     def tracked(hass: HomeAssistant, ids: Any, action: Any, job_type: Any) -> Any:
         at, stage = ATTACH.get(), hass.data.get("bench")
         if stage is not None and at is not None and at[1] is not None:
-            stage.follows_of.setdefault(id(at[1]), set()).update([ids] if isinstance(ids, str) else ids)
+            ids = [ids] if isinstance(ids, str) else list(ids)
+            stage.follows_of.setdefault(id(at[1]), set()).update(ids)
+            if isinstance(at[0], Run) and stage.rec.led is not None:
+                stage.rec.led.listens(at[0], at[1], ids)
         return track(hass, ids, mine(action), job_type)
 
     event._async_track_state_change_event = tracked  # noqa: SLF001
