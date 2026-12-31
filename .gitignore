@@ -3,9 +3,9 @@ __pycache__/
 .DS_Store
 node_modules/
 tests/e2e/.state/
-ha/
-ha-demo/
-ha-ref/
+/ha/
+/ha-demo/
+/ha-ref/
 venv314/
 venvtest/
 tests/.results/
