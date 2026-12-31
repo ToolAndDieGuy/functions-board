@@ -18,7 +18,7 @@ whole home. Published through HACS. Read this before changing anything.
   slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: **the sandbox is Home Assistant's own core**, run sealed off in a process of its own, where it was a copy written by hand; **one
-  place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b14 and b15 weren't published. **It is being tried on a real home. No other new
+  place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b17: Explore starts with nothing under way, and the sandbox knows from Home Assistant's traces where a run is; every version has short release notes of its own (`docs/releases/`). b14 and b15 weren't published. **It is being tried on a real home. No other new
   feature goes into 0.39.**
 - **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
