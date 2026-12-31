@@ -33,6 +33,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from . import joined, services, websocket
+from .asrun import AsRun
 from .bench.host import Host, copied as bench_copied
 from .entities import BOARD_DEVICE, PLATFORMS, Hub
 from .checks import Checks
@@ -376,7 +377,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.static_digests.add(digest)
     board.static_digest = digest
     if board.bench is None:
-        board.bench = Host(hass, await hass.async_add_executor_job(bench_copied, cache))
+        board.bench = Host(hass, await hass.async_add_executor_job(bench_copied, cache), AsRun(hass, lambda: board.log))
     if not board.static:
         # backwards-compatible unversioned path for manual dashboard resources (no immutable caching)
         await hass.http.async_register_static_paths(

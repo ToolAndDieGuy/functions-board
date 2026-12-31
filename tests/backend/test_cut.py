@@ -11,6 +11,7 @@ FB_CUTS: how many (12; the weekly run 200); FB_CUT_SEED: the first; FB_CUT_LOST:
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from datetime import UTC, datetime
 import json
 import logging
@@ -78,6 +79,8 @@ class Home:
     def __init__(self, hass: HomeAssistant, freezer: Any, patch: pytest.MonkeyPatch, person: str) -> None:
         self.hass, self.freezer, self.patch, self.person = hass, freezer, patch, person
         self.did: list[tuple[float, str]] = []
+        self.acts: list[tuple[float, str]] = []  # what they had done to the rest of the home
+        self.all = [hass]  # those on this clock
 
     async def begin(self, autos: list[dict[str, Any]], states: dict[str, Any]) -> None:
         hass = self.hass
@@ -94,12 +97,16 @@ class Home:
                 hass.states.async_set(eid, state, attrs)
         assert await async_setup_component(hass, "template", {"template": {"binary_sensor": HELPERS}})
         assert await async_setup_component(hass, "script", {"script": {"cut": SCRIPT}})
+        # (each helper is what it is by the time they listen, whatever this machine is busy with)
+        await hass.async_block_till_done()
         assert await async_setup_component(hass, "automation", {"automation": [{"id": f"cut_{i}", "alias": f"Cut {i}", **a} for i, a in enumerate(autos)]})
         await hass.async_block_till_done()
 
     def _called(self, call: Any) -> None:
         if call.data["domain"] == "notify":
             self.did.append((round(self.now(), 1), call.data["service_data"]["message"]))
+        elif call.context.user_id is None:
+            self.acts.append((round(self.now(), 1), f"{call.data['domain']}.{call.data['service']}"))
 
     async def to(self, t: float) -> None:
         """All that is due by then, each at its own time."""
@@ -122,11 +129,11 @@ class Home:
 
     async def still(self) -> None:
         """Until all that this set off is done, or waits. (Home Assistant's own way for tests waits for a run in its delay too: for ever, with the clock standing)"""
-        hass, loop, idle = self.hass, self.hass.loop, 0
+        loop, idle = self.hass.loop, 0
 
         def busy() -> bool:
             # (what is done in a thread is a future that isn't a task: a run that waits is a task)
-            return bool(loop._ready) or any(h.when() <= loop.time() for h in loop._scheduled if not h.cancelled()) or any(not isinstance(f, asyncio.Task) and not f.done() for f in (*hass._tasks, *hass._background_tasks))  # noqa: SLF001
+            return bool(loop._ready) or any(h.when() <= loop.time() for h in loop._scheduled if not h.cancelled()) or any(not isinstance(f, asyncio.Task) and not f.done() for hass in self.all for f in (*hass._tasks, *hass._background_tasks))  # noqa: SLF001
 
         while idle < 3:
             await asyncio.sleep(0)
@@ -135,7 +142,9 @@ class Home:
     async def do(self, step: dict[str, Any]) -> None:
         """One thing that happens, as the sandbox would be told of it (play.py)."""
         hass, by = self.hass, Context(user_id=self.person) if step.get("whose") else Context()
-        if step["do"] == "call":
+        if step["do"] == "fire":  # (at home alone: before it is cut)
+            hass.bus.async_fire(step["event"], step.get("data") or {}, context=by)
+        elif step["do"] == "call":
             dom, svc = step["svc"].split(".")
             await hass.services.async_call(dom, svc, {"entity_id": step["ids"]}, blocking=False, context=Context(user_id=self.person))
         else:
@@ -279,20 +288,10 @@ def a_history(r: random.Random, autos: int, until: int) -> list[tuple[float, dic
 BEGIN = {DOOR: ("off", {"n": 0}), DARK: ("off", {"n": 0}), TEMP: ("19", {"level": "low", "n": 0}), WAIT: ("60", {})}
 
 
-# (time goes on by a little whenever anyone asks what it is, as anywhere)
-@pytest.mark.freeze_time(T0, auto_tick_seconds=1e-6)
-@pytest.mark.parametrize("seed", range(SEED, SEED + N))
-async def test_a_history_cut_anywhere_goes_on_as_it_did(recorder_mock, hass: HomeAssistant, host: Host, freezer, monkeypatch, hass_admin_user, seed: int) -> None:
-    r = random.Random(seed)
-    autos = [an_automation(r) for _ in range(r.choice([1, 2]))]
-    until = 600
-    steps = a_history(r, len(autos), until)
-    # (anywhere between two moments; and right before something is done, so that it is the first thing the scenario does)
-    cuts = sorted({*(GRID * r.randrange(1, until // GRID) - OFF / 2 for _ in range(4)), *random.Random(f"{seed}/cuts").sample([t for t, _ in steps if t > GRID], 2)})
-    home = Home(hass, freezer, monkeypatch, hass_admin_user.id)
-    await home.begin(autos, BEGIN)
-    tried = {}
-    left = list(steps)
+async def cut_up(hass: HomeAssistant, host: Host, home: Home, autos: list[dict[str, Any]], steps: list[tuple[float, dict[str, Any]]], cuts: list[float], until: float, ways: Callable[[float, dict[str, Any]], dict[str, dict[str, Any]]], begin: dict[str, Any] = BEGIN) -> list[tuple[float, str, list[Any], tuple[Any, ...]]]:
+    """The history as it goes at home, and what the sandbox says comes of the rest of it from each of these moments on. ways: what it is told of the moment."""
+    await home.begin(autos, begin)
+    tried, left = {}, list(steps)
     for cut in [*cuts, until]:
         while left and left[0][0] < cut:
             t, step = left.pop(0)
@@ -304,16 +303,133 @@ async def test_a_history_cut_anywhere_goes_on_as_it_did(recorder_mock, hass: Hom
         else:
             here = round(home.now(), 3)
             what, todo = scenario(autos, home.states(), await async_sources(hass, [HELD, LEFT]), here, left, until)
-            # (and the same with nothing looked up: what isn't known is said, and nothing made up for it)
-            blind = {**what, "states": {k: {x: y for x, y in s.items() if x != "live"} for k, s in what["states"].items()}, "past": {k: {} for k in what["states"]}}
-            some = {f"l{cut}/{i}": {**what, "states": lost(random.Random(f"{seed}/{cut}/{i}"), what["states"])} for i in range(LOST)}
-            sets = {f"s{cut}": what, f"b{cut}": blind, **some}
+            sets = {f"{cut}/{name}": one for name, one in ways(cut, what).items()}
             answers = await host.play("h", sets, [{"set": key, "steps": todo} for key in sets])
-            tried[cut] = (len(home.did), [outcome(a, here) for a in answers])
-    wrong = []
-    for cut, (before, both) in tried.items():
-        real = home.did[before:]
-        for name, (did, doubt, why) in zip(("with all that was recorded", "with nothing looked up", *(f"with some of it lost, {i}" for i in range(LOST))), both, strict=True):
-            if not held(real, did, doubt):
-                wrong.append(f"cut at {cut}, {name}: at home {real}, in the sandbox {did}, sure until {doubt} ({why})")
+            # (one that isn't said to be the home's own is taken as it is told: a history that came in all the same would hide what the sandbox makes of having none)
+            assert not host.past([key for key, one in sets.items() if not any(s.get("live") for s in one["states"].values())]), "something was looked up"
+            tried[cut] = (len(home.did), {key.partition("/")[2]: outcome(a, here) for key, a in zip(sets, answers, strict=True)})
+    return [(cut, name, home.did[before:], said) for cut, (before, all_) in tried.items() for name, said in all_.items()]
+
+
+def blind(what: dict[str, Any]) -> dict[str, Any]:
+    """The same with nothing looked up: what isn't known is said, and nothing made up for it."""
+    return {**what, "states": {k: {x: y for x, y in s.items() if x != "live"} for k, s in what["states"].items()}}
+
+
+# (time goes on by a little whenever anyone asks what it is, as anywhere)
+@pytest.mark.freeze_time(T0, auto_tick_seconds=1e-6)
+@pytest.mark.parametrize("seed", range(SEED, SEED + N))
+async def test_a_history_cut_anywhere_goes_on_as_it_did(recorder_mock, hass: HomeAssistant, host: Host, freezer, monkeypatch, hass_admin_user, seed: int) -> None:
+    r = random.Random(seed)
+    autos = [an_automation(r) for _ in range(r.choice([1, 2]))]
+    until = 600
+    steps = a_history(r, len(autos), until)
+    # (anywhere between two moments; and right before something is done, so that it is the first thing the scenario does)
+    cuts = sorted({*(GRID * r.randrange(1, until // GRID) - OFF / 2 for _ in range(4)), *random.Random(f"{seed}/cuts").sample([t for t, _ in steps if t > GRID], 2)})
+
+    def ways(cut: float, what: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        return {
+            "with all that was recorded": what,
+            "with nothing looked up": blind(what),
+            **{f"with some of it lost, {i}": {**what, "states": lost(random.Random(f"{seed}/{cut}/{i}"), what["states"])} for i in range(LOST)},
+        }
+
+    told = await cut_up(hass, host, Home(hass, freezer, monkeypatch, hass_admin_user.id), autos, steps, cuts, until, ways)
+    wrong = [f"cut at {cut}, {name}: at home {real}, in the sandbox {did}, sure until {doubt} ({why})" for cut, name, real, (did, doubt, why) in told if not held(real, did, doubt)]
     assert not wrong, f"history {seed}:\n" + "\n".join(wrong) + "\n" + json.dumps({"autos": autos, "steps": steps}, indent=1)
+
+
+def on_door(to: str = "on", **more: Any) -> dict[str, Any]:
+    return {"trigger": "state", "entity_id": DOOR, "to": to, **more}
+
+
+def door(state: str) -> dict[str, Any]:
+    return {"do": "set", "id": DOOR, "state": state, "attrs": {"n": 1}}
+
+
+def temp(level: str) -> dict[str, Any]:
+    return {"do": "set", "id": TEMP, "state": "21", "attrs": {"level": level, "n": 0}}
+
+
+IF_LEFT = {"if": [{"condition": "state", "entity_id": LEFT, "state": "on"}], "then": [says("on by then")], "else": [says("not yet")]}
+IF_HELD = {"if": [{"condition": "state", "entity_id": HELD, "state": "on"}], "then": [says("on by then")], "else": [says("not yet")]}
+IF_FLAG = {"if": [{"condition": "state", "entity_id": FLAG, "state": "on"}], "then": [says("on by then")], "else": [says("not yet")]}
+SETS_FLAG = {"action": "input_boolean.turn_on", "target": {"entity_id": FLAG}}
+# what random histories found, each as small as it gets: the automations, what happens, where it is cut, and what of it is known. sure: it can be told
+FOUND: dict[str, dict[str, Any]] = {
+    "a helper that waits hears of a door before the automation does": {
+        "autos": [{"mode": "single", "triggers": [on_door()], "actions": [IF_LEFT]}],
+        "steps": [(171.0, door("on"))], "cut": 100.2, "sure": True,
+    },
+    "of two that wait, the first is told first, however long the other may have been waiting": {
+        "autos": [{"mode": "single", "triggers": [on_door(**{"for": 60})], "actions": [SETS_FLAG]}, {"mode": "single", "triggers": [on_door(**{"for": 60}), on_door(**{"for": 200})], "actions": [IF_FLAG]}],
+        "steps": [(80.0, door("on"))], "cut": 100.2, "until": 200, "sure": True,
+    },
+    "a run that had to wait for its turn didn't begin when it was started": {
+        "autos": [{"mode": "queued", "triggers": [on_door(), on_door("off")], "actions": [SETS_FLAG, {"delay": 30}, says("done")]}],
+        "steps": [(50.0, door("on")), (72.0, door("off"))], "cut": 90.2, "ways": blind, "sure": False,
+    },
+    "a run that waits for something looks again when it is told of it, and goes by what isn't known then": {
+        "autos": [{"mode": "single", "triggers": [on_door()], "actions": [{"wait_template": "{{ (now() - states.sensor.temp.last_reported).total_seconds() > 40 }}", "timeout": 100}, says("done")]}],
+        "steps": [(20.0, temp("low")), (30.0, door("on")), (50.0, temp("high"))], "cut": 65.2, "sure": False,
+        "ways": lambda what: {**what, "states": {**what["states"], TEMP: {k: v for k, v in what["states"][TEMP].items() if k in ("state", "attributes", "last_changed")}}},
+    },
+    "a number worked out from another too, which was something else by then": {
+        "autos": [{"mode": "single", "triggers": [{"trigger": "numeric_state", "entity_id": TEMP, "value_template": "{{ state.state | float - states('sensor.wait') | float }}", "above": 5, "for": 300}], "actions": [says("done")]}],
+        "steps": [(60.0, {"do": "set", "id": WAIT, "state": "10", "attrs": {}}), (120.0, temp("low")), (200.0, {"do": "set", "id": WAIT, "state": "100", "attrs": {}})], "cut": 300.2, "until": 480, "sure": False, "ways": blind,
+    },
+    "of two that are due at one moment, the one set first comes first: a trigger that waits ends the run before that has waited": {
+        "autos": [{"mode": "restart", "triggers": [{"trigger": "template", "value_template": "{{ states('sensor.temp') | float > 20 }}", "for": 60}, {"trigger": "numeric_state", "entity_id": TEMP, "above": 20}], "actions": [{"wait_for_trigger": [on_door()], "timeout": 60}, says("done")]}],
+        "steps": [(80.0, temp("high"))], "cut": 100.2, "sure": True,
+    },
+    "a helper that goes by now this and now that is told of a door before the automation, or after it": {
+        "autos": [{"mode": "single", "triggers": [on_door("off")], "actions": [IF_HELD]}],
+        "steps": [(20.0, door("on")), (171.0, door("off"))], "cut": 100.2, "sure": False,
+    },
+    "of two automations, the one that has been on for longer is told first, wherever it is written": {
+        "autos": [{"mode": "single", "triggers": [on_door()], "actions": [SETS_FLAG]}, {"mode": "single", "triggers": [on_door()], "actions": [IF_FLAG]}],
+        "steps": [(20.0, {"do": "call", "svc": "automation.turn_off", "ids": ["automation.cut_0"]}), (40.0, {"do": "call", "svc": "automation.turn_on", "ids": ["automation.cut_0"]}), (171.0, door("on"))], "cut": 100.2, "sure": True,
+    },
+}
+
+
+@pytest.mark.freeze_time(T0, auto_tick_seconds=1e-6)
+@pytest.mark.parametrize("name", list(FOUND))
+async def test_what_the_cuts_found(recorder_mock, hass: HomeAssistant, host: Host, freezer, monkeypatch, hass_admin_user, name: str) -> None:
+    case = FOUND[name]
+    autos = [{"conditions": [], **a} for a in case["autos"]]
+    [(_, _, real, (did, doubt, why))] = await cut_up(hass, host, Home(hass, freezer, monkeypatch, hass_admin_user.id), autos, case["steps"], [case["cut"]], case.get("until", 300), lambda _, what: {"": case.get("ways", dict)(what)})
+    assert real, "nothing came of it at home, so nothing was tried"
+    assert held(real, did, doubt), f"at home {real}, in the sandbox {did}, sure until {doubt} ({why})"
+    assert (doubt is None) is case["sure"], (doubt, why)
+
+
+def number(what: str) -> dict[str, Any]:
+    return {"trigger": "numeric_state", "entity_id": TEMP, "value_template": what}
+
+
+FROM_20 = "{{ (state.state | float(0) - 20) | abs }}"
+# a trigger that waits, what it goes by at first and what then. Each has been waiting since then, and nothing but what was before says so
+WAITING: dict[str, tuple[dict[str, Any], tuple[str, dict[str, Any]], tuple[str, dict[str, Any]]]] = {
+    "a number that is out of its bounds on either side of them": ({**number(FROM_20), "above": 5}, ("20", {}), ("30", {})),
+    "... and in them in between": ({**number(FROM_20), "below": 5}, ("30", {}), ("20", {})),
+    "a number that something else has a part in": ({**number("{{ state.state | float - states('sensor.wait') | float }}"), "above": 5}, ("60", {}), ("70", {})),
+    "an attribute that is a number": ({"trigger": "state", "entity_id": TEMP, "attribute": "level", "from": 0, "to": 1}, ("20", {"level": 0}), ("20", {"level": 1})),
+    "an attribute that is yes or no": ({"trigger": "state", "entity_id": TEMP, "attribute": "level", "from": False, "to": True}, ("20", {"level": False}), ("20", {"level": True})),
+    "a template that would be so of nearly anything": ({"trigger": "template", "value_template": "{{ states('sensor.temp') | int(0) % 2 == 0 }}"}, ("21", {}), ("30", {})),
+    "from none of these": ({"trigger": "state", "entity_id": TEMP, "not_from": ["a", "b"], "to": "30"}, ("20", {}), ("30", {})),
+}
+
+
+@pytest.mark.freeze_time(T0, auto_tick_seconds=1e-6)
+@pytest.mark.parametrize("name", list(WAITING))
+async def test_whether_one_is_waiting_is_never_guessed(recorder_mock, hass: HomeAssistant, host: Host, freezer, monkeypatch, hass_admin_user, name: str) -> None:
+    """What was before is known: told to the second. It isn't: that is said, whatever the trigger makes of a value."""
+    trigger, first, then = WAITING[name]
+    autos = [{"conditions": [], "mode": "single", "triggers": [{**trigger, "for": "00:05:00"}], "actions": [says("done")]}]
+    steps = [(120.0, {"do": "set", "id": TEMP, "state": then[0], "attrs": then[1]})]
+    told = await cut_up(hass, host, Home(hass, freezer, monkeypatch, hass_admin_user.id), autos, steps, [300.2], 480, lambda _, what: {"known": what, "blind": blind(what)}, {**BEGIN, TEMP: first})
+    for _, way, real, (did, doubt, why) in told:
+        assert real == [(420.0, "done")]
+        assert held(real, did, doubt), f"{way}: {did}, sure until {doubt} ({why})"
+        assert (doubt is None) is (way == "known"), (way, doubt, why)

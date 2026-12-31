@@ -38,6 +38,8 @@ MAX_PIECE = 60000
 SAVE_AFTER = 5.0
 # an edit looked at this long after a version was made active is part of that
 SAME_SWITCH = 900.0
+# ... and an edit is seen this long after it was made, at most
+SEEN_AFTER = 60.0
 CHECKS = "checks"
 # (0.39.0b9) functions merged into this one (merging.py): `version` has their names, `count` how many pieces came; code: undone
 # (taken back), or stopped (part of it, with why)
@@ -80,6 +82,10 @@ def differ(before: dict[str, Any], after: dict[str, Any]) -> dict[str, list[Any]
 def _acts(item: Any) -> Any:
     """A piece without what isn't its doing: a setting's value now, whether it is on (a pause turns it off)."""
     return {k: v for k, v in item.items() if k not in ("value", "on")} if isinstance(item, dict) else item
+
+
+def _config(item: Any) -> dict[str, Any] | None:
+    return item["cfg"] if isinstance(item, dict) and isinstance(item.get("cfg"), dict) else None
 
 
 class FunctionLog:
@@ -127,14 +133,18 @@ class FunctionLog:
         return self._blobs[label]
 
     async def _hold(self, label: str) -> dict[str, Any]:
-        """A function's pieces as last read, and those of each change: { last: { entity: piece } | None, changes: { id: … } }."""
+        """A function's pieces as last read, and those of each change: { last: { entity: piece } | None, changes: { id: … }, since }."""
         if label not in self._held:
             raw = await self._blob(label).read()
             raw = raw if isinstance(raw, dict) and raw.get("label") == label else {}
             self._held.setdefault(label, {
                 "last": raw["last"] if isinstance(raw.get("last"), dict) else None,
                 "changes": {k: v for k, v in raw["changes"].items() if isinstance(k, str) and isinstance(v, dict)} if isinstance(raw.get("changes"), dict) else {},
+                # (0.39.0b16) from when on every change of it was seen
+                "since": raw["since"] if isinstance(raw.get("since"), int | float) else time.time(),
             })
+            if raw and "since" not in raw:
+                self._save_blob(label)
         return self._held[label]
 
     @callback
@@ -193,7 +203,7 @@ class FunctionLog:
         self._looked.add(label)
         now = {k: v for k, v in items.items() if isinstance(v, dict)}
         if before is None:
-            held["last"] = now
+            held["last"], held["since"] = now, time.time()
             if edited:
                 self._add(label, changes.EDITED)
             self._save_blob(label)
@@ -252,6 +262,29 @@ class FunctionLog:
         """What a change was: { entity: [before, after] | None }, or None when it isn't kept."""
         return (await self._hold(label))["changes"].get(rid)
 
+    async def config_at(self, eid: str, then: float) -> dict[str, Any] | None:
+        """(0.39.0b16) A piece's config as it was then. None: that isn't known (it is in no function, it changed while Home Assistant was off, it wasn't kept)."""
+        for label in {*self.rows, *self._looked} if self.days else ():
+            held, rows = await self._hold(label), self.rows.get(label, [])
+            since = max(held["since"], time.time() - self.days * 86400, rows[0]["at"] if len(rows) >= MAX_ROWS else 0)
+            if eid not in (held["last"] or {}) or since > then:
+                continue
+            after = next((r for r in rows if r["at"] > then and eid in r.get("items", ())), None)
+            if after is None:
+                return _config(held["last"][eid])
+            was = (held["changes"].get(after["id"]) or {}).get(eid)
+            # (it is seen a while after it was made)
+            return _config(was[0]) if was and after.get("code") != "away" and after["at"] - then > SEEN_AFTER else None
+        return None
+
+    async def configs(self, eid: str) -> list[dict[str, Any]]:
+        """(0.39.0b16) Each config a piece had that is kept, the last first."""
+        out = []
+        for label in {*self.rows, *self._looked}:
+            held = await self._hold(label)
+            out += [one for r in reversed(self.rows.get(label, [])) for one in reversed((held["changes"].get(r["id"]) or {}).get(eid) or ())]
+        return [cfg for one in out if (cfg := _config(one)) is not None]
+
     async def keep(self, days: int) -> None:
         """How long it is kept, for every function. 0: nothing, and what there is goes."""
         self.days = days
@@ -260,7 +293,7 @@ class FunctionLog:
             self._trim(label)
         if not days:
             for label in {*self.rows, *self._held}:
-                self._held[label] = {"last": None, "changes": {}}
+                self._held[label] = {"last": None, "changes": {}, "since": time.time()}
                 self._save_blob(label)
         self._save()
 

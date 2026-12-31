@@ -119,6 +119,8 @@ export const engineTold = {
       case 'counting': return T('sbx_counting', { name });
       case 'underway': return T('sbx_underway', { name, t: timeText(e.began, { tz: this.tz, secs: true }) });
       case 'midrun': return T('sbx_midrun', { name });
+      case 'edited': return T('sbx_edited', { name });
+      case 'order': return T('sbx_order', { name, ent: this._name(e.what) });
       case 'already': return T('sbx_already', { name, state: e.state });
       case 'from_into': return T('sbx_from_into', { name, ent: this._name(e.ent), to: e.to, from: toList(e.from).join(', ') });
       case 'vague': return T('sbx_vague', { name, what: this._vagueWords(e.vague) });

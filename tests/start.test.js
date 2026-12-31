@@ -49,6 +49,12 @@ const lived = async (states, items, steps, { led = {}, expect = is('on'), withou
     const door = startOf(Object.assign(S('on', 60), was([600, 'off']), { ran: [[5000, 'state of x']] }), T0), off = startWith(door, { state: 'off' }), more = startWith(door, { attributes: { x: 2 } });
     check('0.39.0b16 start: made another, what led up to it is no longer its own; in another state, nor is since when and whose doing', ['was', 'ran', 'unkept', 'age', 'still', 'seen', 'whose'].every((k) => k in door && !(k in off)) && more.age === 60000 && !('was' in more) && startIf(door, 'off').age === 60000 && !('was' in startIf(door, 'off')), [off, more]);
     check('0.39.0b16 start: ... one put there by whoever asks is in the middle of nothing, since now', J(startNew(S('off', 60, { current: 2, mode: 'single' }), 'on')) === '{"state":"on","attributes":{"current":0,"mode":"single"},"all":true,"age":0,"still":0,"seen":0,"whose":1}');
+    // (0.39.0b16, an outside review) that one was running is so of the version there was: whichever way it goes, it goes along
+    const ver = startOf(startLed(S('on', 60), { was: [], unkept: [], ran: [[5000, 'state of x']], of: 'ab12' }), T0);
+    check('0.39.0b16 start: which version of an automation it is all of goes with it, into a check, out of one, and with another state', ver.of === 'ab12' && startKept(A, ver, true, T0).of === 'ab12' && asBegun(A, ver, 5e12).of === 'ab12' && startKnown(ver) && startWith(ver, { state: 'off' }).of === 'ab12' && startAgain({ [A]: ver }, { [A]: S('on') }, T0).start[A].of === 'ab12', ver);
+    check('0.39.0b16 start: ... one put there by whoever asks is of none, and what can\'t be a mark isn\'t one', !('of' in startNew(ver, 'on')) && !('of' in startOf(Object.assign({}, ver, { of: 'x'.repeat(99) }), T0)) && !('of' in startOf(Object.assign({}, ver, { of: 5 }), T0)));
+    const say = (code, more) => L.evidenceReason({ asked: null, gaps: [{ why: code, id: A, ...more }] }, (id) => 'N ' + id);
+    check('0.39.0b16 start: ... that it was another version, or that two things come in one moment, is said in words of its own', say('edited').includes('N ' + A) && /another version/.test(say('edited')) && /N light\.a/.test(say('order', { what: 'light.a' })) && say('edited') !== say('midrun'), [say('edited'), say('order', { what: 'light.a' })]);
     const read = (x) => (L.cleanCheck({ id: 'c', at: T0, start: { 'light.a': x }, steps: [{ op: 'next' }], expect: is('on') }, { stored: true }).cut || []).join();
     check('0.39.0b16 start: a part this board doesn\'t know is noticed, and a stored check that has one can\'t pass here', startKnown(a) && startKnown(door) && !startKnown(Object.assign({ whence: 1 }, a)) && read(door) === '' && read(Object.assign({ whence: 1 }, a)) === 'unknown' && read(Object.assign({}, door, { was: 'x' })) === 'unknown');
     const rows = startOf(Object.assign({}, door, { was: door.was.concat([['x'], door.was[0]]) }), T0), many = startOf(Object.assign({}, door, { was: Array.from({ length: 900 }, () => door.was[0]) }), T0);
@@ -141,6 +147,12 @@ const lived = async (states, items, steps, { led = {}, expect = is('on'), withou
     if (haHas('light/trigger.py', 'turned_on')) {
       const lit = { trigger: 'light.turned_on', target: { entity_id: 'light.b' }, options: { for: '00:05:00' } }, of = async (led, without) => { const items = auto([], [ON], [lit]), x = await lived({ 'light.b': S('on', 180) }, items, [wait(180)], { led, expect: is('off'), without }); return says(x.c, opts(x.all, items)); };
       check('0.39.0b16 start: ... the same of a trigger that names what happened', await of({ 'light.b': was([LONG, 'off']) }) === 'fail' && /^(fail|cant waiting)$/.test(await of({}, ['was'])), [await of({ 'light.b': was([LONG, 'off']) }), await of({}, ['was'])]);
+    }
+    if (haHas('media_player/trigger.py', 'paused_playing')) {
+      const M = 'media_player.m', items = auto([], [ON], [{ trigger: 'media_player.paused_playing', target: { entity_id: M }, options: { for: '00:05:00' } }]);
+      const of = async (before, without) => { const x = await lived({ [M]: S('paused', 180) }, items, [wait(180)], { led: { [M]: was([LONG, before]) }, expect: is('off'), without }); return says(x.c, opts(x.all, items)); };
+      const said = [await of('playing'), await of('idle'), await of('playing', ['was'])];
+      check('0.39.0b16 start: ... it is asked itself what it goes off from: a player paused since it played waits, one that didn\'t play doesn\'t, and where nobody knows which, that is said', said.join('; ') === 'fail; pass; cant waiting', said);
     }
 
     // what a wait that is running goes by is what it was when it began

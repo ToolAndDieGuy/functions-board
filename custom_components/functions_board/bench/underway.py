@@ -15,7 +15,8 @@ anywhere: one that came to nothing by then is no doubt."""
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 import datetime as dt
 import itertools
 import json
@@ -27,7 +28,9 @@ from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.template import Template, render_complex, result_as_boolean
 
 from .clock import Clock
+from .drafts import WATCHES, Drafts
 from .record import ATTACH, UNSAID, Run, quietly
+from .turns import goes_by
 from .unsure import CHANGED, DOING, MORE, NEVER, REPORTED, UPDATED, Watched, _aloud
 
 # how far back one is looked for that says only as it begins how long it waits
@@ -39,8 +42,6 @@ SOON = 2.0
 STEP, CALL = 0.05, 10.0
 # a state that no entity has
 NOBODY_KNOWS = "…"
-# what goes by the home's states and the time, and so can be played again. (What comes from elsewhere left nothing behind)
-WATCHES = {"state", "numeric_state", "template", "time", "time_pattern", "sun", "zone"}
 # what takes a run any time at all
 TAKES = ('"delay"', '"wait_template"', '"wait_for_trigger"', '"repeat"', '"script.', '"blueprint"')
 _N = itertools.count(1)
@@ -66,7 +67,7 @@ class Armed:
 
     def __init__(self, confs: list[Any], variables: Any, action: Any, begin: Callable[[list[Any], Any, Any], Awaitable[Any]]) -> None:
         self.confs, self.variables, self.action, self._begin = confs, variables, action, begin
-        self.counts: Any = None  # lets go of those that wait for something to have been so for a while
+        self.on: list[tuple[list[Any], Callable[[], None]]] = []  # those that are on, and what lets go of them
 
     def which(self, asked: Callable[[Any], bool]) -> list[Any]:
         return [c for c in self.confs if c.get("enabled", True) is not False and asked(c)]
@@ -76,6 +77,28 @@ class Armed:
         if not self.which(asked):
             return lambda: None
         return await self._begin(whose, [(as_if or c) if asked(c) else {**c, "enabled": False} for c in self.confs], action or self.action) or (lambda: None)
+
+
+    async def begin(self, who: str, *, apart: bool = False) -> None:
+        """All of them, one after the other as they are written: of two that go off at one moment, the first is told first. apart: any of them may be set up again."""
+        all_ = self.which(lambda _: True)
+        for some in [[c] for c in all_] if apart or any(waits(c) for c in all_) else [all_]:
+            self.on.append((some, await self._some(who, some)))
+
+    async def anew(self, who: str, asked: Callable[[Any], bool], in_place: Callable[[], Any]) -> None:
+        """Those of them set up again, each where it was."""
+        for n, (some, off) in enumerate(self.on):
+            if any(asked(c) for c in some):
+                with in_place():
+                    off()
+                    self.on[n] = some, await self._some(who, some)
+
+    async def _some(self, who: str, some: list[Any]) -> Callable[[], None]:
+        return await self.attach(who, lambda c: any(c is x for x in some))
+
+    def end(self) -> None:
+        for _, off in self.on:
+            off()
 
 
 class Version:
@@ -192,6 +215,7 @@ class Lead:
         self.stage, self.rec, self.hass, self.loop, self.now = stage, stage.rec, stage.hass, stage.hass.loop, Clock.now
         self.past = Past(stage, self.now)
         self.unsure: set[tuple[Any, int]] = set()  # whose trigger went by what isn't known, and which
+        self.drafts: Any = None  # those that were another version at home (drafts.py)
         self.home: dict[int, Any] = {}  # those who hear of nothing here
         self.fired: dict[str, list[tuple[float, dict[str, Any], Any]]] = {}  # an automation → when a trigger of it fired, and what it said
         self.read: set[str] = set()  # what of the home anything went by
@@ -216,11 +240,18 @@ class Lead:
         elif at is not None and at[1] is not None:
             self.unsure.add((at[0], id(at[1])))
 
+    def did(self, run: Run, *what: Any) -> None:
+        if self.drafts is not None:
+            self.drafts.did(run, *what)
+
     def looked(self, eid: str) -> None:
         """Somebody goes by how it was. A run that did may have got there a little later, and seen what came next."""
         self.read.add(eid)
+        run = self.rec.run_now()
+        if self.drafts is not None and run is not None and run.key in self.drafts.ids:
+            self.drafts.saw.add(eid)
         # (how it is itself, each run takes with it as it begins)
-        if (run := self.rec.run_now()) is not None and run.key != eid:
+        if run is not None and run.key != eid:
             until = Clock.now + (CALL if run.called else STEP)
             if any(Clock.now < t <= until and t < self.now for t in self.past.moments(eid)):
                 self.doubt()
@@ -274,26 +305,38 @@ class Lead:
 
     def asks(self) -> dict[str, Any]:
         """What of the time before it went by, for whoever can look that up: the entities, the runs, and how far back (ms)."""
-        runs, ids = sorted(self.runs), self.read | self.follows
-        return {"ids": sorted((ids | self.runs.keys()) - {"bench.nothing"}), "runs": runs, "back": round((self.now - self.first) * 1000)}
+        runs, ids, drafts = self.runs.keys() | self.drafts.ids, self.read | self.follows, self.drafts
+        return {
+            "ids": sorted((ids | runs) - {"bench.nothing"}), "runs": sorted(runs), "back": round((self.now - self.first) * 1000),
+            **({"did": drafts.told()} if drafts.asis else {"home": True} if drafts.ids and not drafts.quiet() else {}),
+        }
 
     # ---- all of it
     async def go(self) -> None:
+        # (there from here on, so that whoever listens now is told apart from it)
+        event.async_track_state_change_event(self.hass, ["bench.nothing"], lambda _: None)
         await self.helpers()
+        self.drafts = drafts = Drafts(self)
         rec, kept, held = self.rec, self.rec.keep(), {}
         for who, armed in self.stage.armed.items():
-            if (confs := armed.which(waits)) and (on := self.since(who)) is not None:
-                held[who] = armed, max(on, self.now - 1 - self.far(armed, confs))
+            if (on := self.since(who)) is None:
+                continue
+            confs, far = armed.which(waits), lambda confs, armed=armed: self.far(armed, confs) if confs else 0
+            if who in drafts.ids:
+                held[who] = armed, drafts.begins(who, on, far(confs)), lambda c: waits(c) or drafts.hears(c)
+            elif confs:
+                held[who] = armed, max(on, self.now - 1 - far(confs)), waits
+        # (and what one that takes its time starts on: an edit of it is told of that, and a check of it is played again after one)
         for who, armed in self.stage.armed.items():
-            for conf in armed.which(lambda c, who=who: who in held and waits(c)):
+            for conf in armed.which(lambda c, who=who: (who in held and held[who][2](c)) or (self.takes(who) and drafts.hears(c))):
                 self.follows |= self.stage.follows_of.get(id(conf), set())
-        self.runs = {eid: r for eid in self.stage.items if (r := self.running(eid)) is not None}
-        if not held and not self.runs:
+        self.runs = {eid: r for eid in self.stage.items if eid not in drafts.ids and (r := self.running(eid)) is not None}
+        if not held and not self.runs and not drafts.ids:
             return
         rec.led = self
         try:
             await self.played(held)
-            for who, (armed, on) in held.items():
+            for who, (armed, on, _) in held.items():
                 for conf in armed.which(waits):
                     if self.since(who) == NEVER or (who, id(conf)) in self.unsure or _worked_out(waits(conf)):
                         await self.may(who, armed, conf, on)
@@ -303,14 +346,13 @@ class Lead:
             rec.back(kept)
         self.told()
 
-    async def played(self, held: Mapping[str, tuple[Armed, float]]) -> None:
+    async def played(self, held: Mapping[str, tuple[Armed, float, Callable[[Any], bool]]]) -> None:
         """The triggers that wait and the runs that were going, all together."""
-        plan: list[tuple[float, Callable[[], Any]]] = []
-        for who, (armed, on) in held.items():
-            armed.counts()
+        plan: list[tuple[float, Callable[[], Any]]] = self.drafts.starts()
+        for who, (armed, on, asked) in held.items():
 
-            async def again(who: str = who, armed: Armed = armed) -> None:
-                armed.counts = await armed.attach(who, waits)
+            async def again(who: str = who, armed: Armed = armed, asked: Callable[[Any], bool] = asked) -> None:
+                await armed.anew(who, asked, self.in_place)
 
             plan.append((on, again))
         ents = {}
@@ -318,7 +360,7 @@ class Lead:
             for at, source in starts:
                 plan += self.begun(eid, at, source)
         for who in {*held, *self.runs}:
-            if who.startswith("automation.") and (ent := self.entity(who)) is not None:
+            if who.startswith("automation.") and who not in self.drafts.ids and (ent := self.entity(who)) is not None:
                 ents[who] = ent
 
                 async def fired(variables: dict[str, Any], context: Any = None, skip_condition: bool = False, who: str = who) -> None:
@@ -446,10 +488,11 @@ class Lead:
             ent._attr_is_on = was  # noqa: SLF001
             ent._async_template_startup(None)  # noqa: SLF001
 
-        self.let_go(ent)
         kept, self.rec.led, self.guessed = self.rec.keep(), self, False
         try:
-            await self.through([(begin, start)])
+            with self.in_place():
+                self.let_go(ent)
+                await self.through([(begin, start)])
             return ent._attr_is_on, self.guessed, min((round(h.when(), 2) for h in self.loop._scheduled if not h.cancelled() and id(h) not in there), default=None)  # noqa: SLF001
         finally:
             self.rec.led, self.guessed = None, None
@@ -462,13 +505,29 @@ class Lead:
             ent._delay_cancel()  # noqa: SLF001
             ent._delay_cancel = None  # noqa: SLF001
 
+    @contextmanager
+    def in_place(self) -> Iterator[None]:
+        """Whoever listened first is told first: a helper is on by the time an automation that starts on the same door asks. What is set up again here was there all
+        along, and is told where it was."""
+        was = {eid: list(jobs) for eid, jobs in self._told().items()}
+        yield
+        for eid, jobs in self._told().items():
+            before, now = was.get(eid, []), {id(job) for job in jobs}
+            there = {id(job) for job in before}
+            if (at := next((i for i, job in enumerate(before) if id(job) not in now), None)) is not None:
+                at = sum(id(job) in now for job in before[:at])
+                stay = [job for job in jobs if id(job) in there]
+                jobs[:] = [*stay[:at], *(job for job in jobs if id(job) not in there), *stay[at:]]
+
+    def _told(self) -> dict[str, list[Any]]:
+        """An entity → who is told of it, in turn: Home Assistant's own lists."""
+        return self.hass.data[event._TRACK_STATE_CHANGE_DATA].callbacks  # noqa: SLF001
+
     # ---- the clock put back
     async def through(self, plan: Iterable[tuple[float, Callable[[], Any]]], only: set[str] | None = None) -> None:
         """From the first of these until the scenario begins: each done at its time, and everything (only: these) as it was, and told to those who weren't
         there before."""
         states, past = self.hass.states, self.past
-        # (there from here on, so that whoever listens now is told apart from it)
-        event.async_track_state_change_event(self.hass, ["bench.nothing"], lambda _: None)
         self.home = {id(job): job for job in self._jobs(None)}
         plan = sorted(plan, key=lambda x: x[0])
         begin = min((t for t, _ in plan), default=self.now)
@@ -503,8 +562,7 @@ class Lead:
 
     def _jobs(self, eid: str | None) -> list[Any]:
         """Who listens to it (None: to anything): Home Assistant's own lists."""
-        by = self.hass.data[event._TRACK_STATE_CHANGE_DATA].callbacks  # noqa: SLF001
-        return [*(job for e, jobs in list(by.items()) if eid in (None, e) for job in jobs), *(x[0] for x in self.hass.bus._listeners.get("state_changed", ()))]  # noqa: SLF001
+        return [*(job for e, jobs in list(self._told().items()) if eid in (None, e) for job in jobs), *(x[0] for x in self.hass.bus._listeners.get("state_changed", ()))]  # noqa: SLF001
 
     def becomes(self, eid: str, t: float) -> None:
         old, new = self.past.at(eid, t - 1e-6), self.past.at(eid, t)
@@ -580,7 +638,7 @@ class Lead:
         for eid in sorted(self.stage.follows_of.get(id(conf), ())):
             if self.past.began.get(eid) is None:
                 continue
-            if read and self.vague(eid, conf):
+            if read and (self.vague(eid, conf) or self.beside(eid, conf)):
                 return True, []
             state, all_ = self.past.known(eid)
             # (one that names no state starts on any change of it)
@@ -594,7 +652,7 @@ class Lead:
                 known, exact = max(known, on), known < self.now and known in self.past.moments(eid)
                 st = quietly(lambda eid=eid, known=known: State(eid, str((x := self.past.at(eid, known) or self.past.began[eid]).state), dict(x.attributes), validate_entity_id=False))
                 # (where nobody knows since when it had that state, it may have had it before that too)
-                was = _may_have_been(st, conf, by_state) + ([st] if by_state and self.past.versions(eid)[-1].since is None else [])
+                was = _may_have_been(st, conf, by_state, self.stage.classes.get(conf["platform"])) + ([st] if by_state and self.past.versions(eid)[-1].since is None else [])
                 for then in was:
                     due = await self.world(who, armed, conf, max(there, min(on, known - 3)), {eid: [(known, then)]}, as_if=ages)
                     if due is not None and (ages or not exact):
@@ -618,7 +676,7 @@ class Lead:
                 self.counted(who)
 
         async def listen() -> None:
-            off.append(await armed.attach(me, lambda c: c is conf, over, as_if))
+            off.append(await armed.attach(me, lambda c: c is conf, over, _open(as_if or conf)))
 
         self.past.instead = instead or {}
         try:
@@ -652,6 +710,10 @@ class Lead:
             return self.rec.is_dim(eid, attr) or (MORE in dim and attr not in self.past.began[eid].attributes)
         return "" in dim or bool(conf.get("value_template")) or conf["platform"] in self.stage.classes
 
+    def beside(self, eid: str, conf: Any) -> bool:
+        """Does it work out its number from others too? (What those may have been is no question that can be put to it.)"""
+        return isinstance(tpl := conf.get("value_template"), Template) and conf["platform"] == "numeric_state" and any(x != eid for x in set().union(*goes_by(tpl)))
+
     def counted(self, who: str) -> None:
         """It may have been counting, and that would be over now."""
         self.rec.add("note", who, cause=None, code="counting", gap="waiting", warn=True)
@@ -660,13 +722,13 @@ class Lead:
     # ---- the runs
     async def reconcile(self) -> None:
         """Those that are going now are the ones that were at home; or it isn't known what those do from here on."""
-        rec, bad = self.rec, {eid for eid, (_, starts) in self.runs.items() if not starts and self.stage.said(eid).get("ran") is None}
+        rec, bad = self.rec, {eid for eid, (_, starts) in self.runs.items() if not starts and self.stage.said(eid).get("ran") is None} | self.drafts.settle()
         while True:
             going: dict[str, list[Run]] = {}
             for r in rec.runs.values():
                 if r.taken and not r.over:
                     going.setdefault(r.key, []).append(r)
-            out = {eid for eid, rs in going.items() if eid not in self.runs or eid in bad}
+            out = {eid for eid, rs in going.items() if (eid not in self.runs and eid not in self.drafts.ids) or eid in bad}
             for eid, (n, starts) in self.runs.items():
                 rs = going.get(eid, [])
                 unsure = any(r.unsure for r in (rs if n is not None else rec.runs.values()) if r.key == eid)
@@ -691,8 +753,9 @@ class Lead:
             return not queued or (CHANGED not in times and any(abs(r.t0 - self.past.began[eid].last_changed.timestamp()) <= SOON for r in runs))
         if UPDATED in times:
             return not queued
-        last = max((r.t1 or r.t0 for r in runs), default=NEVER)
-        return abs(self.past.began[eid].last_updated.timestamp() - last) <= (CALL if any(r.called for r in runs) else SOON)
+        # (a run that called something may have ended later at home, for as long as that took. None began later for it)
+        last, moments = self.past.began[eid].last_updated.timestamp(), [m for r in runs for m in ((r.t0, SOON), *([(r.t1, CALL if r.called else SOON)] if r.t1 else []))]
+        return any(abs(last - at) <= by for at, by in moments) and all(at <= last + by for at, by in moments)
 
     def told(self) -> None:
         """The scenario begins: what goes on from before, and what of that isn't known."""
@@ -700,8 +763,11 @@ class Lead:
         rec.runs = {k: r for k, r in rec.runs.items() if r.taken and not r.over}
         for r in rec.runs.values():
             r.cause = rec.add("note", r.key, cause=None, code="underway", began=round(r.t0 * 1000))
+        if not self.drafts.ids & {*self.bad}:
+            self.drafts.differ()
         for eid in self.bad:
-            rec.add("note", eid, cause=None, code="midrun", gap="midrun", warn=True)
+            why = "edited" if eid in self.drafts.ids else "midrun"
+            rec.add("note", eid, cause=None, code=why, gap=why, warn=True)
             rec.doubt()
 
 
@@ -711,6 +777,15 @@ def _for(conf: Mapping[str, Any], seconds: float) -> dict[str, Any]:
     return {**conf, **told} if conf.get("for") else {**conf, "options": {**conf["options"], **told}}
 
 
+def _open(conf: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The same, but that a number it works out from what nobody knows (NOBODY_KNOWS) is out of its bounds. What a template would make of it can't be found by
+    trying some: there is always another."""
+    if conf["platform"] != "numeric_state" or not isinstance(tpl := conf.get("value_template"), Template):
+        return conf
+    out = -1e9 if conf.get("above") is not None else 1e9
+    return {**conf, "value_template": Template(f"{{% if state.state == '{NOBODY_KNOWS}' or '{NOBODY_KNOWS}' in state.attributes %}}{out}{{% else %}}{tpl.template}{{% endif %}}", tpl.hass)}
+
+
 def _worked_out(value: Any) -> bool:
     """Is it said by a template?"""
     if isinstance(value, Mapping):
@@ -718,23 +793,39 @@ def _worked_out(value: Any) -> bool:
     return isinstance(value, Template) or (isinstance(value, str) and "{" in value)
 
 
-def _may_have_been(st: State, conf: Mapping[str, Any], by_state: bool) -> list[State]:
+def ask_openly(cls: Any) -> None:
+    """A trigger with a class of its own says itself whether it goes off as this becomes that. From what nobody knows, it may."""
+    asks = getattr(cls, "is_valid_transition", None)
+    if asks is None or getattr(asks, "open", False):
+        return
+
+    def may(self: Any, was: State, now: State) -> bool:
+        return quietly(lambda: was.state == NOBODY_KNOWS or NOBODY_KNOWS in was.attributes) or bool(asks(self, was, now))
+
+    may.open = True  # type: ignore[attr-defined]
+    cls.is_valid_transition = may
+
+
+def _may_have_been(st: State, conf: Mapping[str, Any], by_state: bool, cls: Any = None) -> list[State]:
     """What it may have been before it was this: any that this trigger may take for another. By its state, or by the rest of it."""
-    said = [*dict.fromkeys(x for k, v in {**conf, **(conf.get("options") or {})}.items() if k not in ("platform", "entity_id", "target", "for", "id", "alias", "attribute", "options", "variables", "enabled") for x in _texts(v))][:8]
+    if (conf["platform"] == "numeric_state" and conf.get("value_template")) or getattr(getattr(cls, "is_valid_transition", None), "open", False):
+        # (anything that its template makes a number out of bounds of, or that it goes off from: _open, ask_openly)
+        return [State(st.entity_id, NOBODY_KNOWS, st.attributes, validate_entity_id=False)] if by_state else [State(st.entity_id, st.state, {**st.attributes, NOBODY_KNOWS: ""}, validate_entity_id=False)]
+    if conf["platform"] == "state":
+        # (one of each kind there is: by which of what it names it is, and one that it doesn't name. Two of each: it may be the one that it is now)
+        kinds: dict[tuple[bool, ...], list[Any]] = {}
+        named = [v if isinstance(v, (list, tuple, set)) else [v] for k in ("from", "not_from", "to", "not_to") if (v := conf.get(k)) is not None]
+        for x in (NOBODY_KNOWS, "off", "on", *(v for vs in named for v in vs)):
+            if len(of := kinds.setdefault(tuple(x in vs for vs in named), [])) < 2 and not any(type(x) is type(y) and x == y for y in of):
+                of.append(x)
+        some = [x for of in kinds.values() for x in of]
+        if by_state:
+            return [State(st.entity_id, x, st.attributes, validate_entity_id=False) for x in some if isinstance(x, str) and x != st.state]
+        return [State(st.entity_id, st.state, {k: v for k in (*st.attributes, NOBODY_KNOWS)}, validate_entity_id=False) for v in (None, *some)]
+    # (what is left is a number with bounds, or a device that became this or that: beyond either bound, and something else)
     if by_state:
-        return [State(st.entity_id, x, st.attributes, validate_entity_id=False) for x in dict.fromkeys((NOBODY_KNOWS, "-1000000000", "1000000000", "off", "on", *said)) if x != st.state]
-    return [State(st.entity_id, st.state, a, validate_entity_id=False) for v in (None, -1e9, 1e9, *said) if (a := {k: v for k in (*st.attributes, NOBODY_KNOWS)}) != st.attributes]
-
-
-def _texts(value: Any) -> Iterable[str]:
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, Mapping):
-        for v in value.values():
-            yield from _texts(v)
-    elif isinstance(value, (list, tuple, set)):
-        for v in value:
-            yield from _texts(v)
+        return [State(st.entity_id, x, st.attributes, validate_entity_id=False) for x in (NOBODY_KNOWS, "-1000000000", "1000000000") if x != st.state]
+    return [State(st.entity_id, st.state, dict.fromkeys((*st.attributes, NOBODY_KNOWS), v), validate_entity_id=False) for v in (None, -1e9, 1e9)]
 
 
 async def lead_up(stage: Any) -> None:

@@ -12,9 +12,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import label_registry as lr
 
 from custom_components.functions_board import version_check
+from custom_components.functions_board.asrun import AsRun, version
 from custom_components.functions_board.const import CHECK_ANSWERS
 from custom_components.functions_board.fnlog import FunctionLog, differ
 from custom_components.functions_board.prints import canon, short_hash
+from custom_components.functions_board.reader import steps_now
 
 from fb_home import edit_auto, put_checks
 from test_entities import _home, _look
@@ -264,3 +266,39 @@ async def test_a_switch_that_rewrote_a_shared_piece_has_it_in_its_row(hass: Home
     await hass.async_block_till_done()
     rows = [r for r in (await _ask(ws, "log", label=label))["rows"] if r["kind"] == "version_made_active"]
     assert rows[0]["code"] == "shared" and rows[0]["why"] == "Porch on; Garden" and "code" not in rows[1] and "why" not in rows[1]
+
+
+async def test_which_version_the_home_had_at_a_moment(hass: HomeAssistant, tmp_path: Path, freezer) -> None:
+    """(0.39.0b16) What an automation was in the middle of is so of the version there was then: Home Assistant says it of the one it runs, for as long as it has
+    had that; the list of changes of those before; and where neither does, nobody says one."""
+    home = await _home(hass, tmp_path)
+    log, eid, asrun = home.board.log, "automation.porch_on", AsRun(hass, lambda: home.board.log)
+    await _look(home)
+    first, at = steps_now(hass, eid), [time.time()]
+    log._held[home.label]["since"] = at[0]
+    for mode in ("queued", "parallel"):
+        freezer.tick(1000)
+        await edit_auto(home, "a1", mode=mode)
+        await _look(home)
+        at.append(time.time())
+    freezer.tick(1000)
+    had = [await asrun.at(eid, t) for t in (at[0] + 500, at[1] + 500, at[2] + 500, time.time())]
+    modes = [None if cfg is None else cfg.get("mode", "none") for cfg in had]
+    assert modes == [first.get("mode", "none"), "queued", "parallel", "parallel"] and first.get("mode") not in ("queued", "parallel")
+    # by its mark, which says nothing of its name; the one that is running, and one of those before
+    assert (await asrun.of(eid, version({**first, "alias": "Another name"})))["actions"] == first["actions"] and (await asrun.of(eid, version(steps_now(hass, eid))))["mode"] == "parallel"
+    # nobody can say: before it was all seen, right before an edit was, one that changed while Home Assistant was off, one in no function, one nobody has
+    assert await asrun.at(eid, at[0] - 5) is None and await asrun.at(eid, at[1] - 5) is None and await asrun.of(eid, "0") is None
+    assert await log.config_at("automation.elsewhere", at[1] + 500) is None
+    log.rows[home.label][-1]["code"] = "away"
+    assert await asrun.at(eid, at[1] + 500) is None
+    # (one made from a blueprint is in the list as what it was made from: which steps those were then isn't)
+    log.rows[home.label][-1]["code"], made = "", {"use_blueprint": {"path": "a.yaml", "input": {}}}
+    for one in log._held[home.label]["changes"].values():
+        one[eid] = [{**x, "cfg": made} for x in one.get(eid) or ()]
+    assert await log.config_at(eid, at[1] + 500) == made and await asrun.at(eid, at[1] + 500) is None
+    # ... and with no list, only the one that is running
+    alone = AsRun(hass)
+    assert await alone.at(eid, at[1] + 500) is None and (await alone.at(eid, time.time()))["mode"] == "parallel" and await alone.of(eid, version(first)) is None
+    await log.keep(0)
+    assert await asrun.at(eid, at[1] + 500) is None

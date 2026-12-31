@@ -436,12 +436,13 @@ jobs:
           FB_CLAIMS: "1500"
           FB_CLAIMS_SEED: ${{ github.run_id }}${{ matrix.part }}
         run: sh tests/run.sh --only '^claims$'
-      - name: 100 histories of a home, each cut in two at any moment (seed ${{ github.run_id }}${{ matrix.part }})
+      - name: 100 histories of a home, each cut in two at any moment, and 50 with an edit (seed ${{ github.run_id }}${{ matrix.part }}000)
         if: always()
         env:
           FB_CUTS: "100"
-          FB_CUT_SEED: ${{ github.run_id }}${{ matrix.part }}
-          FB_PY_K: history_cut
+          # (three digits of its own for each: the seeds of the next part begin after this one's)
+          FB_CUT_SEED: ${{ github.run_id }}${{ matrix.part }}000
+          FB_PY_K: history_cut or from_any_moment
         run: sh tests/run.sh --only '^backend$'
       - name: Reports
         if: failure()

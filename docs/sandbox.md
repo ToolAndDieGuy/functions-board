@@ -247,7 +247,11 @@ for five: it starts two minutes later, as it would at home. An automation in the
 Home Assistant before the scenario begins.
 
 Where your recorder doesn't have it, that isn't made up. The Timeline says that an automation *may have been waiting* or *may have been in the middle of a run*, from the moment it would matter, and a check
-that goes on past that says **can't tell**. That is so for what began before the oldest thing your recorder has, and for an MQTT sensor that turns itself off after a while.
+that goes on past that says **can't tell**. That is so for what began before the oldest thing your recorder has, for an MQTT sensor that turns itself off after a while, and for a sensor with more attributes than your recorder keeps (16 KB).
+
+An automation you have edited since is given a past of its own: what the old version was in the middle of isn't taken for the new one's. A saved check keeps which version it was made with, so it isn't misled after an edit either.
+
+**When two things happen in the same moment**, the order is Home Assistant's own: a helper worked out from a door is on before an automation that starts on that door asks for it. In a few cases that order can be either at home too (a template that goes by now this and now that), and then the Timeline says so, and what comes after isn't known.
 
 ## Settings
 

@@ -30,6 +30,7 @@ from homeassistant.helpers.trace import TraceElement, trace_id_cv
 from jinja2.runtime import Context, missing
 
 from .clock import Clock
+from .turns import Telling
 from .unsure import DOING, HELD, MORE, REPORTED, SOMEONE, TIMES, UPDATED, WHICH, Unsure, Watched, Whose
 
 # the line all that is done now comes of; who does it, where that is the person; and whose triggers are being listened for
@@ -119,11 +120,12 @@ def plain(value: Any, depth: int = 0) -> Any:
 class Run:
     """One run of an automation or a script, from when it was taken on."""
 
-    __slots__ = ("acted", "called", "cause", "cut", "error", "key", "noted", "on", "over", "saw", "stop", "t0", "t1", "taken", "trace", "triggered", "unsaid", "unsure", "vars", "waits", "wrong")
+    __slots__ = ("acted", "called", "cause", "cut", "error", "key", "noted", "on", "over", "saw", "stop", "t0", "t1", "taken", "told", "trace", "triggered", "unsaid", "unsure", "vars", "waits", "wrong")
 
     def __init__(self, key: str, trace: Any, cause: int | None) -> None:
         self.key, self.trace, self.cause, self.t0 = key, trace, cause, Clock.now
         self.t1: float | None = None  # when it was over
+        self.told: Any = None  # what everybody was being told of as it began (turns.py)
         self.cut = False  # stopped from outside it, before it was over
         self.unsure = False  # it went by what isn't known, before the scenario began (underway.py)
         self.called = False  # ... and it had something done then, which took who knows how long
@@ -194,6 +196,7 @@ class Record:
         # while what led up to the scenario is played (underway.py): nothing of it is written down, nobody is told what came of it, and what of it went by what
         # isn't known is its own to say
         self.led: Any = None
+        self.turns: Any = None  # who is told first (turns.py)
 
     def start(self) -> None:
         """From here on it is written down."""
@@ -437,6 +440,7 @@ class Bus(EventBus):
             if rec.led is not None:
                 return
             if event_type == "state_changed":
+                rec.turns.changed(event_data["entity_id"])
                 line = _changed(rec, event_data)
                 if event_data["new_state"] is not None:
                     event_data["new_state"] = rec.handed(event_data["new_state"])
@@ -462,11 +466,12 @@ class Bus(EventBus):
         if line is None:
             super()._async_dispatch(event_type, event_data, *args)
             return
-        token = CAUSE.set(line)
+        token, before, rec.turns.now = CAUSE.set(line), rec.turns.now, Telling()
         try:
             super()._async_dispatch(event_type, event_data, *args)
         finally:
             CAUSE.reset(token)
+            rec.turns.now = before
 
 
 def _changed(rec: Record, data: Any) -> int | None:
@@ -518,6 +523,7 @@ class States(StateMachine):
         if not rec.on or rec.led is not None:
             return rec.handed(state) if state is not None else None
         rec.seen.append(entity_id)
+        rec.turns.asked(entity_id)
         if state is None:
             rec.absent.add(entity_id)
             rec.doubt()
@@ -740,6 +746,7 @@ def install() -> None:
         if (rec := Record.now) is not None and rec.on and item_id:
             ATTACH.set(None)
             run = rec.runs[self.run_id] = Run(rec.names_of.get(self.key, self.key), self, cause)
+            run.told = rec.turns.now
             if UNSAID.get() == run.key:
                 run.unsaid = dict.fromkeys((rec.items.get(run.key) or {}).get("variables") or (), False)
             UNSAID.set(None)
@@ -758,6 +765,7 @@ def install() -> None:
             return await calls(self, domain, service, *args, **kwargs)
         if (run := rec.run_now()) is not None:
             run.called = True
+            rec.led.did(run, domain, service, (args[0] if args else kwargs.get("service_data")) or {}, kwargs.get("target") or {})
         return Blind(f"{domain}.{service}") if kwargs.get("return_response") else None
 
     async def runs(self: _ScriptRun) -> Any:

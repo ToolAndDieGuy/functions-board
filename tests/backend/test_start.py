@@ -5,6 +5,7 @@ FB_RECORD=1 writes that file anew from what the integration answers; then read t
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ import pytest
 from homeassistant import core
 from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.helpers.json import json_bytes
+from homeassistant.setup import async_setup_component
 
 from custom_components.functions_board.bench import home_of, unsure
 from custom_components.functions_board.const import DOMAIN
@@ -21,6 +23,7 @@ from custom_components.functions_board.pastevents import unkept
 
 from test_cut import DOOR, FLAG, GO, T0, TEMP, WAIT, Home, auto_enable_custom_integrations, expected_lingering_timers, says  # noqa: F401
 from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
 FILE = Path(__file__).parent.parent / "shared" / "start.json"
 # what a state of Home Assistant's is → what it is in a scenario's start (start.js); of a context: whose; None: it is told by the others, or is no part of how a
@@ -137,3 +140,42 @@ async def test_what_led_up_to_a_start_is_told_as_the_page_takes_it(recorder_mock
         FILE.write_text(json.dumps({**had, "cases": [*(c for c in had.get("cases", []) if c["name"] != name), got]}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     kept = next((c for c in json.loads(FILE.read_text(encoding="utf-8"))["cases"] if c["name"] == name), None)
     assert got == kept
+
+
+# one the recorder keeps, and beside it one that is too much for it: with that, it keeps none of them
+ALARM = {"alarm": True, "series": "x" * 17000}
+
+
+@pytest.mark.freeze_time(T0, auto_tick_seconds=1e-6)
+@pytest.mark.parametrize("asks", ["{{ state_attr('sensor.temp', 'alarm') }}", "{{ is_state('sensor.temp', '21') }}"], ids=["an attribute", "its state alone"])
+@pytest.mark.parametrize("later", [False, True], ids=["as it begins", "of a change after that"])
+async def test_attributes_that_were_too_many_for_the_recorder(recorder_mock, hass: HomeAssistant, hass_ws_client, freezer, monkeypatch, hass_admin_user, later: bool, asks: str) -> None:
+    """What the recorder has of it then is that it had none, as it has of one that had none."""
+    assert await async_setup_component(hass, "history", {})
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    auto = {"triggers": [{"trigger": "state", "entity_id": GO, "to": "on"}], "conditions": [{"condition": "template", "value_template": asks}], "actions": [says("alarm")], "mode": "single"}
+    home = Home(hass, freezer, monkeypatch, hass_admin_user.id)
+    await home.begin([auto], {TEMP: ("20", {"alarm": False})})
+    steps = [(400 if later else 200, {"do": "set", "id": TEMP, "state": "21", "attrs": ALARM}), (500, {"do": "call", "svc": "input_boolean.turn_on", "ids": [GO]})]
+    for t, step in steps:
+        await home.to(t)
+        await home.do(step)
+    assert [m for _, m in home.did] == ["alarm"]
+    await async_wait_recording_done(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "history/history_during_period", "start_time": datetime.fromtimestamp(home.at(300), UTC).isoformat(), "end_time": datetime.fromtimestamp(home.at(499), UTC).isoformat(), "entity_ids": [TEMP], "minimal_response": False, "no_attributes": False, "significant_changes_only": False})
+    rows = (await ws.receive_json())["result"][TEMP]
+    assert rows[-1]["s"] == "21" and rows[-1]["a"] == {}
+    states = {k: {"state": s["state"], "attributes": {}, "recorded": True} for k, s in home.states().items() if k in (GO, "automation.cut_0")} | {TEMP: {"state": rows[0]["s"], "attributes": rows[0]["a"], "recorded": True}}
+    states[GO]["state"] = "off"
+    went = [x for r in rows[1:] for x in ({"do": "advance", "ms": round((r["lu"] - home.at(300)) * 1000)}, {"do": "set", "id": TEMP, "state": r["s"], "attrs": r["a"], "whole": True, "recorded": True, "whose": 0})]
+    play = {"items": [{"id": "automation.cut_0", "cfg": {"id": "cut_0", "alias": "Cut 0", **auto}}], "now": home.at(300) * 1000, "states": states, "derived": {}, "full": False, "brief": False}
+    await ws.send_json_auto_id({"type": "functions_board/bench", "home": "h", "sets": {"s": play}, "plays": [{"set": "s", "steps": [*went, {"do": "call", "svc": "input_boolean.turn_on", "ids": [GO]}, {"do": "advance", "ms": 1000}]}]})
+    out = (await ws.receive_json())["result"]["plays"][0]
+    did = [e["data"]["message"] for e in out["log"] if e["kind"] == "call" and e.get("svc") == "notify.mark"]
+    if "alarm" in asks:
+        assert out["since"] and out["leaned"] == {TEMP: ["alarm"]}, out["log"]
+    else:
+        assert did == ["alarm"] and not out["since"], out["log"]

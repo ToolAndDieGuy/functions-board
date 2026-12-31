@@ -45,12 +45,25 @@ dt_util.utcnow = lambda: dt.datetime.fromtimestamp(Clock.now, dt.UTC)
 dt_util.now = lambda time_zone=None: dt.datetime.fromtimestamp(Clock.now, time_zone or dt_util.DEFAULT_TIME_ZONE)
 
 
+class Timer(asyncio.TimerHandle):
+    """Of two for one moment, the one that was set first is first. In a home, where time goes on while things are done, that one is due a little earlier: a door
+    that has been open for a minute, and a run that has waited one since the door opened."""
+
+    __slots__ = ("n",)
+
+    def __lt__(self, other: Any) -> bool:
+        return (self._when, self.n) < (other._when, other.n)
+
+    def __le__(self, other: Any) -> bool:
+        return self is other or self < other
+
+
 class Loop(asyncio.SelectorEventLoop):
     """asyncio's own, but for how it waits."""
 
     until: float | None = None
     arrived: asyncio.Future[None] | None = None
-    order = 0
+    timers = 0
 
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
@@ -67,6 +80,14 @@ class Loop(asyncio.SelectorEventLoop):
             handle._scheduled = False
             self._timer_cancelled_count -= 1
         return self._scheduled[0]._when if self._scheduled else None
+
+    def call_at(self, when: float, callback: Callable[..., Any], *args: Any, context: Any = None) -> asyncio.TimerHandle:
+        """asyncio's own, with whose turn it is of those that are due together."""
+        timer = Timer(round(when, 6), callback, args, self, context)
+        timer.n = self.timers = self.timers + 1
+        heapq.heappush(self._scheduled, timer)
+        timer._scheduled = True
+        return timer
 
     def run_in_executor(self, executor: object, func: Callable[..., Any], *args: Any) -> asyncio.Future[Any]:
         """Done here and now: a thread would be done some time, and here nothing waits for one."""

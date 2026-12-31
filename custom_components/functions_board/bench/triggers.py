@@ -20,7 +20,7 @@ from homeassistant.loader import async_get_integration
 
 from .record import ATTACH, CAUSE, Ask, Record, covers
 from .unsure import MORE
-from .underway import Armed, waits
+from .underway import Armed, ask_openly, waits
 
 # what goes by nothing but Home Assistant's own states, events and time
 OWN_TYPES = {"entity", "system", "helper", "service"}
@@ -233,9 +233,8 @@ def install() -> None:
         else:
             # (those that count how long something has been so by themselves: they are set up again as of before the scenario, underway.py)
             armed = stage.armed[who] = Armed(trigger_config, variables, action, begun)
-            others = await armed.attach(who, lambda c: not waits(c))
-            armed.counts = await armed.attach(who, waits)
-            remove = lambda: (others(), armed.counts())  # noqa: E731
+            await armed.begin(who, apart=who in (stage.play.get("drafted") or ()))
+            remove = armed.end
         if remove is None or stage is None:
             return remove
         n = next(_N)
@@ -249,11 +248,19 @@ def install() -> None:
 
     async def attach(hass: HomeAssistant, cls: Any, key: str, conf: Any, *args: Any) -> Any:
         hass.data["bench"].classes[key] = cls
+        ask_openly(cls)
         ATTACH.set((ATTACH.get() or (None, None))[:1] + (conf,))
         return await attach_cls(hass, cls, key, conf, *args)
 
     def wait(hass: HomeAssistant, template: Any, action: Any, variables: Any = None) -> Any:
-        remove, stage = wait_for(hass, template, action, variables), hass.data.get("bench")
+        stage, rec = hass.data.get("bench"), Record.now
+        # (looked at again whenever something changes, by the run that waits)
+        token = ATTACH.set((run, None)) if stage is not None and rec is not None and (run := rec.run_now()) is not None else None
+        try:
+            remove = wait_for(hass, template, action, variables)
+        finally:
+            if token is not None:
+                ATTACH.reset(token)
         if stage is None:
             return remove
         n = next(_N)
@@ -307,7 +314,14 @@ def _whose() -> None:
         return track(hass, ids, mine(action), job_type)
 
     event._async_track_state_change_event = tracked  # noqa: SLF001
-    event.TrackTemplateResultInfo.__init__ = lambda self, hass, templates, action, *args, **kwargs: begin(self, hass, templates, mine(action), *args, **kwargs)
+
+    def follows(self: Any, hass: HomeAssistant, templates: Any, action: Any, *args: Any, **kwargs: Any) -> None:
+        begin(self, hass, templates, mine(action), *args, **kwargs)
+        at, stage = ATTACH.get(), hass.data.get("bench")
+        if stage is not None and at is not None and at[1] is not None and isinstance(at[0], str):
+            stage.turns.own.setdefault(at[0], []).append(self)
+
+    event.TrackTemplateResultInfo.__init__ = follows  # type: ignore[method-assign]
 
 
 def _any_device() -> None:

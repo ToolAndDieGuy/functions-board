@@ -14,11 +14,11 @@ const CHECK = { id: 'dawn', name: 'Dawn', at: Date.parse('2026-01-12T09:50:00Z')
 // → compare(to): the dawn light's time typed in Edit, compared, the edit taken back and Edit closed. list: of each one, what
 // it answered (null: nothing to compare), what was asked to change meanwhile, how the home differs from before it (null: it
 // doesn't) and whether Undo and Redo would take what they would have
-async function comparing({ home, page, board }) {
+async function comparing({ home, page, board }, kept = CHECK) {
   const d = new Driver({ home, page }), list = [];
   // (a board takes a snapshot of its own five seconds after it opens: before the first comparison, or it falls in one of them)
   await home.settled({ looks: 6 });
-  await home.conn.ask({ type: 'functions_board/set_checks', label: home.labelOf.Garage, checks: [CHECK] });
+  await home.conn.ask({ type: 'functions_board/set_checks', label: home.labelOf.Garage, checks: [kept] });
   return { list, async compare(to) {
     const before = await home.picture(), steps = JSON.stringify(await board.steps());
     await d.openEdit(DAWN); await d.setTime(to);

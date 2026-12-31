@@ -89,6 +89,9 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
   a list written from memory.
 - **How things are now says nothing of how they came to be.** What was waiting or in the middle by then is played (`bench/underway.py`), from what the recorder has. Two histories that become one saved scenario and answer a
   question differently: keep what tells them apart, or don't answer (`tests/backend/test_cut.py`).
+- **What was so says of what it was so.** That a run is going, or is over, is so of the version of its automation the home had, and of no other (`of`, `asrun.py`): an edit is given a past of its own, played like any other (`bench/drafts.py`, `tests/backend/test_edited.py`). And "it can't have
+  been" is never found by trying a few likely values.
+- **A test by chance is let run until it stops finding things**, once, before anyone outside looks: the usual dozen showed none of five faults that a few hundred did.
 - **Never write down again what Home Assistant does.** The sandbox plays a scenario on its own core (`bench/`); beside it, ask Home Assistant. What is missing on the
   bench is set up there from Home Assistant's code, or the answer says that it isn't known. What the board writes itself is what only the board knows: what may be tried, how it is told, what a rule
   means. (Six rounds of outside findings were a hand-written copy doing a little less than Home Assistant.)
@@ -247,7 +250,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     what led up to one), `home_of.py`
     (what the home is like), `given.py` (what an answer rests on) and `marks.py` (a value's fingerprint, and whether it may be more than it looks). In the sealed process alone, never imported beside Home Assistant: `child.py` (its way in and out),
     `clock.py`, `home.py` (a home set up from Home Assistant's own core), `play.py` (a scenario's steps), `underway.py` (**what was under way as it begins**: what led up to it,
-    played), `record.py` (what happened, written down), `things.py` (stand-ins for devices), `calls.py`
+    played), `drafts.py` (an edit's own past, and what the home's version did meanwhile), `turns.py` (who is told of a thing first, and where that can't be known), `record.py` (what happened, written down), `things.py` (stand-ins for devices), `calls.py`
     (actions of what isn't here), `feeds.py` (sun, zones, scenes, groups, people, and every helper that follows something), `triggers.py` (doors for what only comes from outside), `unsure.py` (what isn't known, as whoever reads it gets
     it: noted however it is read), `mqtt.py`, `zwave.py`.
   - **in Home Assistant** (0.38.0): `entities.py` (`Hub`, `View`: how each function stands, for the entities and the
@@ -263,10 +266,10 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   - **what happened, kept or read** (0.39.0): `tplwatch.py` (`TemplateWatch`: when templates were last true, by
     listening only; and the one listener for runs, each automation's last ones kept with how they ended), `days.py` (a
     row a day for each automation: ran, failed, how long, stopped), `fnlog.py` (`FunctionLog`: what was changed about a
-    function, and what its checks said), `heard.py` (`Heard`: MQTT messages, webhooks and sentences, which Home
+    function, what its pieces were before that, and what its checks said), `heard.py` (`Heard`: MQTT messages, webhooks and sentences, which Home
     Assistant keeps nothing of), `pastevents.py` (the events its recorder kept, whose
     doing each recorded change was, and what led up to a moment), `traces.py` (one way to the runs it
-    keeps traces of), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
+    keeps traces of), `asrun.py` (`AsRun`: which version of an automation the home had, at a moment), `pairs.py` (which of two tellings of a run are one; twin of `lib/pairs.js`), `early.py` (each
     automation held to its own usual).
   - **what is worked out for the board**: `sources.py` (derived helper sources/rules, plus optional `include_templates`
     for Template Studio), `zwave.py` (a Z-Wave device's values, read from the node Z-Wave JS holds, including

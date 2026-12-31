@@ -4,8 +4,9 @@
 // sequences.test.js.)
 const { test, suite } = require('./fixtures');
 const { same, diff } = require('./home');
-const { DAWN, HOME, comparing } = require('./comparing');
+const { DAWN, HOME, CHECK, comparing } = require('./comparing');
 const { Driver } = require('../judge/driver');
+const L = require('../lib/board-lib');
 const { check, done } = suite('core-compare');
 
 test('0.39.0 A comparison between a pause, a rename and a delete changes nothing, and each is undone after as if nobody had compared', async ({ start }) => {
@@ -29,6 +30,18 @@ test('0.39.0 A comparison between a pause, a rename and a delete changes nothing
   const wrong = [];
   for (let k = pics.length - 2; k >= 0 && !wrong.length; k--) { await board.undo(); const now = await home.picture(); if (!same(now, pics[k])) wrong.push(k, diff(pics[k], now), await board.said()); }
   check('0.39.0b4 the delete, the rename, the resume and the pause are then undone one by one, each as it was', !wrong.length, wrong);
+});
+
+// (0.39.0b16, an outside review) what an automation is in the middle of as a check begins is so of the version the home had then. An edit has a past of its
+// own: at ten to five nothing had started the saved one, and the edited one had been started a minute before, by its new time
+test('0.39.0 An edit tried on a check is in the middle of what it would have been in the middle of, whatever the saved one was', async ({ start }) => {
+  const { home, page, board } = await start(HOME({ automations: { dawn: { alias: 'Dawn light', triggers: [{ trigger: 'time', at: '05:30:00' }], actions: [{ delay: { minutes: 3 } }, { action: 'input_boolean.turn_on', target: { entity_id: 'input_boolean.dawn_done' } }] } } }));
+  const { id, alias, description, ...does } = await home.stored(DAWN), of = L.textMark(L.canon(does)), hour = 36e5;
+  const auto = (more) => ({ state: 'on', attributes: { id, mode: 'single', current: 0, last_triggered: null }, all: true, age: hour, still: hour, seen: hour, whose: 0, was: [], ran: [], ...more });
+  const { compare } = await comparing({ home, page, board }, { ...CHECK, start: { ...CHECK.start, [DAWN]: auto({ of }) } });
+  await board.open('Garage');
+  const said = [await compare('04:49'), await compare('04:40')].map((x) => x.answer);
+  check('0.39.0b16 started a minute before the check begins, its three minutes are over two minutes in; started ten before, it was over by then, and how things are is as the check has it', said.join() === 'unchanged,newly broken', said);
 });
 
 // what Undo goes by, decided in 0.38.1 (#301) and asked about in a weekly audit since: how things are, not who touched them meanwhile. A

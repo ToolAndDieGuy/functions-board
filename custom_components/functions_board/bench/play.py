@@ -87,6 +87,7 @@ class Scenario:
         self.stage.rec.start()
         self.stage.feeds.begins()
         await underway.lead_up(self.stage)
+        self.stage.turns.begins()
         random.setstate(chance(0))  # (from here on they are the scenario's: how many were taken in setting up is no part of it)
 
     def end(self) -> None:
@@ -183,7 +184,10 @@ class Scenario:
             self.stage.rec.coming[eid] = sorted(untold)
         if s.get("recorded"):
             # (the recorder wrote down that it was another, and not all that it was: what it is made as is as it was)
-            unkept = self.stage.said(eid).get("unkept")
+            unkept, has = self.stage.said(eid).get("unkept"), self.stage.home.states.get(eid)
+            # (none at all, of one that has some: they may have been too many for it to keep any)
+            if not s.get("attrs") and any(k not in (unkept or ()) for k in {*(old.attributes if old else ()), *(has.attributes if has else ())}):
+                unkept = None
             attrs = {**{k: v for k, v in (old.attributes if old else {}).items() if k in MADE and k in (unkept or ())}, **attrs}
             self.stage.rec.unkept[eid] = {MORE} if unkept is None else {k for k in unkept if k not in attrs}
         # (what is itself worked out from others is so when they are. What was recorded is taken as it was: they have a row of their own)

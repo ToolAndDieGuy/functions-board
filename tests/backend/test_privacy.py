@@ -454,7 +454,7 @@ BANNED_MODULES = (
 LISTENS = ("heard.py: homeassistant.components.mqtt", "heard.py: homeassistant.components.mqtt.async_subscribe")
 # (0.39.0b16) the sandbox's process: Home Assistant's own code for messages on MQTT and webhooks runs in it, with every kind of socket taken
 # away before any of it is loaded. These of its files run there and nowhere else (the check below); the rest of bench/ is held as all is
-SEALED = {f"bench/{x}.py" for x in ("calls", "child", "clock", "feeds", "home", "mqtt", "play", "record", "things", "triggers", "underway", "unsure", "zwave")}
+SEALED = {f"bench/{x}.py" for x in ("calls", "child", "clock", "drafts", "feeds", "home", "mqtt", "play", "record", "things", "triggers", "turns", "underway", "unsure", "zwave")}
 INSIDE = ("homeassistant.components.mqtt", "homeassistant.components.webhook")
 BANNED_CALLS = ("open_connection", "create_connection", "start_server", "async_get_clientsession", "get_async_client", "async_create_clientsession")
 

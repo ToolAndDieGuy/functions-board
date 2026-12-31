@@ -101,7 +101,7 @@ hand until 0.39.0b16, and `.items()`, `.keys()` and `.values()` read all of it w
 is the right one.
 
 **What a scenario starts from** (`lib/sandbox/start.js`), one form of it for whoever makes one (a run kept as a check, a stretch of history) and whoever plays one (Checks, Compare, Show, Try variations):
-`{ state, attributes, all, left, age, still, seen, whose, was, unkept, ran, kinds }`, each part explained at the top of the file. **Each is there because it is known, and what isn't there isn't**: it goes to the bench as not known and is noted
+`{ state, attributes, all, left, age, still, seen, whose, was, unkept, ran, kinds, of }`, each part explained at the top of the file. **Each is there because it is known, and what isn't there isn't**: it goes to the bench as not known and is noted
 there when something goes by it. (Until the sixth review it was the other way about: `late` and `left` said what was missing, so whatever nobody had thought of was silently taken as known.) `all` says that these are all the attributes there were;
 without it there may have been others (`more`, `MORE`). Times are for how long before the start and not times of day, so a check run at another hour is the same scenario. `whose` is that it was a person's doing, or came of something else: never which
 person. What makes one is `startOf`, what plays one is `begun`; one made up from another says what it is: `startWith` (another state or attribute: what led up to the first didn't lead up to this), `startIf` (what if it had been that, for as long),
@@ -123,6 +123,26 @@ no action is called, nothing is logged.
 - *Known limits, each of which leads to "can't tell" and not to an answer.* What began before the recorder's oldest event; more than `MAX_WAS` changes, or more than there is room for in a check (`START_WAS`); an MQTT sensor's `off_delay` that may be running;
   a queued automation whose runs' own beginnings nobody wrote down; an action a run waited for longer than `CALL`. An MQTT `expire_after` is not looked at: a sensor stays what it is until it is told something.
 - *What is taken for granted.* Compare takes both versions to have been in place all along; an automation one of them has turned on or off is turned so as the scenario begins.
+- *Trying some values isn't knowing.* What a thing may have been before is put to the trigger itself: what nobody knows is out of a number's bounds, whatever its template makes of it (`_open`), and is something a trigger with a class of its own may go off from
+  (`ask_openly`). For a state trigger there is one value of each kind it tells apart, with their types (`_may_have_been`). A list of likely ones came to "it can't have been waiting" twice.
+- *An attribute the recorder left out isn't one that wasn't there.* Of a state whose attributes come to more than 16 KB the recorder keeps none, and says so nowhere: a row without any, of a thing that has some now, says nothing of them (`bare`, `pastevents.py`; `recorded` steps, `play.py`).
+
+**An edit has a past of its own** (`bench/drafts.py`). That an automation is running, since when, and that its last run is over, is so of the version the home had. With a delay of a minute it is over; with one of five it would be in the middle. So nothing of
+that is handed to another version. The home's own (`asis`) is played first, from far enough back that no run begun before could be going still (`window`: how long a run may last, in either version), and has to come to what the home says it came to, each start when it was. Then
+the edited one is given the same past, by Home Assistant, and starts, waits and ends by itself.
+
+- *Which version a state is of* goes with it: `of`, the mark of what the automation did then (`asrun.py`, `version`: its name and description are no part of it). Home Assistant knows it of the one it runs, for as long as that is loaded; the board's list of changes (`fnlog.py`,
+  `config_at`) of those before. So a check made before an edit and played after it isn't misled either. Where nobody has that version any more, and it did something lately: can't tell.
+- *What the edited one did by then that the home's own didn't* (a lamp it would have turned off already) isn't as the home has it. Of what the two did otherwise (`apart`), and of what follows from that, nobody knows how it is; and whoever goes by any of it may be in the middle of something else.
+- *What left nothing behind* can't be played: an event, a message or a button that the home's own version made nothing of (it was busy, its condition was against, it didn't listen for that). Where the edited one may have made something of it: can't tell (`_unheard`). One that did start the home's is
+  played for the edited one too.
+- *How far back that goes.* **How things are is as the home had them.** What an edit would have done otherwise counts as far back as a run of it may be going still, and no further: that a flag it no longer sets would be off since yesterday isn't part of the answer. One that may wait for good is looked at over a
+  day. This is what Compare means by "both have been in place all along", and `docs/compare.md` says it so.
+- *What holds it.* `tests/backend/test_edited.py`: two homes live side by side on one clock, one with the automation as it is saved and one as it is edited; what the sandbox says of the edited one, from the first home alone, is held to what it did in the second.
+
+**Who is told first** (`bench/turns.py`, `clock.py`). Of two that listen to one door, the one that began to listen first is told first, and what it does the other may already see. Helpers come before automations; of two automations, the one that has been on for longer; of two waits that are over
+at one moment, the one set first. What is set up again to play what led up to a scenario is put back in its place (`in_place`). One thing can't be known: Home Assistant listens anew for a template each time that turns out to go by other things than before, and is the last in line from then on. Where a run
+asks for something in the very moment it changes, and which of the two comes first hangs on that, the answer can't be told from there (`order`).
 
 **Asked of a scenario, and no part of it** (`Record.aside`, `render` in `play.py`): a template tried in Template Studio, or a condition looked at, reads and draws lots like anything else. What it left behind is put back, and
 its own answer says whether it went by what isn't known (`unsure`).

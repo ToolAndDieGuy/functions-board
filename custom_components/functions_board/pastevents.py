@@ -341,6 +341,7 @@ def _led(hass: HomeAssistant, asked: dict[str, float | None], runs: tuple[str, .
                     one = {"state": state, "last_changed": changed or updated, "last_updated": updated, "whose": _flags(user, parent)}
                     if heard[0] is not None and heard[0] <= now:
                         one["last_reported"] = heard[0]
+                one["bare"] = not _data(rows[0][6])
                 if back:
                     # (the recorder writes when its state became so only where that was before; and of a state too long for it, none of its attributes)
                     one["was"] = [
@@ -377,9 +378,13 @@ async def async_led(hass: HomeAssistant, asked: dict[str, float | None], runs: I
             await asyncio.wait_for(asyncio.shield(waits), COMMIT)
     out = await _asked(hass, _led, asked, tuple(runs), now, back, what="What led up to a moment")
     for eid, one in out.items():
+        # (of one whose attributes were too many for it all together, the recorder keeps none, and what it has then looks like one that has none: which of
+        # the two it was can't be told of one that has some now)
+        bare = one.pop("bare", False)
         if "was" in one or "last_updated" in one:
             left = unkept(hass, eid)
-            one |= {"unkept": left} if left is not None else {}
+            if left is not None and not (bare and hass.states.get(eid).attributes.keys() - set(left)):
+                one["unkept"] = left
     return out
 
 

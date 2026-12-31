@@ -27666,8 +27666,8 @@
  {
   "name": "bench: what an event sets off comes of nothing (0.39.0b16)",
   "file": "custom_components/functions_board/bench/record.py",
-  "find": "            super()._async_dispatch(event_type, event_data, *args)\n            return\n        token = CAUSE.set(line)",
-  "replace": "            super()._async_dispatch(event_type, event_data, *args)\n            return\n        token = CAUSE.set(None)",
+  "find": "token, before, rec.turns.now = CAUSE.set(line),",
+  "replace": "token, before, rec.turns.now = CAUSE.set(None),",
   "suite": "sandbox",
   "expect": "garage: each change knows what caused it, back to you"
  },
@@ -29168,7 +29168,7 @@
  {
   "name": "led up: no run is in the middle of anything (0.39.0b16)",
   "file": "custom_components/functions_board/bench/underway.py",
-  "find": "self.runs = {eid: r for eid in self.stage.items if (r := self.running(eid)) is not None}",
+  "find": "self.runs = {eid: r for eid in self.stage.items if eid not in drafts.ids and (r := self.running(eid)) is not None}",
   "replace": "self.runs = {}",
   "suite": "start",
   "expect": "a run in the middle of its delay goes on"
@@ -29240,8 +29240,8 @@
  {
   "name": "led up: a run in the middle that nobody can go on with is no gap (0.39.0b16)",
   "file": "custom_components/functions_board/bench/underway.py",
-  "find": "code=\"midrun\", gap=\"midrun\", warn=True",
-  "replace": "code=\"midrun\", warn=True",
+  "find": "code=why, gap=why, warn=True",
+  "replace": "code=why, warn=True",
   "suite": "start",
   "expect": "where not even that was kept, it can"
  },
@@ -29304,8 +29304,8 @@
  {
   "name": "led up: nothing is looked up (0.39.0b16)",
   "file": "custom_components/functions_board/bench/host.py",
-  "find": "        for _ in range(LOOKS):\n",
-  "replace": "        for _ in range(0):\n",
+  "find": "        for n in range(LOOKS):\n",
+  "replace": "        for n in range(0):\n",
   "suite": "backend",
   "expect": "test_what_led_up_to_a_start_is_told_as_the_page_takes_it"
  },
@@ -29368,8 +29368,8 @@
  {
   "name": "led up: which of its attributes the recorder leaves out isn't said (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "            one |= {\"unkept\": left} if left is not None else {}\n",
-  "replace": "            pass\n",
+  "find": "                one[\"unkept\"] = left\n",
+  "replace": "                pass\n",
   "suite": "backend",
   "expect": "test_what_led_up_to_a_moment"
  },
@@ -29447,6 +29447,310 @@
   "replace": "            is_so = any(whose is me for whose, _, h in self.pending())\n",
   "suite": "start",
   "expect": "a wait that was over, was cut off in time, began anew"
+ },
+ {
+  "name": "clock: of two for one moment, the one set last is first (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/clock.py",
+  "find": "return (self._when, self.n) < (other._when, other.n)",
+  "replace": "return (self._when, -self.n) < (other._when, -other.n)",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "turns: which of two comes first is known, whoever listens anew (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/turns.py",
+  "find": "        return not self._anywhere(by, who) and not (",
+  "replace": "        return True or (",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "turns: automations are told of things as they are written (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "            autos.sort(key=lambda x: self.began[x[0]].last_changed)\n",
+  "replace": "            pass\n",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: a trigger set up again is the last that is told (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "                with in_place():\n                    off()",
+  "replace": "                if True:\n                    off()",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: a helper set up again is the last that is told (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "            with self.in_place():\n                self.let_go(ent)",
+  "replace": "            if True:\n                self.let_go(ent)",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: a run that waits looks again at what isn't known, without a word (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "            run = at[0]\n        if run is not None:\n            run.unsure",
+  "replace": "            pass\n        if run is not None:\n            run.unsure",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: a run that waited for its turn began as it was started (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "        return any(abs(last - at) <= by for at, by in moments) and all(at <= last + by for at, by in moments)",
+  "replace": "        return True",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: what a number is worked out to be is found by trying some (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "    if conf[\"platform\"] != \"numeric_state\" or not isinstance(tpl := conf.get(\"value_template\"), Template):\n        return conf\n    out =",
+  "replace": "    if True:\n        return conf\n    out =",
+  "suite": "backend",
+  "expect": "test_whether_one_is_waiting_is_never_guessed"
+ },
+ {
+  "name": "led up: ... though something else has a part in it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "if read and (self.vague(eid, conf) or self.beside(eid, conf)):",
+  "replace": "if read and self.vague(eid, conf):",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: an attribute was a text or nothing (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "for v in (None, *some)]",
+  "replace": "for v in (None, *some) if v is None or isinstance(v, str)]",
+  "suite": "backend",
+  "expect": "test_whether_one_is_waiting_is_never_guessed"
+ },
+ {
+  "name": "led up: a trigger that names what happened goes off from what it did only (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "    if asks is None or getattr(asks, \"open\", False):\n        return\n",
+  "replace": "    if True:\n        return\n",
+  "suite": "start",
+  "expect": "it is asked itself what it goes off from"
+ },
+ {
+  "name": "past: attributes that were too many for the recorder were none (0.39.0b16)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "            if left is not None and not (bare and hass.states.get(eid).attributes.keys() - set(left)):\n",
+  "replace": "            if left is not None:\n",
+  "suite": "backend",
+  "expect": "test_attributes_that_were_too_many_for_the_recorder"
+ },
+ {
+  "name": "bench: ... nor of a change it wrote down (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "            if not s.get(\"attrs\") and any(",
+  "replace": "            if False and any(",
+  "suite": "backend",
+  "expect": "test_attributes_that_were_too_many_for_the_recorder"
+ },
+ {
+  "name": "edited: one is taken for the version the home had (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "            if was is None or version(was) != version(cfg):\n",
+  "replace": "            if False:\n",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: what the home's own one did isn't played (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "            if wants.get(\"home\") and all(had.values()):",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: which version a state is of isn't kept with it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "                    self.past.setdefault(eid, {})[\"of\"] = version(was)\n",
+  "replace": "                    pass\n",
+  "suite": "backend",
+  "expect": "test_a_check_kept_before_an_edit_is_of_the_version_it_was_made_with"
+ },
+ {
+  "name": "edited: a check is of the version that plays it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "was = cfg if s[\"of\"] == version(cfg) else await self.host.asrun.of(eid, s[\"of\"])",
+  "replace": "was = cfg",
+  "suite": "backend",
+  "expect": "test_a_check_kept_before_an_edit_is_of_the_version_it_was_made_with"
+ },
+ {
+  "name": "edited: whatever is running now ran then (0.39.0b16)",
+  "file": "custom_components/functions_board/asrun.py",
+  "find": "st.last_changed_timestamp <= then:",
+  "replace": "True:",
+  "suite": "backend",
+  "expect": "test_which_version_the_home_had_at_a_moment"
+ },
+ {
+  "name": "edited: another name is another version (0.39.0b16)",
+  "file": "custom_components/functions_board/asrun.py",
+  "find": "if k not in WORDS}",
+  "replace": "}",
+  "suite": "backend",
+  "expect": "test_which_version_the_home_had_at_a_moment"
+ },
+ {
+  "name": "edited: one made from a blueprint is what was filled in (0.39.0b16)",
+  "file": "custom_components/functions_board/asrun.py",
+  "find": "return None if cfg is None or \"use_blueprint\" in cfg else cfg",
+  "replace": "return cfg",
+  "suite": "backend",
+  "expect": "test_which_version_the_home_had_at_a_moment"
+ },
+ {
+  "name": "edited: what was there before anybody looked is as it was found (0.39.0b16)",
+  "file": "custom_components/functions_board/fnlog.py",
+  "find": " or since > then:",
+  "replace": " or False:",
+  "suite": "backend",
+  "expect": "test_which_version_the_home_had_at_a_moment"
+ },
+ {
+  "name": "edited: an edit was made as it was seen (0.39.0b16)",
+  "file": "custom_components/functions_board/fnlog.py",
+  "find": " and after[\"at\"] - then > SEEN_AFTER else None",
+  "replace": " else None",
+  "suite": "backend",
+  "expect": "test_which_version_the_home_had_at_a_moment"
+ },
+ {
+  "name": "edited: one that changed while Home Assistant was off was as before until then (0.39.0b16)",
+  "file": "custom_components/functions_board/fnlog.py",
+  "find": "if was and after.get(\"code\") != \"away\" and",
+  "replace": "if was and",
+  "suite": "backend",
+  "expect": "test_which_version_the_home_had_at_a_moment"
+ },
+ {
+  "name": "edited: what nobody wrote down never happened (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "        cfg, other = self.stage.items[eid], self.other.get(eid) or self.stage.items[eid]\n        if eid",
+  "replace": "        return False\n        cfg, other = self.stage.items[eid], self.other.get(eid) or self.stage.items[eid]\n        if eid",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: ... that came while the home's was busy (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "            if at < until - SOON and self._late(until):\n",
+  "replace": "            if False:\n",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: ... that only the edited one listens for (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "            if mine != theirs or (",
+  "replace": "            if False or (",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: ... that its condition was against (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "(asks[0] != asks[1] and any(asks[1][:2]))",
+  "replace": "False",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: what it would have done to the rest of the home is as the home has it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "        self._other = out\n        return out\n",
+  "replace": "        self._other = set()\n        return self._other\n",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: whoever goes by that isn't asked after (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "        return {eid for eid in self.stage.items.keys() - self.ids if self.lead.takes(eid) and (self._names(eid) | {eid}) & self.apart()}\n",
+  "replace": "        return set()\n",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: how long a run may be going is the edited one's to say (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "max(self._long(self._steps(eid)), self._long(self._as_steps(self.other[eid])) if self.other.get(eid) else DAY if eid in self.other else 0.0)",
+  "replace": "self._long(self._steps(eid))",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: an event that started the home's started nothing else (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "        plan = []\n        for eid in self.ids:\n",
+  "replace": "        plan = []\n        for eid in self.ids if self.asis else ():\n",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: whether its condition held is known, whatever it went by (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "        if self.lost or any(r.unsure and r.key == eid",
+  "replace": "        if self.lost or any(False and r.key == eid",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "edited: it says of itself what the home's says (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "            self.stage.hass.states.put(State(eid, state, attrs, st.last_changed, st.last_reported, st.last_updated, st.context, False))\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "start: which version of an automation it is of isn't kept (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "typeof s.of === 'string' && s.of.length < 40 ? { of: s.of } : {}",
+  "replace": "{}",
+  "suite": "start",
+  "expect": "which version of an automation it is all of goes with it"
+ },
+ {
+  "name": "start: ... and a check that says it is of a newer board (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "'kinds', 'of', 'entity_id'",
+  "replace": "'kinds', 'entity_id'",
+  "suite": "start",
+  "expect": "which version of an automation it is all of goes with it"
+ },
+ {
+  "name": "start: that it was another version at home isn't said in words (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
+  "find": "      edited: () => T('chk_gap_edited', { name }), order:",
+  "replace": "      order:",
+  "suite": "start",
+  "expect": "is said in words of its own"
+ },
+ {
+  "name": "edited: ... nor what those may do that is worked out as they do it (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "                        return {*self.stage.hass.states._states_data}",
+  "replace": "                        return out",
+  "suite": "backend",
+  "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
+ },
+ {
+  "name": "led up: a template that is so now was so before (0.39.0b16)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "            late = self.true(conf, armed.variables)\n",
+  "replace": "            late = False\n",
+  "suite": "backend",
+  "expect": "test_whether_one_is_waiting_is_never_guessed"
  },
  {
   "name": "past: since when it was so is when it was last written (0.39.0b16)",

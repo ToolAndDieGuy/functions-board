@@ -138,6 +138,9 @@ of an automation or a script, or a person who did it in Home Assistant.
   of the two made it, and where the recorder couldn't be read nothing says what started the run: Compare says it can't tell.
 - **What was so before the days compared** is as old in the replay as it was at home: a door open since an hour before has been open for ten minutes ten seconds in.
   An automation that was waiting by then goes on waiting, for as long as each version would have it: both are taken to have been in place all along. Where your recorder has nothing from before, that isn't known, and what goes by it is **Can't tell**.
+- **What your edited version was in the middle of** is worked out for it, and not taken from the saved one. Three minutes after a door opened, one with a delay of a minute is over; with five it is still waiting, and does its part two minutes later. Compare lets Home Assistant play both from before that moment, on what
+  your recorder has. Three things to know of it: how the rest of your home is stays as it was (what the edit would have done differently counts for as long as a run of it could still be going, not from further back); an event or a message your saved version made nothing of isn't recorded anywhere, so where the
+  edited one might have, the answer is **Can't tell**; and so it is where the saved one doesn't come to what your home says it did.
 - **Recorded as yours, or another automation's**: it stays, for both, even where it is just what your automation had set.
 - **Nobody recorded whose it was**: a wall switch, a remote that isn't Home Assistant's, or a device that answers more than 5 seconds after it was
   told. Then it goes by what the change looks like: it is just what your automation had set, or a step on its way there. That is a guess, and is
@@ -167,6 +170,8 @@ the doing of whoever told it. A wall switch pressed in those seconds is recorded
   POST; one from outside your home) before anybody hears of it. If your change takes it, Compare says that earlier calls of that
   kind weren't recorded.
 - On history, how other automations would have answered a different result isn't worked out: what they did is played as it was.
+- How the rest of your home would be by now, had it had your change all along, isn't worked out: Compare begins with things as they were. What your change would have been in the middle of just then is
+  ([how](#whose-change-it-was)).
 - A change to a helper made of settings pages (a template or a group helper) isn't part of it.
 - It plays 2,000 recorded changes at most, what the integration heard among them. With more than that the answer is of the part
   before, and says up to when, with a shorter time to pick that it can play whole.

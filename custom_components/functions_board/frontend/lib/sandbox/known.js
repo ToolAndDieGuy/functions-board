@@ -22,7 +22,8 @@ export function evidenceReason({ asked, gaps }, nameOf) {
     const g = gaps[0], name = g.id ? (nameOf ? nameOf(g.id) : g.id) : '';
     const what = g.what || '';
     const text = { cut: () => T('chk_gap_cut', { what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), field: () => T('chk_gap_field', { name, what }), answer: () => T('chk_gap_answer', { what }), halted: () => T('chk_gap_halted'),
-      missing: () => T('chk_gap_missing', { name }), broken: () => T('chk_gap_broken', { name, e: what }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), unsaid: () => T('chk_gap_unsaid', { what }), handed: () => T('chk_gap_handed', { name, what }), absent: () => T('chk_gap_absent', { what }), waiting: () => T('chk_gap_waiting', { name }), midrun: () => T('chk_gap_midrun', { name }) }[g.why] || (() => T('chk_gap_other'));
+      missing: () => T('chk_gap_missing', { name }), broken: () => T('chk_gap_broken', { name, e: what }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), unsaid: () => T('chk_gap_unsaid', { what }), handed: () => T('chk_gap_handed', { name, what }), absent: () => T('chk_gap_absent', { what }), waiting: () => T('chk_gap_waiting', { name }), midrun: () => T('chk_gap_midrun', { name }),
+      edited: () => T('chk_gap_edited', { name }), order: () => T('chk_gap_order', { name, what: nameOf ? nameOf(what) : what }) }[g.why] || (() => T('chk_gap_other'));
     unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
   } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
   return unsure || null;

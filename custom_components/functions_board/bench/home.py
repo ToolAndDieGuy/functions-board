@@ -30,11 +30,12 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util, slugify, unit_system
 from lru import LRU
 
-from . import calls, feeds, mqtt, record, triggers, unsure
+from . import calls, feeds, mqtt, record, triggers, turns, unsure
 from .clock import Clock
 from .marks import may_be_more
 from .record import Bus, Record, States
 from .things import HELPERS, KINDS, Things, _tells
+from .turns import Turns
 from .unsure import CHANGED, MORE, NEVER, SOMEONE, TIMES, UPDATED
 
 EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
@@ -65,6 +66,7 @@ def install() -> None:
     calls.install()
     feeds.install()
     triggers.install()
+    turns.install()
 
 
 _KEEPS: list[Any] = []
@@ -285,6 +287,7 @@ class Stage:
         self.text = json.dumps([*self.items.values(), play.get("derived") or {}], default=str)
         self.rec = Record(bool(play.get("full")), bool(play.get("brief")), self.text)
         self.feeds = feeds.Feeds(self)
+        self.turns = self.rec.turns = Turns(self)
 
     def _with_called(self) -> None:
         """The scripts these run, and those they run: a function's automation often runs one of another's."""
@@ -519,6 +522,9 @@ class Stage:
 
     async def _automations(self) -> None:
         autos = [(eid, cfg) for eid, cfg in self.items.items() if eid.startswith("automation.")]
+        # (whichever has been on for longest is told of things first)
+        if all((st := self.began.get(eid)) is not None and CHANGED not in self.rec.times.get(eid, {}) for eid, _ in autos):
+            autos.sort(key=lambda x: self.began[x[0]].last_changed)
         uid = {v: k.partition(".")[2] for k, v in self.keys.items() if k.startswith("automation.")}
         # (one that was off is off, whatever its config says of a start; and one whose alias another has is told apart by its id)
         cfgs = [{"alias": eid.partition(".")[2], **{k: v for k, v in cfg.items() if k != "initial_state"}, "id": uid[eid]} for eid, cfg in autos]

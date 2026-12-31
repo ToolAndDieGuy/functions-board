@@ -46,7 +46,12 @@ And a scenario now starts from all of what it says it starts from, or says what 
 - **What isn't known can't be read unnoticed**, whichever way a template reads it: `.items()`, a loop, a comparison, as text or as JSON.
 - **What was already under way goes on**: a door open for three minutes as you open the sandbox starts what waits for five two minutes later, an automation in the middle of its delay finishes it, and
   a helper with a delay goes on waiting. What led up to that (when a number came above its limit, how long the wait was set to then, whether the automation was on by then) is read from your recorder and
-  played by Home Assistant first. Until now a check could pass over a wait that nobody could know of, with only a note beside it: where your recorder doesn't have it, the answer is now **can't tell**.
+  played by Home Assistant first. Until now a check could pass over a wait that nobody could know of, with only a note beside it: where your recorder doesn't have it, or left it out because a sensor had
+  more attributes than it keeps, the answer is now **can't tell**.
+- **Compare works out what your edit would have been in the middle of**, instead of giving it what the saved automation was. Three minutes after a door opened, a delay of a minute is over and one of five is still running, so an edit from one to the other came out as "exactly the
+  same". Home Assistant now plays both versions from before that moment. How the rest of your home was stays as it was, and where an event left nothing behind to go by, the answer is **can't tell** ([Whose change it was](docs/compare.md#whose-change-it-was)).
+  A saved check keeps which version of an automation it was made with, for the same reason.
+- **What happens first when two things happen at once** is as in Home Assistant: a helper hears of a door before the automation that asks for it, and of two waits that are over in the same moment, the one that began first ends first. Where it can be either at home too, the Timeline says so.
 - **When a sensor was last heard of, and whether a person did it**, are part of a scenario too. An automation that asks either was answered with what the sandbox made up. A check keeps that it was a person, never who.
 - **Waits are on time to the second**, however many a run has one after another: the last of several came out a moment after the second it should be over at.
 - **Whatever you keep as a check is played once more first**, as it will be kept: from the sandbox, Try variations and a conflict too, where only Explore did.

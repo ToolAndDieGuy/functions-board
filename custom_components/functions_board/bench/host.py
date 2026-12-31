@@ -5,7 +5,8 @@
     sets   the configs of a scenario, and what of the home the board has otherwise, sent by the board
     plays  a scenario's steps, answered by what came of it (play.py)
     past   what led up to a scenario, of what is as Home Assistant has it or had it then (Lead): looked up here, for whoever asks for one, and
-           told to the board with the answer, which keeps it with a check. No screen has to think of it, so none can forget to
+           told to the board with the answer, which keeps it with a check. No screen has to think of it, so none can forget to. It is of the
+           version of each automation the home had (asrun.py): one that is played as another, an edit, is given a past of its own (drafts.py)
 
 A process here is this Home Assistant's own Python with this Home Assistant's own packages, and with nothing of what is set for Home Assistant
 itself (its environment holds keys). It is given a line at a time and has so long for it: one that doesn't answer is ended, and whoever asked
@@ -35,6 +36,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.json import json_loads
 import orjson
 
+from ..asrun import AsRun, version
 from ..pastevents import SAME, async_led
 from .home_of import home_of, kinds_of
 
@@ -206,17 +208,25 @@ class Lead:
     A state says how a thing is. That it had been something else three minutes before, that an automation is in the middle of its delay, when a sensor last said
     the same again, are in none. Home Assistant knows some of it (since when, whose doing, when last heard of), its recorder most of the rest, and the bench says
     what of it a scenario goes by (underway.py). So it is asked, and looked up, and asked again with that, until there is nothing more it wants: before the
-    first scenario on this set is played, and once for all of them."""
+    first scenario on this set is played, and once for all of them.
+
+    What an automation was in the middle of is so of the version the home had. Where the set has another, how long ago that matters is asked of the bench as well,
+    and where it does, what the home's own version did is played first: the other's past is held to it (drafts.py)."""
 
     def __init__(self, host: Host, home: tuple[str, bytes], what: dict[str, Any]) -> None:
         self.host, self.home, self.what = host, home, what
         self.past: dict[str, dict[str, Any]] = {k: dict(v) for k, v in (what.pop("past", None) or {}).items()}
+        for k in ("drafted", "asis", "athome"):  # (these are this one's to say)
+            what.pop(k, None)
         self._looks: asyncio.Task[None] | None = None
         self._named()
 
     def _named(self) -> None:
+        self.told = self._as(self.what)
+
+    def _as(self, what: Mapping[str, Any]) -> tuple[str, bytes]:
         name = self.host.name()
-        self.told = (name, json_bytes({"op": "set", "key": name, "home": self.home[0], "play": {**self.what, "past": self.past}}))
+        return name, json_bytes({"op": "set", "key": name, "home": self.home[0], "play": {**what, "past": self.past}})
 
     async def ready(self) -> None:
         if self._looks is None:
@@ -234,26 +244,59 @@ class Lead:
         for eid, s in states.items():
             if s and s.get("live") and eid not in self.past and (told := self._now(eid, s, now)):
                 self.past[eid] = told
-        if self.past:
-            self._named()
+        had = await self._other_than(states, now)
+        if had:
+            self.what["drafted"] = had
+        self._named()
         looked: dict[str, int] = {}
-        for _ in range(LOOKS):
-            try:
-                wants = await self.host.lead(self)
-            except BenchError:  # (whoever plays it is told)
-                return
+        try:
+            wants = await self._led(self.what, states, now, looked)
+            if wants.get("home") and all(had.values()):
+                items = self.what["items"]
+                asis = {**self.what, "asis": True, "items": [{**x, "cfg": had.get(x["id"], x["cfg"])} for x in items], "drafted": {x["id"]: x["cfg"] for x in items if x["id"] in had}}
+                self.what["athome"] = (await self._led(asis, states, now, looked)).get("did")
+                self._named()
+                await self._led(self.what, states, now, looked)
+        except BenchError:  # (whoever plays it is told)
+            return
+
+    async def _other_than(self, states: Mapping[str, Any], now: float) -> dict[str, Any]:
+        """Those that weren't this version then → the one the home had (None: nobody knows it). And of each, which one its state is of, for whoever keeps that."""
+        out = {}
+        for eid, cfg in ((x["id"], x["cfg"]) for x in self.what.get("items") or () if isinstance(x.get("cfg"), dict)):
+            s = states.get(eid)
+            if not s:
+                continue
+            if s.get("live") or eid in self.past:
+                was = await self.host.asrun.at(eid, now)
+                if was is not None:
+                    self.past.setdefault(eid, {})["of"] = version(was)
+            elif isinstance(s.get("of"), str):
+                was = cfg if s["of"] == version(cfg) else await self.host.asrun.of(eid, s["of"])
+            else:
+                continue  # (made up, or kept by an earlier version: it is taken at its word)
+            if was is None or version(was) != version(cfg):
+                out[eid] = was
+        return out
+
+    async def _led(self, what: Mapping[str, Any], states: Mapping[str, Any], now: float, looked: dict[str, int]) -> dict[str, Any]:
+        """Asked what it goes by, and told, until there is nothing more of it → what it said last."""
+        wants: dict[str, Any] = {}
+        for n in range(LOOKS):
+            wants = await self.host.lead(self, self.told if what is self.what else self._as(what))
             back = wants.get("back") or 0
             asked = {k: at for k in wants.get("ids") or () if looked.get(k, -1) < back and (at := self._as_home_had_it(k, states, now)) is not None}
-            if not asked:
-                return
+            if not asked or n == LOOKS - 1:
+                break
             looked |= dict.fromkeys(asked, back)
             # (further back than this asks for: an edit of it may wait for longer, and a check of it is played again when the recorder has let go of that)
             found = await async_led(self.host.hass, asked, [k for k in wants["runs"] if k in asked], now, max(back / 1000, BACK))
             if not found:
-                return
+                break
             for eid, had in found.items():
                 self.past[eid] = {**self.past.get(eid, {}), **had}
             self._named()
+        return wants
 
     def _now(self, eid: str, s: Mapping[str, Any], now: float) -> dict[str, Any]:
         """Of one that is still as the board has it, what the board hasn't: when it last said so, and what its attributes are."""
@@ -286,8 +329,8 @@ class Host:
     """What every board asks of the bench. All its processes are in `workers`, from before they are started until they are gone; an idle one is ended and
     started again when asked (end), and one that is closed starts none, whatever was under way (close)."""
 
-    def __init__(self, hass: HomeAssistant, source: Path = SOURCE) -> None:
-        self.hass, self.source = hass, source
+    def __init__(self, hass: HomeAssistant, source: Path = SOURCE, asrun: AsRun | None = None) -> None:
+        self.hass, self.source, self.asrun = hass, source, asrun or AsRun(hass)
         # each as it is said to a process, under a name nothing else had: one that was put together again is another
         self.homes: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
         self.sets: OrderedDict[str, Lead] = OrderedDict()
@@ -337,18 +380,18 @@ class Host:
         """Of each of these, what was looked up of what led up to it, for the board to keep."""
         return {key: of.past for key in sets if (of := self.sets.get(key)) is not None and of.past}
 
-    async def lead(self, of: Lead) -> dict[str, Any]:
+    async def lead(self, of: Lead, told: tuple[str, bytes]) -> dict[str, Any]:
         """What of the time before it a scenario on this set goes by."""
-        w = self._for(None, of.told[0])
+        w = self._for(None, told[0])
         w.waiting += 1
         self._busy()
         try:
             async with w.lock:
-                for name, told in (of.home, of.told):
+                for name, what in (of.home, told):
                     if name not in w.has:
-                        await w.ask(told)
+                        await w.ask(what)
                         w.has.add(name)
-                out: dict[str, Any] = await w.ask(json_bytes({"op": "lead", "key": of.told[0]}))
+                out: dict[str, Any] = await w.ask(json_bytes({"op": "lead", "key": told[0]}))
                 return out
         except OSError as err:
             raise BenchError(str(err)) from err

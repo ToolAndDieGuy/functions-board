@@ -84,7 +84,8 @@
      ]
     },
     "automation.cut_0": {
-     "last_reported": 720000
+     "last_reported": 720000,
+     "of": "33ae6bf3d4382de1111"
     }
    },
    "on": true,
@@ -175,7 +176,8 @@
      ]
     },
     "automation.cut_0": {
-     "last_reported": 720000
+     "last_reported": 720000,
+     "of": "40487497ffe24b65113"
     }
    },
    "on": true,
@@ -278,7 +280,8 @@
      "last_reported": 220000,
      "kinds": {
       "last_triggered": "datetime"
-     }
+     },
+     "of": "40487497ffe24b65113"
     }
    },
    "on": false,
@@ -383,7 +386,8 @@
      ]
     },
     "automation.cut_0": {
-     "last_reported": 720000
+     "last_reported": 720000,
+     "of": "cd90896c91e6e7fe13b"
     }
    },
    "on": true,
@@ -499,7 +503,8 @@
      ]
     },
     "automation.cut_0": {
-     "last_reported": 720000
+     "last_reported": 720000,
+     "of": "8bfc65ef45c7d275131"
     }
    },
    "on": true,
@@ -590,7 +595,8 @@
      ]
     },
     "automation.cut_0": {
-     "last_reported": 60000
+     "last_reported": 60000,
+     "of": "33ae6bf3d4382de1111"
     }
    },
    "on": false,
@@ -691,6 +697,7 @@
      "kinds": {
       "last_triggered": "datetime"
      },
+     "of": "50213906a47fb4dc113",
      "was": [
       [
        720000,
@@ -805,7 +812,8 @@
      "last_reported": 60000
     },
     "automation.cut_0": {
-     "last_reported": 720000
+     "last_reported": 720000,
+     "of": "b79d70b27ae1e3e0141"
     }
    },
    "on": true,
@@ -892,7 +900,8 @@
      "last_reported": 180000
     },
     "automation.cut_0": {
-     "last_reported": 720000
+     "last_reported": 720000,
+     "of": "63792d22b7871ea4136"
     }
    },
    "on": true,

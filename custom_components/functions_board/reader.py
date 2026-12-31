@@ -138,6 +138,21 @@ class Reads:
         return self._uses
 
 
+def running(hass: HomeAssistant, entity_id: str) -> Any:
+    """The automation or script Home Assistant has running under this name."""
+    comp = hass.data.get(DATA_INSTANCES, {}).get(entity_id.partition(".")[0])
+    return comp.get_entity(entity_id) if comp is not None else None
+
+
+def steps_now(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
+    """Its config, a blueprint's filled in. None: it isn't loaded, or can't be read."""
+    try:
+        raw = ent.raw_config if (ent := running(hass, entity_id)) is not None else None
+    except Exception:  # noqa: BLE001 - not there to be compared yet
+        return None
+    return plain(raw) if isinstance(raw, dict) else None
+
+
 class Reader:
     """What is there now, read in place."""
 
@@ -247,16 +262,10 @@ class Reader:
     def running_config(self, dom: str, entity_id: str) -> dict[str, Any] | None:
         """The steps Home Assistant runs for an automation or script (a blueprint's filled in), as it tells apart one
         reloaded with another config from one it keeps running. None: it isn't loaded, or can't be read."""
-        ent = self._running(dom, entity_id)
-        try:
-            raw = ent.raw_config if ent is not None else None
-        except Exception:  # noqa: BLE001 - not there to be compared yet
-            return None
-        return plain(raw) if isinstance(raw, dict) else None
+        return steps_now(self.hass, entity_id)
 
     def _running(self, dom: str, entity_id: str) -> Any:
-        comp = self.hass.data.get(DATA_INSTANCES, {}).get(dom)
-        return comp.get_entity(entity_id) if comp is not None else None
+        return running(self.hass, entity_id)
 
     @staticmethod
     def _inputs(ent: Any) -> dict[str, Any] | None:

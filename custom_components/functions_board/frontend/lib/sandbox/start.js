@@ -11,6 +11,7 @@
 //   was, unkept, ran   what it was before, which of its attributes the recorder leaves out, and when it was started (pastevents.py async_led, which
 //                looked it up; bench/underway.py, which plays it: a door open for three of the five minutes, a run in the middle of its delay)
 //   kinds        what an attribute is that a text or a list doesn't say (a time, a color)
+//   of           of an automation or a script: the version of it this is all of (asrun.py). Played as another, what that one was in the middle of is worked out
 // What isn't known goes to the bench as not known (asBegun), where whoever goes by it is noted (bench/unsure.py), so nothing here is made up for it.
 // Two reviews found eleven parts of a state that were lost on the way, each in another place, and each time the sandbox went on as if there
 // were nothing to know. tests/backend/test_start.py asks Home Assistant what a state has, and holds this form to having a place for all of it.
@@ -46,7 +47,7 @@ export function startOf(s, at) {
   const left = names(kept), kinds = isObj(s.kinds) ? Object.fromEntries(Object.entries(s.kinds).filter(([k, v]) => k in attributes && typeof v === 'string' && v.length < 40)) : {};
   return Object.assign({ state: String(s.state), attributes }, all ? { all } : {}, left.length ? { left } : {},
     some({ age, still: still == null ? null : least(age, still), seen: seen == null ? null : least(age, still, seen), whose: s.late ? null : byWhom(s) }),
-    Array.isArray(s.was) ? { was: wasOf(s.was) } : {}, Array.isArray(s.was) && Array.isArray(s.unkept) ? { unkept: names(s.unkept) } : {}, Array.isArray(s.ran) ? { ran: ranOf(s.ran) } : {}, Object.keys(kinds).length ? { kinds } : {});
+    Array.isArray(s.was) ? { was: wasOf(s.was) } : {}, Array.isArray(s.was) && Array.isArray(s.unkept) ? { unkept: names(s.unkept) } : {}, Array.isArray(s.ran) ? { ran: ranOf(s.ran) } : {}, typeof s.of === 'string' && s.of.length < 40 ? { of: s.of } : {}, Object.keys(kinds).length ? { kinds } : {});
 }
 // ... as it is kept: each attribute there is room for, and the names of those there isn't. need: something went by it, so what is long is kept too
 export function startKept(id, s, need, at) {
@@ -75,7 +76,7 @@ export const startIf = (s, state) => Object.assign(startWith(startOf(s), {}), { 
 export const startNew = (s, state) => ({ state, attributes: Object.assign({}, s.attributes, { current: 0 }), all: true, age: 0, still: 0, seen: 0, whose: 1 });
 // one that was stored, or comes from elsewhere: all of it is known to this board. (Home Assistant's own state as it hands it out, in a check
 // written by hand or a very old one, is no part of a newer board's: what isn't gone by of it says nothing of the scenario)
-const PARTS = new Set(['state', 'attributes', 'all', 'left', 'age', 'still', 'seen', 'whose', 'was', 'unkept', 'ran', 'kinds', 'entity_id', 'last_changed', 'last_updated', 'last_reported', 'context']);
+const PARTS = new Set(['state', 'attributes', 'all', 'left', 'age', 'still', 'seen', 'whose', 'was', 'unkept', 'ran', 'kinds', 'of', 'entity_id', 'last_changed', 'last_updated', 'last_reported', 'context']);
 export const startKnown = (s) => Object.keys(s).every((k) => PARTS.has(k)) && ['left', 'was', 'unkept', 'ran'].every((k) => s[k] == null || Array.isArray(s[k]));
 
 // What a check starts from, by one rule for every way one is made (0.39.0b9; a new one, one recorded again, what Explore or Try variations
