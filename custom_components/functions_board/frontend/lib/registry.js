@@ -625,6 +625,7 @@ export const USES = {
     core: ['_closeMenu', '_keep', '_known', '_loadRegistries', '_menu', '_nameOf', '_open', '_rec', '_toast',
       '_undoLast'],
     functions: ['_labelMany', '_movedNote', '_ownFns', '_takeOff'],
+    go: ['_go'],
     groups: ['_canLabel', '_candOf', '_catGroups', '_cluster', '_countText', '_importGroup', '_memRow', '_scopeOf',
       '_suggestName', '_tagOf'],
     layout: ['_arrangeData'],

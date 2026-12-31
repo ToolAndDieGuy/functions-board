@@ -460,6 +460,7 @@ export const managerPart = {
       if (!g || g.busy) return;
       g.busy = true;
       this._renderManager();
+      const first = !this._data.functions.length;
       const done = [], skipped = [], failed = [], moved = [];
       for (const i of list) {
         const c = g.cands && g.cands[i];
@@ -502,8 +503,11 @@ export const managerPart = {
           + (failed.length ? T('failed', { failed: failed.join(', ') }) : '');
         // (0.39.0b5: several imports are several steps, so "Keep in both" is offered for one alone)
         const mv = this._movedNote(moved, done[0]);
-        this._toast(msg + mv.text, [{ text: T('undo'), fn: this._undoLast() }].concat(done.length === 1 ? mv.acts : []));
-        if (!this._model) this._open(done[0]);
+        // (0.39.2) sorting goes on here: only the very first import leaves for what it made. (It left whenever no function was open under
+        // the page, so each group merged into a function took the person away from the rest of them)
+        const leave = first && !this._model, there = done.length === 1 && !leave ? [{ text: T('go_there'), fn: () => { this._go({ fn: done[0] }); } }] : [];
+        this._toast(msg + mv.text, [{ text: T('undo'), fn: this._undoLast() }].concat(done.length === 1 ? mv.acts : [], there));
+        if (leave) this._open(done[0]);
         else if (done.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
       }
     },
@@ -517,7 +521,7 @@ export const managerPart = {
           + `<small>${P('n_items', count(l.label_id))}${l.description ? ' · ' + esc(l.description) : ''}</small></span></label>`).join('')}`;
     },
     _mgrLabelsAdd() {
-      const g = this._mgr, ids = [...g.lsel].filter((l) => !this._data.functions.includes(l));
+      const g = this._mgr, first = !this._data.functions.length, ids = [...g.lsel].filter((l) => !this._data.functions.includes(l));
       ids.forEach((l) => this._data.functions.push(l));
       g.lsel = new Set();
       this._save(); this._renderList(); this._renderManager();
@@ -526,7 +530,7 @@ export const managerPart = {
       rec.note({ now: async () => ids.every((l) => this._data.functions.includes(l)), before: false, after: true, undo: async () => ids.forEach((l) => this._takeOff(l)), redo: async () => { ids.forEach((l) => { if (!this._data.functions.includes(l)) this._data.functions.push(l); }); this._save(); } });
       this._keep(rec, { label: null, text: T('add_as_functions', { count: P('n_labels', ids.length) }) });
       this._toast(T('added', { count: P('n_functions', ids.length) }), [{ text: T('undo'), fn: this._undoLast() }]);
-      if (!this._model) this._open(ids[0]);
+      if (first && !this._model) this._open(ids[0]);
     },
 
     _mgrPick() {

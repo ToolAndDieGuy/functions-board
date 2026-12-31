@@ -409,6 +409,43 @@ test('0.37.0 with no functions yet, the import\'s page is over the welcome: Back
   await s.ctx.close();
 });
 
+// 0.39.2 The page opened by itself (from Home, a link, a reload) has no function drawn under it. A group merged into a function opened that
+// function, with the rest still to be sorted.
+test('0.39.2 Sort into functions: a merge or an import leaves you there, with the way to the function', async ({ browser, fake }) => {
+  const { ctx, page } = await session(browser, 'owner');
+  await openImport(page);
+  await card(page, await rowWith(page, 'automation.garage_left_open')).locator('[data-act="mgr-import-one"]').click();
+  const lid = await until(() => el(page, (b) => (!b._page && b._model && b._data.functions[0]) || null), 15000);
+  await until(() => ((fake.store.data.functions || []).length ? true : null), 10000);
+  await fake.idle(400);
+  await page.goto('http://fake.ha/functions/-/sort');
+  await until(() => el(page, (b) => (b._mgr && b._mgr.cands && !b._mgr.scanning) || null), 20000);
+  const at = () => el(page, (b) => ({ at: location.pathname, page: b._page && b._page.page, drawn: !!b._model, rows: b._$.page.querySelectorAll('.mgr .cand').length, acts: [...b.shadowRoot.querySelectorAll('.toast button')].map((x) => x.textContent.trim()) }));
+  const before = await at();
+  check('0.39.2 the page opened at its address: no function is drawn under it', before.page === 'sort' && !before.drawn, before);
+  const g = await rowWith(page, 'automation.garage_left_open'), m = await rowWith(page, 'automation.morning_lights_and_blinds');
+  await card(page, g).locator('input[data-csel]').check();
+  await card(page, m).locator('input[data-csel]').check();
+  await fbq(page, '.page [data-act="mgr-merge-sel"]').click();
+  await until(async () => ((await hasLabel(page, 'automation.morning_lights_and_blinds', lid)) && (await el(page, (b) => !b._mgr.busy))) || null, 15000);
+  // (the labels' news reads the registries again a moment later: that doesn't open it either)
+  await page.waitForTimeout(1500);
+  await fake.idle(400);
+  const merged = await at();
+  check('0.39.2 a group merged into a function: still in Sort into functions, with Undo and Go there', merged.page === 'sort' && merged.at === '/functions/-/sort' && merged.rows > 1 && merged.acts.includes('Undo') && merged.acts.includes('Go there'), merged);
+  const other = (await rows(page)).find((c) => !c.fn);
+  await card(page, other).locator('[data-act="mgr-import-one"]').click();
+  await until(() => el(page, (b) => (!b._mgr.busy && b._data.functions.length === 2) || null), 15000);
+  await fake.idle(400);
+  const one = await at();
+  check('0.39.2 ... and so does a group imported after the first', one.page === 'sort' && one.acts.includes('Go there'), one);
+  await fbq(page, '.toast button').filter({ hasText: 'Go there' }).click();
+  const there = await until(() => el(page, (b) => (!b._page && b._model && b._model.label) || null), 10000).catch(() => null);
+  check('0.39.2 Go there opens what was made', !!there && there !== lid, there);
+  check('0.39.2 staying in Sort into functions: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.37.1b6 an import undone and redone: exactly what it did, under the new ids', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

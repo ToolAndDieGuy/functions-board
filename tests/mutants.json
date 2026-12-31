@@ -806,6 +806,15 @@
   "expect": "offers to merge with the garage"
  },
  {
+  "name": "import manager: a merge into a function opens it (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "const leave = first && !this._model,",
+  "replace": "const leave = !this._model,",
+  "suite": "board-import",
+  "only": "0.39.2",
+  "expect": "still in Sort into functions, with Undo and Go there"
+ },
+ {
   "name": "import manager: Separate keeps the merge",
   "file": "custom_components/functions_board/frontend/ui/manager.js",
   "find": "if (split) [...g.joins].forEach",

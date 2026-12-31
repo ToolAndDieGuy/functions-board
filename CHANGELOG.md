@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Sort into functions keeps you there.** A group merged into a function, or imported, could open that function and take you away
+  from the rest you were sorting. Now the message has **Go there** instead. Only your very first import still opens what it made.
+
 ## 0.39.1 (2026-12-31)
 
 ### Changed
