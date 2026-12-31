@@ -39,7 +39,7 @@ from .pastevents import MAX_EVENTS, NoRecorder, async_past_events, async_whose, 
 from .reader import Unread
 from .setaside import LEVELS, MAX_NOTE
 from .snapshots import Snapshots
-from .sources import async_sources
+from .sources import async_sources, topic_devices
 from .storage import WriteFailed
 from .versions import meta as version_meta
 from .zwave import zwave_values
@@ -355,7 +355,7 @@ async def ws_sources(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """What each derived helper reads: template entities and helpers set up in the UI."""
+    """What each derived helper reads: template entities and helpers set up in the UI. And of an MQTT topic (`mqtt:<topic>`), its device."""
     # (0.37.1, N51) with the entities that couldn't be looked into, so "nothing found" isn't taken for "reads nothing"
     unread: set[str] = set()
     ids = [e for e in msg["entity_ids"] if valid_entity_id(e)]
@@ -364,6 +364,8 @@ async def ws_sources(
     sources = await async_sources(
         hass, ids, include_templates=bool(msg.get("include_templates")), unread=unread
     )
+    devices = topic_devices(hass, [e[5:] for e in msg["entity_ids"] if e.startswith("mqtt:")])
+    sources |= {f"mqtt:{topic}": {"device": device} for topic, device in devices.items()}
     connection.send_result(msg["id"], {"sources": sources, "unread": sorted(unread)})
 
 

@@ -7,6 +7,7 @@ import json
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
 from homeassistant.helpers.json import json_dumps
 from homeassistant.util import dt as dt_util
@@ -132,3 +133,18 @@ async def test_a_message_does_in_the_sandbox_what_it_does_at_home(hass: HomeAssi
             assert told[eid] == [_said(now.state), json.loads(json_dumps(now.attributes))], (eid, topic, payload)
     finally:
         await host.close()
+
+
+async def test_a_topics_device(hass: HomeAssistant, mock_hass_config: None, mqtt_mock_entry, hass_ws_client) -> None:
+    """(0.39.1) The device a topic is one of: what it says, what it is told on, and a button of its own. Not one that two devices share, not the
+    bridge's that says whether they are there, and not one nothing follows."""
+    await mqtt_mock_entry()
+    for name, topic in (("Paddle", "z/paddle"), ("Plug", "z/plug")):
+        await _discover(hass, "switch", name.lower(), {"state_topic": topic, "command_topic": topic + "/set", "json_attributes_topic": "z/both", "availability_topic": "z/" + name.lower() + "/there", "device": {"identifiers": [name], "name": name}})
+    button = {"automation_type": "trigger", "type": "action", "subtype": "double", "topic": "z/paddle/action", "payload": "double", "device": {"identifiers": ["Paddle"]}}
+    async_fire_mqtt_message(hass, "homeassistant/device_automation/paddle/double/config", json.dumps(button))
+    await hass.async_block_till_done()
+    asked = ["z/paddle", "z/paddle/set", "z/paddle/action", "z/plug", "z/both", "z/paddle/there", "z/nobody"]
+    res = await _sources(hass, hass_ws_client, [f"mqtt:{t}" for t in asked])
+    devices = {d.id: d.name for d in dr.async_get(hass).devices}
+    assert {t: devices[res[f"mqtt:{t}"]["device"]] for t in asked if f"mqtt:{t}" in res} == {"z/paddle": "Paddle", "z/paddle/set": "Paddle", "z/paddle/action": "Paddle", "z/plug": "Plug"}

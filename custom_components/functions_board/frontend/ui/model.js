@@ -319,7 +319,7 @@ export const modelPart = {
     // are: a name in a template that is no entity's, sensor.a__b, had the integration refuse the question for all of them)
     async _askSources(ids) {
       if (this._storeMode !== 'shared') return;
-      const ask = [...new Set(ids)].filter((k) => EXACT_RE.test(k) && !/^(automation|script|scene|group)\./.test(k) && !this._src.has(k) && (this._hass.states[k] || this._entMap.has(k)));
+      const ask = [...new Set(ids)].filter((k) => !this._src.has(k) && (k.startsWith('mqtt:') || (EXACT_RE.test(k) && !/^(automation|script|scene|group)\./.test(k) && (this._hass.states[k] || this._entMap.has(k)))));
       for (let i = 0; i < ask.length; i += ASK_MAX) {
         const part = ask.slice(i, i + ASK_MAX);
         try {
@@ -359,13 +359,16 @@ export const modelPart = {
     async _wireSources(nodes, edges) {
       if (this._storeMode !== 'shared') return;
       // members, helpers, template entities, and MQTT entities (what topics they follow, 0.11.3), wherever they are
-      const may = new Set([...nodes].filter(([k, n]) => n.kind === 'member' || this._scopeOf(k) === 'helpers' || ['template', 'mqtt'].includes((this._entMap.get(k) || {}).platform)).map(([k]) => k));
+      // (0.39.1) and a topic's box: the device it is one of
+      const may = new Set([...nodes].filter(([k, n]) => k.startsWith('mqtt:') || n.kind === 'member' || this._scopeOf(k) === 'helpers' || ['template', 'mqtt'].includes((this._entMap.get(k) || {}).platform)).map(([k]) => k));
       await this._askSources(may);
+      const topics = new Map();
       [...nodes.entries()].forEach(([k, n]) => {
         // (another the board happens to have asked about, for a check say, draws no arrow it wouldn't have drawn before that)
         // (nor does a person, from the phones they are known by)
         const s = may.has(k) && !k.startsWith('person.') ? this._src.get(k) : null;
         if (!s) return;
+        if (k.startsWith('mqtt:')) { if (this._devMap.has(s.device)) topics.set(s.device, (topics.get(s.device) || []).concat(n)); return; }
         n.reads = s;
         s.entities.forEach((src) => {
           if (!nodes.has(src)) {
@@ -377,6 +380,13 @@ export const modelPart = {
         // an MQTT entity follows its topics: an arrow from each topic's box on the board (one a message is published
         // to, or a trigger listens on: the same topic, not a wildcard that also matches it)
         toList(s.topics).forEach((tp) => { if (nodes.has('mqtt:' + tp)) this._link(edges, k, 'mqtt:' + tp, { role: 'source', svc: '' }); });
+      });
+      // (several of one device: each with what its topic has more than they all have, "Hall switch" and "Hall switch · set")
+      topics.forEach((list, id) => {
+        const d = this._devMap.get(id), name = d.name_by_user || d.name, parts = list.map((n) => n.key.slice(5).split('/'));
+        let same = 0;
+        while (parts.every((p) => p.length > same && p[same] === parts[0][same])) same++;
+        if (name) list.forEach((n, i) => { const more = parts[i].slice(same).join('/'); n.device = id; n.name = more ? `${name} · ${more}` : name; });
       });
     },
 

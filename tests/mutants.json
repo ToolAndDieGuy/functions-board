@@ -1465,6 +1465,54 @@
   "expect": "a message only its template knows is not guessed at"
  },
  {
+  "name": "topics: one that two devices share is one of them (0.39.1)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "for topic, devices in found.items() if len(devices) == 1}",
+  "replace": "for topic, devices in found.items()}",
+  "suite": "backend",
+  "expect": "test_a_topics_device"
+ },
+ {
+  "name": "topics: a device's button isn't one of its topics (0.39.1)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "\"device_triggers\", None) or {}).values()",
+  "replace": "\"device_triggers_\", None) or {}).values()",
+  "suite": "backend",
+  "expect": "test_a_topics_device"
+ },
+ {
+  "name": "topics: availability counts as a device's own (0.39.1)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": " and key != \"availability_topic\"",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_topics_device"
+ },
+ {
+  "name": "topics: a box isn't called by its device (0.39.1)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "n.name = more ? `${name} · ${more}` : name;",
+  "replace": "",
+  "suite": "board-canvas",
+  "expect": "a topic of a device has the device's name"
+ },
+ {
+  "name": "topics: two of one device are called the same (0.39.1)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "n.name = more ? `${name} · ${more}` : name;",
+  "replace": "n.name = name;",
+  "suite": "board-canvas",
+  "expect": "a second topic of it says which it is"
+ },
+ {
+  "name": "topics: a box called by its device doesn't say its topic (0.39.1)",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
+  "find": "(n.device ? ' · ' + n.key.slice(5) : '')",
+  "replace": "''",
+  "suite": "board-canvas",
+  "expect": "a topic of a device has the device's name"
+ },
+ {
   "name": "integrations: no Frigate events",
   "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
   "find": "  if (p[1] === 'events') {",
@@ -25819,8 +25867,8 @@
  {
   "name": "asked: a name that is no entity's is asked about too (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/model.js",
-  "find": " && (this._hass.states[k] || this._entMap.has(k)));",
-  "replace": ");",
+  "find": " && (this._hass.states[k] || this._entMap.has(k)))));",
+  "replace": ")));",
   "suite": "board-sandbox",
   "only": "0.39.0b11 What a check is given",
   "expect": "only what there is is asked about"

@@ -114,7 +114,8 @@ export const layoutPart = {
       const n = this._model.nodes.get(k);
       const r = n.kind === 'member' ? (n.domain === 'automation' ? 0 : n.domain === 'script' ? 1 : HELPER_DOMAINS.has(n.domain) ? 2 : 3)
         : n.kind === 'suggest' || n.kind === 'nodered' ? 4 : n.kind === 'tool' ? 6 : 5;
-      return r + ':' + String(n.name).toLowerCase();
+      // (a topic's box called by its device keeps the place it had by its topic)
+      return r + ':' + (n.device ? k.slice(5) : String(n.name)).toLowerCase();
     },
 
     // what _place lays out, read from the model and the layout (nothing changed): also asked ahead of it (_layWarm)

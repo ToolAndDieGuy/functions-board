@@ -13,6 +13,8 @@
 
 - **The README is a tour now**: from Home, to a function on its board, to what each of the other tools is good for. It
   says in plain words what the MIT license means, and credits Home Assistant, whose engine the sandbox runs on.
+- **An MQTT topic's box has its device's name**: a switch that an automation hears over MQTT is on the board by the switch's
+  name instead of as `zigbee2mqtt/…`. Point at it for the topic. A topic that no device has, or that several share, is called by itself as before.
 - Checks are run once more after this update: what a press of an MQTT button sends can be another message than before (below).
 
 ### Fixed
