@@ -42,6 +42,8 @@ SOON = 2.0
 # ... and is this far behind where it is played, at most: its steps take no time here, and what it has others do does at home. What changed within that is
 # taken for not known, never for known
 STEP, CALL = 0.05, 10.0
+# right before a thing became what it is (seconds): it wasn't that then, which is all that is known
+JUST = 1e-3
 # a state that no entity has
 NOBODY_KNOWS = "…"
 # what takes a run any time at all
@@ -186,7 +188,7 @@ class Past:
             st = State(eid, last.state, last.attributes, _time(v.since), _time(v.since), _time(v.since), Context(), False)
             return self._seen(st, {"*", MORE}, {UPDATED: after, REPORTED: after})
         # (it wasn't that right before it became so. Earlier it may have been, and something else in between)
-        just = v.since - t < 1e-3
+        just = v.since - t < JUST
         return self._seen(State(eid, NOBODY_KNOWS, last.attributes, validate_entity_id=False), {"*", MORE} if just else {"", "*", MORE}, {k: None for k in (CHANGED, UPDATED, REPORTED)}, last.state if just else None)
 
     def _row(self, eid: str, v: Version, t: float, after: float) -> State | None:
@@ -553,12 +555,17 @@ class Lead:
         ends = [await self.since_then(ent, begin, was) for was in before]
         # (what it went by isn't known for all of that time. It is as it is, though, where it would be so by now whatever it was when that began)
         if any(guessed for _, guessed, _ in ends) and (known := [k for e in self.read for k in self.past.known(e) if begin < k < self.now]):
-            ends = [await self.since_then(ent, max(known), was) for was in (True, False)]
-            ends = [(is_so, guessed or due is not None, due) for is_so, guessed, due in ends]
+            # (from right before that: what it wasn't then is known. A wait that begins as that changes is known too; one that was there already began who knows when)
+            at = max(known)
+            ends = [await self.since_then(ent, at - JUST * 0.9, was) for was in (True, False)]
+            ends = [(is_so, guessed or (due is not None and not any(abs(due - x - at) < JUST * 0.4 for x in spans)), due and round(due, 2)) for is_so, guessed, due in ends]
+            if any(guessed for _, guessed, _ in ends):
+                ends = [await self.since_then(ent, at, was) for was in (True, False)]
+                ends = [(is_so, guessed or due is not None, due) for is_so, guessed, due in ends]
         read |= self.read
         self.read = read
         is_so, guessed, _ = ends[-1]
-        if len(set(ends)) == 1 and not guessed and (is_so is is_on or not said):
+        if len({(so, by, due and round(due, 2)) for so, by, due in ends}) == 1 and not guessed and (is_so is is_on or not said):
             if not said and is_so is not is_on:
                 st = quietly(lambda: State(eid, "on" if is_so else "off", st.attributes, st.last_changed, st.last_reported, st.last_updated, st.context, False))
                 self.hass.states.put(st)
@@ -583,7 +590,7 @@ class Lead:
             with self.in_place():
                 self.let_go(ent)
                 await self.through([(begin, start)])
-            return ent._attr_is_on, self.guessed, min((round(h.when(), 2) for h in self.loop._scheduled if not h.cancelled() and id(h) not in there), default=None)  # noqa: SLF001
+            return ent._attr_is_on, self.guessed, min((h.when() for h in self.loop._scheduled if not h.cancelled() and id(h) not in there), default=None)  # noqa: SLF001
         finally:
             self.rec.led, self.guessed = None, None
             self.rec.back(kept)

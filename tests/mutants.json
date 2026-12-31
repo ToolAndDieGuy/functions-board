@@ -30020,9 +30020,17 @@
  {
   "name": "led up: what it wasn't right before is taken for all the time before (0.39.0b17)",
   "file": "custom_components/functions_board/bench/underway.py",
-  "find": "just = v.since - t < 1e-3",
+  "find": "just = v.since - t < JUST",
   "replace": "just = True",
   "suite": "backend",
   "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "led up: a helper's wait that began as a thing changed isn't known (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "self.since_then(ent, at - JUST * 0.9, was)",
+  "replace": "self.since_then(ent, at, was)",
+  "suite": "start",
+  "expect": "a helper that waits by itself goes on waiting"
  }
 ]
