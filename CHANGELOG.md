@@ -484,6 +484,8 @@ Saved checks run once more after this update.
 
 ### Fixed
 
+- **Compare no longer starts over because another device changed a saved check of some other function.** Where that check was being run here just then, everything
+  on the page was read anew, and a finished comparison was worked out once more. It came to the same.
 - **Explore found nothing, slowly, while a script of the function was running.** Nobody knew what the script had been handed, so no scenario counted
   and Explore went on to the end of its time. On an invented function like the one this was reported for, it had a way to run none of 9 pieces, and now
   has one for all 9.

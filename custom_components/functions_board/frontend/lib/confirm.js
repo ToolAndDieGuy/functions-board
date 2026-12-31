@@ -89,6 +89,10 @@ export class Confirms {
   }
   // how often the ones that have a moment coming were tried (0: there are none)
   tries() { return Math.max(0, ...[...this.at.ids.values()].filter((r) => r.q.how === 'again').map((r) => r.q.tries)); }
+  // (0.39.0) one that waits for its moment and is still what was told: something it was given is another, and this page hasn't heard of what, so
+  // everything is read anew. Where the check itself, or what it is run with, is another by now, this page has heard of it: that is reason enough
+  // for the answer, and nothing else it holds is in doubt
+  unheard(id, of, on) { const q = this._q(id, of); return !!q && q.how === 'again' && q.on === on; }
   // their moment: they are to be run again now
   due() { for (const r of this.at.ids.values()) if (r.q.how === 'again') { r.q.how = 'trying'; if (!r.q.no) r.run = null; } }
   // the person tries it: counted from nothing again

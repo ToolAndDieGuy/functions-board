@@ -947,6 +947,30 @@ test('0.39.0b11 How a check came out here isn\'t taken: it is run again a little
   await ctx.close();
 });
 
+// seen under jitter: a check changed on another board while its answer was on the way here began every answer on the page again, a comparison too
+test('0.39.0 A check that another board changed while it was run here is run again, and nothing else is read anew', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser), lid = await openFn(page, /garage/i);
+  const k1 = (ms) => ({ id: 'k1', name: 'Opens', at: 1, items: [], start: { 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } }, 'input_boolean.garage_auto_close': { state: 'off', attributes: {} } }, steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }, { op: 'advance', ms }], answers: [], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] });
+  await el(page, (b) => { const c = b._clock, real = c.after.bind(c); window.fbLeft = 0; c.after = (k, ms, fn) => (String(k).startsWith('chkleft') ? real(k, 150, () => { window.fbLeft++; return fn(); }) : real(k, ms, fn)); });
+  await el(page, (b, [l, c]) => fbSeed(b, l, [c]), [lid, k1(1000)]);
+  const sent = () => (fake.resultsSent || []).filter((r) => r.label === lid), asked = () => fake.calls.filter((c) => c.type === 'functions_board/check_results').length;
+  await until(() => sent().some((r) => r.took.includes('k1')) || null, 8000);
+  await fake.idle();
+  const gen = () => el(page, (b) => b._cfgGen || 0), g0 = await gen(), a0 = asked(), n0 = sent().length;
+  let answer; fake.holdResults = new Promise((r) => { answer = r; });
+  await el(page, (b, l) => { b._runChecks(l, null, true); }, lid);
+  await until(() => asked() > a0 || null, 8000);
+  await fake.boardChange([{ op: 'check', label: lid, id: 'k1', on: fake.marksOf(lid).k1, to: k1(2000) }]);
+  await until(() => el(page, (b, l) => (b._checksOf(l)[0].steps[1].ms === 2000) || null, lid), 8000);
+  answer(); fake.holdResults = null;
+  await until(() => page.evaluate(() => window.fbLeft || null), 8000);
+  const fine = await until(() => el(page, (b, l) => (b._checkStand(l).ok === 1) || null, lid), 8000);
+  check('0.39.0 another board changed the check: what was told isn\'t taken, and the new one is run and passes', sent().slice(n0).some((r) => !r.took.length) && fine === true, sent().slice(n0).map((r) => r.took));
+  check('0.39.0 ... and nothing else on the page is read anew for it', (await page.evaluate(() => window.fbLeft)) > 0 && (await gen()) === g0, { left: await page.evaluate(() => window.fbLeft), was: g0, now: await gen() });
+  check('0.39.0 a check changed while it was run: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 // an outside audit (b15's F01): refused, a check was run again by itself, and that run stood as "Passes. Run just now, on what is saved." while its
 // answer was on the way, and for good when it never came
 test('0.39.0b16 A check that was refused is no pass until a run of it is taken: not while its answer is on the way, and not when that is lost', async ({ browser, fake }) => {

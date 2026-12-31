@@ -693,9 +693,10 @@ export const problemsPart = {
       // answers can change independently of the waiting flags on the submitted checks.
       this._checkViewsChanged(label);
       this._pageRefresh();
-      // (something it was given is another in Home Assistant, and this board hadn't heard: all of it is read anew)
+      // (something it was given is another in Home Assistant, and this board hadn't heard: all of it is read anew. (0.39.0) Not where it was the
+      // check that another board changed meanwhile: that began every other answer again, a comparison on the page among them)
       const tries = conf.tries();
-      if (tries) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (tries - 1), () => { this._heldOld(); conf.due(); return this._runChecks(label); });
+      if (tries) this._clock.after('chkleft:' + label, LEFT_MS * 3 ** (tries - 1), () => { if (this._checksOf(label).some((c) => conf.unheard(c.id, this._ckText(c), this._checkWith(label)))) this._heldOld(); conf.due(); return this._runChecks(label); });
     },
     // why a check didn't pass, in plain words ('' when it did)
     _checkWhy(c, x) {

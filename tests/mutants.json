@@ -25562,6 +25562,24 @@
   "expect": "0.39.0b11 not taken, and tried again by itself"
  },
  {
+  "name": "results, page: a check another board changed has everything read anew (0.39.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "if (this._checksOf(label).some((c) => conf.unheard(c.id, this._ckText(c), this._checkWith(label)))) this._heldOld();",
+  "replace": "this._heldOld();",
+  "suite": "board-panel",
+  "only": "0.39.0 A check that another board changed while it was run here",
+  "expect": "0.39.0 ... and nothing else on the page is read anew for it"
+ },
+ {
+  "name": "results, page: one refused has nothing read anew (0.39.0)",
+  "file": "custom_components/functions_board/frontend/lib/confirm.js",
+  "find": "return !!q && q.how === 'again' && q.on === on; }",
+  "replace": "return !!q && q.how === 'never' && q.on === on; }",
+  "suite": "board-panel",
+  "only": "0.39.0b11 How a check came out here isn't taken",
+  "expect": "0.39.0b11 ... and at the first try again, everything read anew"
+ },
+ {
   "name": "results, page: what it has no answer for isn't told again (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "      if (!todo.length) { this._checksTell(label); return sum(); }",
@@ -25645,8 +25663,8 @@
  {
   "name": "results, page: tried again on what it held (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "() => { this._heldOld(); conf.due();",
-  "replace": "() => { conf.due();",
+  "find": "this._checkWith(label)))) this._heldOld(); conf.due();",
+  "replace": "this._checkWith(label)))) this._tplHeld = null; conf.due();",
   "suite": "board-panel",
   "only": "0.39.0b11 How a check came out here isn",
   "expect": "... and at the first try again, everything read anew"
