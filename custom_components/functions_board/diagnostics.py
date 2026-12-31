@@ -72,6 +72,7 @@ REDACTED_KEYS = frozenset({
 NAME_KEYS = frozenset({"alias", "name", "friendly_name", "name_by_user", "original_name", "by", "before", "user", "tab", "tabLabel", "svc", "holds"})
 # what is under these in a saved check is told as it is: a unit, a picture's name, a topic
 RECORDED_KEEP = frozenset({"unit_of_measurement", "device_class", "state_class", "icon", "topic"})
+PLACE_RE = re.compile(r"(?:action|sequence)(?:/(?:\d+|if|then|else|choose|default|sequence|conditions?|repeat|while|until|parallel|wait))*")
 MOMENT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$")
 # service names many integrations share say nothing about a home (turn_on, set_value …); others may (notify.mobile_app_jamies_phone)
 CORE_DOMAINS = frozenset({"homeassistant", "automation", "script", "scene", "logbook", "persistent_notification", "input_boolean", "input_number", "input_select", "input_text", "input_datetime", "input_button", "timer", "counter", "schedule", "system_log", "logger", "recorder"})
@@ -395,8 +396,8 @@ class Anonymiser:
         ours = secret or key in RECORDED_KEEP or key in NAME_KEYS or key in FREE_TEXT_KEYS or key in ID_KEYS
         if ours or not isinstance(v, str) or not v or v in self._words or v.lower() in STRUCTURE or _numberish(v) or TIMEISH_RE.match(v):
             return self.value(v, key, depth)
-        if MOMENT_RE.match(v):
-            return v  # (a phone number's digits look much like it)
+        if MOMENT_RE.match(v) or PLACE_RE.fullmatch(v):
+            return v  # (a phone number's digits look much like it; and a step's place in a config is nobody's words)
         if (ENTITY_RE.fullmatch(v) and v.split(".", 1)[0] in self._domains) or REF.fullmatch(v):
             return self.value(v, key, depth)
         return f"[text, {len(v)} characters]"

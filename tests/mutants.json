@@ -30008,5 +30008,13 @@
   "replace": "if by_others or (False and any(self.at_it(",
   "suite": "backend",
   "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "diagnostics: a step's place in a config is hidden (0.39.0b17)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "if MOMENT_RE.match(v) or PLACE_RE.fullmatch(v):",
+  "replace": "if MOMENT_RE.match(v):",
+  "suite": "backend",
+  "expect": "test_anonymised_diagnostics_keep_shape_not_names"
  }
 ]
