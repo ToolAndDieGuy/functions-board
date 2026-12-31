@@ -1030,8 +1030,9 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
 // (0.38.0) a full release has short notes of its own, for the update Home Assistant offers; release.yml takes them
 {
   const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'custom_components', 'functions_board', 'manifest.json'), 'utf8')).version, dir = path.join(ROOT, 'docs', 'releases');
-  const bad = [];
-  if (/^[\d.]+$/.test(v) && !fs.existsSync(path.join(dir, v + '.md'))) bad.push('no docs/releases/' + v + '.md');
+  // (0.39.0b17: a pre-release too, which went out with a CHANGELOG section of 15,000 words.)
+  const bad = [], job = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  if (!fs.existsSync(path.join(dir, v + '.md'))) bad.push('no docs/releases/' + v + '.md');
   for (const f of fs.readdirSync(dir)) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8'), ver = f.replace(/\.md$/, ''), last = s.trim().split('\n').pop();
     if (s.length > 4000) bad.push(f + ': too long (' + s.length + ')');
@@ -1039,7 +1040,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     // (shown outside the project: a link must be a whole address, at this version)
     for (const m of s.matchAll(/\]\(([^)]*)\)/g)) if (!m[1].startsWith(`https://github.com/ToolAndDieGuy/functions-board/blob/v${ver}/`) || !fs.existsSync(path.join(ROOT, m[1].split(`/blob/v${ver}/`)[1].split('#')[0]))) bad.push(f + ': ' + m[1]);
   }
-  check('a full release has its own short notes, ending in the link to everything that changed', bad.length === 0 && /own = f"docs\/releases\/\{v\}\.md"/.test(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8')), bad);
+  check('every version has its own short notes, ending in the link to everything that changed, and is published with nothing else', bad.length === 0 && /own = f"docs\/releases\/\{v\}\.md"/.test(job) && !/open\("CHANGELOG/.test(job), bad);
 }
 
 // (0.37.1b3) the oldest Home Assistant HACS offers the board to is the oldest the weekly run tests (FB_HA_MIN), and the

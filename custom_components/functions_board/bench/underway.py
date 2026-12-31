@@ -185,7 +185,9 @@ class Past:
         if t >= v.since:
             st = State(eid, last.state, last.attributes, _time(v.since), _time(v.since), _time(v.since), Context(), False)
             return self._seen(st, {"*", MORE}, {UPDATED: after, REPORTED: after})
-        return self._seen(State(eid, NOBODY_KNOWS, last.attributes, validate_entity_id=False), {"*", MORE}, {k: None for k in (CHANGED, UPDATED, REPORTED)}, last.state)
+        # (it wasn't that right before it became so. Earlier it may have been, and something else in between)
+        just = v.since - t < 1e-3
+        return self._seen(State(eid, NOBODY_KNOWS, last.attributes, validate_entity_id=False), {"*", MORE} if just else {"", "*", MORE}, {k: None for k in (CHANGED, UPDATED, REPORTED)}, last.state if just else None)
 
     def _row(self, eid: str, v: Version, t: float, after: float) -> State | None:
         """One that the recorder had: all of it that it keeps. (It said so again after that moment, or may have: that is between the two)"""

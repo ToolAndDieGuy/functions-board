@@ -16871,7 +16871,7 @@
   "find": "          own = f\"docs/releases/{v}.md\"\n",
   "replace": "          own = \"\"\n",
   "suite": "static",
-  "expect": "a full release has its own short notes"
+  "expect": "every version has its own short notes"
  },
  {
   "name": "versions: the open list doesn't follow a layout saved since (0.38.1)",
@@ -30016,5 +30016,13 @@
   "replace": "if MOMENT_RE.match(v):",
   "suite": "backend",
   "expect": "test_anonymised_diagnostics_keep_shape_not_names"
+ },
+ {
+  "name": "led up: what it wasn't right before is taken for all the time before (0.39.0b17)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "just = v.since - t < 1e-3",
+  "replace": "just = True",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
  }
 ]

@@ -26,8 +26,10 @@
   has one for all 9.
 - **A simulated day is lighter**: about a fifth of the data for one with an automation that starts every five minutes.
 - **A script that waits for days counts as run** in Explore: it is past its conditions, though it has done nothing yet.
-- **Two answers the sandbox had no ground for**, where the past can't be looked up: a run that waits for a door was taken to have heard nothing
-  while nobody knew what the door did, and of two runs that start one script at the same moment one was taken to be first. Both say *can't tell* now.
+- **Three answers the sandbox had no ground for**, where the past can't be looked up: a run that waits for a door was taken to have heard nothing
+  while nobody knew what the door did, and of two runs that start one script at the same moment one was taken to be first, and a switch that is on since a
+  moment was taken to have been off all the time before. All say *can't tell* now.
+- **A pre-release's notes are short**: they were its whole CHANGELOG entry, with every pre-release before it in it.
 
 ## 0.39.0b16 (2026-12-31)
 

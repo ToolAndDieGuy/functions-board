@@ -378,7 +378,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   `replace`, `where-used`, `versions`, `snapshots`, `template-studio`, `import`, `node-red`, `home-assistant` (the
   entities and actions), `blueprints`, `accessibility`, `translating`, `troubleshooting`, `what-it-changes` with
   privacy); `docs/worked-example.md` is one problem from start to finish, for whoever is new to it; `docs/guide.md` is
-  the one-page overview, each feature linking to its page; `docs/releases/` holds each full release's short notes;
+  the one-page overview, each feature linking to its page; `docs/releases/` holds each version's short notes;
   `docs/handoff/` is history (0.14 to 0.16). **Every release updates the docs**: a new feature or a changed behaviour
   goes on its page in the same PR (the README only when it changes what the board is for), with a help link to it where
   it's opened.

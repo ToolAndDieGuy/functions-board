@@ -417,6 +417,11 @@ FOUND: dict[str, dict[str, Any]] = {
         "steps": [(50.0, temp("high")), (60.0, door("on")), (70.0, door("off"))], "cut": 100.2, "sure": False,
         "ways": blind,
     },
+    "a switch that is on since a moment was off right before that, and may have been on before": {
+        "autos": [{"mode": "single", "triggers": [on_door()], "actions": [{"if": [{"condition": "state", "entity_id": FLAG, "state": "on"}], "then": [{"delay": 100}], "else": [{"delay": 60}]}, says("done")]}],
+        "steps": [(20.0, FLAG_ON), (50.0, door("on")), (60.0, {**FLAG_ON, "svc": "input_boolean.turn_off"}), (70.0, FLAG_ON)], "cut": 90.2, "sure": False,
+        "ways": blind,
+    },
     "of two that start one script at the same moment, whose comes first can't be told": {
         "autos": [
             {"mode": "single", "triggers": [{**on_door(), "for": 10}], "actions": [{"wait_template": "{{ is_state('binary_sensor.door', 'on') }}"}, {"action": "script.cut"}, says("one")]},
