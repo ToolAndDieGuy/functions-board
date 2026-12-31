@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.39.0b16 (2026-12-31)
 
 **The sandbox is now Home Assistant itself.** Until now it was written for the board by hand, some 4,000 lines that did what Home Assistant does, and most of what
 outside reviews found in the last six rounds was a place where it did a little less, and answered all the same. That copy is gone. A scenario is now
@@ -60,86 +60,6 @@ A check from an earlier version of the board that goes by one of these says that
 
 Saved checks run once more after this update.
 
-### Added
-
-- **What isn't known in the sandbox is told apart from what is.** An action of an integration's own, a scene it can't read, a thermostat only told to
-  turn on: what comes of those isn't known, the Timeline says so, and a check that something in it goes by says **can't tell**, with what it
-  was. Such a check could pass. It is known again as soon as it is set.
-- **The sandbox does everything Home Assistant does with an automation or a script**, with no list of what is supported: every trigger and condition of its own, template and
-  device ones included, every step, and helpers, groups, scenes and MQTT entities. `closest()` and `distance()` read the sandbox's own places, where they read your real home.
-- **Helpers that follow something do in the sandbox as they do at home, whatever their kind**: schedules, times of the day, groups of covers, locks, fans and media players, a
-  switch shown as something else, generic thermostats, template switches, covers and lights, and people, who are where their phones are. Until now these stood still there, and
-  what went by them was answered for all the same. One worked out from the past (statistics, a utility meter) isn't known once what it follows changes, and the sandbox says so
-  ([What it follows](docs/sandbox.md#what-it-follows)).
-- **Set one that follows, and what it follows is set**: a group's members, the switch behind a light, a thermostat's heater. A schedule can be turned by hand.
-- **An automation Home Assistant wouldn't take isn't taken in the sandbox**, and the board says why.
-
-### Changed
-
-- **Explore comes to the end of a big function**, also from a phone: it looks for a way to several pieces side by side, where it took them one after another and could run out of time.
-- **Compare on recorded history asks Home Assistant whose each change was**, where it went by what the change looked like. Your own change stays, for both versions, even
-  where it is just what your automation had set, and a lamp that makes 127 of 128 did as it was told. What nobody recorded an origin for (a wall switch) is still
-  taken by its looks, and counted apart ([Whose change it was](docs/compare.md#whose-change-it-was)).
-- **Compare says "exactly the same" only when everything is.** It went by what it shows of a run: the states that changed, the first one a message is for, a
-  color told one way. So a light asked for by another profile, a color that differs only in its white channel, and a message to two other people were each
-  "exactly the same". It now goes by all of both runs: everything done, everything asked of Home Assistant, of whom and with what, and when each run was over.
-  Where only that differs it says **Nothing the sandbox shows in the home. It isn't exactly the same, though**, and lists what, with what the sandbox can't know
-  of it ([When nothing shows](docs/compare.md#when-nothing-shows)).
-- **Compare on recorded history gives a recorded run to a start in the replay only when it is that start**: at the same moment, or early by just as much as
-  what set it off. It took the nearest start up to a minute before, so an automation run by hand a while after its own trigger had its doing left out of both
-  versions. A start by hand that Home Assistant recorded is now played, without its conditions, as in Home Assistant; what a run did that no start accounts for
-  stays as recorded, and the answer says that it can't tell what your change would have done then.
-- **An action is refused as Home Assistant refuses it**, and the run stops there: a value it doesn't take, one that is missing, a mode the thing hasn't got, a
-  fan with no speeds told one, a call with nothing to do it to. The sandbox went on as if it had worked.
-- **The sandbox takes memory of its own while it is used**, about 200 MB, given back a quarter of an hour after. It starts when you open it or a saved check runs, which takes a few seconds the
-  first time.
-- **The sandbox's process is sealed by Python itself**: every network connection, program and written file is refused in it, whoever asks. It also ends for good with the integration: one that was
-  being started as you reloaded the integration could stay behind.
-- **What is unavailable is passed over**, as in Home Assistant. The sandbox turned it on.
-- **`homeassistant.turn_on` does nothing to a cover, a valve or a lock**, as in Home Assistant, which has no such action for them. The sandbox opened or locked
-  them. A group is its members.
-- **A cover stopped on its way** is open, part of the way, and where isn't known. One stopped as it closed read as closed.
-
-### Fixed
-
-- **Ready for Home Assistant 2027.1.** Its first beta keeps the record of an automation's runs, and reads your automations from their file, another way. On it the board no longer heard
-  which MQTT messages, webhooks and sentences had started something, and read a home's automations one at a time, which is slow in a big one. Both are followed, on every version from 2026.11.1.
-- **One MQTT entity Home Assistant refuses no longer takes the others with it** in the sandbox: it is named as missing, and the rest hear their messages.
-- **What the board couldn't write to its own files is in Home Assistant's log**, whichever write it was.
-- **What is still being played in the sandbox can't be kept as a check yet.** Over a slow connection, Save as a check pressed while a scenario from Explore was being shown kept the half of it that was there.
-- **One thing that can't be known no longer throws out what happened before it.** Explore on a function with a thermostat said of half of its pieces that nothing was found to
-  start them, since what the thermostat measures at the end isn't known. What ran before that did run, and is offered.
-- **An attribute that is a time is one in the sandbox**, as it is to your templates at home (`last_triggered`, a schedule's `next_event`), where it was a text. One attribute that can't
-  be sent (an integration's own object) isn't known there, and doesn't keep the rest of the home from being played.
-- **A light is told what it can do, as Home Assistant tells it**: a brightness beside a white level, a color for a light that has only some of the ways to tell
-  one, a step of brightness that isn't a whole number. A color set one way is told in all of them, so a trigger on the hue hears a color set by name.
-- **A light that goes off has no brightness and no color**, and comes back with those it had.
-- **A board no longer shows "Passes" beside a failure the integration keeps.** A board that never heard of a change (its connection dropped the message) went
-  on showing its own run for as long as it was open, while every other board showed the failure found on what there is now. What a board shows of its own run
-  now goes by which run the integration keeps: once that is another one, its own is put aside, everything is read again and the check run once more.
-- **A rule about two things of one entity** (a light is on, and its own brightness) asks each side by its own attribute. Both were asked by the first side's, so
-  a rule could pass on a brightness nobody knew, depending on which side was written first.
-- **"Shown by 2 of 2 scenarios" counts only scenarios that show the rule.** One that ended before the rule's time was up shows nothing, and was counted. It is
-  now told apart: "In 1 other it can't be told".
-- **A check that was refused is no pass until a run of it has been taken**: not while the next one is on its way, not when its answer is lost, and not
-  when an older answer arrives late.
-- **Compare on recorded history says whose value it is** that the record is held to: the saved version's, where the edited one sets another, or at another time.
-- **Two answers about the same checks can't come in the wrong order any more**: each says which look at them it is of.
-- **Explore and Shake it tell apart what they took for the same**: a message sent sooner or later, a second time on at another moment, an automation that began and is still
-  waiting, or was stopped before it did anything. What is shown of a scenario goes on until all that is said of it has happened, and a rule about something whose
-  state wasn't known isn't offered. Found by thousands of made-up pairs of runs, which now hold each of these claims to what the runs did.
-- **Undo takes back what somebody else did too.** A check deleted here, taken back, deleted on a phone, and then Redo and Undo: that Undo said it was done, and the
-  check stayed gone. The same for a function taken off the list, or its layout.
-- **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
-  (`timestamp`).
-- **The sandbox no longer grows with every scenario it plays.** Its process held on to homes it had finished with.
-- **Looking at something in the sandbox no longer counts as the run having gone by it.** Showing a thing whose details aren't known could turn what the run came to into "can't tell".
-- **A template tried in an open sandbox changes nothing in it**, where a `random` in it changed what came after, and it says when its answer goes by something that isn't known.
-- **The anonymized diagnostics file hides what a saved check holds of your words**: what a calendar or a message in an attribute said, and what a call handed over. Only names it knew were taken out.
-- **A check keeps a select's options however many there are.** A long list was left out of what a check starts from, so the check could tell a select to be none of them.
-
-## 0.39.0b15 (2026-12-29)
-
 0.39.0b15 has what an outside review found in 0.39.0b14, most of it in what that version had just changed, and what 0.39.0b14's own last
 checks found. 0.39.0b14 wasn't published: this has all of it.
 
@@ -160,6 +80,17 @@ a line that names something leads to it, and there is one way back.
 
 ### Added
 
+- **What isn't known in the sandbox is told apart from what is.** An action of an integration's own, a scene it can't read, a thermostat only told to
+  turn on: what comes of those isn't known, the Timeline says so, and a check that something in it goes by says **can't tell**, with what it
+  was. Such a check could pass. It is known again as soon as it is set.
+- **The sandbox does everything Home Assistant does with an automation or a script**, with no list of what is supported: every trigger and condition of its own, template and
+  device ones included, every step, and helpers, groups, scenes and MQTT entities. `closest()` and `distance()` read the sandbox's own places, where they read your real home.
+- **Helpers that follow something do in the sandbox as they do at home, whatever their kind**: schedules, times of the day, groups of covers, locks, fans and media players, a
+  switch shown as something else, generic thermostats, template switches, covers and lights, and people, who are where their phones are. Until now these stood still there, and
+  what went by them was answered for all the same. One worked out from the past (statistics, a utility meter) isn't known once what it follows changes, and the sandbox says so
+  ([What it follows](docs/sandbox.md#what-it-follows)).
+- **Set one that follows, and what it follows is set**: a group's members, the switch behind a light, a thermostat's heater. A schedule can be turned by hand.
+- **An automation Home Assistant wouldn't take isn't taken in the sandbox**, and the board says why.
 - **Explore says what limit stood in the way** when it finds no way to start something: which values it tried, on which side of the
   limit, and whether the limit is another entity that is gone, has no number now, or is in a unit that can't be compared.
 - **Compare on recorded history says what it left out**, one by one: each change taken for your automations' own, with its time and why.
@@ -337,6 +268,29 @@ a line that names something leads to it, and there is one way back.
 
 ### Changed
 
+- **Explore comes to the end of a big function**, also from a phone: it looks for a way to several pieces side by side, where it took them one after another and could run out of time.
+- **Compare on recorded history asks Home Assistant whose each change was**, where it went by what the change looked like. Your own change stays, for both versions, even
+  where it is just what your automation had set, and a lamp that makes 127 of 128 did as it was told. What nobody recorded an origin for (a wall switch) is still
+  taken by its looks, and counted apart ([Whose change it was](docs/compare.md#whose-change-it-was)).
+- **Compare says "exactly the same" only when everything is.** It went by what it shows of a run: the states that changed, the first one a message is for, a
+  color told one way. So a light asked for by another profile, a color that differs only in its white channel, and a message to two other people were each
+  "exactly the same". It now goes by all of both runs: everything done, everything asked of Home Assistant, of whom and with what, and when each run was over.
+  Where only that differs it says **Nothing the sandbox shows in the home. It isn't exactly the same, though**, and lists what, with what the sandbox can't know
+  of it ([When nothing shows](docs/compare.md#when-nothing-shows)).
+- **Compare on recorded history gives a recorded run to a start in the replay only when it is that start**: at the same moment, or early by just as much as
+  what set it off. It took the nearest start up to a minute before, so an automation run by hand a while after its own trigger had its doing left out of both
+  versions. A start by hand that Home Assistant recorded is now played, without its conditions, as in Home Assistant; what a run did that no start accounts for
+  stays as recorded, and the answer says that it can't tell what your change would have done then.
+- **An action is refused as Home Assistant refuses it**, and the run stops there: a value it doesn't take, one that is missing, a mode the thing hasn't got, a
+  fan with no speeds told one, a call with nothing to do it to. The sandbox went on as if it had worked.
+- **The sandbox takes memory of its own while it is used**, about 200 MB, given back a quarter of an hour after. It starts when you open it or a saved check runs, which takes a few seconds the
+  first time.
+- **The sandbox's process is sealed by Python itself**: every network connection, program and written file is refused in it, whoever asks. It also ends for good with the integration: one that was
+  being started as you reloaded the integration could stay behind.
+- **What is unavailable is passed over**, as in Home Assistant. The sandbox turned it on.
+- **`homeassistant.turn_on` does nothing to a cover, a valve or a lock**, as in Home Assistant, which has no such action for them. The sandbox opened or locked
+  them. A group is its members.
+- **A cover stopped on its way** is open, part of the way, and where isn't known. One stopped as it closed read as closed.
 - **Compare on recorded history says how much later** a light, or anything else, was seen as your automations had set it, both under the rule and in
   the list of what was left out.
 - **A failed check on an automation that ran more than once tells each run**, also of runs that ended the same way: "first it did light.turn_on, 2
@@ -539,6 +493,41 @@ a line that names something leads to it, and there is one way back.
 
 ### Fixed
 
+- **Ready for Home Assistant 2027.1.** Its first beta keeps the record of an automation's runs, and reads your automations from their file, another way. On it the board no longer heard
+  which MQTT messages, webhooks and sentences had started something, and read a home's automations one at a time, which is slow in a big one. Both are followed, on every version from 2026.11.1.
+- **One MQTT entity Home Assistant refuses no longer takes the others with it** in the sandbox: it is named as missing, and the rest hear their messages.
+- **What the board couldn't write to its own files is in Home Assistant's log**, whichever write it was.
+- **What is still being played in the sandbox can't be kept as a check yet.** Over a slow connection, Save as a check pressed while a scenario from Explore was being shown kept the half of it that was there.
+- **One thing that can't be known no longer throws out what happened before it.** Explore on a function with a thermostat said of half of its pieces that nothing was found to
+  start them, since what the thermostat measures at the end isn't known. What ran before that did run, and is offered.
+- **An attribute that is a time is one in the sandbox**, as it is to your templates at home (`last_triggered`, a schedule's `next_event`), where it was a text. One attribute that can't
+  be sent (an integration's own object) isn't known there, and doesn't keep the rest of the home from being played.
+- **A light is told what it can do, as Home Assistant tells it**: a brightness beside a white level, a color for a light that has only some of the ways to tell
+  one, a step of brightness that isn't a whole number. A color set one way is told in all of them, so a trigger on the hue hears a color set by name.
+- **A light that goes off has no brightness and no color**, and comes back with those it had.
+- **A board no longer shows "Passes" beside a failure the integration keeps.** A board that never heard of a change (its connection dropped the message) went
+  on showing its own run for as long as it was open, while every other board showed the failure found on what there is now. What a board shows of its own run
+  now goes by which run the integration keeps: once that is another one, its own is put aside, everything is read again and the check run once more.
+- **A rule about two things of one entity** (a light is on, and its own brightness) asks each side by its own attribute. Both were asked by the first side's, so
+  a rule could pass on a brightness nobody knew, depending on which side was written first.
+- **"Shown by 2 of 2 scenarios" counts only scenarios that show the rule.** One that ended before the rule's time was up shows nothing, and was counted. It is
+  now told apart: "In 1 other it can't be told".
+- **A check that was refused is no pass until a run of it has been taken**: not while the next one is on its way, not when its answer is lost, and not
+  when an older answer arrives late.
+- **Compare on recorded history says whose value it is** that the record is held to: the saved version's, where the edited one sets another, or at another time.
+- **Two answers about the same checks can't come in the wrong order any more**: each says which look at them it is of.
+- **Explore and Shake it tell apart what they took for the same**: a message sent sooner or later, a second time on at another moment, an automation that began and is still
+  waiting, or was stopped before it did anything. What is shown of a scenario goes on until all that is said of it has happened, and a rule about something whose
+  state wasn't known isn't offered. Found by thousands of made-up pairs of runs, which now hold each of these claims to what the runs did.
+- **Undo takes back what somebody else did too.** A check deleted here, taken back, deleted on a phone, and then Redo and Undo: that Undo said it was done, and the
+  check stayed gone. The same for a function taken off the list, or its layout.
+- **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
+  (`timestamp`).
+- **The sandbox no longer grows with every scenario it plays.** Its process held on to homes it had finished with.
+- **Looking at something in the sandbox no longer counts as the run having gone by it.** Showing a thing whose details aren't known could turn what the run came to into "can't tell".
+- **A template tried in an open sandbox changes nothing in it**, where a `random` in it changed what came after, and it says when its answer goes by something that isn't known.
+- **The anonymized diagnostics file hides what a saved check holds of your words**: what a calendar or a message in an attribute said, and what a call handed over. Only names it knew were taken out.
+- **A check keeps a select's options however many there are.** A long list was left out of what a check starts from, so the check could tell a select to be none of them.
 - **Compare on recorded history** said "Still passes" for a rule that has no time to spare ("not even for a moment"), and for a change seen minutes
   after your automation asked for it, when it came within 2 seconds of the rule's limit. The 2 seconds a device takes to answer are now counted from the
   command. Anything later is **Can't tell**.
