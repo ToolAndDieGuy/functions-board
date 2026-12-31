@@ -41,7 +41,7 @@ export const sbxSeekOf = (cfgs, tz) => ({ waits: sbxWaitsIn(cfgs), times: sbxTim
 // (0.39.0) and for a search with more than one thing to find (explore.js), which gives a goal that is never met and looks at
 // every scenario itself: only(step) → whether to do it at all, prefix: steps every scenario begins with, singles: false to
 // leave out each thing by itself, plans: scenarios to play before the made-up ones, random: false for none of those,
-// onRun({ eng, steps, hit }) after each, shrink: ms there are at least for cutting down what was found, bare: the plans have the prefix in them,
+// onRun({ eng, steps, hit }) after each, shrink: ms there are at least for cutting down what was found (left out: until it is done), bare: the plans have the prefix in them,
 // short: they are over with their last step, and not run on for a day
 // → { found: null | { steps, hit, eng }, tried, all: whether every single thing was tried }
 // (0.39.0b12) Where a config has a template, Home Assistant is asked for it, and a scenario spends its time waiting: then several are
@@ -116,9 +116,11 @@ export async function sbxSeek(mk, goal, o = {}) {
   if (!best) return { found: null, tried: looked, all, done: i };
   // the fewest steps that still do it: each thing done left out, then each wait, then the waits made shorter. The first of these to
   // still do it is gone on from
+  // (0.39.1) to its end, unless whoever asks has a time to keep: every round leaves a step out or is the last of its kind, so it ends by itself. By the clock,
+  // how fast Home Assistant answers decided which steps were left in
   // (after 0.39.0b16) with all the time the search had left, and at least so long: it was cut off after a second and a half with seconds to spare, so on a slow
   // Home Assistant what was found kept steps it didn't need, others each time
-  const deadline = Math.max(until, Date.now() + (o.shrink || 4000)), num = (steps) => steps.filter((s) => s.op !== 'advance').length;
+  const deadline = o.shrink == null ? Infinity : Math.max(until, Date.now() + o.shrink), num = (steps) => steps.filter((s) => s.op !== 'advance').length;
   const less = async (which, better) => {
     const at = best.steps.map((s, k) => k).filter(which), from = best.steps;
     let k = 0;

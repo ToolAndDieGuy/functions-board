@@ -13,6 +13,7 @@
 - **Explore finds the way to start an automation that reads a button out of an MQTT message**, as Zigbee2MQTT's switches and
   remotes send it (`{{ value_json.action | default('') }}`). It passed over every MQTT trigger with both a payload and a value template, and
   said no way was found. The message the sandbox suggests for one, and what pressing a device's MQTT button sends, are now worked out in the same place.
+- **How a conflict can happen is told in the fewest steps on a slow machine too.** Cutting it down stopped after a few seconds, and could leave in a wait it didn't need.
 
 ## 0.39.0 (2026-12-31)
 

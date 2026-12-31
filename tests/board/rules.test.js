@@ -733,7 +733,7 @@ test('0.39.0 A conflict looked into: the sandbox, the logbook, what is meant, an
   // nothing in the logbook yet: the sandbox makes it happen
   const mark = fake.calls.length;
   await fbq(page, `${row} [data-act="cfl-open"]`).click();
-  const over = () => until(() => el(page, (b) => { const p = b._$.modal.querySelector('.cflsay'); return p && !/Looking whether/.test(p.textContent) && b._cflRes(b._cfl.c).busy === 0 ? true : null; }), 15000);
+  const over = () => until(() => el(page, (b) => { const p = b._$.modal.querySelector('.cflsay'); return p && !/Looking whether/.test(p.textContent) && b._cflRes(b._cfl.c).busy === 0 ? true : null; }), 40000);
   await over();
   const a = { say: (await saw(page, 'modal', '.cflsay'))[0], why: await saw(page, 'modal', '.fbsec[data-key="why"] .fbrow') };
   check('0.39.0 ... it can happen: the sandbox made it, and what it takes, who does what, how much later and how it is left are said', /^It can happen/.test(a.say) && /Set Away to on → Set Hall motion to on/.test(a.why[1]) && /\d\d:\d\d(:\d\d)? ?Evening light turns it on \(set off by Hall motion changes to on\) ?3 s later ?Night light off turns it off \(set off by Hall motion changes to on\)/.test(a.why[1]) && /left off/.test(a.why[1]), a);

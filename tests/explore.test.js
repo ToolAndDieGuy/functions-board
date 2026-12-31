@@ -388,6 +388,8 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     check('0.39.0b17 seek: with time left, what was found is cut down to the fewest steps, however slow each is', all && brief && did(all.steps) === `${GUEST}=on,${MOTION}=on` && JSON.stringify(all.steps) === JSON.stringify(brief.steps), [all && all.steps, brief && brief.steps]);
     // (a bench that is far away: every answer of it a while later)
     const far = (ms, seen = () => {}) => { const o = opts(withOn(items), items), ask = o.bench.o.ask; o.bench.o.ask = async (m) => { seen(m.plays.length); await new Promise((q) => setTimeout(q, ms)); return ask(m); }; return mkOf(items, home, null, o); };
+    const plain = (await L.sbxSeek(far(900), goal, { singles: false, random: false, bare: true, budget: 3000, plans: [[...['25', '26', '27', '28'].flatMap((state) => [{ op: 'set', id: TEMP, state }, { wait: 1000 }]), { op: 'set', id: GUEST, state: 'on' }, { wait: 1000 }, { op: 'set', id: MOTION, state: 'on' }]] })).found;
+    check('0.39.1 seek: with no time to keep, what was found is cut all the way down on a Home Assistant that takes a second for each answer', !!(plain && all) && JSON.stringify(plain.steps) === JSON.stringify(all.steps), plain && plain.steps);
     // (a few are together whatever one search does: the times of a day it runs with nothing done go side by side)
     let most = 0;
     const slow = far(60, (n) => { most = Math.max(most, n); });

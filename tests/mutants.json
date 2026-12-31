@@ -29030,10 +29030,18 @@
   "expect": "what can be done there is asked once, not by every search again"
  },
  {
+  "name": "seek: what was found is cut down by the clock, though nobody has a time to keep (0.39.1)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "o.shrink == null ? Infinity : ",
+  "replace": "o.shrink == null ? Math.max(until, Date.now() + 4000) : ",
+  "suite": "explore",
+  "expect": "cut all the way down on a Home Assistant that takes a second"
+ },
+ {
   "name": "seek: what was found is cut down for so long and no longer, though there is time (after 0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
-  "find": "Math.max(until, Date.now() + (o.shrink || 4000))",
-  "replace": "Date.now() + (o.shrink || 4000)",
+  "find": "Math.max(until, Date.now() + o.shrink)",
+  "replace": "Date.now() + o.shrink",
   "suite": "explore",
   "expect": "with time left, what was found is cut down to the fewest steps"
  },
