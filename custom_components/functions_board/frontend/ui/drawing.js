@@ -108,7 +108,7 @@ export const drawingPart = {
         const names = (n.targets || []).map((id) => { const st = this._hass.states[id]; return (st && st.attributes.friendly_name) || id; });
         r = { text: T('target', { type: TYPE[n.domain], count: P('n_entities', names.length), n: names.length ? ': ' + names.slice(0, 8).join(', ') + (names.length > 8 ? '…' : '') : '' }) };
       }
-      else if (n.domain === 'mqtt') r = { text: T('mqtt_topic') };
+      else if (n.domain === 'mqtt') r = { text: T('mqtt_topic') + (n.device ? ' · ' + n.key.slice(5) : '') };
       else {
         const st = this._stOf(n.key);
         if (!st) r = { text: T('not_found', { tn }), warn: true };

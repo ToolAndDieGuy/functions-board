@@ -179,7 +179,8 @@ triggers name), from `device_automation/trigger/list` and `/capabilities`, kept 
 Set row, and one asking for a setting with no list of choices is left out (`sbxDevPressable`). Z-Wave values: `functions_board/zwave_values` (`zwave.py`) reads them from the node
 the loaded Z-Wave JS integration holds, each with its states and the entities that show it (`'zw:<device>'` in the store, a minute). The fake answers these from
 `devTrig` in `garage.json`. MQTT entities follow their topics on the bench by Home Assistant's own discovery of them; the board draws an arrow from each of their exact
-topics' boxes into them.
+topics' boxes into them. The other way round, `mqtt:<topic>` asked of `functions_board/sources` gives the one device it belongs to (`topic_devices`), which its box is called by; one that
+several devices share has none.
 
 **The message an MQTT trigger waits for** is `sbxPayloadFor`'s to say (`lib/sandbox/feeds.js`), and nobody else's: what Explore tries (`_mqIn`), what the MQTT row suggests, and what a device's
 button sends (handed to the bench with the device's topics, as `said`). It reads a `value_template` that hands one value on as it is, the filters in `KEEPS` included, and says `null` for any

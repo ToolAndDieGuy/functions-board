@@ -4,6 +4,8 @@
 
 ### Changed
 
+- **An MQTT topic's box has its device's name**: a switch that an automation hears over MQTT is on the board by the switch's
+  name instead of as `zigbee2mqtt/…`. Point at it for the topic. A topic that no device has, or that several share, is called by itself as before.
 - Checks are run once more after this update: what a press of an MQTT button sends can be another message than before (below).
 
 ### Fixed

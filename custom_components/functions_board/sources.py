@@ -21,7 +21,8 @@ What works out its value from what has been (statistics, a derivative, a utility
 `follows`, what it goes by. Nobody here can say what it comes to once that changes, and the sandbox says so.
 
 MQTT entities (0.11.3) read topics, not entities: their answer is the topics, and their settings as Home Assistant holds them: the sandbox's own
-makes the same entity of them (bench/mqtt.py), so its MQTT messages move them.
+makes the same entity of them (bench/mqtt.py), so its MQTT messages move them. Asked the other way round (0.39.1, `topic_devices`): the device a
+topic is one of, so that its box can be called by it.
 """
 
 from __future__ import annotations
@@ -440,6 +441,32 @@ def _held(v: Any) -> Any:
     return v if v is None or isinstance(v, (str, int, float, bool)) else str(v)
 
 
+def _mqtt_config(entity: Any) -> dict[str, Any] | None:
+    """An MQTT entity's settings; None for one that isn't MQTT's."""
+    config = getattr(entity, "_config", None)
+    return config if type(entity).__module__.startswith("homeassistant.components.mqtt.") and isinstance(config, dict) else None
+
+
+def topic_devices(hass: HomeAssistant, topics: Iterable[str]) -> dict[str, str]:
+    """(0.39.1) The device each of these MQTT topics is one of: what its entities read or are told on, or a button of it is said on. Left out: one
+    no device has, and one that several share. Availability doesn't count: it is mostly the bridge's, whoever follows it."""
+    want, found = set(topics), {}
+    if not want:
+        return {}
+    reg = er.async_get(hass)
+    for comp in list(hass.data.get(DATA_INSTANCES, {}).values()):
+        for entity in list(comp.entities):
+            if (config := _mqtt_config(entity)) is None or (entry := reg.async_get(entity.entity_id)) is None or entry.device_id is None:
+                continue
+            for key, topic in config.items():
+                if (key == "topic" or key.endswith("_topic")) and key != "availability_topic" and isinstance(topic, str) and topic in want:
+                    found.setdefault(topic, set()).add(entry.device_id)
+    for one in list((getattr(hass.data.get("mqtt"), "device_triggers", None) or {}).values()):
+        if (topic := getattr(one, "topic", None)) in want and isinstance(getattr(one, "device_id", None), str):
+            found.setdefault(topic, set()).add(one.device_id)
+    return {topic: next(iter(devices)) for topic, devices in found.items() if len(devices) == 1}
+
+
 def _mqtt(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
     """An MQTT entity's topics and the rule its state follows them by; None for an entity that isn't MQTT's."""
     domain = split_entity_id(entity_id)[0]
@@ -447,10 +474,8 @@ def _mqtt(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
     if comp is None:
         return None
     try:
-        entity = comp.get_entity(entity_id)
-        module = type(entity).__module__ if entity is not None else ""
-        config = getattr(entity, "_config", None)
-        if not module.startswith("homeassistant.components.mqtt.") or not isinstance(config, dict):
+        config = _mqtt_config(comp.get_entity(entity_id))
+        if config is None:
             return None
         # what it reads (the board draws an arrow from each topic's box)
         topics = {str(config[k]) for k in ("state_topic", "position_topic", "json_attributes_topic", "availability_topic") if config.get(k)}

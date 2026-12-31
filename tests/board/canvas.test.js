@@ -564,6 +564,24 @@ test('0.11.3 an MQTT entity on the board follows its topic: an arrow from the to
   check('0.11.3 the MQTT chain: no errors', page.logs.length === 0, page.logs);
 });
 
+test('0.39.1 an MQTT topic\'s box is called by the device it is one of; one of no device by its topic', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  const garage = await openFn(page, /garage/i), OF = 'zigbee2mqtt/wall_paddle', NONE = 'garage/said', A = 'automation.fb_paddle';
+  const dev = await el(page, (b) => { const d = b._devs.find((x) => x.name_by_user || x.name); return { id: d.id, name: d.name_by_user || d.name }; });
+  fake.sources['mqtt:' + OF] = fake.sources['mqtt:' + OF + '/set'] = { device: dev.id };
+  await addPiece(page, fake, A, { alias: 'Paddle: tapped twice', mode: 'single', triggers: [{ trigger: 'mqtt', topic: OF, payload: 'down_double', value_template: '{{ value_json.action }}' }, { trigger: 'mqtt', topic: NONE }], conditions: [], actions: [{ action: 'mqtt.publish', data: { topic: OF + '/set', payload: 'x' } }] });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: A, labels: [garage] });
+  await fake.idle(400);
+  await until(() => el(page, (b, k) => (b._els.has(k) && b._els.get(k).title ? true : null), 'mqtt:' + OF), 10000);
+  const said = (k) => el(page, (b, key) => { const e = b._els.get(key), x = (q) => ((e && e.querySelector(q)) || {}).textContent; return { name: x('.name'), tip: e && e.title }; }, 'mqtt:' + k);
+  const of = await said(OF), none = await said(NONE), set = await said(OF + '/set');
+  check('0.39.1 a topic of a device has the device\'s name, and its topic pointed at', of.name === dev.name && (of.tip || '').includes(OF), of);
+  check('0.39.1 a second topic of it says which it is', set.name === dev.name + ' · set', set);
+  check('0.39.1 a topic no device has is called by itself', none.name === NONE && (none.tip || '').split(NONE).length === 2, none);
+  check('0.39.1 topics: no errors', page.logs.length === 0, page.logs);
+  if (process.env.FB_PIC) for (const [w, h] of [[1440, 900], [412, 900]]) { await page.setViewportSize({ width: w, height: h }); await onBoard(page); await el(page, (b, k) => b._els.get(k).click(), 'mqtt:' + OF); await fake.idle(600); await page.screenshot({ path: `${process.env.FB_PIC}/topic-${w}.png` }); }
+});
+
 test('0.13.0 touch: a box lifts at a phone\'s long-press (half a second, or when the phone says so) and buzzes as Home Assistant does', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { mobile: true });
   await openFn(page, /garage/i);
