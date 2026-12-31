@@ -387,6 +387,11 @@ FOUND: dict[str, dict[str, Any]] = {
         "steps": [(20.0, temp("low")), (30.0, door("on")), (50.0, temp("high"))], "cut": 65.2, "sure": False,
         "ways": lambda what: {**what, "states": {**what["states"], TEMP: {k: v for k, v in what["states"][TEMP].items() if k in ("state", "attributes", "last_changed")}}},
     },
+    "... also where it went by nothing of the kind until then, and by nothing after": {
+        "autos": [{"mode": "single", "triggers": [on_door()], "actions": [{"wait_template": "{{ is_state('input_boolean.flag', 'on') and (now() - states.sensor.temp.last_reported).total_seconds() > 20 }}", "timeout": 100}, {"delay": 60}, says("done")]}],
+        "steps": [(20.0, temp("low")), (30.0, door("on")), (50.0, FLAG_ON)], "cut": 65.2, "sure": False,
+        "ways": lambda what: {**what, "states": {**what["states"], TEMP: {k: v for k, v in what["states"][TEMP].items() if k in ("state", "attributes", "last_changed")}}},
+    },
     "a number worked out from another too, which was something else by then": {
         "autos": [{"mode": "single", "triggers": [{"trigger": "numeric_state", "entity_id": TEMP, "value_template": "{{ state.state | float - states('sensor.wait') | float }}", "above": 5, "for": 300}], "actions": [says("done")]}],
         "steps": [(60.0, {"do": "set", "id": WAIT, "state": "10", "attrs": {}}), (120.0, temp("low")), (200.0, {"do": "set", "id": WAIT, "state": "100", "attrs": {}})], "cut": 300.2, "until": 480, "sure": False, "ways": blind,

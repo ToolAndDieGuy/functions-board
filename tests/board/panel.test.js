@@ -1008,7 +1008,8 @@ test('0.39.0b16 What came of a check here and never reached the integration is t
   await el(page, (b, l) => fbSeed(b, l, [{ id: 'k1', name: 'Opens', at: 1, items: [], start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } }, 'input_boolean.garage_auto_close': { state: 'off', attributes: {} } }, steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], answers: [], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), lid);
   const sent = () => (fake.resultsSent || []).filter((r) => r.label === lid && r.took.includes('k1')).length, lost = () => (fake.faulted || []).length;
   await el(page, (b) => b._openChecks());
-  await until(() => lost() || null, 8000);
+  // (it is looked at twice as it opens, by the panel and by the look after a change: both get nowhere, or the second would be the one that tells)
+  await until(() => lost() > 1 || null, 8000);
   const stand = () => el(page, (b, l) => { const s = b._checkStand(l); return [s.ok, s.old, s.again, s.left].join(); }, lid);
   const alone = [await until(async () => ((await stand()) === '1,0,0,0' ? true : null), 8000), sent(), lost()];
   fake.faults = [];

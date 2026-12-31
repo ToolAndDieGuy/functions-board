@@ -19636,7 +19636,7 @@
   "find": "reads: eng.hangsOn }",
   "replace": "reads: [...eng.reads] }",
   "suite": "board-rules",
-  "expect": "which fails while the other one wins, and could tell",
+  "expect": "kept as a check: the scenario that makes it happen, expecting the ending wanted",
   "only": "A conflict looked into"
  },
  {
