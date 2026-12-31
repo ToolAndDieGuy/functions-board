@@ -712,7 +712,8 @@ export const wizardPart = joinPart('wizard', {
       await this._twPreviewStop();
       this._pageToBoard();
       await this._openSandbox({ extra, studio: true, from: { word: T('tw_back_studio'), at: { page: 'studio' } } });
-      this._toast(T('tw_sbx_started', { name }));
+      // (gone from again before it was up: what is said of it would be said over where they are now)
+      if (this._sbxOn()) this._toast(T('tw_sbx_started', { name }));
     },
     _twYamlText() { return this._twHelper().yaml; },
     async _twYaml() {

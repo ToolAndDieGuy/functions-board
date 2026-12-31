@@ -29849,6 +29849,15 @@
   "expect": "test_a_test_that_hangs_says_what_it_started"
  },
  {
+  "name": "studio: gone from the sandbox before it was up, it is still told of (0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "if (this._sbxOn()) this._toast(T('tw_sbx_started', { name }));",
+  "replace": "this._toast(T('tw_sbx_started', { name }));",
+  "suite": "board-studio",
+  "expect": "0.39.0b16 back in the studio before the sandbox was up",
+  "only": "0.37.0 Template Studio, mended"
+ },
+ {
   "name": "past: since when it was so is when it was last written (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
   "find": "\"last_changed\": changed or updated,",

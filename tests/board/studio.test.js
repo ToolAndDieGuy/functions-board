@@ -689,6 +689,19 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
   await el(page, (b) => b._showPage({ page: 'studio', parts: [] }));
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   const again = await el(page, (b) => ({ name: b._tsw.name, toast: (b._$.toast && b._$.toast.textContent) || '' }));
+  // (0.39.0b16) the sandbox takes a while to be up, and they were back in the studio by then: a jitter run had its message in place of the one with Start over
+  const late = await el(page, async (b) => {
+    let go = null;
+    b._openSandbox = () => new Promise((r) => { go = r; });
+    const said = b._twSandbox();
+    for (let i = 0; i < 500 && !go; i++) await new Promise((r) => setTimeout(r, 10));
+    b._showPage({ page: 'studio', parts: [] });
+    delete b._openSandbox;
+    if (go) go();
+    await said;
+    return { asked: !!go, sbx: !!b._sbxOn(), toast: (b._$.toast && b._$.toast.textContent) || '' };
+  });
+  check('0.39.0b16 back in the studio before the sandbox was up: nothing is said of the sandbox any more', late.asked && !late.sbx && !/to the Sandbox/.test(late.toast), late);
   await el(page, (b) => b._twOpen({}));
   const fresh = await el(page, (b) => ({ spec: b._tsw.spec, held: b._twHeld }));
   check('0.37.0 (rc2) ... and across another page, with Start over; asked for anew, the studio is empty',

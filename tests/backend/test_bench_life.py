@@ -105,8 +105,10 @@ async def test_one_that_ended_isnt_started_again_once_closed(hass: HomeAssistant
         host.closed = self.closed = True
         raise host_module.Ended("its process ended (-9)")
 
+    # (what led up to it is asked first, and one that ends then isn't asked again: that is there already)
+    await host.play("h", {"s": a_set({})}, [{"set": "s", "steps": []}])
     with patch.object(host_module._Worker, "_line", ends):
-        assert await host.play("h", {"s": a_set({})}, [{"set": "s", "steps": []}]) == [CLOSED]
+        assert await host.play("h", {}, [{"set": "s", "steps": []}]) == [CLOSED]
     await host.close()
     assert len(started.pids) == 1 and not there(started.pids[0])
 

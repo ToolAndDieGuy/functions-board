@@ -930,7 +930,7 @@ export const USES = {
     list: ['_fnName'],
     model: ['_fetchConfig'],
     pages: ['_pageDone', '_pageToBoard', '_showPage'],
-    sandbox: ['_openSandbox'],
+    sandbox: ['_openSandbox', '_sbxOn'],
     saved: ['_save'],
   },
 };
