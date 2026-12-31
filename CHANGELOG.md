@@ -1,14 +1,12 @@
 # Changelog
 
-## 0.39.0b17 (2026-12-31)
+## 0.39.0 (2026-12-31)
 
 **The sandbox is now Home Assistant itself.** Until now it was written for the board by hand, some 4,000 lines that did what Home Assistant does, and most of what
 outside reviews found in the last six rounds was a place where it did a little less, and answered all the same. That copy is gone. A scenario is now
 played by the Home Assistant you have installed, started a second time beside your own, sealed off, with stand-ins for your devices and a clock of its own. Triggers,
 conditions, templates, waits, modes, scripts, helpers, scenes and actions do there what they do at home, because it is the same code.
 And what came of a run is now said in one place, which every screen asks: Checks, Compare, Explore, Keep, Try variations and Versions can't answer one question two ways any more.
-
-It has what outside reviews found in 0.39.0b15 and in this version before it went out. 0.39.0b15 wasn't published: this has all of it.
 
 The answers that were stronger than what they rested on:
 
@@ -59,24 +57,6 @@ And a scenario now starts from all of what it says it starts from, or says what 
 A check from an earlier version of the board that goes by one of these says that it can't tell, and what to do: **Record it again** takes since when from your home as it is now.
 
 Saved checks run once more after this update.
-
-0.39.0b15 has what an outside review found in 0.39.0b14, most of it in what that version had just changed, and what 0.39.0b14's own last
-checks found. 0.39.0b14 wasn't published: this has all of it.
-
-0.39.0b14 has what an outside review found in 0.39.0b13: five places where an answer went by something that stood in for what it was about (when a
-change was, how a day ended, how often something happened) and not by the thing itself.
-
-0.39.0b13 has what an outside review found in 0.39.0b12, and what else had the same cause. Most of it is about what a number or a time
-*means* in the sandbox: its unit, its scale, how it is rounded, and the time zone it is told in. **Explore** says what is different about
-each scenario, and offers rules again.
-
-0.39.0b12 makes **Explore** work on a real function: it ends in its time, tries what it never tried, and **Shake it** has its button back.
-It also has what an outside review found in 0.39.0b11, most of it in answers that said a little more than they knew.
-
-0.39.0b11 is about answers you can lean on: an answer says exactly what it is of, what you changed is told even when every check
-passes, and what nobody could have seen is never read as "didn't happen". It comes from two outside reviews, one of how useful the
-tools are in everyday use and one of the whole repository. 0.39.0b10, just before it, is about the screens: what needs you comes first,
-a line that names something leads to it, and there is one way back.
 
 ### Added
 

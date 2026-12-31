@@ -7,20 +7,19 @@ whole home. Published through HACS. Read this before changing anything.
 
 **Where the project stands** (bring this up to date with each round of pre-releases and each release).
 
-- **Released: 0.38.2, on `main`.** 0.37 was the GUI rebuild (pages and Home, a function as a list, one timeline, the
+- **Released: 0.39.0, on `main`.** 0.37 was the GUI rebuild (pages and Home, a function as a list, one timeline, the
   panel, big functions laid out off the page, Edit as sentences, the registry) and the hardening after it. 0.38 is Home
   Assistant's side: one engine in the integration that versions, Put back and deletes run on, each function a device
   with entities, actions and blueprints, and no modes.
-- **In pre-releases: 0.39, on the branch `pre-release-0.39`.** Compare, rules, Explore, the Map, what isn't as usual,
+  0.39: Compare, rules, Explore, the Map, what isn't as usual,
   edits in History, what each automation did day by day, merging functions. Then a round for each outside review: b8
   (usability), b9 (saved work is changed in one place, and answers say what they are of), b10 (one way to go anywhere
   and back, and what needs you first), b11 (answers say what they rest on), b12 (Explore on a full function over a
   slow connection; the causes b11 fixed, gone through one by one), b13 (what a value means is part of it: its unit, scale,
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: **the sandbox is Home Assistant's own core**, run sealed off in a process of its own, where it was a copy written by hand; **one
-  place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b17: Explore starts with nothing under way, and the sandbox knows from Home Assistant's traces where a run is; every version has short release notes of its own (`docs/releases/`). b14 and b15 weren't published. **It is being tried on a real home. No other new
-  feature goes into 0.39.**
-- **After 0.39.0 the project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
+  place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b17: Explore starts with nothing under way, and the sandbox knows from Home Assistant's traces where a run is; every version has short release notes of its own (`docs/releases/`). b14 and b15 weren't published.
+- **The project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
   round after round.
 
@@ -125,7 +124,7 @@ than one by one. Write down each verdict, and why for each "no".
 sh tests/setup.sh all                          # once: the test Home Assistants, Playwright, the Python test tools
 node --test tests/tune.test.js                 # one Node suite (static.test.js is the rules: run it often)
 sh tests/run.sh --changed                      # what this change needs run (tests/affected.js; against origin/main,
-                                               # or the branch named after it: --changed origin/pre-release-0.39)
+                                               # or the branch named after it)
 node tests/mutants.js --changed=origin/main    # the breaks new, altered, or in the lines changed (40 at most)
 node tests/mutants.js 'tune rework'            # the mutants whose names match
 FB_SUITE=edit FB_ONLY='0.37.0 Edit' npx playwright test -c tests/board.config.js --reporter=line
@@ -197,7 +196,7 @@ A jitter or random run prints its seed, so it can be played again locally.
   the first failing often means the branch was cut from an old base.
 
 **Cut a branch from the base as it is now**: `git fetch origin main:refs/remotes/origin/main`, then `git checkout -b
-<name> origin/main` (while 0.39 is in pre-releases the base is `pre-release-0.39`, fetched the same way). A clone made
+<name> origin/main`. A clone made
 for one branch fetches only that one, and a plain `git fetch origin main` leaves `origin/main` where it was: a pull
 request once went up on 0.37.2's code, and failed on faults long fixed.
 
