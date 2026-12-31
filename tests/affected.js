@@ -35,7 +35,7 @@ const SANDBOX = sandboxFiles();
 // [the files, the layers that look at them]: the first line that matches a file
 const TOUCHES = [
   [/^(docs\/|\.github\/ISSUE_TEMPLATE\/|LICENSE$|\.gitignore$|[^/]+\.md$|tests\/(\w+\/)*README\.md$|tests\/mutants\.js(on)?$|tests\/\w+\.test\.js$)/, []],
-  [/^(\.github\/workflows\/(release|weekly)\.yml|scripts\/(?!demo_requirements)[\w-]+\.\w+)$/, []],
+  [/^(\.github\/workflows\/(release|weekly|demo)\.yml|scripts\/(?!demo_requirements)[\w-]+\.\w+)$/, []],
   [/^tests\/(board|core|e2e)\/(\w+)\.test\.js$/, 'itself'],
   [/^tests\/board\/snapshots\//, ['board-snapshots']],
   [/^tests\/board\//, ['board', 'core', 'e2e-contract']], // the fake, which the core layer's page is too
@@ -44,6 +44,7 @@ const TOUCHES = [
   [/^tests\/(backend|shared)\//, ['backend']],
   [/^tests\/diff\//, ['diff']],
   [/^tests\/tpl\//, ['tplha']],
+  [/^demo\//, []], // the website: it is built and tried by a workflow of its own (.github/workflows/demo.yml)
   [/^tests\/judge\//, []], // the contest's: run by hand (its README), not part of any layer
   [new RegExp(`^${FB}manifest\\.json$`), 'all'], // a version of its own: it is about to be released
   // (one that is gone too: it isn't there to be read)

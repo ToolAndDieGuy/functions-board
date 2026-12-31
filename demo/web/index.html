@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Functions Board: the demo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Try Functions Board on an invented home of 16 functions and 106 automations, in your browser.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header>
+  <b>Functions Board</b><span class="what">Demo: an invented home, in your browser</span>
+  <nav><button id="again" type="button">Start over</button><a href="about.html" target="_blank" rel="noopener">About</a><a href="https://github.com/ToolAndDieGuy/functions-board" target="_blank" rel="noopener">GitHub</a></nav>
+</header>
+<main id="stage">
+  <section id="start" aria-live="polite">
+    <img src="icon.png" alt="" width="72" height="72">
+    <h1>Setting up the house</h1>
+    <p>A real Home Assistant is starting in this page, with Functions Board on it: 16 functions, 106 automations, 63 devices and three weeks of history. Try anything. Nobody lives there, nothing leaves your browser, and reloading the page starts it over.</p>
+    <div class="track"><div id="bar"></div></div>
+    <p id="step">Getting ready</p>
+    <p class="small">About 40 MB the first time.</p>
+    <pre id="why" hidden></pre>
+  </section>
+</main>
+<noscript>The demo runs in your browser, so it needs JavaScript.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>

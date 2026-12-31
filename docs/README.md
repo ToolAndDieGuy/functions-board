@@ -9,6 +9,7 @@ have installed.
 
 ## Start here
 
+- [The demo](https://toolanddieguy.github.io/functions-board/): the board on an invented home, in your browser, with nothing to install.
 - [Getting started](getting-started.md): install the integration, choose what the board may change, import the
   functions you already have, and take a five-minute tour.
 - [One problem, start to finish](worked-example.md): a light that came on too bright, from why it did to a check that keeps it
