@@ -1427,10 +1427,42 @@
  {
   "name": "integrations: a value_template's field isn't made JSON",
   "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
-  "find": "  return m ? JSON.stringify({ [m[1] || m[2]]: p }) : p;",
+  "find": "  return path.length ? JSON.stringify(path.reduceRight((v, k) => ({ [k]: v }), p)) : p;",
   "replace": "  return p;",
   "suite": "sandbox",
   "expect": "as the JSON its value_template reads"
+ },
+ {
+  "name": "offered: Explore passes over a message a template reads",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "    const payload = t.payload == null ? '1' : sbxPayloadFor(t);",
+  "replace": "    const payload = t.payload == null ? '1' : t.value_template ? null : sbxPayloadFor(t);",
+  "suite": "offered",
+  "expect": "read by {{ value_json.action }} is among what can be done"
+ },
+ {
+  "name": "offered: a template with a default isn't read",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "default: (p, args) => p !== '' || !args.includes(','),",
+  "replace": "default: () => false,",
+  "suite": "offered",
+  "expect": "read by {{ value_json.action | default('') }} is among what can be done"
+ },
+ {
+  "name": "offered: a device's button isn't told its message",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
+  "find": "({ ...d, said: sbxPayloadFor(d) })",
+  "replace": "({ ...d })",
+  "suite": "offered",
+  "expect": "a device's button sends that same message"
+ },
+ {
+  "name": "offered: a payload no lower-case filter gives is said all the same",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "lower: (p) => p === p.toLowerCase(),",
+  "replace": "lower: () => true,",
+  "suite": "offered",
+  "expect": "a message only its template knows is not guessed at"
  },
  {
   "name": "integrations: no Frigate events",
@@ -25054,8 +25086,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 9;",
-  "replace": "export const ANSWERS = 10;",
+  "find": "export const ANSWERS = 10;",
+  "replace": "export const ANSWERS = 11;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },

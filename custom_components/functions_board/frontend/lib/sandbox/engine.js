@@ -1,7 +1,7 @@
 import { ENTITY_RE, toList, trigFlat, trigList } from '../constants.js';
 import { addMethods } from '../runtime.js';
 import { benchId } from './bench.js';
-import { sbxDevMqtt } from './feeds.js';
+import { sbxDevMqtt, sbxPayloadFor } from './feeds.js';
 import { sbxDevTrig, sbxDevZwave } from './devices.js';
 import { engineTold } from './told.js';
 import { engineTriggers } from './engine_triggers.js';
@@ -59,7 +59,7 @@ export class Sandbox {
     if (!more) { more = this._called(); bench.called.set(o, more); }
     const { scripts, scenes } = await more;
     return bench.set(o, () => ({
-      items: [...this.items.values()].map((x) => ({ id: x.id, cfg: x.cfg })), now: this.t0, states: this.real, scripts, scenes, derived: o.derived || {}, zwave: o.zwave || {}, mqtt: o.devMqtt || [],
+      items: [...this.items.values()].map((x) => ({ id: x.id, cfg: x.cfg })), now: this.t0, states: this.real, scripts, scenes, derived: o.derived || {}, zwave: o.zwave || {}, mqtt: (o.devMqtt || []).map((d) => ({ ...d, said: sbxPayloadFor(d) })),
       full: !!o.full, brief: !!o.brief, ids: o.ids || [], own: o.own,
     }));
   }

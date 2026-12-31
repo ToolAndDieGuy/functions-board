@@ -34,6 +34,23 @@ const defs = [{ device_id: 'rm', type: 'button_short_press', subtype: 'on', disc
     const e = make([t], {}, { devMqtt: defs }), [m] = e._trigs(e.items.get(A)), r = await answers([t], {}, { devMqtt: defs }, m.topic ? [{ op: 'mqtt', topic: m.topic, payload: L.sbxPayloadFor(m) }] : []);
     check('0.39.0b16 offered: a remote\'s button found ' + name + ': pressing it starts it, and so does the message it sends', m.topic === topic && ['press', 'mqtt'].every((op) => r.hit.some((s) => s.op === op)), [m, r]);
   }
+  // (Unreleased) a message read out of JSON by a value_template, as Zigbee2MQTT's buttons are: Explore passed over every one with a payload. The
+  // message each is said to wait for is among what can be done, and is the one Home Assistant starts on, for the trigger and the device's button alike
+  {
+    const ACT = '{"action":"down_double"}', READS = [["{{ value_json.action }}", 'down_double', ACT], ["{{ value_json.action | default('') }}", 'down_double', ACT], ["{{- value_json['action']|d('none', true)|string -}}", 'down_double', ACT],
+      ["{{ value_json.get('action', '') | lower | trim }}", 'down_double', ACT], ['{{ value_json.a["b c"].d | int(0) }}', '12', '{"a":{"b c":{"d":"12"}}}'], ['{{ value | upper }}', 'ON', 'ON'], [undefined, 'go', 'go']];
+    for (const [value_template, payload, says] of READS) {
+      const t = { trigger: 'mqtt', topic: 'fb/sw', payload, ...(value_template && { value_template }) }, r = await answers([t], {}, {}), said = L.sbxPayloadFor(t);
+      check('offered: a message read by ' + (value_template || 'nothing') + ' is among what can be done, and starts it', said === says && r.hit.some((s) => s.op === 'mqtt' && s.payload === says), [said, r]);
+    }
+    const d = [{ device_id: 'rm', type: 'button_short_press', subtype: 'on', discovery_id: 'rm on', topic: 'fb/rm', payload: 'on_single', value_template: "{{ value_json.action | default('') }}" }], e = make([dev()], {}, { devMqtt: d });
+    await e.start(); await L.sbxDoStep(e, { op: 'press', key: e.inputs().presses[0].key }); await e.settle();
+    const sent = e.log.filter((x) => x.kind === 'mqtt').map((x) => x.payload);
+    check('offered: a device\'s button sends that same message, and starts it', began(e).length === 1 && J(sent) === J(['{"action":"on_single"}']) && !e.log.some((x) => x.code === 'press_as_is'), [sent, e.log]);
+    const CANT = [["{{ 'on' if value_json.n > 3 else 'off' }}", 'on'], ['{{ value_json.a | lower }}', 'ON'], ['{{ value_json.a | tojson }}', 'x'], ['{{ value_json }}', 'x'], ["{{ value_json.a | default('x', true) }}", ''], ['{{ value_json.a }}!', 'x']];
+    const guessed = CANT.filter(([value_template, payload]) => { const t = { trigger: 'mqtt', topic: 'fb/sw', payload, value_template }; return L.sbxPayloadFor(t) !== null || make([t], {}).inputs().mqtt.length; });
+    check('offered: a message only its template knows is not guessed at', guessed.length === 0, guessed);
+  }
   // one a later Home Assistant brought is no such trigger on an older one
   {
     const t = [{ trigger: 'button.held', target: { entity_id: 'event.b' } }], st = { 'event.b': S('unknown', { device_class: 'button', event_types: ['long_press'] }) }, has = (v) => make(t, st, { haVersion: v }).inputs().ents.some((x) => x.id === 'event.b');

@@ -13,6 +13,13 @@
 
 - **The README is a tour now**: from Home, to a function on its board, to what each of the other tools is good for. It
   says in plain words what the MIT license means, and credits Home Assistant, whose engine the sandbox runs on.
+- Checks are run once more after this update: what a press of an MQTT button sends can be another message than before (below).
+
+### Fixed
+
+- **Explore finds the way to start an automation that reads a button out of an MQTT message**, as Zigbee2MQTT's switches and
+  remotes send it (`{{ value_json.action | default('') }}`). It passed over every MQTT trigger with both a payload and a value template, and
+  said no way was found. The message the sandbox suggests for one, and what pressing a device's MQTT button sends, are now worked out in the same place.
 
 ## 0.39.0b16 (2026-12-31)
 

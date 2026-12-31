@@ -317,7 +317,7 @@ export const sandboxPartControls = {
         g.eng._trigs(it).forEach((t) => {
           if (g.eng._plat(t) !== 'mqtt' || t.payload == null || !(t.topic === topic || sbxTopic(String(t.topic || ''), topic))) return;
           const v = sbxPayloadFor(t);
-          if (seen.has(v)) return;
+          if (v == null || seen.has(v)) return;
           seen.add(v);
           out.push({ v, l: T('sbx_payload_as', { name: this._boxName(it.id), payload: shorten(v, 50) }), pick: true });
         });
