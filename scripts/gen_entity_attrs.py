@@ -4,7 +4,7 @@ custom_components/functions_board/frontend/lib/attrs.js (0.35.0: Home health's "
 Home health reads which attributes an entity has had from the recorder's history. These lists are what it never
 reports, however rarely an entity shows them:
   COMMON_ATTRS      the attributes any entity may have (homeassistant.const's ATTR_*);
-  DOMAIN_ATTRS      each kind's own (its component's ATTR_* constants), which an entity of that kind may show only in
+  DOMAIN_ATTRS      each kind's own (its component's ATTR_* constants, or the enums they became in 2027.1), which an entity of that kind may show only in
                     some states (a light's brightness when it's on, a player's title while it plays);
   UNRECORDED_ATTRS  attributes some entity keeps out of the recorder (_unrecorded_attributes and
                     _entity_component_unrecorded_attributes anywhere in Home Assistant), so history can't show them.
@@ -15,6 +15,7 @@ import ast
 import importlib
 import json
 import sys
+from enum import StrEnum
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / 'custom_components/functions_board/frontend/lib/attrs.js'
@@ -24,8 +25,19 @@ MORE = ['automation', 'counter', 'device_tracker', 'group', 'input_boolean', 'in
         'input_number', 'input_select', 'input_text', 'person', 'scene', 'schedule', 'script', 'sun', 'timer', 'zone']
 
 
-def attr_consts(mod):
-    return {v for k, v in vars(mod).items() if k.startswith('ATTR_') and isinstance(v, str)}
+def attr_consts(mod, retired=False):
+    """The attributes a module names: its ATTR_ constants, and since Home Assistant 2027.1 the enums they became
+    (LightEntityStateAttribute, LightServiceArgument). retired: those on their way out too, for the homes not there yet"""
+    out = set()
+    for k, v in vars(mod).items():
+        if isinstance(v, type) and issubclass(v, StrEnum) and k.endswith(('Attribute', 'ServiceArgument')):
+            out |= {x.value for x in v}
+            continue
+        if retired and k.startswith('_DEPRECATED_ATTR_'):
+            k, v = k[len('_DEPRECATED_'):], getattr(v, 'enum', getattr(v, 'value', None))
+        if k.startswith('ATTR_') and isinstance(v, str):
+            out.add(str(v))
+    return out
 
 
 def domains():
@@ -39,7 +51,7 @@ def domain_attrs():
         names = set()
         for sub in ('', '.const'):
             try:
-                names |= attr_consts(importlib.import_module('homeassistant.components.' + dom + sub))
+                names |= attr_consts(importlib.import_module('homeassistant.components.' + dom + sub), retired=True)
             except Exception:  # a kind whose module can't be imported here keeps what the other gave
                 pass
         if names:

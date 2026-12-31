@@ -873,10 +873,13 @@ class FakeHA {
       if (!fl) throw new HAError('unknown_flow', 'Flow not found');
       if (fl.step === 'menu' && body && body.next_step_id) {
         fl.step = 'form'; fl.domain = body.next_step_id;
-        // as Home Assistant 2026.11 serialises it: availability is in the form's own section (additional_options)
+        // as Home Assistant serialises it: availability is in the form's own section (additional_options), and since
+        // 2027.1 so are an icon and a picture, with the delays in a section of their own (tplForm: '2027.1')
+        const now = this.tplForm === '2027.1', delays = fl.domain === 'binary_sensor' ? [{ name: 'delay_on' }, { name: 'delay_off' }] : [];
         const schema = [{ name: 'name' }, { name: 'state' }, { name: 'device_class' }]
           .concat(fl.domain === 'sensor' ? [{ name: 'unit_of_measurement' }, { name: 'state_class' }] : [])
-          .concat([{ name: 'device_id' }, { name: 'additional_options', type: 'expandable', schema: [{ name: 'availability' }].concat(fl.domain === 'binary_sensor' ? [{ name: 'delay_on' }, { name: 'delay_off' }] : []) }]);
+          .concat([{ name: 'device_id' }, { name: 'additional_options', type: 'expandable', schema: [{ name: 'availability' }].concat(now ? [{ name: 'icon' }, { name: 'picture' }] : delays) }])
+          .concat(now && delays.length ? [{ name: 'delay_options', type: 'expandable', schema: delays }] : []);
         return { flow_id: m[1], type: 'form', step_id: fl.domain, data_schema: schema };
       }
       const dom = fl.domain, name = (body && body.name) || 'Template helper';

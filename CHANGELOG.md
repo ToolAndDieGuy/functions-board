@@ -484,6 +484,7 @@ Saved checks run once more after this update.
 
 ### Fixed
 
+- **Home health knows the attributes Home Assistant 2027.1 brings**, so none of them is reported as one an entity never has.
 - **Compare no longer starts over because another device changed a saved check of some other function.** Where that check was being run here just then, everything
   on the page was read anew, and a finished comparison was worked out once more. It came to the same.
 - **Explore found nothing, slowly, while a script of the function was running.** Nobody knew what the script had been handed, so no scenario counted

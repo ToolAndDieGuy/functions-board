@@ -275,6 +275,7 @@ test('the fake answers like the real Home Assistant', async () => {
   const [hdf, hdr] = await both({ type: 'input_boolean/delete', input_boolean_id: hr.id });
   check('contract: ... and deleted: the same answer', JSON.stringify(hdf) === JSON.stringify(hdr), [hdf, hdr]);
   await both({ type: 'schedule/delete', schedule_id: sdr.id });
+  if (!older(realHa, '2027.1')) fake.tplForm = '2027.1';   // the form was arranged anew there
   const flow = async (x) => {
     const call = (m, p, b) => (x === 'fake' ? fake.api(m, p, b) : ha.rest(m, p, b));
     const f0 = await call('POST', 'config/config_entries/flow', { handler: 'template', show_advanced_options: true });
