@@ -25,6 +25,8 @@
   and Explore went on to the end of its time. On an invented function like the one this was reported for, it had a way to run none of 9 pieces, and now
   has one for all 9.
 - **A simulated day is lighter**: about a fifth of the data for one with an automation that starts every five minutes.
+- **On a slow machine Explore's scenarios are as short as on a fast one.** Cutting one down to the steps it needs stopped after a second and a half, though
+  there was time left.
 - **A script that waits for days counts as run** in Explore: it is past its conditions, though it has done nothing yet.
 - **Three answers the sandbox had no ground for**, where the past can't be looked up: a run that waits for a door was taken to have heard nothing
   while nobody knew what the door did, and of two runs that start one script at the same moment one was taken to be first, and a switch that is on since a

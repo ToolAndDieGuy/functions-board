@@ -383,6 +383,9 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     const go = async (wide) => { const seen = [], r = await L.sbxSeek(mk, goal, Object.assign({ wide, budget: 30000, shrink: 30000, max: 300, onRun: (x) => seen.push(did(x.steps)) }, L.sbxSeekOf(items.map((x) => x.cfg), TZ))); return { steps: r.found && did(r.found.steps), tried: r.tried, seen: seen.slice(0, r.tried) }; };
     const a = await go(1), b = await go(9);
     check('0.39.0b12 seek: scenarios played side by side are taken in in their order: the same is found, after as many', a.steps === `${GUEST}=on,${MOTION}=on` && JSON.stringify(a) === JSON.stringify(b), [a.steps, a.tried, b.steps, b.tried]);
+    // (after 0.39.0b16: found on a machine of GitHub's that was slow. With time left, what was found is cut all the way down, however long that takes)
+    const cutTo = async (shrink) => (await L.sbxSeek(mk, goal, { singles: false, random: false, bare: true, plans: [[{ op: 'set', id: TEMP, state: '25' }, { wait: 1000 }, { op: 'set', id: GUEST, state: 'on' }, { wait: 1000 }, { op: 'set', id: MOTION, state: 'on' }]], budget: 30000, shrink })).found, all = await cutTo(30000), brief = await cutTo(1);
+    check('0.39.0b17 seek: with time left, what was found is cut down to the fewest steps, however slow each is', all && brief && did(all.steps) === `${GUEST}=on,${MOTION}=on` && JSON.stringify(all.steps) === JSON.stringify(brief.steps), [all && all.steps, brief && brief.steps]);
     // (a bench that is far away: every answer of it a while later)
     const far = (ms, seen = () => {}) => { const o = opts(withOn(items), items), ask = o.bench.o.ask; o.bench.o.ask = async (m) => { seen(m.plays.length); await new Promise((q) => setTimeout(q, ms)); return ask(m); }; return mkOf(items, home, null, o); };
     // (a few are together whatever one search does: the times of a day it runs with nothing done go side by side)

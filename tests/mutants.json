@@ -28932,6 +28932,14 @@
   "expect": "what can be done there is asked once, not by every search again"
  },
  {
+  "name": "seek: what was found is cut down for so long and no longer, though there is time (after 0.39.0b16)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "Math.max(until, Date.now() + (o.shrink || 4000))",
+  "replace": "Date.now() + (o.shrink || 4000)",
+  "suite": "explore",
+  "expect": "with time left, what was found is cut down to the fewest steps"
+ },
+ {
   "name": "bench: what a set told again is known by is let go of before it (0.39.0b16)",
   "file": "custom_components/functions_board/bench/child.py",
   "find": "        self.sets.pop(key, None)\n",
