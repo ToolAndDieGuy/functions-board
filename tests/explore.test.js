@@ -385,11 +385,12 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     check('0.39.0b12 seek: scenarios played side by side are taken in in their order: the same is found, after as many', a.steps === `${GUEST}=on,${MOTION}=on` && JSON.stringify(a) === JSON.stringify(b), [a.steps, a.tried, b.steps, b.tried]);
     // (a bench that is far away: every answer of it a while later)
     const far = (ms, seen = () => {}) => { const o = opts(withOn(items), items), ask = o.bench.o.ask; o.bench.o.ask = async (m) => { seen(m.plays.length); await new Promise((q) => setTimeout(q, ms)); return ask(m); }; return mkOf(items, home, null, o); };
+    // (a few are together whatever one search does: the times of a day it runs with nothing done go side by side)
     let most = 0;
     const slow = far(60, (n) => { most = Math.max(most, n); });
     const ex = L.reachNew([guest.id]), t0 = Date.now();
     await L.sbxReach(slow, ex, { budget: 2000, tz: TZ, breathe: (ms) => new Promise((q) => setTimeout(q, ms || 0)) });
-    check('0.39.0b12 seek: several are on their way at once, in one message', most >= 3 && ex.tried > 20, [most, ex.tried]);
+    check('0.39.0b12 seek: several are on their way at once, in one message', most >= 12 && ex.tried > 20, [most, ex.tried]);
     check('0.39.0b12 reach: it ends in about the time it was given', Date.now() - t0 < 9000, Date.now() - t0);
     // (a bench that comes to one after another, a second and a half each)
     const cut = L.reachNew([guest.id]), nap = (ms) => new Promise((q) => setTimeout(q, ms || 0)), o1 = opts(withOn(items), items), play = o1.bench.play.bind(o1.bench), never1 = mkOf(items, home, null, o1);

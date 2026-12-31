@@ -7,7 +7,7 @@ name: Weekly
 #    is found before release day (issues labelled ha-beta).
 #  - minimum: the same suites on the oldest Home Assistant the board supports (FB_HA=min in tests/setup.sh), since
 #    every other job follows the newest release (issues labelled ha-minimum).
-#  - mutants: every break in tests/mutants.json, each caught by the check it names, in eight parts side by side
+#  - mutants: every break in tests/mutants.json, each caught by the check it names, in ten parts side by side
 #    (issues labelled mutants).
 #  - strict: everything on Home Assistant's newest release with FB_STRICT=1: no flaky test, and nothing quarantined for
 #    more than 30 days; with the size test (1,000 automations: import and open within their time budgets)
@@ -161,14 +161,14 @@ jobs:
 
   mutants:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'mutants'
-    name: Mutants (part ${{ matrix.part }} of 8)
+    name: Mutants (part ${{ matrix.part }} of 10)
     runs-on: ubuntu-latest
-    # in eight parts side by side (0.36.11): the whole list in one job outgrew its 90 minutes and was cancelled two
-    # weeks running, so no mutant was checked at all
+    # in parts side by side (0.36.11): the whole list in one job outgrew its 90 minutes and was cancelled two
+    # weeks running, so no mutant was checked at all. (Ten since 0.39.0b16: of eight, one ran into its two hours with one mutant to go)
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -186,7 +186,7 @@ jobs:
           sh tests/setup.sh all
           npx playwright install --with-deps chromium
       - name: Every mutant, each caught by its check
-        run: node tests/mutants.js --ha --shard=${{ matrix.part }}/8 && node tests/lib/report.js tests/.results mutants
+        run: node tests/mutants.js --ha --shard=${{ matrix.part }}/10 && node tests/lib/report.js tests/.results mutants
       - name: The mutants' logs
         if: failure()
         uses: actions/upload-artifact@v4

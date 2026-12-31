@@ -73,8 +73,8 @@ then look at what was published: the tag first in the list, the latest release, 
   `gen_sandbox_triggers.py --check`, and integrations it can't import keep their entries; issues labelled `ha-beta`),
   every mutant (`node tests/mutants.js --ha`), the board and core suites under jitter with 200 random sequences, and everything with `FB_STRICT=1` (no
   flaky test, no check quarantined for more than 30 days). Each weekly job opens its issue under a label of its own
-  (`ha-beta`, `ha-minimum`, `mutants`, `flaky`, `jitter`, `sandbox-diff`, `docs`), and the mutants run in eight parts
-  (`node tests/mutants.js --shard=i/8`).
+  (`ha-beta`, `ha-minimum`, `mutants`, `flaky`, `jitter`, `sandbox-diff`, `docs`), and the mutants run in ten parts
+  (`node tests/mutants.js --shard=i/10`).
 - **HACS's check calls a good `hacs.json` invalid** when GitHub's file server is too busy to give it (`503 Backend.max_conn
   reached`; nothing in the action's own log says so). `tests/served.sh` waits until it is served six times in a row, and when the
   check fails all the same, waits again and asks once more: one that is really wrong fails both times (0.39.0b9).

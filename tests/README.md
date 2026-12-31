@@ -213,8 +213,8 @@ Assistant's core on 1,000 random homes, a new seed each week), monkey (the hosti
 walks over every button) and README pictures jobs. None is a required check; a failure opens an issue, or adds to
 the open one **with the same label**, so each job has a label of its own (`ha-beta`, `ha-minimum`, `mutants`, `flaky`,
 `jitter`, `monkey`, `sandbox-diff`, `pause-model`, `docs`, `reference`): while three jobs shared one, the jitter job's failures were comments on
-the sandbox's issue and were closed with it, three weeks running. The mutants run in eight parts side by side
-(`node tests/mutants.js --ha --shard=i/8`); as one job they outgrew its time limit and none was checked.
+the sandbox's issue and were closed with it, three weeks running. The mutants run in ten parts side by side
+(`node tests/mutants.js --ha --shard=i/10`); as one job they outgrew its time limit and none was checked.
 
 `tests/run.sh` names each suite as it starts and stops one after 30 minutes (`FB_LIMIT`, in seconds), so a run that
 stands still says where, and the other suites still run.
