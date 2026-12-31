@@ -18,17 +18,17 @@ build_uses(data) is pure: everything comes in. read_uses(hass, board) gathers `d
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable
-import json
 import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.entity import entity_sources
 from homeassistant.helpers.entity_component import DATA_INSTANCES
-from homeassistant.helpers.json import json_bytes
 from homeassistant.loader import async_get_integration
 
+from .devices import all_devices
+from .prints import plain
 from .sources import async_sources
 
 # something that could be an entity id, wherever it is written (a known one counts)
@@ -293,18 +293,6 @@ def build_uses(data: dict[str, Any]) -> Uses:
     return idx
 
 
-def plain(v: Any) -> Any:
-    """A config as the board would be sent it: plain data, a copy."""
-    return json.loads(json_bytes(v))
-
-
-def _devices(hass: HomeAssistant) -> list[Any]:
-    """Every device (Home Assistant hands its device registry out as entries from 2026.12, as ids before)."""
-    reg = dr.async_get(hass)
-    found = [reg.async_get(d) if isinstance(d, str) else d for d in reg.devices]
-    return [d for d in found if d is not None]
-
-
 def registry_data(hass: HomeAssistant) -> dict[str, Any]:
     """The registries as build_uses reads them."""
     return {
@@ -312,9 +300,31 @@ def registry_data(hass: HomeAssistant) -> dict[str, Any]:
             {"entity_id": e.entity_id, "id": e.id, "area_id": e.area_id, "device_id": e.device_id, "labels": sorted(e.labels)}
             for e in er.async_get(hass).entities.values()
         ],
-        "devices": [{"id": d.id, "area_id": d.area_id, "labels": sorted(d.labels)} for d in _devices(hass)],
+        "devices": [{"id": d.id, "area_id": d.area_id, "labels": sorted(d.labels)} for d in all_devices(hass)],
         "areas": [{"area_id": a.id, "floor_id": a.floor_id, "labels": sorted(a.labels)} for a in ar.async_get(hass).async_list_areas()],
     }
+
+
+# what Home Assistant itself says an automation or script refers to, by kind
+_REFERENCED = (
+    ("entity", "referenced_entities"), ("device", "referenced_devices"), ("area", "referenced_areas"),
+    ("floor", "referenced_floors"), ("label", "referenced_labels"),
+)
+
+
+def refs_of(ent: Any) -> tuple[dict[str, list[str]], bool]:
+    """What Home Assistant says an automation or script (its entity) refers to, by kind, and whether all of it could be
+    read. The one place this is read (0.39.0b7): Home Assistant may hand back what is no id. A target that *lists* templates
+    comes back with the Template objects among the ids: what one will name isn't known until it runs, so it is left out,
+    as Home Assistant leaves out one that is the whole target. A kind that can't be read is empty, and said."""
+    refs: dict[str, list[str]] = {}
+    whole = True
+    for kind, attr in _REFERENCED:
+        try:
+            refs[kind] = sorted({x for x in (getattr(ent, attr, None) or ()) if isinstance(x, str)})
+        except Exception:  # noqa: BLE001 - one that can't say what it refers to must not stop the look at the others
+            refs[kind], whole = [], False
+    return refs, whole
 
 
 async def read_uses(hass: HomeAssistant, nodered: Callable[[], Any] | None = None, stored: Callable[[str, list[str]], Awaitable[dict[str, Any]]] | None = None) -> Uses:
@@ -326,12 +336,9 @@ async def read_uses(hass: HomeAssistant, nodered: Callable[[], Any] | None = Non
     for dom in ("automation", "script"):
         comp = comps.get(dom)
         for ent in list(comp.entities) if comp is not None else []:
-            refs: dict[str, list[str]] = {}
-            for key, attr in (("entities", "referenced_entities"), ("devices", "referenced_devices"), ("areas", "referenced_areas"), ("floors", "referenced_floors"), ("labels", "referenced_labels")):
-                try:
-                    refs[key] = sorted(getattr(ent, attr, None) or ())
-                except Exception:  # noqa: BLE001 - one that can't say what it refers to is read from its config alone
-                    refs[key] = []
+            # (one that can't say what it refers to is read from its config alone)
+            got, _whole = refs_of(ent)
+            refs = {"entities": got["entity"], "devices": got["device"], "areas": got["area"], "floors": got["floor"], "labels": got["label"]}
             try:
                 raw = ent.raw_config
                 cfg = plain(raw) if isinstance(raw, dict) else None

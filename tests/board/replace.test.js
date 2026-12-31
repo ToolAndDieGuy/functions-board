@@ -1,6 +1,6 @@
 // Replace an entity or a device, everywhere or in one function.
 const { test } = require('./fixtures');
-const { ws, fbq, until, suite, openFn } = require('./helpers');
+const { ws, fbq, until, suite, openFn, toTool } = require('./helpers');
 const { answer } = require('./answers');
 const { imported, el, stepNamed, toastSaid, repScanned, shown, addPiece, rows, repNew, said } = require('./common');
 const { check, done } = suite('board-replace');
@@ -134,11 +134,11 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, apply a
 
   // Give Garage a saved check and a layout node position for cover.garage_door
   const chkSpec = [{
-    id: 'chk_rep_1', name: 'Door opens',
-    start: { 'cover.garage_door': 'closed' },
+    id: 'chk_rep_1', name: 'Door opens', at: 1, answers: [],
+    start: { 'cover.garage_door': { state: 'closed', attributes: {} } },
     items: ['automation.garage_left_open'],
     steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }],
-    expect: [{ id: 'cover.garage_door', state: 'open' }],
+    expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }],
   }];
   fake.checks[garage] = JSON.parse(JSON.stringify(chkSpec));
   await el(page, async (b, [l, c]) => {
@@ -147,11 +147,11 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, apply a
     await b._loadRegistries();
     await b._open(l, true);
     b._layout(l).nodes['cover.garage_door'] = { x: 123, y: 456 };
-    b._setChecks(l, c);
+    await fbSeed(b, l, c);
   }, [garage, chkSpec]);
 
   // 1. Open from sidebar Tools: ha-selector mounts
-  await fbq(page, '.lnav [data-act="rep-open"]').click();
+  await toTool(page, 'rep-open');
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const selCheck = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
@@ -330,6 +330,8 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
 
   // 4. Phone viewport (412x860): Replace dialog stacks cleanly with no horizontal overflow
   await page.setViewportSize({ width: 412, height: 860 });
+  // (narrow once the board has measured itself)
+  await until(() => el(page, (b) => b._compact || null), 5000);
   await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_plug_new' }));
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const mob = await el(page, (b) => {
@@ -375,15 +377,18 @@ test('0.21.0 Replace: the job in order, one primary that says why it is off, no 
       sections: [...d.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent),
       mode: d.querySelector('.repmode [role="radiogroup"] [aria-checked="true"]').textContent,
       preview: !!d.querySelector('[data-act="rep-scan"]'), off: go.disabled, why: d.querySelector('#fbdlgwhy').textContent,
+      // (0.39.0b10) what the list to pick from shows is named as that: its two choices read like where the replacing is done
+      pool: [...d.querySelectorAll('.replab')].map((x) => x.textContent + ' ' + [...x.nextElementSibling.querySelectorAll('[role="radio"]')].map((y) => y.textContent).join(' / ')),
     };
   });
   check('0.21.0 Replace: the sections in the order of the job (What changes only once both are picked), Entity chosen, no Preview button',
-    first.sections.join('|') === "What's being replaced|Replace with|Where" && first.mode === 'Entity' && !first.preview, first);
+    first.sections.join('|') === "What's being replaced|Replace with|Where to replace it" && first.mode === 'Entity' && !first.preview, first);
+  check('0.39.0b10 Replace: what the list to pick from shows is said to be about the list, not about where it is replaced', first.pool.length === 1 && /^In the list: /.test(first.pool[0]), first.pool);
   check('0.21.0 Replace: Replace is off and says why until both are picked', first.off && /Pick both/.test(first.why), first);
   await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
   await repScanned(page);
   const order = await el(page, (b) => [...b._$.page.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent).join('|'));
-  check('0.21.0 Replace: What changes comes last, once both are picked', order === "What's being replaced|Replace with|Where|What changes", order);
+  check('0.21.0 Replace: What changes comes last, once both are picked', order === "What's being replaced|Replace with|Where to replace it|What changes", order);
   const after = await el(page, (b) => {
     const d = b._$.page.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
     return { off: go.disabled, text: go.textContent, why: d.querySelector('#fbdlgwhy').textContent, pair: (d.querySelector('.reppair') || {}).textContent || '', rows: d.querySelectorAll('.repsec label.fbrow input[name="rep_item_chk"]').length };
@@ -606,7 +611,7 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
   const lid = await openFn(page, /garage/i);
   await repNew(fake);
   const chk = (id, name) => ({ id, name, at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] });
-  await el(page, (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 1, y: 1 }; b._save(); b._setChecks(l, [c]); }, [lid, chk('k1', 'First')]);
+  await el(page, async (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 1, y: 1 }; b._save(); await fbSeed(b, l, [c]); }, [lid, chk('k1', 'First')]);
   await el(page, (b) => b._repOpen({}));
   await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
@@ -616,7 +621,8 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
   fake.saveGate = new Promise((r) => { open = r; });
   await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
   await until(() => (fake.calls.some((c) => c.kind === 'api' && c.method === 'POST' && /config\/(automation|script)\/config\//.test(c.path)) ? true : null), 15000).catch(() => {});
-  await el(page, (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 99, y: 99 }; b._setChecks(l, b._checksOf(l).concat([c])); }, [lid, chk('k2', 'Second')]);
+  // (each saved as a box moved is: put in memory alone, whether it was there to keep hung on something else waiting to be written)
+  await el(page, async (b, [l, c]) => { b._layout(l).nodes['cover.garage_door'] = { x: 99, y: 99 }; b._save(); await fbSeed(b, l, b._checksOf(l).concat([c])); }, [lid, chk('k2', 'Second')]);
   open(); fake.saveGate = null;
   await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 20000).catch(() => {});
   await fake.idle(400);
@@ -624,7 +630,7 @@ test('0.37.1 Replace: another board\'s change to the layout and checks while it 
   const s1 = await state();
   check('0.37.1 Replace written while another board moved the box and added a check: both kept, with the new one in them (the scan\'s copies were written over them)', JSON.stringify(s1.nodes) === JSON.stringify({ 'cover.garage_door_new': { x: 99, y: 99 } }) && s1.checks.join() === 'k1:cover.garage_door_new,k2:cover.garage_door_new', s1);
   // another board adds a third check; then Undo: what Replace did is taken back, the third check stays
-  await el(page, (b, [l, c]) => { b._layout(l).nodes['automation.garage_left_open'] = { x: 7, y: 7 }; b._setChecks(l, b._checksOf(l).concat([Object.assign(c, { start: { 'light.bed_light': { state: 'on', attributes: {} } }, expect: [{ k: 'state', id: 'light.bed_light', state: 'on' }] })])); }, [lid, chk('k3', 'Third')]);
+  await el(page, async (b, [l, c]) => { b._layout(l).nodes['automation.garage_left_open'] = { x: 7, y: 7 }; b._save(); await fbSeed(b, l, b._checksOf(l).concat([Object.assign(c, { start: { 'light.bed_light': { state: 'on', attributes: {} } }, expect: [{ k: 'state', id: 'light.bed_light', state: 'on' }] })])); }, [lid, chk('k3', 'Third')]);
   await el(page, (b) => b._undo());
   await until(async () => ((await state()).nodes['cover.garage_door'] ? true : null), 10000).catch(() => {});
   const s2 = await state();
@@ -696,7 +702,7 @@ test('0.37.3 Replace: Choose places lists every place, a place left out keeps th
   const rows = () => el(page, (b, k) => [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].map((i) => { const r = i.closest('.fbrow'); return { at: i.dataset.at, on: i.checked, text: r.textContent.replace(/\s+/g, ' ').trim() }; }), K);
   const r0 = await rows();
   check('0.37.3 Choose places lists each place the item uses it, ticked, in words: the step and what of it',
-    r0.length === 3 && r0.every((x) => x.on) && /Its entity.*Trigger 1/.test(r0[0].text) && /Its entity.*Action 1/.test(r0[1].text) && /In message.*Action 2/.test(r0[2].text), r0);
+    r0.length === 3 && r0.every((x) => x.on) && /Its entity.*Trigger 1/.test(r0[0].text) && /Its entity.*Action 1: Close cover Garage Door/.test(r0[1].text) && /In message.*Action 2/.test(r0[2].text), r0);
   // the trigger and the message keep the old one
   await el(page, (b, k) => { [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].filter((i) => !/"target"/.test(i.dataset.at)).forEach((i) => i.click()); }, K);
   const said = await el(page, (b) => (b._$.modal.querySelector('.dval') || {}).textContent || '');
@@ -715,9 +721,10 @@ test('0.37.3 Replace: Choose places lists every place, a place left out keeps th
   await fbq(page, '.page [data-act="rep-apply"]').click();
   const got = await until(() => ((fake.autos[UID].actions[0].target.entity_id === 'cover.garage_door_new') ? fake.autos[UID] : null), 8000).catch(() => fake.autos[UID]);
   check('0.37.3 Replace in part: the place chosen has the new one, the places left out keep the old one', got.actions[0].target.entity_id === 'cover.garage_door_new' && got.triggers[0].entity_id === 'cover.garage_door' && got.actions[1].data.message === 'cover.garage_door is open', got);
+  // (once all of it is done: the layout is moved after the configs)
+  await stepNamed(page, /Replace/);
   const lay1 = await el(page, (b, l) => JSON.stringify(b._liveLayout(l).nodes || {}), lid);
   check('0.37.3 ... and the function\'s layout keeps the old one\'s box where it was', lay1 === lay0 && /cover\.garage_door"/.test(lay1), { lay0: lay0.length, lay1: lay1.length });
-  await stepNamed(page, /Replace/);
   await el(page, (b) => b._undo());
   const back = await until(() => (fake.autos[UID].actions[0].target.entity_id === 'cover.garage_door' ? true : null), 8000).catch(() => false);
   check('0.37.3 ... Undo puts it back', back, fake.autos[UID].actions[0]);

@@ -1,4 +1,5 @@
 import { T, onLang } from './i18n.js';
+import { timeText, whenText } from './times.js';
 
 export const STORE = 'functions_board';
 // on a touch screen, how long a box is held before it moves: a phone's own long-press (0.13.0; it was a second, so the
@@ -99,6 +100,8 @@ export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => 
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const unhtml = (s) => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/&(?:quot|#39|lt|gt|amp);/g, (m) => ({
   '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' })[m]);
+// a reason that stands as a sentence of its own: with its full stop (one that has an end already keeps it)
+export const ended = (s) => (s && !/[.!?)]$/.test(unhtml(s)) ? s + '.' : s || '');
 export const toList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 // An MQTT trigger's own settings, wherever they are written. Home Assistant's editor writes them under options since
 // 2026.12 ({ trigger: 'mqtt', options: { topic, payload, … } }); core takes that and the older flat form
@@ -146,18 +149,9 @@ export function ago(iso) {
   if (s < 86400) return T('h_ago', { round: Math.round(s / 3600) });
   return T('d_ago', { round: Math.round(s / 86400) });
 }
-export function clock(iso) {
-  const d = new Date(iso || '');
-  if (isNaN(d)) return '';
-  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-  return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + t;
-}
-
+export function clock(iso) { return whenText(new Date(iso || '').getTime()); }
 export const shorten = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-export function clockShort(t) {
-  const d = new Date(t);
-  return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-}
+export function clockShort(t) { return timeText(new Date(t).getTime()); }
 // a typed value: numbers, true/false and null as such, quoted strings unquoted
 
 export const getPath = (o, path) => path.reduce((x, k) => (x == null ? x : x[k]), o);
@@ -177,7 +171,7 @@ export const SBX_PRESS = '\u0001press:';
 export const VER_HELPERS = new Set(['input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime', 'input_button', 'counter', 'timer', 'schedule']);
 export const VER_DOMAINS = new Set(['automation', 'script', 'scene', ...VER_HELPERS]);
 // what may be clicked on a saved version's board: looking, the sandbox, and the versions themselves
-export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|legend|layout-menu|hl|hl-.+|lens|sbx-.+|flow-.+|lit-.+|edge|close|back|newtab|modal-.+|ver-.+|vtab.*|ol-.+|insp-tab|sheet-size|node-more|cx-go|tl-.+|sec-open|sec-close|sec-fold|sec-unfold|go-home|import|snap-open|lm-open|hh-open|rep-open|tw-open|about|diag|diag-.+|problems|prob-.+|pquiet-.+|impact|impact-.+|chk-run|chk-replay|hint-x|find-x|find-go|find-in|toast-act|tx-src|tx-copy|tx-fix|tx-hi|tx-back|ts-inspect|nr-open|yaml-.+|bp-open)$/;
+export const VER_OK_ACTS = /^(zoomin|zoomout|fit|fit-sel|togglelist|hamenu|legend|layout-menu|hl|hl-.+|lens|sbx-.+|flow-.+|lit-.+|edge|close|go|go-back|newtab|modal-.+|ver-.+|vtab.*|ol-.+|insp-tab|sheet-size|node-more|cx-go|tl-.+|sec-open|sec-close|sec-fold|sec-unfold|go-home|fm-.+|import|snap-open|lm-open|hh-open|rep-open|tw-open|about|diag|diag-.+|problems|prob-.+|pquiet-.+|impact|impact-.+|chk-run|chk-replay|hint-x|pal-.+|tight|nav-more|toast-act|tx-src|tx-copy|tx-fix|tx-hi|tx-back|ts-inspect|nr-open|yaml-.+|bp-open)$/;
 // (0.37.1, a second review: H1) what makes an automation or script behave, in one form: its triggers, conditions and
 // steps (a singular key as the plural, one without a list as a list of one, none as an empty list), its mode (none:
 // single), how many runs at once (none: 10), its variables, fields and blueprint, whether it comes up on (`initial_state`). Two configs alike here do the same
@@ -197,6 +191,13 @@ export const verBehaves = (cfg) => {
   return canon(o);
 };
 export const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => { o[kk] = x[kk]; return o; }, {}) : x));
+// a text as one short mark (0.39.0b11): the integration makes the same of the same text, character for character (prints.py:
+// short_hash; tests/shared/prints.json holds the two), so what one side worked something out with can be held against what the other has
+export function textMark(text) {
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822519) >>> 0; }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0') + text.length.toString(16);
+}
 // an id such as garage_door.opened as words: "Garage door opened"
 export const humanize = (s) => { const x = String(s).replace('.', ' ').replace(/_/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };
 // a copy of a config without the given references (from refsTo on the same config)
@@ -206,15 +207,15 @@ export let TEST_WARN;
 export let DBG_FILTERS;
 onLang(() => {
   TEST_WARN = T('tests_change_your_home_assistant');
-  DBG_FILTERS = { all: [T('all'), null], state: [T('changes'), ['state', 'log']], run: [T('runs'), ['run']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
+  DBG_FILTERS = { all: [T('all'), null], state: [T('hist_states'), ['state', 'log']], run: [T('runs'), ['run']], edit: [T('hist_edits'), ['edit', 'check']], call: [T('calls'), ['call']], test: [T('tests'), ['test', 'watch']] };
 });
 export const NO_MONITOR = new Set(['state_changed', 'call_service', 'state_reported', 'service_registered', 'component_loaded']);
-export const DBG_BACK = 15 * 60000;  // the debugger starts with the last 15 minutes
-// (0.26.0) or as far back as the person picks, in minutes; the timeline keeps at most DBG_MAX entries
-export const DBG_BACKS = [15, 60, 360, 1440];
+// History reads the last 15 minutes first, then backwards until it has HIST_LATEST (0.39.0b8: no choice of its own, how far
+// back it goes is Show older). The timeline keeps at most DBG_MAX entries (as many again with each Show older)
+export const DBG_BACK = 15;
 export const DBG_MAX = 1500;
 export const DBG_QUIET = new Set(['logbook', 'system_log', 'recorder', 'frontend', 'browser_mod']);
-export const DBG_ICON = { state: 'mdi:swap-horizontal', run: 'mdi:play-circle-outline', call: 'mdi:gesture-tap', test: 'mdi:flask-outline', watch: 'mdi:eye-outline', log: 'mdi:text-box-outline' };
+export const DBG_ICON = { state: 'mdi:swap-horizontal', run: 'mdi:play-circle-outline', call: 'mdi:gesture-tap', test: 'mdi:flask-outline', watch: 'mdi:eye-outline', log: 'mdi:text-box-outline', edit: 'mdi:pencil-outline', check: 'mdi:clipboard-check-outline' };
 export const fmtValue = (v) => shorten(v === undefined ? '' : v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v), 300);
 export const TEST_KINDS = new Set(['action', 'state', 'event', 'mqtt', 'notify', 'run']);
 export const SVC_RE = /^[a-z0-9_]+\.[a-z0-9_]+$/;

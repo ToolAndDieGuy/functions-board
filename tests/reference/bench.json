@@ -1,0 +1,486 @@
+{
+ "air_quality.co2_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.co2_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "air_quality.co_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.co_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "ppm"
+    }
+   }
+  }
+ },
+ "air_quality.n2o_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.n2o_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "air_quality.no2_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.no2_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "ppm"
+    }
+   }
+  }
+ },
+ "air_quality.no_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.no_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "μg/m³"
+    }
+   }
+  }
+ },
+ "air_quality.ozone_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.ozone_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "ppm"
+    }
+   }
+  }
+ },
+ "air_quality.pm10_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.pm10_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "air_quality.pm1_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.pm1_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "air_quality.pm25_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.pm25_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "air_quality.pm4_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.pm4_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "air_quality.radon_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.radon_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "Bq/m³"
+    }
+   }
+  }
+ },
+ "air_quality.so2_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.so2_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "μg/m³"
+    }
+   }
+  }
+ },
+ "air_quality.voc_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.voc_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "mg/m³"
+    }
+   }
+  }
+ },
+ "air_quality.voc_ratio_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "air_quality.voc_ratio_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "ppm"
+    }
+   }
+  }
+ },
+ "battery.level_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "battery.level_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "climate.hvac_mode_changed": {
+  "options": {
+   "hvac_mode": [
+    "heat"
+   ]
+  }
+ },
+ "climate.target_humidity_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "climate.target_humidity_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "climate.target_temperature_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "climate.target_temperature_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "°C"
+    }
+   }
+  }
+ },
+ "event.received": {
+  "options": {
+   "event_type": [
+    "pressed"
+   ]
+  }
+ },
+ "humidifier.mode_changed": {
+  "options": {
+   "mode": [
+    "auto"
+   ]
+  }
+ },
+ "humidity.changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "humidity.crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "illuminance.changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "illuminance.crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "light.brightness_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "light.brightness_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "media_player.volume_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "media_player.volume_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "moisture.changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "moisture.crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  }
+ },
+ "power.changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "power.crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "mW"
+    }
+   }
+  }
+ },
+ "sun.elevation_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  },
+  "target": false
+ },
+ "sun.elevation_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50
+    }
+   }
+  },
+  "target": false
+ },
+ "temperature.changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "temperature.crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "°C"
+    }
+   }
+  }
+ },
+ "water_heater.operation_mode_changed": {
+  "options": {
+   "operation_mode": [
+    "on"
+   ]
+  }
+ },
+ "water_heater.target_temperature_changed": {
+  "options": {
+   "threshold": {
+    "type": "any"
+   }
+  }
+ },
+ "water_heater.target_temperature_crossed_threshold": {
+  "options": {
+   "threshold": {
+    "type": "above",
+    "value": {
+     "number": 50,
+     "unit_of_measurement": "°C"
+    }
+   }
+  }
+ }
+}

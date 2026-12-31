@@ -81,13 +81,15 @@ async def test_every_functions_checks_replaced_at_once(hass: HomeAssistant, tmp_
     def some(n: int) -> list[dict]:
         return [{"id": f"c{i}", "name": "x" * 20, "steps": [{"t": "wait", "s": 1}], "expect": [{"id": "light.a", "state": "on"}], "start": {}} for i in range(n)]
 
-    diff, why = checks.replace({"b": some(2)})
-    assert (diff, why) == (["b"], None)
-    diff, why = checks.replace({"a": some(3)})
-    assert why is None and diff == ["a", "b"] and checks.get("b") == [] and len(checks.get("a")) == 3
-    rev = checks.rev("a")
-    assert checks.replace({"a": some(3)}) == ([], None) and checks.rev("a") == rev
-    assert checks.replace({"a": some(1), "b": "no list"})[1] == "invalid_format" and len(checks.get("a")) == 3
+    await home.board.putback._set_checks({"b": some(2)})  # noqa: SLF001
+    assert len(checks.get("b")) == 2 and checks.rev("b") == 1
+    await home.board.putback._set_checks({"a": some(3)})  # noqa: SLF001
+    assert checks.get("b") == [] and len(checks.get("a")) == 3 and (checks.rev("a"), checks.rev("b")) == (1, 2)
+    await home.board.putback._set_checks({"a": some(3)})  # noqa: SLF001
+    assert checks.rev("a") == 1, "the same again is no save"
+    with pytest.raises(Refused):
+        await home.board.putback._set_checks({"a": some(1), "b": "no list"})  # noqa: SLF001
+    assert len(checks.get("a")) == 3
 
 
 async def test_a_failed_write_is_not_the_next_ones(hass: HomeAssistant, tmp_path: Path, monkeypatch) -> None:
@@ -337,11 +339,12 @@ async def test_a_computer_asleep_listened_to_nothing(hass: HomeAssistant, freeze
     freezer.tick(9 * 3600)
     w._beat_on()
     assert w.data["gaps"] and w.data["gaps"][-1][1] - w.data["gaps"][-1][0] >= 9 * 3600 - 60
-    w.data["dismissed"]["sensor|binary_sensor.no_id"] = {"level": "week", "sig": "a:b", "at": time.time()}
+    aside = hass.data[DATA_KEY].aside
+    aside.put("sensor|binary_sensor.no_id", "week", "a:b")
     assert "binary_sensor.no_id" in w.data["sensors"]
     hass.states.async_remove("binary_sensor.no_id")
     w._scan()
-    assert "sensor|binary_sensor.no_id" not in w.data["dismissed"]
+    assert "sensor|binary_sensor.no_id" not in aside.items
 
 
 # ---------- the diagnostics file

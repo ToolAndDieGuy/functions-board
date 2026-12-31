@@ -1,5 +1,6 @@
-import { canon, humanize, shorten, toList, trigFlat } from './constants.js';
+import { canon, EXACT_RE, humanize, shorten, toList, trigFlat } from './constants.js';
 import { P, T } from './i18n.js';
+import { clockText } from './times.js';
 
 /* ---------- what changed, in words (0.16.0; worded in 0.16.2) ----------
    Two configs (a saved version's and another's, or the function as it is now) as sentences: "Waits 15 min instead
@@ -53,6 +54,12 @@ function offText(o) {
 }
 
 // what a trigger is, in words ("Garage door turns open"); how long it must last is said apart, when it changes
+// a time of day as a step has it: a time ("06:30:00") as a time is written, a helper or a sensor by its name, with its offset
+// (0.39.0b8: a wake-up time read "At input_datetime.wake_up")
+const isEnt = (v) => typeof v === 'string' && EXACT_RE.test(v);
+const atText = (v, nm) => toList(v).map((x) => (x && typeof x === 'object' && x.entity_id ? nm(x.entity_id) + (x.offset ? ` (${valText(x.offset)})` : '') : isEnt(x) ? nm(x) : typeof x === 'string' ? clockText(x) : valText(x))).join(', ');
+// a limit: a number, or the helper that holds it
+const limText = (v, nm) => (isEnt(v) ? nm(v) : valText(v));
 export function trigSummary(t, nm) {
   if (!t || typeof t !== 'object') return T('vd_t_trigger');
   const kind = t.trigger || t.platform || 'trigger';
@@ -64,11 +71,11 @@ export function trigSummary(t, nm) {
     return T('vd_t_changes', { ents });
   }
   if (kind === 'numeric_state') {
-    if (t.above != null && t.below != null) return T('vd_t_between', { ents, above: t.above, below: t.below });
-    if (t.above != null) return T('vd_t_above', { ents, above: t.above });
-    return T('vd_t_below', { ents, below: valText(t.below) });
+    if (t.above != null && t.below != null) return T('vd_t_between', { ents, above: limText(t.above, nm), below: limText(t.below, nm) });
+    if (t.above != null) return T('vd_t_above', { ents, above: limText(t.above, nm) });
+    return T('vd_t_below', { ents, below: limText(t.below, nm) });
   }
-  if (kind === 'time') return T('vd_t_time', { at: valText(t.at) });
+  if (kind === 'time') return T('vd_t_time', { at: atText(t.at, nm) });
   if (kind === 'time_pattern') return T('vd_t_pattern');
   if (kind === 'sun') return t.offset ? T('vd_t_sun_off', { event: t.event || 'sunset', offset: offText(t.offset) }) : T('vd_t_sun', { event: t.event || 'sunset' });
   if (kind === 'event') return T('vd_t_event', { type: valText(t.event_type) });
@@ -79,56 +86,77 @@ export function trigSummary(t, nm) {
   return toList(t.entity_id).length ? T('vd_t_other_ents', { kind: humanize(kind), ents }) : humanize(kind);
 }
 
-function trigKey(t) {
+// what a trigger, a condition or a step is known by, to find it in the other list. plain: without the name somebody gave it (a trigger's id), for
+// what is left when the names didn't match: one given a name, or another, is still itself
+function trigKey(t, plain) {
   if (!t || typeof t !== 'object') return '';
-  if (t.id) return 'id:' + t.id;
+  if (t.id && !plain) return 'id:' + t.id;
   const kind = t.trigger || t.platform || '';
   const ent = toList(t.entity_id).join(',');
   return [kind, ent, t.event_type || '', trigFlat(t).topic || '', t.event || '', t.device_id || ''].join('|');
 }
 
-// what a condition checks, in words ("Auto-close is on")
-export function condSummary(c, nm) {
+// which condition it is, a group also as Home Assistant's shorthand writes it ({ or: [...] }); and what a group holds
+const GROUPS = ['and', 'or', 'not'];
+export const condKind = (c) => (typeof c === 'string' ? 'template' : !c || typeof c !== 'object' ? '' : c.condition ? String(c.condition) : GROUPS.find((k) => c[k] !== undefined) || '');
+export const condKids = (c) => toList(c.conditions !== undefined ? c.conditions : c[condKind(c)]);
+export const condIsGroup = (c) => GROUPS.includes(condKind(c));
+
+// what a condition checks, in words ("Auto-close is on"). A group is what is in it ("Door is open or Guest is on", 0.39.0b10; it was "any of
+// 2 checks"), up to three; more are counted. inside: it is in another group
+export function condSummary(c, nm, inside) {
   if (typeof c === 'string') return T('vd_c_template');
   if (!c || typeof c !== 'object') return T('vd_c_condition');
-  const kind = c.condition || 'condition';
+  const kind = condKind(c) || 'condition';
   const ents = toList(c.entity_id).map(nm).join(', ') || T('vd_t_something');
   if (kind === 'state') return T('vd_c_state', { ents, state: valText(c.state) });
   if (kind === 'numeric_state') {
-    if (c.above != null && c.below != null) return T('vd_c_between', { ents, above: c.above, below: c.below });
-    if (c.above != null) return T('vd_c_above', { ents, above: c.above });
-    return T('vd_c_below', { ents, below: valText(c.below) });
+    if (c.above != null && c.below != null) return T('vd_c_between', { ents, above: limText(c.above, nm), below: limText(c.below, nm) });
+    if (c.above != null) return T('vd_c_above', { ents, above: limText(c.above, nm) });
+    return T('vd_c_below', { ents, below: limText(c.below, nm) });
   }
-  if (kind === 'time') return T('vd_c_time', { when: timeWords(c) });
+  if (kind === 'time') return T('vd_c_time', { when: timeWords(c, nm) });
   if (kind === 'template') return T('vd_c_template');
-  if (kind === 'sun') return T('vd_c_sun', { when: timeWords(c) });
-  if (kind === 'and') return P('vd_c_and', toList(c.conditions).length);
-  if (kind === 'or') return P('vd_c_or', toList(c.conditions).length);
-  if (kind === 'not') return P('vd_c_not', toList(c.conditions).length);
+  if (kind === 'sun') return T('vd_c_sun', { when: timeWords(c, nm) });
+  if (GROUPS.includes(kind)) {
+    const kids = condKids(c), n = kids.length;
+    if (!n || n > 3) return kind === 'and' ? P('vd_c_and', n) : kind === 'or' ? P('vd_c_or', n) : P('vd_c_not', n);
+    const said = kids.map((k) => condSummary(k, nm, n > 1 || kind === 'not')).join(kind === 'and' ? T('cond_and') : T('or'));
+    return kind === 'not' ? T('cond_not', { list: said }) : inside && n > 1 ? `(${said})` : said;
+  }
   if (kind === 'trigger') return T('vd_c_trigger', { id: valText(c.id) });
   return toList(c.entity_id).length ? T('vd_t_other_ents', { kind: humanize(kind), ents }) : humanize(kind);
 }
 // a time or sun condition's window: "after 22:00:00 and before 06:00:00, on mon, tue"
-function timeWords(c) {
-  const w = [c.after != null ? T('vd_w_after', { t: valText(c.after) }) : '', c.before != null ? T('vd_w_before', { t: valText(c.before) }) : ''].filter(Boolean).join(T('vd_w_and'));
+function timeWords(c, nm) {
+  const w = [c.after != null ? T('vd_w_after', { t: atText(c.after, nm) }) : '', c.before != null ? T('vd_w_before', { t: atText(c.before, nm) }) : ''].filter(Boolean).join(T('vd_w_and'));
   const days = c.weekday != null ? T('vd_w_days', { days: valText(c.weekday) }) : '';
   return [w || T('vd_w_any'), days].filter(Boolean).join(', ');
 }
 
-function condKey(c) {
-  if (typeof c === 'string') return 'tpl:' + c;
+function condKey(c, plain) {
+  if (typeof c === 'string') return plain ? 'tpl' : 'tpl:' + c;
   if (!c || typeof c !== 'object') return '';
-  return [c.condition || '', toList(c.entity_id).join(','), c.alias || ''].join('|');
+  return [condKind(c), toList(c.entity_id).join(','), plain ? '' : c.alias || ''].join('|');
 }
 
-// what an action does, in words ("light.turn_on on Garage light", "wait 10 min")
+// what a step acts on, by entity: where it is written now, and where it used to be
+export function actEnts(a) {
+  if (!a || typeof a !== 'object') return [];
+  const tg = a.target && typeof a.target === 'object' ? a.target : {};
+  return [...new Set([...toList(a.entity_id), ...toList(tg.entity_id), ...toList(a.data && a.data.entity_id)])].filter((x) => typeof x === 'string');
+}
+// what an action does, in words ("Turn on light Bed Light", "wait 10 min"). nm names an entity, and nm.act(id) an action and its fields
+// (the board's _says()); without that it is its id: "light.turn_on on Bed Light"
 export function actSummary(a, nm) {
+  // (a check written as the template alone)
+  if (typeof a === 'string') return T('vd_a_check', { what: T('vd_c_template') });
   if (!a || typeof a !== 'object') return T('vd_a_step');
   if (a.alias) return a.alias;
   const svc = a.action || a.service;
   if (typeof svc === 'string') {
-    const tgt = a.target || {};
-    const ents = toList(tgt.entity_id || a.entity_id || (a.data && a.data.entity_id)).map(nm).join(', ');
+    const ents = actEnts(a).map((k) => nm(k)).join(', '), said = nm.act && nm.act(svc);
+    if (said) return ents ? T('vd_a_named', { act: said.name, ents }) : said.name;
     return ents ? T('vd_a_on', { svc, ents }) : svc;
   }
   if (a.delay != null) return T('vd_a_wait', { dur: fmtDiffDur(a.delay) });
@@ -146,9 +174,46 @@ export function actSummary(a, nm) {
   if (a.device_id != null && a.type) return T('vd_t_device', { type: humanize(a.type) });
   return T('vd_a_step');
 }
-function actKey(a) {
+// a step as the lines of what it does, for whoever says that in a few (a box's Overview, 0.39.0b10): one that holds others by what is in
+// it, "If Door is open: turn on Lamp", a line for each way it can go; a wait by what it waits for. They were "An if-then" and "Wait for a
+// trigger". One that somebody named is its name. nm(entity): its name; say(step): a step in words
+export const stepIsOn = (x) => !!x && x.enabled !== false;
+const inLine = (s) => String(s).replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase());
+export function stepLines(a, nm, say) {
+  if (!a || typeof a !== 'object' || a.alias) return [say(a)];
+  const on = (l) => toList(l).filter(stepIsOn);
+  const all = (l) => {
+    const x = on(l), two = () => x.slice(0, 2).map((c) => condSummary(c, nm, true)).join(', ');
+    return !x.length ? T('vd_c_condition') : x.length > 3 ? T('sl_conds', { list: two(), n: x.length - 2 }) : condSummary({ and: x }, nm);
+  };
+  const some = (l) => { const x = on(l); return x.length ? x.slice(0, 2).map((s) => (s.alias ? String(s.alias) : inLine(say(s)))).concat(x.length > 2 ? [P('sl_more', x.length - 2)] : []).join(', ') : T('sl_nothing'); };
+  const rest = (l) => (on(l).length ? [T('sl_else', { steps: some(l) })] : []);
+  if (a.if != null) return [T('sl_if', { cond: all(a.if), steps: some(a.then) }), ...rest(a.else)];
+  if (a.choose != null) {
+    return on(a.choose).map((o, i) => {
+      const steps = some(o.sequence);
+      return o.alias ? T('sl_named', { name: o.alias, steps }) : i ? T('sl_elif', { cond: all(o.conditions), steps }) : T('sl_if', { cond: all(o.conditions), steps });
+    }).concat(rest(a.default));
+  }
+  if (a.repeat && typeof a.repeat === 'object') {
+    const r = a.repeat, steps = some(r.sequence);
+    if (r.count != null) return [T('sl_count', { n: valText(r.count), steps })];
+    if (r.for_each != null) return [T('sl_each', { list: shorten(valText(r.for_each), 40), steps })];
+    return [r.while != null ? T('sl_while', { cond: all(r.while), steps }) : T('sl_until', { cond: all(r.until), steps })];
+  }
+  if (a.wait_for_trigger != null) {
+    const what = on(a.wait_for_trigger).map((t) => trigSummary(t, nm)), most = a.timeout != null ? fmtDiffDur(a.timeout) : '';
+    if (!what.length || what.length > 3) return [say(a)];
+    return [most ? T('sl_wait_most', { what: what.join(T('or')), dur: most }) : T('sl_wait', { what: what.join(T('or')) })];
+  }
+  // (run side by side: what each branch does, a branch of several by its first ones)
+  if (a.parallel != null) return [T('sl_parallel', { steps: some(on(a.parallel).flatMap((s) => (Array.isArray(s) ? s : s.sequence && !s.alias ? on(s.sequence) : [s]))) })];
+  if (a.sequence != null) return on(a.sequence).flatMap((s) => stepLines(s, nm, say));
+  return [say(a)];
+}
+function actKey(a, plain) {
   if (!a || typeof a !== 'object') return '';
-  if (a.alias) return 'alias:' + a.alias;
+  if (a.alias && !plain) return 'alias:' + a.alias;
   const svc = a.action || a.service;
   if (typeof svc === 'string') {
     const tgt = a.target || {};
@@ -162,10 +227,10 @@ function actKey(a) {
   if (a.repeat != null) return 'repeat';
   if (a.event != null) return 'event:' + a.event;
   if (a.condition != null) return 'cond:' + a.condition;
-  return '';
+  return ['parallel', 'sequence', 'stop', 'variables'].find((k) => a[k] != null) || '';
 }
 
-// Pair items from two lists by exact canon match first, then by structural key, then positional
+// Pair items from two lists by exact canon match first, then by what each is known by, then by that without its name
 function pairLists(listA, listB, keyFn) {
   const usedA = new Set(), usedB = new Set();
   const pairs = [], same = []; // [idxA, idxB]: changed in place; the same in both
@@ -175,15 +240,14 @@ function pairLists(listA, listB, keyFn) {
     const j = listB.findIndex((b, idx) => !usedB.has(idx) && canon(b) === ca);
     if (j >= 0) { usedA.add(i); usedB.add(j); same.push([i, j]); }
   });
-  // 2. same structural key (modified in place)
-  listA.forEach((a, i) => {
+  // 2. the same thing (modified in place); 3. ... under another name
+  [false, true].forEach((plain) => listA.forEach((a, i) => {
     if (usedA.has(i)) return;
-    const ka = keyFn(a);
+    const ka = keyFn(a, plain);
     if (!ka) return;
-    const j = listB.findIndex((b, idx) => !usedB.has(idx) && keyFn(b) === ka);
+    const j = listB.findIndex((b, idx) => !usedB.has(idx) && keyFn(b, plain) === ka);
     if (j >= 0) { usedA.add(i); usedB.add(j); pairs.push([i, j]); }
-  });
-  // 3. positional fallback if same count left in same spot
+  }));
   const remA = listA.map((_, i) => i).filter((i) => !usedA.has(i));
   const remB = listB.map((_, i) => i).filter((i) => !usedB.has(i));
   const removed = remA.map((i) => ({ idx: i, item: listA[i] }));
@@ -195,8 +259,8 @@ function pairLists(listA, listB, keyFn) {
 
 // a trigger, condition or action that's still there, changed: what it was and what it is, how long it must last,
 // and its template
-// (a sentence that starts with what changed starts with a capital, unless that's an id)
-const cap = (x) => (/^[a-z_]+\.[a-z0-9_]/.test(String(x)) ? String(x) : String(x).replace(/^./, (c) => c.toUpperCase()));
+// a sentence starts with a capital, unless what it starts with is an id
+export const cap = (x) => (/^[a-z_]+\.[a-z0-9_]/.test(String(x)) ? String(x) : String(x).replace(/^./, (c) => c.toUpperCase()));
 const durLines = (a, b, what, area, out, K) => {
   if (canon(a.for) === canon(b.for)) return;
   const da = fmtDiffDur(a.for), db = fmtDiffDur(b.for);
@@ -215,8 +279,15 @@ function diffTriggerPair(a, b, nm, out) {
 }
 
 function diffCondPair(a, b, nm, out) {
-  const was = condSummary(a, nm), now = condSummary(b, nm);
+  const n0 = out.length, was = condSummary(a, nm), now = condSummary(b, nm), kind = condKind(b);
+  if (typeof a === 'string' && typeof b === 'string') { out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_cond', { what: now }) }); return; }
   if (a.enabled !== b.enabled) out.push({ kind: 'changed', area: 'condition', text: b.enabled === false ? T('vd_cond_disabled', { what: now }) : T('vd_cond_enabled', { what: now }) });
+  // a group: what changed is in it
+  if (GROUPS.includes(kind) && condKind(a) === kind) {
+    diffConds(condKids(a), condKids(b), nm, out, kind === 'and' ? T('vd_g_and') : kind === 'or' ? T('vd_g_or') : T('vd_g_not'));
+    if (out.length === n0) out.push({ kind: 'changed', area: 'condition', text: T('vd_cond_updated', { what: now }) });
+    return;
+  }
   if (was !== now) out.push({ kind: 'changed', area: 'condition', text: T('vd_cond_now', { now, was }) });
   durLines(a, b, now, 'condition', out, {
     instead: (what, newDur, oldDur) => T('vd_cond_for_instead', { what, newDur, oldDur }),
@@ -224,11 +295,94 @@ function diffCondPair(a, b, nm, out) {
     removed: (what, dur) => T('vd_cond_for_removed', { what, dur }),
   });
   if (a.value_template !== b.value_template) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_cond', { what: now }) });
+  if (out.length === n0) out.push({ kind: 'changed', area: 'condition', text: T('vd_cond_updated', { what: now }) });
+}
+// two lists of conditions; group: what the group they are in asks of them, in words
+function diffConds(A, B, nm, out, group) {
+  const p = pairLists(A, B, condKey);
+  p.pairs.forEach(([i, j]) => diffCondPair(A[i], B[j], nm, out));
+  p.added.forEach(({ item }) => out.push({ kind: 'added', area: 'condition', text: group ? T('vd_cond_in_added', { group, what: condSummary(item, nm) }) : T('vd_cond_added', { what: condSummary(item, nm) }) }));
+  p.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'condition', text: group ? T('vd_cond_in_removed', { group, what: condSummary(item, nm) }) : T('vd_cond_removed', { what: condSummary(item, nm) }) }));
+}
+function diffTrigs(A, B, nm, out) {
+  const p = pairLists(A, B, trigKey);
+  p.pairs.forEach(([i, j]) => {
+    const n0 = out.length;
+    diffTriggerPair(A[i], B[j], nm, out);
+    if (out.length === n0) out.push({ kind: 'changed', area: 'trigger', text: T('vd_trig_updated', { what: trigSummary(B[j], nm) }) });
+  });
+  p.added.forEach(({ item }) => out.push({ kind: 'added', area: 'trigger', text: T('vd_trig_added', { what: trigSummary(item, nm) }) }));
+  p.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'trigger', text: T('vd_trig_removed', { what: trigSummary(item, nm) }) }));
+}
+// (rc21) the same steps in another order is a change of its own (on then off, made off then on, leaves the light on): matched wherever
+// they were, a reorder was said only as "other settings changed", and not at all beside a rename
+// a step added or taken out is said whole: one that holds others by what is in it, three lines at most (0.39.0b10)
+function stepWhole(a, nm) {
+  const plain = actSummary(a, nm), l = stepLines(a, nm, (s) => cap(actSummary(s, nm)));
+  return l.length === 1 && l[0] === cap(plain) ? plain : l.slice(0, 3).concat(l.length > 3 ? [cap(P('ov_more', l.length - 3))] : []).join('. ');
+}
+function diffSteps(A, B, nm, out, inside) {
+  const p = pairLists(A, B, actKey);
+  p.pairs.forEach(([i, j]) => diffActionPair(A[i], B[j], nm, out, inside));
+  p.added.forEach(({ item }) => out.push({ kind: 'added', area: 'action', text: T('vd_act_added', { what: stepWhole(item, nm) }) }));
+  p.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'action', text: T('vd_act_removed', { what: stepWhole(item, nm) }) }));
+  if (p.moved) out.push({ kind: 'changed', area: 'action', text: T('vd_act_order') });
+}
+// (0.39.0b10) what changed inside a step that holds others (an if-then, a choice, a repeat, steps side by side, a wait's triggers), a line for
+// each, said with the step it is in and where in it. It was "Changed action: a choice of 2 options", whatever had changed.
+// inside: that step is in another one already, which is the one said (the step in the list a person sees)
+function diffInside(a, b, nm, out, step, inside) {
+  const part = (where, look) => {
+    const got = [];
+    look(got);
+    got.forEach((l) => out.push(inside ? l : Object.assign(l, { text: T('vd_in', { where, text: l.text }) })));
+  };
+  const lists = (x) => toList(x).map((s) => (Array.isArray(s) ? { sequence: s } : s));
+  if (a.if != null && b.if != null) {
+    part(step, (o) => { diffConds(toList(a.if), toList(b.if), nm, o); diffSteps(toList(a.then), toList(b.then), nm, o, true); });
+    part(T('vd_in_else', { step }), (o) => diffSteps(toList(a.else), toList(b.else), nm, o, true));
+  }
+  if (a.choose != null && b.choose != null) {
+    // (an option is known by its conditions; of what is left, the first is the first)
+    const A = toList(a.choose).map((x) => x || {}), B = toList(b.choose).map((x) => x || {}), p = pairLists(A, B, (x, plain) => (plain || !x.alias ? 'if:' + canon(x.conditions) : 'alias:' + x.alias));
+    const left = Math.min(p.removed.length, p.added.length), both = p.pairs.concat(p.removed.slice(0, left).map((x, i) => [x.idx, p.added[i].idx])).sort((x, y) => x[1] - y[1]);
+    both.forEach(([i, j]) => part(T('vd_in_option', { step, n: j + 1 }), (o) => {
+      const n0 = o.length;
+      diffConds(toList(A[i].conditions), toList(B[j].conditions), nm, o);
+      diffSteps(toList(A[i].sequence), toList(B[j].sequence), nm, o, true);
+      if (o.length === n0) o.push({ kind: 'changed', area: 'action', text: T('vd_opt_changed') });
+    }));
+    part(step, (o) => {
+      p.added.slice(left).forEach(({ item }) => o.push({ kind: 'added', area: 'action', text: T('vd_ch_added', { what: stepWhole({ choose: [item] }, nm) }) }));
+      p.removed.slice(left).forEach(({ item }) => o.push({ kind: 'removed', area: 'action', text: T('vd_ch_removed', { what: stepWhole({ choose: [item] }, nm) }) }));
+      if (p.moved) o.push({ kind: 'changed', area: 'action', text: T('vd_opts_order') });
+    });
+    part(T('vd_in_default', { step }), (o) => diffSteps(toList(a.default), toList(b.default), nm, o, true));
+  }
+  if (a.repeat && b.repeat && typeof a.repeat === 'object' && typeof b.repeat === 'object') {
+    const x = a.repeat, y = b.repeat, by = (r) => ['count', 'for_each', 'while', 'until'].find((k) => r[k] != null);
+    part(step, (o) => {
+      if (by(x) !== by(y)) o.push({ kind: 'changed', area: 'action', text: T('vd_rep_other') });
+      else if (canon(x.count) !== canon(y.count)) o.push({ kind: 'changed', area: 'action', text: T('vd_rep_count', { now: valText(y.count), old: valText(x.count) }) });
+      else if (canon(x.for_each) !== canon(y.for_each)) o.push({ kind: 'changed', area: 'action', text: T('vd_rep_each', { now: shorten(valText(y.for_each), 40), old: shorten(valText(x.for_each), 40) }) });
+      ['while', 'until'].forEach((k) => diffConds(toList(x[k]), toList(y[k]), nm, o));
+      diffSteps(toList(x.sequence), toList(y.sequence), nm, o, true);
+    });
+  }
+  if (a.parallel != null && b.parallel != null) part(step, (o) => diffSteps(lists(a.parallel), lists(b.parallel), nm, o, true));
+  if (a.sequence != null && b.sequence != null) part(step, (o) => diffSteps(toList(a.sequence), toList(b.sequence), nm, o, true));
+  if (a.wait_for_trigger != null && b.wait_for_trigger != null) part(step, (o) => diffTrigs(toList(a.wait_for_trigger), toList(b.wait_for_trigger), nm, o));
 }
 
-function diffActionPair(a, b, nm, out) {
+function diffActionPair(a, b, nm, out, inside) {
   const n0 = out.length;
+  // a condition among the steps is a condition
+  if (a.condition != null && b.condition != null) { diffCondPair(a, b, nm, out); return; }
   const label = actSummary(b, nm);
+  if ((a.alias || '') !== (b.alias || '')) {
+    const what = cap(actSummary(Object.assign({}, b, { alias: '' }), nm));
+    out.push({ kind: 'changed', area: 'action', text: b.alias ? T('vd_act_called', { what, now: b.alias }) : T('vd_act_uncalled', { what, old: a.alias }) });
+  }
   if (a.enabled !== b.enabled) {
     out.push({ kind: 'changed', area: 'action', text: b.enabled === false ? T('vd_act_disabled', { what: label }) : T('vd_act_enabled', { what: label }) });
   }
@@ -245,13 +399,14 @@ function diffActionPair(a, b, nm, out) {
   // (a template in place of the data is one text, not a letter a line)
   const asData = (d) => (d && typeof d === 'object' && !Array.isArray(d) ? d : {}), da = asData(a.data), db = asData(b.data);
   if (canon(a.data) !== canon(b.data) && (typeof a.data === 'string' || typeof b.data === 'string')) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_act', { what: label }) });
-  const dataKeys = new Set([...Object.keys(da), ...Object.keys(db)]);
+  const dataKeys = new Set([...Object.keys(da), ...Object.keys(db)]), of = nm.act && nm.act(b.action || b.service);
   for (const k of dataKeys) {
     if (canon(da[k]) === canon(db[k])) continue;
-    out.push({ kind: 'changed', area: 'action', text: T('vd_act_param', { what: cap(label), key: k, old: shorten(valText(da[k]), 35), now: shorten(valText(db[k]), 35) }) });
+    out.push({ kind: 'changed', area: 'action', text: T('vd_act_param', { what: cap(label), key: of ? of.field(k) : k, old: shorten(valText(da[k]), 35), now: shorten(valText(db[k]), 35) }) });
   }
   if (canon(a.target) !== canon(b.target)) out.push({ kind: 'changed', area: 'action', text: T('vd_act_target', { what: cap(label) }) });
   if (a.value_template !== b.value_template && (a.value_template || b.value_template)) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_act', { what: label }) });
+  diffInside(a, b, nm, out, cap(label), inside);
   if (out.length === n0) out.push({ kind: 'changed', area: 'action', text: T('vd_act_updated', { what: label }) });
 }
 
@@ -291,36 +446,14 @@ export function diffConfigs(before, after, kind, opts = {}) {
     if (kind === 'automation') {
       const tA = toList(a.triggers != null ? a.triggers : a.trigger);
       const tB = toList(b.triggers != null ? b.triggers : b.trigger);
-      const tp = pairLists(tA, tB, trigKey);
-      tp.pairs.forEach(([i, j]) => {
-        const n0 = out.length;
-        diffTriggerPair(tA[i], tB[j], nm, out);
-        if (out.length === n0) out.push({ kind: 'changed', area: 'trigger', text: T('vd_trig_updated', { what: trigSummary(tB[j], nm) }) });
-      });
-      tp.added.forEach(({ item }) => out.push({ kind: 'added', area: 'trigger', text: T('vd_trig_added', { what: trigSummary(item, nm) }) }));
-      tp.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'trigger', text: T('vd_trig_removed', { what: trigSummary(item, nm) }) }));
-
+      diffTrigs(tA, tB, nm, out);
       const cA = toList(a.conditions != null ? a.conditions : a.condition);
       const cB = toList(b.conditions != null ? b.conditions : b.condition);
-      const cp = pairLists(cA, cB, condKey);
-      cp.pairs.forEach(([i, j]) => {
-        const n0 = out.length;
-        diffCondPair(cA[i], cB[j], nm, out);
-        if (out.length === n0) out.push({ kind: 'changed', area: 'condition', text: T('vd_cond_updated', { what: condSummary(cB[j], nm) }) });
-      });
-      cp.added.forEach(({ item }) => out.push({ kind: 'added', area: 'condition', text: T('vd_cond_added', { what: condSummary(item, nm) }) }));
-      cp.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'condition', text: T('vd_cond_removed', { what: condSummary(item, nm) }) }));
+      diffConds(cA, cB, nm, out);
     }
     const aA = toList(kind === 'script' ? a.sequence : (a.actions != null ? a.actions : a.action));
     const aB = toList(kind === 'script' ? b.sequence : (b.actions != null ? b.actions : b.action));
-    const ap = pairLists(aA, aB, actKey);
-    ap.pairs.forEach(([i, j]) => diffActionPair(aA[i], aB[j], nm, out));
-    ap.added.forEach(({ item }) => out.push({ kind: 'added', area: 'action', text: T('vd_act_added', { what: actSummary(item, nm) }) }));
-    ap.removed.forEach(({ item }) => out.push({ kind: 'removed', area: 'action', text: T('vd_act_removed', { what: actSummary(item, nm) }) }));
-    // (rc21) the same steps in another order is a change of its own (on then off, made off then on, leaves the light
-    // on): matched wherever they were, a reorder was said only as "other settings changed", and not at all beside a
-    // rename
-    if (ap.moved) out.push({ kind: 'changed', area: 'action', text: T('vd_act_order') });
+    diffSteps(aA, aB, nm, out);
     if (canon(a.variables) !== canon(b.variables)) {
       out.push({ kind: 'changed', area: 'setting', text: T('vd_vars_changed') });
     }

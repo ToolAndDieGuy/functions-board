@@ -8,4 +8,6 @@ function check(name, ok, detail) {
     if (!ok) assert.fail(name + (detail === undefined ? '' : '  -- ' + JSON.stringify(detail)));
   });
 }
+// (0.39.0b16) a suite that throws half way through fails a check by name: it only ended, with every check it had come to passed
+process.on('unhandledRejection', (e) => { process.exitCode = 1; check('the suite ran to the end', false, String((e && e.stack) || e).slice(0, 1500)); });
 module.exports = { check, test };

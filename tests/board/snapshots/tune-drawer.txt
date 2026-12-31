@@ -1,39 +1,32 @@
-style {153580 chars, #d281dc9c}
+style {200234 chars, #d692f6d4}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
       button.lbtn data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
+      button.lbtn data-act="fm-open" title="How your functions depend on each other"
+        ha-icon icon="mdi:map-outline"
+        span.lbt | Map
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
       button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
-      button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
-        ha-icon icon="mdi:label-multiple-outline"
-        span.lbt | Labels
-      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
-        ha-icon icon="mdi:camera-timer"
-        span.lbt | Snapshots
-      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
-        ha-icon icon="mdi:swap-horizontal-bold"
-        span.lbt | Replace entity / device
-      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
-        ha-icon icon="mdi:code-braces-box"
-        span.lbt | Template Studio
-      button.lbtn data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
-        ha-icon icon="mdi:file-document-multiple-outline"
-        span.lbt | Blueprints
+      button.lbtn.navmore aria-expanded="false" data-act="nav-more" title="Labels, snapshots, replace, Template Studio and blueprints"
+        ha-icon icon="mdi:tools"
+        span.lbt | Tools
+        ha-icon icon="mdi:chevron-down"
     div.lhead
       span | Functions
       span
         button data-act="newfn" title="New empty function"
           ha-icon icon="mdi:plus"
-    div.lfind
+    button.lfind aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
+      span | Find or do anything…
+      kbd aria-hidden="true" | /
     div.fns
       div.fnrow
         button.fn data-fn="furnace_filter"
@@ -81,6 +74,8 @@ div.board.m-panel.pc
         ha-icon icon="mdi:menu"
       button.ib data-act="togglelist" title="Show or hide the list of functions"
         ha-icon icon="mdi:format-list-bulleted"
+      button.ib.palb aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
+        ha-icon icon="mdi:magnify"
       div.title
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
@@ -357,18 +352,27 @@ Related, not in this function. Select it to add it."
         div.outline data-act="ol-bg" hidden style="right: #;"
         div.empty hidden
           div.welcome
-            ha-icon icon="mdi:sitemap-outline"
             h2 | Welcome to Functions
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
-            ol
-              li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
-              li | Or start a and build it with Home Assistant's own editors.
-                b | new function
-              li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
+            div.wex aria-label="An example: the motion sensor in the hall starts an automation, which turns on the light there" role="img"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:motion-sensor"
+                b | Hall motion
+                small | starts it
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:robot-outline"
+                b | Hall light on motion
+                small | decides
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:lightbulb-on-outline"
+                b | Hall light
+                small | is turned on
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
+            p.muted | Sort into functions finds the ones already in your setup, and shows them before anything is written.
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
@@ -382,10 +386,12 @@ Related, not in this function. Select it to add it."
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
-        div.zoom
+        div.zoom style="right: #;"
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
+          button data-act="fit-sel" hidden title="Fit the box picked and what it is joined to"
+            ha-icon icon="mdi:image-filter-center-focus"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
           button.lgt data-act="legend" | Key
@@ -414,6 +420,11 @@ Related, not in this function. Select it to add it."
               button aria-selected="false" data-act="insp-tab" data-v="uses" role="tab" type="button" | Uses
         div.tone1.tune
           p.tleadl.tsub | Change a value where it is, or open a step to change anything about it in Home Assistant's own editor. Pin what you change most: it shows in the function's Edit.
+          nav.jump.tjump aria-label="Jump to"
+            button data-act="tune-jump" data-v="triggers" | When
+            button data-act="tune-jump" data-v="conditions" | Only if
+            button data-act="tune-jump" data-v="actions" | Then
+            button data-act="tune-jump" data-v="sets" | Settings
           section.fbsec.tgrp data-key="triggers"
             h4 | When
             div.tlines
@@ -429,10 +440,13 @@ Related, not in this function. Select it to add it."
           section.fbsec.tgrp data-key="conditions"
             h4 | Only if
             div.tlines
-              div.d0.opens.quiet.tline data-hk="cover.garage_door" data-key="["conditions",0]"
+              div.d0.hasev.opens.quiet.tline data-hk="cover.garage_door" data-key="["conditions",0]"
                 button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Garage Door is open" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["conditions",0]" title="Edit this step: Garage Door is open" type="button"
                   ha-icon icon="mdi:chevron-right"
                 span.tlt | Garage Door is open
+                span.tev data-ev="automation.garage_left_open|["conditions",0]" data-sec="condition"
+                  ha-icon aria-hidden="true" icon="mdi:history"
+                  span | Past <dur>: this was never true.
                 button.fbb.fbb-icon.tmore aria-label="More for: Garage Door is open" data-act="tune-step" data-k="automation.garage_left_open" data-p="["conditions",0]" title="More for: Garage Door is open" type="button"
                   ha-icon icon="mdi:dots-vertical"
                 button.fbb.fbb-icon.tpin aria-label="Pin this step: Garage Door is open" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="condition|state|cover.garage_door||||" title="Pin this step: Garage Door is open" type="button"
@@ -462,22 +476,25 @@ Related, not in this function. Select it to add it."
                 button.fbb.fbb-icon.tpin aria-label="Pin this step: An if-then" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="action|if|||||" title="Pin this step: An if-then" type="button"
                   ha-icon icon="mdi:pin-outline"
               div.d1.thd | If
-              div.d1.opens.quiet.tline data-hk="input_boolean.garage_auto_close" data-key="["actions",1,"if",0]"
+              div.d1.hasev.opens.quiet.tline data-hk="input_boolean.garage_auto_close" data-key="["actions",1,"if",0]"
                 button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Garage auto-close is on" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["actions",1,"if",0]" title="Edit this step: Garage auto-close is on" type="button"
                   ha-icon icon="mdi:chevron-right"
                 span.tlt | Garage auto-close is on
+                span.tev data-ev="automation.garage_left_open|["actions",1,"if",0]" data-sec="condition"
+                  ha-icon aria-hidden="true" icon="mdi:history"
+                  span | Past <dur>: this was never true.
                 button.fbb.fbb-icon.tmore aria-label="More for: Garage auto-close is on" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1,"if",0]" title="More for: Garage auto-close is on" type="button"
                   ha-icon icon="mdi:dots-vertical"
                 button.fbb.fbb-icon.tpin aria-label="Pin this step: Garage auto-close is on" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="action|if|||||/if>condition|state|input_boolean.garage_auto_close||||" title="Pin this step: Garage auto-close is on" type="button"
                   ha-icon icon="mdi:pin-outline"
               div.d1.thd | Then
               div.d1.opens.quiet.tline data-key="["actions",1,"then",0]"
-                button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Close garage" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["actions",1,"then",0]" title="Edit this step: Close garage" type="button"
+                button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Run Close garage" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["actions",1,"then",0]" title="Edit this step: Run Close garage" type="button"
                   ha-icon icon="mdi:chevron-right"
-                span.tlt | Close garage
-                button.fbb.fbb-icon.tmore aria-label="More for: Close garage" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1,"then",0]" title="More for: Close garage" type="button"
+                span.tlt | Run Close garage
+                button.fbb.fbb-icon.tmore aria-label="More for: Run Close garage" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1,"then",0]" title="More for: Run Close garage" type="button"
                   ha-icon icon="mdi:dots-vertical"
-                button.fbb.fbb-icon.tpin aria-label="Pin this step: Close garage" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="action|if|||||/then>action|script.close_garage|||||" title="Pin this step: Close garage" type="button"
+                button.fbb.fbb-icon.tpin aria-label="Pin this step: Run Close garage" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="action|if|||||/then>action|script.close_garage|||||" title="Pin this step: Run Close garage" type="button"
                   ha-icon icon="mdi:pin-outline"
             div.selbox.taddbox data-add="automation.garage_left_open|["actions"]|action" data-key="add|actions"
           section.fbsec.tsets data-key="sets"
@@ -524,10 +541,10 @@ Related, not in this function. Select it to add it."
               span.dreason | Nothing changed yet
               button.fbb.fbb-primary aria-describedby="tunewhy" data-act="tune-save" disabled type="button"
                 span | Save
-      button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
+      button.shgrip.side aria-expanded="false" aria-label="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" data-act="sheet-size" title="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" type="button"
         i
       div.page hidden
-      div.toast aria-live="polite" hidden role="status"
+      div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

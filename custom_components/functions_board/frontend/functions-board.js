@@ -1,5 +1,5 @@
 /*!
- * Functions board v0.38.2 for Home Assistant
+ * Functions board v0.39.0 for Home Assistant
  *
  * One page per "function": every automation, script, helper and device that makes one job work,
  * grouped by a Home Assistant label and wired together from their own configs.
@@ -23,11 +23,14 @@ import { onoffPart } from './ui/onoff.js';
 import { viewPart } from './ui/view.js';
 import { itemsPart } from './ui/items.js';
 import { undoPart } from './ui/undo.js';
+import { savedPart } from './ui/saved.js';
 import { removalPart } from './ui/removal.js';
 import { groupsPart } from './ui/groups.js';
 import { listPart } from './ui/list.js';
 import { functionsPart } from './ui/functions.js';
 import { managerPart } from './ui/manager.js';
+import { mergePart } from './ui/merge.js';
+import { goPart } from './ui/go.js';
 import { problemsPart } from './ui/problems.js';
 import { toolsPart } from './ui/tools.js';
 import { debugPart } from './ui/debug.js';
@@ -43,6 +46,14 @@ import { replacePart } from './ui/replace.js';
 import { snapsPart } from './ui/snaps.js';
 import { blueprintsPart } from './ui/blueprints.js';
 import { tunePart } from './ui/tune.js';
+import { comparePart } from './ui/compare.js';
+import { conflictPart } from './ui/conflict.js';
+import { varyPart } from './ui/vary.js';
+import { mapPart } from './ui/map.js';
+import { palettePart } from './ui/palette.js';
+import { earlyPart } from './ui/early.js';
+import { fnlogPart } from './ui/fnlog.js';
+import { rulesPart } from './ui/rules.js';
 import { healthPart } from './ui/health.js';
 import { causePart } from './ui/cause.js';
 import { sectionsPart } from './ui/sections.js';
@@ -62,6 +73,7 @@ if (loaded && !loaded.__fbLoader) {
 } else {
   mixParts(FunctionsBoard, [
     ['pages', pagesPart],
+    ['go', goPart],
     ['model', modelPart],
     ['layout', layoutPart],
     ['drawing', drawingPart],
@@ -70,11 +82,13 @@ if (loaded && !loaded.__fbLoader) {
     ['view', viewPart],
     ['items', itemsPart],
     ['undo', undoPart],
+    ['saved', savedPart],
     ['removal', removalPart],
     ['groups', groupsPart],
     ['list', listPart],
     ['functions', functionsPart],
     ['manager', managerPart],
+    ['merge', mergePart],
     ['problems', problemsPart],
     ['tools', toolsPart],
     ['debug', debugPart],
@@ -90,6 +104,14 @@ if (loaded && !loaded.__fbLoader) {
     ['snaps', snapsPart],
     ['blueprints', blueprintsPart],
     ['tune', tunePart],
+    ['compare', comparePart],
+    ['conflict', conflictPart],
+    ['vary', varyPart],
+    ['map', mapPart],
+    ['palette', palettePart],
+    ['early', earlyPart],
+    ['fnlog', fnlogPart],
+    ['rules', rulesPart],
     ['health', healthPart],
     ['cause', causePart],
     ['sections', sectionsPart],

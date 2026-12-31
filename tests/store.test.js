@@ -117,4 +117,21 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) =
     await settle();
     check('D14 ... while it keeps changing, it gives up with an error, never the stale answer', err && err.code === 'still_changing', err && err.code);
   }
+  // 0.39.0b9 what is worked out from facts (Home health's look): kept with what it is of and when it was read
+  {
+    const { store, tick } = pretend();
+    const a = store.begin('home', ['cfg:', 'reg']); tick(50);
+    store.end(a, 'its first part'); const read = store.answer('home').read; tick(40000);
+    store.end(a, 'all of it');
+    check('0.39.0b9 an answer that comes in parts is as old as its first part', store.answer('home').value === 'all of it' && store.answer('home').read === read && read === 1050, store.answer('home'));
+    store.changed('dtrig:');
+    check('0.39.0b9 ... and stands while nothing it is of changes', store.movedOn('home') === 0, store.movedOn('home'));
+    tick(5); store.changed('cfg:automation.x');
+    check('0.39.0b9 ... one configuration of those it is of changed: it says since when', store.movedOn('home') >= 41055, store.movedOn('home'));
+    const b = store.begin('home', ['cfg:', 'reg']); tick(5); store.changed('reg'); tick(5); store.end(b, 'read across a change');
+    check('0.39.0b9 ... changed while it was being read: it isn\'t of how things are now', store.answer('home').value === 'read across a change' && store.movedOn('home') > 0);
+    const c = store.begin('home', []), d = store.begin('home', []); tick(5);
+    store.end(d, 'begun last'); store.end(c, 'begun first, ended last');
+    check('0.39.0b9 ... and one whose reading began earlier never replaces it, however late it ends', store.answer('home').value === 'begun last', store.answer('home').value);
+  }
 })();

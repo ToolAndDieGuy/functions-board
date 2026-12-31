@@ -26,8 +26,12 @@ every piece stays in its usual place under Settings, keeps its other labels, and
 Because a function is just a label, you can also see a function anywhere Home Assistant filters by label, and a
 label you already use can become a function (see [Import](import.md#labels)).
 
-A piece can be in more than one function. A shared notification script, say, can be in every function that calls
-it.
+A piece has one home unless you say otherwise. Added to a function, a piece that was in another one **moves**: the
+message says where from, with **Keep in both** beside Undo. A piece can be in more than one function, and nothing
+complains about that, but then each of them pauses it, keeps versions of it and may delete it, so the board never
+makes it so by accident. A script every function calls doesn't have to be in all of them: it lives in one, and
+shows on the others' boards as an outside item that says whose it is (see [In the function, outside it, and
+related](#in-the-function-outside-it-and-related)).
 
 ## Boxes
 
@@ -105,6 +109,12 @@ A board shows more than the function's own pieces, so you can see what they touc
   its pieces: triggers on it, checks it, changes it or calls it. Up to 20 are shown, the ones using most pieces
   first. They're suggestions: **Add to function** on a related box's **More** brings it in.
 
+An outside item or a related automation that belongs to **another function** says whose it is: on its box ("In
+Garage"), as a tag in the list, and in its panel under **Belongs to**, where **Go there** opens that function with
+the piece picked. So a morning automation that runs the garage's closing script shows the script as Garage's on its own
+board, and on Garage's board that automation shows as Morning's. What uses a piece of this function from elsewhere is
+also listed, by function, in the piece's **Uses** tab.
+
 **Layout → Show** turns **Show outside items** and **Show related suggestions** on and off, for each function and
 for you alone. Both start on.
 
@@ -139,7 +149,8 @@ Three ways back, for different jobs:
 
 - **Undo and Redo** (in the toolbar) take back what the board just did: moving boxes, making or deleting things,
   saving from Edit or the arrow editor, Pause, even saves made in Home Assistant's editor opened from the board. If
-  something changed somewhere else since, Undo says so instead of writing over it.
+  something changed somewhere else since, Undo says so instead of writing over it. It goes by how things are now: something
+  changed and changed back since counts as unchanged. [What it asks, and when](troubleshooting.md#undo-says-changed-since-somewhere-else).
 - **Snapshots** of everything the board can change are taken automatically before it changes anything, and you can
   take named ones. **Put back…** compares one with how things are now and changes only what you tick.
   [Snapshots and Undo](snapshots.md).

@@ -283,9 +283,9 @@ const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute co
   + 'config/floor_registry/list config/label_registry/create config/label_registry/delete config/label_registry/list '
   + 'config/label_registry/update config_entries/get device_automation/trigger/capabilities device_automation/trigger/list extract_from_target fire_event frontend/get_translations frontend/get_user_data '
   + 'frontend/set_user_data functions_board/checks functions_board/diagnostics functions_board/get functions_board/nodered functions_board/nodered_keep '
-  + 'functions_board/set functions_board/set_checks functions_board/set_functions functions_board/set_layout functions_board/sources functions_board/subscribe '
+  + 'functions_board/set functions_board/change functions_board/check_results functions_board/fn_merge_plan functions_board/fn_merge_check functions_board/sources functions_board/subscribe '
   + 'functions_board/kept functions_board/kept_get functions_board/kept_drop functions_board/fn_onoff_check functions_board/pause_state functions_board/parked functions_board/yaml_copy functions_board/version_check functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_now functions_board/version_overwrite functions_board/version_plan functions_board/version_save functions_board/version_settings '
-  + 'functions_board/item_delete functions_board/snapshot_apply functions_board/snapshot_check functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_plan functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/template_watch_dismiss functions_board/template_watch_marks functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
+  + 'functions_board/item_delete functions_board/log_remake functions_board/snapshot_apply functions_board/snapshot_check functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_plan functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/aside functions_board/past_events functions_board/early functions_board/activity functions_board/log functions_board/log_change functions_board/log_checks functions_board/log_keep functions_board/set_aside functions_board/template_watch_marks functions_board/template_parse functions_board/bench functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
   + 'script/config subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
 // Home Assistant's websocket commands without a slash, so a new one is noticed even though it looks like a word
 const WS_PLAIN = /^(render_template|subscribe_trigger|fire_event|call_service|test_condition|validate_config|extract_from_target|execute_script|subscribe_events|get_states|get_config|get_services|get_panels|subscribe_entities|ping)$/;
@@ -311,8 +311,8 @@ check('A4 events are fired only by the person\'s test steps', fires.length === 1
 const sup = [...code.matchAll(/type: 'supervisor\/api'[^\n]{0,120}/g)].map((m) => m[0]);
 check('A4 the Supervisor is only asked (method get), never told', sup.length > 0 && sup.every((x) => /method: 'get'/.test(x)), sup);
 const pubs = code.match(/[^\n]{0,40}'mqtt\.publish'[^\n]{0,20}/g) || [];
-// 0.11.3: a third mention, the wiring reading a publish's topic from a config (analyze()) to draw the arrow to it
-check('A4 MQTT: the board listens; a message is published only by the person\'s own MQTT test step (the sandbox only simulates one, and the wiring only reads one)', !/mqtt\/publish|(callService|_svc)\(\s*'mqtt'/.test(code) && pubs.length === 3 && pubs.some((p) => /if \(svc === 'mqtt\.publish'\) \{ await this\.mqtt\(/.test(p)) && pubs.some((p) => /case 'mqtt': return call\('mqtt\.publish'/.test(p))
+// 0.11.3: a second mention, the wiring reading a publish's topic from a config (analyze()) to draw the arrow to it
+check('A4 MQTT: the board listens; a message is published only by the person\'s own MQTT test step (and the wiring only reads one)', !/mqtt\/publish|(callService|_svc)\(\s*'mqtt'/.test(code) && pubs.length === 2 && pubs.some((p) => /case 'mqtt': return call\('mqtt\.publish'/.test(p))
   && pubs.some((p) => /^ *if \(svc === 'mqtt\.publish' && typeof data\.topi$/.test(p)), pubs);
 
 // 0.10.0: every wait the board sets goes through its clock (class Clock), so a board taken off the page stops them
@@ -371,6 +371,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     _parkedDelete: "... a parked piece deleted by the engine: its copy is kept first, and made again from it (the toast's Undo, Home health)",
     _keptBack: '... what the engine deleted, made again from its kept copy',
     _yamlMake: '... a piece taken out of YAML by its owner, made again from the copy kept of it',
+    _flRemake: '(0.39.0) ... a piece deleted outside the board, made again by the engine from what the change log kept of it: taken back by deleting it, which keeps a copy',
     _snapGo: 'Put back a snapshot: taken back by the snapshot of now, taken first',
     _rewatch: "the label Home Assistant's save dialog took off something just made, put back under the step that added it",
     _execTest: 'a test button: a run, not a change',
@@ -378,6 +379,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     _twReloadFind: 'reloading templates: nothing stored changes',
     _onDo: "(0.38.0rc7) the toolbar's Pause, Resume, all on and as a version has them, by the integration's engine: what it did is kept by the engine",
     _onBack: '... taken back, or done again, by the engine: only what is still as it left it, each the same automation',
+    _mergeGo: '(0.39.0b9) functions merged into one, its Undo and its Redo, by the integration (merging.py): what it did is kept there',
   };
   const WRITE = /this\._w\.(saveConfig|deleteConfig|helper|registry|service|setState|fireEvent|flowWrite|flowCreate|deleteEntry|engine)\(|this\._w[,)]/g;
   const outside = [], seen = new Set();
@@ -398,10 +400,11 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
       let d = 1, i = m.index + m[0].length;
       for (; i < f.text.length && d; i++) { if (f.text[i] === '(') d++; else if (f.text[i] === ')') d--; }
       const inner = f.text.slice(m.index + m[0].length, i - 1);
-      if (args(inner) !== 5) labelCalls.push(`${f.rel}: this._label(${inner})`);
+      // (0.39.0b5: and may say that the piece stays in the function it is in too: a sixth, opt)
+      if (![5, 6].includes(args(inner))) labelCalls.push(`${f.rel}: this._label(${inner})`);
     }
   }
-  check('0.37.1b6 ... a function\'s label is given or taken off in a change set: every _label() names one (it has no default)', labelCalls.length === 0 && /async _label\(id, label, add, withCat, rec\) \{/.test(uiFiles.map((f) => f.text).join('\n')), labelCalls);
+  check('0.37.1b6 ... a function\'s label is given or taken off in a change set: every _label() names one (it has no default)', labelCalls.length === 0 && /async _label\(id, label, add, withCat, rec, opt = \{\}\) \{/.test(uiFiles.map((f) => f.text).join('\n')), labelCalls);
   // the Recorder's undo hooks: no write of the gateway's, nor an engine's, inside an onUndo, onRedo or a note's undo or redo
   const hooks = [];
   for (const f of boardFiles) {
@@ -461,7 +464,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 // BoardSync (lib/boardsync.js): none of its messages in the board or its parts
 {
   const own = [];
-  for (const f of boardFiles) for (const m of f.text.matchAll(/type:\s*'(functions_board\/(set|set_functions|set_layout|set_checks|get|checks)|frontend\/(set|get)_user_data)'/g)) own.push(f.rel + ' ' + m[1]);
+  for (const f of boardFiles) for (const m of f.text.matchAll(/type:\s*'(functions_board\/(set|set_functions|set_layout|set_checks|change|check_results|get|checks)|frontend\/(set|get)_user_data)'/g)) own.push(f.rel + ' ' + m[1]);
   check('the board\'s own data is read and written only through BoardSync', own.length === 0 && /this\._sync = new BoardSync\(this\._ha,/.test(coreSrc), own);
 }
 
@@ -483,6 +486,9 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   }
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
   check('Python: no service called, state set, or registry, config or helper changed outside the write gateway', acts.length > 0 && acts.every((a) => a.startsWith('gateway.py ')), acts.filter((a) => !a.startsWith('gateway.py ')));
+  // (0.39.0b10) what differs between Home Assistants about its devices is known in one module
+  const devs = py.filter(({ f, t }) => f !== 'devices.py' && /\.devices\b(?!\s*import)|\bdev\w*\.config_entries\b|"config_entries"/.test(t.replace(/"devices"/g, ''))).map(({ f }) => f);
+  check('Python: every device, and the config entries one belongs to, are read in devices.py only', !devs.length, devs);
   check('Python: Home Assistant\'s own routes and collections are reached for in the write gateway only', reach.length > 0 && reach.every((a) => a.startsWith('gateway.py ')), reach.filter((a) => !a.startsWith('gateway.py ')));
   // (0.38.0rc13) An automation is turned on or off in one place, pause.py's reconcile(), from the facts it keeps (who
   // pauses what, and what should be on): a version, Turn on, Undo and a copy made again hand it what they decided. The
@@ -532,12 +538,16 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 // JavaScript's, the browser's or CSS's own. (A rewrite once turned esc((…) || e) into escerrText(e): no syntax error,
 // and the board's start-up failure message and Versions' errors threw instead of showing.)
 {
-  const files = ['board-core.js', 'functions-board.js', 'card-loader.js', ...allFiles.map((f) => f.rel).filter((f) => f.startsWith('ui/'))];
+  const files = ['board-core.js', 'functions-board.js', 'card-loader.js', ...allFiles.map((f) => f.rel).filter((f) => /^(ui|lib)\//.test(f))];
 const GLOBAL = new Set(('if for while switch catch function return typeof await new super import export async void delete in of with '
     + 'String Object Array Promise Math JSON Number Boolean Date Set Map WeakMap WeakSet WeakRef RegExp Error TypeError Symbol BigInt Intl '
     + 'encodeURIComponent decodeURIComponent parseInt parseFloat isNaN isFinite structuredClone queueMicrotask fetch Blob URL '
     + 'URLSearchParams Worker ResizeObserver MutationObserver IntersectionObserver CustomEvent Event KeyboardEvent PointerEvent DOMParser AbortController TextEncoder TextDecoder Image Proxy Reflect Function Uint8Array ArrayBuffer DataView Float64Array Int32Array getComputedStyle matchMedia requestAnimationFrame atob btoa alert confirm prompt escape unescape sbx calc var rgba rgb hsl hsla translate translateX translateY rotate scale matrix color-mix mix url drop-shadow min max clamp cubic-bezier steps attr not is where has nth-child').split(/\s+/));
   const out = [], caps = [];
+  // (0.39.0b8) the library too, for what another of its modules exports: a name left out of an import throws where it is called
+  // (a time condition's words did, and the run they were for ended in an error nothing on the page said). What else looks like a
+  // call there is Jinja or CSS in a text
+  const shared = new Set(allFiles.filter((f) => f.rel.startsWith('lib/')).flatMap((f) => [...fs.readFileSync(path.join(FRONT, f.rel), 'utf8').matchAll(/^export (?:async )?(?:function|const|class)\*? ([\w$]+)/gm)].map((m) => m[1])));
   for (const rel of files) {
     let t = fs.readFileSync(path.join(FRONT, rel), 'utf8');
     t = t.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''")
@@ -556,10 +566,10 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     for (const m of t.matchAll(/([\w$]+)\s*=\s*(?:async\s*)?(?:\([^()]*(?:\([^()]*\)[^()]*)*\)|[\w$]+)\s*=>/g)) known.add(m[1]);
     for (const m of t.matchAll(/catch\s*\(([\w$]+)\)/g)) known.add(m[1]);
     // one read or set, where no template's words can be meant: after ( , = ? : ! or return, or before = or .
-    for (const m of t.matchAll(/(?:^|[^.\w$-])([A-Z][A-Z0-9_]{2,})(?=\s*=[^=>]|\.\w|\[)|(?:[(,=?:!&|]\s?|\breturn )([A-Z][A-Z0-9_]{2,})(?=[),;\s\]])/g)) { const n = m[1] || m[2]; if (!known.has(n) && !GLOBAL.has(n) && !caps.includes(`${rel} ${n}`)) caps.push(`${rel} ${n}`); }
+    for (const m of t.matchAll(/(?:^|[^.\w$-])([A-Z][A-Z0-9_]{2,})(?=\s*=[^=>]|\.\w|\[)|(?:[(,=?:!&|]\s?|\breturn )([A-Z][A-Z0-9_]{2,})(?=[),;\s\]])/g)) { const n = m[1] || m[2]; if (!(rel.startsWith('lib/') && !shared.has(n)) && !known.has(n) && !GLOBAL.has(n) && !caps.includes(`${rel} ${n}`)) caps.push(`${rel} ${n}`); }
     for (const m of t.matchAll(/(^|[^.\w$-])([A-Za-z_$][\w$]*)\(/g)) {
       const name = m[2];
-      if (known.has(name) || GLOBAL.has(name)) continue;
+      if (known.has(name) || GLOBAL.has(name) || (rel.startsWith('lib/') && !shared.has(name))) continue;
       if (/(^|[^|])\|\s*$/.test(t.slice(Math.max(0, m.index - 3), m.index + m[1].length))) continue;  // a filter in a template's own text
       const line = t.slice(0, m.index).split('\n').length, src = t.split('\n')[line - 1];
       if (new RegExp('^\\s+(?:static\\s+)?(?:async\\s+)?(?:get\\s+|set\\s+)?' + name.replace(/\$/g, '\\$') + '\\(').test(src)) continue;  // a method's own definition
@@ -714,6 +724,11 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const ms = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'mutants.json'), 'utf8'));
   const stale = ms.filter((x) => { try { return fs.readFileSync(path.join(ROOT, x.file), 'utf8').split(x.find).length !== 2; } catch (e) { return true; } }).map((x) => x.name);
   check('every mutant in tests/mutants.json still finds its text, once', ms.length > 30 && stale.length === 0, stale);
+  // (0.39.0b8) the check a mutant names is a pattern: a name written as it is, with a ( in it, matches nothing, so the break
+  // is reported as missed however well it is caught (the weekly run found one)
+  const words = ['tests', 'tests/board', 'tests/core', 'tests/e2e', 'tests/backend'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => /\.(js|py)$/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, d, f), 'utf8'))).join('\n').replace(/\\'/g, "'");
+  const mute = ms.filter((m) => { const said = m.expect.replace(/\\(.)/g, '$1'); return !new RegExp(m.expect).test(said) && words.includes(said); }).map((m) => m.name);
+  check('no mutant names its check in a way that can\'t match it (a bracket not escaped)', mute.length === 0, mute);
   // (0.38.0rc25) ... and one of the backend's names a test that is there: with none of that name, none is run, and the
   // break goes unseen (five tests renamed left theirs so, and only the weekly run could say it)
   const py = fs.readdirSync(path.join(ROOT, 'tests', 'backend')).filter((f) => /^test_.*\.py$/.test(f)).map((f) => fs.readFileSync(path.join(ROOT, 'tests', 'backend', f), 'utf8')).join('\n');
@@ -784,6 +799,12 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     [fb + 'manifest.json']: 'all', 'package-lock.json': 'all', 'tests/run.sh': 'all', 'tests/affected.js': 'all', 'tests/lib/report.js': 'all', '.github/workflows/validate.yml': 'all', 'something/new.txt': 'all' };
   const wrong = Object.keys(want).filter((f) => got(f) !== want[f]).map((f) => `${f}: ${got(f)}`);
   check('what a change needs run: the layers that look at it, one test file by itself, and everything for what it can\'t tell', wrong.length === 0, wrong);
+  // (0.39.0b11, W02) the page is written as modules and sent as one file: once a week its whole suite runs on the one file
+  const weekly = fs.readFileSync(path.join(__dirname, '..', '.github/workflows/weekly.yml'), 'utf8'), strictJob = weekly.split(/\n(?= {2}\w+:\n)/).find((b) => /^ {2}strict:/.test(b)) || '';
+  check('the board\'s suites run on the joined page once a week, all of them', /FB_JOINED: "1"\n\s+run: sh tests\/run\.sh --ha --size/.test(strictJob) && /process\.env\.FB_JOINED && joinedPage\(\)/.test(fs.readFileSync(path.join(__dirname, 'board/fake-ha.js'), 'utf8')));
+  // (0.39.0b11, W04) whatever the sandbox is made of is held to Home Assistant's core, read from its imports
+  const { SANDBOX } = require('./affected'), made = ['times', 'limits', 'runtime', 'builders', 'constants', 'states', 'sandbox/rules', 'sandbox/gone'].map((x) => `${fb}frontend/lib/${x}.js`);
+  check('a change to anything the sandbox imports runs the differential test, its words aside', SANDBOX.size > 25 && made.every((f) => affected([f]).suites.includes('diff')) && !affected([fb + 'frontend/lib/i18n.js']).suites.includes('diff'), { n: SANDBOX.size, missed: made.filter((f) => !affected([f]).suites.includes('diff')) });
   const fake = affected(['tests/board/fake-ha.js']).suites, eng = affected([fb + 'frontend/lib/sandbox/engine.js']).suites;
   check('the fake is held to the real one when it changes, and the sandbox to Home Assistant\'s core', ['e2e-contract', 'core-pause', 'board-home'].every((s) => fake.includes(s)) && ['diff', 'board-sandbox', 'e2e-sandbox'].every((s) => eng.includes(s)), { fake, eng });
   const jobs = Object.fromEntries(wf.split(/^jobs:$/m)[1].split(/\n(?= {2}\w+:\n)/).map((b) => [(b.match(/^\s*(\w+):/) || [])[1], b]));
@@ -860,6 +881,42 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     }
   }
   check('the board\'s styles are on the design scale: no size, space, corner, weight, shadow or color written by hand outside the tokens and the board\'s drawing', byHand.length === 0, byHand.slice(0, 20));
+}
+
+// 0.39.0b10 every class in the board's styles is one something draws: by its whole name, or built from its start (`d${depth}` in a class,
+// `cmpr-${outcome}` anywhere). What a screen that was made over leaves behind stays in the styles for good otherwise. (A class only named in
+// a :not() is one to opt out with.)
+{
+  const names = new Set([...css.replace(/:not\([^)]*\)/g, '').matchAll(/\.([a-zA-Z_][\w-]*)/g)].map((m) => m[1]));
+  const drawn = allFiles.filter((f) => f.rel !== 'lib/styles.js').map((f) => f.text).join('\n'), words = new Set(drawn.match(/[a-zA-Z_][\w-]*/g));
+  const starts = new Set([...drawn.matchAll(/['"` ]([a-zA-Z_]\w*-)(?:\$\{|['"] ?\+)/g)].map((m) => m[1]));
+  for (const m of drawn.matchAll(/(?:class="|cls: ?[`'"]|className = [`'"])((?:[^"`$]|\$\{(?:[^{}]|\{[^{}]*\})*\})*)/g)) for (const x of m[1].matchAll(/(?:^|[\s}])([a-zA-Z_][\w-]*)\$\{/g)) starts.add(x[1]);
+  const built = (c) => { for (let i = 1; i < c.length; i++) if (starts.has(c.slice(0, i))) return true; return false; };
+  const left = [...names].filter((c) => !words.has(c) && !built(c));
+  // (and no movement that nothing makes)
+  left.push(...[...css.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]).filter((k) => !new RegExp('animation[^;}]*[ :,]' + k + '\\b').test(css)).map((k) => '@keyframes ' + k));
+  check('0.39.0b10 every class in the board\'s styles is one something draws', names.size > 500 && left.length === 0, left);
+}
+
+// 0.39.0b10 what the board calls, it has: every this._name( is a method of core or of one of its parts, and every this._service.name( one of that
+// service's. One renamed where it is and not where it is called is found by nothing until somebody presses that: coming back to Why? at the
+// step that was picked. (The registry holds which part may call which, for the methods it finds.)
+{
+  const bare = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1'), code = boardFiles.map((f) => ({ rel: f.rel, text: bare(f.text) }));
+  const has = new Set(), made = new Map(), of = new Map(), gone = [];
+  code.forEach((f) => {
+    for (const m of f.text.matchAll(/^\s*(?:static )?(?:async )?(?:get |set )?(_\w+)\s*\(/gm)) has.add(m[1]);
+    for (const m of f.text.matchAll(/this\.(_\w+)\s*=(?!=)/g)) has.add(m[1]);
+    for (const m of f.text.matchAll(/this\.(_\w+)\s*=\s*new (\w+)\(/g)) made.set(m[1], m[2]);
+  });
+  allFiles.filter((f) => f.rel.startsWith('lib/')).forEach((f) => {
+    for (const m of bare(f.text).matchAll(/^export class (\w+)[^{]*\{\n([\s\S]*?)^\}/gm)) of.set(m[1], new Set([...m[2].matchAll(/^\s*(?:static )?(?:async )?(?:get |set )?(\w+)\s*\(/gm), ...m[2].matchAll(/this\.(\w+)\s*=(?!=)/g)].map((x) => x[1])));
+  });
+  code.forEach((f) => {
+    for (const m of f.text.matchAll(/this\.(_\w+)\(/g)) if (!has.has(m[1])) gone.push(`${m[1]} (${f.rel})`);
+    for (const m of f.text.matchAll(/this\.(_\w+)\.(\w+)\(/g)) { const c = of.get(made.get(m[1])); if (c && !c.has(m[2])) gone.push(`${m[1]}.${m[2]} (${f.rel})`); }
+  });
+  check('0.39.0b10 every method the board calls is one it has, and every one of a service', has.size > 1500 && of.size > 8 && ['_sync', '_store', '_clock', '_dw'].every((x) => of.get(made.get(x))) && gone.length === 0, { n: has.size, classes: [...of.keys()], gone });
 }
 
 // 0.21.0 a name the components module gives (lib/kit.js) is never also a local name in a file that imports it: the edit
@@ -973,8 +1030,9 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
 // (0.38.0) a full release has short notes of its own, for the update Home Assistant offers; release.yml takes them
 {
   const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'custom_components', 'functions_board', 'manifest.json'), 'utf8')).version, dir = path.join(ROOT, 'docs', 'releases');
-  const bad = [];
-  if (/^[\d.]+$/.test(v) && !fs.existsSync(path.join(dir, v + '.md'))) bad.push('no docs/releases/' + v + '.md');
+  // (0.39.0b17: a pre-release too, which went out with a CHANGELOG section of 15,000 words.)
+  const bad = [], job = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  if (!fs.existsSync(path.join(dir, v + '.md'))) bad.push('no docs/releases/' + v + '.md');
   for (const f of fs.readdirSync(dir)) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8'), ver = f.replace(/\.md$/, ''), last = s.trim().split('\n').pop();
     if (s.length > 4000) bad.push(f + ': too long (' + s.length + ')');
@@ -982,7 +1040,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     // (shown outside the project: a link must be a whole address, at this version)
     for (const m of s.matchAll(/\]\(([^)]*)\)/g)) if (!m[1].startsWith(`https://github.com/ToolAndDieGuy/functions-board/blob/v${ver}/`) || !fs.existsSync(path.join(ROOT, m[1].split(`/blob/v${ver}/`)[1].split('#')[0]))) bad.push(f + ': ' + m[1]);
   }
-  check('a full release has its own short notes, ending in the link to everything that changed', bad.length === 0 && /own = f"docs\/releases\/\{v\}\.md"/.test(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8')), bad);
+  check('every version has its own short notes, ending in the link to everything that changed, and is published with nothing else', bad.length === 0 && /own = f"docs\/releases\/\{v\}\.md"/.test(job) && !/open\("CHANGELOG/.test(job), bad);
 }
 
 // (0.37.1b3) the oldest Home Assistant HACS offers the board to is the oldest the weekly run tests (FB_HA_MIN), and the
@@ -994,6 +1052,52 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('hacs.json\'s minimum Home Assistant is the one the weekly run tests (FB_HA_MIN), and the README and Getting started say it', !!min && hacs === min && said.length === 0, { hacs, min, said });
 }
 
+// (0.39.0b8) HACS installs a release from its zip: the one hacs.json names is the one the release job makes, and it goes up
+// with the release, whichever kind it is (a version without it can't be installed). It is made from this commit here
+{
+  const hacs = JSON.parse(fs.readFileSync(path.join(ROOT, 'hacs.json'), 'utf8')), rel = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  const made = rel.match(/gh release create "v\$v" (\S+)/g) || [];
+  check('release.yml: every release is published with the zip hacs.json names, made and compared before it', hacs.zip_release === true && made.length === 2 && made.every((x) => x.endsWith(' ' + hacs.filename)) && rel.indexOf('scripts/release_zip.py') > 0 && rel.indexOf('scripts/release_zip.py') < rel.indexOf('gh release create'), { hacs, made });
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'fbzip-')), cp = require('child_process');
+  const ver = JSON.parse(cp.execFileSync('git', ['show', 'HEAD:custom_components/functions_board/manifest.json'], { cwd: ROOT }).toString()).version;
+  const run = (v) => { try { return cp.execFileSync('python3', ['scripts/release_zip.py', v, dir], { cwd: ROOT, stdio: 'pipe' }).toString(); } catch (e) { return 'refused: ' + String(e.stderr || e).trim(); } };
+  const ok = run(ver), other = run('9.9.9');
+  check('the zip HACS installs is the integration\'s folder at this commit, and one of another version is refused', /^functions_board\.zip: \d+ entries/.test(ok) && /^refused: .*its manifest says/.test(other), { ok, other });
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+// (0.39.0b11) the board names days in the home's zone, so a test names one with the fake's day(): by the clock of the machine it runs on it
+// was right for nineteen hours of the day, and failed on GitHub for the other five
+{
+  const dir = path.join(ROOT, 'tests', 'board'), own = /new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)|\.getFullYear\(\)|\.getDate\(\)/;
+  const bad = fs.readdirSync(dir).filter((f) => /\.test\.js$/.test(f) || f === 'fake-ha.js').filter((f) => own.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  check('no board test names a day by the clock of the machine it runs on (fake.day)', bad.length === 0, bad);
+  // (0.39.0b16) ... nor a time of one with the zone's offset written out (fake.hourOf): New York's winter one stood in six tests, right until March
+  const off = /T\d\d:\d\d(:\d\d)?[-+](0[1-9]|1\d):\d\d/;
+  const written = fs.readdirSync(dir).filter((f) => /\.js$/.test(f)).filter((f) => off.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  check('0.39.0b16 no board test writes out how far the home is from Greenwich (fake.hourOf)', written.length === 0, written);
+}
+
+// (0.39.0b11) HACS offers the first release of GitHub's list, which goes by the day of a release's commit and, within a day, by version with
+// its end as text. The job asks before it publishes. What each case came to is what GitHub did
+{
+  const cp = require('child_process'), rel = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  const L = (...l) => JSON.stringify(l.map(([tag_name, created_at]) => ({ tag_name, created_at })));
+  const ask = (v, at, list) => { try { return cp.execFileSync('python3', ['scripts/release_order.py', v, at], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'], input: list }).toString().trim(); } catch (e) { return 'refused: ' + String(e.stderr || e).trim(); } };
+  const nines = [['v0.39.0b9', '2026-12-28T07:58:58Z'], ['v0.39.0b8', '2026-12-28T01:47:20Z'], ['v0.38.2', '2026-12-25T00:13:28Z']];
+  const said = {
+    b10: ask('0.39.0b10', '2026-12-28T12:32:07-05:00', L(...nines)),   // published on the 29th, and under b9 and b8
+    evening: ask('0.39.0b10', '2026-12-28T19:05:00-05:00', L(...nines)),   // the 29th in UTC
+    after: ask('0.39.0b11', '2026-12-29T10:00:00Z', L(['v0.39.0b10', '2026-12-29T00:05:00Z'], ...nines)),
+    full: ask('0.39.0', '2026-12-29T12:00:00Z', L(['v0.39.0b11', '2026-12-29T10:00:00Z'])), third: ask('0.38.10', '2026-12-29T12:00:00Z', L(['v0.38.9', '2026-12-29T10:00:00Z'])),
+    older: ask('0.38.3', '2026-12-29T12:00:00Z', L(['v0.39.0b11', '2026-12-29T10:00:00Z'])),
+  };
+  const first = (x) => / will be the first of the list$/.test(x);
+  check('a version that GitHub would list under an older one is refused before it is published', /^refused: .*would be under v0\.39\.0b9, v0\.39\.0b8 /.test(said.b10) && /^refused: .*would be under v0\.39\.0b11 /.test(said.older) && [said.evening, said.after, said.full, said.third].every(first), said);
+  const at = rel.indexOf('python3 scripts/release_order.py "$v" "$(git show -s --format=%cI HEAD)"');
+  check('release.yml asks that before it makes anything', at > 0 && at < rel.indexOf('python3 scripts/release_zip.py') && at < rel.indexOf('gh release create') && /release_order\.py[^\n]*\|\| \{ [^\n]*exit 1; \}/.test(rel), at);
+}
+
 {
   // (0.38.0rc9) the Blueprints page's list is the blueprint files themselves: each file, whole, is in the module
   // (scripts/gen_blueprints.py writes it), and nothing else is
@@ -1003,4 +1107,101 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const list = JSON.parse('[' + mod.slice(mod.indexOf('[') + 1, mod.lastIndexOf(']')).trim().replace(/,\s*$/, '') + ']');
   const off = files.filter((f) => { const b = list.find((x) => x.file === f); return !b || b.text !== fs.readFileSync(path.join(dir, f), 'utf8'); });
   check('the Blueprints page has every blueprint file as it is (run scripts/gen_blueprints.py after changing one)', files.length >= 5 && list.length === files.length && off.length === 0, { off, files: files.length, list: list.length });
+}
+
+// ---- 0.39.0b9: what ended five causes of wrong answers, kept so (docs/dev/structure.md)
+{
+  // a name two library modules export is one that lib/index.js passes on from neither, without a word
+  const idx = readFront('lib/index.js'), by = new Map();
+  [...idx.matchAll(/^export \* from '\.\/([^']+)';/gm)].map((m) => m[1]).forEach((rel) => {
+    const text = readFront('lib/' + rel), names = [...text.matchAll(/^export (?:async )?(?:function\*?|class|const|let|var) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1])
+      .concat([...text.matchAll(/^export (?:const|let) \{([^}]*)\}/gm)].flatMap((m) => m[1].split(',').map((x) => x.split(':').pop().trim())), [...text.matchAll(/^export \{([^}]*)\}/gm)].flatMap((m) => m[1].split(',').map((x) => x.split(' as ').pop().trim())));
+    names.filter(Boolean).forEach((n) => by.set(n, (by.get(n) || new Set()).add(rel)));
+  });
+  const twice = [...by].filter(([, l]) => l.size > 1).map(([n, l]) => `${n}: ${[...l].join(', ')}`);
+  check('0.39.0b9 a name lib/index.js passes on is exported by one module (by two, it is passed on from neither)', by.size > 500 && twice.length === 0, { n: by.size, twice });
+
+  // the limits: one set of numbers, in the page and in the integration
+  const CP = path.join(ROOT, 'custom_components', 'functions_board'), py = (f) => fs.readFileSync(path.join(CP, f), 'utf8'), num = (t) => JSON.parse(t.replace(/(\w)_(?=\d)/g, '$1'));
+  const ofPy = (name) => num((py('const.py').match(new RegExp(`^${name}: Final = (\\{.*\\}|[\\d_]+)`, 'm')) || [])[1] || 'null');
+  const lim = readFront('lib/limits.js'), ofJs = (name) => new Function('return ' + ((lim.match(new RegExp(`^export const ${name} = (\\{.*\\});`, 'm')) || [])[1] || 'null'))();
+  const L = { js: [ofJs('CHECK_MAX'), ofJs('LAYOUT_MAX')], py: [ofPy('CHECK_PARTS_MAX'), ofPy('LAYOUT_PARTS_MAX')] };
+  check('0.39.0b9 how much a check and a layout may hold is the same in the page (lib/limits.js) and in the integration (const.py)', !!L.js[0] && !!L.js[1] && JSON.stringify(L.js) === JSON.stringify(L.py), L);
+  const giv = { js: +((lim.match(/^export const GIVEN_MAX = (\d+);/m) || [])[1] || 0), py: ofPy('MAX_GIVEN') };
+  check('0.39.0b11 ... and how much one run can have been given and still be told', giv.js > 0 && giv.js === giv.py, giv);
+
+  // (0.39.0b11, U01) which answers the sandbox gives: one number on both sides, or no answer of a check is kept at all
+  const ans = { js: (readFront('lib/sandbox/checks.js').match(/^export const ANSWERS = (\d+);/m) || [])[1], py: (py('const.py').match(/^CHECK_ANSWERS = (\d+)$/m) || [])[1] };
+  check('0.39.0b11 the number of the sandbox\'s answers is the same in the page (ANSWERS) and in the integration (CHECK_ANSWERS)', !!ans.js && ans.js === ans.py, ans);
+
+  // (0.39.0b11, U06 U08 U10) two lists of moments are paired in one place on each side (lib/pairs.js, pairs.py; one set of cases,
+  // tests/shared/pairs.json): by what both name first, then the nearest one to one. Four places did it with a loop of their own, each
+  // taking whatever was near enough, and a run got another's ending. What holds one moment against one other is named here, with why
+  const NEAR = { 'ui/debug.js': 1 /* a test heard back from the logbook, against the tests done here */, 'heard.py': 1 /* the very same message, heard for a second automation */ };
+  const nearJs = mainFiles.map((f) => [f.rel, (f.text.replace(/^\s*\/\/.*$/gm, '').match(/Math\.abs\([^;\n]*?\.(?:t|at|when)\b[^;\n]*?\)\s*<=?/g) || []).length]).filter(([f, n]) => n && f !== 'lib/pairs.js' && NEAR[f] !== n);
+  const nearPy = fs.readdirSync(CP).filter((f) => f.endsWith('.py') && f !== 'pairs.py').map((f) => [f, (py(f).replace(/^\s*#.*$/gm, '').match(/\babs\([^\n]*?(?:\["t"\]|\bt\b|when)[^\n]*?\)\s*<=?/g) || []).length]).filter(([f, n]) => n && NEAR[f] !== n);
+  check('0.39.0b11 moments are paired by lib/pairs.js and pairs.py alone', nearJs.length === 0 && nearPy.length === 0, { nearJs, nearPy });
+
+  // (0.39.0b16, an outside review) whether all a run went by was known is said in one place (lib/sandbox/known.js): what the engine notes
+  // of it (leaned, unanswered) is read there and nowhere else. It was the check's own, and Explore, the rules it offers and a recorded check
+  // each called a run good without asking
+  const knows = mainFiles.filter((f) => /\.(leaned|unanswered)\b/.test(f.text.replace(/^\s*\/\/.*$/gm, ''))).map((f) => f.rel).filter((f) => !/^lib\/sandbox\/engine(_\w+)?\.js$/.test(f));
+  check('0.39.0b16 whether all a run went by was known is said by lib/sandbox/known.js alone', knows.join() === 'lib/sandbox/known.js', knows);
+  // ... and what is only drawn, or offered to be done, is read with shown(): get() notes what isn't known as gone by, and that is for whoever
+  // answers from it. (A panel that listed a thing's attributes made the run it showed one that couldn't be told)
+  const ANSWERS_BY = ['checks', 'compare', 'engine', 'outcome'];
+  const gets = mainFiles.filter((f) => /\beng\.get\(/.test(f.text.replace(/^\s*\/\/.*$/gm, '')) || (/^lib\/sandbox\/engine_/.test(f.rel) && /\bthis\.get\(/.test(f.text))).map((f) => f.rel).filter((f) => !ANSWERS_BY.some((x) => f === `lib/sandbox/${x}.js`));
+  check('0.39.0b16 a screen reads the sandbox without a mark on the run: with shown(), never get()', gets.length === 0 && mainFiles.some((f) => /^ui\/sandbox\//.test(f.rel) && /\beng\.shown\(/.test(f.text)), gets);
+
+  // (0.39.0b16) a suite that ends its own process loses the checks its runner had yet to start: two were written, and had never run
+  const ends = fs.readdirSync(__dirname).filter((f) => f.endsWith('.test.js') && f !== 'static.test.js' && /\bprocess\.exit\(/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+  check('0.39.0b16 no Node suite ends itself: it ends once its last check has run', ends.length === 0, ends);
+  // (0.39.0b16) a run's variables are in its log only where they were asked for (full), and no search asks: what is read of a line anywhere but in the
+  // sandbox's own list of them is something every line has. (What a time or an event set off was read from them, and was nobody's)
+  const varsBy = mainFiles.filter((f) => /\be\.vars\b/.test(f.text.replace(/^\s*\/\/.*$/gm, ''))).map((f) => f.rel);
+  check('0.39.0b16 a run\'s variables are read by the sandbox\'s own list alone', varsBy.join() === 'ui/sandbox/panes.js', varsBy);
+  // (0.39.0b16) what came of a run is said by the judge (lib/sandbox/judge.js), in one word that is read and never worked out again: a screen that
+  // played a check or held a run to a rule by itself forgot something another had thought of, once for each screen (an outside audit, 3 to 5)
+  const HEARS = { runCheck: ['checks', 'compare', 'judge'], playCheck: ['checks', 'compare'], cmpRun: ['compare', 'judge'], runRule: ['checks', 'compare', 'judge', 'rules', 'suggest'], evidenceComplete: ['checks', 'judge', 'known', 'reach', 'suggest'], rowSays: ['checks', 'rules'] };
+  const hears = mainFiles.flatMap((f) => { const t = f.text.replace(/^\s*\/\/.*$/gm, ''); return Object.entries(HEARS).filter(([w, ok]) => new RegExp('\\b' + w + '\\(').test(t) && !ok.some((x) => f.rel === `lib/sandbox/${x}.js`)).map(([w]) => f.rel + ' ' + w); });
+  check('0.39.0b16 no screen says for itself what came of a run: it asks the judge', hears.length === 0 && mainFiles.some((f) => /_judge\.open\(/.test(f.text)), hears);
+  const words = mainFiles.filter((f) => /^(ui\/|board-core)/.test(f.rel) && /\.ok \? '\w+' : \w+(?:\.\w+)*\.unsure\b|\.unsure(?:\.length)? \? '\w+' : \w+(?:\.\w+)*\.ok\b|!\w+\.ok && !?\w+\.unsure\b/.test(f.text)).map((f) => f.rel);
+  check('0.39.0b16 ... and reads its word (says), never works one out from what else it was told', words.length === 0, words);
+
+  // the board's own data (its functions, their layouts, saved checks and rules): one door on each side
+  const oldSends = mainFiles.filter((f) => /functions_board\/(?:set_checks|set_layout|set_functions)\b/.test(f.text)).map((f) => f.rel);
+  const doors = mainFiles.filter((f) => /type: 'functions_board\/change'/.test(f.text)).map((f) => f.rel);
+  const setsHere = mainFiles.filter((f) => f.rel !== 'lib/boardsync.js' && /(?:_data|\bd)\.checks(?:\[[^\]]+\])?\s*=(?!=)|delete (?:this\.)?_?d(?:ata)?\.checks/.test(f.text)).map((f) => f.rel);
+  check('0.39.0b9 in the page only lib/boardsync.js asks for a change of the board\'s own data, and only it touches the saved checks held', oldSends.length === 0 && doors.join() === 'lib/boardsync.js' && setsHere.length === 0, { oldSends, doors, setsHere });
+  const pys = fs.readdirSync(CP).filter((f) => f.endsWith('.py')), writes = /\bboard\.data\s*=(?!=)|\bchecks\.by_label(?:\[[^\]]+\])?\s*=(?!=)|\.data\["(?:functions|layouts)"\](?:\[[^\]]+\])?\s*=(?!=)/;
+  const pyDoors = pys.filter((f) => writes.test(py(f)));
+  check('0.39.0b9 ... and in the integration only boarddata.py makes one (it is read, once, as it starts: __init__.py)', pyDoors.sort().join() === '__init__.py,boarddata.py', pyDoors);
+
+  // the time an answer is given as is when it was read, never when it was drawn
+  const DRAWS = /^ {4}(?:async )?(_\w*(?:Draw|Html|Sec|Pane)|_render\w*)\([^)]*\) \{([\s\S]*?)^ {4}\},?$/gm;
+  const stamped = boardFiles.flatMap((f) => [...f.text.matchAll(DRAWS)].filter((m) => /\bat: Date\.now\(\)|\.(?:at|read|when) = Date\.now\(\)/.test(m[2])).map((m) => `${f.rel}: ${m[1]}`));
+  const nDraws = boardFiles.reduce((n, f) => n + [...f.text.matchAll(DRAWS)].length, 0);
+  check('0.39.0b9 nothing that draws stamps a time: how old an answer is comes from when it was read', nDraws > 100 && stamped.length === 0, { nDraws, stamped });
+
+  // which day it is: lib/times.js (the sandbox has its home's own clock: lib/sandbox/values.js)
+  const days = mainFiles.filter((f) => !['lib/times.js', 'lib/sandbox/values.js'].includes(f.rel) && /\.get(?:Date|Day|Month|FullYear|Hours)\(\)|toLocale(?:Date|Time)String\(/.test(f.text)).map((f) => f.rel);
+  check('0.39.0b9 what day it is, today and yesterday are worked out in lib/times.js alone, in the zone they are written in', days.length === 0, days);
+  // ... and none is cut out of a time's UTC text, which is another day in the evening: a snapshot's file and the diagnostics had tomorrow
+  // in their names (dayList adds days to one it is given)
+  const cut = mainFiles.filter((f) => !['lib/times.js', 'lib/activity.js'].includes(f.rel) && /toISOString\(\)\s*\.(?:slice|substr|split|replace)/.test(f.text)).map((f) => f.rel);
+  check('0.39.0b10 no day is cut out of a time in UTC', cut.length === 0, cut);
+  // a file saved on this device: four parts each had the same five lines
+  const saves = mainFiles.filter((f) => /createObjectURL|\.download = /.test(f.text)).map((f) => f.rel);
+  check('0.39.0b10 a file is saved on this device in one way, core\'s _saveFile', saves.join() === 'board-core.js', saves);
+}
+
+// a view recorded in tests/board/snapshots begins with its styles, as a hash (snapshots.test.js): a style changed and the views not recorded
+// again failed all of them, eleven minutes into the board's suites
+{
+  const { STYLE } = require('./lib/board-lib'), dir = path.join(__dirname, 'board', 'snapshots');
+  let h = 2166136261;
+  for (let i = 0; i < STYLE.length; i++) { h ^= STYLE.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const now = `style {${STYLE.length} chars, #${(h >>> 0).toString(16)}}`, views = fs.readdirSync(dir).filter((f) => f.endsWith('.txt'));
+  const old = views.filter((f) => fs.readFileSync(path.join(dir, f), 'utf8').split('\n')[0] !== now);
+  check('0.39.0b10 the recorded views have the styles as they are now (else: FB_SNAP_UPDATE=1 FB_SUITE=snapshots, and read the diff)', views.length > 30 && old.length === 0, { views: views.length, old: old.slice(0, 5) });
 }

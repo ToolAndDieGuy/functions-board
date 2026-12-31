@@ -5,7 +5,7 @@ const { suiteOf } = require('../e2e/lib');
 const { home: make } = require('../core/home');
 const C = require('./cases');
 const { wrote } = require('./calls');
-const { Driver, WORDS, LABELS, NEW_READS, ruleAsStored } = require(process.env.FB_JUDGE_DRIVER || './driver');
+const { Driver, WORDS, LABELS, NEW_READS, ruleAsStored, FINER = {} } = require(process.env.FB_JUDGE_DRIVER || './driver');
 
 const NAMES = { [C.LIGHT]: 'Den light', [C.VACATION]: 'Vacation', [C.ON]: 'Den light on', [C.OFF]: 'Den light off', [C.GUARD]: 'Den vacation guard' };
 const idOf = (a) => 'automation.' + a.alias.toLowerCase().replace(/\W+/g, '_'), more = (s) => Object.values(s.more || {}).map(idOf);
@@ -95,4 +95,4 @@ const test = base.extend({
   },
 });
 const storedChecks = (home) => home.conn.ask({ type: 'functions_board/checks', label: home.labelOf.Den }).then((r) => r.checks);
-module.exports = { test, suite, openAt, C, namesOf, WORDS, LABELS, RULE, homeOf, checkOf, words, flat, holdAnswers, record, askedFor, inZone, storedChecks };
+module.exports = { test, suite, openAt, C, namesOf, WORDS, FINER, LABELS, RULE, homeOf, checkOf, words, flat, holdAnswers, record, askedFor, inZone, storedChecks };

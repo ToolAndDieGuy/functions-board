@@ -3,12 +3,15 @@ __pycache__/
 .DS_Store
 node_modules/
 tests/e2e/.state/
-ha/
-ha-demo/
+/ha/
+/ha-demo/
+/ha-ref/
 venv314/
 venvtest/
 tests/.results/
 tests/.results-sequences/
 # what pytest-homeassistant writes as it runs the backend tests (the board copies its files there)
 tests/backend/tests/
+tests/diff/tests/
 tests/judge/tests/
+functions_board.zip

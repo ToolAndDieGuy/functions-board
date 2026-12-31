@@ -446,6 +446,8 @@ export const layoutPart = {
     _layoutMenu(btn) {
       const arrows = { act: 'hl', icon: 'mdi:vector-polyline', text: T('arrows') + '…', title: T('arrows_what_lights_up_around') };
       if (this._ver) { this._menu(btn, [arrows], T('layout_menu')); return; }
+      // (0.39.0) the function as a list has no frames, notes or places: what lights up, and what it shows
+      if (this._olOn()) { this._menu(btn, [arrows, { sep: true }, ...this._showItems()], T('layout_menu')); return; }
       const V = this._vert(), chk = (on) => (on ? 'mdi:check' : 'mdi:blank');
       this._menu(btn, [
         { act: 'frame', icon: 'mdi:selection', text: T('frame'), title: T('draw_a_frame_to_group') },
@@ -470,6 +472,7 @@ export const layoutPart = {
         { act: 'show-tog', data: { tog: 'lookups' }, checked: !!u.lookups, text: T('show_lookups'), title: T('show_lookups_t') },
         { act: 'show-tog', data: { tog: 'connectors' }, checked: !!u.connectors, text: T('show_connectors'), title: T('show_connectors_t') },
         { act: 'nr-tog', checked: u0.nodered === true, text: T('show_node_red_flows'), title: T('reads_your_node_red_app') },
+        { act: 'tight', checked: !!u0.tight, text: T('tight'), title: T('tight_t') },
       ];
       // Node-RED switched on but not read: why, and the way to let the board in
       if (u0.nodered === true && nr && nr.err) items.push(nr.need ? { act: 'nr-open', icon: 'mdi:login', text: T('open_node_red'), title: nr.err } : { icon: 'mdi:alert-circle-outline', text: nr.err, disabled: true });

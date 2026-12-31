@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts what the test Home Assistant talks to, or stops it: the MQTT broker, the Z-Wave mock controller and the
 # Z-Wave JS server on it, and Node-RED (tests/home/README.md). tests/start-ha.sh runs it before Home Assistant.
-#   sh tests/home/start.sh <dir>    start them, their state and logs in <dir> (ha/home, or ha-demo/home)
+#   sh tests/home/start.sh <dir>    start them, their state and logs in <dir> (ha/home, ha-demo/home or ha-ref/home)
 #   sh tests/home/start.sh stop     stop whichever are running
 # Everything listens on 127.0.0.1 only, on ports no one else is likely to use (FB_MQTT_PORT 11883,
 # FB_ZWAVE_MOCK_PORT 15555, FB_ZWAVE_CTL 15556, FB_ZWAVE_PORT 13000, FB_NODERED_PORT 11880). Each start begins the
@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 here=$PWD
 
 stop() {
-  for f in "$here"/../../ha/home/*.pid "$here"/../../ha-demo/home/*.pid; do
+  for f in "$here"/../../ha/home/*.pid "$here"/../../ha-demo/home/*.pid "$here"/../../ha-ref/home/*.pid; do
     [ -f "$f" ] || continue
     kill "$(cat "$f")" 2>/dev/null
     rm -f "$f"

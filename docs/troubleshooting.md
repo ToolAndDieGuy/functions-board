@@ -65,7 +65,7 @@ If it's still wrong, please [report it](#reporting-a-problem) with the automatio
 - Home Assistant keeps only the last few runs of each automation and script (five by default; `trace: stored_traces:`
   in its YAML keeps more).
 - An automation in YAML without an `id` keeps no runs.
-- History comes from the logbook: an entity the recorder leaves out has none. Widen **From the last**
+- History comes from the logbook: an entity the recorder leaves out has none. Press **Show older**
   for older events.
 
 ## The import grouped things wrongly
@@ -99,7 +99,7 @@ better.
 
 ## The sandbox did something my home wouldn't
 
-The sandbox is held to Home Assistant's own core by tests on every change, but it can't know everything ([What it can't
+The sandbox runs Home Assistant's own engine, but it can't know everything ([What it can't
 show you](sandbox.md#what-it-cant-show-you)): devices answer at once, values don't drift, integrations' own logic and
 Node-RED flows don't run. If it's none of those, please report it: the steps you took and the automations' YAML are what
 helps. Each difference found becomes a test of its own.
@@ -110,6 +110,14 @@ What that step changed has been changed since, in Home Assistant's editor, on an
 **Undo anyway** writes the step's "before" over that change; leaving it keeps what's there now. Nothing is written until
 you choose, and if another change has been made since the message came up, **Undo anyway** does nothing (it was for
 that step only).
+
+Undo goes by **how things are now**, not by who touched them meanwhile. If somebody changed an automation and changed it back, or
+turned it off and on again, it is as your step left it, so Undo takes your step back without asking. If anything about it is
+different, it asks.
+
+The board reads each thing again right before it writes it, and after. It takes no lock, because Home Assistant's own editor
+wouldn't know of one: so if two people save the same automation within the same second, the later save is the one that stays,
+as it is in Home Assistant itself. The other one is in a [snapshot](snapshots.md) if the board made it.
 
 ## "… was changed somewhere else since this opened"
 
@@ -201,3 +209,14 @@ Home Assistant's [blueprints](https://www.home-assistant.io/docs/automation/usin
   that needs nothing from your setup: what Import got right or wrong, what the board showed you, what you tried in the
   sandbox.
 - **Questions and ideas**: [Discussions](https://github.com/ToolAndDieGuy/functions-board/discussions).
+
+## "The sandbox gave no answer"
+
+The sandbox runs in a process of its own beside Home Assistant ([what that is](sandbox.md#what-it-is-and-what-it-isnt)). It couldn't be started, or didn't answer
+in 45 seconds. What the message says after the colon is why.
+
+- **It takes about 200 MB of memory** while it is used. On a machine that has none left it is ended by the system: close other things, or try again
+  later.
+- **The first time after an update** takes longest: Home Assistant is loaded once more. Try it again.
+- If it keeps happening, please report it with a diagnostics file, which says how the sandbox's process ended. Nothing in your home depends on it: automations go on as
+  always, and saved checks say **couldn't tell** meanwhile.

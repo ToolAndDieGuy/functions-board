@@ -47,4 +47,10 @@ async function openFn(page, re) {
   return id;
 }
 
-module.exports = Object.assign({}, lib, { current, session, reset, freshBoard, importAll, openFn, BASE: 'http://fake.ha' });
+// one of the whole home's tools from the left column, whose fold is opened first where it is closed (0.39.0)
+async function toTool(page, act) {
+  const more = page.locator('functions-board .lnav [data-act="nav-more"]');
+  if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
+  await page.locator(`functions-board .lnav [data-act="${act}"]`).click();
+}
+module.exports = Object.assign({}, lib, { current, session, reset, freshBoard, importAll, openFn, toTool, BASE: 'http://fake.ha' });

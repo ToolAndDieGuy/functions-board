@@ -233,6 +233,9 @@ export function laneSpread(routes, owners, boxes, short) {
       const L = Math.max(room[fi][0], room[fj][0]), R = Math.min(room[fi][1], room[fj][1]);
       // (level runs only when close: the automatic layout already keeps their rows apart)
       if (a ? Math.abs(p.c - q.c) >= near : R - L < 2 * marg || (Math.abs(p.c - q.c) >= near && !(isFinite(L) && isFinite(R)))) return;
+      // (0.39.0) two turns of one arrow, a stretch apart, stay in the gaps they are in: put side by side in one of them, the later
+      // could come before the earlier, and the arrow curled back on itself between them
+      if (!a && items.some((x, xi) => find(xi) === fi && items.some((y, yi) => find(yi) === fj && Math.abs(x.c - y.c) >= near && x.rs.some((k) => y.rs.some((l) => l.ri === k.ri))))) return;
       up[fi] = fj; room[fj] = [L, R];
     }));
     const chans = new Map();

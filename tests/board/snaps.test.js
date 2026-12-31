@@ -70,7 +70,7 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
     { meta: { id: 'so3', at: now - 400, reason: 'open', name: '', desc: '', by: 'Test', print: 'o3', count: 2, kinds: {}, cause: '' }, items: { 'label:c': { name: 'C' } }, print: 'o3' },
     { meta: { id: 'sw1', at: now - 300, reason: 'write', name: '', desc: '', by: 'Test', print: 'w1', count: 2, kinds: {}, cause: 'label.create' }, items: { 'label:d': { name: 'D' } }, print: 'w1' },
     { meta: { id: 'sw2', at: now - 200, reason: 'write', name: '', desc: '', by: 'Test', print: 'w2', count: 2, kinds: {}, cause: 'automation.save' }, items: { 'label:e': { name: 'E' } }, print: 'w2' },
-    { meta: { id: 'sn1', at: now - 100, reason: 'named', name: 'Before rewiring', desc: '', by: 'Test', print: 'n1', count: 3, kinds: {}, cause: '' }, items: { 'label:f': { name: 'F' } }, print: 'n1' },
+    { meta: { id: 'sn1', at: now - 100, reason: 'named', name: 'Before rewiring', desc: '', by: 'Test', print: 'n1', count: 60, kinds: { automation: 9, script: 2, scene: 1, helper: 3, entry: 1, entity: 40, label: 3, board: 1 }, cause: '' }, items: { 'label:f': { name: 'F' } }, print: 'n1' },
   ];
   await el(page, (b) => b._snapOpen());
   await fbq(page, '.snapdlg .snaplist section.snapgrp').first().waitFor({ timeout: 8000 });
@@ -84,6 +84,9 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
   const subs = await el(page, (b) => [...b._$.page.querySelectorAll('.snaplist section[data-key="write"] .fbrs')].map((x) => x.textContent));
   check('0.23.1 Before a change rows say what they came before in words, not internal codes',
     subs.some((t) => /Before saving an automation/.test(t)) && subs.some((t) => /Before making a label/.test(t)) && !subs.some((t) => /\w\.\w/.test(t.split('·')[0])), subs);
+  // (0.39.0b10) what one holds, by kind, beside its time: "60 items" said nothing of what it could put back
+  const holds = await el(page, (b) => ['sn1', 'so1'].map((k) => b._$.page.querySelector(`.snaplist [data-key="${k}"] .fbrs`).textContent));
+  check('0.39.0b10 a snapshot says what it holds, by kind; one from before that was kept says how much', /Holds 9 automations, 2 scripts, 1 scene, 4 helpers, names, areas and labels, /.test(holds[0]) && /2 items/.test(holds[1]), holds);
   // 0.23.1: each row: Put back… and a quiet delete icon; the red is only on the confirm
   const rowActs = await el(page, (b) => [...b._$.page.querySelectorAll('.fbrow[data-key="sn1"] [data-act]')].map((x) => x.dataset.act + ':' + [...x.classList].filter((c) => /fbb-/.test(c)).join('/')));
   check('0.23.1 a row has Put back… and a delete icon (not a red button)', rowActs.join() === 'snap-plan:fbb-text,snap-del:fbb-icon', rowActs);
@@ -133,6 +136,10 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
   await fbq(page, '.snapdlg [data-act="snap-plan"][data-id="sw2"]').click();
   await fbq(page, '.snapdlg [data-act="snap-yaml"]').waitFor({ timeout: 5000 });
   check('0.23.1 Download as YAML is in a snapshot\'s Put back view', (await fbq(page, '.snapdlg [data-act="snap-yaml"][data-id="sw2"]').count()) === 1);
+  const saves = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  await fbq(page, '.snapdlg [data-act="snap-yaml"]').click();
+  const file = await saves, taken = file ? (require('fs').readFileSync(await file.path(), 'utf8').match(/^# Taken .*$/m) || [''])[0] : '', on = taken.match(/^# Taken (\w{3} \d{1,2}, \d{4}), \d/);
+  check('0.39.0b10 ... the file says by its date when it was taken, the day in its name, and not "today"', !!on && file.suggestedFilename() === `functions_board_snapshot_${new Date(on[1] + ' 12:00').toISOString().slice(0, 10)}.yaml`, { taken, name: file && file.suggestedFilename() });
 
   await el(page, (b) => b._closeModal());
   check('0.23.0 Snapshots retention & delete: no unhandled errors', !page.logs.some((l) => /TypeError|Unhandled|Uncaught/i.test(l)), page.logs);

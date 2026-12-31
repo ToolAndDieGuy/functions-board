@@ -1,6 +1,6 @@
 // Template Studio, and Explain a template.
 const { test } = require('./fixtures');
-const { states, fbq, until, suite, openFn } = require('./helpers');
+const { states, fbq, until, suite, openFn, toTool } = require('./helpers');
 const { answer } = require('./answers');
 const { imported, el, toastSaid, addPiece, said, look } = require('./common');
 const { check, done } = suite('board-studio');
@@ -8,7 +8,7 @@ const { check, done } = suite('board-studio');
 test('0.20.1 Explain a template: from Template Studio (it left the sidebar\'s Tools)', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   check('0.20.1 the sidebar\'s Tools no longer list Explain a template', (await fbq(page, '.list [data-act="tx-open"]').count()) === 0);
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg [data-act="tw-explain-any"]').click();
   await fbq(page, '.modal .txdlg textarea[name="txtpl"]').waitFor({ timeout: 8000 });
   check('0.20.1 Template Studio\'s Explain a template opens Explain, empty, asking for a template', (await el(page, (b) => !!b._tx && b._tx.text === '')), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw })));
@@ -559,7 +559,7 @@ test('0.37.0 Template Studio is a page: what is being made stays under a dialog 
   const C = require('../tpl/corpus.json');
   const garage = await openFn(page, /garage/i);
   const at = () => page.evaluate(() => location.pathname);
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
   const st = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, cancel: b._$.page.querySelectorAll('[data-act="modal-cancel"]').length, save: b._$.page.querySelectorAll('.dft [data-act="tw-save"]').length, fn: b._tsw.fn }));
   check('0.37.0 Template Studio opens as a page at its own address: its name in the bar, its place marked, one primary in its foot and no Close',
@@ -591,7 +591,7 @@ test('0.37.0 Template Studio is a page: what is being made stays under a dialog 
   // the column's Template Studio is the same one while something is kept; Start over (the toast) empties it
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
   const again = await el(page, (b) => b._tsw && b._tsw.mark);
   await el(page, (b) => b._twOpen({}));
@@ -679,8 +679,8 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
   check('0.37.0 (rc2) the page is as tall as its frame: the marks for answered questions don\'t stretch it', flat.done > 1 && flat.sh <= flat.ch + 1, flat);
   await fbq(page, '.twdlg [data-act="tw-sandbox"]').click();
   await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
-  const inSbx = await el(page, (b) => ({ page: !!b._page, back: !!b._$.drawer.querySelector('.dhead [data-act="tw-back"]'), held: !!b._twHeld }));
-  if (inSbx.back) await fbq(page, '.drawer .dhead [data-act="tw-back"]').click(); else await el(page, (b) => { b._closeDrawer(); b._showPage({ page: 'studio', parts: [] }); });
+  const inSbx = await el(page, (b) => ({ page: !!b._page, back: !!b._$.drawer.querySelector('.dhead [data-act="go-back"]'), held: !!b._twHeld }));
+  if (inSbx.back) await fbq(page, '.drawer .dhead [data-act="go-back"]').click(); else await el(page, (b) => { b._closeDrawer(); b._showPage({ page: 'studio', parts: [] }); });
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   const backAt = await el(page, (b) => ({ name: b._tsw.name, id: b._tsw.spec && b._tsw.spec.src.id, combine: b._tsw.spec && b._tsw.spec.combine, sbx: b._sbxOn() }));
   check('0.37.0 (rc2) Try in sandbox keeps the template: the sandbox has a way back, and the studio is as it was left',
@@ -689,6 +689,19 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
   await el(page, (b) => b._showPage({ page: 'studio', parts: [] }));
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   const again = await el(page, (b) => ({ name: b._tsw.name, toast: (b._$.toast && b._$.toast.textContent) || '' }));
+  // (0.39.0b16) the sandbox takes a while to be up, and they were back in the studio by then: a jitter run had its message in place of the one with Start over
+  const late = await el(page, async (b) => {
+    let go = null;
+    b._openSandbox = () => new Promise((r) => { go = r; });
+    const said = b._twSandbox();
+    for (let i = 0; i < 500 && !go; i++) await new Promise((r) => setTimeout(r, 10));
+    b._showPage({ page: 'studio', parts: [] });
+    delete b._openSandbox;
+    if (go) go();
+    await said;
+    return { asked: !!go, sbx: !!b._sbxOn(), toast: (b._$.toast && b._$.toast.textContent) || '' };
+  });
+  check('0.39.0b16 back in the studio before the sandbox was up: nothing is said of the sandbox any more', late.asked && !late.sbx && !/to the Sandbox/.test(late.toast), late);
   await el(page, (b) => b._twOpen({}));
   const fresh = await el(page, (b) => ({ spec: b._tsw.spec, held: b._twHeld }));
   check('0.37.0 (rc2) ... and across another page, with Start over; asked for anew, the studio is empty',

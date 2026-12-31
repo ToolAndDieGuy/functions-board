@@ -29,7 +29,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   await until(() => el(page, (bb, k) => { if (!bb._model || !bb._model.nodes.has(k)) return null; bb._select(k); return true; }, K), 8000);
   await panelFor(page);
   const barActs = await el(page, (bb) => ({ float: !!bb.shadowRoot.querySelector('.nodebar'), acts: [...bb._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), primary: [...bb._$.drawer.querySelectorAll('.iacts .fbb-primary')].map((x) => x.dataset.act).join(), tabs: [...bb._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join() }));
-  check('0.24.0 (0.37.0) a box\'s actions are the panel\'s: Open in Home Assistant (no longer the main one: Edit is a tab), the one or two used most, and More; Edit and Runs are its tabs; no bar floats on the box', !barActs.float && /^open,toggle(,test)?,node-more$/.test(barActs.acts) && barActs.primary === '' && barActs.tabs === 'overview,tune,history,uses', barActs);
+  check('0.24.0 (0.37.0) a box\'s actions are the panel\'s: Open in Home Assistant (no longer the main one: Edit is a tab), the one or two used most, More, and Turn off apart at the end (0.39.0b10); Edit and Runs are its tabs; no bar floats on the box', !barActs.float && /^open,(test,)?node-more,toggle$/.test(barActs.acts) && barActs.primary === '' && barActs.tabs === 'overview,tune,history,uses', barActs);
   await fbq(page, '.drawer .iacts [data-act="open"]').click();
   const edited = await until(() => el(page, (bb) => (bb._dw.is('frame') && bb._dw.state.url) || null), 5000).catch(() => null);
   check('0.24.0 Edit opens Home Assistant\'s editor, as before 0.24.0', /\/config\/automation\/edit\/fbfb_tune/.test(edited || ''), edited);
@@ -76,10 +76,10 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   // Try in sandbox: the unsaved values run; ← comes back with them
   await fbq(page, '.drawer [data-act="tune-try"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
-  const sb = await el(page, (bb, k) => { const it = bb._sbx.eng.items.get(k); return { cfg: it && it.cfg, back: !!bb._$.drawer.querySelector('.dhead [data-act="tune-back"]'), toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }; }, K);
+  const sb = await el(page, (bb, k) => { const it = bb._sbx.eng.items.get(k); return { cfg: it && it.cfg, back: !!bb._$.drawer.querySelector('.dhead [data-act="go-back"]'), toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }; }, K);
   check('0.24.0 Try in sandbox runs the unsaved values in place of the saved config', sb.cfg && sb.cfg.triggers[0].for === '00:10:00' && sb.cfg.conditions[0].enabled === false && sb.cfg.id === uid, sb.cfg);
   check('0.24.0 ... with a way back to the changes, and no "not saved" toast for its own sandbox', sb.back && !/aren't saved/.test(sb.toast), sb);
-  await fbq(page, '.drawer [data-act="tune-back"]').click();
+  await fbq(page, '.drawer [data-act="go-back"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tdur')) || null), 8000);
   const back = await el(page, (bb) => ({ draft: bb._tune.cur.items[0].draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, m: bb._$.drawer.querySelector('.tune .tdur [data-u="n"]').value }));
   check('0.24.0 ... ← brings the panel back with the changes as they were', back.draft.triggers[0].for === '00:10:00' && /3 changes/.test(back.count) && back.m === '10', back);
@@ -159,7 +159,7 @@ test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async (
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
   const sb = await el(page, (bb, k) => { const it = bb._sbx.eng.items.get(k); return it && it.cfg; }, BP);
   check('0.24.0 Try in sandbox: Home Assistant fills the blueprint in with the unsaved inputs, and that runs', asked.length && asked[asked.length - 1].input.no_motion_wait === 300 && sb && sb.actions[1].delay === 300 && sb.id === '4001', { asked, sb });
-  await fbq(page, '.drawer [data-act="tune-back"]').click();
+  await fbq(page, '.drawer [data-act="go-back"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].bp) || null), 8000);
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   await until(() => (fake.autos['4001'].use_blueprint.input.no_motion_wait === 300) || null, 8000);
@@ -236,7 +236,7 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
   const sbt = await el(page, (bb, k) => (bb._sbx.eng.get(k) || {}).attributes, TM);
   check('0.24.0 Try in sandbox runs the helper with its unsaved settings', sbt && sbt.duration === '0:10:00', sbt);
-  await fbq(page, '.drawer [data-act="tune-back"]').click();
+  await fbq(page, '.drawer [data-act="go-back"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].draft.duration === '00:10:00') || null), 8000);
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   const item = () => (fake.helperLists.timer || []).find((x) => x.id === made.id);
@@ -269,9 +269,9 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   check('0.24.0 Review: what changes, in words, before saving', /2 changes/.test(rev.n) && rev.items.some((x) => /Hall motion off: .*For: 5 min → 15 min/.test(x)) && rev.items.some((x) => /Tune timer: Duration: 5 min → 20 min/.test(x)), rev);
   await fbq(page, '.drawer [data-act="tune-try"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
-  const both = await el(page, (bb, [a, b]) => ({ cfg: (bb._sbx.eng.items.get(a) || {}).cfg, t: (bb._sbx.eng.get(b) || {}).attributes, back: !!bb._$.drawer.querySelector('[data-act="tune-back"]') }), [K, TM]);
+  const both = await el(page, (bb, [a, b]) => ({ cfg: (bb._sbx.eng.items.get(a) || {}).cfg, t: (bb._sbx.eng.get(b) || {}).attributes, back: !!bb._$.drawer.querySelector('[data-act="go-back"]') }), [K, TM]);
   check('0.24.0 ... tried together in the sandbox', both.cfg && both.cfg.triggers[0].for === '00:15:00' && both.t && both.t.duration === '0:20:00' && both.back, both);
-  await fbq(page, '.drawer [data-act="tune-back"]').click();
+  await fbq(page, '.drawer [data-act="go-back"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._tune.cur && bb._tune.cur.items.filter((t) => bb._tuneDirty(t)).length === 2) || null), 8000);
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   await until(() => (fake.autos[uid].triggers[0].for === '00:15:00' && item().duration === '00:20:00') || null, 8000);
@@ -533,11 +533,13 @@ test('0.31.0 function editor: add values, groups, linked values, presets', async
   const put = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
   const lastStep = () => el(page, (bb) => (bb._undoStack[bb._undoStack.length - 1] || {}).text || '');
 
-  // nothing pinned: the panel says so and offers Configure; Add values pins from any part
+  // nothing pinned: (0.39.0b10) the first is pinned where it stands, in the part's own line, and Arrange comes with it; Add values
+  // there pins from any part
   await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await fbq(page, `.drawer .tune [data-act="tune-pin"][data-k="${A}"][data-sig$="#for"]`).click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelector('.tune [data-act="tune-cfg"]')) || null), 8000);
   await fbq(page, '.drawer [data-act="tune-cfg"]').click();
-  for (const [k, re] of [[A, /#for$/], [B, /#delay$/]]) {
+  for (const [k, re] of [[B, /#delay$/]]) {
     await change('.tfcfg .tpadd', k);
     const sig = await until(() => dw((bb, [kk, r]) => { const b = [...bb._$.drawer.querySelectorAll(`.tfcfg [data-act="tune-pin"][data-k="${kk}"]`)].find((x) => new RegExp(r).test(x.dataset.sig)); return b ? b.dataset.sig : null; }, [k, re.source]), 8000);
     await fbq(page, `.drawer .tfcfg [data-act="tune-pin"][data-k="${k}"][data-sig="${sig}"]`).click();
@@ -655,6 +657,19 @@ test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again
   await until(() => ((fake.states.get(eid) || {}).state === '5.0') || null, 6000);
   check('0.32.0 ... Undo sets it back', (fake.states.get(eid) || {}).state === '5.0', null);
   await holds(page, eid, '5.0'); await stepNamed(page, /Make Lights off after a setting/);
+  // (0.39.0b11) who else goes by it is said beside it, before it is changed for both: a look at the whole home is asked for where there
+  // was none (a board opened on a function had none, and said nothing). Not at once: Home Assistant answers a save, and then sets what
+  // was saved up again; a look begun there read its old config, or none
+  await el(page, (bb) => {
+    const load = bb._hhLoad; window.__looks = [];
+    bb._hhLoad = function (...a) { window.__looks.push(Math.round(performance.now() - window.__drawn)); return load.apply(this, a); };
+    bb._store._answers.delete('home'); window.__drawn = performance.now(); bb._tuneDraw();
+  });
+  const reads = () => el(page, (bb) => { const x = bb._$.drawer.querySelector('.tlink .tset'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
+  const also = await until(async () => { const x = await reads(); return /also read by/.test(x) ? x : null; }, 8000).catch(reads);
+  check('0.39.0b11 ... and which other automation goes by it is said beside it', /Setting: Lights off after, also read by Hall light off/.test(also), also);
+  const looks = await el(page, () => window.__looks);
+  check('0.39.0b11 ... and the home is looked at for that a moment after a save, not in the middle of it', looks.length > 0 && looks[0] >= 1000, looks);
   await el(page, (bb) => bb._undo());
   await until(() => (fake.autos[ua].triggers[0].for === '00:05:00' && !fake.states.has(eid)) || null, 8000);
   check('0.32.0 Undo of Make this a setting: both places have their values again, written as they were, and the helper is gone',
@@ -856,7 +871,8 @@ test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps 
   await el(page, (bb, sig) => [...bb._$.drawer.querySelectorAll('.tune .tfound [data-act="tune-pin"]')].find((x) => x.dataset.sig === sig).click(), hit.sig);
   const p2 = await until(() => el(page, (bb, l) => { const ps = (bb._layout(l).pins || []).map((p) => p.sig); return ps.length === 2 ? { ps, mods: bb._$.drawer.querySelectorAll('.tune .tmod').length, grips: bb._$.drawer.querySelectorAll('.tune .tpinw .tgrip').length, q: bb._$.drawer.querySelector('.tune .tfindq').value } : null; }, lid), 5000).catch(() => null);
   check('0.37.0 ... pinned from there it is a module too (what was typed stays), and with two pinned each has a grip', !!p2 && p2.ps.join() === [SIG, hit.sig].join() && p2.mods === 2 && p2.grips === 2 && p2.q === 'bed light', p2);
-  // dragged into order by its grip
+  // dragged into order by its grip (both in sight and clear of the pane's edges, where a drag scrolls)
+  await el(page, (bb) => { const pane = bb._$.drawer.querySelector('.tune'), w = bb._$.drawer.querySelector('.tune .tpinw'); pane.scrollTop += w.getBoundingClientRect().top - pane.getBoundingClientRect().top - 60; });
   const g = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tpinw')].map((x) => { const r = x.querySelector('.tgrip').getBoundingClientRect(), w = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: w.bottom, top: w.top }; }));
   await page.mouse.move(g[0].x, g[0].y);
   await page.mouse.down();
@@ -900,6 +916,11 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
   // ---- a step dragged by its grip among the steps of its list
   await editBox(page, K);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  // (0.39.0b6: the steps it is dragged among are in the middle of the pane, not at the edge that scrolls it)
+  await el(page, (bb) => { const l = [...bb._$.drawer.querySelectorAll('.tune .tline')].filter((x) => /^\["actions"/.test(x.dataset.key)); l[1].scrollIntoView({ block: 'center' }); });
+  // (0.39.0b8: once they sit still: what is known of a value comes under it when it is read, and moves the ones below)
+  const tops = () => el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => Math.round(x.getBoundingClientRect().top)).join());
+  await until(async () => { const was = await tops(); await new Promise((r) => setTimeout(r, 600)); return (await tops()) === was ? true : null; }, 10000).catch(() => null);
   const grips = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, grip: !!g, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, top: w.top, bottom: w.bottom }; }));
   const ga = grips.filter((g) => /^\["actions"/.test(g.key));
   check('0.37.0 (b10) a step with others beside it has a grip; one alone in its list (the only condition) has none', ga.length === 3 && ga.every((g) => g.grip) && grips.find((g) => g.key === P(['triggers', 0])).grip && grips.find((g) => g.key === P(['conditions', 0])).grip === false, grips);
@@ -911,6 +932,8 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
   const moved = (await draftOf(K)).actions.map((a) => a.action || 'delay');
   check('0.37.0 (b10) dragged by its grip to the end of its list (where it will go marked as it moves), the step is there in the unsaved changes; the trigger is no place to drop it', moved.join() === 'delay,light.turn_off,light.turn_on' && mark === '-,-,-,drag,-,after' && /change/.test(await foot()), { moved, mark });
   // ... and only among the steps of its own list: over a trigger (which has a grip of its own), nothing is marked and nothing moves
+  // (0.39.0b10: both in sight, clear of the pane's edges. Held near one it scrolls, and what is under the pointer is something else a moment later)
+  await el(page, (bb) => { const p = bb._$.drawer.querySelector('.tune'), t = p.querySelector('.tgrp[data-key="triggers"] .tline'); if (t) p.scrollTop += t.getBoundingClientRect().top - p.getBoundingClientRect().top - 90; });
   const g2 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, mid: w.top + w.height / 2 }; }));
   const from = g2.find((g) => /^\["actions",1\]/.test(g.key)), trig = g2.find((g) => /^\["triggers",0/.test(g.key));
   await page.mouse.move(from.x, from.y);
@@ -1005,6 +1028,33 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
 
 // 0.37.0 (Edit's code read before the release): a save is on its way (the snapshot before a session's first change can
 // take seconds) and a value is changed meanwhile. It was taken for saved though it was never written.
+// 0.39.0b10: seen on a real Home Assistant, whose editor for a step is taller than a phone's sheet: it opened under the fold
+test('0.39.0 Edit on a phone: a step that is opened comes into view, its top first', async ({ browser }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  await openFn(page, /garage/i);
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  await el(page, (b) => { const s = document.createElement('style'); s.textContent = '.tstepbox ha-selector{display:block;height:520px}'; b.shadowRoot.append(s); });
+  await editBox(page, 'automation.garage_left_open');
+  const lines = fbq(page, '.drawer .tune .tline [data-act="tune-st-open"]');
+  await lines.first().waitFor({ timeout: 8000 });
+  await lines.last().click();
+  const at = () => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'), x = t && t.querySelector('.tstep'); if (!x) return null; const r = x.getBoundingClientRect(), q = t.getBoundingClientRect(); return { top: Math.round(r.top - q.top), h: Math.round(r.height), room: Math.round(q.height) }; });
+  const z = await until(async () => { const v = await at(); return v && v.h > 500 && v.top >= -2 && v.top < v.room / 3 ? v : null; }, 4000).catch(() => null) || await at();
+  check('0.39.0b10 a step opened in Edit is in sight from its top, however tall Home Assistant\'s editor for it is', !!z && z.h > 500 && z.top >= -2 && z.top < z.room / 3, z);
+  // (after 0.39.0b14: seen under jitter) its editor comes after four seconds, and the list has moved by itself meanwhile: neither is the person
+  await fbq(page, '.drawer .tune .tstep [data-act="tune-st-open"]').first().click();
+  await until(() => el(page, (b) => (b._$.drawer.querySelector('.tune .tstep') ? null : true)), 4000);
+  await el(page, (b) => { const real = b._tuneStepReady.bind(b), box = () => b._$.drawer.querySelector('.tune'); b._tuneStepReady = async () => { await new Promise((r) => setTimeout(r, 4000)); box().scrollTop -= 6; return real(); }; });
+  await lines.last().click();
+  const late = await until(async () => { const v = await at(); return v && v.h > 500 && v.top >= -2 && v.top < v.room / 3 ? v : null; }, 9000).catch(() => null) || await at();
+  check('0.39.0b15 ... also when that editor takes its time, and what is above it has moved the list', !!late && late.h > 500 && late.top >= -2 && late.top < late.room / 3, late);
+  // what the person does ends it: scrolled away, it stays where they put it
+  await el(page, (b) => { const t = b._$.drawer.querySelector('.tune'); t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, composed: true })); t.scrollTop = 0; t.querySelector('.tstep').style.minHeight = '900px'; });
+  await page.waitForTimeout(300);
+  check('0.39.0b15 ... and once the person scrolls, it is theirs', await el(page, (b) => b._$.drawer.querySelector('.tune').scrollTop) === 0, await at());
+  await ctx.close();
+});
+
 test('0.37.0 Edit: a value changed while a save is on its way stays unsaved; what was written is what the save had', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
@@ -1329,6 +1379,147 @@ test('0.37.2 a setting\'s value: what Undo compares with is what was asked, when
   await fake.idle(300);
   check('0.37.2 (R1) ... and Redo sets it again', fake.states.get(id).state === '7.0', fake.states.get(id).state);
   await ctx.close();
+});
+
+
+// 0.39.0 evidence beside a step: a trigger or condition on one entity is held against that entity's recorded week as it is
+// written now, and said under its line; said again as its wait or its threshold is typed, with the panel not drawn again
+test('0.39.0 Edit: what the past week shows under a step, said again as its values change', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_evid', DOOR = 'binary_sensor.movement_backyard', TEMP = 'sensor.fb_hall', COVER = 'cover.garage_door';
+  await fake.setState(TEMP, '21', { friendly_name: 'Hall temperature', unit_of_measurement: '°C' });
+  await addPiece(page, fake, K, {
+    alias: 'Hall: evidence', mode: 'single',
+    triggers: [{ trigger: 'state', entity_id: DOOR, to: 'on', for: '00:05:00' }, { trigger: 'numeric_state', entity_id: TEMP, above: 20 }, { trigger: 'time', at: '07:00:00' }],
+    conditions: [{ condition: 'state', entity_id: COVER, state: 'closed' }, { condition: 'template', value_template: '{{ now().hour > 6 }}' }],
+    actions: [{ delay: { seconds: 30 } }, { action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }],
+  }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  // the integration's own record of its stops: three by the first condition and two by the second in the last three days,
+  // one five days ago, one longer ago than is looked at, and one of another automation
+  const ago = (d) => Date.now() / 1000 - d * 86400;
+  fake.activity = { stops: { [K]: [[ago(9), 'condition/0'], [ago(5), 'condition/0'], [ago(2.5), 'condition/0'], [ago(2), 'condition/1'], [ago(1.5), 'condition/0'], [ago(1), 'condition/1'], [ago(0.5), 'condition/0']], 'automation.other': [[ago(1), 'condition/0']] } };
+  // the week: movement three times (2, 8 and 30 minutes); 18 → 22 → 19 → 25 → 20 degrees; the door closed three quarters of it
+  const M = 60, H = 3600;
+  fake.history = (from, to) => {
+    const f = from / 1000, span = (to - from) / 1000;
+    return {
+      [DOOR]: [['off', 0], ['on', H], ['off', H + 2 * M], ['on', 5 * H], ['off', 5 * H + 8 * M], ['on', 9 * H], ['off', 9 * H + 30 * M]].map(([s, t]) => ({ s, a: {}, lu: f + t })),
+      [TEMP]: [18, 22, 19, 25, 20].map((s, i) => ({ s: String(s), a: {}, lu: f + i * H })),
+      [COVER]: [{ s: 'closed', a: {}, lu: f }, { s: 'open', a: {}, lu: f + span * 0.75 }],
+    };
+  };
+  const asked = () => fake.calls.filter((c) => c.type === 'history/history_during_period' || (c.msg && c.msg.type === 'history/history_during_period')).length;
+  const open = async () => {
+    await el(page, (bb) => bb._closeDrawer());
+    await until(() => el(page, (bb, k) => { if (!bb._model || !bb._model.nodes.has(k)) return null; bb._select(k); return true; }, K), 8000);
+    await barAct(page, 'tune');
+    await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  };
+  const evs = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const e = x.querySelector('.tev'); return e ? e.textContent.trim() : null; }));
+
+  // a home without Home Assistant's history: nothing is asked, nothing is said
+  const hadHistory = fake.config.components || [];
+  fake.config.components = hadHistory.filter((x) => x !== 'history');
+  await fake.setState(TEMP, '21', { friendly_name: 'Hall temperature', unit_of_measurement: '°C', x: 0 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? null : true)), 5000);
+  const n0 = asked();
+  await open();
+  await page.waitForTimeout(400);
+  const none = await evs();
+  check('0.39.0 without Home Assistant\'s history none is asked for and no step is held against it', none.length === 7 && [0, 1, 2, 5, 6].every((i) => !none[i]) && asked() === n0, { none, asked: asked() - n0 });
+  // (what the integration recorded needs no history)
+  check('0.39.0 ... a condition still says how often it stopped the automation: that is the integration\'s own record, kept as it happens', /^Past 7 days: this condition stopped the automation 4 times\.$/.test(none[3] || '') && /^Past 7 days: this condition stopped the automation 2 times\.$/.test(none[4] || ''), none);
+
+  fake.config.components = hadHistory.filter((x) => x !== 'history').concat('history');
+  await fake.setState(TEMP, '21', { friendly_name: 'Hall temperature', unit_of_measurement: '°C', x: 1 });
+  await until(() => el(page, (b) => ((b._hass.config.components || []).includes('history') ? true : null)), 5000);
+  await open();
+  const got = await until(async () => { const e = await evs(); return e[0] ? e : null; }, 8000);
+  const ev = got || await evs();
+  check('0.39.0 under a trigger with a wait: how often it happened in the past week, how often it lasted the wait, and the longest',
+    !!ev[0] && /^Past 7 days: this happened 3 times\. 2 times it lasted 5 min or longer \(the longest: 30 min\)\.$/.test(ev[0]), ev);
+  check('0.39.0 ... under a threshold: how often it was crossed, and between what the number was', !!ev[1] && /^Past 7 days: this happened 2 times\. Hall temperature was between 18(\.0)?( ?°C)? and 25(\.0)?( ?°C)?\.$/.test(ev[1]), ev);
+  check('0.39.0 ... under a condition: how much of the time it was true, and how often it stopped the automation', !!ev[3] && /^Past 7 days: this was true 75% of the time\. This condition stopped the automation 4 times\.$/.test(ev[3]), ev);
+  check('0.39.0 ... a condition the history can\'t speak to (a template) says the stops alone', /^Past 7 days: this condition stopped the automation 2 times\.$/.test(ev[4] || ''), ev);
+  check('0.39.0 ... a time, a wait among the actions and an action say nothing: the past can\'t speak to them', ev[2] === null && ev[5] === null && ev[6] === null, ev);
+  const shape = await el(page, (b) => { const l = b._$.drawer.querySelector('.tune .tline.hasev'), e = l.querySelector('.tev'), t = l.querySelector('.tlt'); return { last: l.lastElementChild.matches('.tpin'), under: e.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1, wide: e.getBoundingClientRect().width > l.getBoundingClientRect().width * 0.8, inTlt: !!t.querySelector('.tev'), icon: !!e.querySelector('ha-icon[aria-hidden="true"]') }; });
+  check('0.39.0 ... it stands under the step\'s own words across the line, the pin still the last thing on the line', shape.last && shape.under && shape.wide && !shape.inTlt && shape.icon, shape);
+  const once = asked();
+  check('0.39.0 ... read once for the steps that are open, for their entities only', once - n0 === 1 && (() => { const c = fake.calls.filter((x) => (x.msg || x).type === 'history/history_during_period').pop(); const ids = ((c.msg || c).entity_ids || []).slice().sort(); return ids.join() === [DOOR, COVER, TEMP].sort().join(); })(), { n: once - n0 });
+
+  // typed: said again for the value as it is now, in the same input (the panel isn't drawn again), with nothing read again
+  const inp = (pathArr, extra = '') => `.tune [data-p='${JSON.stringify(pathArr)}']${extra}`;
+  const put = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i._fbSame = true; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
+  await put(inp(['triggers', 0, 'for'], '[data-u="n"]'), '10');
+  const e10 = await until(async () => { const e = await evs(); return e[0] && /10 min/.test(e[0]) ? e : null; }, 3000) || await evs();
+  check('0.39.0 the wait made longer: fewer of the times lasted it, said at once', /this happened 3 times\. Once it lasted 10 min or longer \(the longest: 30 min\)\.$/.test(e10[0] || ''), e10);
+  await put(inp(['triggers', 0, 'for'], '[data-u="n"]'), '45');
+  const e45 = await until(async () => { const e = await evs(); return e[0] && /45 min/.test(e[0]) ? e : null; }, 3000) || await evs();
+  check('0.39.0 ... longer than it ever lasted: it never did, and the longest it was is said', /this happened 3 times\. It never lasted 45 min \(the longest: 30 min\)\.$/.test(e45[0] || ''), e45);
+  await put(inp(['triggers', 1, 'above']), '23');
+  const e23 = await until(async () => { const e = await evs(); return e[1] && /once/.test(e[1]) ? e : null; }, 3000) || await evs();
+  check('0.39.0 the threshold raised: crossed less often', /this happened once\. Hall temperature was between/.test(e23[1] || ''), e23);
+  await put(inp(['triggers', 1, 'above']), '30');
+  const e30 = await until(async () => { const e = await evs(); return e[1] && /didn/.test(e[1]) ? e : null; }, 3000) || await evs();
+  check('0.39.0 ... above anything it was: it didn\'t happen', /^Past 7 days: this didn't happen\. Hall temperature was between/.test(e30[1] || ''), e30);
+  const same = await el(page, (b, sel) => { const i = b._$.drawer.querySelector(sel); return { same: !!(i && i._fbSame), focus: b.shadowRoot.activeElement === i || (b._$.drawer.getRootNode().activeElement === i) }; }, inp(['triggers', 1, 'above']));
+  check('0.39.0 ... the input typed into is the one still there, and nothing was read again', same.same && asked() === once, { same, asked: asked() - once });
+
+  // its configuration changed three days ago: the stops before that were at the steps of another configuration
+  fake.activity.edited = { [K]: ago(3) };
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const ed = await until(async () => { const e = await evs(); return /past 3 days/i.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0 an automation changed three days ago: its conditions\' stops are counted from then, and say so', /this was true 75% of the time\. This condition stopped the automation 3 times in the past 3 days\.$/.test(ed[3] || '') && /^Past 3 days: this condition stopped the automation 2 times\.$/.test(ed[4] || ''), ed);
+  // (0.39.0b11, U12) it stopped so often that only those since a day ago are kept: counted from there, and said; more than anybody saw: at least
+  fake.activity.edited = {}; fake.activity.stops_cut = { [K]: ago(1.2) };
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const cu = await until(async () => { const e = await evs(); return /only the last few hundred/i.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0b11 earlier stops aren\'t kept any more: the count is since the first of those that are, and says so', /this was true 75% of the time\. Since [^.]*\d+:\d\d[^.]*, this condition stopped the automation once\. \(Only the last few hundred stops are kept\.\)$/.test(cu[3] || ''), cu);
+  fake.activity.stops_cut = {}; fake.activity.days = { [K]: { [fake.day()]: [0, 0, 0, 5, 1] } };
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const al = await until(async () => { const e = await evs(); return /at least/.test(e[3] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0b11 ... more of them than anybody saw: at least so many', /This condition stopped the automation at least 4 times\.$/.test(al[3] || ''), al);
+  fake.activity.days = {}; fake.activity.edited = { [K]: ago(3) };
+  // (0.39.0b11, U09) a sensor that gave no number all week is nothing to go by, and one that was away for part of it says for how long
+  const hist0 = fake.history, away = (rows) => { fake.history = (from, to) => Object.assign(hist0(from, to), { [TEMP]: rows.map(([s, h]) => ({ s, a: {}, lu: from / 1000 + h * H })) }); };
+  away([['unavailable', 0], ['unknown', 5]]);
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const no = await until(async () => { const e = await evs(); return /no number/.test(e[1] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0b11 no number at all is nothing to go by, never "this didn\'t happen"', no[1] === 'Past 7 days: Hall temperature gave no number in that time, so there is nothing to go by.', no);
+  away([['18', 0], ['35', 2], ['unavailable', 3], ['18', 51]]);
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  const pa = await until(async () => { const e = await evs(); return /isn't known|wasn't known/.test(e[1] || '') ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0b11 ... and for how long it wasn\'t known is said with what is', /^Past 7 days: this happened once\. Hall temperature was between .* For 2 d(ays)?( 0 h)? of that, what it was isn't known\.$/.test(pa[1] || ''), pa);
+  fake.history = hist0;
+  await el(page, (b) => { b._tune.ev.at = 0; b._tuneDraw(); });
+  await until(async () => { const e = await evs(); return /past 3 days/i.test(e[3] || '') && /between/.test(e[1] || '') ? e : null; }, 5000).catch(() => null);
+  // switched off in what isn't saved yet, it is no longer the condition the count was of
+  await stepAct(page, ['conditions', 0], 'tune-on');
+  const off = await until(async () => { const e = await evs(); return e[3] != null && !/stopped/.test(e[3]) ? e : null; }, 5000).catch(() => null) || await evs();
+  check('0.39.0 a condition changed in what isn\'t saved yet no longer says the count: it was of the condition as saved', /^Past 7 days: this was true 75% of the time\.$/.test(off[3] || '') && /stopped the automation 2 times/.test(off[4] || ''), off);
+  await ctx.close();
+});
+
+// 0.39.0b10 Edit of a function with no number and no time in it was a line of words and an Arrange that arranged nothing: each of its
+// parts gives a step to pin, and Arrange comes with the first pin
+test('0.39.0 Edit with nothing pinned gives each part a step to pin, and Arrange comes with the first pin', async ({ browser }) => {
+  const { page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await fbq(page, '.drawer .tune [data-key^="start|"]').first().waitFor({ timeout: 8000 }).catch(() => null);
+  const see = () => el(page, (b, l) => { const t = b._$.drawer.querySelector('.tune'); return { parts: [...t.querySelectorAll('[data-key^="start|"]')].map((x) => ({ k: x.dataset.key.slice(6), pins: x.querySelectorAll('[data-act="tune-pin"]').length, all: !!x.querySelector('[data-act="tune-open"]') })), says: (t.querySelector('.tune > p.muted') || t.querySelector('p.muted') || { textContent: '' }).textContent, arrange: !!t.querySelector('[data-act="tune-cfg"]'), pinned: (b._layout(l).pins || []).length }; }, lid);
+  const a = await see(), items = await el(page, (b) => b._tune.cur.items.filter((t) => t.base && t.ro !== 'yaml').length);
+  check('0.39.0b10 each part is there with one step to pin and the way to all of it, and it says what a pin is for; there is no Arrange yet', a.parts.length === items && items >= 3 && a.parts.every((p) => p.pins === 1 && p.all) && /Pin a step you change often, and it stays here, at the top/.test(a.says) && !a.arrange, { a, items });
+  if (a.parts.length) await fbq(page, '.drawer .tune [data-key^="start|"] [data-act="tune-pin"]').first().click();
+  const c = await until(async () => { const v = await see(); return v.pinned === 1 && v.arrange ? v : null; }, 5000).catch(see);
+  check('0.39.0b10 ... the first pin made: Arrange is there', c.pinned === 1 && c.arrange, c);
+  await el(page, (b) => b._undo());
+  const d = await until(async () => { const v = await see(); return v.pinned === 0 && v.parts.length ? v : null; }, 5000).catch(see);
+  check('0.39.0b10 ... and gone again with it', !d.arrange && d.parts.length === items, d);
+  check('0.39.0b10 Edit with nothing pinned: no errors', page.logs.length === 0, page.logs);
 });
 
 test.afterAll(() => done());

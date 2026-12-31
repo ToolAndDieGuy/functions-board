@@ -1,4 +1,4 @@
-import { T, TPL_KINDS, btn, page, dialogFoot, errText, esc, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart } from '../lib/index.js';
+import { T, TPL_KINDS, btn, page, dialogFoot, errText, esc, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart, leadKept, dateText } from '../lib/index.js';
 import { wizardPartQuestions } from './wizard/questions.js';
 import { wizardPartAnswers } from './wizard/answers.js';
 import { GOALS, isNum, toCrow, badWindow } from './wizard/words.js';
@@ -87,7 +87,6 @@ export const wizardPart = joinPart('wizard', {
           'tw-better': (el) => { window.open('/config/helpers/add?domain=' + encodeURIComponent(el.dataset.v), '_blank', 'noopener'); },
           'tw-from-box': () => { if (this._sel) this._twFromBox(this._sel); },
           // (0.37.0) from the sandbox back to the template being made
-          'tw-back': () => { this._closeDrawer(); this._showPage({ page: 'studio', parts: [] }); },
         },
         change: (t) => this._twChange(t),
         input: (t) => this._twInput(t),
@@ -353,7 +352,7 @@ export const wizardPart = joinPart('wizard', {
     _twShow() {
       const tw = this._tsw, m = this._$.page;
       if (!tw) return;
-      m.innerHTML = page({ help: 'template-studio', cls: 'twdlg', title: tw.key ? T('tw_h_of', { name: esc(tw.name) }) : '', lead: T('tw_lead'),
+      m.innerHTML = leadKept(m, page({ phone: this._compact, help: 'template-studio', cls: 'twdlg', title: tw.key ? T('tw_h_of', { name: esc(tw.name) }) : '', lead: T('tw_lead'),
         body: `<div class="twmodebar"></div>
           <div class="twgrid">
             <div class="twnowbox" aria-live="polite"></div>
@@ -366,7 +365,7 @@ export const wizardPart = joinPart('wizard', {
             btn({ kind: 'text', act: 'tw-sandbox', icon: 'mdi:flask-outline', text: T('tw_try_sandbox'), title: T('tw_try_sandbox_t') })],
           cancel: false, primary: { act: 'tw-save', text: tw.entryId ? T('tw_update') : T('tw_save'), disabled: true }, reason: ' ',
         }),
-      });
+      }));
       this._twDraw();
     },
 
@@ -499,12 +498,12 @@ export const wizardPart = joinPart('wizard', {
       if (st === 'unavailable') return T('tw_unavailable');
       if (st === 'unknown' || st == null) return T('tw_unknown');
       if (type === 'bool') return st === 'on' || st === 'locked' || st === 'open' ? T('tw_on') : T('tw_off');
-      if (type === 'timestamp') { const d = new Date(st); return Number.isNaN(+d) ? st : d.toLocaleString(); }
+      if (type === 'timestamp') { const d = new Date(st); return Number.isNaN(+d) ? st : dateText(+d); }
       const u = pv.attributes && pv.attributes.unit_of_measurement;
       return u ? `${st} ${u}` : st;
     },
     _twShown(r, type) {
-      if (type === 'timestamp' && r) { const d = new Date(r); return Number.isNaN(+d) ? String(r) : d.toLocaleString(); }
+      if (type === 'timestamp' && r) { const d = new Date(r); return Number.isNaN(+d) ? String(r) : dateText(+d); }
       if (type === 'yesno') return r === true || r === 'True' ? T('tw_yes') : T('tw_no');
       if (r == null || r === 'None') return T('tw_unknown');
       if (type === 'bool' || typeof r === 'boolean') return r === true || r === 'True' ? T('tw_on') : T('tw_off');
@@ -708,12 +707,13 @@ export const wizardPart = joinPart('wizard', {
           attributes: Object.assign({ friendly_name: name }, helper.flow.unit_of_measurement ? { unit_of_measurement: helper.flow.unit_of_measurement } : {}, helper.flow.device_class ? { device_class: helper.flow.device_class } : {}),
           last_changed: now, last_updated: now, context: {},
         },
-        derived: { rule: { kind: 'template', state: made.state, availability: avail }, reads },
+        derived: { rule: Object.assign({ kind: 'template', state: made.state, availability: avail }, Object.fromEntries(['unit_of_measurement', 'device_class', 'state_class', 'delay_on', 'delay_off', 'auto_off'].filter((k) => helper.flow[k]).map((k) => [k, helper.flow[k]]))), reads },
       };
       await this._twPreviewStop();
       this._pageToBoard();
-      await this._openSandbox({ extra, studio: true });
-      this._toast(T('tw_sbx_started', { name }));
+      await this._openSandbox({ extra, studio: true, from: { word: T('tw_back_studio'), at: { page: 'studio' } } });
+      // (gone from again before it was up: what is said of it would be said over where they are now)
+      if (this._sbxOn()) this._toast(T('tw_sbx_started', { name }));
     },
     _twYamlText() { return this._twHelper().yaml; },
     async _twYaml() {

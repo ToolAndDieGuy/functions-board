@@ -1,39 +1,32 @@
-style {153580 chars, #d281dc9c}
+style {200234 chars, #d692f6d4}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
       button.lbtn data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
+      button.lbtn data-act="fm-open" title="How your functions depend on each other"
+        ha-icon icon="mdi:map-outline"
+        span.lbt | Map
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
       button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
-      button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
-        ha-icon icon="mdi:label-multiple-outline"
-        span.lbt | Labels
-      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
-        ha-icon icon="mdi:camera-timer"
-        span.lbt | Snapshots
-      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
-        ha-icon icon="mdi:swap-horizontal-bold"
-        span.lbt | Replace entity / device
-      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
-        ha-icon icon="mdi:code-braces-box"
-        span.lbt | Template Studio
-      button.lbtn data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
-        ha-icon icon="mdi:file-document-multiple-outline"
-        span.lbt | Blueprints
+      button.lbtn.navmore aria-expanded="false" data-act="nav-more" title="Labels, snapshots, replace, Template Studio and blueprints"
+        ha-icon icon="mdi:tools"
+        span.lbt | Tools
+        ha-icon icon="mdi:chevron-down"
     div.lhead
       span | Functions
       span
         button data-act="newfn" title="New empty function"
           ha-icon icon="mdi:plus"
-    div.lfind
+    button.lfind aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
+      span | Find or do anything…
+      kbd aria-hidden="true" | /
     div.fns
       div.fnrow
         button.fn data-fn="furnace_filter"
@@ -81,6 +74,8 @@ div.board.m-panel.pc.sbx
         ha-icon icon="mdi:menu"
       button.ib data-act="togglelist" title="Show or hide the list of functions"
         ha-icon icon="mdi:format-list-bulleted"
+      button.ib.palb aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
+        ha-icon icon="mdi:magnify"
       div.title
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
@@ -214,12 +209,12 @@ div.board.m-panel.pc.sbx
               title | Garage: restart timer when reopened changes Garage open timer (start)
           svg.flowx aria-hidden="true"
           div.nodes aria-label="Boxes: arrow keys follow the arrows, Enter opens, Space shows the actions" role="group"
-            div.d-script.member.node aria-label="Script Close garage not run in the sandbox yet. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — not run in the sandbox yet"
+            div.d-script.member.node aria-label="Script Close garage Not run in the sandbox yet. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — Not run in the sandbox yet"
               span.tag | Script
               ha-icon.ic icon="mdi:garage"
               div.txt
                 div.name | Close garage
-                div.sub | not run in the sandbox yet
+                div.sub | Not run in the sandbox yet
               span.pl.port data-y="9" style="top:9px"
               span.port.pr data-y="9" style="top:9px"
               span.pl.port data-y="27" style="top:27px"
@@ -345,18 +340,27 @@ Related, not in this function. Select it to add it."
         div.outline data-act="ol-bg" hidden style="right: #;"
         div.empty hidden
           div.welcome
-            ha-icon icon="mdi:sitemap-outline"
             h2 | Welcome to Functions
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
-            ol
-              li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
-              li | Or start a and build it with Home Assistant's own editors.
-                b | new function
-              li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
+            div.wex aria-label="An example: the motion sensor in the hall starts an automation, which turns on the light there" role="img"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:motion-sensor"
+                b | Hall motion
+                small | starts it
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:robot-outline"
+                b | Hall light on motion
+                small | decides
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:lightbulb-on-outline"
+                b | Hall light
+                small | is turned on
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
+            p.muted | Sort into functions finds the ones already in your setup, and shows them before anything is written.
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
@@ -370,10 +374,12 @@ Related, not in this function. Select it to add it."
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
-        div.zoom
+        div.zoom style="right: #;"
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
+          button data-act="fit-sel" hidden title="Fit the box picked and what it is joined to"
+            ha-icon icon="mdi:image-filter-center-focus"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
           button.lgt data-act="legend" | Key
@@ -387,8 +393,9 @@ Related, not in this function. Select it to add it."
         div.ttip hidden
       div.drawer.sbxd aria-label="Sandbox · Garage" role="complementary"
         div.dhead
-          span.dtitle | Sandbox · Garage
-          span.sbclock title="The sandbox clock: <dur> ahead of when it started (America/New_York) · the sun is down" | <day>, <date>, <time>
+          span.dtw
+            span.dtitle | Sandbox · Garage
+            span.sbclock title="The sandbox clock: <dur> ahead of when it started (America/New_York) · the sun is down" | <day>, <date>, <time>
           button.fbb.fbb-icon aria-label="What the sandbox is for, and what it can't show you" data-act="sbx-about" title="What the sandbox is for, and what it can't show you" type="button"
             ha-icon icon="mdi:information-outline"
           button.fbb.fbb-icon aria-label="Start over from your home's current states" data-act="sbx-reset" title="Start over from your home's current states" type="button"
@@ -398,6 +405,7 @@ Related, not in this function. Select it to add it."
           button.fbb.fbb-icon aria-label="Close the sandbox: the board shows your home again" data-act="close" title="Close the sandbox: the board shows your home again" type="button"
             ha-icon icon="mdi:close"
         div.ibarh
+        div.sbcmp hidden
         div.dbg.sbx
           div.sbviews aria-label="The sandbox's two views" role="tablist"
             button aria-selected="true" data-act="sbx-view" data-v="do" role="tab" tabindex="0" | Do
@@ -448,7 +456,7 @@ Related, not in this function. Select it to add it."
                   span.sbf
                     select.sbsel.sbval-sel aria-label="state" data-f="sbval" ·value="on"
                       option value="on" | on · a condition in Garage: left open
-                      option value="off" | off (now)
+                      option value="off" | off (now) · its other state
                       option value="unavailable" | unavailable
                       option value="unknown" | unknown
                       option value="other" | Other…
@@ -611,22 +619,31 @@ Related, not in this function. Select it to add it."
           div.dtl.sbpane.sbst hidden role="tabpanel"
           div.dtl.sbex.sbpane hidden role="tabpanel"
           div.dtl.sbcov.sbpane hidden role="tabpanel"
-          div.dtl.fchk.sbchk.sbpane data-sig="|false|0" hidden role="tabpanel"
-            div.fchead
-              p.fclead | This function's saved checks. Do something in the sandbox, then to keep it and what came of it.
+          div.dtl.fchk.sbchk.sbpane data-sig="|false" hidden role="tabpanel"
+            div.ckempty
+              p | No saved checks yet. Do something here, then keeps it and what came of it, to be played again whenever this function changes.
                 b | Save as a check
-              div.fcbtns
-                button.fbb.fbb-text data-act="chk-save" disabled title="Do something in the sandbox first; the run is what gets kept" type="button"
+              div.racts
+                button.fbb.fbb-secondary data-act="chk-save" disabled title="Do something in the sandbox first; the run is what gets kept" type="button"
                   ha-icon icon="mdi:content-save-check-outline"
                   span | Save as a check
+                button.fbb.fbb-secondary data-act="chk-explore" title="Opens the sandbox and looks for a way to run each automation and script here. Keep what it finds as checks." type="button"
+                  ha-icon icon="mdi:compass-outline"
+                  span | Find scenarios with Explore
                 button.fbb.fbb-text data-act="chk-import" title="Import a check someone shared (pasted as text)" type="button"
                   ha-icon icon="mdi:import"
                   span | Import
-            p.muted.pad | No saved checks yet.
-      button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
+            section.fnrules aria-labelledby="fbckrules" data-key="fnrules"
+              div.frhead
+                h4 | Rules
+                  span.muted | none yet. What must always hold here, whatever is tried
+                button.fbb.fbb-text data-act="rules-edit" data-add="1" type="button"
+                  ha-icon icon="mdi:plus"
+                  span | Add a rule
+      button.shgrip.side aria-expanded="false" aria-label="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" data-act="sheet-size" title="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" type="button"
         i
       div.page hidden
-      div.toast aria-live="polite" hidden role="status"
+      div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

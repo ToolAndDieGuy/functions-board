@@ -1,39 +1,32 @@
-style {153580 chars, #d281dc9c}
+style {200234 chars, #d692f6d4}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
       button.lbtn data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
+      button.lbtn data-act="fm-open" title="How your functions depend on each other"
+        ha-icon icon="mdi:map-outline"
+        span.lbt | Map
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
       button.cur.lbtn aria-current="page" data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
-      button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
-        ha-icon icon="mdi:label-multiple-outline"
-        span.lbt | Labels
-      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
-        ha-icon icon="mdi:camera-timer"
-        span.lbt | Snapshots
-      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
-        ha-icon icon="mdi:swap-horizontal-bold"
-        span.lbt | Replace entity / device
-      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
-        ha-icon icon="mdi:code-braces-box"
-        span.lbt | Template Studio
-      button.lbtn data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
-        ha-icon icon="mdi:file-document-multiple-outline"
-        span.lbt | Blueprints
+      button.lbtn.navmore aria-expanded="false" data-act="nav-more" title="Labels, snapshots, replace, Template Studio and blueprints"
+        ha-icon icon="mdi:tools"
+        span.lbt | Tools
+        ha-icon icon="mdi:chevron-down"
     div.lhead
       span | Functions
       span
         button data-act="newfn" title="New empty function"
           ha-icon icon="mdi:plus"
-    div.lfind
+    button.lfind aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
+      span | Find or do anything…
+      kbd aria-hidden="true" | /
     div.fns
       div.fnrow
         button.fn data-fn="furnace_filter"
@@ -81,6 +74,8 @@ div.board.m-panel.onpage.pc
         ha-icon icon="mdi:menu"
       button.ib data-act="togglelist" title="Show or hide the list of functions"
         ha-icon icon="mdi:format-list-bulleted"
+      button.ib.palb aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
+        ha-icon icon="mdi:magnify"
       div.title
         ha-icon icon="mdi:heart-pulse"
         div.tt
@@ -352,18 +347,27 @@ Related, not in this function. Select it to add it."
         div.outline data-act="ol-bg" hidden
         div.empty hidden
           div.welcome
-            ha-icon icon="mdi:sitemap-outline"
             h2 | Welcome to Functions
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
-            ol
-              li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
-              li | Or start a and build it with Home Assistant's own editors.
-                b | new function
-              li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
+            div.wex aria-label="An example: the motion sensor in the hall starts an automation, which turns on the light there" role="img"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:motion-sensor"
+                b | Hall motion
+                small | starts it
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:robot-outline"
+                b | Hall light on motion
+                small | decides
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:lightbulb-on-outline"
+                b | Hall light
+                small | is turned on
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
+            p.muted | Sort into functions finds the ones already in your setup, and shows them before anything is written.
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
@@ -379,8 +383,10 @@ Related, not in this function. Select it to add it."
         div.edgebar hidden
         div.zoom
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
+          button data-act="fit-sel" hidden title="Fit the box picked and what it is joined to"
+            ha-icon icon="mdi:image-filter-center-focus"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
           button.lgt data-act="legend" | Key
@@ -404,67 +410,10 @@ Related, not in this function. Select it to add it."
               ha-icon icon="mdi:help-circle-outline"
           div.dbd
             div.hhbody
-              section.fbsec data-key="run"
-                h4 | Check every function
-                p.vnote | Replays each function's saved checks in the sandbox, one function after another. Nothing is sent to your devices. Worth doing after Home Assistant updates.
-                p.hhnone.muted | No function has saved checks yet. Save one from the sandbox, and it can be checked here.
               div.fbtabs.hhtabs aria-label="Home health" role="tablist"
-                button aria-selected="false" data-act="hh-tab" data-v="conf" role="tab" type="button" | Conflicts
-                  span.fbn | 0
-                button aria-selected="false" data-act="hh-tab" data-v="logic" role="tab" type="button" | What can't work as written
-                  span.fbn | 0
-                button aria-selected="false" data-act="hh-tab" data-v="tpl" role="tab" type="button" | Templates
-                  span.fbn | 0
-                button aria-selected="false" data-act="hh-tab" data-v="gone" role="tab" type="button" | Reading what's gone
-                  span.fbn | 0
-                button aria-selected="false" data-act="hh-tab" data-v="orph" role="tab" type="button" | Nothing uses
-                  span.fbn | 0
                 button.on aria-selected="true" data-act="hh-tab" data-v="cfg" role="tab" type="button" | Configuration
                   span.fbn | 1
-                button aria-selected="false" data-act="hh-tab" data-v="runs" role="tab" type="button" | Runs
-                  span.fbn | 0
-                button aria-selected="false" data-act="hh-tab" data-v="park" role="tab" type="button" | Parked and kept
-                  span.fbn | 0
-              label.hhpick
-                span.srt | Section
-                select.hhsel aria-label="Section" ·value="cfg"
-                  option value="conf" | Conflicts (0)
-                  option value="logic" | What can't work as written (0)
-                  option value="tpl" | Templates (0)
-                  option value="gone" | Reading what's gone (0)
-                  option value="orph" | Nothing uses (0)
-                  option selected value="cfg" | Configuration (1)
-                  option value="runs" | Runs (0)
-                  option value="park" | Parked and kept (0)
-              section.fbsec.hhpanel aria-label="Conflicts" data-key="conf" hidden role="tabpanel"
-                h4 | Conflicts
-                  span.hhn | 0
-                p.vnote | Two automations that start from the same thing and command the same device opposite ways, or to different values. Their conditions may keep them apart: then it's fine.
-                p.hhnone.muted | No two automations start from the same thing and pull one device two ways.
-              section.fbsec.hhpanel aria-label="What can't work as written" data-key="logic" hidden role="tabpanel"
-                h4 | What can't work as written
-                  span.hhn | 0
-                p.vnote | Steps that ask for something that can't happen: a state an entity is never in, an action handed a different kind of entity, a condition waiting for a trigger ID no trigger has, an attribute the entity hasn't had in the recorder's history. Each is worth a look in Home Assistant's editor.
-                p.hhnone.muted | Nothing found that can't work as written.
-              section.fbsec.hhpanel aria-label="Templates" data-key="tpl" hidden role="tabpanel"
-                h4 | Templates
-                  span.hhn | 0
-                p.vnote | The 0 templates in automations and scripts, read by Home Assistant's own Jinja and checked as Template Studio checks one: what stops them with an error, or makes them give the wrong answer.
-                p.hhnone.muted | Nothing found in any template.
-                section.fbsec data-key="true"
-                  h4 | Not true in a while
-                    span.hhn | 0
-                  p.hhnone.muted | Your home has no template binary sensors or template triggers.
-              section.fbsec.hhpanel aria-label="Reading what's gone" data-key="gone" hidden role="tabpanel"
-                h4 | Reading what's gone
-                  span.hhn | 0
-                p.vnote | Groups, scenes, helpers and dashboards that name entities Home Assistant doesn't have any more. (Automations and scripts that do are under Configuration, or in their function's Problems.)
-                p.hhnone.muted | Nothing reads anything that's gone.
-              section.fbsec.hhpanel aria-label="Nothing uses" data-key="orph" hidden role="tabpanel"
-                h4 | Nothing uses
-                  span.hhn | 0
-                p.vnote | Nothing the board looked through names these: 13 automations and scripts, the helpers that read others, groups and scenes, your dashboards (each made by Home Assistant itself, so none names a helper). You may still use one by hand, or another integration may.
-                p.hhnone.muted | Every helper is used by something the board looked through.
+                button aria-selected="false" data-act="hh-tab" data-v="clear" role="tab" type="button" | Nothing found in 7 more
               section.fbsec.hhpanel aria-label="Configuration" data-key="cfg" role="tabpanel"
                 h4 | Configuration
                   span.hhn | 1
@@ -479,21 +428,74 @@ Related, not in this function. Select it to add it."
                     button.fbb.fbb-text data-act="hh-edit" data-key="automation.garage_restart_timer_when_reopened" type="button"
                       ha-icon icon="mdi:pencil-outline"
                       span | Open
-              section.fbsec.hhpanel aria-label="Runs" data-key="runs" hidden role="tabpanel"
-                h4 | Runs
-                  span.hhn | 0
-                p.vnote | From the last few runs Home Assistant keeps of each automation.
-                p.hhnone.muted | No kept run ended in an error, was skipped, or came too fast.
-              section.fbsec.hhpanel aria-label="Parked and kept" data-key="park" hidden role="tabpanel"
-                h4 | Parked and kept
-                  span.hhn | 0
-                p.vnote | What making a version active parked, by function. A piece no saved version has, or an automation that is on while parked, is marked: nothing will put the first back, and the second runs outside any function.
-                p.hhnone.muted | Nothing is parked.
-                h5.kepth | Kept copies
-                  span.hhn | 0
-                p.vnote | Before the board deletes something from Home Assistant, it keeps a copy. A copy stays until you make it again or throw it away.
-                p.hhnone.muted | No copies are kept.
-      div.toast aria-live="polite" hidden role="status"
+                    button.fbb.fbb-text aria-label="Dismiss: Garage: restart timer when reopened is set up in YAML without an id: Home Assistant keeps no record of its runs, and it can't be edited in the UI." data-act="hh-dis" data-k="found:1pogevqi|automation.garage_restart_timer_when_reopened" title="Stop counting this one, here and on Home, on every board. It's listed again if what was found changes" type="button"
+                      ha-icon icon="mdi:eye-off-outline"
+                      span | Dismiss
+              section.hhclear.hhpanel aria-label="Nothing found in 7 more" data-key="clear" hidden role="tabpanel"
+                details.fbfold.hhempty data-key="e-conf"
+                  summary | Conflicts
+                  section.fbsec data-key="conf"
+                    h4 | Conflicts
+                      span.hhn | 0
+                    p.vnote | Two automations that start from the same thing and command the same device opposite ways, or to different values. Their conditions may keep them apart: look into one to see whether it happens. If it is meant, say so and it isn't listed again.
+                    p.hhnone.muted | No two automations start from the same thing and pull one device two ways.
+                details.fbfold.hhempty data-key="e-logic"
+                  summary | What can't work as written
+                  section.fbsec data-key="logic"
+                    h4 | What can't work as written
+                      span.hhn | 0
+                    p.vnote | Steps that ask for something that can't happen: a state an entity is never in, an action handed a different kind of entity, a condition waiting for a trigger ID no trigger has, an attribute the entity hasn't had in the recorder's history. Each is worth a look in Home Assistant's editor.
+                    p.hhnone.muted | Nothing found that can't work as written.
+                details.fbfold.hhempty data-key="e-tpl"
+                  summary | Templates
+                  section.fbsec data-key="tpl"
+                    h4 | Templates
+                      span.hhn | 0
+                    p.hhnone.muted | Your automations and scripts have no templates.
+                    section.fbsec data-key="true"
+                      h4 | Not true in a while
+                        span.hhn | 0
+                      p.hhnone.muted | Your home has no template binary sensors or template triggers.
+                details.fbfold.hhempty data-key="e-gone"
+                  summary | Reading what's gone
+                  section.fbsec data-key="gone"
+                    h4 | Reading what's gone
+                      span.hhn | 0
+                    p.vnote | What still names an entity Home Assistant doesn't have any more. One that several places name is one row, with all of them. (What only automations and scripts of one function name is in its Problems; of those in no function, under Configuration.)
+                    p.hhnone.muted | No scene, helper or dashboard names anything that's gone, and nothing that's gone is named in several places.
+                details.fbfold.hhempty data-key="e-orph"
+                  summary | Nothing uses
+                  section.fbsec data-key="orph"
+                    h4 | Nothing uses
+                      span.hhn | 0
+                    p.hhnone.muted | Every helper is used by something the board looked through.
+                    details.fbfold data-key="orph-how"
+                      summary | What was checked
+                      p.evid
+                        span | Looked through for each helper: 13 automations and scripts, the helpers that read others, groups and scenes, your dashboards (each made by Home Assistant itself, so none names a helper). Another integration may still use one: that isn't seen from here.
+                details.fbfold.hhempty data-key="e-runs"
+                  summary | Runs
+                  section.fbsec data-key="runs"
+                    h4 | Runs
+                      span.hhn | 0
+                    p.vnote | From the last few runs Home Assistant keeps of each automation.
+                    p.hhnone.muted | No kept run ended in an error, was skipped, or came too fast.
+                details.fbfold.hhempty data-key="e-park"
+                  summary | Parked and kept
+                  section.fbsec data-key="park"
+                    h4 | Parked and kept
+                      span.hhn | 0
+                    p.vnote | What making a version active parked, by function. A piece no saved version has, or an automation that is on while parked, is marked: nothing will put the first back, and the second runs outside any function.
+                    p.hhnone.muted | Nothing is parked.
+                    h5.kepth | Kept copies
+                      span.hhn | 0
+                    p.vnote | Before the board deletes something from Home Assistant, it keeps a copy. A copy stays until you make it again or throw it away.
+                    p.hhnone.muted | No copies are kept.
+              section.fbsec data-key="run"
+                h4 | Saved checks
+                p.vnote | Replays each function's saved checks in the sandbox, one function after another. Nothing is sent to your devices. Worth doing after Home Assistant updates.
+                p.hhnone.muted | No function has saved checks yet. Save one from the sandbox, and it can be checked here.
+      div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

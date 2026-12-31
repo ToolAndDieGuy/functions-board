@@ -183,6 +183,22 @@ T_('hostile names: the tour', async ({ browser }) => {
     await step(page, 'delete item ' + key, async () => { await el(page, (b, k) => { b._deleteItemDialog(k); }, key); await page.waitForTimeout(400); });
     await closeAll(page);
   }
+  // (an edit compared with what is saved: every name a check, a rule and a difference has, and the editor of a rule)
+  await step(page, 'compare', async () => {
+    const ok = await el(page, async (b, ks) => {
+      const k = ks.find((x) => x.startsWith('automation.') && b._model.nodes.get(x) && b._canTune(b._model.nodes.get(x))), now = b._hass.states, ents = Object.keys(now).filter((x) => /^(light|cover|input_boolean|switch)\./.test(x) && b._model.nodes.has(x)).concat(['cover.garage_door']);
+      const start = Object.fromEntries(Object.entries(now).slice(0, 250).map(([id, st]) => [id, { state: st.state, attributes: {} }])), other = ents.find((x) => x !== 'cover.garage_door') || 'sun.sun';
+      await fbSeed(b, b._data.ui.current, [{ id: 'hx', name: '<img src=x onerror=window.__pwned=1>', at: Date.now(), start: Object.assign(start, { [other]: start[other] || { state: 'on', attributes: {} } }), items: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }, { op: 'advance', ms: 36e5 }], answers: [], expect: [{ k: 'apart', id: 'cover.garage_door', is: 'open', other, otherIs: (start[other] || { state: 'on' }).state, secs: 0 }] }]);
+      b._openTune(b._model.nodes.get(k)); return true;
+    }, keys);
+    if (!ok) return;
+    await until(() => el(page, (b) => (b._tune.cur && b._tune.cur.items[0].base) || null), 8000);
+    await el(page, (b) => { const t = b._tune.cur.items[0]; t.draft = Object.assign({}, t.draft, { triggers: [], actions: [] }); b._tuneDraw(); b._cmpOpen(); });
+    await until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase === 'done') || null; }), 15000);
+  });
+  await step(page, 'a rule of a check', async () => { await fbq(page, '.drawer [data-act="rules-edit"][data-add="1"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor(); });
+  await closeAll(page);
+  await el(page, async (b) => { await fbSeed(b, b._data.ui.current, []); b._tune.drafts.clear(); });
   await step(page, 'fn tune', async () => { await fbq(page, '[data-act="fn-tune"]').first().click(); await page.waitForTimeout(600); });
   await closeAll(page);
   await step(page, 'sandbox', async () => {
@@ -197,6 +213,13 @@ T_('hostile names: the tour', async ({ browser }) => {
     await fbq(page, '.drawer [data-act="sbx-set"]').click();
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000); await page.waitForTimeout(600);
   });
+  // (0.39.0) what Explore found is all names: of pieces, of what a scenario sets, of what it leaves changed
+  await step(page, 'sandbox explore', async () => {
+    await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
+    await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
+    await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 90000);
+  });
+  await step(page, 'back to the timeline', async () => { await fbq(page, '.drawer .sbtabs [data-tab="tl"]').click(); });
   await step(page, 'save a check', async () => { await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor(); });
   await closeAll(page);
   await step(page, 'home health', async () => { await el(page, (b) => b._hhOpen && b._hhOpen()); await page.waitForTimeout(2500); });
@@ -217,7 +240,7 @@ T_('hostile names: the tour', async ({ browser }) => {
   await closeAll(page);
   await step(page, 'problems', async () => { await el(page, (b) => b._openProblems()); await page.waitForTimeout(600); });
   await closeAll(page);
-  await step(page, 'list', async () => { await el(page, (b) => { b._data.ui.list = true; b._renderList(); }); const fi = fbq(page, '.find input, input.find').first(); await fi.fill('gar', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(500); });
+  await step(page, 'list', async () => { await el(page, (b) => { b._data.ui.list = true; b._renderList(); }); await fbq(page, '.lfind').first().click(); const fi = fbq(page, '.palin').first(); await fi.fill('gar', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(500); await page.keyboard.press('Escape'); });
   const shown = await el(page, (b) => { let c = 0; const w = document.createTreeWalker(b.shadowRoot, NodeFilter.SHOW_TEXT); for (let t = w.nextNode(); t; t = w.nextNode()) if (t.textContent.includes('<xss-')) c++; return c; });
   const hits = await made(page);
   // the detector itself: an element put in on purpose is seen
@@ -258,8 +281,15 @@ T_('hostile names: the buttons that showed a name as markup', async ({ browser, 
   await until(() => el(page, (b) => (b._hh && b._hh.res) || null), 20000);
   await page.waitForTimeout(600);
   const res = await el(page, (b) => ({ conflicts: b._hh.res.conflicts.length, broken: b._hh.res.broken.length }));
-  const hw = await words(page, '.page [data-act="hh-edit"]');
-  check('H2 Home health: a conflict\'s and a broken config\'s "Edit {name}" show the name as text', res.conflicts >= 1 && res.broken >= 1 && (await els(page)).length === 0 && hw.filter((t) => t.includes('<xss-1')).length >= 2, { res, hw, made: await els(page) });
+  // (each row's ways to Edit are in its menu, by name)
+  const hw = [];
+  for (const sec of ['conf', 'cfg']) {
+    await el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"] [data-act="hh-more"]`); if (x) x.click(); }, sec);
+    hw.push(...await el(page, (b) => [...b.shadowRoot.querySelectorAll('.menu button')].map((x) => x.textContent.trim()).filter((t) => t.includes('<xss-1')).slice(0, 1)));
+    if ((await els(page)).length) hw.push('made: ' + sec);
+    await page.keyboard.press('Escape');
+  }
+  check('H2 Home health: a conflict\'s and a broken config\'s "Edit {name}" show the name as text', res.conflicts >= 1 && res.broken >= 1 && (await els(page)).length === 0 && hw.length === 2 && hw.every((t) => /^Edit .*<xss-1/.test(t)), { res, hw, made: await els(page) });
   await el(page, (b) => b._pageToBoard());
   // Why?: the chip for an item in another function, whose label has markup in its name
   const other = f.labels.find((l) => l.label_id !== lid);

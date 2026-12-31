@@ -10,6 +10,7 @@ Assistant.
 
 from __future__ import annotations
 
+import time
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant, callback
@@ -29,6 +30,27 @@ EDITED: Final = "edited"
 # (0.38.2) automations that came up otherwise than they were left when Home Assistant started, put back
 PUT_RIGHT: Final = "corrected_after_start"
 KINDS: Final = (MADE_ACTIVE, SAVED, DELETED, PAUSED, RESUMED, FAILED, EDITED, PUT_RIGHT)
+
+
+# (0.39.0b5) a version made active in one function rewrote a piece another function has too: the other is about to be
+# found edited, and nothing it knows says by what. The switch notes the cause here; whoever finds the edit (the entities'
+# model for the Changes event, the function's log for its row) takes it. Kept two minutes: an edit found later is its own
+CAUSES: Final = "functions_board_causes"
+CAUSE_FOR: Final = 120.0
+BY_SWITCH: Final = "by_switch"
+
+
+@callback
+def because(hass: HomeAssistant, label: str, *, function: str, version: str | None, pieces: list[str]) -> None:
+    """The function `label` is about to change because `function` made `version` active, which rewrote `pieces` of it."""
+    hass.data.setdefault(CAUSES, {})[label] = {"at": time.monotonic(), "function": function, "version": version, "pieces": list(pieces)}
+
+
+@callback
+def cause_of(hass: HomeAssistant, label: str) -> dict[str, Any] | None:
+    """Why this function is found edited now, if a switch elsewhere said it would be; None when nothing did, or long ago."""
+    c = (hass.data.get(CAUSES) or {}).get(label)
+    return c if c and time.monotonic() - c["at"] < CAUSE_FOR else None
 
 
 @callback

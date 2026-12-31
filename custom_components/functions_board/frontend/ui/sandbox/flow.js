@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): what one thing set off, step by step on the board: the arrows lit, the bar that steps through it.
-import { clock, esc, flowCrossings, flowPath, fmtDur, lessMotion, OUTCOME, sbxTopic, shorten, SVC_RE, T, tlLit, tlLitAt, tlStep } from '../../lib/index.js';
+import { clock, esc, flowCrossings, flowPath, fmtDur, lessMotion, newsOf, OUTCOME, sbxTopic, shorten, SVC_RE, T, tlLit, tlLitAt, tlStep } from '../../lib/index.js';
 
 export const sandboxPartFlow = {
     // ---- the flow view: what one thing you did set off, step by step on the board. Each step lights its arrow (or
@@ -26,7 +26,7 @@ export const sandboxPartFlow = {
     },
     _flowBuild(act) {
       const g = this._sbx, eng = g.eng, vis = this._visibleKeys(), E = this._visEdges();
-      const by = new Map(eng.log.map((e) => [e.id, e])), es = eng.log.filter((e) => e.id >= act.a && e.id <= act.b && e.kind !== 'note');
+      const by = new Map(eng.log.map((e) => [e.id, e])), es = newsOf(eng.log).filter((e) => e.id >= act.a && e.id <= act.b && e.kind !== 'note');
       // a board box for a key: itself, the MQTT box a topic is under (zigbee2mqtt/lamp for zigbee2mqtt/lamp/set), the
       // device box of an entity the board shows only as its device (an action on a device runs on its entities,
       // 0.11.1), the area, floor or label box it was reached through, or a temporary one
@@ -215,7 +215,9 @@ export const sandboxPartFlow = {
         const t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
         this._view = { k: from.k + (to.k - from.k) * e, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
         this._applyView();
-        if (t < 1) this._clock.frame('follow', step); else this._saveView();
+        if (t < 1) this._clock.frame('follow', step);
+        // (a comparison's visit to the sandbox is a look: the board goes back to where it was, so where it went isn't kept)
+        else if (!(this._sbx && this._sbx.cmp)) this._saveView();
       };
       this._clock.frame('follow', step);
     },
@@ -325,7 +327,7 @@ export const sandboxPartFlow = {
       const b = this._$.litbar;
       const runPart = run && run.tr ? `<span class="lrun"><b>${esc(this._boxName(run.e.key))}</b> · ${esc(clock(run.tr.timestamp && run.tr.timestamp.start))} · ${esc((run.tr.not_triggered ? { text: T('didn_t_fire') } : OUTCOME(run.tr)).text)}</span>` : '';
       b.classList.remove('flowbar');
-      b.innerHTML = `<div class="lsteps">${steps.map((s, i) => `<span class="lstep ${i < at ? 'on' : ''}">${esc(this._stepText(s))}</span>`).join('<span class="larr">→</span>')}</div><div class="lbtns">${runPart}${steps.length > 1 ? `<button data-act="lit-replay">${T('replay')}</button>` : ''}${run && run.e && run.e.run ? `<button data-act="lit-trace">${T('open_trace')}</button>` : ''}${run && run.tr && run.tr.timestamp && run.tr.timestamp.start && !this._ver && !this._sbxOn() ? `<button data-act="lit-sbx" title="${esc(T('lit_sbx_t'))}">${T('lit_sbx')}</button>` : ''}<button data-act="lit-clear">${T('clear')}</button></div>`;
+      b.innerHTML = `<div class="lsteps">${steps.map((s, i) => `<span class="lstep ${i < at ? 'on' : ''}">${esc(this._stepText(s))}</span>`).join('<span class="larr">→</span>')}</div><div class="lbtns">${runPart}${steps.length > 1 ? `<button data-act="lit-replay">${T('replay')}</button>` : ''}${run && run.e && run.e.run && !run.e.gone ? `<button data-act="lit-trace">${T('open_trace')}</button>` : ''}${run && run.tr && run.tr.timestamp && run.tr.timestamp.start && !this._ver && !this._sbxOn() ? `<button data-act="lit-sbx" title="${esc(T('lit_sbx_t'))}">${T('lit_sbx')}</button>` : ''}<button data-act="lit-clear">${T('clear')}</button></div>`;
       b.hidden = false;
       this._litSteps = steps; this._litRun = run || null;
       this._fitLitbar();
@@ -343,6 +345,6 @@ export const sandboxPartFlow = {
       const run = this._litRun, r = run && run.e && run.e.run;
       if (!r) return;
       this._openDrawer(`/config/${r.domain}/trace/${encodeURIComponent(r.item_id)}?run_id=${encodeURIComponent(r.run_id)}`,
-        T('trace', { boxName: this._boxName(run.e.key), extra: run.tr ? ' · ' + clock(run.tr.timestamp && run.tr.timestamp.start) : '' }), { back: true });
+        T('trace', { boxName: this._boxName(run.e.key), extra: run.tr ? ' · ' + clock(run.tr.timestamp && run.tr.timestamp.start) : '' }), { from: { word: T('go_back_run'), at: { fn: this._data.ui.current, panel: 'history', keep: true, item: run.e.id } } });
     },
 };

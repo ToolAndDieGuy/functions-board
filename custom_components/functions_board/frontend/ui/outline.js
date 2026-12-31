@@ -14,6 +14,11 @@ export const outlinePart = {
           'ol-view': (el) => { this._olSet(el.dataset.v); },
           'ol-row': (el) => { this._olPick(el.dataset.key); },
           'ol-clear': () => { this._olClear(); },
+          // (0.39.0b7) on a phone the list's head (find, the order) waits behind a button of the jump bar (no focus
+          // in the field: it would bring the keyboard up, and hide the order)
+          'ol-find': () => { const S = this._ol; S.find = !S.find; if (!S.find) S.q = ''; this._olDraw(); },
+          // (0.39.0b6) to a section of the list: it comes to the top, and its heading has the focus
+          'ol-jump': (el) => { const s = this._$.outline.querySelector(`.olsec[data-key="${el.dataset.v}"]`), h = s && s.querySelector('.olh'); if (s) { s.scrollIntoView({ block: 'start' }); if (h) h.focus({ preventScroll: true }); } },
           'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },
         },
         change: (t) => this._olChange(t),
@@ -72,10 +77,12 @@ export const outlinePart = {
       const n = r.n, V = this._ver && this._ver.diff, vd = V ? (V.changed.has(n.key) ? 'chg' : V.only.has(n.key) ? 'only' : '') : '';
       const probs = n.prob ? this._probTitle(n.key).split('\n').filter(Boolean) : [];
       const wired = this._conn && this._conn.get(n.key);
+      const home = n.kind === 'outside' || n.kind === 'suggest' ? this._homeSay(n.key, this._model.label) : '';
       return `<li class="olli" data-key="${esc(n.key)}"><div class="olrow k-${esc(n.kind)}" role="button" tabindex="${n.key === rove ? 0 : -1}" aria-pressed="${n.key === this._sel}" data-act="ol-row" data-key="${esc(n.key)}">`
         + `<ha-icon class="ic" icon="${esc(n.icon)}"></ha-icon><span class="olt"><span class="olname">${esc(n.name)}</span><span class="olsub"></span></span>`
         + '<span class="oltags">' + (vd ? `<span class="oltag vd-${vd}">${vd === 'chg' ? T('ver_changed_tag') : T('ver_only_tag')}</span>` : '')
         + (n.kind === 'outside' ? `<span class="oltag olout" title="${T('ol_outside_t')}">${T('ol_outside')}</span>` : '')
+        + (home ? `<span class="oltag olhome" title="${esc(T('ol_home_t', { fn: home }))}">${esc(T('ol_home', { fn: home }))}</span>` : '')
         + `<span class="oltag">${esc(r.text)}</span></span>`
         + (wired ? `<span class="olwire">${esc(wired)}.</span>` : '')
         + (probs.length ? `<span class="olprob p-${esc(n.prob)}"><ha-icon icon="${n.prob === 'error' ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon><span>${esc(probs[0])}${probs.length > 1 ? ' ' + esc(P('ol_more_probs', probs.length - 1)) : ''}</span></span>` : '')
@@ -85,26 +92,34 @@ export const outlinePart = {
       if (!this._olOn()) return;
       const S = this._ol || (this._ol = { q: '', sort: 'role', rove: null, sel: null, label: null });
       // another function: its own search (the order chosen stays)
-      if (S.label !== this._model.label) { S.label = this._model.label; S.q = ''; S.rove = null; }
+      if (S.label !== this._model.label) { S.label = this._model.label; S.q = ''; S.find = false; S.rove = null; }
       const all = this._olRows(), rows = outlineSort(outlineFind(all, S.q), S.sort);
       if (!rows.some((r) => r.key === S.rove)) S.rove = (rows.find((r) => r.key === this._sel) || rows[0] || {}).key || null;
+      // (0.39.0b6) with the pieces under what each is to the function: a button per section, with how many, that goes there
+      const secs = S.sort === 'role' && rows.length ? outlineSections(rows) : [];
+      const shut = !!this._compact && secs.length > 1 && !S.find && !S.q;
       const names = { role: T('ol_sort_role'), name: T('ol_sort_name'), problems: T('ol_sort_problems'), recent: T('ol_sort_recent') };
-      const head = `<div class="olhead"><div class="olfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="olq" type="search" placeholder="${T('ol_find')}" aria-label="${T('ol_find')}" value="${esc(S.q)}"></div>`
+      const head = `<div class="olhead${shut ? ' shut' : ''}"><div class="olfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="olq" type="search" placeholder="${T('ol_find')}" aria-label="${T('ol_find_a')}" title="${T('ol_find_a')}" value="${esc(S.q)}"></div>`
         + `<label class="olsortl"><span class="srt">${T('ol_sort_a')}</span><select class="olsort" aria-label="${T('ol_sort_a')}">${OUTLINE_SORTS.map((k) => `<option value="${k}"${k === S.sort ? ' selected' : ''}>${names[k]}</option>`).join('')}</select></label>`
         + `<span class="oln muted" role="status">${esc(rows.length === all.length ? P('ol_n', all.length) : T('ol_n_of', { n: rows.length, total: all.length }))}</span>${helpBtn('board#the-list', T('ol_help'))}</div>`;
       const list = (rs) => `<ul class="ollist">${rs.map((r) => this._olRowHtml(r, S.rove)).join('')}</ul>`;
       const title = { in: [T('ol_g_in'), T('ol_g_in_t')], logic: [T('ol_g_logic'), T('ol_g_logic_t')], mid: [T('ol_g_mid'), T('ol_g_mid_t')], out: [T('ol_g_out'), T('ol_g_out_t')], loose: [T('ol_g_loose'), T('ol_g_loose_t')], related: [T('ol_g_related'), T('ol_g_related_t')] };
+      const jump = secs.length > 1 ? `<nav class="jump oljump" aria-label="${T('jump_a')}">${this._compact ? `<button class="olfb" data-act="ol-find" aria-expanded="${!shut}" aria-label="${T('ol_find_open')}" title="${T('ol_find_open')}"><ha-icon icon="mdi:filter-variant"></ha-icon></button>` : ''}${secs.map((s) => `<button data-act="ol-jump" data-v="g-${s.group}">${title[s.group][0]}<span>${s.rows.length}</span></button>`).join('')}</nav>` : '';
       let body;
       if (!all.length) body = `<p class="olnone muted"><b>${T('nothing_in_this_function_yet')}</b><br>${T('add_pieces_with_automation_script')}</p>`;
       else if (!rows.length) body = `<p class="olnone muted" role="status">${esc(T('ol_none', { q: S.q }))} ${btn({ kind: 'text', act: 'ol-clear', text: T('clear') })}</p>`;
-      else if (S.sort === 'role') body = outlineSections(rows).map((s) => `<section class="olsec" data-key="g-${s.group}" aria-label="${esc(title[s.group][0])}"><h3 class="olh"><span>${title[s.group][0]}</span><span class="fbn">${s.rows.length}</span><small>${title[s.group][1]}</small></h3>${list(s.rows)}</section>`).join('');
+      else if (S.sort === 'role') body = secs.map((s) => `<section class="olsec" data-key="g-${s.group}" aria-label="${esc(title[s.group][0])}"><h3 class="olh" tabindex="-1"><span>${title[s.group][0]}</span><span class="fbn">${s.rows.length}</span><small>${title[s.group][1]}</small></h3>${list(s.rows)}</section>`).join('');
       else body = list(rows);
-      // (the version tabs and a section's bar sit over the top of the board: the list starts under them)
-      const top = (this._$.vtabs.hidden ? 0 : this._$.vtabs.offsetHeight + 16) + (this._$.secbar.hidden ? 0 : this._$.secbar.offsetHeight + 12);
-      this._$.outline.style.paddingTop = top ? top + 'px' : '';
-      this._put(this._$.outline, head + `<div class="olbody" aria-label="${T('ol_rows_a')}" role="group">${body}</div>`);
+      this._olTop();
+      this._put(this._$.outline, head + jump + `<div class="olbody" aria-label="${T('ol_rows_a')}" role="group">${body}</div>`);
       this._olStates();
       this._olMark();
+    },
+    // the version tabs with their strip, and a section's bar, lie over the top of the board: the list starts under them (asked as they
+    // change too: core's _watchSizes)
+    _olTop() {
+      const room = (x, gap) => (x.hidden || !x.offsetHeight ? 0 : x.offsetHeight + gap), top = room(this._$.vtabs, 16) + room(this._$.secbar, 12), pad = top ? top + 'px' : '';
+      if (this._$.outline.style.paddingTop !== pad) this._$.outline.style.paddingTop = pad;
     },
     // what each row says of its piece now (its state line and marks), kept up with the states as the boxes are
     _olStates() {
@@ -155,7 +170,7 @@ export const outlinePart = {
       const b = this._$.litbar, d = this._$.drawer;
       // (a phone's sheet covers the foot of the list: the rows end above it, so the last can be scrolled into sight)
       const sheet = this._olOn() && d.classList.contains('sheet') && !d.classList.contains('full') && !d.hidden ? d.offsetHeight : 0;
-      const pad = sheet ? sheet + 'px' : this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 + 'px' : '';
+      const bar = this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 : 0, pad = sheet + bar ? sheet + bar + 'px' : '';
       if (this._$.outline.style.paddingBottom !== pad) this._$.outline.style.paddingBottom = pad;
     },
     // typed into the find field, or another order picked

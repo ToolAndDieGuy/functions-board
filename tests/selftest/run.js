@@ -65,8 +65,15 @@ if (planted.includes('board-self-pw')) {
   cases.push({ name: 'a failed check\'s own words are printed under its name', ok: rep.status === 1 && /planted view: as in its snapshot\n\s+line 3 of 5\/5\n\s+- div\.a "one" <b>\n\s+\+ div\.a "two" <b>/.test(rep.stdout), detail: rep.stdout });
 }
 
+// ... and a suite that ended without a report says what it said last: the one that hung, say
+{
+  fs.writeFileSync(path.join(self, 'self-hung.log'), '....\nHUNG: a planted test took too long\n  what it waited for\n');
+  const rep = spawnSync(process.execPath, [path.join(__dirname, '..', 'lib', 'report.js'), self, 'self-hung'], { encoding: 'utf8', env: Object.assign({}, process.env, quiet) });
+  cases.push({ name: 'a suite that ended without a report is shown with what it said last', ok: rep.status === 1 && /self-hung .*no report.*\n\s+\.\.\.\.\n\s+HUNG: a planted test took too long\n\s+what it waited for/.test(rep.stdout), detail: rep.stdout });
+}
+
 // what passes, but must be shown: a test that passed on its second try (flaky), and a quarantined check failing
-jsonl('self-flaky', [{ name: 'a', ok: true, retry: 0 }, { name: 'b', ok: false, retry: 0 }, { name: 'a', ok: true, retry: 1 }, { name: 'b', ok: true, retry: 1 }]); writeSuite(self, 'self-flaky');
+jsonl('self-flaky', [{ name: 'a', ok: true, retry: 0 }, { name: 'b', ok: false, detail: 'planted words', retry: 0 }, { name: 'a', ok: true, retry: 1 }, { name: 'b', ok: true, retry: 1 }]); writeSuite(self, 'self-flaky');
 fs.writeFileSync(path.join(self, 'self-flaky.exit'), '0');
 write(path.join(self, 'self-held.xml'), 'self-held', [{ name: 'ok', ok: true }, { name: 'planted, quarantined', ok: false }]); fs.writeFileSync(path.join(self, 'self-held.exit'), '1');
 const today = new Date().toISOString().slice(0, 10), qf = path.join(self, 'quarantine.json');
@@ -74,6 +81,15 @@ fs.writeFileSync(qf, JSON.stringify([{ suite: 'self-held', check: 'planted, quar
 const rep2 = (env) => spawnSync(process.execPath, [path.join(__dirname, '..', 'lib', 'report.js'), self, 'self-flaky', 'self-held'], { encoding: 'utf8', env: Object.assign({}, process.env, { FB_QUARANTINE: qf, GITHUB_STEP_SUMMARY: '' }, env) });
 const easy = rep2({ FB_STRICT: '' });
 cases.push({ name: 'a test that passes on its second try passes the run, listed as flaky', ok: easy.status === 0 && /self-flaky .*1 flaky/.test(easy.stdout) && /flaky: planted test/.test(easy.stdout), detail: easy.stdout });
+cases.push({ name: 'what a flaky test\'s first try failed for is printed under it', ok: /flaky: planted test.*\n\s+planted words/.test(easy.stdout), detail: easy.stdout });
+cases.push({ name: '... and on GitHub it is a warning on the run\'s page', ok: /::warning title=Needed two tries \(self-flaky\)::planted test failed first for: b -- planted words/.test(rep2({ FB_STRICT: '', GITHUB_ACTIONS: 'true' }).stdout) && !/::warning/.test(rep2({ FB_STRICT: '', GITHUB_ACTIONS: '' }).stdout), detail: '' });
+// ... and what the first try of a test that failed again had failed for: the second's own reason can be the first's leftovers
+{
+  jsonl('self-twice', [{ name: 'a', ok: false, detail: 'the cause', retry: 0 }, { name: 'b', ok: true, retry: 0 }, { name: 'a', ok: true, retry: 1 }, { name: 'b', ok: false, detail: 'its leftovers', retry: 1 }]); writeSuite(self, 'self-twice');
+  fs.writeFileSync(path.join(self, 'self-twice.exit'), '1');
+  const rep = spawnSync(process.execPath, [path.join(__dirname, '..', 'lib', 'report.js'), self, 'self-twice'], { encoding: 'utf8', env: Object.assign({}, process.env, quiet) });
+  cases.push({ name: 'what an earlier try failed for is printed too when the last one fails for something else', ok: rep.status === 1 && /FAILED: 1 of 2/.test(rep.stdout) && /an earlier try of planted test failed for: a\n\s+the cause/.test(rep.stdout), detail: rep.stdout });
+}
 cases.push({ name: 'a quarantined check that fails is shown, and doesn\'t fail the run', ok: easy.status === 0 && /self-held .*1 quarantined failing/.test(easy.stdout) && /quarantined, failed: planted, quarantined/.test(easy.stdout), detail: easy.stdout });
 // the weekly run (FB_STRICT) allows neither a flaky test nor a quarantine entry older than 30 days
 const strict = rep2({ FB_STRICT: '1' });

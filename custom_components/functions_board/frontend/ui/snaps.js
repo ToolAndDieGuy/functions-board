@@ -1,4 +1,4 @@
-import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag } from '../lib/index.js';
+import { P, T, btn, canon, cap, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, row, section, tag, dateText, dayKey, dayOf, dayText, sameYear, timeText } from '../lib/index.js';
 
 // nothing, an empty list and an empty map are the same setting; a list in any order is the same list
 const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
@@ -72,19 +72,13 @@ export const snapsPart = {
       if (!r || r.busy) return;
       this._showPage({ page: 'snapshots', parts: [] });
     },
-    // when: today and yesterday in words, otherwise the date (the year only when it isn't this one)
-    _snapWhen(at) {
-      const d = new Date(at * 1000), now = new Date(), lang = (this._hass && this._hass.language) || undefined;
-      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-      const ago = Math.round((day(now) - day(d)) / 864e5);
-      try {
-        const time = d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
-        if (ago === 0) return T('snap_today', { time });
-        if (ago === 1) return T('snap_yesterday', { time });
-        return d.toLocaleString(lang, Object.assign({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }, d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}));
-      } catch (e) { return d.toLocaleString(); }
+    // when: today and yesterday in words, otherwise the date (the year only when it isn't this one). own: it stands by itself, as a name;
+    // else it is within a sentence ("Last checked today, 5:40 AM")
+    _snapWhen(t, own) {
+      const ms = t * 1000, time = timeText(ms, { secs: false }), day = dayOf(ms);
+      return day === 'today' ? (own ? T('snap_today', { time }) : T('snap_today_in', { time })) : day === 'yesterday' ? (own ? T('snap_yesterday', { time }) : T('snap_yesterday_in', { time })) : `${dayText(ms, { year: !sameYear(ms, Date.now()) })}, ${time}`;
     },
-    _snapLabel(s) { return s.reason === 'named' && s.name ? s.name : this._snapWhen(s.at); },
+    _snapLabel(s) { return s.reason === 'named' && s.name ? s.name : this._snapWhen(s.at, true); },
     // what a Before a change snapshot came before, in words (the write gateway's kind: <domain>.<what>)
     _snapCause(cause) {
       const c = String(cause || ''), dot = c.indexOf('.'), dom = dot < 0 ? c : c.slice(0, dot), op = dot < 0 ? '' : c.slice(dot + 1);
@@ -109,6 +103,14 @@ export const snapsPart = {
       if (op === 'create') return T('snap_cause_create', { what: noun });
       return T('snap_cause_update', { what: noun });
     },
+    // (0.39.0b10) what it holds, and can put back, by kind (one from before the integration counted them: how many things)
+    _snapHolds(s) {
+      const k = s.kinds || {}, n = (...ks) => ks.reduce((a, x) => a + (k[x] || 0), 0), a = n('automation'), sc = n('script'), se = n('scene'), h = n('helper', 'entry');
+      const says = [a && P('n_automations', a), sc && P('n_scripts', sc), se && P('n_scenes', se), h && P('n_helpers', h)].filter(Boolean);
+      if (n('entity', 'device', 'area', 'label', 'category')) says.push(T('snap_h_regs'));
+      if (n('board')) says.push(T('snap_h_board'));
+      return says.length ? T('snap_holds', { what: says.join(', ') }) : P('snap_items', s.count || 0);
+    },
     _snapRow(s) {
       const r = this._snr;
       if (r.delId === s.id) {
@@ -126,7 +128,7 @@ export const snapsPart = {
       // (0.24.0) an automatic one looked at again since, with nothing changed: said so (none is kept twice)
       const checked = s.reason !== 'named' && s.checked && s.checked - s.at > 60 ? T('snap_checked', { when: this._snapWhen(s.checked) }) : '';
       // (0.37.0rc3) ... and where: the function that was open when the change was made
-      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) + (s.desc ? ' ' + T('snap_in_fn', { name: s.desc }) : '') : '', checked, P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
+      const sub = cap([s.reason === 'named' ? this._snapWhen(s.at, true) : s.reason === 'write' ? this._snapCause(s.cause) + (s.desc ? ' ' + T('snap_in_fn', { name: s.desc }) : '') : '', checked, this._snapHolds(s)].filter(Boolean).join(' · '));
       return row({
         key: s.id, title: esc(this._snapLabel(s)), sub: esc(sub),
         actions: [
@@ -176,7 +178,7 @@ export const snapsPart = {
       const take = `<div class="snaptake"><label class="srt" for="snapname">${T('snap_name')}</label>`
         + `<input id="snapname" class="snapname" maxlength="100" value="${esc(r.draft || '')}" placeholder="${esc(T('snap_name_ph'))}"${r.busy ? ' disabled' : ''}>`
         + btn({ kind: 'secondary', act: 'snap-take', text: T('snap_take_btn'), icon: 'mdi:camera-plus-outline', disabled: r.busy }) + `</div>`;
-      this._put(m, page({ help: 'snapshots#the-snapshots-page', cls: 'snapdlg', lead: T('snap_lead'),
+      this._put(m, page({ phone: this._compact, help: 'snapshots#the-snapshots-page', cls: 'snapdlg', lead: T('snap_lead'),
         body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + take + `<div class="snaplist">${list}</div>` + space }));
     },
     async _snapTake() {
@@ -275,12 +277,8 @@ export const snapsPart = {
       const meta = (r.list || []).find((s) => s.id === id);
       try {
         const got = await this._snaps.get(id);
-        const text = homeYaml(got.items || {}, { when: meta ? this._snapWhen(meta.at) : '' });
-        const day = meta ? new Date(meta.at * 1000).toISOString().slice(0, 10) : 'snapshot', a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
-        a.download = `functions_board_snapshot_${day}.yaml`;
-        document.body.appendChild(a); a.click(); a.remove();
-        this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+        // (by its date, in the file and in its name: a file read another day can't say "today")
+        this._saveFile(`functions_board_snapshot${meta ? '_' + dayKey(meta.at * 1000) : ''}.yaml`, homeYaml(got.items || {}, { when: meta ? dateText(meta.at * 1000) : '' }));
         this._toast(T('snap_yaml_saved'));
       } catch (e) { r.err = errText(e); this._snapDraw(); }
     },
@@ -506,7 +504,7 @@ export const snapsPart = {
       // (0.37.1) anything not done, not known or left: all of it in a dialog to read, copy and check again, where
       // the toast named three and was gone
       if (!failed.length && !of('skipped').length && !of('held').length && !notes.some((n) => ['id_taken', 'labels_held', 'board_taken', 'entity_late'].includes(n.why))) { this._toast(said); return; }
-      const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = !meta ? '' : this._snapLabel(meta) === this._snapWhen(meta.at) ? this._snapWhen(meta.at) : `"${this._snapLabel(meta)}" (${this._snapWhen(meta.at)})`;
+      const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = !meta ? '' : !(meta.reason === 'named' && meta.name) ? this._snapWhen(meta.at) : `"${this._snapLabel(meta)}" (${this._snapWhen(meta.at)})`;
       this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows,
         check: async (now) => (await this._ws({ type: 'functions_board/snapshot_check', snapshot_id: id, rows: now })).rows });
     },

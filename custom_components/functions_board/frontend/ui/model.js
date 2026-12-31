@@ -1,7 +1,9 @@
-import { analyze, bothWays, conflictProblems, EXACT_RE, findConflicts, findProblems, ICONS, loopEdges, markProblems, NH, NW, ROLE_RANK, T, TARGET_KEYS, TGT_RE, toList, TPL_RE, XH, XW } from '../lib/index.js';
+import { analyze, bothWays, conflictProblems, ENTITY_RE, EXACT_RE, findConflicts, findProblems, ICONS, loopEdges, markProblems, NH, NW, ROLE_RANK, T, TARGET_KEYS, TGT_RE, toList, TPL_RE, XH, XW } from '../lib/index.js';
 
 // Home Assistant's descriptions of its triggers and conditions, kept for the next board on this page
 let DESC = null;
+// the entities asked about in one message (the integration's MAX_SOURCES)
+const ASK_MAX = 500;
 
 export const modelPart = {
     /* ======================================================================================================
@@ -166,7 +168,7 @@ export const modelPart = {
       const sp = V ? { shown: found, hidden: [] } : this._splitProbs(label, found, (k) => !k.startsWith('q|') && !k.startsWith('c_'));
       markProblems(nodes, list, sp.shown);
       if (!V) this._noteProblems(label, sp.shown);
-      return { label, nodes, edges: list, problems: sp.shown, dismissed: sp.hidden, ignored: sp.ignored || [] };
+      return { label, turn: token, name: this._fnName(label), nodes, edges: list, problems: sp.shown, dismissed: sp.hidden, ignored: sp.ignored || [] };
     },
 
     // its automations commanding the same entity opposite ways from the same cause (0.25.0, lib/health.js): worth a look
@@ -313,30 +315,56 @@ export const modelPart = {
       });
       return held;
     },
-    // what the boxes that may be derived helpers read (functions_board/sources), asked for those not known yet;
-    // nodes: the model's, or [entity id, { kind: 'member' }] pairs
-    async _askSources(nodes) {
+    // what these entities read, and the rule each follows it by (functions_board/sources), asked for those not known yet. (Of those there
+    // are: a name in a template that is no entity's, sensor.a__b, had the integration refuse the question for all of them)
+    async _askSources(ids) {
       if (this._storeMode !== 'shared') return;
-      // members, helpers, template entities, and MQTT entities (what topics they follow, 0.11.3), wherever they are
-      const ask = [...nodes].filter(([k, n]) => !k.includes(':') && !/^(automation|script|scene|group)\./.test(k) && (n.kind === 'member' || this._scopeOf(k) === 'helpers' || ['template', 'mqtt'].includes((this._entMap.get(k) || {}).platform)))
-        .map(([k]) => k).filter((k) => !this._src.has(k)).slice(0, 500);
-      if (!ask.length) return;
-      try {
-        const r = await this._ws({ type: 'functions_board/sources', entity_ids: ask });
-        ask.forEach((k) => this._src.set(k, (r && r.sources && r.sources[k]) || null));
-      } catch (e) { ask.forEach((k) => this._src.set(k, null)); }
+      const ask = [...new Set(ids)].filter((k) => EXACT_RE.test(k) && !/^(automation|script|scene|group)\./.test(k) && !this._src.has(k) && (this._hass.states[k] || this._entMap.has(k)));
+      for (let i = 0; i < ask.length; i += ASK_MAX) {
+        const part = ask.slice(i, i + ASK_MAX);
+        try {
+          const r = await this._ws({ type: 'functions_board/sources', entity_ids: part });
+          part.forEach((k) => this._src.set(k, (r && r.sources && r.sources[k]) || null));
+        } catch (e) { part.forEach((k) => this._src.set(k, null)); }
+      }
     },
-    // the helpers among these that follow what they read, with their rules, for a sandbox (asked first if the board let
-    // go of them: a config changed): id → { rule, reads }
-    async _followRules(nodes, states) {
-      await this._askSources(nodes);
-      return Object.fromEntries([...this._src].filter(([k, x]) => x && x.rule && states[k]).map(([k, x]) => [k, { rule: x.rule, reads: x.entities }]));
+    // (0.39.0b11) the helpers a run has to work out, each with its rule: the function's own, what the configurations name (cfgs:
+    // [[id, cfg]]), `more` (what a check starts from, what an expectation or a rule names), and what those go by in turn, however far.
+    // Just these, whether the sandbox runs or a check. It was every helper the board had looked at so far: what came of a run hung on
+    // which functions had been open before it, and its answer on all of the home's helpers. → id → { rule, reads }
+    async _followRules(label, cfgs, more, states) {
+      const refs = cfgs.flatMap(([id, cfg]) => (cfg ? analyze(cfg, id.startsWith('script.'), (x) => this._known(x)).refs : [])), out = {}, seen = new Set();
+      await this._reachPrep(refs);
+      let ask = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat(refs.flatMap((r) => [r.ref, ...this._reached(r)]), more);
+      // (a thermostat made of a switch and a sensor turns that switch by itself, whether anything here names it or not)
+      // (one written in YAML may be in no registry: it is asked of those of its kind that aren't)
+      const drive = this._ents.filter((e) => ['generic_thermostat', 'generic_hygrostat'].includes(e.platform)).map((e) => e.entity_id).concat(Object.keys(states).filter((k) => /^(climate|humidifier)\./.test(k) && !this._entMap.has(k)));
+      await this._askSources(drive);
+      while (ask.length) {
+        ask = [...new Set(ask)].filter((k) => k && !seen.has(k));
+        ask.forEach((k) => seen.add(k));
+        const by = drive.filter((k) => !seen.has(k) && ((this._src.get(k) || {}).entities || []).some((x) => !x.startsWith('sensor.') && ask.includes(x)));
+        by.forEach((k) => { seen.add(k); ask.push(k); });
+        await this._askSources(ask);
+        ask = ask.flatMap((k) => {
+          const x = states[k] && this._src.get(k);
+          if (!x || !x.rule) return [];
+          out[k] = { rule: x.rule, reads: x.entities, all: !!(x.all || x.domains.length) };
+          // (and what it does: a template switch's own actions)
+          return toList(x.entities).concat(JSON.stringify(x.rule).match(ENTITY_RE) || []);
+        });
+      }
+      return out;
     },
     async _wireSources(nodes, edges) {
       if (this._storeMode !== 'shared') return;
-      await this._askSources(nodes);
+      // members, helpers, template entities, and MQTT entities (what topics they follow, 0.11.3), wherever they are
+      const may = new Set([...nodes].filter(([k, n]) => n.kind === 'member' || this._scopeOf(k) === 'helpers' || ['template', 'mqtt'].includes((this._entMap.get(k) || {}).platform)).map(([k]) => k));
+      await this._askSources(may);
       [...nodes.entries()].forEach(([k, n]) => {
-        const s = this._src.get(k);
+        // (another the board happens to have asked about, for a check say, draws no arrow it wouldn't have drawn before that)
+        // (nor does a person, from the phones they are known by)
+        const s = may.has(k) && !k.startsWith('person.') ? this._src.get(k) : null;
         if (!s) return;
         n.reads = s;
         s.entities.forEach((src) => {

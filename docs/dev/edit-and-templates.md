@@ -4,6 +4,22 @@
 
 [The other notes](README.md) · [How to work here](../../CLAUDE.md)
 
+- **Compare** (after 0.38.2, `ui/compare.js`, part `compare`, owns `_cmp`): an unsaved edit against what is saved. It is a view
+  of Edit: the drawer stays in the mode `tune` and the draft in `_tune.cur`, and `_tuneDraw` hands over to `_cmpDraw` while
+  `_cmpOn()`. What it takes from Edit: `_tuneNow()` (what is open and changed), `_tuneExtras(items)` (a draft as configs and
+  helper settings, which Try in sandbox uses too) and `_tuneChangeRows(seen)` (the changed values with their controls).
+  **An answer has one question**: `_cmpSig()` is the drafts, the checks, the configs' generation and the scenario;
+  `_cmpChanged()` (an input, a check saved, `_tuneRefresh`) clears the answer the moment it differs and asks again 350 ms
+  after the last change; `seq` drops a run that is no longer the newest. What changes an answer has to be in `_cmpSig`.
+  **The page, top to bottom** (0.39.0b10): the change with its controls, what it is tried on, the answer (`_cmpAnswer`: the worst outcome,
+  when, and what the rule allows, `_cmpAbout`), the moments (`_cmpMoments`: the first difference, `cmpMoved`; where a rule breaks,
+  `cmpBreak`), how long things are on, the bars, and a card for each scenario tried. On a phone it has the whole height.
+  **Show** (`cmp-show`, `data-at` first or break; `_cmpShow(side, at)`) plays the scenario to just before that moment, then the moment as an
+  act of its own (so it is what is lit and said), with `g.cmp` on the sandbox for the strip over it (`_cmpStrip`: the way back in words,
+  the check, the side, the moments, what happens there); `c.away` keeps the comparison while it is open, and the way back (the place
+  `compare`) puts back the answer, the view and the selection. **Rules saved from it** are said on it (`_cmpRulesSaved(undo)`, from
+  the rules' dialog), with what isn't saved. It
+  saves nothing, a followed flow's view of the board included (`_flowFollow`).
 - **Builders** (0.11.3, the `builders` part; the toolbar's **Recipes** menu, `_bldMenu`, a new builder goes there): a
   builder writes an ordinary Home Assistant script; no runtime or format of the board's own. What the person picked
   (the spec) is kept in the function's layout (`layout.builders`, by the script's entity id, `cleanNotify` in
@@ -41,13 +57,30 @@
   `_twCx`, `_twCxRun`). *What a template needs from a run*: `tplExplain(…, { have })` returns `needs` (run variables
   and unset names); **Use its last run** (`tx-vars-run`: `trace/list`, `trace/get`, the trace's `changed_variables`)
   and **Type them** (`tx-vars-type`). *What if* (`tx-wi-open`, `tx-wi-run`, `WI_MAX` 8): `_sbxTplIf(t, states, vars)`
-  renders through the sandbox's stand-ins (`SBX_PRELUDE`, `sbxRewrite`, `fb_s`). *Goals* in `GOAL_GROUPS`; `BETTER`
+  renders it on the bench, in a home that has those states (`Sandbox.render`). *Goals* in `GOAL_GROUPS`; `BETTER`
   names Home Assistant's own helper for a goal (`tw-better` opens `/config/helpers/add?domain=…`, on the `window.open`
   allow-list). *Back to the questions* (`_twMode`): guided at once, the answers applied when `_twRead` gives a spec,
   else `tw_cant_answers`. *Traps* (`lib/tpl/lint.js`): `attr_math`, `default_none`, `map_default` (each with a fix)
   and `last_changed` (a note); `HH_TRAPS` has `attr_math` and `map_default`. A set's attribute, an attribute condition
   and a JSON path don't read back from a bare template (presets marked `"reads": false`). `tests/e2e/regress.test.js`
   "0.37.0 Template Studio on the real one" sets the states it reads (a test before it may have changed them).
+- **Evidence under a step** (0.39.0, `lib/evidence.js`, `ui/tune/evidence.js` in part `tune`): `evSpec(node, sec)` says
+  whether the past can speak to a step (a `state` or `numeric_state` trigger or condition on one entity, fixed values, a state
+  named), `evidenceOf(node, sec, rows, from, to)` holds it against that entity's recorder rows: the stretches it was so, how
+  many began in the days looked at (`all`), how many lasted the wait (`n`), the longest, the share of the time, the least and
+  most of a number. The history is read once for the entities of the steps that are open, through the sandbox's reader
+  (`_sbxHistOf([], ents)`: the one way history is read for a function's pieces), kept ten minutes (`_tune.ev`). Its place is a
+  `.tev` in the step's `.tline` (after `.tlt`, never in it; the pin stays the last child); `_tuneFoot` says it again
+  (`_tuneEvFill`) so a typed value doesn't draw the panel again. A new kind of step goes into `evSpec` only when the rows can
+  count it honestly: a state trigger naming no state also starts on attribute changes, so it is left alone.
+  **What starts a trigger is asked of the sandbox's own rules** (0.39.0b11: `stateWanted`, `stateAnswers`, `numWhole` in
+  `lib/sandbox/values.js`; this had its own, and counted changes `not_from` and `not_to` leave out). `blind` is how long what it was isn't
+  known: a count over it is "at least". `stopsBy(stops, from, edited, cut)`: `cut` is when the last stop let go was (`stops_cut`, kept by
+  the integration), and a count begins after it.
+- **A live setting says who else goes by it** (0.39.0b11): `_tuneSetSays` from `_hhReaders(eid)` (part `health`: `readers` in the look at
+  the whole home). With no look yet, or one from before a change, it asks for one, and Edit is drawn again when it is there. It asks a
+  moment after Edit was drawn last (`LOOK_SETTLE_MS`), never at once: Home Assistant answers a save and sets what was saved up again after
+  it, and read in between, its config is the old one or `not_found`.
 - **Tune panel** (0.24.0, `ui/tune.js` and `ui/tune/`: a function's own settings, one setting, steps; part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items
   (`_tune.cur = { mode: one | fn, label, items }`; an item `{ key, kind: logic | helper, dom, id, base, draft, ro,
   meta, stale, bp }`). A box's **Tune** tab (`_openTune(n)`, there when `_canTune(n)`): an automation or script (its
@@ -155,6 +188,7 @@
   after Done), `'values'` (a pinned value's line). A value with no step keeps `_tunePinBtn` in its row (`_tuneField`).
   "Pin this step" is not in the step's menu.
   **Hide suggestions** (0.37.0rc2): the function's panel lists `restAll` (each unpinned part's main values) under
-  `.tsugh` (its heading with `tune-sug`, `aria-pressed` while hidden); `_flt(label).tunesug` (per person, per
+  `.tsugh` (its heading with `tune-sug`, `aria-pressed` while hidden; on a phone, while they show, it is in the ⋮ beside
+  Arrange, `tune-more`); `_flt(label).tunesug` (per person, per
   function, shown unless set false) through `_setFlt`; hidden, only the pins and Find show, and the lead says so
   (`tune_fn_lead_hid`, `tune_fn_lead_none_hid`).

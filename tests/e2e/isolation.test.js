@@ -2,7 +2,7 @@
 // way leaves nothing behind for the next test. Runs in order, without a browser.
 const { test, expect } = require('./fixtures');
 const ha = require('./ha-api');
-const { suite } = require('./lib');
+const { suite, until } = require('./lib');
 const { check, done } = suite('isolation');
 
 const LEFT = 'automation.garage_left_open', SCRIPT = 'close_garage', LAMP = 'light.bed_light';
@@ -24,6 +24,7 @@ test('a test that changes things and fails half way', async () => {
   // a helper and a scene of its own; an area, with a device moved into it; an entity renamed
   before.reg = await regOf();
   await ha.ws({ type: 'input_boolean/create', name: 'Leak switch' });
+  await ha.rest('POST', 'services/input_boolean/turn_on', { entity_id: 'input_boolean.leak_switch' });
   await ha.rest('POST', 'config/scene/config/fbleakscene', { name: 'Leak scene', entities: { [LAMP]: { state: 'on' } } });
   const area = await ha.ws({ type: 'config/area_registry/create', name: 'Leak room' });
   if (before.reg.dev) await ha.ws({ type: 'config/device_registry/update', device_id: before.reg.dev, area_id: area.area_id, name_by_user: 'Leak lamp' });
@@ -51,6 +52,11 @@ test('the next test finds everything as it was', async () => {
   const store = await ha.ws({ type: 'functions_board/get' });
   check('isolation: the board\'s data it wrote is cleared', !((store.data || {}).functions || []).includes('leak'), store.data);
   check('isolation: a helper it made is gone', !(await ha.ws({ type: 'input_boolean/list' })).some((h) => h.name === 'Leak switch'));
+  // (Home Assistant keeps the last state of what is gone, and what is made again under its entity ID has it back: a second try of a test
+  // found its own switch on already)
+  await ha.ws({ type: 'input_boolean/create', name: 'Leak switch' });
+  const again = await until(async () => (await ha.rest('GET', 'states')).find((s) => s.entity_id === 'input_boolean.leak_switch'), 8000);
+  check('isolation: a helper made again under the same name starts as a new one does', !!again && again.state === 'off', again);
   check('isolation: a scene it made is gone', !states.some((s) => s.attributes && s.attributes.id === 'fbleakscene'));
   check('isolation: a template helper it made through its setup is gone', !(await ha.ws({ type: 'config_entries/get', domain: 'template' })).some((e) => e.title === 'Leak busy'));
   const lang = ((await ha.ws({ type: 'frontend/get_user_data', key: 'language' })) || {}).value;

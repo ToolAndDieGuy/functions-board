@@ -8,7 +8,7 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 from custom_components.functions_board import kept, version_check
 from custom_components.functions_board.gateway import Refused
-from fb_home import make_home, edit_auto, auto_cfg, waiting, soon
+from fb_home import make_home, edit_auto, auto_cfg, put_checks, waiting, soon
 from test_entities import _home, _call, _look, _heard
 from test_switching import _add_auto
 
@@ -49,9 +49,9 @@ async def test_review_rechecks_saved_checks(hass, tmp_path):
     v = await h.switch.save(h.label, "Winter")
     await edit_auto(h, "a1", mode="queued")
     await h.switch.save(h.label, "Summer")
-    assert h.board.checks.set(h.label, check("First")) is None
+    put_checks(h.board, h.label, check("First"))
     p = await h.switch.plan(h.label, v["id"])
-    assert h.board.checks.set(h.label, check("Second")) is None
+    put_checks(h.board, h.label, check("Second"))
     r = await h.switch.apply(h.label, v["id"], sig=p["sig"])
     assert "replanned" in r and h.board.checks.get(h.label) == check("Second"), (
         r.get("ok"),
@@ -245,7 +245,7 @@ async def test_empty_checks_restore(hass, tmp_path):
 
     h = await make_home(hass, tmp_path)
     sid = await _snap(h)
-    assert h.board.checks.set(h.label, check("Later")) is None
+    put_checks(h.board, h.label, check("Later"))
     pb = h.board.putback
     steps = pbmod.public(await pb.plan(sid))
     ticks = _ticks(steps, ["board:checks"])
@@ -473,7 +473,7 @@ async def test_changed_checks_saved_before_a_switch(hass, tmp_path):
     winter = await h.switch.save(h.label, "Winter")
     await edit_auto(h, "a1", mode="queued")
     await h.switch.save(h.label, "Summer")
-    assert h.board.checks.set(h.label, check("Later")) is None
+    put_checks(h.board, h.label, check("Later"))
     p = await h.switch.plan(h.label, winter["id"])
     assert not p["recovers"] and p["auto_n"]
     r = await h.switch.apply(h.label, winter["id"], sig=p["sig"])

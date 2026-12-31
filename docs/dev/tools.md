@@ -27,7 +27,14 @@ them.
   `ui/tools.js`: what names the item, and what reaches it through an area, floor, label or device, resolved as the
   board resolves targets; it says what it looked through, never that something is safe to remove); what changed
   between two versions or a version and now, in sentences from the word table (`lib/ver_diff.js`, from the version to
-  the other; the Compare dialog and Make active in `ui/versions.js`). 0.16.0's Share as YAML package is the
+  the other; the Compare dialog and Make active in `ui/versions.js`). It looks into what holds other things (0.39.0b10): `diffInside`
+  into an if-then, a choice, a repeat, steps side by side and a wait's triggers, `diffConds` into a group of conditions; a line from inside
+  says the outermost step it is in, and where in it (`vd_in`, `vd_in_…`). One added or taken out is said by what is in it (`stepWhole`, of
+  `stepLines`, which a box's Overview uses too). A new kind of step that holds others is a branch in both. What names
+  things for these sentences is the board's `_says()` (core): an entity as its box, and with `.act` an action and its fields as Home
+  Assistant names them, a script as one that is run. Hand it to `diffConfigs`, `diffSnapshots`, `actSummary` and `stepLines`, after
+  `_svcWords()`; without `.act` an action is its id. Which
+  condition one is, also in the short form (`{ or: [...] }`), is `condKind` and `condKids`, for `stopped.js` too. 0.16.0's Share as YAML package is the
   Diagnostics dialog's YAML choice now (`snapshotYaml`, through the integration's anonymiser); a package import was
   built and shelved (branch `shelved/package-import`): sharing for other homes is what Home Assistant's blueprints are
   for.
@@ -83,8 +90,9 @@ them.
   configuration (`findConfigIssues`, plus `findProblems`' errors for automations outside any function,
   `_probCtx(null)`), runs (`findRunIssues` on `trace/list`). Check every function (`_hhRun`) runs each function's
   saved checks through `_runChecks` one after another (never a second engine), with progress, Cancel after the
-  function in hand (`run.stop`), and keeps `_data.ui.healthRun` (`at`, `ha` version, `failed`) only when it finished;
-  `_hhStale()` marks the Tools button when Home Assistant's version has changed since. The words never say something
+  function in hand (`run.stop`). What came of it isn't kept as a run (0.39.0b9): the page says how every function's checks stand
+  (`_hhStands`, from `_checkStand`), whoever ran them; `_hhStale()` is the version of Home Assistant one of those answers is
+  from, when it is another now. The words never say something
   is safe to remove. A row's ⋮ (`_hhMoreBtn`) is a menu above the dialog (`overmodal`). 0.34.0: `findLogicIssues` (a
   state an entity is never in, from `FIXED_STATES` in `lib/states.js`, generated from Home Assistant's own enums by
   `scripts/gen_entity_states.py`, `--check` weekly, and an entity's `options`; an action of an entity domain,
@@ -92,17 +100,96 @@ them.
   `tplFields`, each parsed by `functions_board/template_parse` `TPL_AT_ONCE` at a time, `tplTraps` kept to `HH_TRAPS`;
   Explain on a row), `findGoneReads` (groups, scenes, helpers' sources, dashboards naming what's gone) and
   `findUnusedBlueprints` (`blueprint/list`). Template Studio's `text_math` trap (a state in arithmetic) came with it.
+  **An entity that is gone is one row** (0.39.0b11, `goneOnce` in `lib/health.js`, worked out in `_hhMeant` with the dismissals): named in two
+  places or more it is in `res.lost`, with all that name it, and out of `res.gone` (by reader) and `res.broken` (Configuration). A place is
+  a function, the automations and scripts in none, and each helper, group, scene and dashboard. What the replacer can put right is
+  `canReplace(p)` (`lib/wiring.js`), for Problems and here alike.
   0.35.0: an attribute an entity hasn't had (`attrRefs`: a trigger's or condition's `attribute`, `state_attr`,
   `is_state_attr`, `states.x.attributes.y`; `_hhAttrs` reads `ATTR_DAYS` (10) of history with attributes,
   `ATTR_AT_ONCE` entities a call; `attrSeen`, `findAttrIssues`), never one in `lib/attrs.js` (`COMMON_ATTRS`,
   `DOMAIN_ATTRS`, `UNRECORDED_ATTRS`, generated from Home Assistant's code by `scripts/gen_entity_attrs.py`, `--check`
   weekly), nor an entity with no history, recorded without attributes (`MATCH_ALL`) or in one state all along.
+- **A conflict looked into** (0.39.0, `ui/conflict.js`, part `conflict`; `lib/conflict.js` is the pure part): `_cflLook` asks both at
+  once: `_cflTry` runs the two alone (with the scripts they call) through `sbxSeek`, `_cflPast` reads the logbook for the entity
+  and of the two automations, and `conflictPast` finds the two undoing each other within `CONF_NEAR`. **A conflict is the two
+  doing it from what they share** (0.39.0b3): in the sandbox each command's run is traced to the trigger that set it off
+  (`cmpBy` → `from`, `trig`) and that trigger held against the shared causes (`firedBy`); in the logbook what set each
+  automation off is its own row's `source`, or the change's `context_source` (`saidBy`). Anything else within a minute is
+  `conflictNear` / `near`: shown as "Close together", never a level. A pair's every shared start is in `causes`
+  (`findConflicts`), all of them in `conflictSig`, so a word said of a pair is asked again when they come to share another. **What a
+  logbook row speaks of is told by its entity** (0.39.0b11, `sourceEntity`): "state of binary_sensor.door_bell_test" was taken for
+  `door_bell`. The two commands are drawn a line each (`two` in `_cflDraw`), and `_cflKeep` keeps the scenario as a check with the ending
+  wanted (`conflictEnds`).
+  What came of it is kept by the conflict, what it is about (`conflictSig`) and the configs' generation. Problems and Home health draw its buttons with `_cflActs(c)`.
+- **What is set aside across the home** (0.39.0, `setaside.py`, `BoardSync.aside`): the one list of findings a person said are as
+  they should be, by key (`<kind>|<entity>|…`), with a level, the mark (`sig`) of what it was said of, and a note. Templates not true
+  in a while and conflicts that are meant are in it; a new kind is a line in its `KINDS`. **A row of Home health's own lists**
+  (0.39.0b8) is kind `found`: `found:<mark>|<entity>`, the mark a hash of the list and of what was found, so one entity can have
+  several; what has no entity goes by a name shaped like one (`blueprint.…`, `dashboard.…`). `foundKey(list, x)` and `setFound(res,
+  aside)` (`lib/health.js`) make the key and take the dismissed rows out of every list; `foundDismissed` has them, for the fold.
+  **A new list of Home health needs a line in `FOUND`** (whose it is, what was found, what may change of it), its rows
+  `_hhDisBtn`, its section `_hhDisFold`, and that is all: the counts follow. It follows a renamed entity and lets go
+  of a removed one. `functions_board/aside` reads it, `functions_board/set_aside` writes it, and every board hears `aside`
+  (`_asideHeard`). A function's own problems are dismissed in its layout, as before.
+- **How functions depend on each other** (0.39.0, `lib/fnmap.js`, `ui/map.js`, the page `/-/map`): `functionMap` on the same reading of
+  the home as Home health (`_usesRead`): what an automation changes, what follows that by itself (a helper's sources, a group), and
+  what goes by it. What a box says is counted from the arrows and hubs drawn at it (`fm_box`, `fm_box_and`, `fm_box_set`; 0.39.0b8). `feltBy` walks it automation by automation. The picture is `layered`, both ways round, whichever shows larger.
+  A **shared setting** (`functionMap().settings`: an `input_*` helper that automations of two or more functions read and no
+  automation or script writes) is a hub with no setters (`mapHubbed`, `setting: true`), and a function it alone joins is
+  wired for it. Picked, `_fmLive` shows its value as Edit's own live control (`_tuneLiveCtl`, the one markup for a helper's
+  value; `_tuneChange` takes a `.tlive` inside `.fmlive` to `_tuneLive`, so the write and its undo step are Edit's too).
+  The map writes nothing else, and adjusting a value anywhere else goes the same way: that control, never a second writer.
+- **What automations did, day by day** (0.39.0): `days.py` (pure) is a row a day for each automation, `[ran, failed, secs,
+  stopped, more]`, fed by the one listener in `tplwatch.py`: a run as it begins and ends, and the stops by a condition from the
+  traces whenever those are read (at a run, in `early()`, and each hour for every automation). Nothing tells of a stop when it
+  happens and Home Assistant keeps five traces, so `stopped` is "at least", and `more` says when every trace was one.
+  Each stop is also kept one by one (`rec["stops"]`, `[when, step]`, 300 an automation: `keep_stops`), looked for each minute
+  (`STOPS_LOOK`, `_stops_on`: an in-memory read) because the five traces hold runs and stops together and are soon gone;
+  `activity(ids)` hands them out for the automations asked for, with `edited`, and `stopsBy` (`lib/evidence.js`) counts them by
+  top-level condition for Edit. Only the step's path is kept of a trace: never its values.
+  `today(autos)` is what a function's **Runs today** and **Failed runs today** show (`sensor.py`: `total_increasing`, so Home
+  Assistant's statistics do the history); `activity()` answers `functions_board/activity`. In the page `lib/activity.js` adds
+  rows up (`activityOf`, `activityTrend`, `activityBars`) and part `early` reads and draws them (`_actPrime`, `_actOf`,
+  `_actSpark`). **A new number about runs is a column of that row**, not a new record.
+- **Trouble seen early** (0.39.0): judged in the integration (`early.py`, pure: `early_of`, `failed_since`, `merge_runs`), so it is
+  known with no board open. `tplwatch.py` is the ledger it goes by: each automation's last 100 runs (when, how long, and how each
+  ended, read from its trace when the run ends), the configuration's fingerprint and when it was last another; `early()` adds
+  the traces Home Assistant holds and answers `functions_board/early` ({ found, failed, runs }, kept a minute). `unusual(autos)`
+  leaves out what was said to be intended (`sig`: the quiet it was said of, or the configuration), and is what each function's
+  **Not as usual** entity shows (`entities.py`: `View.unusual`; looked at again each hour and when a run ends). The board only
+  reads the answer (`ui/early.js`, `lib/early.js`: `earlyIn`), says it, and counts it with the function's problems
+  (`_probCount`); an automation listed here is left out of Quiet automations (`_quietOf`). A stretch off or unwatched is never
+  held against it. The cases are `tests/backend/test_early.py`.
+  **Busier** (0.39.0b4, `_busier`): a day (today, else yesterday) with at least `BUSY_TIMES` its busiest of the `BUSY_DAYS`
+  before and `BUSY_MORE` more runs, from the day rows `days.py` already keeps (`item["days"]`, `daykeys` from the home's own
+  calendar, each with when it began and ended; `watched`: none collected for it). A day before counts only when it was watched with the
+  automation on (all but `BUSY_UNSEEN` of it; 0.39.0b11), with `BUSY_KNOWN` of them at least, and the answer says how many there were. Held to the busiest earlier day, not the middle one, so a weekly rhythm is as
+  usual; `sig` is the day. The thresholds are starting values, to be held up to the reference home's weeks before they are
+  moved. **One thing behind several** (0.39.0b4, the page's own: `lib/early.js` `earlyDead`, `sharedCauses`): `_earlyRead`
+  reads each found automation's config and keeps what it starts from or asks about that is unavailable or has no state
+  (`x.dead`; unknown is a state many things are in, so it doesn't count); `_earlyHtml` gathers two or more under one such
+  thing (`_earlyGroup`), each automation under one only, and a single one says it in its own line. Direct only: what goes
+  through a helper is caught by the helper being unavailable itself.
+  A fourth kind, `quiet`, is an automation with no rhythm to go by that hasn't run in `QUIET_AFTER` (30 days; the board filters
+  for longer, as the person chose): it replaced `findQuietAutomations` and the Quiet automations list, so there is one
+  detector, one list (`ui/early.js`) and one way to set aside (`setaside.py`, kind `quiet`; a `q|` dismissal in a layout from
+  before is still read as intended).
+- **How a run ended, once** (0.39.0b11, `tplwatch.py` `_settle`): the runs kept and the traces there are, paired by `pairs.py` (the
+  run's context is its name in both), each trace of one run, and what a run is said to have come to counted on its day once. A start
+  the mode doesn't let through is no run (`_full`: Home Assistant says "triggered" of it all the same).
+- **One listener for runs** (0.39.0): `tplwatch.py` hears `automation_triggered` and tells whoever else goes by it
+  (`on_run`: `heard.py`); `traces.py` is the one way to the traces Home Assistant holds. `heard.py` also keeps the events
+  automations name (`event|<type>` in `since`), and `functions_board/past_events` asks the recorder's tables
+  (`pastevents.py`, Home Assistant's own schema) only for kinds not heard for the whole period; a read that fails is said
+  as `left_out`, with starts from the record of runs.
+- **Made again from the log** (0.39.0): `deletes.py` `remake_logged` makes a kept copy of the log's piece and hands it to
+  `restore_kept` (`functions_board/log_remake`, an engine change in `lib/writer.js` `ENGINE_WRITES`).
 - **Templates not true in a while** (0.37.0): `tplwatch.py` (`TemplateWatch`, `.storage/functions_board.tplwatch`
   through `Kept`): it only listens (a template binary sensor turning on, `automation_triggered` whose `source` ends "
   via template"; a look at which there are 10 s after a registry change or an automation reload; one removed from the
   registry is let go at once and one renamed keeps its times, `_on_registry`), keeps `since`, `sensors {first, on}`,
-  `autos {first, fired}` and the shared `dismissed {key: {level, sig, at}}`, writes at most every 30 s, and is in the
-  diagnostics as counts only. `functions_board/template_watch` and `/template_watch_dismiss` (a `tplwatch` notice to
+  `autos {first, fired}` (what is dismissed is in `setaside.py`), writes at most every 30 s, and is in the
+  diagnostics as counts only. `functions_board/template_watch`; dismissed through `/set_aside` (an `aside` notice to
   other boards). `lib/tpltrue.js` is the rule, pure: `notTrueLevel` (existed for the window; watched for it, or for a
   week the recorder has rows), `notTrue(items, dismissed, now)` (a week's dismissal stands until a month, a month's
   until `sig` changes), `templateTriggers`, `lastOnFrom`, `tplSig`. `ui/health.js` `_hhTrueRead(logic, live)` gathers
@@ -131,7 +218,10 @@ them.
   device, a time or an event, `WHY_DEPTH` steps at most. A step's actions: its trace at that run (`?run_id=`), its
   function. A button's data must not be `data-run` (the Runs list's rows; `_onClick` takes it first). Stepping
   (0.37.0): `_cz.step` (0 the change asked about), `_causeGo(dir)`, `_causeAt(i)`, `_causeShow()` lights what led to
-  the step picked at once; a step's actions are in `.czacts` under it only while it is picked.
+  the step picked at once; a step's actions are in `.czacts` under it only while it is picked. **The answer comes first** (0.39.0b10): the
+  chain, `evid` with where it was read and how far back, then the other changes. Asked of a run its conditions stopped (`o.q`: that run in
+  History's own words), the run stands over the answer (`_causeAskHtml`), and the answer says how long before it was. `_cz.of` is the
+  question as asked, so a trace opened from there comes back to it (`o.pick`: the row and the step).
 - **Impact Preview** (0.27.0, `lib/impact.js`; `ui/removal.js`'s `_impactRead(dash)`, `_impactFor(read, ids, skip)`,
   `_impactWho`, `_impactHtml`, `_fnsOfKey`): the delete dialogs, Versions' Make active and Tune's Review all ask the
   uses engine (`_usesRead`) now; 0.11.0's `_usedBy` and `_outsideUses` are gone. Deleting a function with its items
@@ -199,3 +289,31 @@ them.
   Assistant is the one the weekly run tests (`FB_HA_MIN`, a static rule, with the README and Getting started).
   Template Studio: a save moves the page only while its studio is still the one showing (`_twDone`, 0.37.2), and an
   unsaved studio is held only when not saved and not saving.
+- **Live checks never ask what only a run can answer** (0.39.0b4, found by the reference home). `_testConds` (`ui/tools.js`)
+  sends each arrow's conditions to Home Assistant's `test_condition`. A template that reads `trigger.`, `repeat.` or `wait.`
+  is refused there with `home_assistant_error` (and a line in Home Assistant's log) every time, so it isn't asked: its
+  item is `{ err: 'run', run: true }` and the arrow's title says why. A refusal with `UndefinedError` (a script's own
+  variable, say) is remembered in `_condBad` like `invalid_format`, so it is asked once.
+- **Merging in Sort into functions** (0.39.0b4; `lib/merge.js`, `ui/manager.js`). A tick is for Import and for Merge:
+  `mergeKind(rows)` says what the ticked rows can become. `groups` is a join of their parts (`_mgrJoin`, as an offer
+  taken); `into` is that join and then `_mgrImport` of its row; `functions` asks (`_mergeAsk`, `ui/merge.js`, `.mgmdlg`) and
+  the integration does it (0.39.0b9, `merging.py`: changing-home-assistant.md, "Merging functions"). Versions are the
+  integration's, by label id, and aren't touched: a label made again by Undo has its id again, so they are there again. A
+  function that is paused, has parked pieces, or whose label something acts on
+  can only stay. The row model still never joins two functions: that merge is done at once, then the list is clustered
+  again. A function has a row however small. **Pick items' filters** (`g.pf`: area, dc, int) are fields of the index
+  rows (`area`, `dcs`, `ints`; a device has its entities' classes and platforms). **Whose a piece is**: `_homeOf(key,
+  but)` (`ui/functions.js`: its own label or its device's, other than this function) for outside and related boxes
+  (tooltip, `aria-label`, the list's `.olhome` tag, the panel's "Belongs to" with a `go` to that piece).
+- **One home for a piece unless chosen** (0.39.0b5, the soft rule; the maintainer's). `_label(id, label, add, withCat,
+  rec, opt)` (`ui/functions.js`): added, a piece loses the labels of the other functions it has itself (`_ownFns`; a
+  label on its device isn't its own to lose) unless `opt.keep`; it answers `from`. `_labelMany` and `_importGroup`
+  answer `moved`, and a message about an add takes `_movedNote(moved, label)`: its sentence and the **Keep in both**
+  action (`_keepBoth`: the labels given back, a step of its own). Replace passes `keep` (the new thing takes the old
+  one's place). The Sort page's tick is `g.both`; a row's piece that is another function's is out of `c.keep` until
+  ticked (`g.take`) or `g.both`, and what a function's row has to add is `_mgrTodo(c)`: its missing pieces that are
+  ticked. Nothing flags a piece in two functions. **A shared piece rewritten by a switch** (`version_apply.py`): the
+  result's `shared` (written, and `also_in` another function; `writeShared`'s why has the labels since b5), said with
+  `version_made_active` (`also_changed`, `also_in`; the log row's `code: shared`, `why: "pieces; functions"`), and
+  `changes.because(hass, other, …)` notes the cause for two minutes (`CAUSE_FOR`), which the entities' model puts on
+  the other's `edited` event and the log on its row (`code: by_switch`, `why`: the function, `version`).

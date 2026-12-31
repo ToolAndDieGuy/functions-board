@@ -1,0 +1,1588 @@
+{
+ "a state": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": "cover.door",
+   "state": "open"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "the second of two": {
+  "conditions": [
+   {
+    "condition": "state",
+    "entity_id": "input_boolean.away",
+    "state": "on"
+   },
+   {
+    "condition": "state",
+    "entity_id": "cover.door",
+    "state": "open"
+   }
+  ],
+  "step": "condition/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "as wanted, not for long enough": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": "cover.door",
+   "state": "open",
+   "for": {
+    "minutes": 10
+   }
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "open",
+      "duration": "2026-12-28T11:50:00+00:00"
+     }
+    }
+   ]
+  }
+ },
+ "not as wanted, with a time": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": "cover.door",
+   "state": "open",
+   "for": "00:10:00"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "an attribute": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": "climate.zone",
+   "state": "auto",
+   "attribute": "fan_mode"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "low",
+      "wanted_state": "auto"
+     }
+    }
+   ]
+  }
+ },
+ "an attribute it hasn't": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": "climate.zone",
+   "state": "auto",
+   "attribute": "swing_mode"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "message": "attribute 'swing_mode' of entity climate.zone does not exist"
+     }
+    }
+   ]
+  }
+ },
+ "one of two states": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": "light.lamp",
+   "state": [
+    "on",
+    "off"
+   ]
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "unknown",
+      "wanted_state": "off"
+     }
+    }
+   ]
+  }
+ },
+ "a state a helper has": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": "light.lamp",
+   "state": "input_boolean.away"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ]
+  }
+ },
+ "all of several": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": [
+    "input_boolean.away",
+    "input_boolean.guest",
+    "light.lamp"
+   ],
+   "state": "on"
+  },
+  "step": "condition/0/entity_id/1",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/entity_id/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ]
+  }
+ },
+ "any of several": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": [
+    "input_boolean.guest",
+    "light.lamp"
+   ],
+   "state": "on",
+   "match": "any"
+  },
+  "step": "condition/0/entity_id/1",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/entity_id/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ]
+  }
+ },
+ "an and: the or in it held": {
+  "conditions": {
+   "condition": "and",
+   "conditions": [
+    {
+     "condition": "or",
+     "conditions": [
+      {
+       "condition": "state",
+       "entity_id": "input_boolean.guest",
+       "state": "on"
+      },
+      {
+       "condition": "state",
+       "entity_id": "input_boolean.away",
+       "state": "on"
+      }
+     ]
+    },
+    {
+     "condition": "state",
+     "entity_id": "cover.door",
+     "state": "open"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "an or: none of it": {
+  "conditions": {
+   "condition": "or",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "input_boolean.guest",
+     "state": "on"
+    },
+    {
+     "condition": "state",
+     "entity_id": "cover.door",
+     "state": "open"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "a not": {
+  "conditions": {
+   "condition": "not",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "input_boolean.away",
+     "state": "on"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ]
+  }
+ },
+ "a not of an or": {
+  "conditions": {
+   "condition": "not",
+   "conditions": [
+    {
+     "condition": "or",
+     "conditions": [
+      {
+       "condition": "state",
+       "entity_id": "input_boolean.guest",
+       "state": "on"
+      },
+      {
+       "condition": "state",
+       "entity_id": "input_boolean.away",
+       "state": "on"
+      },
+      {
+       "condition": "state",
+       "entity_id": "light.lamp",
+       "state": "on"
+      }
+     ]
+    }
+   ]
+  },
+  "step": "condition/0/conditions/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ]
+  }
+ },
+ "a not of an and": {
+  "conditions": {
+   "condition": "not",
+   "conditions": [
+    {
+     "condition": "and",
+     "conditions": [
+      {
+       "condition": "state",
+       "entity_id": "input_boolean.guest",
+       "state": "on"
+      },
+      {
+       "condition": "state",
+       "entity_id": "input_boolean.away",
+       "state": "on"
+      }
+     ]
+    }
+   ]
+  },
+  "step": "condition/0/conditions/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ]
+  }
+ },
+ "an and in an or": {
+  "conditions": {
+   "condition": "or",
+   "conditions": [
+    {
+     "condition": "and",
+     "conditions": [
+      {
+       "condition": "state",
+       "entity_id": "input_boolean.away",
+       "state": "on"
+      },
+      {
+       "condition": "state",
+       "entity_id": "input_boolean.guest",
+       "state": "on"
+      }
+     ]
+    },
+    {
+     "condition": "state",
+     "entity_id": "cover.door",
+     "state": "open"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "written short": {
+  "conditions": [
+   {
+    "or": [
+     {
+      "condition": "state",
+      "entity_id": "input_boolean.guest",
+      "state": "on"
+     },
+     {
+      "not": [
+       {
+        "condition": "state",
+        "entity_id": "input_boolean.away",
+        "state": "on"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "step": "condition/0/conditions/1/conditions/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/1/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/1/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ]
+  }
+ },
+ "one switched off before it": {
+  "conditions": {
+   "condition": "and",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "light.lamp",
+     "state": "on",
+     "enabled": false
+    },
+    {
+     "condition": "state",
+     "entity_id": "input_boolean.away",
+     "state": "on"
+    },
+    {
+     "condition": "state",
+     "entity_id": "cover.door",
+     "state": "open"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/2/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": null
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/2": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/2/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "one switched off in an or": {
+  "conditions": {
+   "condition": "or",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "light.lamp",
+     "state": "on",
+     "enabled": false
+    },
+    {
+     "condition": "state",
+     "entity_id": "input_boolean.guest",
+     "state": "on"
+    },
+    {
+     "condition": "state",
+     "entity_id": "cover.door",
+     "state": "open"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/2/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": null
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/2": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/2/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "a number": {
+  "conditions": {
+   "condition": "numeric_state",
+   "entity_id": "sensor.temp",
+   "above": 25
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": 21.0,
+      "wanted_state_above": 25.0
+     }
+    }
+   ]
+  }
+ },
+ "a number, not": {
+  "conditions": {
+   "condition": "not",
+   "conditions": [
+    {
+     "condition": "numeric_state",
+     "entity_id": "sensor.temp",
+     "above": 15
+    }
+   ]
+  },
+  "step": "condition/0/conditions/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": true,
+      "state": 21.0
+     }
+    }
+   ]
+  }
+ },
+ "a number of an attribute": {
+  "conditions": {
+   "condition": "numeric_state",
+   "entity_id": "climate.zone",
+   "below": 30,
+   "attribute": "humidity"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": 40.0,
+      "wanted_state_below": 30.0
+     }
+    }
+   ]
+  }
+ },
+ "a number that is unavailable": {
+  "conditions": {
+   "condition": "numeric_state",
+   "entity_id": "sensor.temp",
+   "above": 25
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "message": "value 'unavailable' is non-numeric and treated as False"
+     }
+    }
+   ]
+  }
+ },
+ "a number that isn't one": {
+  "conditions": {
+   "condition": "numeric_state",
+   "entity_id": "sensor.temp",
+   "above": 25
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'numeric_state':\n  In 'numeric_state' condition: entity sensor.temp state 'warm' cannot be processed as a number"
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'numeric_state' condition: entity sensor.temp state 'warm' cannot be processed as a number"
+    }
+   ]
+  }
+ },
+ "a number against a helper": {
+  "conditions": {
+   "condition": "numeric_state",
+   "entity_id": "sensor.temp",
+   "below": "input_number.limit"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": 21.0,
+      "wanted_state_below": 20.0
+     }
+    }
+   ]
+  }
+ },
+ "a number against a helper with none": {
+  "conditions": {
+   "condition": "numeric_state",
+   "entity_id": "sensor.temp",
+   "below": "input_number.limit"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00"
+    }
+   ]
+  }
+ },
+ "a template": {
+  "conditions": {
+   "condition": "template",
+   "value_template": "{{ is_state('cover.door', 'open') }}"
+  },
+  "step": "condition/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "entities": [
+       "cover.door"
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "a template, written short": {
+  "conditions": "{{ is_state('cover.door', 'open') }}",
+  "step": "condition/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "entities": [
+       "cover.door"
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "a template that can't be worked out": {
+  "conditions": {
+   "condition": "template",
+   "value_template": "{{ 1 / 0 }}"
+  },
+  "step": "condition/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'template' condition: ZeroDivisionError: division by zero"
+    }
+   ]
+  }
+ },
+ "a time": {
+  "conditions": {
+   "condition": "time",
+   "after": "22:00:00"
+  },
+  "step": "condition/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "after": {
+       "__type": "<class 'datetime.time'>",
+       "isoformat": "22:00:00"
+      },
+      "now_time": {
+       "__type": "<class 'datetime.time'>",
+       "isoformat": "04:00:00"
+      },
+      "before": {
+       "__type": "<class 'datetime.time'>",
+       "isoformat": "23:59:59.999999"
+      },
+      "result": false
+     }
+    }
+   ]
+  }
+ },
+ "a day of the week": {
+  "conditions": {
+   "condition": "time",
+   "weekday": [
+    "sat",
+    "sun"
+   ]
+  },
+  "step": "condition/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "after": {
+       "__type": "<class 'datetime.time'>",
+       "isoformat": "00:00:00"
+      },
+      "now_time": {
+       "__type": "<class 'datetime.time'>",
+       "isoformat": "04:00:00"
+      },
+      "before": {
+       "__type": "<class 'datetime.time'>",
+       "isoformat": "23:59:59.999999"
+      },
+      "weekday": [
+       "sat",
+       "sun"
+      ],
+      "now_weekday": "mon",
+      "result": false
+     }
+    }
+   ]
+  }
+ },
+ "an entity that is gone": {
+  "conditions": {
+   "condition": "state",
+   "entity_id": "light.gone",
+   "state": "on"
+  },
+  "step": "condition/0/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state' condition: unknown entity light.gone"
+    }
+   ]
+  }
+ },
+ "gone, in an and that says no anyway": {
+  "conditions": {
+   "condition": "and",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "light.gone",
+     "state": "on"
+    },
+    {
+     "condition": "state",
+     "entity_id": "cover.door",
+     "state": "open"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "gone, in an or": {
+  "conditions": {
+   "condition": "or",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "input_boolean.guest",
+     "state": "on"
+    },
+    {
+     "condition": "state",
+     "entity_id": "light.gone",
+     "state": "on"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'or' (item 2 of 2):\n  In 'state':\n    In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "off",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state' condition: unknown entity light.gone"
+    }
+   ]
+  }
+ },
+ "gone, and the next one says no": {
+  "conditions": [
+   {
+    "condition": "state",
+    "entity_id": "light.gone",
+    "state": "on"
+   },
+   {
+    "condition": "state",
+    "entity_id": "cover.door",
+    "state": "open"
+   }
+  ],
+  "step": "condition/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "result": {
+      "result": false,
+      "state": "closed",
+      "wanted_state": "open"
+     }
+    }
+   ]
+  }
+ },
+ "two gone, in an and": {
+  "conditions": {
+   "condition": "and",
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "light.gone",
+     "state": "on"
+    },
+    {
+     "condition": "state",
+     "entity_id": "light.lost",
+     "state": "on"
+    }
+   ]
+  },
+  "step": "condition/0/conditions/1/entity_id/0",
+  "trace": {
+   "condition/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'and' (item 1 of 2):\n  In 'state':\n    In 'state' condition: unknown entity light.gone\nIn 'and' (item 2 of 2):\n  In 'state':\n    In 'state' condition: unknown entity light.lost"
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state' condition: unknown entity light.gone"
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity light.lost"
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "timestamp": "2026-12-28T12:00:00+00:00",
+     "error": "In 'state' condition: unknown entity light.lost"
+    }
+   ]
+  }
+ }
+}

@@ -57,6 +57,15 @@ const HELPERS = ['input_boolean', 'input_number', 'input_select', 'input_text', 
 const ENT_FIELDS = ['labels', 'area_id', 'name', 'icon'], DEV_FIELDS = ['labels', 'area_id', 'name_by_user'];
 const fields = (x, keys) => Object.fromEntries(keys.map((k) => [k, Array.isArray(x[k]) ? [...x[k]].sort() : x[k] == null ? null : x[k]]));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// (0.39.0b11) back to what a new one starts with, before it is deleted: Home Assistant keeps the last state of what is gone, and a
+// helper made again under the same entity ID has it back. A test's second try found its switch on already, turned it on, and failed
+// for that whatever the first had failed for
+const START = { input_boolean: () => ['turn_off'], input_select: () => ['select_first'], counter: () => ['reset'],
+  input_number: (s) => ['set_value', { value: s.attributes.min }], input_text: (s) => ['set_value', { value: ' '.repeat(s.attributes.min || 0) }] };
+const toStart = async (s) => {
+  const d = s.entity_id.split('.')[0], [service, data] = START[d](s);
+  await rest('POST', `services/${d}/${service}`, Object.assign({ entity_id: s.entity_id }, data));
+};
 // a helper domain this Home Assistant hasn't loaded has no list: none of it
 const helperIds = async () => Object.fromEntries(await Promise.all(HELPERS.map(async (d) => [d, ((await ws({ type: d + '/list' }).catch(() => [])) || []).map((h) => h.id)])));
 // the helper integrations a test may set up through Settings (the board's HELPER_PLATFORMS)
@@ -127,7 +136,13 @@ async function restore(snap) {
   const R = snap.reg;
   if (R) {
     const nowHelpers = await helperIds();
-    for (const d of HELPERS) for (const id of nowHelpers[d]) if (!R.helpers[d].includes(id)) { await ws({ type: d + '/delete', [d + '_id']: id }).catch(() => {}); done.push(`deleted ${d} ${id}`); }
+    const made = HELPERS.flatMap((d) => nowHelpers[d].filter((id) => !R.helpers[d].includes(id)).map((id) => [d, id]));
+    const entOf = made.some(([d]) => START[d]) ? new Map((await ws({ type: 'config/entity_registry/list' })).map((e) => [e.platform + ':' + e.unique_id, e.entity_id])) : new Map();
+    for (const [d, id] of made) {
+      const s = states.find((x) => x.entity_id === entOf.get(d + ':' + id));
+      if (s && START[d]) await toStart(s).catch(() => {});
+      await ws({ type: d + '/delete', [d + '_id']: id }).catch(() => {}); done.push(`deleted ${d} ${id}`);
+    }
     for (const x of states) if (x.entity_id.startsWith('scene.') && x.attributes.id && !R.scenes.includes(x.attributes.id)) { await rest('DELETE', 'config/scene/config/' + encodeURIComponent(x.attributes.id)).catch(() => {}); done.push('deleted scene ' + x.attributes.id); }
     if (R.entries) for (const e of await ws({ type: 'config_entries/get' })) if (!R.entries.includes(e.entry_id) && ENTRY_HELPERS.has(e.domain)) { await rest('DELETE', 'config/config_entries/entry/' + encodeURIComponent(e.entry_id)).catch(() => {}); done.push(`deleted ${e.domain} helper ${e.title}`); }
     let [ents, devs] = await ws({ type: 'config/entity_registry/list' }, { type: 'config/device_registry/list' });

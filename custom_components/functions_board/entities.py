@@ -33,6 +33,7 @@ signed in may pause and resume. From Home Assistant a switch is whole or refused
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -40,10 +41,11 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, Platform
+from homeassistant.const import ATTR_RESTORED, EVENT_CALL_SERVICE, EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, STATE_OFF, Platform
 from homeassistant.core import CALLBACK_TYPE, Context, CoreState, Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
+    area_registry as ar,
     category_registry as cr,
     device_registry as dr,
     entity_registry as er,
@@ -60,6 +62,7 @@ from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATED
 from .gateway import Refused
 from .missing import SIGNAL_MISSING
 from .reader import Unread
+from .soon import Soon
 from .storage import Kept
 
 _LOGGER = logging.getLogger(__name__)
@@ -75,6 +78,13 @@ SIGNAL_BOARD = "functions_board_board"
 QUICK_SECONDS = 1.0
 SLOW_SECONDS = 15.0
 SOON_SECONDS = 2.0
+# (0.39.0b11) entities set up again are told once they have come: so long after the last, and no later than that after the first. More than
+# so many are told as many, not by name
+ANEW_AFTER, ANEW_MOST, ANEW_NAMED = 1.0, 10.0, 200
+# (0.39.0) for this long after a switch, the function's fingerprint moving is the switch's doing, whichever look sees it. Home
+# Assistant loads a saved automation a moment after it says it is saved, so a look right after a switch can still read it as it
+# ran before: the look after that one sees it move, and it is no edit
+SWITCH_SETTLES = 10.0
 STATUSES = ["all_on", "paused", "as_saved", "partly_on", "all_off", "some_unavailable", "no_automations"]
 # what Home Assistant calls an asker with no person (an automation, a script it started, Home Assistant itself)
 NOBODY = "Home Assistant"
@@ -85,6 +95,7 @@ _REGISTRIES = (
     dr.EVENT_DEVICE_REGISTRY_UPDATED,
     lr.EVENT_LABEL_REGISTRY_UPDATED,
     cr.EVENT_CATEGORY_REGISTRY_UPDATED,
+    ar.EVENT_AREA_REGISTRY_UPDATED,  # (what a floor holds)
 )
 
 
@@ -163,7 +174,11 @@ class View:
     unswitched: list[dict[str, Any]] = field(default_factory=list)  # (rc15) asked for, and not done by Home Assistant
     holding: bool = False
     unavailable: int = 0
-    problems: list[tuple[str, str, str]] = field(default_factory=list)
+    problems: list[tuple[str, str, str]] | None = None
+    # (0.39.0) its automations that are not as usual (early.py), less those said to be intended
+    unusual: list[dict[str, Any]] = field(default_factory=list)
+    # (0.39.0) what its automations did today, together (days.py): { ran, failed, secs, stopped, more }
+    today: dict[str, Any] = field(default_factory=dict)
     parked: list[str] = field(default_factory=list)
     last_run: datetime | None = None
     last_run_of: str | None = None
@@ -205,7 +220,7 @@ class Hub:
         self._board = board
         self.entry = entry
         self.views: dict[str, View] = {}
-        self.board_view: dict[str, Any] = {"problems": [], "parked": 0, "last_snapshot": None}
+        self.board_view: dict[str, Any] = {"problems": None, "parked": 0, "last_snapshot": None}
         self._adders: list[Callable[[list[str]], None]] = []
         self._unsubs: list[CALLBACK_TYPE] = []
         self._quick: CALLBACK_TYPE | None = None
@@ -213,9 +228,13 @@ class Hub:
         self._slow_due = 0.0
         self._slow_running = False
         self._slow_again = False
-        # each function's fingerprint at the last slow look, and the functions switched since (not an edit)
+        self._unlooked: set[str] = set()
+        # (0.39.0b11) entities set up again, or no more, since boards were last told
+        self._anew: set[str] = set()
+        self._anew_soon = Soon(hass, ANEW_AFTER, ANEW_MOST, self._tell_anew)
+        # each function's fingerprint at the last slow look, and when each function was switched since (not an edit)
         self._prints: dict[str, str] = {}
-        self._switched: set[str] = set()
+        self._switched: dict[str, float] = {}
         # (0.38.0) when each function last changed (an edit, or a version made active), for Home's order by it: kept
         # with the fingerprint it had then, so what changed while Home Assistant was off counts too. {label: {print, at}}
         self._store = Kept(hass, "changed")
@@ -249,8 +268,10 @@ class Hub:
         self.refresh()
         for ev in _REGISTRIES:
             self._unsubs.append(hass.bus.async_listen(ev, self._registry_changed))
-        self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed, event_filter=_state_matters))
+        self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed, event_filter=self._state_matters))
         self._unsubs.append(hass.bus.async_listen(EVENT_CALL_SERVICE, self._reloaded, event_filter=_reload_matters))
+        # (0.39.0b12: another time zone: a time of day in a check is another moment)
+        self._unsubs.append(hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._zone_changed))
         self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_UPDATED, self._board_changed))
         self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_MISSING, self.soon))
         self._unsubs.append(async_dispatcher_connect(hass, changes.SIGNAL_SNAPSHOT, self._snapshot_changed))
@@ -281,6 +302,7 @@ class Hub:
             if later:
                 later()
         self._quick = self._slow = None
+        self._anew_soon.cancel()
 
     @callback
     def register(self, add: Callable[[list[str]], None]) -> None:
@@ -297,10 +319,48 @@ class Hub:
         self.slow_soon()
 
     @callback
+    def _state_matters(self, data: Any) -> bool:
+        dom = data["entity_id"].split(".", 1)[0]
+        return dom in ("automation", "script") or dom in SLOW_DOMAINS or (_set_up(data) and self._gone_by(data["entity_id"]))
+
+    def _gone_by(self, entity_id: str) -> bool:
+        """(0.39.0b11) Whether something hangs on this entity's own settings: a board asked what it goes by, an answer of a check is of
+        its rule, or it is a piece of a function."""
+        board = self._board()
+        if entity_id in board.asked or (board.checks is not None and entity_id in board.checks.ruled()):
+            return True
+        entry = er.async_get(self.hass).async_get(entity_id)
+        return entry is not None and not entry.labels.isdisjoint(self.views)
+
+    @callback
     def _state_changed(self, event: Event) -> None:
-        self.soon()
-        if event.data["entity_id"].split(".", 1)[0] in SLOW_DOMAINS:
+        dom = (eid := event.data["entity_id"]).split(".", 1)[0]
+        if dom in ("automation", "script") or dom in SLOW_DOMAINS:
+            self.soon()
+            # (0.39.0b12) turned on or off, and an answer of a check is of that
+            old, new = event.data["old_state"], event.data["new_state"]
+            if dom == "automation" and old and new and (old.state == STATE_OFF) != (new.state == STATE_OFF) and (ch := self._board().checks) is not None and eid in ch.lit():
+                self.slow_soon(SOON_SECONDS)
+        if dom in SLOW_DOMAINS:
             self.slow_soon()
+        elif dom not in ("automation", "script") and self.hass.state is CoreState.running:
+            self._anew.add(eid)
+            self._anew_soon.ask()
+
+    @callback
+    def _tell_anew(self) -> None:
+        """(0.39.0b11) Entities set up again (or just now, or no more): boards let go of what they held of them, and each function is
+        looked at. Changing the settings of a helper made in a form, reloading templates and MQTT's discovery show in nothing else:
+        Home Assistant takes the entity away and puts it back, and fires no other event. A board open meanwhile went on working such
+        a helper out by its old template."""
+        ids, self._anew = sorted(self._anew), set()
+        self._board().notify(self.hass, {"what": "sources", "ids": ids if len(ids) <= ANEW_NAMED else None, "client": ""})
+        self.slow_soon(SOON_SECONDS)
+
+    @callback
+    def _zone_changed(self, event: Event) -> None:
+        if "time_zone" in event.data:
+            self.slow_soon(SOON_SECONDS)
 
     @callback
     def _reloaded(self, _event: Event) -> None:
@@ -309,10 +369,10 @@ class Hub:
     @callback
     def _board_changed(self, change: dict[str, Any]) -> None:
         what, label = change.get("what"), change.get("label")
-        if what == "changed":  # its own word (_note_changed): nothing to look at again
+        if what in ("changed", "results", "sources"):  # its own words (_note_changed, look_runs, _tell_anew): nothing to look at again
             return
-        if what == "switch" and isinstance(label, str):
-            self._switched.add(label)
+        if what in ("switch", "merged") and isinstance(label, str):
+            self._switched[label] = self.hass.loop.time()
             if (ctx := self.switch.own_context(label)) is not None:
                 self._ctx_for[label] = ctx
         self.soon()
@@ -371,6 +431,7 @@ class Hub:
         for label in gone:
             del self.views[label]
             self._prints.pop(label, None)
+            self._board().stands.pop(label, None)
         self._devices(labels)
         if new:
             for add in self._adders:
@@ -398,7 +459,11 @@ class Hub:
         v.unavailable = sum(1 for x in now.values() if x is None)
         v.status = status_of(now, v.ref_on, v.holding)
         missing = getattr(self._board(), "missing", None)
-        v.problems = list((missing.found if missing is not None else {}).get(label) or [])
+        # (0.39.0b7) None until a look has finished: not known isn't nothing missing
+        v.problems = None if missing is None or missing.found is None else list(missing.found.get(label) or [])
+        watch = getattr(self._board(), "tplwatch", None)
+        v.unusual = watch.unusual(autos) if watch is not None else []
+        v.today = watch.today(autos) if watch is not None else {}
         versions = self._board().versions
         park = versions.fn_of(label).get("park") if versions is not None else None
         v.parked = sorted(e.entity_id for e in er.async_entries_for_label(reg, park)) if park else []
@@ -426,8 +491,8 @@ class Hub:
     def _board_look(self) -> None:
         board = self._board()
         missing = getattr(board, "missing", None)
-        found = missing.found if missing is not None else {}
-        self.board_view["problems"] = [self.views[lab].name for lab in self.views if found.get(lab)]
+        found = missing.found if missing is not None else None
+        self.board_view["problems"] = None if found is None else [self.views[lab].name for lab in self.views if found.get(lab)]
         self.board_view["parked"] = sum(len(v.parked) for v in self.views.values())
 
     def _devices(self, labels: list[str]) -> None:
@@ -457,7 +522,16 @@ class Hub:
             # function (each function asking for itself read the whole automations file once per automation)
             reads = self.reader.reads()
             for label in list(self.views):
-                await self._look_slowly(label, reads)
+                try:
+                    await self._look_slowly(label, reads)
+                    self._unlooked.discard(label)
+                except Exception:  # noqa: BLE001 (0.39.0b11) one that can't be looked at, whatever the reason, doesn't keep the others from it
+                    if label not in self._unlooked:
+                        _LOGGER.exception("The function %s couldn't be looked at", label)
+                    self._unlooked.add(label)
+                # (0.39.0b11) Home Assistant's own work in between: nothing in the look waits for anything, and with 44 functions of ten
+                # automations each it stood still for half a second
+                await asyncio.sleep(0)
                 if self._stopped:
                     return
             await self._last_snapshot()
@@ -487,13 +561,33 @@ class Hub:
         v.ref, v.ref_on = ref, ref_on
         print_ = st["prints"]["2"]
         self._note_changed(label, print_)
+        await self.look_runs(label)
         was = self._prints.get(label)
-        if was is not None and was != print_ and label not in self._switched:
-            changes.said(self.hass, label, changes.EDITED, version=(st["source"] or {}).get("name"))
+        moved, since = was is not None and was != print_, self._switched.get(label)
+        mine = since is not None and self.hass.loop.time() - since < SWITCH_SETTLES
+        edited = moved and not mine
+        if edited:
+            # (0.39.0b5) ... and by what, when a version made active in another function rewrote a piece both have
+            cause = changes.cause_of(self.hass, label)
+            changes.said(self.hass, label, changes.EDITED, version=(st["source"] or {}).get("name"),
+                         by_function=cause["function"] if cause else None, by_version=cause["version"] if cause else None, pieces=cause["pieces"] if cause else None)
         self._prints[label] = print_
-        self._switched.discard(label)
+        # (0.39.0) a switch is done with once its change was seen, or its time is up. Let go at the first look whatever
+        # that saw (before), a look that still read the function as it ran before the switch used the switch up, and the
+        # next look called what the switch did an edit
+        if moved or not mine:
+            self._switched.pop(label, None)
+        # (0.39.0) and kept, with what was changed
+        if (log := self._board().log) is not None:
+            await log.look(label, st["now"].get("items") or {}, edited)
 
-    @callback
+    async def look_runs(self, label: str) -> None:
+        """(0.39.0b9) Whether how the function's checks came out still is of what there is now, looked at: another answer than before,
+        and open boards are told. (0.39.0b11) Each is held against everything its run was given: a script called on the way too."""
+        board = self._board()
+        if board.note_stands(label, (await board.check_results([label])).get(label)):
+            board.notify(self.hass, {"what": "results", "label": label, "client": ""})
+
     def _note_changed(self, label: str, print_: str) -> None:
         """When this function last changed: now, if its fingerprint isn't the one kept. One never looked at before is
         as old as its newest version, or its label."""
@@ -664,10 +758,10 @@ def failed_text(res: dict[str, Any]) -> str:
     return f'"{name}" was only partly made active ({len(bad)} not done): {some}.{way}'
 
 
-@callback
-def _state_matters(data: Any) -> bool:
-    dom = data["entity_id"].split(".", 1)[0]
-    return dom in ("automation", "script") or dom in SLOW_DOMAINS
+def _set_up(data: Any) -> bool:
+    """Whether an entity was just set up, or taken away (Home Assistant keeps the place of one it knows: unavailable, `restored`)."""
+    old, new = data.get("old_state"), data.get("new_state")
+    return old is None or new is None or bool(old.attributes.get(ATTR_RESTORED) or new.attributes.get(ATTR_RESTORED))
 
 
 @callback

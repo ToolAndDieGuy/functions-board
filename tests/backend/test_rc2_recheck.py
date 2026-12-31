@@ -6,7 +6,7 @@ import pytest
 from homeassistant.helpers import entity_registry as er
 from custom_components.functions_board import kept, pause, version_check
 from custom_components.functions_board.gateway import Refused
-from fb_home import make_home, edit_auto, auto_cfg, soon
+from fb_home import make_home, edit_auto, auto_cfg, put_checks, soon
 from test_entities import _home
 from test_switching import _add_auto
 from test_rc1_review import A, B, check, service
@@ -81,13 +81,13 @@ async def test_checks_after_review(hass, tmp_path, monkeypatch):
     h = await make_home(hass, tmp_path)
     v = await h.switch.save(h.label, "Winter")
     await edit_auto(h, "a1", mode="queued")
-    assert h.board.checks.set(h.label, check("First")) is None
+    put_checks(h.board, h.label, check("First"))
     p = await h.switch.plan(h.label, v["id"])
     original = h.gw.config_save
 
     async def concurrent(*args, **kwargs):
         await original(*args, **kwargs)
-        assert h.board.checks.set(h.label, check("Second")) is None
+        put_checks(h.board, h.label, check("Second"))
 
     monkeypatch.setattr(h.gw, "config_save", concurrent)
     r = await h.switch.apply(h.label, v["id"], sig=p["sig"])

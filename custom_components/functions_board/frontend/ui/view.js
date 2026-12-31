@@ -56,11 +56,12 @@ export const viewPart = {
         .concat(L.frames.map((f) => [f.x, f.y, f.x + f.w, f.y + f.h]))
         .concat(L.notes.map((n) => [n.x, n.y, n.x + (n.w || 240), n.y + 120]));
       if (!boxes.length) { this._view = { x: 40, y: 40, k: 1 }; this._applyView(); return; }
-      const pad = 60, MIN = opt.all ? 0.25 : 0.6;
+      const pad = 60;
       // the open Key covers the board's left side: the function is fitted in what's left
       const lg = this._$.legend.querySelector('.lg') ? this._$.legend.getBoundingClientRect() : null;
       const lw = lg && !this._compact ? Math.max(0, lg.right - r.left) : 0;
-      const W = r.width - lw;
+      // (0.39.0b7) and so does a panel beside it: what it leaves
+      const W = (this._compact ? r.width : Math.min(r.width, this._openWidth())) - lw;
       const bbox = (bs) => [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
       let [x0, y0, x1, y1] = bbox(boxes);
       const tooBig = (b) => (b[2] - b[0]) * 0.6 > W - pad * 2 || (b[3] - b[1]) * 0.6 > r.height - pad * 2;
@@ -70,15 +71,76 @@ export const viewPart = {
         [x0, y0, x1, y1] = bbox(boxes.slice(0, vis.size));
       }
       const kf = Math.min((W - pad * 2) / Math.max(1, x1 - x0), (r.height - pad * 2) / Math.max(1, y1 - y0));
-      const k = Math.min(1.2, Math.max(MIN, kf));
+      // (0.39.0b7: a function that is whole at half size is shown whole, not cut off at the edge for a tenth more)
+      const k = Math.min(1.2, Math.max(opt.all ? 0.25 : kf >= 0.5 ? 0.5 : 0.6, kf));
       // what the next press does: show everything when this fit cut something off, else the readable fit again
-      this._fitNext = !opt.all && tooBig(whole) ? 'all' : null;
+      this._fitNext = !opt.all && kf < 0.5 && tooBig(whole) ? 'all' : null;
       const fb = this._$.vp.querySelector('[data-act="fit"]');
       if (fb) fb.title = this._fitNext === 'all' ? T('zoom_out_to_show_everything') : opt.all ? T('back_to_a_readable_size') : T('fit_everything');
       if (opt.all) this._fitNext = 'readable';
       const x = lw + ((x1 - x0) * k <= W - pad * 2 ? (W - (x1 - x0) * k) / 2 - x0 * k : pad - x0 * k);
       const y = (y1 - y0) * k <= r.height - pad * 2 ? (r.height - (y1 - y0) * k) / 2 - y0 * k : pad - y0 * k;
       this._view = { k, x, y };
+      this._applyView();
+      this._saveView();
+    },
+    // (0.39.0b7) a panel beside the board (a lens's, the function's) leaves less of it: the function is brought into what is
+    // left, whole when it is still readable, else from its start, or moved aside by half of what is covered. (0.39.0b10) A box's own
+    // panel: the box and what it is joined to (_selRoom). Closed again, the board is as it was, unless it was moved meanwhile: then it
+    // is the person's. Asked at every draw of the panel, and answered only when the room, or the box, has changed.
+    // due: a box's panel moves the board a moment after it opens, so the second press of a double one still finds its box
+    _viewRoom(due) {
+      const vp = this._$.vp, m = this._model, beside = !!m && !this._compact && !this._page && !this._olOn() && !!this._dw.state && !this._inspFull(), box = beside ? this._inspKey() : null;
+      const W = beside ? this._openWidth() : vp.clientWidth, was = this._room, key = beside ? [m.label, W, box || ''].join('|') : '', z = vp.querySelector('.zoom'), zr = beside ? 12 + vp.clientWidth - W + 'px' : '';
+      // (its own buttons stay beside the panel too: they were under it)
+      if (z && z.style.right !== zr) z.style.right = zr;
+      if (key === (was ? was.key : '')) return;
+      if (box && !due) { this._clock.after('sel-room', 320, () => this._viewRoom(true)); return; }
+      const v = this._view, still = !!was && was.label === (m && m.label) && ['k', 'x', 'y'].every((c) => was.to[c] === v[c]), from = still ? was.from : Object.assign({}, v);
+      this._room = null;
+      let to = from;
+      if (beside && W >= 320) {
+        if (box) to = this._selRoom(box, v, W);
+        else {
+          const ns = [...this._visibleKeys()].map((k) => m.nodes.get(k)).filter(Boolean);
+          const x0 = Math.min(...ns.map((n) => n.x)), x1 = Math.max(...ns.map((n) => n.x + n.w)), pad = 24;
+          if (ns.length && x1 * from.k + from.x > W - pad) {
+            // (no smaller than can be read, half size (0.39.0b8: it went to 40%): then its start, if that was in sight, else what
+            // was in the middle)
+            const kf = (W - pad * 2) / Math.max(1, x1 - x0), k = Math.min(from.k, Math.max(0.5, kf)), mid = vp.clientHeight / 2, y = mid - ((mid - from.y) / from.k) * k;
+            to = kf >= k ? { k, x: (W - (x1 - x0) * k) / 2 - x0 * k, y } : x0 * from.k + from.x >= 0 ? { k, x: pad - x0 * k, y } : { k: from.k, x: from.x - (vp.clientWidth - W) / 2, y: from.y };
+          }
+        }
+        this._room = { key, label: m.label, from, to: Object.assign({}, to) };
+      }
+      if (!still && !beside) return;
+      this._view = Object.assign({}, to);
+      this._applyView();
+    },
+    // (0.39.0b10) a box and those an arrow joins it to, as far as they are on the board: [box, ...]
+    _selNear(key) {
+      const m = this._model, vis = this._visibleKeys(), n = m && m.nodes.get(key);
+      if (!n || !vis.has(key)) return [];
+      return [n, ...[...new Set(m.edges.flatMap((e) => (e.from === key ? [e.to] : e.to === key ? [e.from] : [])))].filter((k) => k !== key && vis.has(k)).map((k) => m.nodes.get(k)).filter(Boolean)];
+    },
+    // the view in which they are in the room W leaves, from the view v: v itself where they are in sight already, else moved, and drawn
+    // smaller, no further than that takes. The nearest first, and no more of them than can be read together (half size): the box is always
+    // there. max: nearer than v too, up to that, and in the middle
+    _selRoom(key, v, W, max) {
+      const near = this._selNear(key), n = near.shift(), H = this._$.vp.clientHeight - 60, pad = 24, most = max || v.k;
+      if (!n) return v;
+      const add = (b, x) => [Math.min(b[0], x.x), Math.min(b[1], x.y), Math.max(b[2], x.x + x.w), Math.max(b[3], x.y + x.h)], fit = (b) => Math.min((W - pad * 2) / Math.max(1, b[2] - b[0]), (H - pad * 2) / Math.max(1, b[3] - b[1]));
+      const far = (x) => Math.hypot(x.x + x.w / 2 - n.x - n.w / 2, x.y + x.h / 2 - n.y - n.h / 2);
+      const b = near.sort((p, q) => far(p) - far(q)).reduce((c, x) => { const w = add(c, x); return fit(w) >= Math.min(most, 0.5) ? w : c; }, [n.x, n.y, n.x + n.w, n.y + n.h]);
+      if (!max && b[0] * v.k + v.x >= 8 && b[1] * v.k + v.y >= 8 && b[2] * v.k + v.x <= W - 8 && b[3] * v.k + v.y <= H - 8) return v;
+      const k = Math.min(most, fit(b));
+      const at = (lo, hi, off, room) => { const mid = (lo + hi) / 2, o = max ? room / 2 - mid * k : mid * v.k + off - mid * k; return Math.max(Math.min(o, room - pad - hi * k), pad - lo * k); };
+      return { k, x: at(b[0], b[2], v.x, W), y: at(b[1], b[3], v.y, H) };
+    },
+    // Fit selection: the same as large as the room allows. Asked for, so it is the person's view from here on
+    _fitSel() {
+      if (!this._sel || !this._selNear(this._sel).length) return;
+      this._view = Object.assign({}, this._selRoom(this._sel, this._view, this._openWidth(), 1.2));
       this._applyView();
       this._saveView();
     },
@@ -301,10 +363,8 @@ export const viewPart = {
         if (e.key === 'Enter' && t.classList && t.classList.contains('search')) e.preventDefault();
         if (t.classList && t.classList.contains('tprename')) { if (e.key === 'Enter') { e.preventDefault(); this._tunePresetOk(); } else if (e.key === 'Escape') this._tunePresetCancel(); }
         if (e.key === 'Enter' && t.classList && t.classList.contains('sbval') && this._sbxOn()) { e.preventDefault(); this._sbxAction('sbx-set', t); }
-        if (t.classList && t.classList.contains('find')) {
-          if (e.key === 'Enter') { const b = this._$.list.querySelector('.fgo'); if (b) b.click(); }
-          if (e.key === 'Escape') this._findClear();
-        }
+        if (t.classList && t.classList.contains('palin')) this._palKey(e);
+        if (e.key === 'Escape') this._escField(e, t);
         return;
       }
       // a segmented control or tabs (lib/kit.js): the arrow keys move to the next choice and pick it
@@ -330,6 +390,17 @@ export const viewPart = {
       if (this._model && (this._olKeyOn(e, t) || this._boxKey(e, t))) return;
       this._hotkey(e);
     },
+    // (0.39.0b10) Escape in a field of a dialog, which is where the focus is as most of them open: it closes the dialog, as from anywhere else
+    // in it (it did nothing). With something typed in that field, out of the field first: one key doesn't throw it away
+    _escField(e, t) {
+      const m = this._$.modal, typed = /^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(checkbox|radio|range|button)$/.test(t.type) && t.value !== t.defaultValue;
+      if (m.hidden || !m.contains(t)) return;
+      e.preventDefault();
+      const d = m.querySelector('.dlg');
+      if (!typed || !d) { this._closeModal(); return; }
+      d.tabIndex = -1;
+      d.focus({ preventScroll: true });
+    },
     // keys pressed while focus is outside the board (after a click on the canvas, focus is on the page)
     _winKey(e) {
       if (e._fbDone || e.defaultPrevented || !this.isConnected || !this._data || !this._$.board.clientWidth) return;
@@ -351,6 +422,7 @@ export const viewPart = {
         this._setHl({ depth: +e.key, mode: ['chain', 'off'].includes(hl.mode || 'chain') ? 'both' : hl.mode });
         return;
       }
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && this._$.modal.hidden) { e.preventDefault(); this._palOpen(); return; }
       if (this._frameKey(e)) return;
       if (e.key === 'Escape') {
         if (this._menuEl) this._closeMenu();
@@ -358,6 +430,8 @@ export const viewPart = {
         else if (this._linking) { this._endLink(); this._$.toast.hidden = true; }
         else if (this._selEdge) this._clearEdgeSel();
         else if (this._lit) this._clearLit();
+        // an edit being compared: back to the edit
+        else if (this._cmpOn()) this._cmpClose();
         // a box's panel is the selection's: Escape lets the box go, and its panel with it
         else if (this._sel && this._inspOn()) { this._select(null); this._inspShow(); }
         else if (this._dw.state) this._closeDrawer();

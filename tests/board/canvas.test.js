@@ -60,20 +60,35 @@ test('8.3 undo and redo for moves and frames', async ({ browser }) => {
   await ctx.close();
 });
 
+// 0.39.0b4 (found by the reference home) a condition that goes by what only a run has is refused by Home Assistant, with an
+// error in its log each time it is asked: the board knows such a condition and doesn't ask
+test('0.39.0 a check that goes by what only a run has is said to, and Home Assistant isn\'t asked about it', async ({ browser, fake }) => {
+  const { page } = await imported(browser), lid = await openFn(page, /garage/i), K = 'automation.fb_runcond', FLAG = 'input_boolean.fb_flag';
+  await fake.setState(FLAG, 'on', { friendly_name: 'Flag', editable: true });
+  await addPiece(page, fake, K, { alias: 'Goes by its run', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door' }], conditions: [{ condition: 'template', value_template: `{{ trigger.to_state.state == 'open' and is_state('${FLAG}', 'on') }}` }, { condition: 'state', entity_id: FLAG, state: 'on' }],
+    actions: [{ repeat: { until: [{ condition: 'template', value_template: `{{ repeat.index >= 3 or is_state('${FLAG}', 'off') }}` }], sequence: [{ delay: 1 }] } }] }, [lid]);
+  const mark = fake.calls.length;
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  const got = await until(() => el(page, (b, k) => { const e = b._model && b._model.edges.find((x) => x.to === k && x.conds && x.conds.length && b._cond.get(x.id)); return e ? { items: b._cond.get(e.id).items.map((x) => (x.run ? 'run' : x.err ? 'err' : x.ok)), title: b._condTitle(e, b._cond.get(e.id)) } : null; }, K), 8000).catch(() => null);
+  const asked = fake.calls.slice(mark).filter((c) => c.type === 'test_condition').map((c) => JSON.stringify(c.condition || (c.msg && c.msg.condition) || c));
+  check('0.39.0b4 a check that goes by what set its automation off isn\'t asked of Home Assistant; the one beside it is', !!got && got.items.includes('run') && got.items.includes(true) && asked.length > 0 && !asked.some((j) => /trigger\.to_state|repeat\.index/.test(j)), { got, asked: asked.length });
+  check('0.39.0b4 ... and its arrow says why it can\'t be told now', !!got && /can.t be checked now \(it goes by what only a run has/.test(got.title), got && got.title);
+  done();
+});
+
 test('4.4 find anything; 4.6 unwired pieces explained', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const g = await openFn(page, /garage/i);
-  await fbq(page, '.lfind .find').fill('closed stop');
-  await page.waitForTimeout(400);
-  const res = await page.locator('functions-board .fres').allInnerTexts();
+  const find = async () => { await fbq(page, '.lfind').click(); await fbq(page, '.pal .palin').fill('closed stop'); };
+  await find();
+  const res = await page.locator('functions-board .palrow').allInnerTexts();
   check('4.4 results show where an item lives', res.length >= 1 && /Garage/.test(res[0]), res);
+  await page.keyboard.press('Escape');
   await openFn(page, /morning/i);
-  await fbq(page, '.lfind .find').fill('closed stop');
-  await page.waitForTimeout(300);
-  await fbq(page, '.fres .fgo').first().click();
+  await find();
+  await fbq(page, '.palrow').first().click();
   await until(() => el(page, (b) => b._sel === 'automation.garage_closed_stop_timer'), 6000);
   check('4.4 choosing a result opens its function and selects the box', (await el(page, (b) => [b._data.ui.current, b._sel])).join() === g + ',automation.garage_closed_stop_timer');
-  await fbq(page, '[data-act="find-x"]').click();
   // a helper nothing uses
   await ws(page, { type: 'input_boolean/create', name: 'FB lonely toggle' });
   await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['input_boolean.fb_lonely_toggle']), 6000);
@@ -904,7 +919,7 @@ test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ br
   check('0.24.0 the Key has no switches any more', await el(page, (bb) => bb._$.legend.querySelectorAll('input').length === 0 && !!bb._$.legend.querySelector('.lgn')), null);
   await fbq(page, '[data-act="layout-menu"]').click();
   const items = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [role="menuitemcheckbox"]')].map((x) => [x.dataset.act, x.dataset.tog || '', x.getAttribute('aria-checked')]));
-  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0), lookup-table arrows and connectors (0.30.0, off) and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['show-tog', 'lookups', 'false'], ['show-tog', 'connectors', 'false'], ['nr-tog', '', 'false']]), items);
+  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0), lookup-table arrows and connectors (0.30.0, off) Node-RED flows and compact rows (0.39.0) as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['show-tog', 'lookups', 'false'], ['show-tog', 'connectors', 'false'], ['nr-tog', '', 'false'], ['tight', '', 'false']]), items);
   await fbq(page, '.menu [data-act="show-tog"][data-tog="outside"]').click();
   check('0.24.0 ... switching one changes what the board shows (for this function)', await until(() => el(page, (bb) => (bb._flt(bb._model.label).outside === false) || null), 3000).catch(() => false), null);
   await fbq(page, '[data-act="layout-menu"]').click();
@@ -1382,6 +1397,24 @@ test('0.37.0 Off the page: a big function\'s layout and routes come from the wor
     return { asks: window.__jobs.length - n0, differ: w1 !== w2 && w2 !== w3 && !!w3, stale, draws, same, staleAfter: b._$.edges.classList.contains('stale') };
   });
   check('0.37.0 a box moved three times before its routes are in: the arrows dim, and are drawn once, as the page would draw them for where the box is now', drag.differ && drag.asks === 3 && drag.stale && !drag.staleAfter && drag.draws === 1 && drag.same, drag);
+
+  // (0.39.0b10) and the newest reading of the function: one whose layout is still being worked out as it is read again isn't put over the
+  // newer one when that comes in (a piece added and taken back at once: the layout of what is there now is known already)
+  const turn = await el(page, async (b, g) => {
+    let go = null;
+    b._layWarmFor = () => new Promise((r) => { go = r; });
+    const first = b._open(g, true);
+    for (let i = 0; i < 200 && !go; i++) await new Promise((r) => setTimeout(r, 20));
+    b._layWarmFor = () => null;
+    await b._open(g, true);
+    const newer = b._model;
+    if (go) go();
+    await first;
+    delete b._layWarmFor;
+    return { waited: !!go, stays: !!newer && b._model === newer };
+  }, garage);
+  check('0.39.0b10 a function read again while the layout of an earlier reading is worked out: the newer one stays', turn.waited && turn.stays, turn);
+  await quiet();
 
   // another function opened: while its routes are on their way, the arrows kept are not the last function's
   const other = await el(page, async (b, g) => {

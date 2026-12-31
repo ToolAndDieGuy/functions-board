@@ -25,13 +25,15 @@ automation or move the clock forward, and watch what the function would do, step
 
 ## What it is, and what it isn't
 
-The sandbox runs the function's own automations and scripts on **a copy of your states**, with **a clock of its own**.
-Templates are rendered by Home Assistant itself, reading the sandbox's states and clock. Everything is played on the
-board as it happens.
+The sandbox runs the function's own automations and scripts on **a copy of your states**, with **a clock of its own**, in **Home
+Assistant's own engine**: the very version you have installed, started a second time beside your own and sealed off. So a trigger, a
+condition, a template, a wait or a script's mode does there what it does at home, because it is the same code. Everything is played on
+the board as it happens.
 
-**Nothing here reaches your home.** The sandbox reads your states once when it opens, and asks Home Assistant to render
-templates, which only reads. It never calls a service, fires an event, publishes to MQTT or sets a state: no device
-moves and no notification is sent.
+**Nothing here reaches your home.** That second Home Assistant is a separate process in which Python itself refuses every network connection,
+every program started and every file written, whoever asks. It is handed only what it needs to know: your states and the function's configs. It has no devices, only stand-ins that do as they are
+told. No device moves, no notification is sent, nothing is published to MQTT. It is started when you open the sandbox (or a saved check
+runs), takes about 200 MB of memory while it is used, and ends by itself a quarter of an hour after.
 
 Use it to:
 
@@ -43,7 +45,8 @@ Use it to:
 
 ## Opening it
 
-**Sandbox**, one of the toolbar's lenses. Each time it opens, a short dialog says what it's for and what it can't show you; tick
+**Sandbox**, one of the toolbar's lenses. Each time it opens, a short dialog says what it is, with what it can't show you under a
+fold; **Open the sandbox** goes on. Tick
 **Don't show this again** to skip it (the **ⓘ** in the sandbox's heading shows it any time). The same dialog has
 **Whole home** ([Settings](#settings)).
 
@@ -62,8 +65,9 @@ a [recipe](building.md#recipes) or [Template Studio](template-studio.md); **Try 
 
 ## The drawer
 
-Its heading has the sandbox clock (the day and time to the second, and how far it has moved: "15 min ahead"), **ⓘ**
-(what it is), **Start over** (from your home's current states) and **✕**.
+Its heading has the function's name, and under it the sandbox clock (the day and time to the second, and how far it has moved:
+"15 min ahead"), **ⓘ** (what it is), **Start over** (from your home's current states) and **✕**. When something led here (a check's
+**Replay**, **Find scenarios with Explore** on the Checks tab, a variation, a conflict, Edit, Compare), a **←** leads back to it.
 
 Below that is **What to do**: pick one thing, and its row is shown, with the clock's row under it. The rest waits in
 the picker:
@@ -90,6 +94,10 @@ function first, with **Other…** for anything else.
 **On a phone** the sandbox is a sheet over the lower two thirds of the screen: the board, and the bar of the steps
 being played, stay in sight above it (drag the grip up for the whole screen, down to close). It has two views: **Do**
 (the controls) and **See** (the timeline and the other tabs). Doing something shows See; Do goes back.
+
+**A replay is to look at**, so on any screen a saved check, or a moment of a [comparison](compare.md), opens on **See**, with the
+timeline in front of you and the controls one tab away under **Do**. Its way back, at the top, goes to where it was opened from:
+the check, the problem, or the comparison as you left it.
 
 **Start over** and closing end a session, but its steps are kept: the next sandbox of the same function offers **Do the
 last session's steps again** in its empty timeline.
@@ -165,9 +173,12 @@ clock. Then it compares what it did with what really happened:
   that ended differently.
 
 A replay is an approximation, and says so: it replays the changes Home Assistant recorded, on your automations as
-they are now (not as they were then), and some events and attributes may be missing. It uses only what the recorder
+they are now (not as they were then), and some attributes may be missing. It uses only what the recorder
 shows:
 
+- Button presses, tags and other events are replayed as they were recorded. A button read over MQTT, a webhook and a sentence
+  said to Assist are replayed as the integration heard them (below). From before it listened, the automation's start is played, at
+  the time Home Assistant recorded for it. What it can't know of those, it lists.
 - Something the recorder has from the start is the state it starts in. Something recorded only from later on starts
   **unknown**, and its first recorded state is replayed as a change at its time, even within the first second. A run
   is told by its own time, so one in the first second is a run of the period. The result lists these ("Recorded only
@@ -177,13 +188,41 @@ shows:
 - Each change is the whole state as it was recorded: an attribute that went away is gone here too.
 - Something the recorder has nothing on is **not known**: it isn't compared, and the result says so rather than "the
   same".
-- If more than 2,000 changes are replayed, what it did is compared only up to where the replay stopped.
+- It plays 2,000 changes at most, what the integration heard among them. With more than that, what it did is compared only up to
+  where the replay stopped, and it says when that was.
+
+**What the record covers, one by one**, under the result, lists each thing it went by with what the record has of it: *recorded from
+5:33 AM on (17 changes); before that it isn't known*, *no change*, or *not recorded*. It also says how many starts were taken as
+recorded, with nothing known of what set them off, and from when the integration has kept each kind of thing that starts an automation
+(its MQTT messages; its webhook calls, sentences and MQTT buttons). What happened at one moment is played whole, or not at all.
 
 A replay needs the recorder and history integrations (Home Assistant has them by default). It looks at up to 300 of
 what the function reads and changes. A replay can be saved as a check like anything else.
 
 **From a run in History**: a run picked in [History](debugging.md) has **Try again in sandbox** on its bar. It opens
 the sandbox as your home was a minute before that run and replays what really changed in the quarter of an hour after.
+
+### What the integration listens for
+
+Home Assistant keeps no record of three things that can start an automation: a message on MQTT (many buttons), a webhook, and a
+sentence said to Assist. The integration keeps one, so that they can be replayed with what they said:
+
+- **MQTT**: every message on the topics your automations name, whether or not it started anything, while the automation is on.
+  Trying another payload on recorded days works because of that.
+- **Webhooks, sentences and a device's MQTT button**: from Home Assistant's own trace of each run, also of a run the automation's
+  conditions stopped. An automation set up in YAML without an `id` has no traces, so these aren't kept for it.
+
+- **Events your automations name** (a remote's press sent as an event, a tag scanned, a notification's answer): kept from when
+  you install this version. Home Assistant's recorder keeps these too, and for a period from before the integration listened
+  the recorder is still asked; from then on it isn't needed, so a Home Assistant that keeps them differently one day changes
+  nothing here. If the recorder can't be read, what only it could tell is said as not known, never as nothing having happened.
+
+It never changes how Home Assistant answers: an automation that is off stays unreachable. It keeps 8 days, at most 4,000 messages and
+800 on one topic, the oldest going first, in your Home Assistant; a message over 4,000 characters is kept only as having been. When it
+can't have heard everything in the period you replay, the result says so.
+
+To turn it off, go to **Settings → Devices & services → Functions Board → Configure**. That also deletes what was kept. See
+[Privacy](what-it-changes.md#privacy).
 
 ## Time
 
@@ -201,6 +240,19 @@ given, and a change to one that isn't running stops the run there, as Home Assis
 - **Run the clock** lets it run by itself, from real time to 600 times faster; **Clock stopped** stops it.
 
 The clock in the heading shows the day and time and how far ahead it is of when the sandbox started.
+
+**What was under way already goes on.** A door that has been open for three minutes as you open the sandbox, and an automation for one open
+for five: it starts two minutes later, as it would at home. An automation in the middle of a delay finishes it, and a helper with a delay of its own goes on waiting. What led up to that moment
+(when the number came above its limit, how long the wait was set to then, whether the automation was on by then) isn't in how things are now, so it is read from your recorder, and played by
+Home Assistant before the scenario begins. How far a running automation or script had come, and what a script was handed as it was started, is read from the trace
+Home Assistant keeps of that run.
+
+Where your recorder doesn't have it, that isn't made up. The Timeline says that an automation *may have been waiting* or *may have been in the middle of a run*, from the moment it would matter, and a check
+that goes on past that says **can't tell**. That is so for what began before the oldest thing your recorder has, for an MQTT sensor that turns itself off after a while, and for a sensor with more attributes than your recorder keeps (16 KB).
+
+An automation you have edited since is given a past of its own: what the old version was in the middle of isn't taken for the new one's. A saved check keeps which version it was made with, so it isn't misled after an edit either.
+
+**When two things happen in the same moment**, the order is Home Assistant's own: a helper worked out from a door is on before an automation that starts on that door asks for it. In a few cases that order can be either at home too (a template that goes by now this and now that), and then the Timeline says so, and what comes after isn't known.
 
 ## Settings
 
@@ -238,6 +290,7 @@ as it was before the step you're on) and **Clear**. Clicking a row in the drawer
 ## Timeline, States, Explore and Coverage
 
 **Timeline** lists everything that happened, newest at the bottom, numbered like the board:
+A change that leaves the state as it was says what did change: *Thermostat: Fan mode → On*, not *Thermostat → Heat*.
 
 - a sentence over each thing you did ("Motion turned on: Hall light on, timer started", or "Started nothing");
 - every trigger, condition (with why it passed or failed), action, change, message and call;
@@ -250,17 +303,98 @@ as it was before the step you're on) and **Clear**. Clicking a row in the drawer
 changed" when the state is the same). Each is editable in
 place (**Set…**), and **Put back** returns it to your home's value.
 
-**Explore** tries everything you could do here, each on its own from the same start: every value Set offers, every
-button, webhook, tag and sentence, Home Assistant starting, and a day with nothing done. It lets the clock run on up to a
-day after each, and says what looks wrong:
+**Couldn’t tell what comes of this** means the sandbox had to rely on something it couldn’t determine.
+For example, a thermostat told only to turn on may have picked a mode that a later condition reads. Use **Show** to inspect the steps.
+The scenario contributes no support to a suggested rule. When you keep examples, the board replays the checks with
+their captured inputs and selected expectations. If it can’t confirm one, the whole selection stays unsaved.
+A scenario chosen to demonstrate a broken rule should still break that rule on replay.
 
-- automations nothing starts ("Nothing tried started *Garage: left open*");
-- conditions that are never true;
-- two automations fighting over one entity within a minute;
-- loops (something that set off more than the sandbox allows);
-- calls whose effect the sandbox doesn't know.
+**Couldn’t check this rule** is a rule of yours that no scenario could tell anything of, with why: what it is about isn't there, or isn't known
+here. It isn't counted with the rules that held.
 
-Each finding has **Show**, which replays the try that found it. **Stop** stops early.
+**Explore** finds what nobody thought to try: a piece that never gets to run, a way to break a rule, two automations that pull
+one thing two ways. It looks for a way to make each automation and script of the function run. It does each thing that could happen
+here by itself (every value Set offers, every button, event, message, webhook, tag and sentence, a script run as something outside the
+function would, Home Assistant starting, and a day with nothing done), then what each piece's conditions ask for, then several in a
+row with waits between them, and lets the clock run on up to a day after each. So it also
+finds what one thing alone can't reach: an automation whose trigger is already as it names it (the door is closed, and it
+starts on *closed*), one that needs two things (guest mode on, then motion), one that waits, one for another day of the week.
+What it finds is cut to the fewest steps.
+
+It looks at what the function can do, not at what would come of something done now. So each of its scenarios starts from the values your home
+has now, but as if Home Assistant had just started: nothing is in the middle of a run, and no timer is running. What was running is named
+above the results. **Show** plays a scenario from that same start; **Bring them back** returns to your own steps, and to the home as it was.
+
+It then says, most important first (**No trouble found** when there is nothing worth a look):
+
+- **What is worth a look**: a piece it found *no way to start* (or one that something starts and whose conditions stop it
+  every time, with the condition that was never true), a way to break one of the function's [rules](rules.md), a way to make
+  two automations [pull one thing two ways](home-health.md#conflicts), and a loop. Each has **Show**, which plays the scenario in
+  the sandbox. "No way found" is said with how many scenarios were tried: it is a search, not a proof. It is said only of what was
+  looked for: what there was no time for yet is named under the result, and **Look further** goes on with it. When the automation
+  did run for real lately, it says that instead. **That's intended**, apart at the end of the row, sets one aside, for every administrator, until that
+  automation is changed.
+- **Scenarios** ("2 scenarios run every piece"): a scenario is something that can happen here (a thing set, time passing) and what the function then
+  does. These are the fewest that between them run every piece. **A day with nothing done** comes first where the function does something
+  on any day: when each piece runs and what it changes ("8:00 AM, Count filter down: Filter counter 65 → 64"). Each scenario after it
+  says only what goes differently from that ("Filter is due also runs. Filter counter ends at 0 instead of 64."), with **All that
+  happens** under a fold. What ends the same but took longer, or came at another time, is said as well ("Porch lamp is on for 17 h 28 min
+  instead of 1 h"). **Show** plays it in the sandbox, step by step on the board, so you can watch
+  what happens and why. **Keep as a check** saves one as a [saved check](testing.md) expecting what came of it: it is played
+  again whenever the function changes, and you are told when it no longer ends that way. **Keep all** asks first: each by the name
+  it will have, with what must run and what must be so then, and a tick to leave one out. A check holds what happens now, right or
+  wrong, so untick what isn't as you want it. So a function with no checks has a
+  set to hold every later change to, and **See the results** goes to them. The function's **Checks** tab offers this when it is empty
+  (**Find scenarios with Explore**).
+
+  With saved checks there already, what **no saved check runs** comes first, and each scenario says which pieces those are. The ones
+  that run only what your checks run already are under a fold, and are ticked out of **Keep the new ones**.
+- **What it takes to run each piece**, by piece.
+- **Rules it seems to keep**: what answered what in every scenario ("When Hall motion becomes on, Hall light must be on within
+  10 s"), offered only when at least two scenarios show it and none breaks it. Something that happens three times in one scenario is
+  shown by one. A scenario that ended before the rule's time was up shows nothing, and isn't counted: *Shown by 2 of 5 scenarios. In 1
+  other it can't be told: the scenario ended before the rule's time was up.* **Add** makes one a rule of the function;
+  **Add all** adds every one; **Edit** opens the rules' editor on one, to change its time or what it is about before it is
+  added. They are guesses at what you mean: add the ones you do. A rule is read from what changed: a state, or, where the
+  state stayed as it was, the attribute that did; those about states come first. A thermostat whose fan was turned on stays "heat": the rule offered is
+  of its fan mode, never that it "must be heat". None is made of a number (a measurement at one exact value, a brightness).
+- **What it couldn't tell**: a call whose effect the sandbox doesn't know, a scenario that needed an answer it doesn't have,
+  automations that are turned off, pieces that nothing done here could start, and what it didn't try (a sentence with a word to fill in, a Z-Wave value).
+
+Under the result are the ways to go on: **Look further**, from where it was and for longer; **Shake it**, below;
+and **Start over**. A search takes about twenty seconds at most. On a phone, where one side of the sandbox shows at a time, its answer comes up when it is done; if you have
+gone back to **Do** or to another tab meanwhile you stay there, and a message says it is done, with **See it**. A rule added
+since it looked is said not to have been looked for, with a way to look again.
+With something done in the sandbox first, it asks whether to start
+from the home as it is or from what you did (a saved check's **⋮** menu has **Explore from here**, which plays the check
+first). With a box picked on the board, **Only *name*** looks for that one alone. What
+was found stays until a config changes, also after the sandbox is closed.
+
+### Shake it
+
+**Shake it**, beside **Explore**, takes everything the function reads in a trigger or a condition, with the values each had in the past
+week: a state, or the attribute that is read, and of a number its least and its most, with the values your automations
+name in between. What didn't change in the week is taken too, through the states your automations name: away, a holiday, summer. Those
+are the ones nobody has seen mixed with the rest. It needs no search first. It plays the combinations: every one when there are few enough for the time, otherwise enough that every
+two values of every two of them meet, and more at random. Each combination is come to from the home as it is now, in more
+than one order and with different waits between, the same ones every time. It never sets what the function only changes. It says:
+
+- how many sequences it tried, across how many inputs, and how many of all the combinations of their values that is, with how things
+  are now counted as one of them. **What was tried** lists each input with its values, and marks those that weren't seen and are only
+  named by what runs here;
+- the ways they ended, the most common first, each by what goes differently from a day with nothing done, with a scenario to **Show**.
+  What is said is of that scenario. The others end the same way, and where they took longer or shorter over it that is said beside it
+  ("All 8 end this way, but the time varies: Porch lamp is on for 16 h 52 min to 17 h 7 min"), with **Show the longest** or **Show the
+  shortest**. How long something was on is counted whoever turned it on, and **Show** plays all of the time that is told of;
+- **what the order, or the time between, decided**: the same things set that ended two ways, as the smallest such set, with
+  both scenarios ("guest mode on, then motion: the welcome runs. Motion, then guest mode: it doesn't"). Only what ends differently is
+  said. Where one thing was set at two times, it says when, and what ran in between ("Set Filter counter to 90 at 7:00 AM, before
+  Count filter down runs");
+- what made no difference: it was left out of a few scenarios, which went the same: the same runs, at the same times, and the same end.
+
+Whatever a shake reaches counts for the pieces and the rules like any other scenario.
+
+**Stop** stops either early.
 
 **Coverage** runs the function's saved checks (and, ticked, what you did here) and marks what they reach of each
 automation and script: every trigger, condition, action and branch, as **reached**, **never reached**, or for a
@@ -276,9 +410,9 @@ The sandbox is a copy from the moment it opens: changes in your home after that 
 
 ## Saved checks
 
-After doing something in the sandbox, **Save as a check** keeps the steps, the states and the time they started from,
+After doing something in the sandbox, **Save as a check** keeps the steps, the states (with since when each had been so, and what led up to it) and the time they started from,
 and what came of it: you tick which outcomes it expects (the door ends closed, "Close garage" runs to the end, an
-automation is stopped by its conditions, or doesn't run).
+automation is stopped before the end, or doesn't run).
 
 The board replays every check on the function's current configs whenever they change and when you open the function.
 A check that reads something it didn't capture (a light it toggles, a counter it counts on, a state a trigger starts
@@ -290,70 +424,93 @@ something nothing listens to is the check's own, and can pass.
 A check that stops passing becomes a red **problem** saying what happened instead. It's a regression test for a part of
 your home, and like the sandbox it never touches your devices.
 
-The sandbox's **Checks** tab lists the function's checks, each with how it does on the configs as they are now. Each
-has **Run**, **Replay** (play it in the sandbox, step by step) and, in its **⋮** menu, **Edit** (its name, the order
-and values of its steps, and what it expects), **Share** (as text to copy) and **Delete**. **Import**, at the top of
-the tab beside **Save as a check** and **Run all**, adds one someone
-pasted, keeping only what a check can hold. A shared check names the entities it uses and the states it starts from,
-so share it only where those names are fine to show.
+The sandbox's **Checks** tab lists the function's checks as [the function's own Checks](testing.md#saved-checks) does: what they came
+to together, then each with how it does on the configs as they are now, one that failed open with **Replay** and **Run again**, and
+the rest in its **⋮**. **Save as a check** is at the top. **Import**, under the list, adds one someone pasted, keeping only what
+a check can hold. A shared check names the entities it uses and the states it starts from, so share it only where those names are
+fine to show.
 
 [Home health](home-health.md#check-every-function) can run every function's checks at once, and [Testing](testing.md)
 has more on using checks well.
 
 ## When it asks you
 
-Some things the sandbox can't know by itself: an integration's own condition, or a template Home Assistant couldn't
-render. It asks in the drawer, and your answer is used for that step. A run's result is only as good as your answer.
-An answer is taken as you type it: `21.5`, `on` or `true`, or JSON for a list or a set of values. Data for a step
-(a Run's fields, an event's, a webhook's body) is JSON or `key: value` lines, and data it can't read is said, not
-sent.
+An integration's own condition can't be looked up here: only that integration knows. The sandbox asks it in the drawer, and your answer is
+used for that step. A run's result is only as good as your answer. An answer is taken as you type it: `21.5`, `on` or `true`, or JSON for a
+list or a set of values. Data for a step (a Run's fields, an event's, a webhook's body) is JSON or `key: value` lines, and data it can't
+read is said, not sent.
 
 ## What it follows
 
-**Triggers**: state, numeric state, event, MQTT, time, time pattern, template, zone and sun triggers (with `for:` and
-offsets), device triggers on an entity (followed as the state trigger they stand for), and Home Assistant's
-per-entity triggers (`light.turned_on`, `door.opened`, `lock.unlocked`, `event.received`, `button.pressed`, thresholds
-and the rest) by the same rules as Home Assistant's own; plus webhooks, tags, calendars, Assist, Home Assistant
-starting and stopping, and device triggers you press.
+**Everything Home Assistant itself does with an automation or a script**: every trigger, condition and action of its own, templates, waits,
+run modes, variables, `continue_on_error`, and what a script answers. There is no list of what is supported, because nothing of it was written
+again for the sandbox. An automation Home Assistant wouldn't take isn't taken here either, and the board says why.
 
-**Conditions**: state, numeric state, template, time, trigger, zone, sun, device (on an entity), and `and`, `or`, `not`.
+**What comes from outside is yours to do.** A remote's button, a tag, a webhook, a sentence to Assist, a calendar's event and Home Assistant
+starting or stopping have their own rows in [Send an event](#send-an-event) and Press.
 
-**Actions**: service calls on helpers, lights, switches, covers, locks, climate, timers, counters, selects and more;
-`mqtt.publish`; scripts; `choose`, `if`, `repeat`, `parallel`, `sequence`, `variables`, `wait_template`,
-`wait_for_trigger` (any of those triggers), `delay`, `stop`, `event`, `continue_on_error`; and the run modes (single,
-restart, queued, parallel) with `max`.
+**Helpers are Home Assistant's own too**: toggles, numbers, selects, texts, dates, counters and timers, and the ones that follow something
+else, made there from the same settings: template entities of every kind, min/max, threshold, groups of every kind, times of the day, schedules, a
+switch shown as something else, generic thermostats and hygrostats, a mold indicator, and people, who are where their phones are. MQTT entities
+follow their topics, with `off_delay` and `expire_after`. The sun rises, zones count who is in them, and a scene made in Home Assistant's editor
+sets what it holds. The first lines of the Timeline name the helpers that follow, and those it can only take as they are.
 
-**Helpers that follow what they read**: template sensors and binary sensors, min/max sensors, threshold sensors and
-binary sensors, light and switch groups, by the same rules, rounding and hysteresis as Home Assistant's own, before any
-automation hears the change. MQTT entities follow their topics through their own templates, with `off_delay` and
-`expire_after`.
+**Setting one that follows something** sets what it follows: say that a group is on and its members are, that a switch shown as a light is on and
+the switch is; a generic thermostat is told, and sees to its heater. A schedule can be turned by hand too. What only its week knows (when it turns
+next) [isn't known](#what-isnt-known) then.
 
-Notifications, TTS and log messages are listed as messages. Any other call it doesn't know the effect of is listed as
-one it would make. A change that sets off more than 2,000 steps is stopped as a loop.
+**Devices are stand-ins** that do what they are told, at once: alarm panels, buttons, climate, covers, valves, fans, humidifiers, lawn mowers,
+lights, locks, media players, numbers, remotes, selects, sirens, switches, texts, dates and times, vacuums and water heaters. Whether an action is
+right for one (a mode the thermostat hasn't got, a brightness that is no number) is for Home Assistant to say, as at home, and a run it
+refuses stops there. An entity that is unavailable is passed over.
+
+Notifications, TTS and log messages are listed as messages. Any other call, one to an integration, is listed as one it would make, and what
+it may have changed [isn't known from then on](#what-isnt-known). A change that sets off more than 2,000 steps is stopped as a loop.
 
 ## What it can't show you
 
-- **Only the automations and scripts on this board run**, unless you tick Whole home. Node-RED flows, alerts and an
-  integration's own logic never run, so a chain through them stops at the edge.
+- **Only the automations and scripts on this board run**, unless you tick Whole home. Node-RED flows, alerts and an integration's own logic never
+  run, so a chain through them stops at the edge.
 - **Devices answer at once**, unless the Device row says otherwise. Values don't change by themselves: a temperature
-  stays where it is until you set it. Helpers worked out from something else (a derivative, a utility meter,
-  statistics) stay as they are unless you set them.
-- **Some calls change nothing here**: device actions and services the sandbox doesn't know are listed as calls
-  it would make, without their effect. A scene made in Home Assistant's editor does set what it holds; one set up in
-  YAML is listed as a call.
-- **Templates that read locations** (`closest()`, `distance()`) read your real home, and are marked *partly real*.
+  stays where it is until you set it.
+- **Helpers worked out from the past** (statistics, a derivative, a utility meter, a filter, history stats) are as your home has them until what
+  they follow changes, or time goes on for one that goes by the clock. What they come to then can't be told here:
+  it [isn't known](#what-isnt-known), until you set them.
+- **An integration's own actions aren't done here**: they are listed as calls the run would make. What they may have changed isn't known
+  afterwards (below).
 - **Time only moves when you move it.** Everything else happens at once, so races between automations that depend on
   real timing won't show.
 
 A sandbox run shows what your configuration says should happen. It doesn't prove your devices, integrations or the rest
 of your home will do it.
 
+## What isn't known
+
+Some of what an action does can't be told here: an integration's own action, which mode a thermostat goes to when it's only told to turn on,
+what a player plays, where a cover is that was stopped on its way, what a helper worked out from the past comes to. The sandbox still shows what it had, and a line on the Timeline says
+what isn't known: *"What Hall thermostat comes to isn't known here: its state."*
+
+- **It counts only where something goes by it.** A condition, a trigger, a template, a helper or a check that reads it can't be told
+  from this run, and a saved check says **can't tell**, with what it was. If nothing reads it, nothing is said against the check.
+- **It is known again once it is set.** A light turned on is on, whatever it was before. A toggle, or a step up from a brightness that isn't
+  known, is as unknown as what it started from, and so is a helper worked out from it.
+- **What happened before it is certain.** Something nobody can know at noon takes nothing from what ran at eight: Explore still says of those that
+  they start, and shows the way there.
+- **Since when something has been so** can be one of these too: the sandbox starts from your home as it is, with since when, when it was last heard of and
+  whether a person did it, and a check keeps that. One from an
+  earlier version of the board doesn't have it, so a check that goes by it (*off for ten minutes*) can't tell until you [record it again](testing.md#saved-checks).
+- **What an action answers** (a weather forecast, say) isn't known either. What a script of yours answers is.
+- **An action nobody can say the reach of** (one the sandbox doesn't know that names no entity, `shell_command` or `rest_command`) is
+  listed, and that is all that is said of it.
+
+Two things are taken for granted: that a device does what it is told, and that a code in an action is the right one.
+
 ## How close to Home Assistant it is
 
-When one change starts several runs, they go as they would in Home Assistant: conditions are checked before a mode looks
-at the runs already going; each run goes as far as it can at once before the next trigger is looked at; a change made
-meanwhile waits its turn; a run woken inside a branch goes on after one woken at the top at the same moment.
+It *is* Home Assistant: the engine you have installed, not a copy of it written for the board. (Until 0.39 it was such a copy, and most of what
+was found wrong in it was a place where it did a little less than Home Assistant, and answered all the same.) Update Home Assistant, and the sandbox has the
+new one from its next start.
 
-This is tested on every change to the board: a test runs the same small homes in the sandbox and in Home Assistant's own
-core, step by step, and compares the calls and states; each week it also tries 1,000 random homes. When the two
-disagree, the difference is fixed in the sandbox and kept as a case of its own.
+What the board adds is the outside of a home (the stand-ins, the clock, the rows you press), so that is what is tested on every change: over 200
+small homes are played in the sandbox and in a Home Assistant that isn't sealed off, step by step, and every call and every state compared; each week it does
+the same with 1,000 random homes, on the oldest Home Assistant the board supports, the newest, and the next one.

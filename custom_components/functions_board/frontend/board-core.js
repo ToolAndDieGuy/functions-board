@@ -1,8 +1,12 @@
-import { actionMap, ago, applyChanges, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, identify, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer } from './lib/index.js';
+import { actionMap, ago, applyChanges, Bench, Judge, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
+// what the script domain does itself: every other action of it is a script's own
+const SCRIPT_ACTS = new Set(['turn_on', 'turn_off', 'toggle', 'reload']);
 // how long the board's start waits for what it can do without at first (what is paused, whether snapshots are kept)
 const START_WAIT_MS = 1500;
+// what of a registry entry says which targets reach it (Home Assistant leaves out the hidden and those of a category)
+const REACHES = new Set(['labels', 'area_id', 'device_id', 'disabled_by', 'hidden_by', 'entity_category']);
 
 export class FunctionsBoard extends HTMLElement {
     /* ======================================================================================================
@@ -61,6 +65,10 @@ export class FunctionsBoard extends HTMLElement {
         // (0.37.3, N34) a job unanswered this long fails (reported, and laid out on the page from then on)
         limit: OFF_LIMIT, after: (ms, fn) => this._clock.limit(ms, fn),
       });
+      // (0.39.0b16) the sandbox is Home Assistant's own core, run by the integration in a process of its own (lib/sandbox/bench.js)
+      this._bench = new Bench({ ask: (m) => this._ws(Object.assign({ type: 'functions_board/bench' }, m), { timeout: 180000 }), states: () => this._hass.states });
+      // ... and what came of a scenario is the judge's to say, for every screen that asks (lib/sandbox/judge.js)
+      this._judge = new Judge({ rules: (label) => ({ list: this._fnRules(label), cut: this._fnRulesCut(label) }), mark: (label) => this._checkWith(label), read: (...a) => this._checksWith(...a) });
       this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('frame', {
           leave: (st, next) => {
@@ -110,11 +118,18 @@ export class FunctionsBoard extends HTMLElement {
     //   actions  what its buttons do: a data-act name to its handler (see _actionTables)
     //   change, input  (t) => a field changed, or was typed into: true when it was this part's
     //   leave    { mode: (state, next) => … } what ends when the drawer leaves a mode
-    //   pages    { name: { draw, title, left } } its pages (left: what stops when the page is left)
+    //   pages    { name: { draw, title, left, drawer, find } } its pages (left: what stops when it's left; drawer: it uses the drawer;
+    //            find(item): the row of it that is meant, for whoever goes there; left out, the row with that data-key)
+    //   places   { name: { mode, open, find, note } } its panels, for whoever goes to one (ui/go.js): the drawer's mode, open(place),
+    //            find(item): what in it is meant, an element, or null; and note(el): the way back to it, for what is pressed in it
     // Core asks these and never names a part for them, so a new part is its own file, its line where the parts are
     // mixed in (functions-board.js) and its entry in the map (lib/registry.js).
     _plugs() { return this._plugList || (this._plugList = (this.constructor.plugs || []).map(([part, make]) => Object.assign({ part }, make.call(this)))); }
     _pageOf(name) { const g = this._plugs().find((x) => x.pages && x.pages[name]); return g ? g.pages[name] : null; }
+    // a panel somebody can go to, by its name (ui/go.js)
+    _placeOf(name) { const g = this._plugs().find((x) => x.places && x.places[name]); return g ? g.places[name] : null; }
+    // the panel that is open, as one somebody can go to and come back to: [its name, its place]; null when it is none
+    _placeNow() { const st = this._dw.state, all = st ? this._plugs().flatMap((g) => Object.entries(g.places || {})) : []; return all.find(([, p]) => p.note && p.mode === st.mode) || null; }
     // what draws a page into the page host, by its name; none: the board has no such page (yet)
     _pageDraw(name) { const pg = this._pageOf(name); return pg ? pg.draw : null; }
     _pageTitle(name) { const pg = this._pageOf(name); return pg ? pg.title() : null; }
@@ -124,7 +139,7 @@ export class FunctionsBoard extends HTMLElement {
       const on = !!this._page, $ = this._$;
       $.board.classList.toggle('onpage', on);
       $.vp.inert = on;
-      $.drawer.inert = on;
+      $.drawer.inert = on && !this._pageOf(this._page.page).drawer;
       $.page.hidden = !on;
       if (on) { if (top) this._put($.page, ''); this._pageDraw(this._page.page)(); if (top) $.page.scrollTop = 0; } else this._put($.page, '');
       this._renderHeader();
@@ -157,7 +172,7 @@ export class FunctionsBoard extends HTMLElement {
 
     set hass(hass) {
       this._hass = hass;
-      setLang(hass.language);
+      setLang(hass.language); setTimes(hass);
       // the user picked another language in their profile: start the page again in it (4.9)
       // (0.38.0rc25) never in the middle of an action: it is done first, and the next word from Home Assistant does this
       if (this._$ && this._lang !== LANG && !this._booting && !this._acting) this._relang();
@@ -221,7 +236,7 @@ export class FunctionsBoard extends HTMLElement {
         // and what changed while it was away
         this._catchUp();
       }
-      if (this._ro && this._$) this._ro.observe(this._$.board);
+      if (this._ro && this._$) this._watchSizes();
       window.addEventListener('pagehide', this._flushNow);
       document.addEventListener('visibilitychange', this._flushNow);
       window.addEventListener('keydown', this._winKeyFn);
@@ -321,9 +336,7 @@ export class FunctionsBoard extends HTMLElement {
       const sn = await this._snaps.fresh(cause);
       this._snapAt = sn;
       if (!sn) return '';
-      let when;
-      try { when = new Date(sn.at).toLocaleTimeString(this._hass.language || undefined, { hour: 'numeric', minute: '2-digit' }); } catch (e) { when = new Date(sn.at).toLocaleTimeString(); }
-      return T('snap_fresh_said', { when });
+      return T('snap_fresh_said', { when: timeText(+new Date(sn.at), { secs: false }) });
     }
     _readOnly(call) {
       if (!isWrite(call)) return;
@@ -361,122 +374,6 @@ export class FunctionsBoard extends HTMLElement {
       return st;
     }
     _client() { if (!this._cid) this._cid = uid() + uid(); return this._cid; }
-    _markSaved(part) { this._sync.markSaved(this._data, part); }
-    _save() {
-      if (!this._data) return;
-      this._savePending = true;
-      // off the page, with its clock stopped, it's written at once: a write finishes wherever the board is
-      if (!this._clock.running) { this._flushSave(); return; }
-      this._clock.after('save', 700, () => this._doSave());
-    }
-    // a change made just before the tab closes or the page is left still gets written
-    _flushSave() {
-      if (!this._savePending || !this._data) return;
-      this._clock.cancel('save');
-      this._doSave();
-    }
-    // (0.38.0) Everything of the board's own data that waits to be written, written and waited for: the integration
-    // reads a function's layout and checks itself now (a version saved, a version planned), so what it reads must be
-    // what this board shows. A write that failed is still pending afterwards (_doSave tries again): it is said there
-    async _savedNow() {
-      this._flushSave();
-      await (this._saveChain || Promise.resolve());
-    }
-    // ... and the other way round: what the integration wrote of the board's own data (a version made active puts
-    // its layout and saved checks back) taken in now, not when its notice arrives
-    async _sharedNow(label) {
-      if (this._storeMode !== 'shared' || !this._data) return;
-      const asked = this._store.stamp();
-      const r = await this._sync.takeRemote(this._data);
-      this._store.put('data', true, asked);
-      if (r && r.setUp != null) this._setUp = r.setUp;
-      if (label && this._sync.sepChecks) await this._sync.takeRemoteChecks(this._data, label);
-    }
-    _doSave() {
-      this._savePending = false;
-      this._clock.cancel('save-retry');
-      // one write at a time, each looking at the data as it is when its turn comes
-      this._saveChain = (this._saveChain || Promise.resolve()).then(() => this._writeNow()).then(() => { this._saveFails = 0; }, (e) => {
-        // (0.36.7, C02) what failed is still to be written (BoardSync noted only it as not stored): it stays pending, is
-        // tried again after a pause that grows (2 s, 4 s … a minute), at once when the connection comes back
-        // (_catchUp), and when the page is left. Said once, not at every try
-        this._savePending = true;
-        this._saveFails = (this._saveFails || 0) + 1;
-        if (this._saveFails === 1) this._toast(T('could_not_save_the_layout', { message: errText(e) }) + ' ' + T('save_retry'));
-        this._clock.after('save-retry', Math.min(SAVE_RETRY_MAX, SAVE_RETRY_MS * 2 ** (this._saveFails - 1)), () => { if (this._savePending) this._doSave(); });
-      });
-      return this._saveChain;
-    }
-    async _writeNow() {
-      const conflicts = await this._sync.write(this._data);
-      for (const c of conflicts) {
-        // (0.36.5, B06) the list or a function's checks, stored with another board's changes meanwhile: taken in
-        if (c.kind === 'functions') { this._renderList(); continue; }
-        if (c.kind === 'checks') {
-          // (0.37.1, N05) and one this board changed that another deleted meanwhile: kept, and said
-          const said = [c.ids.length ? P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }) : '', (c.back || []).length ? P('chk_back_kept', c.back.length, { fnName: this._fnName(c.label) }) : ''].filter(Boolean).join(' ');
-          if (said) this._toast(said);
-          if (this._clearCheckRes) this._clearCheckRes(c.label);
-          if (this._sbx && this._sbx.label === c.label) this._renderChecks();
-          else this._checksDraw();
-          continue;
-        }
-        // another board saved this function's layout since this one read it: its version won
-        this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
-        if (this._model && this._model.label === c.label) this._placeSoon(() => { this._place(); this._render(); });
-      }
-      this._verOnFollow();
-    }
-    async _onShared(msg) {
-      // another open board (another admin, or this admin on another device) saved: take its changes
-      const d = msg || {};
-      if (this._storeMode !== 'shared' || !this._data) return;
-      // (0.38.0rc25) the integration turned off (or on again) while this page is open: it changes nothing meanwhile
-      if (d.what === 'set_up') { this._setUp = !!d.on; return; }
-      if (d.client && d.client === this._client()) return;
-      if (!['versions', 'nodered', 'tplwatch', 'pause', 'changed'].includes(d.what)) this._snaps.heard();
-      // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
-      if (d.what === 'versions') { this._parkedStale(); if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
-      // (0.38.0) the integration's engine: something parked, put back or kept (the lists that show them are read
-      // again), a version made active somewhere else (by another board, or by Home Assistant itself: everything
-      // held of the function is read again)
-      if (d.what === 'parking' || d.what === 'kept') { this._parkedHeard(d); return; }
-      // (0.38.0) when a function last changed, for Home's order by it
-      if (d.what === 'changed') { if (d.label) { this._sync.changed = Object.assign({}, this._sync.changed, { [d.label]: d.at }); this._renderList(); } return; }
-      // (a switch parks and puts back without a notice for each piece: what is parked is read again after it, on the
-      // board that asked too)
-      // (0.38.0rc11) a function paused, resumed, or what waits for its Resume: by this board, another, or Home Assistant
-      if (d.what === 'pause') { this._pausesHeard(); return; }
-      if (d.what === 'switch') { this._parkedHeard(d); this._switchHeard(d); return; }
-      if (d.what === 'nodered') {
-        this._nrTheirs();
-        return;
-      }
-      // (0.37.0) another board dismissed a template that hasn't been true, or brought one back
-      if (d.what === 'tplwatch') { this._hhTrueTheirs(); return; }
-      if (d.what === 'checks' && this._sync.sepChecks && d.label) {
-        try {
-          if (await this._sync.takeRemoteChecks(this._data, d.label) && d.label === this._data.ui.current) { this._renderChecks(); this._checksSoon(d.label); }
-        } catch (e) { /* keep current checks */ }
-        return;
-      }
-      const act = this.shadowRoot.activeElement;
-      if (this._drag || (act && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName))) {
-        // finish what's in hand first; pick the change up shortly after
-        this._clock.after('remote', 1500, () => this._onShared({ what: 'all' }));
-        return;
-      }
-      try {
-        const asked = this._store.stamp();
-        const r = await this._sync.takeRemote(this._data);
-        // the board data is as new as this question: registries asked before it delete nothing it names
-        this._store.put('data', true, asked);
-        if (r && r.setUp != null) this._setUp = r.setUp;
-        this._staleCheck();
-        this._renderList();
-        if (this._data.ui.current && this._data.functions.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
-      } catch (e) { /* keep what we have */ }
-    }
     _viewKey(label) { return label + '|' + this._mode() + (this._compact ? '|narrow' : ''); }
     _viewFor(label) {
       // pan and zoom are per person and per board size (sidebar page, dashboard card, phone);
@@ -492,30 +389,6 @@ export class FunctionsBoard extends HTMLElement {
       L.nodes = L.nodes || {}; L.frames = L.frames || []; L.notes = L.notes || [];
       return L;
     }
-    _checksOf(label) {
-      if (!label || (this._ver && this._ver.label === label)) return [];
-      if (this._sync.sepChecks) {
-        this._data.checks = this._data.checks || {};
-        const L = this._data.layouts && this._data.layouts[label];
-        if (L && Array.isArray(L.checks)) {
-          if (!(this._data.checks[label] && this._data.checks[label].length) && L.checks.length) this._data.checks[label] = L.checks;
-          delete L.checks;
-        }
-        return this._data.checks[label] || [];
-      }
-      return this._layout(label).checks || [];
-    }
-    _setChecks(label, list) {
-      if (!label) return;
-      if (this._sync.sepChecks) {
-        this._data.checks = this._data.checks || {};
-        if (list && list.length) this._data.checks[label] = list;
-        else delete this._data.checks[label];
-        if (this._data.layouts && this._data.layouts[label] && 'checks' in this._data.layouts[label]) delete this._data.layouts[label].checks;
-      } else {
-        this._layout(label).checks = list;
-      }
-    }
     _known(x) {
       if (this._hass.states[x] || this._entMap.has(x)) return x;
       return this._regIdMap.get(x) || null;
@@ -528,8 +401,20 @@ export class FunctionsBoard extends HTMLElement {
       this._toastKeep = keep || null;
       t.innerHTML = `<span>${esc(msg)}</span>` + this._toastActs.map((a, i) => `<button data-act="toast-act" data-i="${i}">${esc(a.text)}</button>`).join('');
       t.hidden = false;
+      this._toastPlace();
       if (keep) this._clock.cancel('toast');
       else this._clock.after('toast', this._toastActs.length ? 9000 : 4500, () => { t.hidden = true; this._toastActs = []; this._staleShow(); });
+    }
+    // (0.39.0b10) one place for what is said: over what a panel leaves of the board (over the panel where that is all there is), above
+    // whatever is at the bottom there: a panel's foot, the bar of a run's steps, the zoom's buttons. It lay over the foot and the bar
+    _toastPlace() {
+      const t = this._$ && this._$.toast, d = this._$ && this._$.drawer;
+      if (!t || t.hidden) return;
+      const R = this._$.stage.getBoundingClientRect(), open = !d.hidden && !!this._dw.state, side = open && !this._compact && d.offsetWidth < R.width - 320 ? d.offsetWidth : 0, room = R.width - side;
+      t.style.left = room / 2 + 'px'; t.style.maxWidth = Math.min(560, room - 24) + 'px';
+      const T0 = t.getBoundingClientRect(), under = (open && !side ? [d.querySelector('.dft')] : this._page ? [this._$.page.querySelector('.dft')] : [this._$.litbar, this._$.vp.querySelector('.zoom'), this._$.legend.querySelector('.lg') ? null : this._$.legend])
+        .map((e) => (e && !e.hidden ? e.getBoundingClientRect() : null)).filter((r) => r && r.width && r.height && r.left < T0.right && r.right > T0.left);
+      t.style.bottom = Math.round(R.bottom - Math.min(R.bottom, ...under.map((r) => r.top)) + 12) + 'px';
     }
     // (0.36.9, S1) a page older than the integration (left open across an update and restart): said until it's
     // reloaded, and back after any other message. Before, only the console said so, and only for an old dashboard card
@@ -543,6 +428,15 @@ export class FunctionsBoard extends HTMLElement {
       this._toast(T('stale_page', { v: this._staleV, mine: VERSION }), [{ text: T('stale_reload'), fn: () => location.reload() }], 'stale');
     }
     _toastOff(keep) { if (this._toastKeep === keep) { this._toastKeep = null; this._$.toast.hidden = true; this._staleShow(); } }
+    // a file made here, saved on this device by the browser: a link to it, clicked, then let go. Nothing is sent anywhere. (One way to:
+    // four parts each had their own, 0.39.0b10; a name with a day in it: dayKey(), the day as it is where the person is)
+    _saveFile(name, text) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: name.endsWith('.json') ? 'application/json' : 'text/yaml' }));
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+    }
     // the write gateway's hook (0.22.1): the first write waits for a snapshot of the home; if that takes a moment, the
     // board says so until it's done
     async _beforeWrite(what) {
@@ -561,7 +455,7 @@ export class FunctionsBoard extends HTMLElement {
       // (0.38.1) one wait for each asking: answered, the last one's went on, and took the next question back early
       if (el._asked) this._clock.cancel(el._asked);
       if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; return fn(); }
-      el.dataset.confirm = '1'; el._orig = el.innerHTML; el.innerHTML = `<span>${esc(text)}</span>`;
+      el.style.setProperty('--ask-w', el.offsetWidth + 'px'); el.dataset.confirm = '1'; el._orig = el.innerHTML; el.innerHTML = `<span>${esc(text)}</span>`;
       el._asked = this._clock.after(null, 4000, () => { if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; } });
       return undefined;
     }
@@ -578,6 +472,7 @@ export class FunctionsBoard extends HTMLElement {
     <header class="bar">
       <button class="ib hamenu" data-act="hamenu" title="${T('home_assistant_menu')}"><ha-icon icon="mdi:menu"></ha-icon></button>
       <button class="ib" data-act="togglelist" title="${T('show_or_hide_the_list')}"><ha-icon icon="mdi:format-list-bulleted"></ha-icon></button>
+      <button class="ib palb" data-act="pal-open" aria-haspopup="dialog" title="${T('pal_t')}"><ha-icon icon="mdi:magnify"></ha-icon></button>
       <div class="title"></div>
       <div class="barx">
         <div class="viewsw" hidden></div>
@@ -611,7 +506,7 @@ export class FunctionsBoard extends HTMLElement {
       <div class="framebar" role="toolbar" aria-label="${T('frame_actions')}" hidden></div>
       <div class="lh" hidden title="${T('drag_onto_another_box_to')}"></div>
       <div class="edgebar" hidden></div>
-      <div class="zoom"><button data-act="zoomout" title="${T('zoom_out')}">&minus;</button><button data-act="fit" title="${T('fit_everything')}"><ha-icon icon="mdi:fit-to-screen-outline"></ha-icon></button><button data-act="zoomin" title="${T('zoom_in')}">+</button></div>
+      <div class="zoom"><button data-act="zoomout" title="${T('zoom_out')}">&minus;</button><button data-act="fit" title="${T('fit_everything')}"><ha-icon icon="mdi:fit-to-screen-outline"></ha-icon></button><button data-act="fit-sel" title="${T('fit_sel')}" hidden><ha-icon icon="mdi:image-filter-center-focus"></ha-icon></button><button data-act="zoomin" title="${T('zoom_in')}">+</button></div>
       <div class="legend"></div>
       <div class="loading" hidden>${T('reading_configs')}</div>
       <div class="vtabs" hidden></div>
@@ -649,7 +544,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       const vp = this._$.vp;
       // (0.37.0) a phone's panel is a sheet: its grip is dragged up for the whole screen, down to close
-      this._$.shgrip.addEventListener('pointerdown', (e) => this._sheetDown(e));
+      ['pointerdown', 'keydown'].forEach((ev) => this._$.shgrip.addEventListener(ev, (e) => this._gripOn(e)));
       vp.addEventListener('pointerdown', (e) => this._onDown(e));
       vp.addEventListener('pointermove', (e) => { if (this._linking && !this._linking.drag) this._linkMove(e); });
       vp.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
@@ -671,7 +566,15 @@ export class FunctionsBoard extends HTMLElement {
       this._applyMode();
       this._watchModal();
       this._watchDrawer();
-      if (window.ResizeObserver) { this._ro = new ResizeObserver(() => this._checkCompact()); this._ro.observe(this._$.board); }
+      this._watchSizes();
+    }
+    // the sizes something else goes by, asked again whenever they change, whoever changes them: the board's own (is it a phone's), and what
+    // lies over the top of a list, under which its rows start (0.39.0b10: a list drawn before them kept the room of another function's tabs)
+    _watchSizes() {
+      if (!window.ResizeObserver) return;
+      const { board, vtabs, secbar } = this._$;
+      if (!this._ro) this._ro = new ResizeObserver((all) => { if (all.some((x) => x.target === this._$.board)) this._checkCompact(); if (all.some((x) => x.target !== this._$.board)) this._olTop(); });
+      [board, vtabs, secbar].forEach((x) => this._ro.observe(x));
     }
 
     /* ---------- data loading ---------- */
@@ -687,7 +590,9 @@ export class FunctionsBoard extends HTMLElement {
           checks: d.checks && typeof d.checks === 'object' ? d.checks : {},
           ui: Object.assign({ current: null, list: true, outside: true, suggest: true, legend: false }, d.ui || {}),
         };
-        this._markSaved();
+        // (0.39.0b9: how every function's checks did when this person last ran them all: kept beside the checks now, for every board)
+        delete this._data.ui.healthRun;
+        this._sync.markSaved(this._data);
         // (rc21) a first board the integration didn't take: none of it counts as stored, and it is saved again
         if (this._sync.notStored()) this._save();
         await Promise.all([this._loadRegistries('warm'), this._loadDescriptions()]);
@@ -788,7 +693,7 @@ export class FunctionsBoard extends HTMLElement {
         // functions keep theirs. No labels at all, or every function's gone at once, changes nothing
         const r = labelsGone(this._data, (l) => this._labelMap.has(l), this._labels.length, Date.now());
         if (r.changed) this._save();
-        r.dropped.forEach((l) => this._ha.quiet(this._ws({ type: 'functions_board/version_delete', label: l, client: this._client() }), 'versions of a label gone 30 days go with its layout; another board may have deleted them first', null));
+        r.dropped.forEach((l) => this._ha.quiet(this._boardForget(l), 'what is kept of a label gone 30 days goes at a later read; another board may have done it first', null));
       }
     }
     _cleanLayouts(all) {
@@ -828,11 +733,10 @@ export class FunctionsBoard extends HTMLElement {
     _catchUp() {
       if (!this._data || this._booting) return;
       // (0.36.7, C02) a save that failed while the connection was gone is tried again now
-      if (this._savePending) this._flushSave();
+      this._flushSave();
       // (0.36.10, S2) and the next change takes a snapshot of how things are now
       this._snaps.rearm();
-      this._store.changed('cfg:'); this._store.changed('reg');
-      this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
+      this._store.changed('reg'); this._heldOld();
       this._regWarm = false;
       this._clock.once('probscan2', 3000, () => this._scanProblems());
       this._clock.after('reg', 300, async () => {
@@ -846,11 +750,15 @@ export class FunctionsBoard extends HTMLElement {
       try { return await c.subscribeMessage((m) => this._onShared(m), { type: 'functions_board/subscribe' }, { optional: 'an integration before 0.4 tells boards of changes with an event instead' }); }
       catch (e) { return c.subscribeEvents((ev) => this._onShared(Object.assign({ what: 'all' }, (ev && ev.data) || {})), 'functions_board_updated'); }
     }
+    // what the board holds of configurations, and of what helpers go by, may be of before: asked for anew when it is next needed, and
+    // no answer worked out on it counts any more
+    _heldOld() { this._store.changed('cfg:'); this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1; }
     // configs changed: forget the cached ones and redraw the open function, at most once a second
     _configChanged() {
       this._snaps.heard();
-      this._store.changed('cfg:'); this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
+      this._heldOld();
       this._tuneRefresh();
+      this._answersMoved();
       this._clock.once('probscan2', 3000, () => this._scanProblems());
       this._clock.once('cfg', 1000, () => {
         if (this._drag) { this._configChanged(); return; }
@@ -870,13 +778,13 @@ export class FunctionsBoard extends HTMLElement {
     async _reload(held) {
       try { await this._loadRegistries(held ? 'held' : undefined); } catch (e) { return; }
       this._renderList();
+      this._answersMoved();
       const cur = this._data.ui.current;
       if (cur && this._data.functions.includes(cur)) await this._open(cur, true);
       // (0.37.1b5) a page showing (Home, Labels …) stays: a registry change with no function open took the person
       // from it to the first function
       else if (this._page && this._data.functions.length) this._pageSync();
-      else if (this._data.functions.length) await this._open(this._data.functions[0]);
-      else { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
+      else await this._fnLeft();
     }
 
     async _onRegistry(ev) {
@@ -891,7 +799,8 @@ export class FunctionsBoard extends HTMLElement {
       this._store.changed('reg');
       // (0.36.11, J05) an entity id renamed: the event names the new id, and the one on the board in old_entity_id
       const onBoard = (k) => !!(k && this._model && this._model.nodes.has(k));
-      const relevant = d.action !== 'update' || onBoard(id) || onBoard(d.old_entity_id) || (d.changes && 'labels' in d.changes);
+      // (0.39.0b11) one that isn't on the board and is put in an area, or shown again: what a target reaches is another then
+      const relevant = d.action !== 'update' || onBoard(id) || onBoard(d.old_entity_id) || Object.keys(d.changes || {}).some((k) => REACHES.has(k));
       if (relevant) this._clock.after('reg', 1200, () => this._reload().then(() => this._verRefresh()));
     }
 
@@ -909,6 +818,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._sbx && this._sbx.label !== label) this._closeDrawer();
       if (this._capture && this._capture.label !== label) this._capture = null;
       this._data.ui.current = label;
+      this._palSeen(label);
       if (!keep && !opt.fromRoute) this._pushRoute(label, !!opt.replace);
       this._save();
       // (a function with no layout yet gets one)
@@ -920,7 +830,7 @@ export class FunctionsBoard extends HTMLElement {
         this._model = null;
         this._clearWorld();
         // what was watched, listened to or lit belongs to the function that was open (Phase 9)
-        this._stopWatches(label); this._stopMonitors(); this._clearLit(true); this._edgeHoverEnd();
+        this._stopWatches(label); this._stopMonitors(); this._clearLit(true); this._edgeHoverEnd(); this._setTrace(null, true);
         this._cond = new Map(); this._condKeys = null;
       }
       this._renderList();
@@ -934,7 +844,8 @@ export class FunctionsBoard extends HTMLElement {
       const warm = model && this._data.ui.current === label && (this._navGen || 0) === navGen ? this._layWarmFor(model) : null;
       if (warm) { this._layWait(true); await warm; this._layWait(false); }
       this._$.loading.hidden = true;
-      if (!model || this._data.ui.current !== label || (this._navGen || 0) !== navGen) return;
+      // (0.39.0b10: turn: read again since, while this one's layout was worked out, it isn't put over what is newer)
+      if (!model || model.turn !== this._token || this._data.ui.current !== label || (this._navGen || 0) !== navGen) return;
       model.probSig = this._probSig(model, st0);
       this._model = model;
       this._applyCheckProblems(label);
@@ -945,8 +856,6 @@ export class FunctionsBoard extends HTMLElement {
       this._place();
       this._render();
       if (!keep && !this._viewFor(label)) this._fit();
-      if (this._pendingSelect && model.nodes.has(this._pendingSelect)) { this._select(this._pendingSelect); this._centerOn(this._pendingSelect); }
-      this._pendingSelect = null;
       this._loadRuns();
       this._afterOpen(label);
       this._renderVtabs();
@@ -1001,6 +910,14 @@ export class FunctionsBoard extends HTMLElement {
       // a menu item done is a menu closed (the problems' ⋯ items are the row's own actions, which don't close it)
       if (inMenu && this._menuEl && this._menuEl.contains(el)) this._closeMenu();
     }
+    // (0.39.0) an action done from somewhere else than its button (the palette): through the same door, on the button itself where it
+    // is in sight (a menu opens there, Pause asks there), else on one that stands for it
+    _doAct(act, data = {}) {
+      const same = (b) => b.dataset.act === act && Object.entries(data).every(([k, v]) => b.dataset[k] === String(v)), seen = [...this._$.tools.querySelectorAll('[data-act]')].find((b) => same(b) && b.offsetParent);
+      const el = seen || Object.assign(document.createElement('button'), { type: 'button' });
+      if (!seen) { el.dataset.act = act; Object.entries(data).forEach(([k, v]) => { el.dataset[k] = v; }); }
+      this._onClick({ target: el });
+    }
     // a handler that returns a promise: its button says it's busy, and is off, until the promise settles
     // (0.37.1) an action that throws is reported (the Diagnostics file, the console), not swallowed: before, the
     // button just came back on and nothing anywhere said its work had stopped half way
@@ -1040,6 +957,7 @@ export class FunctionsBoard extends HTMLElement {
           'zoomin': () => { this._zoomCenter(1.2); },
           'zoomout': () => { this._zoomCenter(1 / 1.2); },
           'fit': () => { this._fitPress(); },
+          'fit-sel': () => { this._fitSel(); },
           'legend': () => {
             if (this._compact) this._legendOpen = !this._legendOpen;
             else { this._data.ui.legend = !this._data.ui.legend; this._save(); }
@@ -1079,7 +997,6 @@ export class FunctionsBoard extends HTMLElement {
               window.open(this._dw.state.url, '_blank', 'noopener');
             }
           },
-          'back': () => { this._openDebug({ keep: true }); },
         },
         // dialogs, the toast, undo
         dialogs: {
@@ -1170,6 +1087,10 @@ export class FunctionsBoard extends HTMLElement {
       this._$.board.appendChild(m);
       this._menuEl = m;
       this._placeMenu(m, anchor);
+      // (0.39.0b10) Home Assistant's icons draw themselves a moment after they are put in, and the menu grows with them: over a phone's bar
+      // it came down on the bar, and at the right it ran to the screen's edge. It is placed again as its size changes
+      const grows = new ResizeObserver(() => { if (this._menuEl !== m) grows.disconnect(); else if (anchor.isConnected) this._placeMenu(m, anchor); });
+      grows.observe(m);
     }
     _placeMenu(m, anchor) {
       const br = this._$.board.getBoundingClientRect(), ar = anchor.getBoundingClientRect();
@@ -1204,10 +1125,11 @@ export class FunctionsBoard extends HTMLElement {
       const ed = this._watchEditor(url, title, inApp);
       if (inApp) { this._goTo(url, opt.capture); return; }
       if (!opt.capture) this._capture = null;
-      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null, back: !!opt.back });
+      this._goFrom(opt.from, 'frame');
+      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null });
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${helpBtn('building#editing-in-home-assistants-editor', T('help_editor'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${helpBtn('building#editing-in-home-assistants-editor', T('help_editor'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
       this._fitLitbar();
     }
     _closeDrawer() {
@@ -1253,6 +1175,12 @@ export class FunctionsBoard extends HTMLElement {
       const st = this._hass.states[k];
       try { return st && this._hass.formatEntityState ? this._hass.formatEntityState(Object.assign({}, st, { state: String(state) })) : String(state); } catch (e) { return String(state); }
     }
+    _stLow(k, state) { const s = String(this._fmtState(k, state)); return /^(input_)?(select|text)\./.test(k) ? s : this._valLow(s); }
+    // a value as a sentence has it: in small letters, but for a measurement, whose unit is as it is written (it read "68 °f")
+    _valLow(s) { return /^[-+]?\d/.test(String(s)) ? String(s) : String(s).toLowerCase(); }
+    // what the words of a condition are given (lib/stopped.js): an entity's name, or one attribute of it ("Zone fan mode"), and a state
+    // of it, or a value of that attribute, as a sentence has them
+    _condWords() { return [(k, a) => (a ? this._subjName(k, a) : this._boxName(k)), (k, s, a) => (a ? String(this._subjVal(k, a, s)).toLowerCase() : this._stLow(k, s))]; }
     // a box's state as the board shows it: the sandbox's while it's open, Home Assistant's otherwise
     _stOf(k) {
       if (!this._sbxOn()) {
@@ -1260,7 +1188,7 @@ export class FunctionsBoard extends HTMLElement {
         const st = this._hass.states[k], it = st && this._ver && this._ver.snap && this._ver.snap.items && this._ver.snap.items[k];
         return it && it.dom === 'automation' && typeof it.on === 'boolean' && (st.state === 'on' || st.state === 'off') ? Object.assign({}, st, { state: it.on ? 'on' : 'off' }) : st;
       }
-      const s = this._sbx.eng.get(k);
+      const s = this._sbx.eng.shown(k);
       return s ? { entity_id: k, state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated, context: {} } : undefined;
     }
     // (0.37.1b3) with a time limit: Home Assistant tries the template in a worker first and refuses one slower than
@@ -1286,7 +1214,7 @@ export class FunctionsBoard extends HTMLElement {
     _lensOf() {
       const st = this._dw.state, m = st && st.mode;
       // (History narrowed to one box is that box's History tab, not the lens)
-      return m === 'sandbox' ? 'sandbox' : m === 'versions' ? 'versions' : (m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';
+      return m === 'sandbox' ? 'sandbox' : m === 'versions' ? 'versions' : (m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && ['history', 'why'].includes(this._goSince())) ? 'history' : 'now';
     }
     // a lens pressed: the one showing pressed again, or Now, is back to the board as it is
     _lensGo(v) {
@@ -1327,6 +1255,7 @@ export class FunctionsBoard extends HTMLElement {
       if (vt) { vt.style.right = r; vt.classList.toggle('covered', covered); }
       if (this._selFrame) this._positionFrame();
       this._olFit();
+      this._toastPlace();
     }
     // bring boxes into the visible part of the board, zooming out only when they don't fit
     _frameKeys(keys, extra) {
@@ -1375,7 +1304,7 @@ export class FunctionsBoard extends HTMLElement {
       box.className = 'clash';
       const onBoard = this._data.functions.includes(l.label_id);
       box.innerHTML = onBoard
-        ? `<b>${esc(l.name)}</b> ${T('is_already_a_function_on')}<div class="cbtns">${btn({ act: 'fn-goto', data: { label: l.label_id }, text: T('open_it') })}</div>`
+        ? `<b>${esc(l.name)}</b> ${T('is_already_a_function_on')}<div class="cbtns">${btn({ act: 'go', data: { label: l.label_id }, text: T('open_it') })}</div>`
         : `${T('a_home_assistant_label_called')} <b>${esc(l.name)}</b> ${T('already_exists_so_this_name')}<div class="cbtns">${btn({ act: 'fn-restore', data: { label: l.label_id }, text: T('put_it_back_on_the') })}${btn({ kind: 'text', act: 'fn-rename', text: T('choose_another_name') })}</div>`;
       // at the end of the dialog's body (0.21.0: the shared dialog has no .btns to go before)
       const body = m.querySelector('.dbd'), btns = m.querySelector('.btns');
@@ -1410,15 +1339,28 @@ export class FunctionsBoard extends HTMLElement {
         ],
       };
     }
-    _expText(x, got) {
-      const nm = esc(this._checkName(x.id)), g = got == null ? '' : ' ' + T('chk_got', { got: esc(got) });
-      if (x.k === 'state') return T('chk_x_state', { name: nm, state: esc(x.state) }) + g;
-      if (x.k === 'ran') return T('chk_x_ran', { name: nm }) + g;
-      if (x.k === 'stopped') return T('chk_x_stopped', { name: nm }) + g;
-      return T('chk_x_notran', { name: nm }) + g;
+    // (r: how it went, for a rule: when it was broken, and for how long)
+    _expText(x, got, r) {
+      if (isRule(x)) return this._ruleText(x) + (r && r.at != null ? ` (${esc(this._ruleBroke(x, r))})` : '');
+      const state = x.k === 'state' || x.k === 'attr', name = `<b>${esc(state ? this._subjName(x.id, x.k === 'attr' ? x.attr : null) : this._checkName(x.id))}</b>`, say = (s) => esc(String(this._subjVal(x.id, x.k === 'attr' ? x.attr : null, s)).toLowerCase());
+      if (got == null) return state ? T('chk_x_state', { name, state: say(x.state) }) : x.k === 'ran' ? T('chk_x_ran', { name }) : x.k === 'stopped' ? T('chk_x_stopped', { name }) : T('chk_x_notran', { name });
+      // (0.39.0b10: "Garage open timer should end idle; it ended active", where it read "ends idle (got active)")
+      return `${state ? T('chk_w_state', { name, state: say(x.state) }) : x.k === 'ran' ? T('chk_w_ran', { name }) : x.k === 'stopped' ? T('chk_w_stopped', { name }) : T('chk_w_notran', { name })}; ${state ? (x.k === 'attr' && got === 'none' ? T('chk_g_noattr') : T('chk_g_state', { state: say(got) })) : this._ranGot(got, r, x.k)}`;
+    }
+    // what the runs of an automation came to, as a check found them ('stopped', 'error, running', 'none')
+    // (0.39.0b13) more: how a check found it. One stopped on its way did run, up to there; what it did first is said where it shouldn't have run,
+    // of each run by itself (after 0.39.0b14: also of two that ended the same way), those that went alike together
+    _ranGot(got, more, k) {
+      const W = { none: T('chk_g_none'), finished: T('chk_g_finished'), stopped: T('chk_g_stopped'), error: T('chk_g_error'), cancelled: T('chk_g_cancelled'), running: T('chk_g_running') };
+      const how = String(got).split(', '), did = k === 'notran' && more && Array.isArray(more.did) ? more.did : [], say = (g) => (g === 'stopped' && more && more.part ? T('chk_g_part') : W[g] || esc(g));
+      const first = (d) => (d.svc ? ' ' + T('chk_g_did', { what: esc([d.svc, d.ents.map((e) => this._boxName(e)).join(', ')].filter(Boolean).join(' \u2192 ')) }) : d.how === 'stopped' ? ' ' + T('chk_g_did_none') : '');
+      const told = did.slice(0, 4).map((d) => { const t = say(d.how) + first(d); return d.n > 1 ? T('chk_g_times', { t, n: d.n }) : t; }), left = did.slice(4).reduce((n, d) => n + d.n, 0);
+      const rest = [...new Set(how)].filter((g) => !did.some((d) => d.how === g)).map(say);
+      return told.concat(rest).map((t, i) => (i ? T('chk_g_again', { t }) : t)).concat(left ? [P('chk_g_more', left)] : []).join('; ');
     }
     // the function's own layout, not a version's open in a tab
     _liveLayout(label) { return this._data.layouts[label] || this._layout(label); }
+    // (0.39.0b13) how many places after the point a sensor is shown to (its settings, or what its integration suggests); null: as it is
     _nameOf(id) { const st = this._hass.states[id], e = this._entMap.get(id); return (st && st.attributes.friendly_name) || (e && (e.name || e.original_name)) || id; }
     // Home Assistant's own names for its actions ("Create persistent notification"): its frontend loads them when a page
     // needs them, so a view that says an action in words asks first, once; without them the words come from its id
@@ -1427,6 +1369,18 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._svcW) this._svcW = h && h.loadBackendTranslation ? this._ha.quiet(h.loadBackendTranslation('services'), 'the names of actions: said from their ids then', null) : Promise.resolve();
       return this._svcW;
     }
+    // an action as Home Assistant names it, and its fields: by its translations, when the frontend has them; else by what came with it (a
+    // notifier's, a script's own name); else from its id: "Turn on". A script is run
+    _svcName(id) {
+      const [dom, svc] = String(id).split('.'), all = this._hass && this._hass.services, at = all && all[dom] && all[dom][svc];
+      if (!at) return null;
+      const loc = (k) => { try { return (this._hass.localize && this._hass.localize(`component.${dom}.services.${svc}.${k}`)) || ''; } catch (e) { return ''; } };
+      const name = loc('name') || at.name || humanize(svc), own = (f) => (at.fields && at.fields[f] && at.fields[f].name) || '';
+      return { name: dom === 'script' && !SCRIPT_ACTS.has(svc) ? T('svc_run', { name }) : name, field: (f) => loc(`fields.${f}.name`) || own(f) || humanize(f) };
+    }
+    // (0.39.0b10) who names things for whoever says a step in words (lib/ver_diff.js): an entity as its box does, an action as Home Assistant
+    // does. One for Edit, Overview, Versions, History and Replace, which said the same step in two ways; await _svcWords() first
+    _says() { return Object.assign((k) => this._boxName(k), { act: (id) => this._svcName(id) }); }
     // a function's own icon, in its color
     _fnIconHtml(label) { const l = this._labelMap.get(label) || {}; return `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}" aria-hidden="true"></ha-icon>`; }
     // when an automation or script last ran

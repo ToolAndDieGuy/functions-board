@@ -31,6 +31,10 @@ class JoinError(ValueError):
     """A module that isn't written in a form that can be joined."""
 
 
+class MissingFile(JoinError):
+    """A module that isn't there at all: joined or not, the page can't open. The installation isn't whole."""
+
+
 def join(files: dict[str, str], entry: str) -> tuple[str, str]:
     """`entry` and all it imports as one module, and its source map (a line of the joined file is a line of a module)."""
     order: list[str] = []
@@ -42,7 +46,7 @@ def join(files: dict[str, str], entry: str) -> tuple[str, str]:
         if rel in going:
             raise JoinError(f"{' > '.join([*going, rel])}: modules that import each other")
         if rel not in files:
-            raise JoinError(f"{going[-1]}: there is no {rel}")
+            raise MissingFile(f"{going[-1]}: there is no {rel}" if going else f"there is no {rel}")
         going.append(rel)
         # (in the order they are written, whichever form)
         for m in sorted([*_IMPORT.finditer(files[rel]), *_STAR.finditer(files[rel])], key=lambda m: m.start()):
@@ -59,6 +63,7 @@ def join(files: dict[str, str], entry: str) -> tuple[str, str]:
             lets[name] = rel
     number = {rel: f"$m{i}" for i, rel in enumerate(order)}
     gives: dict[str, list[str]] = {}
+    changes: dict[str, set[str]] = {}  # (which of the changing names a module hands on, its own and those of the modules it passes on)
     lines = [f"/* {entry} and the {len(order) - 1} modules it imports, joined by the integration: the files themselves are beside this one */"]
     if lets:
         lines.append(f"let {', '.join(lets)};")
@@ -68,10 +73,11 @@ def join(files: dict[str, str], entry: str) -> tuple[str, str]:
         # an address beside the module: right only where the joined file is in the module's folder
         if "import.meta" in text and posixpath.dirname(rel) != posixpath.dirname(entry):
             raise JoinError(f"{rel}: import.meta outside the folder of {entry}")
-        gives[rel] = _MADE.findall(text)
+        gives[rel], changes[rel] = _MADE.findall(text), set(_LET.findall(text))
         stars = [_place(rel, m) for m in _STAR.findall(text)]
         for star in stars:
             gives[rel] += gives[star]
+            changes[rel] |= changes[star]
         if len(set(gives[rel])) != len(gives[rel]):
             raise JoinError(f"{rel}: exports {sorted(n for n in set(gives[rel]) if gives[rel].count(n) > 1)} twice")
 
@@ -79,9 +85,10 @@ def join(files: dict[str, str], entry: str) -> tuple[str, str]:
             of = _place(rel, m[2])
             names = [n.strip() for n in m[1].split(",") if n.strip()]
             for n in names:
-                if not _NAME.fullmatch(n) or (n not in gives[of] and n not in lets):
+                # (0.39.0b11) a changing name too only from a module that has it: a browser would refuse the page
+                if not _NAME.fullmatch(n) or (n not in gives[of] and n not in changes[of]):
                     raise JoinError(f"{rel}: {n!r} isn't an export of {of}")
-            own = [n for n in names if n not in lets]
+            own = [n for n in names if n not in changes[of]]
             return (f"const {{ {', '.join(own)} }} = {number[of]};" if own else "") + "\n" * m[0].count("\n")
 
         body = _IMPORT.sub(taken, text)

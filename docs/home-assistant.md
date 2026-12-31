@@ -21,9 +21,12 @@ Under **Settings → Devices & services → Functions Board** each function has 
 | **Pause** | switch | On while anybody pauses the function. | On pauses the function; off ends the pause, whoever holds it. |
 | **Go back** | button | | Makes active what the function was before its last switch. |
 | **Status** | sensor | All on, Paused, As saved, Partly on, All off, Some unavailable, or No automations. | |
-| **Missing references** | binary sensor | On when something its automations or scripts use is gone. (Its entity ID ends `_problem`.) | |
+| **Missing references** | binary sensor | On when something its automations or scripts use is gone; unknown until that was looked for, a few seconds after a restart. What a template will name isn't known until it runs, so it is never called missing. (Its entity ID ends `_problem`.) | |
+| **Not as usual** | binary sensor | On while one of its automations stopped running in its own rhythm, is stopped by the same condition every time, or takes far longer than it does, and nobody has said that is intended. Its attributes say which. (Its entity ID ends `_unusual`.) See [Runs](home-health.md#runs). | |
 | **Changed since saved** | binary sensor | On when it differs from the version it was last made from. | |
 | **Last run** | sensor | When an automation or script of it last ran, and which. | |
+| **Runs today** | sensor | How many times its automations ran today: each run that got past its conditions, however it ended, one waiting its turn among them. A start its mode didn't let through (*single*, while it was still running) is none. It starts from 0 at midnight, so Home Assistant's long-term statistics give runs per hour, day, week or month: add it to a Statistics graph card. Attributes: `failed`, `stopped_by_a_condition_at_least` (Home Assistant announces no such stop and keeps five traces an automation, so the integration looks at them each minute and keeps its own record: one is missed only when more than five came within a minute) and `seconds_running`. | |
+| **Failed runs today** | sensor | How many of today's runs ended in an error. Something to be told of: an automation of your own can watch it go above 0. | |
 | **Parked** | sensor | How many of its pieces are parked, and which. Under Diagnostic. | |
 | **Changes** | event | What happened to it, as it happens: see [Changes](#changes). | |
 | **Automations on** | sensor | How many of its automations are on. Off to start. | |
@@ -264,13 +267,13 @@ The **Changes** event entity fires when something happens to the function, with 
 
 | Event type | When | Attributes |
 |---|---|---|
-| `version_made_active` | A version was made active, from the board or from Home Assistant. | `version`, `by`; `onoff_only` when only on and off were set; `nodered_flows`, the flows it didn't switch, and `blueprints_changed`, when there are any |
+| `version_made_active` | A version was made active, from the board or from Home Assistant. | `version`, `by`; `onoff_only` when only on and off were set; `nodered_flows`, the flows it didn't switch, and `blueprints_changed`, when there are any; `also_changed` and `also_in`, when it rewrote pieces another function has too: which pieces, and which functions |
 | `version_saved` | A version was saved. | `version`, `by`; `auto` for an auto-save |
 | `version_deleted` | A version was deleted on the board. | `version`, `by`; `count` when all of them were |
 | `switch_failed` | A switch was refused, or not all of it was made. | `version`, `by`, `code`, `why` |
 | `paused`, `resumed` | Pause or Resume, on the board or from Home Assistant. | `by`, `count` |
 | `corrected_after_start` | Automations came up otherwise than they were left when Home Assistant started, and were put right: see [After Home Assistant starts](#after-home-assistant-starts). | `count`, `why`: which were turned on or off again |
-| `edited` | The function changed, other than by a switch (an automation edited, a helper's settings). | `version`: the one it was made from |
+| `edited` | The function changed, other than by a switch of its own (an automation edited, a helper's settings). | `version`: the one it was made from; `by_function`, `by_version` and `pieces` when a version made active in another function rewrote pieces both have |
 
 `by` is the person who asked, or **Home Assistant** when an automation or script did.
 
@@ -308,7 +311,7 @@ one is refused, saying so. Switches you make on the board aren't counted.
 
 | Entity | Kind | What it says or does |
 |---|---|---|
-| **Functions with a problem** | sensor | How many functions have something their automations or scripts use gone, and which. |
+| **Functions with a problem** | sensor | How many functions have something their automations or scripts use gone, and which. Unknown until that was looked for. |
 | **Parked** | sensor | How many pieces are parked, in every function. |
 | **Last snapshot** | sensor | When the newest snapshot of the whole home was taken. |
 | **Take a snapshot** | button | Takes a snapshot of the whole home, kept with those taken before a change. |

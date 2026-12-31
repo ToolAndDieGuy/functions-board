@@ -20,6 +20,8 @@ export const timelinePart = {
     // which: whose list it steps (_tlGo hands the step to it). at: { n, of } as tlStep gives it, in time order: back is
     // towards what came first. A button at its end is off. what: the step picked in words, spoken with its number.
     _tlBarHtml(which, at, what) {
+      // (0.39.0b8) one step is nothing to step through: four buttons, all off, said nothing
+      if (at.of <= 1) return '';
       const data = { tl: which }, lo = at.n <= 1, hi = at.n >= at.of;
       return `<div class="tlbar" role="group" aria-label="${esc(T('tl_steps'))}" data-key="tlbar">`
         + btn({ kind: 'icon', act: 'tl-first', icon: 'mdi:page-first', label: T('tl_first'), disabled: lo, data })

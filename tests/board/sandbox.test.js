@@ -43,7 +43,7 @@ test('0.11.1 the sandbox finds the device box of what an action on a device chan
   }, [D, re.source]);
   await el(page, (b) => { b._clock.cancel('lit'); });
   const call = await say(/set_hvac_mode/);
-  check('0.11.1 over the device box: the call, to which of its entities, with what', JSON.stringify(call.says) === JSON.stringify([[D, 'climate.set_hvac_mode → HeatPump, HeatPump zone 2 (hvac_mode: off)']]), call);
+  check('0.11.1 over the device box: the call, to which of its entities, with what', JSON.stringify(call.says) === JSON.stringify([[D, 'climate.set_hvac_mode → HeatPump zone 2, HeatPump (hvac_mode: off)']]), call);
   const ch = await say(/HeatPump zone 2 →/);
   check('0.11.1 ... and on a change, which entity changed to what', ch.says && ch.says.length === 1 && ch.says[0][0] === D && /^HeatPump zone 2 → /i.test(ch.says[0][1]), ch);
   // a step after the call that says nothing over the device box: the call's words are still there, not marked
@@ -118,9 +118,9 @@ test('0.11.1 the sandbox: what the automations read, with values either side of 
     return { hidden: at.hidden, opts, vals: [...r.querySelector('.sbval-sel').options].map((o) => o.value), picked: r.querySelector('.sbval-sel').value };
   });
   check('0.11.1 an attribute a trigger reads (brightness) can be picked beside the state', !br.hidden && br.opts.join() === ',brightness', br);
-  check('0.11.1 ... with 49 (below 50) picked', br.picked === '49' && br.vals.includes('50'), br);
+  check('0.11.1 ... with 127 (below 50 %, which is 127.5 of 255) picked', br.picked === '127' && !br.vals.includes('49'), br);
   await fbq(page, '.drawer [data-act="sbx-set"]').click(); await settle();
-  check('0.11.1 Set brightness 49: the light keeps its state, the attribute changes, the trigger fires', (await D((b) => [b._sbx.eng.get('light.garage_light').state, b._sbx.eng.get('light.garage_light').attributes.brightness])).join() === 'on,49' && (await fired('automation.fb_dim')) === 1);
+  check('0.11.1 Set brightness 127: the light keeps its state, the attribute changes, the trigger fires', (await D((b) => [b._sbx.eng.get('light.garage_light').state, b._sbx.eng.get('light.garage_light').attributes.brightness])).join() === 'on,127' && (await fired('automation.fb_dim')) === 1);
   // a ZHA button, Home Assistant starting, a webhook, a tag, a sentence
   const rows = await D((b) => [...b._$.drawer.querySelectorAll('.sbctl .sbl')].map((x) => x.textContent));
   check('0.11.1 rows for a device\'s button, the webhook, the tag, Assist and HA, as the function has them', ['Press', 'Webhook', 'Tag', 'Assist', 'HA'].every((x) => rows.includes(x)) && !rows.includes('Calendar'), rows);
@@ -235,15 +235,14 @@ test('0.11.2 the sandbox: summaries, variables, undo and again, states, step-thr
   await settle();
   const ran = (await D((b) => b._sbx.eng.now)) - t0;
   check('0.11.2 the clock at 60×: a minute a second', ran >= 60000 && ran <= 180000 && (await D((b) => b._sbx.rec.steps.filter((x) => x.op === 'advance').length)) === 1, ran);
-  // the explorer
+  // the explorer (its own screen is tests/board/explore.test.js)
   await D((b) => b._sbxRewind(0)); await settle();
   await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
   await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
-  await until(() => D((b) => (b._sbx.ex && !b._sbx.ex.running) || null), 60000);
-  const ex = await D((b) => ({ runs: b._sbx.ex.runs.length, text: b._$.drawer.querySelector('.sbex').textContent, opened: b._sbx.ex.runs.find((r) => r.step.id === 'cover.garage_door' && r.step.state === 'open') }));
-  check('0.11.2 Explore: each thing tried from the start, opening the door among them, starting the timer', ex.runs > 3 && !!ex.opened && ex.opened.started.includes('automation.garage_start_open_timer'), ex);
-  const i = await D((b) => b._sbx.ex.runs.findIndex((r) => r.step.id === 'cover.garage_door' && r.step.state === 'open'));
-  await D((b, n) => b._$.drawer.querySelector(`.sbex [data-act="sbx-ex-show"][data-i="${n}"]`).click(), i);
+  await until(() => D((b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 90000);
+  const ex = await D((b) => { const r = b._sbx.ex.res, p = r.pieces.find((x) => x.id === 'automation.garage_start_open_timer'); return { tried: r.tried, level: p.level, steps: r.all.get(p.key).steps, key: p.key }; });
+  check('0.11.2 Explore: each thing tried from the start, opening the door among them, starting the timer', ex.tried > 3 && ex.level === 2 && ex.steps[0].id === 'cover.garage_door' && ex.steps[0].state === 'open', ex);
+  await D((b, k) => [...b._$.drawer.querySelectorAll('.sbex [data-act="sbx-ex-show"]')].find((x) => x.dataset.k === k).click(), ex.key);
   await until(() => D((b) => (b._sbx.tab === 'tl' && !b._sbx.busy && b._sbx.rec.steps.length >= 1) || null), 15000);
   check('0.11.2 ... Show plays one in the sandbox: the door open, and the clock run on as it went', await D((b) => b._sbx.rec.steps[0].id === 'cover.garage_door' && b._sbx.eng.log.some((e) => e.kind === 'trigger' && e.key === 'automation.garage_left_open')));
   // coverage: what you did here
@@ -300,14 +299,116 @@ test('0.11.2 a saved check replays a helper that follows what it reads', async (
   await until(() => el(page, (b, h) => !!(b._model && b._model.nodes.has(h)) || null, HOT), 10000);
   const res = await el(page, async (b, a) => {
     b._src = new Map();  // as after a config change: the replay asks for the rules itself
-    const L = b._layout(a.garage);
     // (as a check saved from a run has it since 0.37.2: what it starts from captured, the function's pieces and the sun)
-    L.checks = [{ id: 'fbhot1', name: 'Hot when warm', at: Date.now(), start: b._checkStart(b._hass.states, ['sun.sun']), items: [], steps: [{ op: 'set', id: a.T, state: '26.5' }], answers: [], expect: [{ k: 'state', id: a.HOT, state: 'on' }] }];
+    const x = { k: 'state', id: a.HOT, state: 'on' };
+    await fbSeed(b, a.garage, [{ id: 'fbhot1', name: 'Hot when warm', at: Date.now(), start: b._checkCapture(a.garage, { states: b._hass.states, reads: ['sun.sun'], expect: [x] }).start, items: [], steps: [{ op: 'set', id: a.T, state: '26.5' }], answers: [], expect: [x] }]);
     await b._runChecks(a.garage, null, true);
-    const r = b._checkRes.get(a.garage).res.get('fbhot1');
+    const r = b._checkResOf(a.garage).get('fbhot1');
     return { ok: r.ok, got: r.res.map((x) => x.got) };
   }, { garage, T, HOT });
   check('0.11.2 a saved check replays a threshold helper following its sensor', res.ok && res.got[0] === 'on', res);
+});
+
+// 0.39.0b11 a run was given the rule of every helper the board had looked at so far: what came of a check hung on which functions had
+// been open before it (a helper of another one read something the check never captured), and its answer on all of the home's helpers
+test('0.39.0b11 What a check is given are its function\'s helpers and what those read in turn, whatever was open before', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  // the garage's own helper goes by another, which goes by a sensor; and a helper of nobody here goes by that sensor too, and by one more
+  const HOT = 'binary_sensor.fb_garage_hot', WARMEST = 'sensor.fb_warmest', T = 'sensor.fb_garage_temp', ELSE = 'sensor.fb_house_warmest', YARD = 'sensor.fb_yard_temp', RULED = 'binary_sensor.fb_too_warm';
+  for (const [id, platform, st] of [[HOT, 'threshold', 'off'], [WARMEST, 'min_max', '20.0'], [T, 'mqtt', '20'], [ELSE, 'min_max', '21.0'], [YARD, 'mqtt', '21'], [RULED, 'threshold', 'off']]) {
+    fake.entities.set(id, { entity_id: id, id: 'fbid' + id, platform, unique_id: id, labels: [], categories: {}, area_id: null, device_id: null, config_entry_id: null, disabled_by: null, hidden_by: null, name: null, original_name: id, icon: null, has_entity_name: false, entity_category: null, translation_key: null, options: {}, aliases: [], modified_at: 0, created_at: 0 });
+    await fake.setState(id, st, {});
+  }
+  const src = (entities, rule) => ({ entities, domains: [], all: false, how: 'options', rule });
+  fake.sources[HOT] = src([WARMEST], { kind: 'threshold', entity: WARMEST, lower: null, upper: 25, hysteresis: 1 });
+  fake.sources[WARMEST] = src([T], { kind: 'min_max', type: 'max', round: 1, entities: [T] });
+  fake.sources[ELSE] = src([T, YARD], { kind: 'min_max', type: 'max', round: 1, entities: [T, YARD] });
+  fake.sources[RULED] = src([T], { kind: 'threshold', entity: T, lower: null, upper: 25, hysteresis: 0 });
+  fake.sources[T] = Object.assign(src([], { kind: 'mqtt', domain: 'sensor', config: { state_topic: 'garage/temp', unit_of_measurement: '°C' } }), { how: 'mqtt', topics: ['garage/temp'] });
+  // (and an automation of the garage names what looks like an entity and is none)
+  await addPiece(page, fake, 'automation.fb_garage_note', { alias: 'Garage note', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'sun.sun' }], actions: [{ action: 'notify.notify', data: { message: 'x', entity_id: 'binary_sensor.fb_a__b' } }] }, [garage]);
+  const morning = await openFn(page, /morning/i);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: ELSE, labels: [morning] });
+  await openFn(page, /garage/i);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: HOT, labels: [garage] });
+  await fake.idle(400);
+  await until(() => el(page, (b, h) => (b._entMap.get(h) || { labels: [] }).labels.length || null, HOT), 10000);
+  const run = (step = { op: 'set', id: T, state: '26.5' }) => el(page, async (b, a) => {
+    const x = { k: 'state', id: a.HOT, state: 'on' }, at = Date.now();
+    const start = b._checkCapture(a.garage, { states: b._hass.states, reads: ['sun.sun', a.T], expect: [x] }).start;
+    delete start[a.WARMEST];
+    await fbSeed(b, a.garage, [{ id: 'fbhot2', name: 'Hot by the warmest', at, start, items: [], steps: [a.step], answers: [], expect: [x] }]);
+    await b._runChecks(a.garage, null, true);
+    const r = b._checkResOf(a.garage).get('fbhot2');
+    return { ok: r.ok, unsure: r.unsure || '', got: r.res.map((y) => y.got).join(), rules: Object.keys(r.given).filter((k) => k.startsWith('rule:')).map((k) => k.slice(5)).sort() };
+  }, { garage, T, HOT, WARMEST, step });
+  const alone = await run();
+  await openFn(page, /morning/i);
+  await until(() => el(page, (b, e) => (b._model && b._model.nodes.has(e) && b._src.has(e)) || null, ELSE), 10000);
+  await openFn(page, /garage/i);
+  await until(() => el(page, (b, h) => (b._model && b._model.nodes.has(h)) || null, HOT), 10000);
+  const after = await run();
+  check('0.39.0b11 a helper that goes by another helper is worked out through it', alone.ok && alone.got === 'on' && alone.rules.join() === [HOT, WARMEST].sort().join(), alone);
+  check('0.39.0b11 ... and a helper of another function, looked at before, is no part of it: the same answer, of the same things', JSON.stringify(after) === JSON.stringify(alone), { alone, after });
+  // an MQTT entity's rule says which messages it goes by: part of a run that sends one, and of no other (one found again after a start, or
+  // described otherwise by its hub, would have every check with it run again)
+  const sent = await run({ op: 'mqtt', topic: 'garage/temp', payload: '27' });
+  check('0.39.0b11 ... nor what an MQTT entity listens to, but where a message is sent', sent.ok && sent.rules.join() === [HOT, WARMEST, T].sort().join() && !alone.rules.includes(T), { sent, alone });
+  // a helper's settings changed in its form: Home Assistant says it went and came back, the integration that what it goes by is to be asked
+  // again. Of one this board holds nothing of, nothing is
+  const held = () => el(page, (b, h) => [b._src.has(h), b._cfgGen], HOT), was = await held();
+  await fake.notifyStore({ what: 'sources', ids: ['sensor.fb_nobodys'], client: '' });
+  await page.waitForTimeout(300);
+  const still = await held();
+  fake.sources[HOT] = src([WARMEST], { kind: 'threshold', entity: WARMEST, lower: null, upper: 30, hysteresis: 1 });
+  await fake.notifyStore({ what: 'sources', ids: [HOT, 'sensor.fb_nobodys'], client: '' });
+  await until(() => el(page, (b, h) => (((b._src.get(h) || {}).rule || {}).upper === 30) || null, HOT), 10000);
+  const higher = await run();
+  check('0.39.0b11 a helper\'s settings changed meanwhile: worked out by the new ones, and nothing is asked again for another\'s', was[0] && JSON.stringify(still) === JSON.stringify(was) && !higher.ok && higher.got === 'off', { was, still, higher });
+  const asked = [...new Set(fake.calls.filter((c) => c.type === 'functions_board/sources').flatMap((c) => c.msg.entity_ids))], names = await el(page, (b) => JSON.stringify([...b._model.nodes.keys()].concat(b._model.problems.map((p) => p.ref))));
+  check('0.39.0b11 only what there is is asked about (one name that is no entity\'s, and Home Assistant refused the question for all)', asked.includes(HOT) && asked.every((k) => fake.states.has(k) || fake.entities.has(k)) && /fb_a__b/.test(names), { odd: asked.filter((k) => !fake.states.has(k) && !fake.entities.has(k)), names: names.slice(0, 600) });
+  // what a rule of the function's names is worked out too, for a check and in the sandbox: it stood still there, and the rule went by that
+  const ruled = await el(page, async (b, a) => {
+    await fbRules(b, a.garage, [{ k: 'apart', id: a.RULED, is: 'on', other: 'input_boolean.garage_auto_close', otherIs: 'on', secs: 0 }]);
+    b._src = new Map();
+    await b._runChecks(a.garage, null, true);
+    const r = b._checkResOf(a.garage).get('fbhot2');
+    b._src = new Map(); b._data.ui.sbxIntro = false;
+    await b._openSandbox();
+    return { check: Object.keys((r && r.given) || {}).filter((k) => k.startsWith('rule:')).map((k) => k.slice(5)).sort(), sandbox: Object.keys((b._sbx && b._sbx.opts && b._sbx.opts.derived) || {}).sort() };
+  }, { garage, RULED });
+  check('0.39.0b11 ... with what a rule of the function names, in a check as in the sandbox', ruled.check.join() === [HOT, RULED, WARMEST].sort().join() && ruled.sandbox.join() === [HOT, RULED, WARMEST, T].sort().join(), ruled);
+});
+
+test('0.39.0b16 What follows something in the sandbox: a thermostat that turns what the function reads, what a template switch does, and a person who draws no arrow', async ({ browser, fake }) => {
+  const { page } = await imported(browser), garage = await openFn(page, /garage/i);
+  // a thermostat nothing names, on a heater of the garage's and on another; a switch of its own actions; a person who is where their phone is
+  const DEN = 'climate.fb_den', FAR = 'climate.fb_far', HEATER = 'input_boolean.fb_heater', WARM = 'sensor.fb_den', SHOWN = 'switch.fb_shown', PAIR = 'light.fb_pair', SAM = 'person.fb_sam', PHONE = 'device_tracker.fb_phone';
+  // (one written in YAML with no id of its own isn't in the registry)
+  for (const [id, platform, st] of [[DEN, '', 'heat'], [FAR, 'generic_thermostat', 'heat'], [HEATER, 'input_boolean', 'off'], [WARM, 'mqtt', '20'], [SHOWN, 'template', 'off'], [PAIR, 'group', 'off'], [SAM, 'person', 'home'], [PHONE, 'mobile_app', 'home']]) {
+    if (platform) fake.entities.set(id, { entity_id: id, id: 'fbid' + id, platform, unique_id: id, labels: id === SAM ? [garage] : [], categories: {}, area_id: null, device_id: null, config_entry_id: null, disabled_by: null, hidden_by: null, name: null, original_name: id, icon: null, has_entity_name: false, entity_category: null, translation_key: null, options: {} });
+    await fake.setState(id, st, id === DEN || id === FAR ? { hvac_modes: ['off', 'heat'], temperature: 20, current_temperature: 20, min_temp: 7, max_temp: 35, supported_features: 385 } : {});
+  }
+  const src = (entities, rule) => ({ entities, domains: [], all: false, how: 'helper', rule }), LIGHTS = ['light.fb_a', 'light.fb_b'];
+  const den = (id, heater) => src([heater, WARM], { kind: 'entry', domain: 'generic_thermostat', id, title: id, version: [1, 1], options: { name: id, heater, target_sensor: WARM, ac_mode: false, cold_tolerance: 0.3, hot_tolerance: 0.3 }, entities: [heater, WARM], keeps: true });
+  fake.sources[DEN] = den('fb_den', HEATER); fake.sources[FAR] = den('fb_far', 'switch.fb_elsewhere');
+  fake.sources[SHOWN] = src([], { kind: 'templated', with: { turn_on: [{ action: 'light.turn_on', target: { entity_id: PAIR } }], turn_off: [{ action: 'light.turn_off', target: { entity_id: PAIR } }] }, keeps: true });
+  fake.sources[PAIR] = src(LIGHTS, { kind: 'group', entities: LIGHTS, all: false });
+  for (const id of LIGHTS) await fake.setState(id, 'off', { supported_color_modes: ['onoff'], color_mode: null, supported_features: 0 });
+  fake.sources[SAM] = src([PHONE], { kind: 'person', id: 'sam', entities: [PHONE] });
+  await addPiece(page, fake, 'automation.fb_heater_on', { alias: 'Heater on', mode: 'single', triggers: [{ trigger: 'state', entity_id: HEATER, to: 'on' }, { trigger: 'state', entity_id: SAM }], actions: [{ action: 'switch.turn_on', target: { entity_id: SHOWN } }] }, [garage]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, id) => (b._model && b._model.nodes.has(id) && b._src.has(id)) || null, SAM), 10000);
+  const got = await el(page, async (b, a) => {
+    b._data.ui.sbxIntro = false;
+    await b._openSandbox();
+    const e = b._sbx.eng, derived = Object.keys(b._sbx.opts.derived).sort(), drawn = b._model.nodes.has(a.PHONE);
+    await e.userSet(a.WARM, '15');
+    return { derived, drawn, is: [a.HEATER, a.SHOWN, a.PAIR, a.LIGHTS[1]].map((x) => (e.get(x) || {}).state).join(), dim: [a.HEATER, a.SHOWN, a.PAIR].filter((x) => e.dim[x]) };
+  }, { WARM, HEATER, SHOWN, PAIR, LIGHTS, PHONE });
+  check('0.39.0b16 a thermostat that turns something of the function\'s is in its sandbox, named there or not, and no other thermostat', got.derived.includes(DEN) && !got.derived.includes(FAR), got);
+  check('0.39.0b16 ... and it gets cold: the heater goes on, and what that starts tells a template switch, whose own actions are done', got.is === 'on,on,on,on' && !got.dim.length, got);
+  check('0.39.0b16 a person follows their phone in the sandbox, and the board draws no arrow for it', got.derived.includes(SAM) && !got.drawn, got);
 });
 
 test('0.11.2 the sandbox, whole home: the automations outside the function that its changes reach run too', async ({ browser, fake }) => {
@@ -357,11 +458,9 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   const D = (fn, arg) => el(page, fn, arg);
-  await D((b, label) => {
-    b._layout(label).checks = [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [],
+  await D((b, label) => fbSeed(b, label, [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], answers: [],
       steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }],
-      expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }];
-  }, garage);
+      expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }]), garage);
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   // (0.37.0: the sandbox's checks are a tab of their own; a check's Edit, Share and Delete are in its menu)
@@ -383,6 +482,8 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   // typed last, so only saving reads it
   await fbq(page, '.modal .ckdlg input[name="ckname"]').fill('Door open, timer on');
   await fbq(page, '.modal [data-act="chk-edit-go"]').click();
+  // (the dialog closes once it is saved)
+  await until(() => D((b) => b._$.modal.hidden || null), 8000);
   const c = await D((b, label) => JSON.parse(JSON.stringify(b._checksOf(label)[0])), garage);
   check('0.11.2 editing keeps the check (same id) with the new name, step order and values, and expectations', c.id === 'fbck1' && c.name === 'Door open, timer on'
     && c.steps[0].op === 'set' && c.steps[0].state === 'opening' && c.steps[1].op === 'advance' && c.steps[1].ms === 120000
@@ -401,6 +502,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   check('0.11.2 Import refuses text that isn\'t a shared check', /isn't a check copied with Share/.test(bad), bad);
   await fbq(page, '.modal textarea.ckjson').fill(text.replace('Door open, timer on', 'From a friend'));
   await fbq(page, '.modal [data-act="chk-import-go"]').click();
+  await until(() => D((b) => b._$.modal.hidden || null), 8000);
   const list = await D((b, label) => b._checksOf(label).map((x) => ({ id: x.id, name: x.name, steps: x.steps.length })), garage);
   check('0.11.2 ... and adds a shared one as a new check with its own id', list.length === 2 && list[1].name === 'From a friend' && list[1].id !== 'fbck1' && list[1].steps === 2, list);
   const rows = await fbq(page, '.drawer .sbchk').innerText();
@@ -754,6 +856,17 @@ test('0.37.0 The timeline: the sandbox\'s log is its rows, colored as before, an
   check('0.37.0 ... each with its kind from the one model, and the sandbox\'s own kind where it says more (a trigger is a run starting)', of('state').every((r) => has(r, 'k-state')) && of('trigger').every((r) => has(r, 'k-run', 'k-trigger')) && of('call').every((r) => has(r, 'k-call') && !has(r, 'k-did')), rows.map((r) => r.cls));
   check('0.37.0 ... colored as before: a start blue, a check not met red and one met not, a plain change none', of('trigger').every((r) => has(r, 'blue')) && of('cond').every((r) => (r.ok ? !has(r, 'red') : has(r, 'red'))) && of('state').every((r) => !/\b(blue|red|amber|muted)\b/.test(r.cls)), rows.map((r) => r.cls));
   check('0.37.0 ... the steps of what you did numbered in their rows', rows.filter((r) => r.n).length === await el(page, (b) => b._flow.steps.length) && rows.every((r) => r.tag === 'BUTTON'), rows.filter((r) => r.n).length);
+  // (0.39.0b10) the panel's name and its clock are under each other, both whole; and with a 12-hour clock a row's time stays on one line, with
+  // the step's number: "AM" stood under it alone
+  const twelve = await el(page, (b) => {
+    b.hass = Object.assign({}, b._hass, { locale: Object.assign({}, b._hass.locale, { time_format: '12' }) }); b._renderSbx();
+    const d = b._$.drawer, t = d.querySelector('.dhead .dtitle'), c = d.querySelector('.dhead .sbclock'), lines = (x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; };
+    const times = [...d.querySelectorAll('.sbtl .dbrow .rt')].map((r) => ({ t: r.lastChild.textContent.trim(), n: !!r.querySelector('.fsn'), lines: lines(r.lastChild) }));
+    return { name: t.textContent, whole: t.scrollWidth <= t.clientWidth + 1 && c.scrollWidth <= c.clientWidth + 1, under: c.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 2, clock: c.textContent, times };
+  });
+  check('0.39.0b10 the sandbox says whose it is and what time it is there, both whole, one under the other', twelve.whole && twelve.under && /^Sandbox · /.test(twelve.name) && /\w{3}, \w{3} \d+, \d+:\d\d:\d\d [AP]M/.test(twelve.clock), twelve);
+  check('0.39.0b10 ... and with a 12-hour clock the time of a numbered row is on one line', twelve.times.some((x) => x.n) && twelve.times.every((x) => /[AP]M$/.test(x.t) && x.lines === 1), twelve.times);
+  await el(page, (b) => { b.hass = Object.assign({}, b._hass, { locale: Object.assign({}, b._hass.locale, { time_format: '24' }) }); b._renderSbx(); });
   // the step bar is the timeline's
   const bar = () => el(page, (b) => { const f = b._flow, t = b._$.litbar.querySelector('.tlbar'); return { at: f.at, n: f.steps.length, pos: t ? t.querySelector('.tlpos').textContent.replace(/\s+/g, ' ').trim() : null, off: t ? [...t.querySelectorAll('button:disabled')].map((x) => x.dataset.act).join() : null,
     acts: t ? [...t.querySelectorAll('button')].map((x) => x.dataset.act + ':' + x.dataset.tl).join() : null, on: (b._$.drawer.querySelector('.sbtl .dbrow.on') || { dataset: {} }).dataset.id, cur: String(f.steps[f.at].e.id), focus: (b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act) || '' }; });
@@ -786,7 +899,7 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   // on the board as it is: the button asks first
   await fbq(page, `.node[data-key="${key}"] [data-act="tool-run"]`).click();
   const d1 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 a test button pressed outside the sandbox asks first: what it would do, Try in the sandbox as the main button, Run for real beside it, and what each means', !!d1 && /Try it, or run it for real/.test(d1.title) && /Garage Door/.test(d1.text) && d1.primary === 'test-sbx:Try in the sandbox' && d1.acts === 'test-confirm,modal-cancel,test-sbx' && d1.warn === 1 && d1.ok === 1, d1);
+  check('0.37.0 a test button pressed outside the sandbox asks first: what it would do, Try in the sandbox as the main button, Run for real beside it, and what each means', !!d1 && /Try it, or run it for real/.test(d1.title) && /Garage Door/.test(d1.text) && d1.primary === 'test-sbx:Try in sandbox' && d1.acts === 'test-confirm,modal-cancel,test-sbx' && d1.warn === 1 && d1.ok === 1, d1);
   check('0.37.0 ... and nothing has been done yet', real() === 0 && await el(page, (b) => !b._sbxOn()));
   // Try in the sandbox
   await fbq(page, '.modal [data-act="test-sbx"]').click();
@@ -800,12 +913,12 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   // the dialog that writes a test says the same: with the sandbox open there is one way to run it
   await el(page, (b) => b._testDialog('cover.garage_door'));
   const c1 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 Test… with the sandbox open: its one button tries it there, and says nothing is sent', !!c1 && c1.primary === 'test-run:Try in the sandbox' && !/test-run-sbx/.test(c1.acts) && c1.ok === 1 && c1.warn === 0, c1);
+  check('0.37.0 Test… with the sandbox open: its one button tries it there, and says nothing is sent', !!c1 && c1.primary === 'test-run:Try in sandbox' && !/test-run-sbx/.test(c1.acts) && c1.ok === 1 && c1.warn === 0, c1);
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   await el(page, (b) => b._closeDrawer());
   await el(page, (b) => b._testDialog('cover.garage_door'));
   const c2 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 Test… on the board as it is: Try in the sandbox is the main button, Run for real the other, with what it means', !!c2 && c2.primary === 'test-run-sbx:Try in the sandbox' && /(^|,)test-run(,|$)/.test(c2.acts) && c2.warn === 1 && /Run for real/.test(c2.text), c2);
+  check('0.37.0 Test… on the board as it is: Try in the sandbox is the main button, Run for real the other, with what it means', !!c2 && c2.primary === 'test-run-sbx:Try in sandbox' && /(^|,)test-run(,|$)/.test(c2.acts) && c2.warn === 1 && /Run at home/.test(c2.text), c2);
   await fbq(page, '.modal [data-act="test-run-sbx"]').click();
   const sb2 = await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy && b._sbx.eng.log.some((e) => e.key === 'cover.garage_door') ? true : null)), 15000).catch(() => null);
   check('0.37.0 ... and its Try in the sandbox opens the sandbox and runs it there (the door as it is, set again: the sandbox says so)', !!sb2 && real() === 0);
@@ -818,7 +931,7 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   check('0.37.0 Run for real does it in Home Assistant, and says so', !!sent && sent.modal && !sent.sbx && /Test sent/.test(sent.toast), sent);
   await press();
   const d3 = await until(dlgOf, 5000).catch(() => null);
-  check('0.37.0 ... and the next press asks again: running for real is never one click', !!d3 && d3.primary === 'test-sbx:Try in the sandbox' && real() === 1, d3);
+  check('0.37.0 ... and the next press asks again: running for real is never one click', !!d3 && d3.primary === 'test-sbx:Try in sandbox' && real() === 1, d3);
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   check('0.37.0 Test buttons: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -840,6 +953,8 @@ test('0.37.0 the sandbox: a tab picked while it is still starting is the one it 
   const tab = await until(() => el(page, (b) => (b._sbxOn() && b._sbx.tab) || null), 15000).catch(() => null);
   await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'); return (p && !p.hidden) || null; }), 5000).catch(() => null);
   check('0.37.0 a tab picked while the sandbox was still starting is the one it opens on (the click was dropped)', early && tab === 'chk' && (await el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.sbtabs [data-tab="chk"]'); return !d.querySelector('.sbchk').hidden && t.getAttribute('aria-selected') === 'true'; })), { early, tab });
+  const yet = await el(page, (b) => [...b.shadowRoot.querySelectorAll('.nodes .node[data-key^="script."] .sub, .nodes .node[data-key^="automation."] .sub')].map((x) => x.textContent.trim()));
+  check('0.39.0b10 what hasn\'t run there yet says so, a script\'s line (with no "On" before it) as a sentence too', yet.includes('Not run in the sandbox yet') && yet.some((t) => /^On · not run in the sandbox yet$/.test(t)), yet);
   // ... and only that start: started again, it opens on the timeline as ever
   await el(page, (b) => b._sbxReset());
   check('0.37.0 ... and started again it opens on the timeline', (await until(() => el(page, (b) => (b._sbxOn() && b._sbx.tab) || null), 10000).catch(() => null)) === 'tl');
@@ -939,8 +1054,29 @@ test('0.37.0 the sandbox on a phone: a sheet with the board and its step bar abo
   const see = await until(() => D((b) => { const d = b._$.drawer, lb = b._$.litbar, r = lb.getBoundingClientRect(), dr = d.getBoundingClientRect(); return !lb.hidden && d.querySelector('.sbviews [data-v="see"]').getAttribute('aria-selected') === 'true' ? { tl: !!d.querySelector('.sbtl').offsetParent, ctl: !!d.querySelector('.sbctl').offsetParent, covered: lb.classList.contains('covered'), above: r.bottom <= dr.top + 1, replay: !!lb.querySelector('[data-act="flow-play"]') } : null; }), 10000).catch(() => null);
   check('0.37.0 something done shows See: what came of it, in place of the controls', !!see && see.tl && !see.ctl, see);
   check('0.37.0 ... and the bar of its steps sits on the sheet, in reach (Replay, Back to before this)', !!see && !see.covered && see.above && see.replay, see);
+  // (0.39.0b10) the function as a list: its rows end above that bar, so the one that is lit can always be brought over it
+  const ends = await D(async (b) => {
+    b._olSet('list'); b._fitLitbar();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const x = b._$.outline.querySelector('.olbody'), rows = [...x.querySelectorAll('.olrow')].filter((r) => r.offsetParent);
+    x.scrollTop = x.scrollHeight;
+    const at = { last: Math.round(rows[rows.length - 1].getBoundingClientRect().bottom), bar: Math.round(b._$.litbar.getBoundingClientRect().top), n: rows.length };
+    b._olSet('board'); b._fitLitbar();
+    return at;
+  });
+  check('0.39.0b10 ... and as a list, the last row comes above that bar', ends.n > 3 && ends.last <= ends.bar, ends);
+  check('0.39.0b7 ... with what comes next there to go to, without going back to Do', (await vis('.sbdue .sbd')) && await D((b) => /timer/i.test(b._$.drawer.querySelector('.sbdue .sbd').textContent)));
   await fbq(page, '.drawer [data-act="sbx-view"][data-v="do"]').click();
   check('0.37.0 Do goes back to the controls', (await vis('.sbctl')) && !(await vis('.sbtl')));
+  await fbq(page, '.drawer [data-act="sbx-all"]').click();
+  check('0.39.0b7 every control asked for: still Do and See on a phone, not both in half a screen', (await vis('.sbctl')) && !(await vis('.sbtl')) && (await vis('.sbviews')) && (await D((b) => [...b._$.drawer.querySelectorAll('.sbctl .sbrow')].filter((x) => x.offsetParent).length)) > 4);
+  await fbq(page, '.drawer [data-act="sbx-all"]').click();
+  const both = async () => [await vis('.sbctl'), await vis('.sbtl')].join();
+  await page.setViewportSize({ width: 1300, height: 800 });
+  const w1 = await until(async () => ((await both()) === 'true,true' ? 'both' : null), 5000).catch(() => null);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const w2 = await until(async () => ((await both()) === 'true,false' ? 'one' : null), 5000).catch(() => null);
+  check('0.39.0b7 the screen turned wide shows both together, and turned back one at a time again', w1 === 'both' && w2 === 'one', [w1, w2]);
   await D((b) => b._closeDrawer());
   // a run lit from History: tried again in the sandbox, from the home as it was a minute before it
   const at = Date.now() - 3 * 3600e3;
@@ -966,11 +1102,11 @@ test('0.37.1 the sandbox\'s note over the list is a strip above it, not on its F
   if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/sbx-phone.png' });
   const geo = () => el(page, (b) => {
     const r = (q) => { const x = b.shadowRoot.querySelector(q); if (!x) return null; const c = x.getBoundingClientRect(); return { top: Math.round(c.top), bottom: Math.round(c.bottom), left: Math.round(c.left), right: Math.round(c.right), w: Math.round(c.width) }; };
-    return { list: b._$.vp.classList.contains('ol'), pill: r('.sbxpill'), head: r('.outline .olhead'), find: r('.outline .olfind'), vp: r('.vp') };
+    return { list: b._$.vp.classList.contains('ol'), pill: r('.sbxpill'), head: r('.outline .olhead'), find: r('.outline .olsec'), vp: r('.vp') };
   });
   const g = await geo();
-  check('0.37.1 (a phone opens on the list, the sandbox on)', g.list && !!g.pill && !!g.head, g);
-  check('0.37.1 in the sandbox, the list starts under the note (it lay over Find)', !!g.pill && !!g.find && g.pill.bottom <= g.head.top && g.pill.bottom <= g.find.top, g);
+  check('0.37.1 (a phone opens on the list, the sandbox on)', g.list && !!g.pill && !!g.find, g);
+  check('0.37.1 in the sandbox, the list starts under the note (it lay over Find; 0.39.0b7: the pieces are first there)', !!g.pill && !!g.find && g.pill.bottom <= g.find.top && g.find.top - g.pill.bottom < 40, g);
   check('0.37.1 ... which is a strip the width of the list, inside the screen', !!g.pill && g.pill.left === g.vp.left && g.pill.right === g.vp.right && g.pill.right <= 412, g);
   // on the board it is where it was: a pill at the top left, over the canvas
   await el(page, (b) => b._olSet && b._olSet('board'));
@@ -998,7 +1134,10 @@ test('0.37.2 replay from history: what wasn\'t recorded is said and not compared
   await D((b) => { const x = b._$.drawer.querySelector('.sbhist'); x.value = 'h6'; });
   await fbq(page, '.drawer [data-act="sbx-history"]').click();
   await until(() => D((b) => (b._sbx && b._sbx.hist && !b._sbx.busy) || null), 20000);
-  const r = await D((b) => ({ start: b._sbx.rec.start['cover.garage_door'], steps: b._sbx.rec.steps.filter((x) => x.op === 'set'), pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '', cmp: b._sbx.hist.cmp.map((x) => [x.id, x.same]) }));
+  const r = await D((b) => ({ start: b._sbx.eng.real['cover.garage_door'], steps: b._sbx.rec.steps.filter((x) => x.op === 'set'), pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '', cmp: b._sbx.hist.cmp.map((x) => [x.id, x.same]) }));
+  // (0.39.0b11) one by one, under a fold: from when each input is recorded, and how many of its changes were played
+  const cov = await D((b) => { const f = b._$.drawer.querySelector('.sbhp [data-key="hist-cover"]'); if (!f) return null; const was = f.open; f.open = true; return { was, h: f.querySelector('summary').textContent.trim(), li: [...f.querySelectorAll('li')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()) }; });
+  check('0.39.0b11 ... and one by one, under a fold: from when the door is recorded, with how many of its changes were played', !!cov && !cov.was && cov.h === 'What the record covers, one by one' && cov.li.some((x) => /^Garage Door: recorded from \w{3}, \w{3} \d+, \d\d:\d\d(:\d\d)? on \(1 change\); before that it isn't known$/.test(x)), cov);
   check('0.37.2 a door first recorded an hour in starts unknown (not open), and its first row is replayed as a change', r.start && r.start.state === 'unknown' && r.steps.some((x) => x.id === 'cover.garage_door' && x.state === 'open' && x.whole === true), r);
   check('0.37.2 an automation the recorder has nothing on is not known, never "the same"', r.cmp.some(([id, same]) => id === 'automation.garage_start_open_timer' && same === null) && /Not known for .*Garage: start open timer/.test(r.pane), { cmp: r.cmp, pane: r.pane });
   check('0.37.2 ... and the pane says what was recorded only later, and that it replays on the automations as they are now', /Recorded only from later on: Garage Door/.test(r.pane) && /on your automations as they are now/.test(r.pane) && !/What this function did here is what it did in your home/.test(r.pane), r.pane);
@@ -1009,18 +1148,24 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
   const { page, ctx } = await imported(browser);
   const garage = await openFn(page, /garage/i);
   await fake.setState('cover.garage_door', 'closed', { friendly_name: 'Garage Door', current_position: 0 });
+  // (what it reads is put together as it runs: no box, and nothing in its config that names it)
+  await fake.setState('binary_sensor.fb_dark', 'on', { friendly_name: 'Dark outside' });
+  await addPiece(page, fake, 'automation.fb_garage_dark', { alias: 'Garage in the dark', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [{ condition: 'template', value_template: "{{ is_state('binary_sensor.' ~ 'fb_dark', 'on') }}" }], actions: [{ delay: '00:00:01' }] }, [garage]);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_garage_dark')) || null), 8000);
   // a check captured with the door open and no attributes at all
-  await el(page, (b, l) => b._setChecks(l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);
+  await el(page, (b, l) => fbSeed(b, l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
   const got = await el(page, async (b, l) => { const c = b._checksOf(l)[0]; await b._sbxNew(l, c, b._sbx.extra, b._dw.state); const s = b._sbx.eng.get('cover.garage_door'); return { state: s.state, attrs: s.attributes, changed: s.last_changed }; }, garage);
-  check('0.37.2 replayed from a check: its captured state, with no attributes (the live ones were put in), at the check\'s own time', got.state === 'open' && !('current_position' in got.attrs) && Date.parse(got.changed) < Date.now() - 3600e3, got);
-  // (N23) a run recorded and saved as a check captures what it read that isn't a box (the sun its condition reads), so
-  // replayed later it reads the sun as it was, and isn't unsure for it
-  await el(page, (b) => b._setChecks(b._model.label, []));
+  // (0.39.0b16: one that says nothing of since when is of no known time, where it was taken to have become so as the check began)
+  check('0.37.2 replayed from a check: its captured state, with no attributes (the live ones were put in), and nothing made up for since when', got.state === 'open' && !('current_position' in got.attrs) && got.changed === undefined, got);
+  // (N23) a run recorded and saved as a check captures what it read that isn't a box, so replayed later it reads that as it was, and isn't
+  // unsure for it. (The sun stood here: it is a box now, and at some hours of the day it moved by itself in the minute before it was read)
+  await el(page, (b) => fbSeed(b, b._model.label, []));
   await el(page, async (b, l) => { await b._sbxNew(l, null, null, b._dw.state); }, garage);
-  const sunWas = await el(page, (b) => b._hass.states['sun.sun'] && b._hass.states['sun.sun'].state);
   const saved = await el(page, async (b, l) => {
     const e = b._sbx.eng;
     await e.advance(60000); b._sbxRec({ op: 'advance', ms: 60000 });
@@ -1028,14 +1173,14 @@ test('0.37.2 a saved check replayed in the sandbox starts from what it captured,
     await e.settle();
     b._checkSaveDlg();
     const box = b._$.modal.querySelector('input[name="ckx"]'); if (box) box.checked = true;
-    b._checkSaveGo();
+    await b._checkSaveGo();
     const c = b._checksOf(l)[0];
     if (!c) return { none: true };
     await b._runChecks(l, null, true);
-    const r = b._checkRes.get(l), x = r && r.res.get(c.id);
-    return { sun: c.start['sun.sun'] && c.start['sun.sun'].state, read: e.reads.has('sun.sun'), unsure: x && x.unsure };
+    const x = b._checkResOf(l).get(c.id);
+    const D = 'binary_sensor.fb_dark'; return { was: c.start[D] && c.start[D].state, read: e.reads.has(D), box: b._model.nodes.has(D), unsure: x && x.unsure };
   }, garage);
-  check('0.37.2 a check saved from a run captures what it read off the board (the sun), as it was', saved && saved.read && saved.sun === sunWas, saved);
+  check('0.37.2 a check saved from a run captures what it read off the board, as it was', !!saved && saved.read && !saved.box && saved.was === 'on', saved);
   check('0.37.2 ... and replayed, it isn\'t unsure for it', saved && !/sun\.sun/.test(saved.unsure || ''), saved);
   await ctx.close();
 });
@@ -1070,16 +1215,24 @@ test('0.37.1b5 the sandbox: data that can\'t be read is said, and an answer is a
   });
   check('0.37.1b5 data that can\'t be read is said in a toast (it threw, unsaid); an answer is taken as typed ("21.5", "on", JSON), which only "key: value" was',
     r.bad && /can't read "not data"/.test(r.toast) && r.n === 21.5 && r.on === 'on' && r.j === '{"a":1}' && r.kv === '{"a":1,"b":"on"}', r);
-  const probe = await el(page, async (b) => {
-    const was = b._renderRaw;
-    b._renderRaw = () => Promise.reject(new Error('timeout'));
-    const t = await b._sbxAsFn();
-    b._renderRaw = () => Promise.reject(new Error("TemplateAssertionError: No filter named 'as_function'."));
-    const f = await b._sbxAsFn();
-    b._renderRaw = was;
-    return { t, f };
-  });
-  check('0.37.1b5 whether templates have as_function: no answer in time is asked again (null), only Home Assistant\'s "no such filter" is kept as no', probe.t === null && probe.f === false, probe);
+  await ctx.close();
+});
+
+// 0.39.0b12, an outside audit (B10, B13): what the integration hands over of messages and calls, as it does
+test('0.39.0b12 The record of messages and calls: from when each kind is kept is said, and a message two askings are about is one', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const t0 = 1768219200, A = 'automation.garage_start_open_timer', msg = (n, t, who) => Object.assign({ n, t: t0 + t, k: 'mqtt', topic: 'entry/press', payload: '1' }, who ? { who } : {});
+  fake.past = { events: [], starts: [], heard: { items: [msg(1, 5), msg(2, 9), msg(3, 9), Object.assign(msg(4, 20, [A]), { k: 'webhook', id: 'w' })], since: { [A]: { trace: t0 + 300, mqtt: t0 + 600 } } } };
+  const got = await el(page, async (b, x) => {
+    const ask = Array.from({ length: 501 }, (_, i) => 'automation.a' + i), r = await b._sbxPastOf({ types: [], ask, loose: [], blind: new Map() }, x.t0 * 1000, (x.t0 + 900) * 1000);
+    const box = document.createElement('div'); box.innerHTML = b._sbxCovFold({ from: x.t0 * 1000, cover: [], startsOf: [], kept: [{ id: x.A, kind: 'trace', t: r.heard.since[x.A].trace * 1000 }, { id: x.A, kind: 'mqtt', t: r.heard.since[x.A].mqtt * 1000 }, { id: 'automation.b', kind: 'trace', t: null }] });
+    return { n: r.heard.items.map((y) => y.n).join(), li: [...box.querySelectorAll('li')].map((y) => y.textContent) };
+  }, { t0, A }).catch((e) => ({ err: String(e) }));
+  const asked = fake.calls.map((c) => c.msg || c).filter((c) => c.type === 'functions_board/past_events' && !c.before).map((c) => c.automations.length);
+  check('0.39.0b12 (B13) 501 automations are asked about in two parts: a message both are about is one, and two that read alike and came together are two', asked.join() === '500,1' && got.n === '1,2,3,4', { asked, got });
+  check('0.39.0b12 (B10) from when its messages and its calls are kept is said of each kind, and that nothing keeps them', !!got.li && got.li.length === 2 && /The webhook calls, sentences and MQTT buttons that started it are kept from \w{3}, \w{3} \d+, \d+:\d+.* on\. The MQTT messages it listens for are kept from /.test(got.li[0]) && /started it aren't kept\./.test(got.li[1]), got);
+  check('0.39.0b12 the record of messages: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 

@@ -50,6 +50,8 @@ export const undoPart = {
       $.tools.insertBefore(ub, at); $.tools.insertBefore(rb, at);
     },
     async _undo() { await this._step(this._undoStack, this._redoStack, 'undo'); },
+    // a step is being taken back, or done again
+    _undoing() { return !!this._undoBusy; },
     async _redo() { await this._step(this._redoStack, this._undoStack, 'redo'); },
     async _step(from, to, dir, anyway) {
       if (this._undoBusy) return;
@@ -82,7 +84,7 @@ export const undoPart = {
         if (!current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }
         from.pop();
         try {
-          await st[dir]();
+          await st[dir]({ anyway: !!anyway });
           // (a step added meanwhile is the newest: this one's other way is gone, as with any new step)
           if ((this._histGen || 0) === gen) to.push(st);
           // (0.37.2) with what the step's own part has to say (st.said, set by it as it ran)

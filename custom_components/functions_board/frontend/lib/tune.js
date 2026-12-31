@@ -5,6 +5,7 @@
 // Not here on purpose: adding, moving or deleting steps, and raw YAML. Home Assistant's editor does those.
 import { canon, trigFlat } from './constants.js';
 import { T } from './i18n.js';
+import { LAYOUT_MAX } from './limits.js';
 import { durLike, durSecs, settingOf } from './setting.js';
 
 export const TUNE_MODES = ['single', 'restart', 'queued', 'parallel'];
@@ -410,10 +411,10 @@ const pname = (s) => (typeof s === 'string' ? s.trim().slice(0, 60) : '');
 // layout.panel, kept only as it can be
 export function cleanPanel(src) {
   if (!isObj(src)) return null;
-  const groups = (Array.isArray(src.groups) ? src.groups : []).filter((g) => isObj(g) && isId(g.id)).slice(0, 50)
+  const groups = (Array.isArray(src.groups) ? src.groups : []).filter((g) => isObj(g) && isId(g.id)).slice(0, LAYOUT_MAX['panel.groups'])
     .map((g) => ({ id: String(g.id), name: pname(g.name) }));
   const val = (v) => typeof v === 'number' ? Number.isFinite(v) : typeof v === 'boolean' || (typeof v === 'string' && v.length <= 1000);
-  const presets = (Array.isArray(src.presets) ? src.presets : []).filter((p) => isObj(p) && isId(p.id)).slice(0, 30)
+  const presets = (Array.isArray(src.presets) ? src.presets : []).filter((p) => isObj(p) && isId(p.id)).slice(0, LAYOUT_MAX['panel.presets'])
     .map((p) => ({ id: String(p.id), name: pname(p.name), vals: (Array.isArray(p.vals) ? p.vals : [])
       .filter((x) => isObj(x) && typeof x.k === 'string' && x.k.length < 300 && typeof x.sig === 'string' && x.sig.length < 1000 && val(x.v)).slice(0, 200)
       .map((x) => ({ k: x.k, sig: x.sig, v: x.v })) }));
@@ -425,7 +426,7 @@ export function cleanPanel(src) {
 }
 // a pin kept only as it can be (its group and link ids too; a link with one pin left goes)
 export function cleanPins(src) {
-  const pins = (Array.isArray(src) ? src : []).filter((p) => p && typeof p.k === 'string' && p.k.length < 300 && typeof p.sig === 'string' && p.sig.length < 1000).slice(0, 200).map((p) => {
+  const pins = (Array.isArray(src) ? src : []).filter((p) => p && typeof p.k === 'string' && p.k.length < 300 && typeof p.sig === 'string' && p.sig.length < 1000).slice(0, LAYOUT_MAX.pins).map((p) => {
     const o = { k: p.k, sig: p.sig };
     if (typeof p.name === 'string' && p.name.trim()) o.name = p.name.trim().slice(0, 60);
     if (isId(p.g)) o.g = p.g;

@@ -1,0 +1,10 @@
+report:
+  target:
+    entity:
+      integration: home_devices
+  fields:
+    state:
+      required: true
+      example: "on"
+      selector:
+        text:

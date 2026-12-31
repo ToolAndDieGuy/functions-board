@@ -91,7 +91,8 @@ export function holderOf(id) {
 // file unreadable) would have deleted every function's. Now:
 //   - a function whose label is gone leaves the list, and its layout is marked (gone: when, goneFn: it was on the list);
 //   - its label back within GONE_KEEP_MS: the mark goes, and a function that was on the list is on it again;
-//   - gone longer: its layout and saved checks go, and its label is in `dropped` (its saved versions go too);
+//   - gone longer: its label is in `dropped`, for its layout, saved checks and versions to go ((0.39.0b9) as one change the board
+//     asks for: until that is done they are here as they were, never the one without the other);
 //   - no labels at all, or every function's label gone at once (two or more): nothing changes (`held`): that's
 //     a registry that couldn't be read, not labels deleted.
 // data: { functions, layouts, checks } (changed in place); has(label_id); n: how many labels Home Assistant has now
@@ -108,7 +109,7 @@ export function labelsGone(data, has, n, now, keep = GONE_KEEP_MS) {
     const L = layouts[k] || (layouts[k] = { nodes: {}, frames: [], notes: [] });
     if (!Number.isFinite(L.gone)) { L.gone = now; out.changed = true; }
     if (left.has(k) && !L.goneFn) { L.goneFn = true; out.changed = true; }
-    if (now - L.gone > keep) { delete layouts[k]; delete checks[k]; out.dropped.push(k); out.changed = true; }
+    if (now - L.gone > keep) out.dropped.push(k);
   });
   const back = [];
   Object.keys(layouts).forEach((k) => {

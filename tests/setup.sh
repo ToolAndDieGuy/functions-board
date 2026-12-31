@@ -4,6 +4,8 @@
 #   sh tests/setup.sh            Home Assistant for the browser tests (venv314, ha/config), Playwright and Chromium
 #   sh tests/setup.sh demo       also the demo Home Assistant (ha-demo/config: the test config plus "Away mode"),
 #                                which the README screenshots and the demo video are taken from
+#   sh tests/setup.sh ref        also the reference home (ha-ref/config: the test config plus tests/reference, a whole
+#                                invented household for the weekly stress run)
 #   sh tests/setup.sh backend    also Home Assistant's pytest-homeassistant (into venv314), for the Python suites
 #   sh tests/setup.sh python     only Home Assistant and pytest-homeassistant (CI's Python-only jobs)
 #   sh tests/setup.sh all        all of it
@@ -83,11 +85,15 @@ config() {
     cat tests/e2e/demo/scripts.yaml >> "$dir/scripts.yaml"
     cp tests/e2e/demo/packages/*.yaml "$dir/packages/"
   fi
+  # the reference home: made by its own file, the same every time
+  if [ "$demo" = "ref" ]; then node tests/reference/build.js "$dir" $FB_REF_ROOMS; fi
   ln -sfn "$PWD/custom_components/functions_board" "$dir/custom_components/functions_board"
   cp venv314/lib/python$PY/site-packages/homeassistant/components/automation/blueprints/*.yaml "$dir/blueprints/automation/homeassistant/"
 }
 config ha/config test
 want "$MODE" demo && config ha-demo/config demo
+# (not with "all": it is the weekly run's, and asked for by name)
+[ "$MODE" = "ref" ] && config ha-ref/config ref
 
 # what the test Home Assistant talks to (tests/home): the MQTT broker, Z-Wave JS and its mock controller, Node-RED
 if [ ! -d tests/home/node_modules/aedes ] || [ ! -d tests/home/node_modules/node-red ]; then echo "== the test home (tests/home)"; npm ci --prefix tests/home --no-audit --no-fund; fi

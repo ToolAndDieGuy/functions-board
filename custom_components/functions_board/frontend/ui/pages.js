@@ -71,7 +71,10 @@ export const pagesPart = {
       this._verLeave(!!opt.fromRoute);
       this._page = { page: pg.page, parts: (pg.parts || []).slice() };
       if (!opt.fromRoute) this._pagePush(this._page, !!opt.replace);
+      // (0.39.0b10) come back to, by a panel's ← or the browser's own Back: with the row it was left from in sight
+      const back = this._goArrive(pg.page, !!(opt.back || opt.fromRoute));
       this._pageSync(was !== pg.page);
+      if (back) this._goBackAt();
     },
     _leavePage() {
       if (!this._page) return;

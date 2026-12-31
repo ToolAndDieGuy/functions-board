@@ -5,10 +5,11 @@ every page, and [Getting started](getting-started.md) is the place to begin.
 
 ## Where things are
 
-- **The left column**: [Home](home.md) and the pages for the whole home (Home health, Labels, Snapshots, Replace
-  entity / device, Template Studio), then your functions, with **Find** for anything in them and **+** for a new
-  function. At its foot, Help and diagnostics and the board's mode. [The board](board.md#the-function-list)
-- **A function's header**: its name, the problems and quiet chips, and **⋮** (edit, hide, delete). Then the
+- **The left column**: [Home](home.md) and the pages for the whole home (the [Map](map.md) of how your functions depend on each other,
+  Sort into functions, Home health, and under **Tools** Labels, Snapshots, Replace entity / device, Template Studio and Blueprints), then your
+  functions, with **+** for a new one. At its foot, Help and diagnostics. [The board](board.md#the-function-list)
+- **Find or do anything**: press **/** and type. [Finding anything](board.md#finding-anything)
+- **A function's header**: its name, the problems and quiet chips, and **⋮** (edit, show on the map, hide, delete). Then the
   toolbar: **Add**, **Undo**, **Redo**, **Layout**, the lenses **Now**, **History**, **Sandbox** and **Versions**, **Edit**, **Pause**.
   [The toolbar](board.md#the-toolbar)
 - **On a narrow screen** the list opens from the list button and the toolbar is a bar along the bottom.
@@ -65,7 +66,7 @@ the timer runs out while it's still open, and a furnace filter countdown.
 
 **Click a box to follow its chain.** Everything it depends on and everything it sets off lights up.
 
-![Clicking "Garage: left open" lights up its chain, with its bar above it](images/focus.png)
+![Clicking "Garage: left open" lights up its chain and opens its panel beside the board](images/focus.png)
 
 **The Arrows menu** chooses how far a selection lights up, which kinds of arrow show, and the live check marks.
 
@@ -93,6 +94,7 @@ most. The toolbar's Edit is the function's own: what you pinned (found by typing
 your own, with **linked values**, one control for the same value in several places, and **presets**, named sets of
 values applied as one step), then each other part's main values. **Make this a setting** moves a value into a
 helper the automation reads, so it can be changed live from Edit or a dashboard. [Edit](edit.md),
+[Compare a change before you save it](compare.md),
 [The function's Edit](edit.md#the-functions-edit), [Make this a setting](edit.md#make-this-a-setting)
 
 ## Debugging
@@ -111,7 +113,7 @@ purpose, in amber; dismiss or ignore for good. Home Assistant's Repairs carry wh
 
 ## Quiet automations
 
-Automations that are on but haven't run in 30 days (or 90, a year, or never). [Quiet automations](problems.md#quiet-automations)
+Automations that are on but haven't run in a long time, listed with everything else that is not as usual for an automation. [Quiet automations](problems.md#quiet-automations)
 
 ## Where it's used
 
@@ -166,7 +168,7 @@ part of a function can be a section that folds into one box or opens on its own.
 Save a function as it is, open a version beside what's there now, compare in plain words, try it in the sandbox, make it
 active again.
 
-![A saved version open in a tab beside Now (active), with the Versions drawer](images/versions.png)
+![A saved version open in a tab beside Now, with the Versions panel](images/versions.png)
 
 [Versions](versions.md)
 

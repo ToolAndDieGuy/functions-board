@@ -1,0 +1,12 @@
+[
+ {"what": "each with the nearest", "near": 2, "these": [[1.5, null], [0, null]], "those": [[0.01, null], [1.51, null]], "pairs": {"0": 1, "1": 0}},
+ {"what": "what names one goes before how near it is", "near": 2, "these": [[0, "a"], [1.5, "b"]], "those": [[0.1, "b"], [1.4, "a"]], "pairs": {"0": 1, "1": 0}},
+ {"what": "two names that differ are two things, however close", "near": 2, "these": [[0, "a"]], "those": [[0, "b"]], "pairs": {}},
+ {"what": "a name only one of them knows says nothing", "near": 2, "these": [[0, "a"]], "those": [[0.2, null]], "pairs": {"0": 0}},
+ {"what": "one telling of one thing: the other thing has none", "near": 2, "these": [[0, null], [1.5, null]], "those": [[1.5, null]], "pairs": {"1": 0}},
+ {"what": "too far apart is another thing", "near": 2, "these": [[0, null]], "those": [[2.5, null]], "pairs": {}},
+ {"what": "just as far as it can be", "near": 2, "these": [[0, null]], "those": [[2, null]], "pairs": {"0": 0}},
+ {"what": "named the same twice: once", "near": 2, "these": [[0, "a"], [0.5, "a"]], "those": [[0, "a"]], "pairs": {"0": 0}},
+ {"what": "nothing told", "near": 2, "these": [], "those": [[1, null]], "pairs": {}},
+ {"what": "both as near: in their order", "near": 2, "these": [[1, null], [3, null]], "those": [[2, null]], "pairs": {"0": 0}}
+]

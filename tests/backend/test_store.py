@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -56,6 +57,24 @@ async def test_a_write_that_fails_any_way_is_write_failed(hass: HomeAssistant, m
     with pytest.raises(WriteFailed, match="the disk went away"):
         await kept.save_now({"a": 1})
     assert kept.store.failed is None
+
+
+async def test_what_cant_be_written_later_is_said_in_the_log(hass: HomeAssistant, hass_storage: dict[str, Any], caplog) -> None:
+    """(0.39.0b16) A write of a while after the change has nobody waiting for it: what stops it is logged by the store's name, whichever Home Assistant it is, and
+    thrown at nobody (from 2027.1 it throws what isn't JSON, as a number of more than 64 bits in an automation); the next one that can be written is."""
+    from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
+
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+    from custom_components.functions_board.storage import Kept  # noqa: PLC0415
+
+    kept = Kept(hass, "probe_later")
+    for data, there in (({"card": 123456789012345678901234567890}, False), ({"card": 1}, True)):
+        kept.save(lambda data=data: data, 1)
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+        await hass.async_block_till_done()
+        assert (kept.key in hass_storage) is there
+    assert caplog.text.count("functions_board.probe_later couldn't be written") == 1 and kept.store.failed is None
 
 
 async def test_revisions_read_are_whole_numbers(hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client) -> None:

@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): what the person can do: each row of the controls, its choices, and doing it.
-import { errText, esc, EXACT_RE, fmtDurLong, localAt, nextLocal, P, parseHMS, parseLoose, scalar, SBX_OTHER, SBX_PRESS, sbxDoStep, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressKey, sbxTopic, sbxZwCoerce, shorten, T, toList, tzParts, WD } from '../../lib/index.js';
+import { errText, esc, EXACT_RE, fmtDurLong, localAt, nextLocal, P, parseHMS, parseLoose, scalar, SBX_OTHER, SBX_PRESS, sbxDoStep, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressKey, sbxTopic, sbxZwCoerce, shorten, T, toList, tzParts, ATTR_SKIP, timeText, dayText } from '../../lib/index.js';
 
 export const sandboxPartControls = {
     // the drawer's controls (0.11.1: everything a dropdown, with Other… to type anything else). Set: every entity or
@@ -13,8 +13,8 @@ export const sandboxPartControls = {
       if (!g || !box || !this._model) return;
       const m = this._model, nm = (k) => this._boxName(k), byName = (a, b) => nm(a).localeCompare(nm(b));
       const ins = g.ins = g.eng.inputs();
-      const read = [...new Set(ins.ents.map((x) => x.id))].filter((k) => g.eng.get(k)).sort(byName);
-      const rest = [...m.nodes.keys()].filter((k) => !k.includes(':') && g.eng.get(k) && !read.includes(k)).sort(byName);
+      const read = [...new Set(ins.ents.map((x) => x.id))].filter((k) => g.eng.shown(k)).sort(byName);
+      const rest = [...m.nodes.keys()].filter((k) => !k.includes(':') && g.eng.shown(k) && !read.includes(k)).sort(byName);
       const ents = read.concat(rest);
       const evs = [...m.nodes.keys()].filter((k) => k.startsWith('event:')).map((k) => k.slice(6));
       ['timer.finished', 'timer.cancelled'].forEach((x) => { if (!evs.includes(x) && ents.some((e) => e.startsWith('timer.'))) evs.push(x); });
@@ -36,7 +36,7 @@ export const sandboxPartControls = {
       const find = ents.length > 12 ? `<input class="sbentf" type="search" placeholder="${esc(T('sbx_find'))}" aria-label="${esc(T('sbx_find'))}">` : '';
       sec.change.push(row('set', T('sbx_set'), find + sel('sbent', T('sbx_entity'), entOpts) + sel('sbattr', T('sbx_attr'), '') + this._sbxField('sbval', [], T('sbx_state')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-set">${T('sbx_set_b')}</button>`));
       // (0.37.0rc3) a number that moves: a temperature climbing, a level falling, in ten steps over a time
-      const nums = ents.filter((k) => /^(sensor|input_number|number)\./.test(k) && isFinite(parseFloat(g.eng.get(k).state)));
+      const nums = ents.filter((k) => /^(sensor|input_number|number)\./.test(k) && isFinite(parseFloat(g.eng.shown(k).state)));
       if (nums.length) sec.change.push(row('ramp', T('sbx_ramp'), sel('sbramp', T('sbx_entity'), nums.map(opt).join('')) + `<input class="sbrampto" inputmode="decimal" placeholder="${esc(T('sbx_ramp_to'))}" aria-label="${esc(T('sbx_ramp_to'))}">` + sel('sbrampms', T('sbx_ramp_over'), [[6e5, '10 min'], [18e5, '30 min'], [36e5, '1 h'], [108e5, '3 h'], [432e5, '12 h']].map(([v, l]) => o2(String(v), T('sbx_ramp_over_t', { t: l }))).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-ramp">${T('sbx_go')}</button>`));
       // what the automations' triggers press, then (0.13.0) the devices' other triggers, each with its choices
       const used = ins.presses, more = (g.devPress || []).filter((x) => !used.some((u) => u.key === x.key)).map((x) => ({ key: x.key, label: g.eng._pressText(Object.assign({ trigger: 'device' }, x.t)) })).sort((a, b) => a.label.localeCompare(b.label));
@@ -126,23 +126,23 @@ export const sandboxPartControls = {
     _sbxHow() { const d = this._$.drawer, h = d.querySelector('.sbhow'), w = d.querySelector('.sbmsw'); if (h && w) w.hidden = h.value !== 'slow'; },
     // what if (0.11.2): a few things at once, as steps you could have done one by one
     _sbxPresets() {
-      const g = this._sbx, ins = g.ins || { ents: [] }, read = [...new Set(ins.ents.map((x) => x.id))].filter((k) => g.eng.get(k));
+      const g = this._sbx, ins = g.ins || { ents: [] }, read = [...new Set(ins.ents.map((x) => x.id))].filter((k) => g.eng.shown(k));
       const people = read.filter((k) => /^(person|device_tracker)\./.test(k)), out = [];
       if (people.length) { out.push({ k: 'leave', l: T('sbx_w_leave') }); out.push({ k: 'home', l: T('sbx_w_home') }); }
       if (g.cut) out.push({ k: 'back', l: T('sbx_w_back') }); else if (read.length) out.push({ k: 'cut', l: T('sbx_w_cut') });
       out.push({ k: 'restart', l: T('sbx_w_restart') });
-      if (g.eng.get('sun.sun')) { out.push({ k: 'sunset', l: T('sbx_w_sunset') }); out.push({ k: 'sunrise', l: T('sbx_w_sunrise') }); }
+      if (g.eng.shown('sun.sun')) { out.push({ k: 'sunset', l: T('sbx_w_sunset') }); out.push({ k: 'sunrise', l: T('sbx_w_sunrise') }); }
       out.push({ k: 'night', l: T('sbx_w_night') }, { k: 'morning', l: T('sbx_w_morning') }, { k: 'day', l: T('sbx_w_day') }, { k: 'week', l: T('sbx_w_week') });
       return out;
     },
     async _sbxWhatIf(k) {
-      const g = this._sbx, eng = g.eng, ins = g.ins || { ents: [] }, read = [...new Set(ins.ents.map((x) => x.id))].filter((x) => eng.get(x));
+      const g = this._sbx, eng = g.eng, ins = g.ins || { ents: [] }, read = [...new Set(ins.ents.map((x) => x.id))].filter((x) => eng.shown(x));
       const skip = /^(sun|zone|automation|script|person|device_tracker|input_[a-z]+|counter|timer|schedule)\./;
       const steps = [];
       const to = (at) => { if (at != null && at > eng.now) steps.push({ op: 'advance', ms: at - eng.now }); };
       if (k === 'leave') read.filter((x) => /^(person|device_tracker)\./.test(x)).forEach((id) => steps.push({ op: 'set', id, state: 'not_home' }));
       if (k === 'home') read.filter((x) => /^(person|device_tracker)\./.test(x)).forEach((id) => steps.push({ op: 'set', id, state: 'home' }));
-      if (k === 'cut') { g.cut = new Map(); read.filter((x) => !skip.test(x)).forEach((id) => { g.cut.set(id, eng.get(id).state); steps.push({ op: 'set', id, state: 'unavailable' }); }); }
+      if (k === 'cut') { g.cut = new Map(); read.filter((x) => !skip.test(x)).forEach((id) => { g.cut.set(id, eng.shown(id).state); steps.push({ op: 'set', id, state: 'unavailable' }); }); }
       if (k === 'back' && g.cut) { g.cut.forEach((st, id) => steps.push({ op: 'set', id, state: st })); g.cut = null; }
       if (k === 'restart') steps.push({ op: 'ha', event: 'shutdown' }, { op: 'ha', event: 'start' });
       if (k === 'sunset' || k === 'sunrise') to(eng._sunAt(k, eng.now));
@@ -162,7 +162,7 @@ export const sandboxPartControls = {
         if (e.to.startsWith('device:') || /^(area|floor|label):/.test(e.to)) { const t = e.to.startsWith('device:') ? this._ents.filter((x) => x.device_id === e.to.slice(7)).map((x) => x.entity_id) : ((this._tgt.get(e.to) || {}).entities || []); t.forEach((x) => out.add(x)); }
         else if (!e.to.includes(':')) out.add(e.to);
       });
-      return [...out].filter((k) => g.eng.get(k) && !/^(automation|script|notify|tts|scene|timer|counter|schedule|input_[a-z]+)\./.test(k)).sort((a, b) => this._boxName(a).localeCompare(this._boxName(b)));
+      return [...out].filter((k) => g.eng.shown(k) && !/^(automation|script|notify|tts|scene|timer|counter|schedule|input_[a-z]+)\./.test(k)).sort((a, b) => this._boxName(a).localeCompare(this._boxName(b)));
     },
     // the attributes the automations read of the entity picked, as a choice beside its state
     _sbxAttrs(k) {
@@ -170,7 +170,7 @@ export const sandboxPartControls = {
       if (!g || !sel) return;
       const attrs = [...new Set(((g.ins && g.ins.ents) || []).filter((x) => x.id === k && x.attr).map((x) => x.attr))];
       // the rest of its attributes too, for whoever wants them (0.11.2)
-      const st = g.eng.get(k), rest = Object.keys((st && st.attributes) || {}).filter((a) => !attrs.includes(a) && !['friendly_name', 'icon', 'entity_picture', 'supported_features', 'attribution'].includes(a)).sort();
+      const st = g.eng.shown(k), rest = Object.keys((st && st.attributes) || {}).filter((a) => !attrs.includes(a) && !ATTR_SKIP.includes(a)).sort();
       const o = (a) => `<option value="${esc(a)}">${esc(a)}</option>`;
       sel.innerHTML = `<option value="">${esc(T('sbx_state'))}</option>` + (attrs.length && rest.length ? `<optgroup label="${esc(T('sbx_g_read'))}">${attrs.map(o).join('')}</optgroup><optgroup label="${esc(T('sbx_g_attrs'))}">${rest.map(o).join('')}</optgroup>` : attrs.concat(rest).map(o).join(''));
       sel.hidden = !attrs.length && !rest.length;
@@ -178,7 +178,7 @@ export const sandboxPartControls = {
     // the values for the entity (or attribute) picked: the ones that matter to an automation first, with why, then
     // its usual states, then unavailable and unknown
     _sbxValOpts(k, attr) {
-      const g = this._sbx, n = this._model.nodes.get(k), s = g.eng.get(k);
+      const g = this._sbx, n = this._model.nodes.get(k), s = g.eng.shown(k);
       const now = s ? (attr ? (s.attributes || {})[attr] : s.state) : null, nowS = now == null ? null : typeof now === 'object' ? JSON.stringify(now) : String(now);
       const out = [], seen = new Set(), put = (v, l, pick) => { if (seen.has(v)) return; seen.add(v); out.push({ v, l, pick }); };
       ((g.ins && g.ins.ents) || []).filter((x) => x.id === k && (x.attr || '') === (attr || '')).forEach((x) => x.vals.forEach((y) => {
@@ -241,11 +241,9 @@ export const sandboxPartControls = {
     // a time on the sandbox clock: Fri 20 Nov, 22:00:53 (the day only when it isn't today)
     _sbxWhen(ms, full) {
       const eng = this._sbx && this._sbx.eng, tz = eng ? eng.tz : undefined, p = tzParts(ms, tz), q = eng ? tzParts(eng.now, tz) : p;
-      const hms = `${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}:${String(p.s).padStart(2, '0')}`;
+      const hms = timeText(ms, { tz });
       if (!full && p.y === q.y && p.mo === q.mo && p.d === q.d) return hms;
-      let day = `${WD[p.wd]} ${p.d}/${p.mo}`;
-      try { day = new Intl.DateTimeFormat(this._hass.language || undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz || undefined }).format(new Date(ms)); } catch (e) { /* the plain one */ }
-      return `${day}, ${hms}`;
+      return `${dayText(ms, { tz, weekday: true })}, ${hms}`;
     },
     // a time typed under Jump to: 21:30 (the next one), 2026-11-21 07:00, or +90 min / +2 h / +1 d
     _sbxParseWhen(txt) {
@@ -286,13 +284,6 @@ export const sandboxPartControls = {
     _sbxLoose(raw, value) {
       if (value) { const t = String(raw == null ? '' : raw).trim(); try { return JSON.parse(t); } catch (e) { return scalar(t); } }
       try { return parseLoose(raw); } catch (e) { this._toast(`${T('sbx_bad_data')} ${errText(e)}`); return undefined; }
-    },
-    // (0.37.1b5) whether this Home Assistant's templates have as_function (2025.x), which the sandbox's stand-ins need:
-    // only its answer is kept. A failure that isn't one (no answer in time, the connection gone) is asked again next
-    // time; kept, it said "needs a newer Home Assistant" for the rest of the visit
-    async _sbxAsFn() {
-      try { return String(await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {})) === '1'; }
-      catch (e) { return /as_function|no filter named/i.test(String((e && e.message) || '')) ? false : null; }
     },
     _sbxVal(cls) {
       const d = this._$.drawer, sel = d.querySelector(`.${cls}-sel`), inp = d.querySelector(`input.${cls}`);
@@ -391,10 +382,11 @@ export const sandboxPartControls = {
       const g = this._sbx;
       if (!g || g.busy) return;
       if (!keepHist) g.hist = null;
+      g.failed = null;
       g.busy = true;
       this._renderSbx();
       const from = g.eng.seq, step0 = g.rec.steps.length;
-      try { await fn(g.eng); } finally { g.busy = false; }
+      try { await fn(g.eng); } catch (e) { this._sbxFailed(g, e); g.rec.steps.length = step0; } finally { g.busy = false; }
       if (this._sbx !== g) return;
       // everything one thing you did set off is one flow, played on the board step by step; it knows which of your
       // steps it was (for going back to before it) and says in a sentence what came of it (0.11.2)
@@ -407,6 +399,9 @@ export const sandboxPartControls = {
       this._refreshStates();
       if (act.b >= act.a) this._sbxLight(act.a, true);
     },
+    // no answer from where it is played (0.39.0b16: the integration's own process, bench/): said where the sandbox's questions are, until the
+    // next thing done. What was asked for wasn't done
+    _sbxFailed(g, e) { g.failed = errText(e); console.warn('[functions-board] the sandbox gave no answer', e); },
     // the box bar's sandbox buttons fill in the drawer's controls; the rest are the drawer's own
     _sbxBox(act, el) {
       const d = this._$.drawer, k = this._sel;
@@ -498,7 +493,7 @@ export const sandboxPartControls = {
         case 'sbx-tag': { const tag = this._sbxVal('sbtag'); if (!tag) { this._toast(T('sbx_pick_tag')); return; } this._sbxStep({ op: 'tag', tag }); break; }
         case 'sbx-cal': this._sbxStep({ op: 'calendar', id: q('.sbcal').value, event: q('.sbcalev').value, summary: this._sbxVal('sbcals') || T('sbx_cal_summary') }); break;
         case 'sbx-say': { const text = this._sbxVal('sbsay'); if (!text || /\{/.test(text)) { this._toast(T('sbx_fill_slots')); return; } this._sbxStep({ op: 'say', text }); break; }
-        case 'sbx-tab': { this._sbx.tab = el.dataset.tab; this._renderSbx(); break; }
+        case 'sbx-tab': { this._sbxShowTab(el.dataset.tab); break; }
         case 'sbx-stepone': { this._sbx.eng.resume(+el.dataset.id); this._sbxAfterResume(); break; }
         case 'sbx-continue': { const e = this._sbx.eng; e.stepping = false; e.resumeAll(); const cb = q('.sbstep'); if (cb) cb.checked = false; this._sbxAfterResume(); break; }
         case 'sbx-again': {
@@ -527,7 +522,15 @@ export const sandboxPartControls = {
         case 'sbx-explore': this._sbxExplore(); break;
         case 'sbx-nact': { const id = q('.sbnact') && q('.sbnact').value; if (!id) return; const [type, key] = this._sbxNotifyEvent(); this._sbxStep({ op: 'event', type, data: { [key]: id } }); break; }
         case 'sbx-ex-stop': this._sbx.exStop = true; break;
-        case 'sbx-ex-show': this._sbxExShow(+el.dataset.i); break;
+        case 'sbx-ex-show': this._ha.quiet(this._sbxExShow(el.dataset.k), 'the sandbox says what it couldn\'t do', null); break;
+        case 'sbx-ex-more': this._sbxExplore({ more: true }); break;
+        case 'sbx-shake': this._sbxShake(); break;
+        case 'sbx-ex-keep': this._sbxExKeep(el.dataset.k); break;
+        case 'sbx-ex-rule': this._sbxExRule(el.dataset.i); break;
+        case 'sbx-ex-meant': this._ha.quiet(this._sbxExSay(el.dataset.k, true), 'it says so if it can\'t', null); break;
+        case 'sbx-ex-back': this._ha.quiet(this._sbxExSay(el.dataset.k, false), 'it says so if it can\'t', null); break;
+        case 'sbx-ex-from': this._sbx.exFrom = el.dataset.v; this._sbxExPane(); break;
+        case 'sbx-ex-one': this._sbxExplore({ only: el.dataset.k }); break;
         case 'sbx-cov-run': this._sbxCovRun(); break;
         case 'sbx-vars-close': this._sbx.selYou = false; this._renderSbx(); break;
         case 'sbx-advby': {

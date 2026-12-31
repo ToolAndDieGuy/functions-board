@@ -30,10 +30,29 @@ jobs:
     name: Marketplace (HACS) checks
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      # The check downloads hacs.json from GitHub's file server, and calls it invalid when that gives it nothing: why, and since
+      # when, is in served.sh. So it is asked for first, until it is served six times in a row
+      - name: hacs.json, once GitHub serves it
+        env:
+          RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref }}/hacs.json
+        run: sh tests/served.sh "$RAW" hacs.json
+      # no ignores: the default list requires a clean pass. The brand check finds the icon inside the
+      # integration (custom_components/functions_board/brand/icon.png)
       - uses: hacs/action@main
+        id: hacs
+        continue-on-error: true
         with:
-          # no ignores: the default list requires a clean pass. The brand check finds the icon inside the
-          # integration (custom_components/functions_board/brand/icon.png)
+          category: integration
+      # (the server can still be too busy for the check's own download. One that is really wrong fails here too)
+      - name: Failed, so the file server is asked again
+        if: steps.hacs.outcome == 'failure'
+        env:
+          RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref }}/hacs.json
+        run: sh tests/served.sh "$RAW" hacs.json
+      - uses: hacs/action@main
+        if: steps.hacs.outcome == 'failure'
+        with:
           category: integration
 
   hassfest:
@@ -67,10 +86,17 @@ jobs:
         run: node tests/affected.js --ci "$BASE"
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || (github.event_name == 'push' && github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/')) && 'origin/main' || 'all' }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      # (0.39.0b16) the sandbox is Home Assistant's own core in a process of its own: whatever plays a scenario needs it
+      - name: Home Assistant, which the sandbox runs (tests/setup.sh python)
+        run: sh tests/setup.sh python
       - name: Syntax
         run: find custom_components/functions_board/frontend -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Self-test, rules, library
-        run: sh tests/run.sh --only '^(selftest|static|wiring|import|problems|sandbox|builder|tpl|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|joined|boardsync|frames|drag|drawer|tune|steps|uses|health|cause|impact|bundles|labels|change|router|home|loose|tpltrue|outline|timeline|inspector|laywork|offload)$'
+        run: sh tests/run.sh --only '^(selftest|static|wiring|import|problems|sandbox|builder|tpl|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|recorder|joined|boardsync|confirm|services|start|offered|judge|claims|frames|drag|drawer|tune|steps|uses|health|cause|impact|bundles|labels|change|router|home|looked|pairs|loose|tpltrue|outline|timeline|inspector|laywork|offload|compare|rules|fnmap|early|fnlog|palette|explore|activity|evidence|reference|merge|stopped|demo)$'
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -121,6 +147,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      # (0.39.0b16) the sandbox is Home Assistant's own core in a process of its own: whatever plays a scenario needs it
+      - name: Home Assistant, which the sandbox runs (tests/setup.sh python)
+        run: sh tests/setup.sh python
       - name: Node packages
         run: npm ci --no-audit --no-fund
       - name: Playwright's Chromium (cached by its version)

@@ -12,6 +12,7 @@ own APIs, after showing what changes, with a snapshot taken first and Undo.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 import gzip
 import hashlib
@@ -31,7 +32,9 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
-from . import changes, joined, services, websocket
+from . import joined, services, websocket
+from .asrun import AsRun
+from .bench.host import Host, copied as bench_copied
 from .entities import BOARD_DEVICE, PLATFORMS, Hub
 from .checks import Checks
 from .gateway import Gateway, Refused
@@ -44,12 +47,16 @@ from .pause import Pause
 from .storage import Kept, remove_all
 from .putback import PutBack
 from .switching import Switch
+from .fnlog import FunctionLog
+from .heard import Heard
+from .setaside import SetAside
 from .tplwatch import TemplateWatch
 from .versions import Versions
 from .const import (
     BOARD_FILE,
     CARD_LOADER_FILE,
     CONF_CARD,
+    CONF_HEAR,
     CONF_ON_DELETE,
     GONE_OPTIONS,
     DOMAIN,
@@ -70,7 +77,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 # the files given a gzipped copy in the cache folder (0.37.1b3)
-COMPRESS = (".js", ".css", ".json", ".svg")
+COMPRESS = (".js", ".css", ".json", ".svg", ".map")
 
 
 async def _migrate_board(old_major_version: int, old_minor_version: int, old_data: Any) -> dict[str, Any]:
@@ -105,11 +112,23 @@ class BoardData:
     missing: MissingRefs | None = None
     # Home Assistant's own template environments, normal and limited, for Template Studio (tplparse.environments)
     tpl_envs: dict[str, Any] = field(default_factory=dict)
+    # (0.39.0b16) the sandbox: Home Assistant's own core in a process of its own, started when first asked (bench/host.py)
+    bench: Host | None = None
     versions: Versions | None = None
     snapshots: Snapshots | None = None
     checks: Checks | None = None
     # (0.37.0) when templates were last true: template binary sensors turning on, automations started by a template trigger
     tplwatch: TemplateWatch | None = None
+    # (0.39.0b11) how each function's kept answers stood (each check: still of how things are) when open boards were last told: by its
+    # hub's look, or by a board that ran them (note_stands). What isn't as it was told then is told
+    stands: dict[str, dict[str, bool | None]] = field(default_factory=dict)
+    # (0.39.0b11) the entities boards asked about, what they go by (functions_board/sources): a board is told when one is set up again
+    asked: set[str] = field(default_factory=set)
+    # (0.39.0) what people set aside across the home (setaside.py): the one list of it
+    aside: SetAside | None = None
+    # (0.39.0) what was changed about each function, and what its checks said (fnlog.py)
+    log: FunctionLog | None = None
+    heard: Heard | None = None
     # (0.37.1b4) the integration was deleted (and not added again since): the commands that change its data refuse
     removed: bool = False
     # (rc14, the maintainer's choice) the integration was turned off (unloaded, not deleted): nobody listens, so nothing
@@ -140,39 +159,27 @@ class BoardData:
         """Why nothing may be changed now (deleted, or turned off), or None: the one place every way in asks."""
         return "Functions Board isn't set up" if self.removed else "Functions Board is turned off in Home Assistant: nothing was changed" if self.off else None
 
-    def set_layout(self, hass: HomeAssistant, label: str, layout: dict[str, Any] | None, by: str | None = None) -> int:
-        """(0.38.0) One function's layout written by the integration itself (a version made active): saved, its
-        revision moved on, and open boards told, as when a board writes one. Its new revision."""
-        layouts = self.data.get("layouts")
-        layouts = dict(layouts) if isinstance(layouts, dict) else {}
-        if layout is None:
-            layouts.pop(label, None)
-        else:
-            layouts[label] = layout
-        self.data = {**self.data, "layouts": layouts}
-        rev = self.revs.get(label, 0) + 1
-        self.revs = {**self.revs, label: rev}
-        self.save()
-        self.notify(hass, {"what": "layout", "label": label, "rev": rev, "client": ""})
-        return rev
+    async def check_results(self, labels: Iterable[str]) -> dict[str, dict[str, dict[str, Any]]]:
+        """(0.39.0b11) How each of these functions' saved checks came out when it was last run, each held against what Home Assistant
+        runs now (checks.said): one place for whoever tells it."""
+        ch, reader = self.checks, self.reader
+        if ch is None or reader is None:
+            return {}
+        async with ch.looking:  # (0.39.0b16: whoever tells this tells with it which look it was, ch.look)
+            members = {lab: reader.pieces(lab) for lab in list(labels) if ch.results.get(lab)}
+            now = await reader.given_now({k for lab, own in members.items() for k in own | ch.names(lab)}) if members else {}
+            ch.looked()
+            return {lab: ch.said(lab, now, own) for lab, own in members.items()}
 
-    def set_data(self, hass: HomeAssistant, functions: list[str], layouts: dict[str, Any], by: str | None = None) -> None:
-        """(0.38.0) The functions list and every layout written by the integration itself (a snapshot put back):
-        saved, the list's revision and each changed layout's moved on, and open boards told, as when a board writes
-        them."""
-        old = self.data.get("layouts") if isinstance(self.data.get("layouts"), dict) else {}
-        layouts = dict(layouts)
-        changed = sorted(lab for lab in set(old) | set(layouts) if old.get(lab) != layouts.get(lab))
-        self.data = {**self.data, "functions": list(dict.fromkeys(functions)), "layouts": layouts}
-        self.fn_rev += 1
-        revs = dict(self.revs)
-        for lab in changed:
-            revs[lab] = revs.get(lab, 0) + 1
-        self.revs = revs
-        self.save()
-        self.notify(hass, {"what": "functions", "client": ""})
-        for lab in changed:
-            self.notify(hass, {"what": "layout", "label": lab, "rev": revs[lab], "client": ""})
+    def note_stands(self, label: str, said: dict[str, dict[str, Any]] | None) -> bool:
+        """How a function's kept answers stand now, noted. True when boards have it another way; the first time, always: one that opened
+        while Home Assistant was starting had no answer to any of it, and what it ran itself wasn't taken."""
+        if self.checks is None or not self.checks.get(label):
+            self.stands.pop(label, None)
+            return False
+        was, now = self.stands.get(label), {cid: r["current"] for cid, r in (said or {}).items()}
+        self.stands[label] = now
+        return was is None or any(now[cid] != was.get(cid, now[cid]) for cid in now)
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""
@@ -275,8 +282,16 @@ async def _load(hass: HomeAssistant, board: BoardData) -> None:
     await checks.async_load()
     if await checks.async_migrate_from_layouts(board.data.get("layouts")):
         board.save()
-    board.tplwatch = watch = TemplateWatch(hass)
+    board.log = log = FunctionLog(hass, lambda label: board.notify(hass, {"what": "log", "label": label, "client": ""}))
+    await log.async_load()
+    board.aside = aside = SetAside(hass)
+    await aside.async_load()
+    board.tplwatch = watch = TemplateWatch(hass, aside)
     await watch.async_load()
+    board.heard = heard = Heard(hass)
+    await heard.async_load()
+    # (0.39.0) one listener for an automation's start (tplwatch.py); what else goes by it is told there
+    watch.on_run.append(heard.ran)
     board.snapshots = None
     board.kept = kept_items = KeptItems(hass)
     await kept_items.async_load()
@@ -318,6 +333,9 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
     h.update(Path(joined.__file__).read_bytes())
     try:
         files.update(joined.joined(files))
+    except joined.MissingFile as err:
+        # (0.39.0b11) one that isn't there is missing however they are served
+        _LOGGER.error("Functions Board isn't installed whole, so its page can't open (%s). Download it again (in HACS: Functions Board > Redownload), then restart Home Assistant", err)
     except joined.JoinError as err:
         _LOGGER.warning("The page's files are served one by one, which is slower to open the first time: %s", err)
     digest = h.hexdigest()[:8]
@@ -340,7 +358,7 @@ def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
             tmp.write_bytes(gzip.compress(body, 9, mtime=0))
             tmp.replace(gz)
     for old in cache.iterdir():
-        if old.name not in keep | {digest}:
+        if old.name not in keep | {digest} and not old.name.startswith("bench-"):
             shutil.rmtree(old, ignore_errors=True)
     return digest, dest
 
@@ -358,6 +376,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hass.http.async_register_static_paths([StaticPathConfig(f"{STATIC_V_URL}/{digest}", str(copy), True)])
         board.static_digests.add(digest)
     board.static_digest = digest
+    if board.bench is None:
+        board.bench = Host(hass, await hass.async_add_executor_job(bench_copied, cache), AsRun(hass, lambda: board.log))
     if not board.static:
         # backwards-compatible unversioned path for manual dashboard resources (no immutable caching)
         await hass.http.async_register_static_paths(
@@ -388,6 +408,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if board.tplwatch:
         board.tplwatch.stop()
         board.tplwatch.start()
+    if board.aside:
+        board.aside.start()
+    if board.log:
+        board.log.stop()
+        board.log.start()
+        await board.log.drop_gone()
+    if board.heard:
+        await board.heard.async_switch(entry.options.get(CONF_HEAR, True))
     # (0.38.0) a function renamed has its parking label follow
     if board.switch:
         board.switch.start()
@@ -396,6 +424,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # (0.38.0, step 3) each function as a device with its entities, and the board's own
     board.hub = hub = Hub(hass, lambda: board, entry)
     await hub.async_start()
+    # (0.39.0) what is not as usual is an entity of each function: looked at again each hour and when a run ends
+    if board.tplwatch:
+        board.tplwatch.on_look = hub.soon
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # (a page left open while it was turned off: it may change things again)
     board.notify(hass, {"what": "set_up", "on": True, "client": ""})
@@ -429,7 +460,10 @@ def _apply_card(hass: HomeAssistant, board: BoardData, on: bool) -> None:
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Apply new options in place (no reload, so open boards keep their state)."""
-    _apply_card(hass, hass.data[DATA_KEY], bool(entry.options.get(CONF_CARD)))
+    board = hass.data[DATA_KEY]
+    _apply_card(hass, board, bool(entry.options.get(CONF_CARD)))
+    if board.heard and board.heard.on != entry.options.get(CONF_HEAR, True):
+        await board.heard.async_switch(entry.options.get(CONF_HEAR, True))
 
 
 def _clear_old_repairs(hass: HomeAssistant) -> None:
@@ -449,6 +483,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             return False
         board.hub.stop()
         board.hub = None
+        if board.tplwatch:
+            board.tplwatch.on_look = None
     frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
     _apply_card(hass, board, False)
     if board.missing:
@@ -456,6 +492,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.missing = None
     if board.tplwatch:
         board.tplwatch.stop()
+    if board.aside:
+        board.aside.stop()
+    if board.log:
+        board.log.stop()
+    if board.heard:
+        board.heard.stop()
+    bench, board.bench = board.bench, None
     if board.switch:
         board.switch.stop()
     if board.pause:
@@ -463,6 +506,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     board.off = True
     # (a page left open: it changes nothing till the integration is set up again)
     board.notify(hass, {"what": "set_up", "on": False, "client": ""})
+    # (last, since it waits for the sandbox's processes to be gone: whoever asks meanwhile finds all of it off)
+    if bench is not None:
+        await bench.close()
     return True
 
 
@@ -474,7 +520,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     board.removed = True
     if entry.options.get(CONF_ON_DELETE, ON_DELETE_KEEP) != ON_DELETE_DELETE or hass.config_entries.async_entries(DOMAIN):
         return
-    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "kept"]
+    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "setaside", "log", "heard", "kept"]
     names += board.versions.store_names() if board.versions else ["versions"]
     names.append("pause")
     gone = await remove_all(hass, names)

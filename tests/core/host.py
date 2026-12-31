@@ -27,6 +27,8 @@ What a person or a page would do goes over the core's own websocket, not through
 from __future__ import annotations
 
 import asyncio
+import functools
+import gc
 import json
 import logging
 import os
@@ -36,6 +38,7 @@ import socket
 import sys
 import tempfile
 import time
+import weakref
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,7 +46,7 @@ sys.path.insert(0, str(ROOT))
 
 from homeassistant import bootstrap, config as conf_util, core, loader  # noqa: E402
 from homeassistant.auth.const import GROUP_ID_ADMIN  # noqa: E402
-from homeassistant.components.config.view import BaseEditConfigView  # noqa: E402
+from homeassistant.components.config import view as config_view  # noqa: E402
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError  # noqa: E402
 from homeassistant.helpers import entity_registry as er, label_registry as lr, restore_state  # noqa: E402
 
@@ -68,6 +71,50 @@ class Host:
         self.gone = 0.0
         loop, real = asyncio.get_running_loop(), time.monotonic
         loop.time = lambda: real() + self.gone  # type: ignore[method-assign]
+        # (0.39.0b16) One loop here has every core in its turn, and Home Assistant leaves what a core still had to do later (its looks
+        # now and then, a write a while after a change) on the loop when it stops: its own process ends there. Here it didn't, so a
+        # core that was stopped went on working beside those after it, forty of them in the end, and wrote what it knew into a folder
+        # already removed or, after a restart, into the folder of the core that followed. What is put on the loop for later is kept by
+        # whom it was for, and taken off when that core stops (`stop`)
+        self.due: weakref.WeakSet[asyncio.TimerHandle] = weakref.WeakSet()
+        self.was: weakref.WeakSet[asyncio.TimerHandle] = weakref.WeakSet()
+        at = loop.call_at
+
+        def call_at(when: float, callback: Any, *args: Any, context: Any = None) -> asyncio.TimerHandle:
+            handle = at(when, callback, *args, context=context)
+            self.due.add(handle)
+            return handle
+
+        loop.call_at = call_at  # type: ignore[method-assign]
+
+    async def stop(self, hass: core.HomeAssistant) -> None:
+        """A core stopped, as its process ending stops it: nothing of it is left to happen later."""
+        await hass.async_stop(force=True)
+        for handle in list(self.due):
+            handle.cancel()
+            self.was.add(handle)
+        self.due.clear()
+        # What in this process remembers answers forgets them here too: such a memory holds what it was asked of. The web server's
+        # (aiohttp's, of which handlers go with which app) has no limit, since a process has one app, so it held every core a page had
+        # asked anything of, with all that core was: the stopped cores of four workers stood at 12 GB on GitHub's machine, which shut
+        # down under them three times. Then what the core was is given back now, once nobody here holds it (left to Python, that
+        # comes when it comes: its 3.14 collected a little at a time until 3.14.5)
+        for memory in [o for o in gc.get_objects() if isinstance(o, functools._lru_cache_wrapper)]:
+            memory.cache_clear()
+        if self.hass is hass:
+            self.hass = None
+            del hass
+            gc.collect()
+
+    async def cores(self) -> int:
+        """How many cores there are in this process: the one in use, and the one Home Assistant itself still points at."""
+        gc.collect()
+        return sum(1 for o in gc.get_objects() if isinstance(o, core.HomeAssistant))
+
+    async def stopped(self) -> int:
+        """How much of the cores that were stopped is still to happen."""
+        now = asyncio.get_running_loop().time()
+        return sum(1 for handle in self.was if not handle.cancelled() and handle.when() > now)
 
     async def open(self, files: dict[str, str], entities: dict[str, Any]) -> dict[str, Any]:
         if self.hass is not None:
@@ -113,7 +160,7 @@ class Host:
         await self.later(5)  # (what is written a moment after a change is written: a cut in that moment is another matter)
         record = self.dir / ".storage" / "core.restore_state"
         was = record.read_bytes() if record.exists() else None
-        await self.hass.async_stop(force=True)
+        await self.stop(self.hass)
         if cut:
             record.write_bytes(was) if was is not None else record.unlink(missing_ok=True)
         hass = await self.boot()
@@ -157,7 +204,8 @@ class Host:
 
         core.ServiceRegistry.async_call = async_call  # type: ignore[method-assign]
         for method in ("post", "delete"):
-            real = getattr(BaseEditConfigView, method)
+            edits = getattr(config_view, "EditConfigView", None) or config_view.BaseEditConfigView  # (one class of them all from Home Assistant 2027.1)
+            real = getattr(edits, method)
 
             async def handle(view: Any, request: Any, config_key: str, *, _real: Any = real, _method: str = method) -> Any:
                 def refused(why: str | None) -> Any:
@@ -165,7 +213,7 @@ class Host:
 
                 return await at(f"{'store' if _method == 'post' else 'delete'} {view.name.split(':')[2]}", lambda: _real(view, request, config_key), refused)
 
-            setattr(BaseEditConfigView, method, handle)
+            setattr(edits, method, handle)
         # (these answer at once, so they can only refuse)
         for cls, method, point in ((lr.LabelRegistry, "async_create", "make label"), (lr.LabelRegistry, "async_delete", "delete label"), (er.EntityRegistry, "async_update_entity", "change entity")):
 
@@ -225,7 +273,9 @@ class Host:
         for point in list(self.wrong):
             await self.go(point)
         if hass is not None:
-            await hass.async_stop(force=True)
+            await self.stop(hass)
+            del hass  # (held here until now)
+            gc.collect()
         if self.dir is not None:
             shutil.rmtree(self.dir, ignore_errors=True)
             self.dir = None

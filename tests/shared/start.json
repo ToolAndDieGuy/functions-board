@@ -1,0 +1,921 @@
+{
+ "cases": [
+  {
+   "name": "a door open for three of the five minutes",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "state",
+      "entity_id": "binary_sensor.door",
+      "to": "on",
+      "for": {
+       "seconds": 300
+      }
+     }
+    ],
+    "conditions": [],
+    "actions": [
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": false,
+   "states": {
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "binary_sensor.door": {
+     "state": "on",
+     "attributes": {},
+     "last_changed": 180000,
+     "last_updated": 180000,
+     "whose": 0
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 0,
+      "friendly_name": "Cut 0"
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    }
+   },
+   "led": {
+    "input_boolean.flag": {
+     "last_reported": 720000
+    },
+    "binary_sensor.door": {
+     "last_reported": 180000,
+     "was": [
+      [
+       720000,
+       "off",
+       false,
+       720000,
+       0,
+       720000
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "restored",
+      "supported_features"
+     ]
+    },
+    "automation.cut_0": {
+     "last_reported": 720000,
+     "of": "33ae6bf3d4382de1111"
+    }
+   },
+   "on": true,
+   "lost": "pass",
+   "again": "on"
+  },
+  {
+   "name": "a number that came above its limit three minutes ago",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "numeric_state",
+      "entity_id": "sensor.temp",
+      "above": 25,
+      "for": {
+       "seconds": 300
+      }
+     }
+    ],
+    "conditions": [],
+    "actions": [
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": false,
+   "states": {
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "sensor.temp": {
+     "state": "30",
+     "attributes": {},
+     "last_changed": 180000,
+     "last_updated": 180000,
+     "whose": 0
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 0,
+      "friendly_name": "Cut 0"
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    }
+   },
+   "led": {
+    "input_boolean.flag": {
+     "last_reported": 720000
+    },
+    "sensor.temp": {
+     "last_reported": 180000,
+     "was": [
+      [
+       720000,
+       "20",
+       false,
+       720000,
+       0,
+       720000
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "restored",
+      "supported_features"
+     ]
+    },
+    "automation.cut_0": {
+     "last_reported": 720000,
+     "of": "40487497ffe24b65113"
+    }
+   },
+   "on": true,
+   "lost": "cant waiting",
+   "again": "on"
+  },
+  {
+   "name": "a number that had been above it all along",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "numeric_state",
+      "entity_id": "sensor.temp",
+      "above": 25,
+      "for": {
+       "seconds": 300
+      }
+     }
+    ],
+    "conditions": [],
+    "actions": [
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": false,
+   "states": {
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 120000,
+     "last_updated": 120000,
+     "whose": 1
+    },
+    "sensor.temp": {
+     "state": "30",
+     "attributes": {},
+     "last_changed": 180000,
+     "last_updated": 180000,
+     "whose": 0
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 0,
+      "friendly_name": "Cut 0",
+      "last_triggered": 220000
+     },
+     "last_changed": 720000,
+     "last_updated": 220000,
+     "whose": 2
+    }
+   },
+   "led": {
+    "input_boolean.flag": {
+     "last_reported": 120000
+    },
+    "sensor.temp": {
+     "last_reported": 180000,
+     "was": [
+      [
+       520000,
+       "26",
+       false,
+       520000,
+       0,
+       520000
+      ],
+      [
+       720000,
+       "20",
+       false,
+       720000,
+       0,
+       720000
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "restored",
+      "supported_features"
+     ]
+    },
+    "automation.cut_0": {
+     "last_reported": 220000,
+     "kinds": {
+      "last_triggered": "datetime"
+     },
+     "of": "40487497ffe24b65113"
+    }
+   },
+   "on": false,
+   "lost": "cant waiting",
+   "again": "off"
+  },
+  {
+   "name": "a door that opened with something it has no longer",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "state",
+      "entity_id": "binary_sensor.door",
+      "to": "on",
+      "for": {
+       "seconds": 300
+      }
+     }
+    ],
+    "conditions": [
+     "{{ trigger.to_state.attributes.x == 1 }}"
+    ],
+    "actions": [
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": false,
+   "states": {
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "binary_sensor.door": {
+     "state": "on",
+     "attributes": {
+      "x": 0
+     },
+     "last_changed": 180000,
+     "last_updated": 60000,
+     "whose": 0
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 0,
+      "friendly_name": "Cut 0"
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    }
+   },
+   "led": {
+    "input_boolean.flag": {
+     "last_reported": 720000
+    },
+    "binary_sensor.door": {
+     "last_reported": 60000,
+     "was": [
+      [
+       180000,
+       "on",
+       {
+        "x": 1
+       },
+       180000,
+       0,
+       180000
+      ],
+      [
+       720000,
+       "off",
+       false,
+       720000,
+       0,
+       720000
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "restored",
+      "supported_features"
+     ]
+    },
+    "automation.cut_0": {
+     "last_reported": 720000,
+     "of": "cd90896c91e6e7fe13b"
+    }
+   },
+   "on": true,
+   "lost": "cant vague",
+   "again": "on"
+  },
+  {
+   "name": "a wait as long as was said then",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "state",
+      "entity_id": "binary_sensor.door",
+      "to": "on",
+      "for": {
+       "seconds": "{{ states('sensor.wait') | int }}"
+      }
+     }
+    ],
+    "conditions": [],
+    "actions": [
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": false,
+   "states": {
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "binary_sensor.door": {
+     "state": "on",
+     "attributes": {},
+     "last_changed": 180000,
+     "last_updated": 180000,
+     "whose": 0
+    },
+    "sensor.wait": {
+     "state": "600",
+     "attributes": {},
+     "last_changed": 60000,
+     "last_updated": 60000,
+     "whose": 0
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 0,
+      "friendly_name": "Cut 0"
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    }
+   },
+   "led": {
+    "input_boolean.flag": {
+     "last_reported": 720000
+    },
+    "binary_sensor.door": {
+     "last_reported": 180000,
+     "was": [
+      [
+       720000,
+       "off",
+       false,
+       720000,
+       0,
+       720000
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "restored",
+      "supported_features"
+     ]
+    },
+    "sensor.wait": {
+     "last_reported": 60000,
+     "was": [
+      [
+       720000,
+       "300",
+       false,
+       720000,
+       0,
+       320000
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "restored",
+      "supported_features"
+     ]
+    },
+    "automation.cut_0": {
+     "last_reported": 720000,
+     "of": "8bfc65ef45c7d275131"
+    }
+   },
+   "on": true,
+   "lost": "cant waiting",
+   "again": "on"
+  },
+  {
+   "name": "an automation turned on after the door had opened",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "state",
+      "entity_id": "binary_sensor.door",
+      "to": "on",
+      "for": {
+       "seconds": 300
+      }
+     }
+    ],
+    "conditions": [],
+    "actions": [
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": false,
+   "states": {
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "binary_sensor.door": {
+     "state": "on",
+     "attributes": {},
+     "last_changed": 180000,
+     "last_updated": 180000,
+     "whose": 0
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 0,
+      "friendly_name": "Cut 0"
+     },
+     "last_changed": 60000,
+     "last_updated": 60000,
+     "whose": 1
+    }
+   },
+   "led": {
+    "input_boolean.flag": {
+     "last_reported": 720000
+    },
+    "binary_sensor.door": {
+     "last_reported": 180000,
+     "was": [
+      [
+       720000,
+       "off",
+       false,
+       720000,
+       0,
+       720000
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "restored",
+      "supported_features"
+     ]
+    },
+    "automation.cut_0": {
+     "last_reported": 60000,
+     "of": "33ae6bf3d4382de1111"
+    }
+   },
+   "on": false,
+   "lost": "fail",
+   "again": "off"
+  },
+  {
+   "name": "a run in the middle of its delay",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "state",
+      "entity_id": "input_boolean.go",
+      "to": "on"
+     }
+    ],
+    "conditions": [],
+    "actions": [
+     {
+      "delay": {
+       "seconds": 300
+      }
+     },
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": false,
+   "states": {
+    "input_boolean.go": {
+     "state": "on",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 180000,
+     "last_updated": 180000,
+     "whose": 1
+    },
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 1,
+      "friendly_name": "Cut 0",
+      "last_triggered": 180000
+     },
+     "last_changed": 720000,
+     "last_updated": 180000,
+     "whose": 2
+    }
+   },
+   "led": {
+    "input_boolean.go": {
+     "last_reported": 180000,
+     "was": [
+      [
+       720000,
+       "off",
+       false,
+       720000,
+       0,
+       720000
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "editable",
+      "restored",
+      "supported_features"
+     ]
+    },
+    "input_boolean.flag": {
+     "last_reported": 720000
+    },
+    "automation.cut_0": {
+     "last_reported": 180000,
+     "kinds": {
+      "last_triggered": "datetime"
+     },
+     "of": "50213906a47fb4dc113",
+     "was": [
+      [
+       720000,
+       "on",
+       {
+        "friendly_name": "Cut 0"
+       },
+       720000,
+       0,
+       720000
+      ]
+     ],
+     "ran": [
+      [
+       180000,
+       "state of input_boolean.go",
+       {
+        "steps": [
+         [
+          "action/0",
+          180000,
+          null
+         ]
+        ]
+       }
+      ]
+     ],
+     "unkept": [
+      "attribution",
+      "current",
+      "id",
+      "last_triggered",
+      "max",
+      "mode",
+      "restored",
+      "supported_features"
+     ]
+    }
+   },
+   "on": true,
+   "lost": "pass",
+   "again": "on"
+  },
+  {
+   "name": "a sensor heard of a minute ago, that says the same since ten",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "state",
+      "entity_id": "input_boolean.go",
+      "to": "on"
+     }
+    ],
+    "conditions": [
+     "{{ (now() - states.sensor.temp.last_reported).total_seconds() < 120 }}"
+    ],
+    "actions": [
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": true,
+   "states": {
+    "input_boolean.go": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "sensor.temp": {
+     "state": "22",
+     "attributes": {},
+     "last_changed": 600000,
+     "last_updated": 600000,
+     "whose": 0
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 0,
+      "friendly_name": "Cut 0"
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    }
+   },
+   "led": {
+    "input_boolean.go": {
+     "last_reported": 720000
+    },
+    "input_boolean.flag": {
+     "last_reported": 720000
+    },
+    "sensor.temp": {
+     "last_reported": 60000
+    },
+    "automation.cut_0": {
+     "last_reported": 720000,
+     "of": "b79d70b27ae1e3e0141"
+    }
+   },
+   "on": true,
+   "lost": "cant vague",
+   "again": "cant"
+  },
+  {
+   "name": "a door a person opened",
+   "auto": {
+    "triggers": [
+     {
+      "trigger": "state",
+      "entity_id": "input_boolean.go",
+      "to": "on"
+     }
+    ],
+    "conditions": [
+     "{{ states.binary_sensor.door.context.user_id is not none }}"
+    ],
+    "actions": [
+     {
+      "action": "input_boolean.turn_on",
+      "target": {
+       "entity_id": "input_boolean.flag"
+      }
+     },
+     {
+      "action": "notify.mark",
+      "data": {
+       "message": "done"
+      }
+     }
+    ],
+    "mode": "single"
+   },
+   "begins": true,
+   "states": {
+    "input_boolean.go": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "input_boolean.flag": {
+     "state": "off",
+     "attributes": {
+      "editable": false
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    },
+    "binary_sensor.door": {
+     "state": "on",
+     "attributes": {},
+     "last_changed": 180000,
+     "last_updated": 180000,
+     "whose": 1
+    },
+    "automation.cut_0": {
+     "state": "on",
+     "attributes": {
+      "id": "cut_0",
+      "mode": "single",
+      "current": 0,
+      "friendly_name": "Cut 0"
+     },
+     "last_changed": 720000,
+     "last_updated": 720000,
+     "whose": 0
+    }
+   },
+   "led": {
+    "input_boolean.go": {
+     "last_reported": 720000
+    },
+    "input_boolean.flag": {
+     "last_reported": 720000
+    },
+    "binary_sensor.door": {
+     "last_reported": 180000
+    },
+    "automation.cut_0": {
+     "last_reported": 720000,
+     "of": "63792d22b7871ea4136"
+    }
+   },
+   "on": true,
+   "lost": "pass",
+   "again": "on"
+  }
+ ]
+}

@@ -1,0 +1,85 @@
+name: Demo
+
+# The demo in the browser (demo/README.md): built, tried in Chromium, and put on GitHub Pages
+# (https://toolanddieguy.github.io/functions-board/). Published from main only; a pull request that changes the demo
+# builds and tries it. On the first of a month too: its past ends on the day it was built.
+# Pages has to be on: Settings → Pages → Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+    paths: ["custom_components/functions_board/**", "demo/**", "tests/reference/home.js", ".github/workflows/demo.yml"]
+  pull_request:
+    paths: ["demo/**", "tests/reference/home.js", ".github/workflows/demo.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 1 * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and try the demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      - name: Home Assistant and its frontend
+        run: sh tests/setup.sh python
+      - name: Pyodide, once for each version of it
+        id: pyodide
+        uses: actions/cache@v4
+        with:
+          path: /tmp/pyodide
+          key: pyodide-${{ hashFiles('demo/pyodide.sh') }}
+      - name: Pyodide
+        if: steps.pyodide.outputs.cache-hit != 'true'
+        run: sh demo/pyodide.sh /tmp/pyodide
+      - name: Build (three weeks are lived in the home first)
+        run: venv314/bin/python demo/build.py /tmp/site /tmp/pyodide/pyodide
+      - name: Playwright
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Try it
+        run: node demo/check.js /tmp/site /tmp/shots
+      - name: What it looked like
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-pictures
+          path: /tmp/shots/
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: /tmp/site
+          include-hidden-files: true
+
+  publish:
+    name: Publish
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

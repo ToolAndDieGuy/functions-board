@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable
+from contextvars import ContextVar
+import logging
 from pathlib import Path
 import weakref
 from typing import Any
@@ -21,6 +23,11 @@ from homeassistant.helpers.storage import STORAGE_DIR, Store
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+# a write that somebody asked for and waits for (save_now)
+_ASKED: ContextVar[bool] = ContextVar(f"{DOMAIN}_write_asked", default=False)
 
 # old major version, old minor version, old data → the data as this version keeps it
 Migrate = Callable[[int, int, Any], Awaitable[Any]]
@@ -51,7 +58,11 @@ class _Store(Store[Any]):
             await super()._async_write_data(data)
         except Exception as err:
             self.failed = err
-            raise
+            if _ASKED.get():
+                raise
+            # (0.39.0b16) one of a while after the change has nobody waiting for it. Home Assistant logged whatever stopped it up to 2026.12; from 2027.1 what
+            # can't be written as JSON (a number of more than 64 bits in an automation) is thrown at nobody
+            _LOGGER.error("%s couldn't be written: %s", self.key, err)
 
     async def _async_migrate_func(self, old_major_version: int, old_minor_version: int, old_data: Any) -> Any:
         if self._migrate is None:
@@ -105,11 +116,14 @@ class Kept:
         self.store.failed = None
         # (0.37.1b5) whatever stopped the write: Home Assistant's store logs a disk error and carries on (noted in
         # failed), but anything else it lets through; each is a write that didn't happen, so the callers' rollback runs
+        asked = _ASKED.set(True)
         try:
             await self.store.async_save(data)
         except Exception as err:
             self.store.failed = None
             raise WriteFailed(f"{self.key} couldn't be written: {err}") from err
+        finally:
+            _ASKED.reset(asked)
         if (err := self.store.failed) is not None:
             self.store.failed = None
             raise WriteFailed(f"{self.key} couldn't be written: {err}") from err

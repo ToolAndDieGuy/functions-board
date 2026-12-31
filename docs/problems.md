@@ -29,6 +29,9 @@ It only reads.
 
 Problems is about one function. What's worth a look across the whole home is [Home health](home-health.md).
 
+[Home](home.md#functions) says of each function what is most pressing, in a line under its name, and pressing that line opens it: the
+function's Problems, or the check or the runs it is about.
+
 ## Red and amber
 
 - **Red** stops something working.
@@ -65,15 +68,21 @@ open · trigger 1"), with:
 - **Show**: select the box on the board;
 - **Edit {automation}**: open it in Home Assistant's editor;
 - **Replace…**: for something that's broken or gone, replace it everywhere ([Replace](replace.md));
-- **Replay in the sandbox**: for a failing check;
-- **Dismiss**, and in its **More** menu, **Ignore for good**.
+- **Replay**: for a failing check, in the sandbox. Its row leads with what is wrong ("Garage open timer should end idle; it ended
+  active") and then says in which check. The way back at the top of the sandbox comes back to the row;
+- **Dismiss**, apart at the end of the row, and in its **⋮**, **Ignore for good**;
+- for two automations that may pull one thing two ways, **Look into it** and **That's intended** in place of those
+  ([Conflicts](home-health.md#conflicts)).
+
+What would fix it is the first button of a row, and the rest is in its **⋮**. With nothing wrong it says so, and what was looked at:
+what the function's automations and scripts point at, its saved checks, and whether two of them pull one thing two ways.
 
 ## Dismissing a problem
 
 A problem you know about (a device unplugged for the winter) can be **dismissed**. It leaves the count, the list's
 badge and the marks on the board, and goes under **Dismissed** in the header, where **Bring back** returns it.
 
-- Dismissals are kept with the function and shared between administrators.
+- Dismissals are kept with the function and shared between administrators: it is dismissed in this function, on every board.
 - A dismissal is forgotten once its problem has been gone for a day, so if the problem comes back later, it shows
   again.
 - A trigger that starts both ways is also pointed out in the sandbox's timeline when it happens, with **Dismiss**
@@ -88,19 +97,21 @@ dismissed** puts them under Dismissed again.
 ## Quiet automations
 
 An automation that hasn't run in a long time is often one nobody needs any more, or one that stopped working without
-anyone noticing. The header's **quiet** chip counts the function's automations that are **on** but haven't run in
-**30 days** (or **90 days**, **a year**, or **only never run**: choose in the list). One made more recently than that
-isn't counted.
+anyone noticing. Since 0.39.0 these are part of **Not as usual**, with everything else that isn't as usual for an
+automation (see [Runs](home-health.md#runs)): one list, one count in the header (**3 unusual**), on the Problems tab and
+on the function's row.
 
-The problems list shows them in a section of their own, apart from the red and amber problems, each with when it last
-ran ("Last ran 45 days ago", or "Has never run") and:
+- An automation that had a rhythm of its own is held to that: *hasn't run since Dec 20 (5 days ago). It used to run about
+  every day.*
+- One with no rhythm to go by is listed once it has been **30 days** without a run, or **90 days**, **a year**, or **only
+  never run**: choose under the list. One made more recently than that isn't counted.
 
-- **Show** it on the board;
-- **Turn off** (Undo turns it back on);
-- **Dismiss** and **Ignore for good**, as for problems.
+Each row has **Turn off** (Undo turns it back on) or **Edit**, and **That's intended**, which takes it off the list on
+every board until it has run and gone quiet again. Those are kept under **marked as intended**, where **Not intended**
+lists one again. One you dismissed in an earlier version still counts as intended.
 
-Nothing here is broken; it may just not be needed. When an automation last ran is what Home Assistant keeps
-(`last_triggered`), so one that hasn't run since it was made says **Has never run**.
+Nothing here is broken; it may just not be needed. The integration works this out itself, so each function's **Not as
+usual** entity is on while one is listed.
 
 ## Templates not true in a while
 

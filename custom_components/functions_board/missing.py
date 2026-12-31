@@ -11,6 +11,7 @@ away once nothing is missing.
 from __future__ import annotations
 
 from collections.abc import Callable
+import logging
 import time
 from typing import Any
 
@@ -31,10 +32,14 @@ from homeassistant.helpers import (
     issue_registry as ir,
     label_registry as lr,
 )
+from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 
 from .const import DOMAIN, SIGNAL_UPDATED
 from .soon import Soon
+from .uses import refs_of
+
+_LOGGER = logging.getLogger(__name__)
 
 ISSUE_PREFIX = "missing_refs_"
 # (0.38.0, step 3) said after each look, for the Problem entities
@@ -55,26 +60,11 @@ _REGISTRY_EVENTS = (
 )
 
 
-def _uses(hass: HomeAssistant, entity_id: str) -> dict[str, list[str]]:
-    """What Home Assistant says this automation or script uses, by kind."""
-    dom = entity_id.split(".", 1)[0]
-    if dom not in hass.config.components:
-        return {}
-    if dom == "automation":
-        from homeassistant.components import automation as m  # noqa: PLC0415
-
-        get = {
-            "entity": m.entities_in_automation, "device": m.devices_in_automation, "area": m.areas_in_automation,
-            "floor": m.floors_in_automation, "label": m.labels_in_automation,
-        }
-    else:
-        from homeassistant.components import script as m  # noqa: PLC0415
-
-        get = {
-            "entity": m.entities_in_script, "device": m.devices_in_script, "area": m.areas_in_script,
-            "floor": m.floors_in_script, "label": m.labels_in_script,
-        }
-    return {kind: sorted(fn(hass, entity_id)) for kind, fn in get.items()}
+def _uses(hass: HomeAssistant, entity_id: str) -> tuple[dict[str, list[str]], bool]:
+    """What Home Assistant says this automation or script uses, by kind, and whether all of it could be read (uses.py)."""
+    comp = hass.data.get(DATA_INSTANCES, {}).get(entity_id.split(".", 1)[0])
+    ent = comp.get_entity(entity_id) if comp is not None else None
+    return refs_of(ent) if ent is not None else ({}, True)
 
 
 # the key of the board's own problem for the same thing (probKey in lib/wiring.js), so one dismissed on the board,
@@ -88,9 +78,10 @@ def _board_key(kind: str, ref: str) -> str:
 
 
 def missing_by_function(
-    hass: HomeAssistant, functions: list[str], layouts: dict[str, Any] | None = None
+    hass: HomeAssistant, functions: list[str], layouts: dict[str, Any] | None = None, unread: set[str] | None = None
 ) -> dict[str, list[tuple[str, str, str]]]:
-    """For each function (label id): (automation or script, kind, what's missing), in order."""
+    """For each function (label id): (automation or script, kind, what's missing), in order. unread: those that couldn't be
+    read in full are added to it; the look goes on with the others."""
     ents, devs = er.async_get(hass), dr.async_get(hass)
     areas, floors, labels = ar.async_get(hass), fr.async_get(hass), lr.async_get(hass)
     def entity_there(x: str) -> bool:
@@ -136,9 +127,12 @@ def missing_by_function(
             # off may be on purpose; disabled or not loaded has nothing to say
             if st is None or (entry.domain == "automation" and st.state == STATE_OFF):
                 continue
-            for kind, refs in _uses(hass, entry.entity_id).items():
+            uses, whole = _uses(hass, entry.entity_id)
+            if not whole and unread is not None:
+                unread.add(entry.entity_id)
+            for kind, refs in uses.items():
                 if kind == "entity":
-                    refs = sorted({p for r in refs if isinstance(r, str) for p in (s.strip() for s in r.split(",")) if p})
+                    refs = sorted({p for r in refs for p in (s.strip() for s in r.split(",")) if p})
                 rows += [(entry.entity_id, kind, x) for x in refs
                          if x != entry.entity_id and not there[kind](x) and _board_key(kind, x) not in dismissed]
         if rows:
@@ -167,7 +161,9 @@ class MissingRefs:
         self._start_unsub: CALLBACK_TYPE | None = None
         self._look = Soon(hass, DELAY, MOST, self._check)
         # (0.38.0, step 3) what the last look found, for each function's Problem entity (entities.py)
-        self.found: dict[str, list[tuple[str, str, str]]] = {}
+        # (0.39.0b7) None: no look has finished (none yet, or the last one failed), which is not "nothing is missing"
+        self.found: dict[str, list[tuple[str, str, str]]] | None = None
+        self._told: set[str] = set()
 
     @callback
     def start(self) -> None:
@@ -231,7 +227,17 @@ class MissingRefs:
         fns = [x for x in raw_fns if isinstance(x, str) and x] if isinstance(raw_fns, list) else []
         raw_layouts = data.get("layouts") if isinstance(data, dict) else None
         layouts = raw_layouts if isinstance(raw_layouts, dict) else {}
-        found = missing_by_function(hass, fns, layouts)
+        unread: set[str] = set()
+        try:
+            found = missing_by_function(hass, fns, layouts, unread)
+        except Exception:
+            # nothing is known now: the entities say so, and the error is in Home Assistant's log as any is
+            self.found = None
+            async_dispatcher_send(hass, SIGNAL_MISSING)
+            raise
+        for eid in sorted(unread - self._told):
+            _LOGGER.warning("What %s refers to couldn't be read in full, so something missing in it may not be found", eid)
+        self._told = unread
         self.found = found
         async_dispatcher_send(hass, SIGNAL_MISSING)
         labels = lr.async_get(hass)

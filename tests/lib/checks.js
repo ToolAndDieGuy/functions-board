@@ -3,8 +3,11 @@
 // Playwright runs a failed test once more in CI: only a test's last try counts, and a test whose last try passed
 // after an earlier one failed is flaky. Flaky tests pass the run, and are listed (report.js prints them, and the
 // weekly run fails on any).
-//   collect(entries) -> { cases: the checks that count, flaky: [{ test, failed: [check names] }] }
-//   writeSuite(dir, base): <base>.xml (JUnit) and <base>.flaky.json from <base>.jsonl
+// (0.39.0b11) What an earlier try failed for is kept, whatever the last one came to, with what the check said: two weekly jobs
+// showed only what the second try had failed for (the first one's leftovers), and a test that passed again showed nothing.
+//   collect(entries) -> { cases: the checks that count, flaky: [{ test, failed: [check names], why: { name: detail } }],
+//                         tried: the same, of a test whose last try failed too }
+//   writeSuite(dir, base): <base>.xml (JUnit), <base>.flaky.json and <base>.tried.json from <base>.jsonl
 const fs = require('fs');
 const path = require('path');
 
@@ -12,14 +15,14 @@ function collect(entries) {
   const last = new Map();
   for (const e of entries) if (e.test != null) last.set(e.test, Math.max(last.get(e.test) || 0, e.retry || 0));
   const cases = entries.filter((e) => e.test == null || (e.retry || 0) === last.get(e.test));
-  const flaky = [];
+  const flaky = [], tried = [];
   for (const [t, r] of last) {
     if (!r) continue;
-    const before = entries.filter((e) => e.test === t && (e.retry || 0) < r && !e.ok).map((e) => e.name);
-    const now = cases.filter((e) => e.test === t && !e.ok);
-    if (before.length && !now.length) flaky.push({ test: t, failed: [...new Set(before)] });
+    const before = entries.filter((e) => e.test === t && (e.retry || 0) < r && !e.ok);
+    if (!before.length) continue;
+    (cases.some((e) => e.test === t && !e.ok) ? tried : flaky).push({ test: t, failed: [...new Set(before.map((e) => e.name))], why: Object.fromEntries(before.map((e) => [e.name, e.detail || ''])) });
   }
-  return { cases, flaky };
+  return { cases, flaky, tried };
 }
 
 const readLines = (file) => {
@@ -29,12 +32,14 @@ const readLines = (file) => {
 function writeSuite(dir, base) {
   const entries = readLines(path.join(dir, base + '.jsonl'));
   if (!entries) return null;
-  const { cases, flaky } = collect(entries);
+  const { cases, flaky, tried } = collect(entries);
   const name = (entries.find((e) => e.suite) || {}).suite || base;
   require('./junit').write(path.join(dir, base + '.xml'), name, cases);
-  const ff = path.join(dir, base + '.flaky.json');
-  if (flaky.length) fs.writeFileSync(ff, JSON.stringify(flaky, null, 1)); else fs.rmSync(ff, { force: true });
-  return { name, cases, flaky };
+  for (const [what, list] of [['flaky', flaky], ['tried', tried]]) {
+    const f = path.join(dir, `${base}.${what}.json`);
+    if (list.length) fs.writeFileSync(f, JSON.stringify(list, null, 1)); else fs.rmSync(f, { force: true });
+  }
+  return { name, cases, flaky, tried };
 }
 
 module.exports = { collect, writeSuite, readLines };

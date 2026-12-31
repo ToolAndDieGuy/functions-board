@@ -2,6 +2,7 @@
 // Jinja templates, board layouts, and saved sandbox checks, plus smart device entity mapping.
 
 import { canon } from './constants.js';
+import { isRule } from './sandbox/rules.js';
 
 const ENT_ID_RE = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
 const REGID_RE = /^[0-9a-f]{32}$/;
@@ -120,33 +121,6 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
   };
   const config = walk(cfg, 0, null, null, []);
   return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places], conflicts, hits };
-}
-
-// (0.37.1, a second review: B4) the change from `from` to `to`, made on `now` (what is there now) only where `now` is
-// still as `from` had it: a box moved, a check added or edited by another board since is kept. Things with an id in a
-// list are matched by it; other lists go whole. → { value, kept: how many places were left as they are now }
-export function mergeOnto(now, from, to) {
-  let kept = 0;
-  const same = (a, b) => canon(a) === canon(b), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  const byId = (a) => Array.isArray(a) && a.every((x) => obj(x) && x.id != null);
-  const go = (n, f, t) => {
-    if (same(f, t) || same(n, t)) return n;
-    if (same(n, f)) return t;
-    if (byId(n) && byId(f) && byId(t)) {
-      const fm = new Map(f.map((x) => [x.id, x])), tm = new Map(t.map((x) => [x.id, x])), out = [];
-      n.forEach((x) => { const v = go(x, fm.get(x.id), tm.get(x.id)); if (v !== undefined) out.push(v); });
-      t.forEach((x) => { if (!fm.has(x.id) && !n.some((y) => y.id === x.id)) out.push(x); });
-      return out;
-    }
-    if (obj(n) && obj(f) && obj(t)) {
-      const out = Object.assign({}, n);
-      new Set([...Object.keys(f), ...Object.keys(t)]).forEach((k) => { const v = go(n[k], f[k], t[k]); if (v === undefined) delete out[k]; else out[k] = v; });
-      return out;
-    }
-    kept += 1;
-    return n;
-  };
-  return { value: go(now, from, to), kept };
 }
 
 // Remap a function's layout (node positions, keep/paused lists, builder specs, saved test tools, and stale problem dismissals).
@@ -283,8 +257,12 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
     const exp = new Map();
     (Array.isArray(c.expect) ? c.expect : []).forEach((x) => {
       if (!x || typeof x !== 'object' || !x.id) return;
+      // a rule is about two things: made one, it would say a thing must not be so while it is so
+      // (0.39.0b3: unless its halves are two things of that one entity: its state and an attribute, or two attributes)
+      if (isRule(x)) { const [a, b] = [em[x.id] || x.id, em[x.other] || x.other]; if (a === b && (x.attr || '') === (x.otherAttr || '')) keys.add(a); return; }
       // (0.37.1b5) ran, didn't run and stopped are one question of a run, asked two ways: one of them each
-      const kind = x.k === 'state' ? 'state' : 'run';
+      // (0.39.0b3) ... and each attribute of an entity is a question of its own
+      const kind = x.k === 'state' ? 'state' : x.k === 'attr' ? 'attr:' + x.attr : 'run';
       const k = (em[x.id] || x.id) + '|' + kind, was = exp.get(k);
       if (was && (was.state !== x.state || was.k !== x.k)) keys.add(em[x.id] || x.id);
       if (!was) exp.set(k, x);
@@ -359,6 +337,7 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
       copy.expect = copy.expect.map((x) => {
         if (!x || typeof x !== 'object') return x;
         if (x.id && em[x.id]) { x.id = em[x.id]; changed = true; }
+        if (isRule(x) && em[x.other]) { x.other = em[x.other]; changed = true; }
         return x;
       });
     }

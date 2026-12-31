@@ -13,7 +13,7 @@ const { check } = require('./lib/check');
     rows.map((r) => r.kind).join() === 'state,run,run,run,run,call,state,test,test,note,other' && rows.every((r) => TL_KINDS.includes(r.kind)), rows.map((r) => r.kind));
   check('a run\'s tone: still going, didn\'t fire, an error, finished; other rows have none', rows.slice(1, 5).map((r) => r.tone).join() === 'run,muted,err,ok' && rows[0].tone === '' && rows[5].tone === '', rows.map((r) => r.tone));
   const ends = [{ exec: 'timeout' }, { exec: 'failed_conditions' }, { exec: 'finished', err: 'late' }, { exec: 'failed_single' }, { exec: 'aborted' }].map((o, i) => tlFromDebug(Object.assign({ id: 'run:e' + i, kind: 'run', t: 30 + i, key: 'automation.a', state: 'stopped' }, o)));
-  check('how a run ended, from Home Assistant\'s own word for it: timed out or aborted warns, conditions not met or skipped is muted, an error reported beside "finished" is an error', ends.map((r) => r.tone).join() === 'warn,muted,err,muted,warn', ends.map((r) => r.tone));
+  check('how a run ended, from Home Assistant\'s own word for it: timed out or aborted warns, skipped is muted, an error reported beside "finished" is an error; (0.39.0b8) one its conditions stopped is no dimmer than one that ran', ends.map((r) => r.tone).join() === 'warn,,err,muted,warn', ends.map((r) => r.tone));
   check('a row keeps its id, time and box, and its own entry for the words', rows[0].id === 'st:1' && rows[0].t === 10 && rows[0].key === 'cover.door' && rows[0].from === d[0] && rows[5].key === null);
   const n = tlCounts(rows);
   check('the tabs count what each keeps, a note in none: all, runs, changes, actions, tests', n.all === 10 && n.run === 4 && n.state === 2 && n.call === 1 && n.test === 2 && Object.keys(n).join() === Object.keys(TL_FILTERS).join(), n);
@@ -102,4 +102,22 @@ const { check } = require('./lib/check');
   check('it stops at the ends', s('a', 'back') === 'a:1/4' && s('d', 'forward') === 'd:4/4');
   check('with nothing picked, forward starts at the first and back at the last; where the picked one is, asked plainly', s(null, 'forward') === 'a:1/4' && s(null, 'back') === 'd:4/4' && s('c') === 'c:3/4' && s('zz') === 'a:1/4');
   check('an empty list has no step', (() => { const r = tlStep([], 'a', 'forward'); return r.id === null && r.n === 0 && r.of === 0 && tlStep(null, null, 'first').of === 0; })());
+}
+
+// 0.39.0b7: the latest events, read backwards
+{
+  const L = require('./lib/board-lib'), H = 36e5, now = 1e12;
+  const walk = []; for (let at = now - H / 4; at != null; at = L.histOlder(now, at)) walk.push(at === now - H / 4 ? 'first' : (now - at) / H);
+  check('0.39.0b7 further back is a longer stretch each time, a month at most', walk.join() === 'first,1,6,24,72,240,720', walk);
+  check('0.39.0b7 further back, from between two of them (the list was full): the rest of the longer one', (now - L.histOlder(now, now - 30 * H)) / H === 72);
+  const runs = [{ t: 5000, secs: 2, how: 'error' }, { t: 90000, secs: null }];
+  const ends = (at, kept) => { const l = at.map((t) => ({ t })), m = L.runsEnded(l, kept); return l.map((e) => m.get(e)); };
+  check('0.39.0b7 how a run ended whose trace is gone: as the integration kept it, else that nobody knows', JSON.stringify([...ends([5900, 90100], runs), ...ends([1], null)]) === '[{"exec":"error","secs":2},{"exec":"gone","secs":null},{"exec":"gone","secs":null}]', ends([5900, 90100], runs));
+  // (0.39.0b11) one kept run is one run of the list: the first of two close together isn't given the second one's end, nor both the first's
+  const two = [{ t: 10000, secs: 0.3, how: 'finished' }, { t: 11500, secs: 0.2, how: 'error' }];
+  check('0.39.0b11 two runs a second and a half apart each have their own end, whichever comes first in the list', ends([10010, 11510], two).map((x) => x.exec).join() === 'finished,error' && ends([11510, 10010], two).map((x) => x.exec).join() === 'error,finished' && ends([10010, 11510], two.slice(1)).map((x) => x.exec).join() === 'gone,error', ends([10010, 11510], two));
+  const st = L.stopsUnsaid([[200, 'condition/1'], [100, 'condition/0'], [300, 'condition/0'], 'bad'], [{ t: 300400, exec: 'failed_conditions' }], 150);
+  check('0.39.0b11 a run that got past its conditions doesn\'t hide a stop just before it, and one trace stands for one stop', L.stopsUnsaid([[300, 'condition/0']], [{ t: 300900, exec: 'finished' }]).length === 1 && L.stopsUnsaid([[300, 'condition/0'], [301, 'condition/0']], [{ t: 300010, exec: 'failed_conditions' }]).map((x) => x.t).join() === '301000');
+  check('0.39.0b7 the stops nobody else says: not one its trace says, oldest first, and no condition for one from before it was changed', JSON.stringify(st) === '[{"t":100000,"step":null},{"t":200000,"step":"condition/1"}]' && L.stopsUnsaid(null, null).length === 0, st);
+  check('0.39.0b7 a run nobody knows the end of is no error', L.tlFromDebug({ id: 'r', kind: 'run', t: 1, exec: 'gone', state: 'stopped' }).tone === 'ok');
 }

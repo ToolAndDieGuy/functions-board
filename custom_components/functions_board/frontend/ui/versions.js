@@ -1,4 +1,4 @@
-import { VER_DOMAINS, btn, canon, cleanLayout, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, platformOf, snapOn, T } from '../lib/index.js';
+import { VER_DOMAINS, btn, canon, cleanLayout, cmpDiffers, cmpPut, cmpSame, cmpWorst, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, FN_RULES_ID, fold, helpBtn, P, platformOf, snapOn, T, tag, dateText } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -21,6 +21,7 @@ export const versionsPart = {
           'ver-over-go': () => { this._verOver(); },
           'ver-open': (el) => { this._verOpenTab(el.dataset.id); },
           'ver-compare': (el) => { this._verCompareDlg(el.dataset.id); },
+          'ver-cmp-checks': () => { this._ha.soft(this._verChecksRun(), 'the saved checks tried on a version', null); },
           'ver-sbx': (el) => { this._verOpenTab(el.dataset.id, true); },
           'ver-sbx-cur': () => { this._verTrySandbox(); },
           'ver-restore': (el) => { this._verRestore(el.dataset.id); },
@@ -116,18 +117,23 @@ export const versionsPart = {
     async _verCfg(k, it) {
       const V = this._ver;
       if (V.cfgs.has(k)) return V.cfgs.get(k);
+      const cfg = await this._verExpand(it);
+      V.cfgs.set(k, cfg);
+      return cfg;
+    },
+    // a kept config as it runs: one made from a blueprint, with the blueprint's own steps and its inputs filled in
+    async _verExpand(it) {
       let cfg = it.cfg;
       const bp = cfg && cfg.use_blueprint;
       if (bp && bp.path) {
         try { const r = await this._ws({ type: 'blueprint/substitute', domain: it.dom, path: bp.path, input: bp.input || {} }); if (r && r.substituted_config) cfg = Object.assign({}, r.substituted_config, { alias: cfg.alias, id: cfg.id, use_blueprint: bp }); } catch (e) { /* inputs only */ }
       }
-      V.cfgs.set(k, cfg);
       return cfg;
     },
     _verMembers(label) {
       return this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).concat(this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id));
     },
-    _verWhen(at) { try { return new Date(at).toLocaleString(this._hass.language || undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return new Date(at).toLocaleString(); } },
+    _verWhen(at) { return dateText(+new Date(at)); },
 
     async _openVersions() {
       const label = this._data.ui.current;
@@ -137,16 +143,21 @@ export const versionsPart = {
       this._dw.open('versions');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="vers"><div class="vnote">${T('ver_note')}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div><div class="vset" hidden></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="vers"><div class="vleads">${this._verLead()}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div><div class="vset" hidden></div></div>`);
       this._inspBarRefresh();
       this._fitLitbar();
       await this._renderVersions();
     },
-    // the list (0.11.3): the active version pinned at the top, or "unsaved changes" there when what's there now is no
-    // saved version, with Save (over the version they came from) and Save as copy; then the rest, newest first
+    // what a version is, in a line, and what it keeps under a fold (0.39.0b8)
+    _verLead() { return `<p class="vnote">${T('ver_note')}</p>` + fold({ key: 'keeps', cls: 'vkeepsf', title: T('ver_keeps_h'), body: `<p class="vnote">${T('ver_keeps')}</p>` }); },
+    // the list (0.11.3): the active version pinned at the top, or what's there now when it is no saved version ("Changed since
+    // it was saved"), with Save as a new version and Save over… (the version it came from); then the rest, newest first.
+    // (0.39.0b8) the filled button is the one that loses nothing: whoever is here for last week's version is not one click
+    // from writing over it
     async _renderVersions(sameRef) {
       const label = this._data.ui.current, box = this._$.drawer.querySelector('.vlist');
-      if (!box || !this._dw.state || this._dw.state.mode !== 'versions') return;
+      // (0.39.0b11: no function: the last one is being deleted, and its panel closes in a moment)
+      if (!label || !box || !this._dw.state || this._dw.state.mode !== 'versions') return;
       // what it is drawn with (read before anything is waited for: a switch meanwhile draws it again)
       this._verOnDrawn = this._verOnSig();
       // (0.38.0rc13) asked twice at once, the one asked last is drawn, whichever answer comes first
@@ -159,15 +170,14 @@ export const versionsPart = {
       if (gone()) return;
       const { vs, active, base, guess, layoutOnly } = r, viewing = this._ver && this._ver.label === label ? this._ver.id : null;
       this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print: r.prints['2'] || '', fn: r.fn, keeps: this._verKeeps(r.now) };
-      const row = (v, top, mine) => `<div class="vrow${active && active.id === v.id ? ' on' : ''}${top ? ' top' : ''}${viewing === v.id ? ' view' : ''}" data-id="${esc(v.id)}"><div class="vh"><b>${esc(this._verName(v))}</b>${active && active.id === v.id ? `<span class="vbadge">${T('ver_active')}</span>` : ''}${v.auto ? `<span class="vauto">${T('ver_auto')}</span>` : ''}</div>${v.desc ? `<div class="vdesc">${esc(v.desc)}</div>` : ''}<div class="vm">${esc(this._verWhen(v.at))}${v.by ? ' · ' + esc(v.by) : ''}</div><div class="vdn" data-key="dn" data-id="${esc(v.id)}">${esc(this._verDnText(label, v))}</div>${active && active.id === v.id ? onNote : ''}`
-        // (0.38.0rc25) what a row is mostly opened for comes first: Make active (on the active one, Save)
-        + '<div class="vb">'
-        + (mine || `<button data-act="ver-restore" data-id="${esc(v.id)}"${active && active.id === v.id ? ' disabled' : ''} title="${active && active.id === v.id ? T('ver_is_active') : T('ver_restore_t')}"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${T('ver_restore')}</button>`)
-        + `<button data-act="ver-open" data-id="${esc(v.id)}"><ha-icon icon="mdi:tab"></ha-icon>${T('ver_open')}</button><button data-act="ver-compare" data-id="${esc(v.id)}" title="${T('ver_cmp_t')}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx" data-id="${esc(v.id)}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button>`
-        // (0.37.0rc3) what is used less (rename, download, delete) is under one menu: a row is one line of buttons
-        + `<button class="ib" data-act="ver-more" data-id="${esc(v.id)}" aria-haspopup="menu" aria-label="${esc(T('ver_more_t', { name: this._verName(v) }))}" title="${esc(T('ver_more_t', { name: this._verName(v) }))}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button></div></div>`;
-      // Save (over the active version, or the one unsaved changes came from: what's there now, its layout too) and
-      // Save as copy; on the active version's row they stand in for Make active
+      // (0.39.0b10) looking at a version (Compare, on the board, in the sandbox) is one group; Make active…, which opens a review of what
+      // it would change, stands apart, and first (0.38.0rc25). What is used less is under the ⋮
+      const data = (v) => ({ id: v.id }), isOn = (v) => !!active && active.id === v.id;
+      const look = (v) => `<span class="vlook">${btn({ kind: 'text', act: 'ver-compare', icon: 'mdi:compare-horizontal', text: T('ver_cmp_btn'), title: T('ver_cmp_t'), data: data(v) })}${btn({ kind: 'text', act: 'ver-open', icon: 'mdi:tab', text: T('ver_open'), data: data(v) })}${btn({ kind: 'text', act: 'ver-sbx', icon: 'mdi:flask-outline', text: T('ver_try'), data: data(v) })}</span>`;
+      const row = (v, top, mine) => `<div class="vrow${isOn(v) ? ' on' : ''}${top ? ' top' : ''}${viewing === v.id ? ' view' : ''}" data-id="${esc(v.id)}" data-key="v-${esc(v.id)}"><div class="vh"><b>${esc(this._verName(v))}</b>${isOn(v) ? tag(T('ver_active'), 'blue') : ''}${v.auto ? `<span class="vauto">${T('ver_auto')}</span>` : ''}${btn({ kind: 'icon', act: 'ver-more', icon: 'mdi:dots-vertical', label: T('ver_more_t', { name: this._verName(v) }), data: data(v), cls: 'vmore' }).replace('<button ', '<button aria-haspopup="menu" ')}</div>${v.desc ? `<div class="vdesc">${esc(v.desc)}</div>` : ''}<div class="vm">${esc(this._verWhen(v.at))}${v.by ? ' · ' + esc(v.by) : ''}</div><div class="vdn" data-key="dn" data-id="${esc(v.id)}">${esc(this._verDnText(label, v))}</div>${isOn(v) ? onNote : ''}`
+        + `<div class="vb">${mine || btn({ kind: 'secondary', act: 'ver-restore', icon: 'mdi:check-circle-outline', text: T('ver_restore_b'), title: isOn(v) ? T('ver_is_active') : T('ver_restore_t'), data: data(v), disabled: isOn(v) })}${look(v)}</div></div>`;
+      // Save as a new version, and Save over… (the active version, or the one the changes came from: what's there now, its
+      // layout too); on the active version's row they stand in for Make active
       // (0.37.0rc3) on the active version there is something to save only when which automations are on differs from
       // what it has (or it is from before versions kept that); otherwise Save is off and says why
       let snap = null;
@@ -176,15 +186,17 @@ export const versionsPart = {
       const refOn = snap ? snapOn(snap, (k, it) => this._liveOf(k, it)) : null, nowOn = snapOn(r.now);
       const onDiffers = !!active && !!refOn && canon(refOn) !== canon(nowOn || {});
       const canSave = !active || !refOn || onDiffers;
-      const saveOver = base ? `<button${canSave ? ' class="primary"' : ' disabled'} data-act="ver-over" title="${esc(canSave ? T('ver_over_t', { name: this._verName(base) }) : T('ver_over_same'))}"><ha-icon icon="mdi:content-save-outline"></ha-icon>${T('ver_over_b')}</button>` : '';
+      const saveOver = base ? btn({ kind: canSave ? 'secondary' : 'text', act: 'ver-over', icon: 'mdi:content-save-outline', text: T('ver_over_b'), title: canSave ? T('ver_over_t', { name: this._verName(base) }) : T('ver_over_same'), disabled: !canSave }) : '';
       if (gone()) return;
       // ... and the panel says so, with the way back to how the version has them
       const ids = Object.keys(refOn || {}).filter((id) => nowOn && id in nowOn), to = { on: ids.filter((id) => refOn[id] && !nowOn[id]), off: ids.filter((id) => !refOn[id] && nowOn[id]) };
       const onNote = onDiffers ? `<div class="vonoff" data-key="onoff"><ha-icon icon="mdi:power"></ha-icon><span>${esc(T('ver_onoff_differs'))}</span>${to.on.length || to.off.length ? btn({ kind: 'text', act: 'ver-onoff-back', data: { id: active.id }, text: T('ver_onoff_back') }) : ''}</div>` : '';
-      const copy = `<button${saveOver || !vs.length ? ' class="' + (saveOver ? '' : 'primary') + '"' : ''} data-act="ver-new"><ha-icon icon="mdi:content-copy"></ha-icon>${vs.length ? T('ver_copy_b') : T('ver_save_b')}</button>`;
+      const asNew = btn({ kind: canSave ? 'primary' : 'secondary', act: 'ver-new', icon: 'mdi:content-copy', text: vs.length ? T('ver_copy_b') : T('ver_save_b') });
+      // (0.39.0b10) what runs now and is no version of its own: how many pieces it is from the one it came from (_verDnFill), never "active"
+      const from = !base ? T('ver_now_unsaved') : guess ? T('ver_unsaved_newest', { name: this._verName(base) }) : layoutOnly ? T('ver_now_but', { name: this._verName(base), what: T('ver_dn_layout') }) : this._verNowText(label, base) || T('ver_unsaved_from', { name: this._verName(base) });
       const head = active
-        ? row(active, true, saveOver + copy)
-        : `<div class="vrow cur on top"><div class="vh"><b>${vs.length ? T('ver_unsaved') : T('ver_now')}</b><span class="vbadge">${T('ver_active')}</span></div><div class="vm">${base ? (guess ? T('ver_unsaved_newest', { name: esc(this._verName(base)) }) : layoutOnly ? T('ver_unsaved_layout', { name: esc(this._verName(base)) }) : T('ver_unsaved_from', { name: esc(this._verName(base)) })) : T('ver_now_unsaved')}</div><div class="vb">${saveOver}${copy}</div></div>`;
+        ? row(active, true, asNew + saveOver)
+        : `<div class="vrow cur top" data-key="v-now"><div class="vh"><b>${T('ver_now')}</b></div><div class="vm"${base && !guess && !layoutOnly ? ` data-from="${esc(base.id)}"` : ''}>${esc(from)}</div><div class="vb">${asNew}${saveOver}</div></div>`;
       const rest = vs.slice().reverse().filter((v) => !active || v.id !== active.id);
       this._put(box, head + (rest.length ? rest.map((v) => row(v)).join('') : vs.length ? '' : `<div class="muted pad">${T('ver_none')}</div>`));
       this._verSetDraw(label, r);
@@ -197,9 +209,10 @@ export const versionsPart = {
       if (!box) return;
       const flows = (r.now.prints && r.now.prints.flows) || [], extra = (r.fn && r.fn.extra) || 'park';
       const opt = (v, text) => `<option value="${v}"${extra === v ? ' selected' : ''}>${text}</option>`;
-      box.hidden = false;
+      // (0.39.0b8) what Home Assistant does with a version is asked once there is one
+      box.hidden = !flows.length && !r.vs.length;
       this._put(box, (flows.length ? `<div class="dwarn vnr" data-key="nr"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T('ver_warn_nodered', { flows: flows.join(', ') }))}</span></div>` : '')
-        + field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn">${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` }));
+        + (!r.vs.length ? '' : fold({ key: 'vset', title: T('vset_h'), body: field({ cls: 'vextrafn', label: T('vset_extra'), hint: T('vset_extra_hint'), control: `<select name="vextra-fn">${opt('park', T('vset_park'))}${opt('leave', T('vset_leave'))}${opt('delete', T('vset_delete'))}</select>` }) })));
     },
     // (0.38.0) what a version of this function can't keep or change, from what the integration read of it: its Node-RED
     // flows, the blueprints its automations are made from, what is set up in YAML (said where a version is saved)
@@ -219,23 +232,33 @@ export const versionsPart = {
     },
     // (0.37.0rc3) How each version differs from what's there now, said on its row: worked out after the list is drawn,
     // the newest twelve (each needs its snapshot read), and kept while the version and the function are as they were
-    _verDnText(label, v) { const d = this._verDn && this._verDn.get(label + '|' + v.id + '|' + v.at + '|' + (this._verDnGen || '')); return d == null ? '' : d; },
+    // { n: pieces that differ, layout, checks: whether those do }, or null while it isn't known
+    _verDnOf(label, v) { return (this._verDn && this._verDn.get(label + '|' + v.id + '|' + v.at + '|' + (this._verDnGen || ''))) || null; },
+    _verDnBut(d) { return [d.layout && T('ver_dn_layout'), d.checks && T('ver_dn_checks')].filter(Boolean).join(T('cond_and')); },
+    // (0.39.0b10: with every piece the same, it said "The same as now" under a "Running now" that said "but for the layout")
+    _verDnText(label, v) {
+      const d = this._verDnOf(label, v), but = d ? this._verDnBut(d) : '';
+      return !d ? '' : d.n ? P('ver_dn', d.n) : this._verCache && this._verCache.active === v.id ? '' : but ? T('ver_dn_but', { what: but }) : T('ver_dn_same');
+    },
+    // ... and of what runs now, from the version it came from
+    _verNowText(label, v) {
+      const d = this._verDnOf(label, v), but = d ? this._verDnBut(d) : '', name = this._verName(v);
+      return !d ? '' : d.n ? P('ver_now_dn', d.n, { name }) : but ? T('ver_now_but', { name, what: but }) : '';
+    },
     async _verDnFill(label, vs, now, active, prints) {
       const gen = this._verDnGen = ((prints && prints['2']) || canon(now.members || [])) + '|' + canon(snapOn(now) || {});
       this._verDn = this._verDn || new Map();
       for (const v of vs.slice().reverse().slice(0, 12)) {
         const key = label + '|' + v.id + '|' + v.at + '|' + gen;
         if (!this._verDn.has(key)) {
-          let text = '';
-          try {
-            const d = diffSnapshots(await this._verSnapOf(label, v), now, { name: (k) => this._boxName(k) });
-            text = active && active.id === v.id && !d.items.length ? '' : d.items.length ? P('ver_dn', d.items.length) : T('ver_dn_same');
-          } catch (e) { text = ''; }
-          this._verDn.set(key, text);
+          let d = null;
+          try { d = diffSnapshots(await this._verSnapOf(label, v), now, { name: (k) => this._boxName(k) }); } catch (e) { d = null; }
+          this._verDn.set(key, d && { n: d.items.length, layout: d.layoutChanged, checks: d.checksChanged });
         }
         if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current || gen !== this._verDnGen) return;
-        const el = [...this._$.drawer.querySelectorAll('.vlist .vdn')].find((x) => x.dataset.id === v.id);
-        if (el && el.textContent !== this._verDn.get(key)) el.textContent = this._verDn.get(key);
+        const put = (el, text) => { if (el && text && el.textContent !== text) el.textContent = text; }, d = this._$.drawer;
+        put([...d.querySelectorAll('.vlist .vdn')].find((x) => x.dataset.id === v.id), this._verDnText(label, v));
+        put([...d.querySelectorAll('.vlist .vm[data-from]')].find((x) => x.dataset.from === v.id), this._verNowText(label, v));
       }
     },
     _verMore(el) {
@@ -253,10 +276,10 @@ export const versionsPart = {
       const c = this._verCache, v = c && this._verFind(c.base), m = this._$.modal;
       if (!v) return;
       m.hidden = false;
-      m.innerHTML = dialog({ help: 'versions#the-active-version-and-unsaved-changes',
+      m.innerHTML = dialog({ help: 'versions#the-active-version-and-changes-since',
         icon: 'mdi:content-save-outline', title: T('ver_over_h', { name: esc(v.name) }), lead: T('ver_save_hint'),
         body: `<p>${T('ver_over_text', { name: esc(v.name) })}</p>${field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` })}${this._verKeepsHtml()}<div class="aval hint" role="alert"></div>`,
-        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'ver-new', text: T('ver_copy_b') })], primary: { act: 'ver-over-go', text: T('ver_over_b') } }),
+        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'ver-new', text: T('ver_copy_b') })], primary: { act: 'ver-over-go', text: T('ver_over_go') } }),
       });
       // (0.37.1, a third review: 23) the version as it was when this opened: what Save over is written at
       if (m.firstElementChild && typeof v.at === 'number') { m.firstElementChild.dataset.vid = v.id; m.firstElementChild.dataset.seenAt = String(v.at); }
@@ -526,13 +549,14 @@ export const versionsPart = {
       const el = this._$.vtabs, label = this._data && this._data.ui.current, tabs = (label && this._vtabs && this._vtabs.get(label)) || [];
       if (!el) return;
       const V = this._ver && this._ver.label === label ? this._ver : null;
-      if (!tabs.length && !V) { el.hidden = true; el.innerHTML = ''; return; }
+      if (!tabs.length && !V) { el.hidden = true; el.innerHTML = ''; this._olTop(); return; }
       el.hidden = false;
       this._fitLitbar();
-      const d = V && V.diff;
-      el.innerHTML = `<div class="vtrow"><button class="vtab${V ? '' : ' on'}" data-act="vtab" data-id=""><span class="vdot"></span>${T('ver_current_tab')}<span class="vact">${T('ver_active')}</span></button>`
+      const d = V && V.diff, n = d && !V.active ? [d.changed.size ? T('ver_diff_changed', { n: d.changed.size }) : '', d.only.size ? T('ver_diff_only', { n: d.only.size }) : '', d.added.length ? T('ver_diff_added', { n: d.added.length }) : ''].filter(Boolean).join(' ') : '';
+      el.innerHTML = `<div class="vtrow"><button class="vtab${V ? '' : ' on'}" data-act="vtab" data-id=""><span class="vdot"></span>${T('ver_current_tab')}</button>`
         + tabs.map((t) => `<span class="vtab${V && V.id === t.id ? ' on' : ''}"><button data-act="vtab" data-id="${esc(t.id)}"><ha-icon icon="mdi:history"></ha-icon>${esc(t.name)}</button><button class="ib" data-act="vtab-win" data-id="${esc(t.id)}" title="${T('ver_new_window')}"><ha-icon icon="mdi:open-in-new"></ha-icon></button><button class="ib" data-act="vtab-x" data-id="${esc(t.id)}" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></span>`).join('') + '</div>'
-        + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${V.active ? T('ver_banner_on', { name: esc(V.name), when: esc(this._verWhen(V.at)) }) : T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${d && !V.active ? ' ' + T('ver_diff', { changed: d.changed.size, only: d.only.size, added: d.added.length }) : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"${V.active ? ` disabled title="${esc(T('ver_is_active'))}"` : ''}><ha-icon icon="mdi:backup-restore"></ha-icon>${T('ver_restore')}</button></div>` : '');
+        + (V ? `<div class="vban"><ha-icon icon="mdi:history"></ha-icon><span>${V.active ? T('ver_banner_on', { name: esc(V.name), when: esc(this._verWhen(V.at)) }) : T('ver_banner', { name: esc(V.name), when: esc(this._verWhen(V.at)) })}${n ? ' ' + n : ''}</span><button data-act="ver-compare" data-id="${esc(V.id)}"><ha-icon icon="mdi:compare-horizontal"></ha-icon>${T('ver_cmp_btn')}</button><button data-act="ver-sbx-cur"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('ver_try')}</button><button data-act="ver-restore" data-id="${esc(V.id)}"${V.active ? ` disabled title="${esc(T('ver_is_active'))}"` : ''}><ha-icon icon="mdi:check-circle-outline"></ha-icon>${T('ver_restore_b')}</button></div>` : '');
+      this._olTop();
     },
 
     // ---- making a version active (0.38.0): the integration plans it from what is there now, a person
@@ -546,7 +570,7 @@ export const versionsPart = {
       let v, plan;
       try {
         await this._savedNow();
-        [v, plan] = await Promise.all([this._verGet(label, id), this._verPlanOf(label, id)]);
+        [v, plan] = await Promise.all([this._verGet(label, id), this._verPlanOf(label, id), this._svcWords()]);
         // (the version saved over between the two answers: the plan is of the newer one)
         if (plan.version && plan.version.at !== v.at) v = await this._verGet(label, id);
       } catch (e) {
@@ -568,6 +592,8 @@ export const versionsPart = {
       if (t.name === 'vextra-fn') { this._verSetExtra(t.value); return true; }
       if (t.name !== 'vcmp' || !this._verCmp) return false;
       this._verCmp.otherId = t.value || '';
+      // (what the checks said was of the other one: asked again for this one)
+      this._verCmp.chk = null;
       this._verCompareRender();
       return true;
     },
@@ -578,7 +604,7 @@ export const versionsPart = {
       m.innerHTML = `${dialogOpen({ help: 'versions#comparing', cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_btn')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       const box = m.firstElementChild;
       try {
-        const [{ vs }, v, now] = await Promise.all([this._verListAll(label), this._verGet(label, id), this._verNow(label)]);
+        const [{ vs }, v, now] = await Promise.all([this._verListAll(label), this._verGet(label, id), this._verNow(label), this._svcWords()]);
         // (0.38.0rc13) closed, or another dialog open, before it was read
         if (m.hidden || m.firstElementChild !== box) return;
         this._verCmp = { label, v, vs: vs || [], live: now.snapshot || {}, otherId: '' };
@@ -600,14 +626,85 @@ export const versionsPart = {
       // (another picked, or the dialog closed or another one's, while it was read)
       if (this._verCmp !== c || c.otherId !== id || (id && (m.hidden || m.firstElementChild !== was))) return;
       // what changed from this version to the other (0.16.2: it read the other way, so a wait added since showed as removed)
-      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) });
+      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: this._says() });
       const opts = `<option value=""${!c.otherId ? ' selected' : ''}>${T('ver_cmp_live')}</option>`
         + c.vs.slice().reverse().filter((x) => x.id !== c.v.id).map((x) => `<option value="${esc(x.id)}"${c.otherId === x.id ? ' selected' : ''}>${esc(this._verName(x))} (${esc(this._verWhen(x.at))})</option>`).join('');
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#comparing', cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_h', { name: esc(c.v.name) })}` })}`
         + `<label>${T('ver_cmp_against')}<select name="vcmp">${opts}</select></label>`
-        + `<div class="vclist">${this._verDiffHtml(diff)}</div>`
+        + `<div class="vclist">${this._verDiffHtml(diff)}<div class="vcchk-box">${this._verChecksHtml()}</div></div>`
         + `</div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
+    },
+    /* ---------- (0.39.0b4) today's saved checks tried on a version, beside what differs in its configs: what a check says of the
+       version as it was, against now (or against another version). The same run and the same rows as Compare's
+       (lib/sandbox/compare.js, _cmpRowHtml); only the two sides are others. Nothing is written.
+       _verCmp.chk { phase: run | done | none | err, i, n, ones, other: which it was held up to, of: the checks and what they were run
+       with (_checksMark), err } */
+    // one side: a snapshot's automations and scripts as they run, and its automations on or off
+    async _verSide(snap) {
+      const cfgs = new Map(), on = {};
+      for (const [k, it] of Object.entries((snap && snap.items) || {})) {
+        if (!it || !/^(automation|script)\./.test(k) || !it.cfg) continue;
+        cfgs.set(k, await this._verExpand(it));
+        if (it.dom === 'automation' && typeof it.on === 'boolean') on[k] = it.on ? 'on' : 'off';
+      }
+      return { cfgs, on };
+    },
+    async _verChecksRun() {
+      const c = this._verCmp, label = c && c.label;
+      if (!c || (c.chk && c.chk.phase === 'run')) return;
+      const own = this._checksOf(label), id = c.otherId, k = c.chk = { phase: own.length ? 'run' : 'none', i: 0, n: own.length, ones: [], other: id, of: this._checksMark(label), err: '' };
+      const mine = () => this._verCmp === c && c.chk === k && c.otherId === id && !this._$.modal.hidden, draw = () => { const box = this._$.modal.querySelector('.vcchk-box'); if (mine() && box) this._put(box, this._verChecksHtml()); };
+      draw();
+      if (!own.length) return;
+      try {
+        const ov = id ? c.vs.find((x) => x.id === id) : null, otherSnap = ov ? await this._verSnapOf(label, ov) : c.live;
+        const [A, B] = [await this._verSide(c.v.snapshot), await this._verSide(otherSnap)];
+        if (!mine()) return;
+        // (a piece one of the two doesn't have isn't there on that side; one only it has is)
+        const fn = new Set([...A.cfgs.keys(), ...B.cfgs.keys()]);
+        const sideItems = (S, items) => { const out = items.filter((x) => !fn.has(x.id) || S.cfgs.has(x.id)).map((x) => (S.cfgs.has(x.id) ? { id: x.id, cfg: S.cfgs.get(x.id) } : x)); S.cfgs.forEach((cfg, key) => { if (!out.some((x) => x.id === key)) out.push({ id: key, cfg }); }); return out; };
+        const given = [...new Map([...B.cfgs, ...A.cfgs])].map(([key, cfg]) => ({ id: key, cfg }));
+        const run = await this._judge.open(label, own, { given, also: [...B.cfgs].map(([key, cfg]) => ({ id: key, cfg })) }), list = run.held;
+        const sides = [c.v.name, ov ? this._verName(ov) : T('ver_chk_now')];
+        for (let i = 0; i < list.length && mine(); i++) {
+          const ck = list[i];
+          try {
+            const [a, b] = [sideItems(A, run.items[i]), sideItems(B, run.items[i])];
+            const was = await run.side(i, { items: a, on: A.on, cfgs: A.cfgs }), now = await run.side(i, { items: b, on: B.on, cfgs: B.cfgs });
+            k.ones.push(Object.assign(cmpPut(ck, was, now), { sides }));
+          } catch (e) { k.ones.push({ id: ck.id, name: ck.name, at: ck.at, end: ck.at, c: ck, rows: ck.expect.map((x, j) => ({ x, i: j, outcome: 'cant', saved: null, edited: null })), diffs: [], first: null, unknown: [], unsure: errText(e), outcome: 'cant', sides }); }
+          k.i = i + 1;
+          draw();
+          await this._clock.sleep(0);
+        }
+        if (!mine()) return;
+        k.phase = 'done';
+      } catch (e) { if (!mine()) return; k.phase = 'err'; k.err = this._engWhy(e); }
+      draw();
+    },
+    // (0.39.0b9) ... tried with a check, a rule or a piece that is another now: tried again
+    _verChecksMoved() {
+      const c = this._verCmp, k = c && c.chk;
+      if (!k || this._$.modal.hidden || !this._$.modal.querySelector('.vcchk-box') || k.of === this._checksMark(c.label)) return;
+      c.chk = null;
+      this._ha.soft(this._verChecksRun(), 'today\'s saved checks tried on a version, again', null);
+    },
+    _verChecksHtml() {
+      const c = this._verCmp, k = c && c.chk, n = c ? this._checksOf(c.label).length : 0;
+      if (!c) return '';
+      const ov = c.otherId ? c.vs.find((x) => x.id === c.otherId) : null, other = ov ? this._verName(ov) : T('ver_chk_now_l'), name = c.v.name;
+      const sec = (phase, body) => `<section class="fbsec vcchk cmp" data-key="vcchk" data-phase="${phase}"><h4>${T('ver_chk_h')}</h4>${body}</section>`;
+      if (!n) return sec('none', `<p class="muted">${T('ver_chk_none')}</p>`);
+      if (!k) return sec('ask', `<p class="muted">${esc(P('ver_chk_lead', n, { name, other }))}</p><p class="muted">${T('ver_chk_of')}</p><p>${btn({ act: 'ver-cmp-checks', icon: 'mdi:play-box-multiple-outline', text: P('ver_chk_go', n) })}</p>`);
+      if (k.phase === 'run') return sec('run', `<p role="status">${esc(T('ver_chk_run', { i: k.i, n: k.n }))}</p><progress max="${k.n}" value="${k.i}" aria-label="${esc(T('ver_chk_h'))}"></progress>`);
+      if (k.phase === 'err') return sec('err', `<p role="status">${esc(T('ver_chk_err', { e: k.err }))}</p>`);
+      const rows = k.ones.flatMap((x) => x.rows), worst = cmpWorst(k.ones.map((x) => x.outcome).filter(Boolean));
+      const SAYS = { broken: T('ver_chk_s_broken', { name: esc(name), other: esc(other) }), fixed: T('ver_chk_s_fixed', { name: esc(name), other: esc(other) }), already: T('ver_chk_s_already'), cant: T('ver_chk_s_cant'), same: T('ver_chk_s_same'), idle: T('ver_chk_s_idle') };
+      // (0.39.0b11) differs: comes out the same in both, and something is done differently all the same: said, as Compare does
+      const told = k.ones.filter((x) => x.outcome && x.outcome !== 'same' && x.outcome !== 'idle'), differs = k.ones.filter((x) => !told.includes(x) && cmpDiffers(x)), calm = k.ones.length - told.length - differs.length;
+      const cards = told.map((x) => `<div class="vcone" data-check="${esc(x.id)}"><p class="cmpfck"><b>${esc(x.name)}</b></p><div class="cmprows">${x.rows.filter((r) => r.outcome !== 'same' && r.outcome !== 'idle').map((r) => this._cmpRowHtml(x, r)).join('')}</div></div>`).concat(differs.map((x) => `<div class="vcone" data-check="${esc(x.id)}"><p class="cmpfck"><b>${esc(x.name)}</b></p><p class="cmpdif">${this._cmpOutTag(x.outcome)}<span>${this._cmpDiffSays(x)}</span></p></div>`)).join('');
+      return sec('done', `<p class="vcsay" role="status" data-out="${esc(worst || '')}">${worst ? this._cmpOutTag(worst) + ' ' + SAYS[worst] : esc(T('ver_chk_s_same'))}${(worst === 'same' || worst === 'idle') && !differs.length ? ' ' + (cmpSame(k.ones) ? T('cmp_s_nodiff') : T('cmp_s_nodiff_cant')) : ''}</p>${rows.length > 1 ? `<p class="cmpcounts">${this._cmpCounts(rows)}</p>` : ''}${cards}${calm && cards ? `<p class="muted">${esc(P('cmp_far_calm_more', calm))}</p>` : ''}`);
     },
     // why something only leaves the function, as the plan says it ({ code, fns | names })
     _verWhy(why) {
@@ -616,6 +713,15 @@ export const versionsPart = {
       if (why.code === 'also_in') return T('shared_also_in', { fns: (why.fns || []).join(', ') });
       if (why.code === 'used_by') return T('shared_used_by', { names: some(why.names || why.users) });
       return T('stays_unread');
+    },
+    // (0.39.0b10) the saved checks become the version's: which come back, which change and which go, by name, and the rules. "The saved
+    // checks come back too" was all it said, of a version from before there were any as well: then they all went
+    _verChecksSay(now, then) {
+      const own = (l) => new Map((l || []).filter((c) => c.id !== FN_RULES_ID).map((c) => [c.id, c])), a = own(now), b = own(then), rules = (l) => (l || []).find((c) => c.id === FN_RULES_ID);
+      const li = (l, text) => (l.length ? `<li>${text(l.length)} <span class="muted">${l.slice(0, 8).map((c) => esc(c.name)).join(', ')}${l.length > 8 ? ' …' : ''}</span></li>` : '');
+      const back = [...b.values()].filter((c) => !a.has(c.id)), as = [...b.values()].filter((c) => a.has(c.id) && canon(a.get(c.id)) !== canon(c)), gone = [...a.values()].filter((c) => !b.has(c.id));
+      const r0 = rules(now), r1 = rules(then), rl = canon((r0 && r0.expect) || []) === canon((r1 && r1.expect) || []) ? '' : `<li>${r1 && r1.expect.length ? T('ver_p_rules_as') : T('ver_p_rules_gone')}</li>`;
+      return li(back, (n) => P('ver_p_chk_back', n)) + li(as, (n) => P('ver_p_chk_as', n)) + li(gone, (n) => P('ver_p_chk_gone', n)) + rl || `<li>${T('ver_p_checks')}</li>`;
     },
     _verRestoreDlg() {
       const p = this._verPending, { v, plan } = p, snap = v.snapshot || {}, m = this._$.modal;
@@ -643,14 +749,14 @@ export const versionsPart = {
       const rejoin = plan.rejoin.filter((k) => !plan.unpark.includes(k));
       // what will change, in words: now against the version, but for what isn't written (a piece set up in YAML keeps
       // its config: only its on and off, and what the registry keeps of it, are the version's to set)
-      const plain = diffSnapshots(plan.now || {}, snap, { name: raw }), kept = new Set(plan.yaml.concat(plan.lost, plan.entry_gone, plan.ambiguous));
+      const plain = diffSnapshots(plan.now || {}, snap, { name: Object.assign((k) => raw(k), { act: this._says().act }) }), kept = new Set(plan.yaml.concat(plan.lost, plan.entry_gone, plan.ambiguous));
       plain.items = plain.items.map((it) => (kept.has(it.key) ? Object.assign({}, it, { lines: it.lines.filter((l) => l.area === 'on' || l.area === 'reg') }) : it)).filter((it) => it.lines.length);
       const nr = plan.warn && plan.warn.nodered, bps = (plan.warn && plan.warn.blueprints) || [];
       const notWhole = plan.taken.length || plan.held.length || plan.lost.length || plan.entry_gone.length;
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', cls: 'vrdlg', icon: 'mdi:restore', wide: true, title: `${T('ver_restore_h', { name: esc(this._verName(v)) })}` })}<p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>${p.moved ? `<div class="dwarn vmoved" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_replanned')}</span></div>` : ''}`
         + warn('vambig', [plan.ambiguous.length ? T('ver_p_ambiguous', { list: names(plan.ambiguous) }) : ''])
-        + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(rejoin, P('ver_p_rejoin', rejoin.length))}${line(plan.unpark, P('ver_p_unpark', plan.unpark.length))}${line(plan.on, P('ver_p_on', plan.on.length))}${line(plan.off, P('ver_p_off', plan.off.length))}${line(plan.values, P('ver_p_values', plan.values.length))}${line(plan.reg, P('ver_p_reg', plan.reg.length))}${line(sameCfg, P('ver_p_same', sameCfg.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${plan.checks ? `<li>${T('ver_p_checks')}</li>` : ''}${plan.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
+        + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(rejoin, P('ver_p_rejoin', rejoin.length))}${line(plan.unpark, P('ver_p_unpark', plan.unpark.length))}${line(plan.on, P('ver_p_on', plan.on.length))}${line(plan.off, P('ver_p_off', plan.off.length))}${line(plan.values, P('ver_p_values', plan.values.length))}${line(plan.reg, P('ver_p_reg', plan.reg.length))}${line(sameCfg, P('ver_p_same', sameCfg.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${plan.checks ? this._verChecksSay((plan.now || {}).checks, snap.checks) : ''}${plan.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
         + warn('vtaken', [
           plan.taken.length ? P('ver_p_taken', plan.taken.length, { list: plan.taken.map((k) => `${nm(k)} (${esc(k)})`).join(', ') }) : '',
           movedNamed.length ? P('ver_p_moved', movedNamed.length, { list: movedNamed.map((k) => `${nm(k)} (${esc(k)} → ${esc(plan.moved[k])})`).join(', ') }) : '',
@@ -675,7 +781,8 @@ export const versionsPart = {
         // automatic one (numbered, named for the version it is saved before)
         + (plan.saved_as ? `<div class="hint vsavedas">${T('ver_now_saved_as', { name: esc(this._verName(plan.saved_as)) })}</div>` : plan.auto_n == null ? '' : `<div class="hint vautosave">${T('ver_auto_first', { n: plan.auto_n })}</div>`)
         + [...doms].filter((d) => d === 'automation' || d === 'script').map((d) => this._yamlWarn(d)).join('')
-        + this._snapFreshNote()
+        // (0.39.0b8) one way back is said, the nearest: the snapshot taken first is said where neither of those is there
+        + (plan.saved_as || plan.auto_n != null ? '' : this._snapFreshNote())
         + `<div class="aval hint"></div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="ver-restore-go"${plan.ambiguous.length ? ' disabled' : ''}><span>${T('ver_restore')}</span></button></div></footer></div>`;
       // a replaced device: Home Assistant's own device picker, or a plain list if it isn't loaded
       m.querySelectorAll('.vdevpick').forEach((box) => {

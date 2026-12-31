@@ -1,5 +1,6 @@
-import { humanize, analyze, btn, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, helpBtn, localAt, P, Sandbox, SBX_PRELUDE, SBX_RAW, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHistory, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, T, toList, joinPart } from '../lib/index.js';
+import { asBegun, begun, startNew, newsOf, sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
+import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
 import { sandboxPartPanes } from './sandbox/panes.js';
 
@@ -69,6 +70,17 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-explore': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-stop': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ex-show': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-more': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-shake': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-keep': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-keep-go': () => this._sbxExKeepGo(),
+          'sbx-ex-rule': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-meant': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-back': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-from': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-one': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          // (0.39.0) from the function's Checks, with none yet: Explore finds scenarios to keep
+          'chk-explore': (el) => { this._ha.quiet(this._sbxExOpen(this._goFromHere(el)), 'the sandbox says what it couldn\'t do', null); },
           'sbx-cov-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-vars-close': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-break': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
@@ -87,23 +99,22 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-runbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-firebox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
         },
-        change: (t) => this._sbxChange(t),
+        change: (t) => { if (t.name === 'exkeep' || t.name === 'exkx') { this._sbxExKeepPick(t); return true; } return this._sbxChange(t); },
+        // (0.39.0b10) Explore, to come back to: what it found is there again (_sbxExBack)
+        places: { explore: { mode: 'sandbox', open: () => this._sbxExOpen() } },
         input: (t) => { if (t.classList && t.classList.contains('sbentf')) { this._sbxFind(t.value); return true; } return false; },
         leave: { sandbox: () => { this._sbxEnd(); this._testCondsSoon(0); } },
       };
     },
     _sbxOn() { return !!(this._sbx && this._sbx.eng && this._dw.state && this._dw.state.mode === 'sandbox'); },
-    // every time it opens: what the sandbox is for, and everything it can't do, to click through
+    // every time it opens: what the sandbox is, and what it can't show, under a fold (0.39.0b8: said once, and short)
     _sbxIntro() {
       const m = this._$.modal, li = (xs) => xs.map((x) => `<li>${x}</li>`).join(''), open = this._sbxOn();
       m.hidden = false;
       m.innerHTML = dialog({ help: 'sandbox#what-it-is-and-what-it-isnt',
         cls: 'sbxdlg', icon: 'mdi:flask-outline', title: T('sbxi_title'), lead: T('sbxi_lead'),
-        body: `<p>${T('sbxi_why')}</p>`
-          + `<div class="okbox"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${T('sbxi_safe')}</span></div>`
-          + `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('sbxi_bottom')}</span></div>`
-          + `<ul class="sbxs">${li([T('sbxi_s1'), T('sbxi_s2'), T('sbxi_s3')])}</ul>`
-          + fold({ title: T('sbxi_limits_h'), body: `<ol class="sbxl">${li([T('sbxi_l_board'), T('sbxi_l_devices'), T('sbxi_l_calls'), T('sbxi_l_triggers'), T('sbxi_l_ask'), T('sbxi_l_tpl'), T('sbxi_l_nodered'), T('sbxi_l_copy'), T('sbxi_l_time')])}</ol>` })
+        body: `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('sbxi_bottom')}</span></div>`
+          + fold({ title: T('sbxi_limits_h'), body: `<ol class="sbxl">${li([T('sbxi_l_board'), T('sbxi_l_devices'), T('sbxi_l_calls'), T('sbxi_l_triggers'), T('sbxi_l_ask'), T('sbxi_l_nodered'), T('sbxi_l_copy'), T('sbxi_l_time')])}</ol>` })
           + `<label class="chk"><input type="checkbox" name="sbxwhole"${this._data.ui.sbxWhole ? ' checked' : ''}>${T('sbxi_whole')}</label>`
           + `<label class="chk"><input type="checkbox" name="sbxskip"${this._data.ui.sbxIntro === false ? ' checked' : ''}>${T('sbxi_skip')}</label>`,
         // already open: the dialog is to read again, and its button keeps the ticks
@@ -116,12 +127,13 @@ export const sandboxPart = joinPart('sandbox', {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
       this._capture = null;
-      // tune: opened from a Tune panel's Try in sandbox; its ← goes back to the changes (0.24.0)
+      // tune: on what is changed in Edit, which keeps it (0.24.0). from: the place it was opened from, for its ←
+      this._goFrom(opt.from, 'sandbox');
       const dw = this._dw.open('sandbox', opt.tune ? { tune: opt.tune } : opt.studio ? { studio: true } : {});
       this._clearLit(true);
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${opt.tune ? btn({ kind: 'icon', act: 'tune-back', icon: 'mdi:arrow-left', label: T('tune_back') }) : opt.studio ? btn({ kind: 'icon', act: 'tw-back', icon: 'mdi:arrow-left', label: T('tw_back_studio') }) : ''}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtw"><span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="sbcmp" hidden></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
       this._$.board.classList.add('sbx');
       this._$.sbxpill.hidden = false;
       this._fitLitbar();
@@ -153,27 +165,24 @@ export const sandboxPart = joinPart('sandbox', {
       if (this._data.ui.sbxWhole && !check) (await this._sbxReach(ids, cfgs)).forEach((k) => outside.add(k));
       const more = [...outside], moreCfgs = await Promise.all(more.map((k) => this._fetchConfig(k)));
       more.forEach((k, i) => { if (moreCfgs[i]) { ids.push(k); cfgs.push(moreCfgs[i]); } });
-      const g = { label, asks: [], tplN: 0, pre: check ? check.answers.slice() : [], outside, extra: extra || null };
+      const g = { label, asks: [], pre: check ? check.answers.slice() : [], outside, extra: extra || null };
       // what you do from here, so the run can be kept as a check: the states it starts from, the clock, the steps
-      const now = check ? check.at : Date.now(), states = Object.assign({}, this._hass.states);
+      const now = check ? check.at : Math.ceil(Date.now() / 1000) * 1000, states = this._bench.states();
       extras.forEach((x) => {
-        if (x.cfg && !states[x.id]) states[x.id] = { entity_id: x.id, state: 'off', attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' }, last_changed: new Date(now).toISOString(), last_updated: new Date(now).toISOString(), context: {} };
+        if (x.cfg && !states[x.id]) states[x.id] = asBegun(x.id, startNew({ attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' } }, 'off'), now);
         if (x.state) states[x.id] = x.state;
       });
       // (0.37.0rc3) a saved version's sandbox starts with its automations on and off as the version has them
       const verOff = [];
       if (this._ver && !check) Object.entries((this._ver.snap && this._ver.snap.items) || {}).forEach(([k, it]) => {
         if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || !states[k] || !(states[k].state === 'on' || states[k].state === 'off')) return;
-        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });
+        if ((states[k].state === 'on') !== it.on) states[k] = asBegun(k, startNew(states[k], it.on ? 'on' : 'off'), now);
         if (!it.on) verOff.push(k);
       });
       // (0.37.2, N43) as captured: attributes and all (none captured: none, as a saved check is replayed), at the
       // check's own time; nothing of the home now is mixed in (its attributes, its times, its context)
-      if (check) {
-        const when = new Date(check.at || now).toISOString();
-        Object.entries(check.start).forEach(([k, v]) => { const was = states[k] || {}; states[k] = { entity_id: was.entity_id || k, state: v.state, attributes: v.attributes || {}, last_changed: v.last_changed || when, last_updated: v.last_updated || v.last_changed || when }; });
-      }
-      g.rec = { at: now, start: this._checkStart(states), items: ids.slice(), steps: [], answers: [] };
+      if (check) Object.assign(states, begun(states, check.start, now, ids).states);
+      g.rec = { at: now, items: ids.slice(), steps: [], answers: [] };
       const resolve = (ref) => {
         if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id);
         const t = this._tgt.get(ref);
@@ -181,7 +190,7 @@ export const sandboxPart = joinPart('sandbox', {
       };
       // the engine's settings, kept: rewinding makes a new one from the same start, and so does the explorer (0.11.2)
       // the helpers that follow what they read: their rules, asked now if the board let go of them (a config changed)
-      const derived = this._model ? await this._followRules(this._model.nodes, states) : {};
+      const derived = await this._followRules(label, ids.map((id, i) => [id, cfgs[i]]), (check ? Object.keys(check.start).concat((check.expect || []).flatMap(expEnts)) : []).concat(this._fnRules(label).flatMap(expEnts)), states);
       extras.forEach((x) => { if (x.derived) derived[x.id] = x.derived; });
       // the triggers of the function's devices (0.13.0): every one the Press row can offer, and MQTT ones' topics
       const dt = await this._devTrigs(this._sbxDevIds(cfgs));
@@ -192,18 +201,21 @@ export const sandboxPart = joinPart('sandbox', {
       const wholeNote = (outside.size ? [P('sbx_whole_n', outside.size, { list: [...outside].map((k) => this._boxName(k)).join(', ') })] : [])
         .concat(verOff.length ? [P('sbx_ver_off', verOff.length, { list: verOff.map((k) => this._boxName(k)).join(', ') })] : []);
       g.opts = {
-        states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote,
-        tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
-        name: (id) => this._boxName(id), condText: (c) => condText(c, (x) => this._boxName(x)), onLog: () => this._sbxLogged(),
+        states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote, bench: this._bench, full: true,
+        ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
+        name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()), onLog: () => this._sbxLogged(),
         entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), actText: (a) => this._actText(a),
         onPause: () => this._renderSbx(),
         derived, devMqtt: dt.mqtt, pressMore: (t) => this._pressMore(t), zwave: zw, devOf: (e) => this._devOfEnt(e),
       };
       g.eng = new Sandbox(g.opts);
       g.tab = (dw && dw.tab0) || 'tl';
-      if (dw) delete dw.tab0;
-      this._sbx = g;
-      await g.eng.start();
+      if (dw && dw.tab0) { g.view = 'see'; delete dw.tab0; }
+      if (check) { g.split = true; g.view = 'see'; }
+      // (nothing can be done on it until Home Assistant's engine has taken the configs: the buttons of the one before it wait too)
+      this._sbx = g; g.busy = true;
+      if (this._$.drawer.querySelector('.sbctl button')) this._renderSbx();
+      try { await g.eng.start(); } catch (e) { this._sbxFailed(g, e); } finally { g.busy = false; }
     },
     // an action in a few words, for step-through and coverage
     _actText(a) {
@@ -242,13 +254,14 @@ export const sandboxPart = joinPart('sandbox', {
       g.ended = true;
       g.asks.forEach((a) => a.res(false));
       g.asks = [];
-      if (g.eng) { g.eng.stopAll(); g.eng.resumeAll(); }
       g.speed = 0; g.exStop = true;
       this._clock.cancel('sbxplay');
       this._sbx = null;
       this._$.board.classList.remove('sbx');
       this._$.sbxpill.hidden = true;
       this._clearLit(true);
+      // (what its last flow lit on the board goes with it: the boxes stayed lit after the sandbox was closed)
+      this._applyFocus();
       this._refreshStates();
       this._renderNodebar();
       this._renderLegend();
@@ -443,8 +456,65 @@ export const sandboxPart = joinPart('sandbox', {
     async _sbxHistory(kind, period) {
       const g = this._sbx;
       if (!g || g.busy || this._ver) return;
-      const { from, to } = period || this._sbxPeriod(kind), known = (x) => this._known(x), reads = new Set(), writes = new Set();
-      g.opts.items.forEach((it) => {
+      const { from, to } = period || this._sbxPeriod(kind), H = this._sbxHistOf(g.opts.items), { inputs, outputs, autos, capped } = H;
+      g.busy = true;
+      this._renderSbx();
+      let hist;
+      let past;
+      const hears = sbxHears(g.opts.items);
+      try { [hist, past] = await Promise.all([H.read(from, to), this._sbxPastOf(hears, from, to, H.whose)]); }
+      catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
+      g.busy = false;
+      if (this._sbx !== g) return;
+      const pe = sbxPast(past, hears, g.opts.items), h = sbxHistory(hist, { inputs, outputs, autos, scripts: H.scripts, from, to, events: pe.events, starts: pe.starts, whose: past ? past.whose : {}, short: this._sbxPastEnd(past) });
+      // from the home as it was then, the same automations (and outside ones, whole home), the real changes in order
+      const dw = this._dw.state;
+      await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);
+      const g2 = this._sbx;
+      if (!g2 || g2 === g || this._dw.state !== dw) return;
+      this._renderSbxCtl();
+      const taken = new Set();
+      await this._sbxDo(async (e) => { for (const st of h.steps) { if (sbxOwn(e, st, taken)) continue; this._sbxRec(st); await sbxDoStep(e, st); } }, true);
+      if (this._sbx !== g2) return;
+      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, cover: h.cover, startsOf: h.startsOf, kept: past ? sbxHeardFrom(hears, past, from) : [], past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
+      g2.tab = 'tl';
+      this._renderSbxCtl();
+      this._renderSbx();
+    },
+    // what history a set of automations and scripts goes by: { inputs: what they read, outputs: what they only change,
+    // autos, scripts (whether one of them was running as it began), capped, read(from, to) → Home Assistant's history of all of it }. more: these read too (what a rule is about)
+    // (0.39.0) what isn't a state, as the recorder has it (the integration reads it: pastevents.py), or null when nobody could
+    // ask. hears: sbxHears
+    // (0.39.0b11) as many as the integration answers for at once are asked at a time: none is left out without a word. (0.39.0b12) One
+    // message that listeners in two of those askings are about comes with both, and is one: by its number (n: heard.py), since two that
+    // read alike and came together can be two
+    // ents (0.39.0b16): the entities whose changes it is asked about too: whose doing each was (whose)
+    async _sbxPastOf(hears, from, to, ents = []) {
+      const all = { events: [], starts: [], until: null, left_out: [], heard: { items: [], since: {} }, whose: {}, from: from / 1000 };
+      if (!hears.types.length && !hears.ask.length && !ents.length) return all;
+      if (this._storeMode !== 'shared') return null;
+      for (let i = 0; i * 100 < hears.types.length || i * 500 < hears.ask.length || i * 300 < ents.length; i++) {
+        const r = await this._ws({ type: 'functions_board/past_events', start: from / 1000, end: to / 1000, event_types: hears.types.slice(i * 100, i * 100 + 100), automations: hears.ask.slice(i * 500, i * 500 + 500), entities: ents.slice(i * 300, i * 300 + 300) },
+          { optional: 'without them the replay has states only, and says so', fallback: null });
+        if (!r) return null;
+        const h = r.heard || { items: [], since: {} };
+        all.events.push(...r.events); all.starts.push(...r.starts); all.left_out.push(...r.left_out.filter((x) => !all.left_out.includes(x))); h.items.forEach((x) => { const had = x.n != null && all.heard.items.find((y) => y.n === x.n); if (!had) all.heard.items.push(x); else if (had.who || x.who) had.who = [...new Set([...(had.who || []), ...(x.who || [])])]; }); Object.assign(all.heard.since, h.since); Object.assign(all.whose, r.whose);
+        if (r.until != null) all.until = Math.min(all.until == null ? Infinity : all.until, r.until);
+      }
+      [all.events, all.starts].forEach((l) => l.sort((a, b) => a.t - b.t));
+      return all;
+    },
+    // up to when all of it was read (ms), where there was more than could be; null: to the end. The integration's own word
+    // (pastevents.py): what is there says nothing of where it stops
+    _sbxPastEnd(past) { return past && past.until != null ? Math.floor(past.until * 1000) : null; },
+    // what the replay can't say of what isn't a state, in words. x: { id, why } (sbxPast)
+    _sbxPastSays(x) {
+      const name = esc(/^automation\.|^script\./.test(x.id) ? this._boxName(x.id) : x.id);
+      return { unread: () => T('past_unread', { name }), called: () => T('past_called', { name }), sender: () => T('past_sender', { name }), left: () => T('past_left', { name }), loose: () => T('past_loose', { name }), big: () => T('past_big', { name }), carried: () => T('past_carried', { name }), which: () => T('past_which', { name }), method: () => T('past_method', { name }), opened: () => T('past_opened', { name, what: [x.what.filter((m) => m !== 'far').join(', '), x.what.includes('far') ? T('past_far') : ''].filter(Boolean).join(', ') }), stopped: () => T('past_stopped', { name }), hand: () => T('past_hand', { name }), apart: () => T('past_apart', { name }) }[x.why]();
+    },
+    _sbxHistOf(items, more = []) {
+      const known = (x) => this._known(x), reads = new Set(more), writes = new Set();
+      items.forEach((it) => {
         if (!it.cfg) return;
         analyze(it.cfg, it.id.startsWith('script.'), known).refs.forEach((r) => {
           const set = r.role === 'trigger' || r.role === 'condition' ? reads : r.role === 'action' ? writes : null;
@@ -452,31 +522,26 @@ export const sandboxPart = joinPart('sandbox', {
         });
       });
       const have = (k) => !!this._hass.states[k] && !/^(automation|script)\./.test(k);
-      const inputs = [...reads].filter(have).slice(0, 300), outputs = [...writes].filter((k) => have(k) && !reads.has(k)).slice(0, 300);
-      const autos = g.opts.items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id);
+      const ins = [...reads].filter(have), outs = [...writes].filter((k) => have(k) && !reads.has(k)), inputs = ins.slice(0, 300), outputs = outs.slice(0, 300);
+      const autos = [...new Set(items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id))], scripts = items.map((x) => x.id).filter((id) => id.startsWith('script.') && !!this._hass.states[id]);
       // (0.37.2, N11, N43) with their attributes, outputs too: what the replay starts from is the state as it was
-      const ask = (ids) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
+      const ask = (ids, from, to) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
         include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false }) : Promise.resolve({}));
-      g.busy = true;
-      this._renderSbx();
-      let hist;
-      try { const [a, b] = await Promise.all([ask(inputs.concat(autos)), ask(outputs)]); hist = Object.assign({}, a, b); }
-      catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
-      g.busy = false;
-      if (this._sbx !== g) return;
-      const h = sbxHistory(hist, { inputs, outputs, autos, from, to });
-      // from the home as it was then, the same automations (and outside ones, whole home), the real changes in order
-      const dw = this._dw.state;
-      await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);
-      const g2 = this._sbx;
-      if (!g2 || g2 === g || this._dw.state !== dw) return;
-      this._renderSbxCtl();
-      await this._sbxDo(async (e) => { for (const st of h.steps) { this._sbxRec(st); await sbxDoStep(e, st); } }, true);
-      if (this._sbx !== g2) return;
-      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, capped: [...reads].filter(have).length > 300 || [...writes].filter((k) => have(k) && !reads.has(k)).length > 300, cmp: sbxCompare(h, g2.eng.log) };
-      g2.tab = 'tl';
-      this._renderSbxCtl();
-      this._renderSbx();
+      // (0.39.0b16) whose: those whose changes it is asked about, whose doing each was. What these set; and where one of them goes by a context, all of it.
+      // (Left out otherwise, for there can be tens of thousands: one that turns out to be gone by all the same is told as not known)
+      const ctx = items.some((it) => /context/.test(JSON.stringify(it.cfg || null)));
+      return { inputs, outputs, writes, whose: [...new Set([...writes, ...(ctx ? inputs : [])])], autos, capped: ins.length > 300 || outs.length > 300,
+        scripts, read: async (from, to) => { const [a, b, c] = await Promise.all([ask(inputs.concat(autos), from, to), ask(outputs, from, to), ask(scripts, from, from)]); return Object.assign({}, c, a, b); } };
+    },
+    // (0.39.0b11) under a fold, what the record has of each thing the replay went by: from when, how many changes; and of each
+    // automation how many of its starts were only known to have been, and from when what sets it off is kept. h: { from, cover,
+    // startsOf, kept: sbxHeardFrom's }; for the sandbox's own replay and for Compare's
+    _sbxCovFold(h) {
+      const o = { tz: this._hass.config && this._hass.config.time_zone }, t = (ms) => esc(`${dayText(ms, Object.assign({ weekday: true }, o))}, ${timeText(ms, Object.assign({ secs: 'if' }, o))}`), li = (id, w) => `<li data-key="${esc(id)}"><b title="${esc(id)}">${esc(this._boxName(id))}</b>: ${w}</li>`, ORDER = ['none', 'late', 'yes'];
+      const ins = (h.cover || []).filter((x) => x.id !== 'sun.sun').sort((a, b) => ORDER.indexOf(a.known) - ORDER.indexOf(b.known) || this._boxName(a.id).localeCompare(this._boxName(b.id)));
+      const n = (x) => (x.n ? P('sbx_rec_n', x.n) : T('sbx_rec_0')), kept = h.kept || [], autos = [...new Set((h.startsOf || []).map((x) => x.id).concat(kept.map((x) => x.id)))];
+      const of = (id) => { const s = (h.startsOf || []).find((x) => x.id === id), KIND = { mqtt: T('sbx_rec_mqtt'), trace: T('sbx_rec_trace') }; return [s ? P('sbx_rec_starts', s.n) : '', ...kept.filter((x) => x.id === id).map((x) => (x.t == null ? T('sbx_rec_never', { what: KIND[x.kind] }) : T('sbx_rec_since', { what: KIND[x.kind], t: t(x.t) })))].filter(Boolean).join(' '); };
+      return ins.length || autos.length ? fold({ key: 'hist-cover', title: T('sbx_rec_h'), body: `<ul class="sbxcov">${ins.map((x) => li(x.id, x.known === 'none' ? T('sbx_rec_none') : x.known === 'late' ? T('sbx_rec_late', { t: t(x.first), what: n(x) }) : n(x))).join('')}${autos.map((id) => li(id, of(id))).join('')}</ul>` }) : '';
     },
     // how the replay compares, over the timeline
     _sbxHistPane() {
@@ -490,14 +555,14 @@ export const sandboxPart = joinPart('sandbox', {
       // it ran on the automations as they are now
       const known = H.known || {}, late = Object.keys(known).filter((k) => known[k] === 'late'), gone = Object.keys(known).filter((k) => known[k] === 'none');
       const names = (ks) => ks.slice(0, 4).map(nm).join(', ') + (ks.length > 4 ? ', …' : '');
-      const cover = [T('sbx_hist_approx'), gone.length ? P('sbx_hist_unrec', gone.length, { list: names(gone) }) : '', late.length ? P('sbx_hist_late', late.length, { list: names(late) }) : '', H.capped ? T('sbx_hist_capped') : ''].filter(Boolean).map((x) => `<p class="muted">${x}</p>`).join('');
+      const cover = [T('sbx_hist_approx'), gone.length ? P('sbx_hist_unrec', gone.length, { list: names(gone) }) : '', late.length ? P('sbx_hist_late', late.length, { list: names(late) }) : '', H.capped ? T('sbx_hist_capped') : '', H.starts ? P('past_starts', H.starts) : '', ...(H.past || []).map((x) => this._sbxPastSays(x))].filter(Boolean).map((x) => `<p class="muted">${x}</p>`).join('');
       const row = (x) => {
         const f = x.first;
         if (x.kind === 'runs') return `<li class="bad">${T('sbx_hist_runs_diff', { name: nm(x.id), real: f.real ? t(f.real.t) : T('sbx_hist_never'), here: f.here ? t(f.here.t) : T('sbx_hist_never'), nr: x.real.length, nh: x.here.length })}</li>`;
         return `<li class="bad">${T('sbx_hist_state_diff', { name: nm(x.id), real: f.real ? esc(this._fmtState(x.id, f.real.s)) + ' ' + t(f.real.t) : T('sbx_hist_nothing'), here: f.here ? esc(this._fmtState(x.id, f.here.s)) + ' ' + t(f.here.t) : T('sbx_hist_nothing') })}</li>`;
       };
-      return `<div class="sbhistp" role="status"><b>${P('sbx_hist_done', H.n, { from: t(H.from), to: t(H.to) })}</b>${H.cut ? ` <span class="warn">${T('sbx_hist_cut')}</span>` : ''}`
-        + cover
+      return `<div class="sbhistp" role="status"><b>${P('sbx_hist_done', H.n, { from: t(H.from), to: t(H.to) })}</b>${H.cut ? ` <span class="warn">${T('sbx_hist_cut', { t: t(H.until) })}</span>` : ''}`
+        + cover + this._sbxCovFold(H)
         + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : unrec.length || partly.length ? '' : `<p>${T('sbx_hist_same')}</p>`) + (unrec.length ? `<p class="warn">${P('sbx_hist_unrec_cmp', unrec.length, { list: names(unrec.map((x) => x.id)) })}</p>` : '') + (partly.length ? `<p class="warn">${P('sbx_hist_partly_cmp', partly.length, { list: names(partly.map((x) => x.id)) })}</p>` : '') + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
         + '</div>';
     },
@@ -507,8 +572,6 @@ export const sandboxPart = joinPart('sandbox', {
       const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;
       this._sbxKeep();
       this._sbx.asks.forEach((a) => a.res(false));
-      this._sbx.eng.stopAll();
-      this._sbx.eng.resumeAll();
       this._sbx.speed = 0; this._sbx.exStop = true;
       this._clock.cancel('sbxplay');
       this._clearLit(true);
@@ -540,9 +603,9 @@ export const sandboxPart = joinPart('sandbox', {
     // (0.37.0rc3) a number moved to a value over a time, in ten steps: one thing done, each step recorded
     async _sbxRamp() {
       const d = this._$.drawer, g = this._sbx, id = (d.querySelector('.sbramp') || {}).value, to = parseFloat((d.querySelector('.sbrampto') || {}).value), ms = +((d.querySelector('.sbrampms') || {}).value);
-      const from = id && g.eng.get(id) ? parseFloat(g.eng.get(id).state) : NaN;
+      const from = id && g.eng.shown(id) ? parseFloat(g.eng.shown(id).state) : NaN;
       if (!isFinite(from) || !isFinite(to) || !(ms > 0)) { this._toast(T('sbx_ramp_bad')); return; }
-      const N = 10, dec = Math.max((String(g.eng.get(id).state).split('.')[1] || '').length, (String(to).split('.')[1] || '').length, 1);
+      const N = 10, dec = Math.max((String(g.eng.shown(id).state).split('.')[1] || '').length, (String(to).split('.')[1] || '').length, 1);
       await this._sbxDo(async (e) => {
         for (let i = 1; i <= N; i++) {
           const a = { op: 'advance', ms: Math.round(ms / N) }, b = { op: 'set', id, state: (from + (to - from) * i / N).toFixed(dec) };
@@ -561,42 +624,11 @@ export const sandboxPart = joinPart('sandbox', {
       if (!this._sbxOn()) return;
       await this._sbxHistory('at', { from: t - 60e3, to: Math.min(Date.now(), t + 15 * 60e3) });
     },
-    // Home Assistant renders the template, pointed at the sandbox's states and clock (sbxRewrite)
-    // the engine that asks (the open sandbox's, or a saved check's being replayed) is the one whose states are read.
-    // opt.raw: the text as rendered, as Home Assistant's MQTT platforms take it (render_template would read "64.0" as
-    // the number 64; marked at both ends it stays text)
-    async _sbxTpl(t, vars, engine, opt) {
-      const g = this._sbx, eng = engine || (g && g.eng);
-      if (!eng) return { ok: false, err: 'closed' };
-      if (this._asFn == null) this._asFn = await this._sbxAsFn();
-      if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
-      if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
-      const rw = sbxRewrite(t), fb_s = {};
-      const add = (id) => { const s = eng.get(id); if (s) fb_s[id] = { state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated }; };
-      eng.changed.forEach((v, id) => add(id));
-      for (const x of String(t).matchAll(ENTITY_RE)) add(x[0]);
-      if (opt && opt.override) Object.entries(opt.override).forEach(([id, s]) => { if (s) fb_s[id] = { state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated }; });
-      let variables = {};
-      try { variables = JSON.parse(JSON.stringify(vars || {})); } catch (e) { /* only what can be sent */ }
-      Object.assign(variables, { fb_s, fb_t: new Date(eng.now).toISOString() });
-      if (g && eng === g.eng) g.tplN++;
-      const raw = !!(opt && opt.raw);
-      try {
-        const v = await this._renderRaw(SBX_PRELUDE + (raw ? SBX_RAW + rw.text + SBX_RAW : rw.text), variables);
-        return { ok: true, value: raw ? String(v).slice(SBX_RAW.length, -SBX_RAW.length) : v, partly: rw.leftovers };
-      } catch (e) { return { ok: false, err: errText(e) }; }
-    },
-    // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What
-    // if): the same stand-ins, with no sandbox open. states: { entity_id: { state, attributes, last_changed, last_updated } }
+    // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What if), with no sandbox open.
+    // states: { entity_id: { state, attributes, last_changed, last_updated } }
     async _sbxTplIf(t, states, vars) {
-      if (this._asFn == null) this._asFn = await this._sbxAsFn();
-      if (this._asFn === null) return { ok: false, err: T('sbx_tpl_retry') };
-      if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
-      const rw = sbxRewrite(t);
-      let variables = {};
-      try { variables = JSON.parse(JSON.stringify(vars || {})); } catch (e) { /* only what can be sent */ }
-      Object.assign(variables, { fb_s: states, fb_t: new Date().toISOString() });
-      try { return { ok: true, value: await this._renderRaw(SBX_PRELUDE + rw.text, variables), partly: rw.leftovers }; } catch (e) { return { ok: false, err: errText(e) }; }
+      const eng = new Sandbox({ bench: this._bench, states: Object.assign(this._bench.states(), states), items: [], now: Date.now(), tz: this._hass.config && this._hass.config.time_zone });
+      try { return await eng.render(t, vars); } catch (e) { return { ok: false, err: T('sbx_bench_no', { e: errText(e) }) }; }
     },
     // what the sandbox can't know, answered by you
     _sbxAsk(q) {
@@ -652,15 +684,19 @@ export const sandboxPart = joinPart('sandbox', {
     },
     // what one thing you did came to, in a sentence: what it started, what it changed, what it left waiting
     _sbxSum(act) {
-      const g = this._sbx, log = g.eng.log.filter((e) => e.id >= act.a && e.id <= act.b), nm = (k) => this._boxName(k);
+      const g = this._sbx, log = newsOf(g.eng.log).filter((e) => e.id >= act.a && e.id <= act.b), nm = (k) => this._boxName(k);
       const started = [...new Set(log.filter((e) => e.kind === 'trigger').map((e) => e.key))];
       const changed = new Map();
-      log.filter((e) => e.kind === 'state' && e.by !== 'you').forEach((e) => changed.set(e.key, e.to));
+      // (each as it came out of it: the state it was left in, where that changed; where it stayed as it was, what of it did.
+      // A timer started and then restarted became active: that is what came of it, not that it was last restarted)
+      const moved = new Set(), sets = new Map();
+      log.filter((e) => e.kind === 'state' && e.by !== 'you').forEach((e) => { if (attrOnly(e)) sets.set(e.key, Object.assign(sets.get(e.key) || {}, e.attrs)); else { moved.add(e.key); changed.set(e.key, ` → ${e.to}`); } });
+      sets.forEach((a, k) => { if (!moved.has(k)) changed.set(k, `: ${Object.entries(a).map(([n, v]) => `${n.replace(/_/g, ' ')} → ${v}`).join(', ')}`); });
       const due = g.eng.pending().filter((x) => x.at > g.eng.now);
       const list = (xs, n) => xs.slice(0, n).join(', ') + (xs.length > n ? ' ' + T('sbx_sum_more', { n: xs.length - n }) : '');
       const parts = [];
       parts.push(started.length ? P('sbx_sum_started', started.length) + ': ' + list(started.map(nm), 3) : T('sbx_sum_none'));
-      if (changed.size) parts.push(T('sbx_sum_changed', { what: list([...changed].map(([k, v]) => `${nm(k)} → ${v}`), 3) }));
+      if (changed.size) parts.push(T('sbx_sum_changed', { what: list([...changed].map(([k, v]) => `${nm(k)}${v}`), 3) }));
       if (log.some((e) => e.kind === 'pause')) parts.push(T('sbx_sum_paused'));
       else if (due.length) parts.push(T('sbx_sum_next', { what: due[0].label, t: this._sbxWhen(due[0].at) }));
       return parts.join('; ') + '.';
@@ -674,14 +710,13 @@ export const sandboxPart = joinPart('sandbox', {
       g.busy = true;
       g.speed = 0; this._clock.cancel('sbxplay');
       g.asks.forEach((a) => a.res(false)); g.asks = [];
-      g.eng.stopAll(); g.eng.resumeAll();
       this._clearLit(true);
       this._renderSbx();
       g.pre = answers; g.rec.steps = []; g.rec.answers = []; g.acts = []; g.lastAdv = null; g.sel = null; g.hist = null;
       const eng = g.eng = new Sandbox(g.opts);
       eng.breaks = breaks;
-      await eng.start();
       try {
+        await eng.start();
         for (const st of steps) {
           const from = eng.seq, step0 = g.rec.steps.length;
           g.rec.steps.push(st);
@@ -689,7 +724,7 @@ export const sandboxPart = joinPart('sandbox', {
           await eng.settle();
           if (eng.seq > from) { const act = { a: from + 1, b: eng.seq, step0 }; act.sum = this._sbxSum(act); g.acts.push(act); }
         }
-      } finally { g.busy = false; }
+      } catch (e) { this._sbxFailed(g, e); } finally { g.busy = false; }
       // how devices answer comes back with your steps (it's one of them); breakpoints and stepping stay as they were
       eng.stepping = stepping;
       if (this._sbx !== g) return;
@@ -698,4 +733,4 @@ export const sandboxPart = joinPart('sandbox', {
       this._refreshStates();
       this._toast(steps.length ? P('sbx_rewound', steps.length) : T('sbx_rewound_0'));
     },
-}, sandboxPartControls, sandboxPartFlow, sandboxPartPanes);
+}, sandboxPartControls, sandboxPartExplore, sandboxPartFlow, sandboxPartPanes);

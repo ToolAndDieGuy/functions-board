@@ -1,4 +1,4 @@
-import { NH, NW, ROLE_RANK, SAME_ORIGIN, T, errText, nrGroups, toList } from '../lib/index.js';
+import { NH, NW, ROLE_RANK, SAME_ORIGIN, T, errText, nrGroups, toList, dayText, timeText } from '../lib/index.js';
 
 export const noderedPart = {
     /* ======================================================================================================
@@ -51,7 +51,7 @@ export const noderedPart = {
             // not let in (yet, or any more): the flows last read here, if any, until Node-RED is opened
             const kept = await this._ws({ type: 'functions_board/nodered' }, { fallback: null }).then((x) => x && x.kept);
             const ok = kept && kept.slug === app.slug && Array.isArray(kept.groups) ? kept : null;
-            const when = ok ? new Date(ok.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+            const when = ok ? `${dayText(ok.at)}, ${timeText(ok.at, { secs: false })}` : '';
             return done({ base, slug: app.slug, need: true, groups: ok ? ok.groups : [], asOf: ok ? ok.at : null,
               err: ok ? T('node_red_flows_as_of', { when }) : T('open_node_red_once_so_the') });
           }

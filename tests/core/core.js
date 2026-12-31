@@ -9,16 +9,25 @@ const { FakeHA, HAError } = require('../board/fake-ha');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-// one process a test worker, kept between tests: only its first core is slow
+// one process a test worker, kept between tests (only its first core is slow), and a new one after so many cores. Every core there was
+// stayed, 15 MB and more each: four hundred in a row (the random sequences of the weekly jitter job) came to 12 GB of old cores beside the
+// browsers, and GitHub's machine shut down under them five times in all. (0.39.0b16) Two things held them, both left by Home Assistant to
+// its process ending: what a stopped core still had to do later, and the web server's memory of every app a page had asked something
+// through. host.py's `stop` ends both. About 3 MB a test still stays, so the new process after forty stays too
+const CORES = 40;
 class Host {
-  constructor() {
-    this.p = spawn(path.join(ROOT, 'venv314', 'bin', 'python'), [path.join(__dirname, 'host.py')], { cwd: ROOT });
-    this.n = 0; this.waiting = new Map(); this.log = [];
-    readline.createInterface({ input: this.p.stdout }).on('line', (l) => { const r = JSON.parse(l), w = this.waiting.get(r.id); this.waiting.delete(r.id); if (r.ok) w.ok(r.result); else w.no(new Error('core: ' + r.error)); });
-    readline.createInterface({ input: this.p.stderr }).on('line', (l) => { this.log.push(l); if (this.log.length > 2000) this.log.shift(); });
-    this.p.on('exit', (c) => { for (const w of this.waiting.values()) w.no(new Error(`the core's process ended (${c}): ${this.log.slice(-8).join(' | ')}`)); });
+  constructor() { this.log = []; this.cores = 0; this.begin(); }
+  begin() {
+    const p = this.p = spawn(path.join(ROOT, 'venv314', 'bin', 'python'), [path.join(__dirname, 'host.py')], { cwd: ROOT }), waiting = this.waiting = new Map();
+    this.n = 0;
+    readline.createInterface({ input: p.stdout }).on('line', (l) => { const r = JSON.parse(l), w = waiting.get(r.id); waiting.delete(r.id); if (r.ok) w.ok(r.result); else w.no(new Error('core: ' + r.error)); });
+    readline.createInterface({ input: p.stderr }).on('line', (l) => { this.log.push(l); if (this.log.length > 2000) this.log.shift(); });
+    p.on('exit', (c) => { for (const w of waiting.values()) w.no(new Error(`the core's process ended (${c}): ${this.log.slice(-8).join(' | ')}`)); });
   }
-  ask(what, args = {}) { return new Promise((ok, no) => { const id = ++this.n; this.waiting.set(id, { ok, no }); this.p.stdin.write(JSON.stringify({ id, do: what, with: args }) + '\n'); }); }
+  ask(what, args = {}) {
+    if (what === 'open' && this.cores++ && (this.cores - 1) % CORES === 0) { this.stop(); this.begin(); }
+    return new Promise((ok, no) => { const id = ++this.n; this.waiting.set(id, { ok, no }); this.p.stdin.write(JSON.stringify({ id, do: what, with: args }) + '\n'); });
+  }
   stop() { this.p.stdin.end(); }
 }
 
@@ -48,6 +57,8 @@ class Conn {
 // the page's own waits (a redraw a moment after a change, a save a moment after an edit) kept by when they are due, so that
 // catching up runs them now, in the order they would have come, instead of a test waiting for them. A wait of SOON or less
 // is the board catching up; a longer one is a message left to be read or a look now and then, and keeps its real time.
+// (0.39.0b11) So does what waits for the person: with a field in hand, another device's change is put off and looked at again until the
+// field is let go of (_onShared, the wait "remote"). Run as catching up, it never ended: a dialog open, and "the board didn't settle".
 const SOON = 2000;
 const WAITS = `(() => {
   const set = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window), waits = new Map();
@@ -55,7 +66,9 @@ const WAITS = `(() => {
   window.clearTimeout = (id) => { waits.delete(id); clear(id); };
   window.__fbWaits = (ms) => [...waits.values()].filter((w) => w.ms === ms).length;
   window.__fbCatchUp = async (upto = ${SOON}) => {
-    let n = 0; const ready = () => [...waits].filter(([, w]) => w.ms <= upto).sort((a, b) => a[1].due - b[1].due);
+    let n = 0; const b = document.querySelector('functions-board');
+    const inHand = () => { const at = b && b.shadowRoot && b.shadowRoot.activeElement, w = at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) && b._clock._w.get('remote'); return w ? w.id : null; };
+    const ready = () => { const not = inHand(); return [...waits].filter(([id, w]) => w.ms <= upto && id !== not).sort((a, b) => a[1].due - b[1].due); };
     for (let l; (l = ready()).length && n < 50; n++) { const [id, w] = l[0]; clear(id); w.run(); await null; }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     return n + ready().length;
@@ -94,12 +107,14 @@ class Core extends FakeHA {
     this.config = await this.conn.ask({ type: 'get_config' }); this.services = await this.conn.ask({ type: 'get_services' });
     this.panel = (await this.conn.ask({ type: 'get_panels' })).functions;
   }
+  // no board is open any more: what one of them would do by itself, nobody does
+  async noBoards() { for (const p of [...this.pages]) await p.context().close(); await this.settled(); }
   // Home Assistant stopped and started again on what it has on the disk. cut: the power went, so its own record of what was
   // on and off is the one it last wrote by itself (it does every 15 minutes). The board's pages are closed first: a page
   // left open over it is another matter
   async restart({ cut = false } = {}) {
     await this.settled();
-    for (const p of [...this.pages]) await p.context().close();
+    await this.noBoards();
     this.conn.close();
     Object.assign(this, await this.host.ask('restart', { cut }));
     await this.connect();
@@ -107,6 +122,10 @@ class Core extends FakeHA {
   }
   // Home Assistant's own record of what is on and off, written now (it writes it every 15 minutes, and as it stops)
   async recorded() { await this.settled(); await this.host.ask('record'); }
+  // how much of the Home Assistants that were stopped here is still to happen (none: each went as its process ending takes it)
+  stopped() { return this.host.ask('stopped'); }
+  // how many Home Assistants there are in the tests' process (two at most: the one in use, and one it still points at itself)
+  cores() { return this.host.ask('cores'); }
   // the page's files from the address this Home Assistant gives them, so what these suites open is what a browser is sent:
   // the page and its worker as one file each (joined.py)
   async _file(rel) {
@@ -141,7 +160,7 @@ class Core extends FakeHA {
   ws(m) { return this.conn.ask(m); }
   service(domain, service, data, target) { return this.conn.ask({ type: 'call_service', domain, service, service_data: data || {}, ...(target ? { target } : {}) }); }
   async api(method, p, body) {
-    const r = await fetch(`${this.url}/api/${p}`, { method, headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const r = await fetch(`${this.url}/api/${p}`, { method, headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }, body: body == null ? undefined : JSON.stringify(body) });
     const text = await r.text(); let out = text;
     try { out = JSON.parse(text); } catch (e) { /* an answer that is only words */ }
     if (!r.ok) throw new HAError(r.status === 404 ? 'not_found' : 'api_' + r.status, (out && out.message) || text || String(r.status));
@@ -153,6 +172,13 @@ class Core extends FakeHA {
   async act(...a) { await this.meanwhile(...a); await this.settled(); }
   meanwhile(domain, service, entity_id, data = {}) { return this.host.ask('act', { domain, service, data, target: entity_id ? { entity_id } : null }); }
   async report(entity_id, state, attributes) { await this.host.ask('state', { entity_id, state, attributes }); await this.settled(); }
+  // the home moved to another time zone: Home Assistant's frontend reads its configuration again, and hands it to every page that is open
+  async zone(tz) {
+    await this.conn.ask({ type: 'config/core/update', time_zone: tz });
+    this.config = await this.conn.ask({ type: 'get_config' });
+    await this.push();
+    await this.settled();
+  }
   // time gone by in Home Assistant: everything due by then, run
   async later(seconds) { await this.host.ask('later', { seconds }); await this.settled(); }
   // what Home Assistant has stored for an automation or script, and storing one as its own editor does
@@ -213,6 +239,11 @@ class Core extends FakeHA {
       checks: by(Object.entries(checks.checks || {}).filter(([, v]) => v.length).map(([l, v]) => [name(l), v])),
     };
   }
+  // a function's saved checks and rules as they are kept, and somebody else (another board, on a phone) saving one, or taking
+  // one out: only that one, as every board does
+  async checks(fn) { const l = await this.label(fn); return l ? (await this.conn.ask({ type: 'functions_board/checks', label: l })).checks : []; }
+  async saveCheck(fn, check, at) { const label = await this.label(fn); const r = await this.conn.ask({ type: 'functions_board/change', parts: [{ op: 'check', label, id: check.id, to: check, ...(at == null ? {} : { at }) }], force: true, client: 'home' }); if (!r.done) throw new Error('not saved: ' + JSON.stringify(r)); await this.settled(); }
+  async dropCheck(fn, id) { const label = await this.label(fn); await this.conn.ask({ type: 'functions_board/change', parts: [{ op: 'check', label, id, to: null }], force: true, client: 'home' }); await this.settled(); }
   async versions(fn) { return (await this.conn.ask({ type: 'functions_board/versions', label: this.labelOf[fn] })).versions; }
   version(fn, version_id) { return this.conn.ask({ type: 'functions_board/version_get', label: this.labelOf[fn], version_id }); }
 

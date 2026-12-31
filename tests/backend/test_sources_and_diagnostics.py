@@ -89,7 +89,10 @@ async def test_trigger_based_template_inputs(hass: HomeAssistant, hass_ws_client
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "functions_board/sources", "entity_ids": ["sensor.alarms"]})
     res = (await ws.receive_json())["result"]["sources"]
+    rule = res["sensor.alarms"].pop("rule")
     assert res == {"sensor.alarms": {"entities": ["counter.b", "input_boolean.a"], "domains": [], "all": False, "how": "triggers"}}
+    # (0.39.0b16) and what starts it, for the sandbox to make it of
+    assert rule["state"] == "{{ states('counter.b') | int + 1 }}" and rule["on"]["triggers"][0]["entity_id"] == ["input_boolean.a"]
 
 
 async def test_min_max_helper_inputs(hass: HomeAssistant, hass_ws_client) -> None:

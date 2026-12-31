@@ -1,14 +1,784 @@
 # Changelog
 
-## Unreleased
+## 0.39.0 (2026-12-31)
+
+**The sandbox is now Home Assistant itself.** Until now it was written for the board by hand, some 4,000 lines that did what Home Assistant does, and most of what
+outside reviews found in the last six rounds was a place where it did a little less, and answered all the same. That copy is gone. A scenario is now
+played by the Home Assistant you have installed, started a second time beside your own, sealed off, with stand-ins for your devices and a clock of its own. Triggers,
+conditions, templates, waits, modes, scripts, helpers, scenes and actions do there what they do at home, because it is the same code.
+And what came of a run is now said in one place, which every screen asks: Checks, Compare, Explore, Keep, Try variations and Versions can't answer one question two ways any more.
+
+The answers that were stronger than what they rested on:
+
+- **Compare on recorded history now has every start made by a call**, for automations with a time or state trigger too. It asked
+  the recorder only about automations whose trigger it can't see, so pressing Run on any other was missing from both versions, and
+  an edit to it came out as "exactly the same". Two calls a moment apart stay two. A call made by another automation of the function
+  is made again by each version, so an edit can take it out; one a script made that somebody started is played as it happened. Where
+  Home Assistant doesn't record who made a call, Compare says it can't tell.
+- **Compare shows when two things happen in another order at the same moment**, and no longer says "the same things happen"
+  under a rule it has just shown broken. A rule about two things being on together points to the step where that began. What
+  the scenario itself sets has its place in that order too: a message moved before a wait goes out before what the wait is for.
+- **Explore no longer offers what it couldn't know.** A scenario in which something was decided by a value the sandbox doesn't
+  have (what an integration's own action came to, say) is listed as "Couldn’t tell what comes of this", with the reason and Show, and
+  doesn't count towards a suggested rule. A saved check already said "couldn't tell" there; Explore, its suggestions and a
+  recorded check now ask the same question in the same place. A rule it couldn't look at is said to be one, by name and with why, and isn't
+  counted with those that held.
+- **Keep checks before it saves.** What you keep from Explore is run as the saved checks it will become; if one can't be
+  confirmed, nothing is saved and it says which. One kept to show a broken rule has to break it again.
+- **The Checks panel follows the integration.** A "Passes" that the integration no longer keeps left the open panel only when
+  it was opened again.
+- **Whose doing a recorded change was** is found however long before the period that run began, for a script or an automation, called directly or through
+  others. A run that began hours before was a stranger's, so its call was played as if by hand. Where the recorder has already let go of the start, Compare says that
+  it can't tell.
+- **What broke a rule is the thing that did**, never something that happened in the same second. A message at the same moment as the break was named as its cause.
+- **What came of a kept check is told by one word everywhere.** A saved result that couldn't be told was a failure on one screen and "couldn't tell" on another.
+
+And a scenario now starts from all of what it says it starts from, or says what it doesn't have:
+
+- **Since when something has been so is part of a scenario.** *The door has been open for ten minutes*, asked of a saved check, of Compare or of a stretch of history, went by when the check
+  was made or when the stretch began. A check now keeps for how long each thing had been so, and history asks your recorder. Where nobody knows, the answer is **can't tell**.
+- **What a call handed over is played with it.** An automation started by `automation.trigger` with variables was replayed as one started without any, so an edit that goes by them was compared
+  on a run that never happened.
+- **A long attribute isn't dropped without a word.** A check left out any over 400 characters, so an automation that goes by a weather forecast passed or failed on a forecast that wasn't there.
+  What the run went by is kept, and what is too long to keep is named, and isn't known.
+- **What isn't known can't be read unnoticed**, whichever way a template reads it: `.items()`, a loop, a comparison, as text or as JSON.
+- **What was already under way goes on**: a door open for three minutes as you open the sandbox starts what waits for five two minutes later, an automation in the middle of its delay finishes it, and
+  a helper with a delay goes on waiting. What led up to that (when a number came above its limit, how long the wait was set to then, whether the automation was on by then) is read from your recorder and
+  played by Home Assistant first. Until now a check could pass over a wait that nobody could know of, with only a note beside it: where your recorder doesn't have it, or left it out because a sensor had
+  more attributes than it keeps, the answer is now **can't tell**.
+- **Compare works out what your edit would have been in the middle of**, instead of giving it what the saved automation was. Three minutes after a door opened, a delay of a minute is over and one of five is still running, so an edit from one to the other came out as "exactly the
+  same". Home Assistant now plays both versions from before that moment. How the rest of your home was stays as it was, and where an event left nothing behind to go by, the answer is **can't tell** ([Whose change it was](docs/compare.md#whose-change-it-was)).
+  A saved check keeps which version of an automation it was made with, for the same reason.
+- **What happens first when two things happen at once** is as in Home Assistant: a helper hears of a door before the automation that asks for it, and of two waits that are over in the same moment, the one that began first ends first. Where it can be either at home too, the Timeline says so.
+- **When a sensor was last heard of, and whether a person did it**, are part of a scenario too. An automation that asks either was answered with what the sandbox made up. A check keeps that it was a person, never who.
+- **Waits are on time to the second**, however many a run has one after another: the last of several came out a moment after the second it should be over at.
+- **Whatever you keep as a check is played once more first**, as it will be kept: from the sandbox, Try variations and a conflict too, where only Explore did.
+
+A check from an earlier version of the board that goes by one of these says that it can't tell, and what to do: **Record it again** takes since when from your home as it is now.
+
+Saved checks run once more after this update.
+
+### Added
+
+- **A demo in the browser**: the board on an invented home of 16 functions, 106 automations and 63 devices, with nothing to install:
+  <https://toolanddieguy.github.io/functions-board/>. It is Home Assistant's own core and the integration itself, running in
+  your browser, so everything works there as it does at home: the sandbox, Edit, Versions, Home Assistant's own editors. Nothing is kept, and
+  nothing leaves the page.
+- **What isn't known in the sandbox is told apart from what is.** An action of an integration's own, a scene it can't read, a thermostat only told to
+  turn on: what comes of those isn't known, the Timeline says so, and a check that something in it goes by says **can't tell**, with what it
+  was. Such a check could pass. It is known again as soon as it is set.
+- **The sandbox does everything Home Assistant does with an automation or a script**, with no list of what is supported: every trigger and condition of its own, template and
+  device ones included, every step, and helpers, groups, scenes and MQTT entities. `closest()` and `distance()` read the sandbox's own places, where they read your real home.
+- **Helpers that follow something do in the sandbox as they do at home, whatever their kind**: schedules, times of the day, groups of covers, locks, fans and media players, a
+  switch shown as something else, generic thermostats, template switches, covers and lights, and people, who are where their phones are. Until now these stood still there, and
+  what went by them was answered for all the same. One worked out from the past (statistics, a utility meter) isn't known once what it follows changes, and the sandbox says so
+  ([What it follows](docs/sandbox.md#what-it-follows)).
+- **Set one that follows, and what it follows is set**: a group's members, the switch behind a light, a thermostat's heater. A schedule can be turned by hand.
+- **An automation Home Assistant wouldn't take isn't taken in the sandbox**, and the board says why.
+- **Explore says what limit stood in the way** when it finds no way to start something: which values it tried, on which side of the
+  limit, and whether the limit is another entity that is gone, has no number now, or is in a unit that can't be compared.
+- **Compare on recorded history says what it left out**, one by one: each change taken for your automations' own, with its time and why.
+- **A check whose automation was stopped halfway** says that it had started and, where it shouldn't have run, the first thing it did. It read as
+  though nothing had run.
+- **Shake it has a button of its own again**, on Explore's first screen and in its result. It had moved into a menu that only showed once
+  a search was over. It runs without a search first, and shakes more: also what didn't change in the past week but your automations
+  name, such as away, a holiday or summer. What the order of things decided comes first in what it tells.
+- **Explore tries what it never tried**: a script nothing in the function calls, a button helper, a number or a choice watched for any
+  change, an event (a notification's button, say), an MQTT message, and something becoming unavailable. It called pieces started by
+  these stuck, without ever having tried.
+- **Explore goes by what a piece's conditions ask for**, and looks for a script through whatever calls it, in place of trying at random.
+- **One problem, start to finish**: a [worked example](docs/worked-example.md) in the documentation. A light that blinded somebody,
+  through History, Edit, Compare, a saved check and the ways back.
+- **Explore starts with what no saved check runs.** Those scenarios come first and say which pieces they are about. The ones that
+  run only what your checks run already are under a fold, and aren't ticked when you keep the new ones.
+- **Which one should win?**, on two automations that pull one thing two ways. Where the sandbox made it happen, keep that scenario
+  as a check with the ending you want: it fails until that one wins, and tells you if it ever stops winning. Each of the two
+  commands now has a line of its own, with its time and what set it off.
+- **What the record covers, one by one**, under a replay and under a comparison on recorded history: for each thing it went by, since
+  when it is recorded, with how many changes, and what isn't recorded at all.
+- **An example under a rule you are making**, with the things you picked: "For example, Den light is on and Away is on from 12:00 on:
+  one of them has to change by 12:00:05."
+- **What a check starts from** is said when you open it. **Record it again** says which states stay as they were first recorded, and
+  names the ones that are new, as your home is now.
+- **An entity that is gone is one row** in Home health when several places still name it: with all of them, **Replace…** for the whole
+  home, **Dismiss**, and the way to each. It was in each of their rows, and the ones in functions weren't there at all. **Replace…**
+  is now also under Configuration.
+- **Who else goes by a setting** is said beside it in Edit ("also read by Porch light"), before you change it for all of them.
+- **After a merge**, the message says how many saved checks run on all of it now, and leads to them.
+- **One way back, everywhere.** Go somewhere from Home, Home health, Problems, Checks, History or a comparison, and the panel you arrive at
+  has a way back that says where to ("Back to Home health"). It goes to the very line you pressed. From a page, the browser's Back
+  does the same. So does the sandbox: opened to replay a check, to look for scenarios, to show a variation or a conflict, it leads
+  back there.
+- **Both moments of a comparison.** Compare shows the first difference and the moment a rule is broken from, each with **Show**, which
+  opens the sandbox right there. Over the sandbox you can go between the two moments and between your change and what is saved.
+- **Fit the selection**, beside Fit: the box you picked and what it is joined to, in the room there is. Opening a box's panel does it by
+  itself when the panel would cover some of them, and closing it puts the board back as it was.
+- **Keep all asks first.** Before Explore's scenarios are kept as checks, each is listed by the name it will have, with what must run and
+  what must be so at the end, and a tick to leave one out. **See the results** goes to them.
+- **An example on the first screen**: one function, drawn, with the two ways to start right under it.
+- **Undo for saved checks.** Saving a check, changing it, bringing one in, deleting one and changing a function's rules are each
+  a step of Undo. It takes back that one thing, leaves alone what was saved on another device since, and asks first when the
+  very thing it would take back was changed.
+- **What a saved check came to is known on every device.** The result is kept with the check: a check run on your phone shows
+  as passed on the desktop too, without opening the function there.
+- **Look for scenarios on a phone** shows what it found when it is done, and says it is done if you have gone to another tab.
+- **Why?, asked of a moment**, says how far back it looked and up to when, and says so when the logbook's last change isn't what
+  the run saw.
+- **Dismiss, on every row of Home health.** A helper you use by hand, an automation that is meant to be in YAML: say so, and it
+  leaves the counts, here and on Home, on every board. It is listed again if what was found becomes another thing: a run that
+  fails again, a dashboard that loses one more card's entity. Dismissed rows are at the end of their section, with **Bring
+  back**.
+- **Record it again**, on a saved check that can't say because your automations now read something it didn't capture: one
+  press plays the same steps from your home as it is now and saves them over the check.
+- **What Home counts, a card says, and leads to.** **Need a look** also counts a function whose automation's last run failed, a
+  saved check that failed or can't tell, and something worth a look. Each says why in a line under its name ("1 of 2 checks
+  failed"), and that line opens it: that check, that automation's runs, the function's problems.
+- **Merge anything in Sort into functions.** The import groups by wiring, and can't know that a leak alarm, a
+  siren and a door reminder are all "safety". Tick any rows and press **Merge**: new groups become one group, groups ticked
+  with a function join it, and of two functions or more you choose which one stays. The others' pieces move into it
+  with their saved checks, rules, pinned values and dismissals, and they are deleted as functions. The dialog says
+  what can't come (saved versions, frames, notes), and what in your home uses the entities of a function that goes
+  away. One Undo puts everything back.
+- **Pick items: filters by area, device class and integration.** Narrow the list to "every door sensor" or "everything
+  in the garage", tick what is left, and add it to a function.
+- **An outside or related piece says which function it belongs to.** On its box, in the list and in its panel, with
+  **Go there** to open that function with the piece picked.
+
+- **Compare looks past the function you are in.** A change here can be what another function goes by: an automation that
+  is part of two functions, a script another function runs, a timer another function starts. Compare now lists every
+  function your change reaches, with how, and tries their saved checks too when you ask. A check of another function that
+  is newly broken is said right under the answer. A function whose checks don't run what you changed is said to be **not
+  covered** rather than called a pass, and one with no saved checks is counted as that.
+- **Variations of a saved check.** A check shows what a function does in one scenario. **Try variations** (a check's ⋮
+  menu) tries the same scenario with one thing changed each time: something it starts from, a value a step sets, how long
+  a wait is, a step left out. It says which of them come out differently by the check's own expectations and the
+  function's rules, shortens one that breaks to the steps the break needs, and lets you play it in the sandbox or keep it
+  as a check of its own. The check you started from is never changed.
+- **Not as usual: it ran far more often than it does.** An automation that ran at least three times as often today as on
+  its busiest day of the two weeks before (and at least twenty times more) is listed in Home health and in its
+  function's problems, with how often and what its days were like. A flapping sensor or two automations setting each
+  other off usually show up here first. Nothing more is recorded for it.
+- **One thing behind several.** An automation that isn't as usual and starts from, or asks about, something that is
+  unavailable or gone says so. Two or more that go by the same such thing are gathered under it, with since when.
+- **Today's saved checks, tried on a saved version.** A version's **Compare** says what differs in its configs; it can now
+  also run today's checks on the version and on now (or on another version), and say what has broken or mended between
+  the two, before you make it active.
+- **Rules and saved checks can speak of an attribute.** A rule could only be about a thing's state, so an automation that
+  sets a thermostat's fan mode (and leaves it at "heat") had no rule that could be made of it, and a check of it only
+  expected that the automation ran. Beside each thing in a rule there is now **state** or one of its attributes, with the
+  values the entity says it can take. A check can expect an attribute at its end (**ends with its**). Explore suggests
+  such rules ("When Stove becomes on, Thermostat fan mode must be on within 10 s"), and a scenario kept as a check, or a
+  run saved as one, expects the attribute the automation set.
+- **Explore from a saved check.** A check's ⋮ menu has **Explore from here**: its steps are played in the sandbox, and Explore
+  starts from where they leave the home.
+- **Edit a suggested rule before adding it.** Each rule Explore offers has **Edit** beside **Add**: the rules' editor opens on
+  it, and what you save is the function's rule.
+- **Scenarios say what they are and what they are for.** Above Explore's scenarios: what a scenario is, what **Show** does and
+  what **Keep as a check** gets you. Each scenario is in lines of its own: what it runs, what it leaves, and what only it runs.
+- **Which condition stops an automation, and how often.** Home Assistant keeps only an automation's last five traces, so the
+  integration now looks at them each minute and keeps its own record of every stop by a condition: when, and which condition
+  said no. In Edit, each condition under **Only if** says how often it stopped the automation in the past week. The count of
+  stops on Home, in Home health and on a function's **Runs today** sensor is now nearly always complete instead of a lower bound.
+
+- **Compare a change before you save it.** As soon as you change something in Edit, a line above **Save** says what came of
+  trying it on the function's saved checks, and **See what changes** opens all of it: your unsaved change and what is saved
+  on the same days, and says what would come of it: what is newly broken, already broken, fixed, or still passes, and what
+  can't be told and why. It shows the first thing that would happen differently, when, and which automation does it; for how
+  long things are on, before and after; and each thing's day as bars, side by side. The days are the function's saved checks,
+  or what Home Assistant recorded since yesterday or in the last 3 or 7 days. Change the value again right there and the
+  answer follows. Nothing is written. See [Compare a change before you save it](docs/compare.md).
+- **Rules.** A function can have rules that must always hold: two things never together (*Den light must not be on while
+  Vacation is on, for longer than 5 seconds*), something not on for too long, something done in time after something else, or
+  something left alone while an override is on. A rule needs no saved check: add one on the function's **Checks** tab, from
+  Compare or from Explore. It is held on every saved check, on recorded history when you try a change, and in Explore. A check
+  can also say how many times something should happen in its own scenario. See [Rules](docs/rules.md).
+- **Explore finds how each piece runs.** The sandbox's Explore used to do one thing at a time and call anything it hadn't
+  started "worth a look", which on a working function was mostly wrong. It now looks for a way to run each automation and
+  script: several things in a row, with the waits your automations use, from one state to another, on another day of the week.
+  It shows the fewest steps for each, and says "no way found" only after looking, with how many scenarios it tried. It looks
+  for a way to break each rule and to pull one thing two ways in the same scenarios.
+- **Keep what Explore finds.** Each scenario can be kept as a saved check, or all of them at once: a function with no checks
+  gets a set that every later change is tried on. It also offers rules the function seems to keep, to add one by one or all
+  at once. The Checks tab offers this when it is empty.
+- **How often each function runs.** The integration keeps a row a day for each automation: how often it ran, how many runs
+  failed, how long they took, and how often a condition stopped it. Each function's card on Home shows the past two weeks as
+  small bars, and Home health's Runs says it for the whole home. Each function also has two new sensors, **Runs today** and
+  **Failed runs today**, which Home Assistant keeps long-term statistics for: chart them, or let an automation of yours watch
+  for a failed run.
+- **What the past week shows, under a step in Edit.** A trigger or condition on one entity now says what that entity's history
+  shows for it as written: how often it happened, how often it lasted the wait, between what a number was, how much of the
+  time a condition was true. It changes as you type a new wait or threshold, before you save.
+- **A setting several functions go by, on the map.** A helper you set yourself that two or more functions read is drawn on
+  the map as a node of its own, with an arrow to each function that goes by it. Pick it and change its value right there:
+  one change for all of them, as one undo step.
+- **Shake it.** Explore can take everything a function reads that changed in the past week and play the states each was in, in
+  every combination (or, when there are too many, every pair and more at random), in more than one order and with different
+  waits. It says how they ended, what the order decided, and what made no difference.
+- **Button presses and tags are in history now.** Compare on recent days and the sandbox's **Replay** used to know only states, so
+  an automation started by a button press, a tag or a notification's answer stayed still. Home Assistant does keep those events;
+  the integration now reads them. Buttons over MQTT, webhooks and
+  spoken sentences aren't kept anywhere, so the integration now keeps its own record of them, from when you install this version,
+  for 8 days and only in your Home Assistant. An option of the integration turns that off. What can't be known is said.
+- **One list for what is not as usual.** Quiet automations are no longer a list of their own: an automation that hasn't run in
+  a long time is listed with the ones a condition keeps stopping and the ones that slowed down, counted once in the header,
+  and set aside one way (**That's intended**). What you dismissed before still counts.
+- **Put back more from History.** A helper's settings can be put back as they were before an edit, and a piece that a change
+  deleted can be made again as it was, in its function.
+- **Map: a shared mode is one node.** Something several functions set and several go by is drawn once. The picture can be
+  dragged, zoomed and fitted, and on a big home a function picked shows only what it touches.
+- **Trouble seen early.** Home health and each function's problems now point out automations that aren't as usual for them: one a
+  condition has stopped every time for a week, one that used to run daily and has gone quiet, one whose last run took far longer
+  than its own runs do, and one that has failed ever since you changed it. The integration works it out itself, so each function
+  has a **Not as usual** entity an automation of yours can go by, and the count is on the function's row, its header and its
+  Problems tab. See [Runs](docs/home-health.md#runs).
+- **Find or do anything.** Press **/** anywhere on the board, or the field in the left column: functions, automations, scripts, helpers,
+  devices, pages, and what you can do with the open function (History, Sandbox, run its checks, Pause and more), as you type. It
+  replaces the column's search. See [Finding anything](docs/board.md#finding-anything).
+- **Size the panel, or give it the whole width.** Drag the edge of the panel beside the board; click the edge for the whole width and
+  back. Each kind of panel keeps its width. See [Its size](docs/board.md#its-size).
+- **Compact rows**, for more on the screen at once: Layout → Show.
+- **One history: edits, checks and what followed.** History now has what was changed about the function between the runs before
+  and after it: every edit, wherever it was made, versions, Pause and Resume, and what the saved checks said. Pick an edit to see
+  what it changed, how the runs and checks went after it, and to put that one automation or script back as it was. Kept for 90
+  days on your Home Assistant, or as long as you say. A run that took far longer than usual says so. See
+  [Edits](docs/debugging.md#edits).
+- **Map: how your functions depend on each other.** A new page draws each function and an arrow wherever something one does is
+  something another goes by, with the same arrows as a function's board. Pick an arrow to see exactly what makes it, or an entity to see every function that would feel a
+  change to it, near and far. See [Map](docs/map.md).
+- **Look into a conflict.** Two automations that start from the same thing and pull one device two ways may never do it
+  together. **Look into it**, in Problems and Home health, says whether the sandbox can make it happen and whether your home's
+  logbook has it happening, and what it takes. When it's on purpose, **That's intended** takes it off the list on every
+  board, until what either automation does there changes. See [Conflicts](docs/home-health.md#conflicts).
 
 ### Changed
 
+- **The README is a tour now**: from Home, to a function on its board, to what each of the other tools is good for. It
+  says in plain words what the MIT license means, and credits Home Assistant, whose engine the sandbox runs on.
+- **Explore starts with nothing under way.** It looks at what a function can do, so each scenario starts from the values your home has now, as if Home
+  Assistant had just started: nothing in the middle of a run, no timer running. What was running is named above the results. The sandbox itself still
+  starts from exactly how things are.
+- **The sandbox knows where a running script or automation is.** It reads that from the trace Home Assistant keeps of each run: what a script was handed
+  as it was started, which step it had got to, and when. Before, a script started with a variable that it goes by made all that followed *can't tell*.
+- **Explore comes to the end of a big function**, also from a phone: it looks for a way to several pieces side by side, where it took them one after another and could run out of time.
+- **Compare on recorded history asks Home Assistant whose each change was**, where it went by what the change looked like. Your own change stays, for both versions, even
+  where it is just what your automation had set, and a lamp that makes 127 of 128 did as it was told. What nobody recorded an origin for (a wall switch) is still
+  taken by its looks, and counted apart ([Whose change it was](docs/compare.md#whose-change-it-was)).
+- **Compare says "exactly the same" only when everything is.** It went by what it shows of a run: the states that changed, the first one a message is for, a
+  color told one way. So a light asked for by another profile, a color that differs only in its white channel, and a message to two other people were each
+  "exactly the same". It now goes by all of both runs: everything done, everything asked of Home Assistant, of whom and with what, and when each run was over.
+  Where only that differs it says **Nothing the sandbox shows in the home. It isn't exactly the same, though**, and lists what, with what the sandbox can't know
+  of it ([When nothing shows](docs/compare.md#when-nothing-shows)).
+- **Compare on recorded history gives a recorded run to a start in the replay only when it is that start**: at the same moment, or early by just as much as
+  what set it off. It took the nearest start up to a minute before, so an automation run by hand a while after its own trigger had its doing left out of both
+  versions. A start by hand that Home Assistant recorded is now played, without its conditions, as in Home Assistant; what a run did that no start accounts for
+  stays as recorded, and the answer says that it can't tell what your change would have done then.
+- **An action is refused as Home Assistant refuses it**, and the run stops there: a value it doesn't take, one that is missing, a mode the thing hasn't got, a
+  fan with no speeds told one, a call with nothing to do it to. The sandbox went on as if it had worked.
+- **The sandbox takes memory of its own while it is used**, about 200 MB, given back a quarter of an hour after. It starts when you open it or a saved check runs, which takes a few seconds the
+  first time.
+- **The sandbox's process is sealed by Python itself**: every network connection, program and written file is refused in it, whoever asks. It also ends for good with the integration: one that was
+  being started as you reloaded the integration could stay behind.
+- **What is unavailable is passed over**, as in Home Assistant. The sandbox turned it on.
+- **`homeassistant.turn_on` does nothing to a cover, a valve or a lock**, as in Home Assistant, which has no such action for them. The sandbox opened or locked
+  them. A group is its members.
+- **A cover stopped on its way** is open, part of the way, and where isn't known. One stopped as it closed read as closed.
+- **Compare on recorded history says how much later** a light, or anything else, was seen as your automations had set it, both under the rule and in
+  the list of what was left out.
+- **A failed check on an automation that ran more than once tells each run**, also of runs that ended the same way: "first it did light.turn_on, 2
+  times; another time ... first it did light.turn_off". Only the first of them was told.
+- **Explore and Shake it say for how long, and when**, not only how a scenario ends: "Porch lamp is on for 17 h 28 min instead of 1 h, from
+  1:32 PM instead of 6:00 AM the next day". It said "Goes as a day with nothing done does" of a lamp that was on all day, since both ended
+  off. Running at another time, more often, or with another message is said too.
+- **Where scenarios that end alike take different times, Shake it says how far apart**, with **Show the longest** or **Show the shortest**
+  beside **Show**.
+- **What made no difference** in a shake now means just that: the same runs, at the same times, for as long. It only went by how it ended.
+- **Explore's scenarios say what is different about them.** What the function does on any day is told once, as a day: when each piece runs
+  and what it changes. Each scenario then says only what goes differently, in sentences, and all that happens is under a fold.
+- **Shake it says what decided it.** Two endings of the same things each say only what is their own, and when each was set where that is the
+  difference ("before Count filter down runs", "after Count filter down has run"). Both used to read the same.
+- **Explore ends in its time, whatever your home is like.** On a function with many templates, on a phone, one scenario could take five
+  seconds, and the first round had no end. Templates are now asked for together and each question once, and scenarios are played
+  side by side: hundreds in the time a dozen took. It says each second how far it is and which pieces it has a way for. Saved checks,
+  Compare and variations are quicker for it too.
+- **"No way found" is said only of what was looked for.** A piece there was no time for, or that nothing here can start, is said to be that.
+- **"Doesn't run", in a saved check, means that no run began.** It meant that none reached its end, so an automation that turned a pump on
+  and then hit a stop step passed as "doesn't run". The count of a rule and all three outcomes of a check go by one account of a run
+  now. "Is stopped by its conditions" is "is stopped before the end", which it always covered.
+- **A check that can't be confirmed says so.** When Home Assistant runs something else than what a check was just run on, it says *Saved
+  settings changed. Checking again.*, and leaves the count of passes at once. If the page can't read what is new, it says *Not
+  confirmed*, with what came of it there and **Try again**.
+- **Compare says how far** beside *Still passes*: "Study blind has current position 100 instead of 45".
+- **Your saved checks run once more** after this update: some answers of the sandbox are different now (below).
+- **What changed is said even when every check passes.** Edit's foot and Compare used to say "What happens is different". Now they say
+  what: *Still passes. Bed Light has brightness 220 instead of 40.* **See it** leads to where. A start that moved with nothing
+  coming of it is said too, and so is how many other functions it reaches where nothing was tried. A check that was broken already
+  no longer hides what your change does in the others, and each scenario in the list says what is different in it.
+- **Values are part of what an automation does**, everywhere: a brightness, a temperature, a fan mode. Compare tells two of them
+  apart, Explore's scenarios list them, and **Save as a check** offers them to expect.
+- **How a check came out is of everything its run was given**: the function's automations and rules, and also every script, scene,
+  helper and area it went through. If any of them changes, wherever that is done, the check is **to run again** and never counts as
+  passed. Because of this, each check has to run once more after this update; the board does it by itself where a function is open.
+- **Variations tell two things apart.** **Breaks a rule** is a fault found. **Depends on it** isn't: it is what the check is about (with
+  the door never opened, there is no reminder). Only a broken rule is cut down to its fewest steps. One you keep expects what came
+  of it there.
+- **Shake it says exactly what it tried**: how many sequences across how many inputs, each input with its values, which of those were
+  never seen but are named by your automations, and how many of all combinations that is. It now also shakes attributes.
+- **What wasn't known can't pass.** A rule that could have been broken while something was unavailable can't be told, and the check
+  says what wasn't known, and from when to when. What was seen to go wrong still counts, and is said first.
+- **Runs today** and the numbers in Home health no longer count a start that an automation's mode didn't let through.
+- **Dismiss** says how far it reaches: in this function or everywhere, and always on every board.
+- What **Undo** goes by is [written down](docs/troubleshooting.md#undo-says-changed-since-somewhere-else): how things are now,
+  not who touched them in between.
+- On a phone, what a dialog says of itself has the dialog's whole width, under its title. It was a narrow column beside the icon and the
+  buttons.
+- **Home says which and why.** A function that needs a look says so in a line under its name, and the line opens it at that check, that
+  automation's runs or its problems. What Home health found is one line, **Across the home**, that says "Nothing found" when nothing was.
+  On a phone the list of functions starts in the top half of the screen. A function that hasn't run lately says that in place of
+  an empty chart.
+- **Checks answers first.** At the top: "1 of 2 failed", and when they ran. One that failed is open, with what was expected, what came
+  and **Replay**; one that passes is a line until you press it.
+- **Problems leads with what is wrong**: "Garage open timer should end idle; it ended active", then in which check. What fixes it is the
+  first button, and Dismiss stands apart. With nothing wrong it says what was looked at.
+- **Compare reads from the top**: your change, the answer with when it breaks and what the rule allows, both moments, the bars, then every
+  scenario tried. On a phone it has the whole height. What still passes but behaves differently says how: "Bed Light is on for 30 min
+  longer".
+- **The rules' dialog says whose rules they are** ("Rules for every check of Garage") and what a time comes to exactly ("Exactly 5 s
+  is still allowed", "0 s: not even for a moment"). Saved from a comparison, it says there that your change is still a draft, with an
+  Undo for the rules.
+- **What changed inside a step is said.** A change in an if-then, a choice, a repeat or a group of conditions was "Changed action: a choice
+  of 2 options", in Versions, History and Compare. It is now what it was and is, and where: "A choice of 2 options, option 2: Waits 3 min
+  instead of 1 min". A step or an option added or taken out is said by what is in it: "Added action: If Door is open: turn on Lamp".
+- **One step, the same words everywhere.** Edit said "Turn on Bed Light" where a comparison, History and Replace said "light.turn_on on Bed
+  Light". All of them now have the name Home Assistant gives an action and its fields, and a script is run by its own name: "Run Close
+  garage".
+- **A box's Overview says what its steps hold**: "If Garage Door is open: turn on Bed Light, wait 5 min", "Otherwise: stop", "Wait for: Garage
+  Door turns closed (at most 10 min)", where it said "An if-then" and "Wait for a trigger". A group of conditions is what is in it, too:
+  "Not (Hvac is off)". What is switched off is counted, not listed as something it does.
+- **A replay opens on what came of it**, on a wide screen too, with the controls one tab away. The sandbox's clock is under its name,
+  where both are whole at any width.
+- **A step opened in Edit comes into view.** Home Assistant's editor for it is tall, and opened below the fold, on a phone all of it.
+- **Home health has a tab for each section with something in it**, and one for the rest: "Nothing found in 6 more". A conflict says what
+  gets opposite commands and when, then each automation with what it does.
+- **Why? puts the answer first**, under the run you asked about, with how long before it was and what it rests on. The other changes are
+  listed after it.
+- **History**: a clock beside Following live, where a red dot looked like a fault, and **Looking at** says which moment the board shows.
+- **The Map says who uses a setting**: "Live setting · 3 functions" over its value, and under it each function with what its automations do
+  with it. What is only reached through something else is apart, and said to be what could follow.
+- **Versions**: **Running now**, with how many pieces differ from the version it came from. **Make active…** stands apart from the three
+  ways to look at a version. What Home Assistant does with nobody there is under a fold of that name.
+- **Turn off stands apart** at the end of a box's actions, as it changes your home now. A test's two ways say where they happen: **Try in
+  sandbox**, **Run at home**.
+- **Edit with nothing pinned** gives you one step of each part to pin when the function has no numbers or times. **Arrange** comes with the
+  first pin.
+- **Sort into functions says what it will write** beside its button: "11 pieces into 2 functions: each gets its function's label, and its
+  category if it has none".
+- **Snapshots says what each one holds**, by kind, where it said "60 items".
+- **On a phone's list**, what a piece is wired to is one line until you pick the piece.
+- **Messages keep clear** of a panel, of Save and of the bar at the bottom.
+- **What came of something looks the same everywhere**: a sign with a shape of its own for each outcome, so it can be told without its
+  color, what it rests on in one line under it, and its buttons.
+- **Nothing says "saved" before it is.** A check, a rule or a merge is there once the integration has answered. If it is
+  refused, it says why, in numbers where there is too much ("51 saved checks, and a function can have 50"), and what you wrote
+  stays in front of you. One edited somewhere else since you opened it is never written over without asking.
+- **Merging functions is done by the integration**, all of it or none: refused half way, everything is as it was. What comes
+  along, what can't, what doesn't fit and what stands in the way is said before you confirm, by name. An automation that acts on
+  everything with the other function's label is now one of those: it would have been left acting on nothing.
+- **Rules no longer take one of a function's 50 places for checks.**
+- **An answer is of what it was asked about.** When a check, a rule, an automation or what is in the function changes, on this
+  device or another, what was said of it before goes at once: in Compare (also of the other functions a change reaches), on a
+  version, for a check's variations, on Home and in Home health. A check added since isn't counted as passed.
+- **Home and Home health say what couldn't be read.** A section that missed something says what, its tab has a **?** and not a 0,
+  and on a phone it is no longer among the sections with nothing in them.
+- **Which condition stopped a run** is read the way Home Assistant decides it, everywhere it is said: in "(A or B) and C" with
+  B so, it is C that is named. Where any of several parts would have been enough, all are named.
+- **A row dismissed for skipped runs, or for runs that came too fast, comes back once it is clearly worse**: twice as many, and
+  at least three more. It stayed away however bad it got.
+- **Record it again keeps what the check started from**, and captures only what was missing, a rule's things too. It used to
+  start the whole check over from how your home is now.
+- **A run its conditions stopped says what it needed first**: "condition 1 needs Vacation mode to be off; it was on". It is no
+  longer the dimmest row, and a single step has no step buttons over it.
+- **Compare leads with what is different.** The line about rules is one sentence under it, and Edit has one leading way to
+  try a change, **See what it would have done**, with the sandbox beside it.
+- **Home on a phone opens in Rows**: the name, when it last ran and why it needs a look, and a tap opens the function. Edit, Checks
+  and History are behind a row's **⋮**. Cards are one press away, and what you choose is kept.
+- **Home no longer points at functions without saved checks.** The tile, the dash and the "No checks yet" are gone; a function
+  that has checks shows them. **Check every function** is at the end of Home health until there is a check to run.
+- **Home health on a phone** shows the sections with something in them under one another, with a button for each at the top, and puts
+  the others behind one line.
+- **Home doesn't count an automation in YAML without an `id`.** Home health still lists it: nothing is wrong with it, and only
+  a text editor can change it.
+- **Versions says what is running now**, and by how many pieces it differs from the version it came from, where it said "Unsaved
+  changes", which read as if your edit hadn't been saved. The filled button is now **Save as a new version**, which loses nothing; **Save over…** is beside it. What a version keeps is
+  under a fold, and the setting for what Home Assistant does with one appears once there is one.
+- **The sandbox's first dialog is short**: what it is, the one thing to keep in mind, and what it can't show you under a fold.
+- **Explore says what it is for before how it looks**, with one button to start and one to go on (**Keep looking**, which has
+  Shake it and Start over). "No trouble found" and "2 scenarios run every piece" replace two lines that argued with each other,
+  and the rules it suggests start with those about states.
+- **The Map uses the board's words** (triggers, checks, changes), and on a phone it opens on its List.
+- **On a phone, Edit's first value is near the top**: one line of words, then Find and ⋮ in one row.
+- **Beside a panel the board is larger**, at half size or more unless you zoomed out further yourself, and the panel starts a
+  little narrower.
+- **Clearer names**: **Only if** for a box's conditions (as in Edit), **Remove from this function** and **Delete from Home
+  Assistant…** in a box's menu, **In and out** for what a function both changes and reads, and **Sort into functions** on
+  the welcome screen too.
+- **Tools stays folded in the left column** until you open it, also before you have a function.
+- **HACS shows how often a version was downloaded.** Each release now has its files as a zip, which HACS installs from,
+  and GitHub counts its downloads. The board itself still sends nothing to anyone. Going back to an older version works
+  as before.
+- **Home's cards have figures.** A card now shows its two weeks as a chart across it, and under that how often its
+  automations ran, how many runs failed, how often a condition stopped one, and its saved checks. Until two weeks are
+  counted, it says how many days the figures are of. Rows stay one short line each.
+- **History never opens empty on a quiet function.** It goes back by itself until it has the latest hundred events, with
+  **Show older** for more, and has no "From the last" to pick. They are read from what Home Assistant records anyway, so
+  nothing has to be open for them to be kept. The times a condition stopped an
+  automation are listed from what the integration counted, further back than Home Assistant's five traces.
+- **A phone has a layout of its own.** A function's name, Board | List and Undo are one line, and its pieces start right
+  under it; find and the order wait behind a button. What a view explains about itself is one line, with the rest a tap
+  away. In the sandbox, **Do** and **See** stay two views with **All controls** on too, and See has what comes next to
+  go to.
+- **A panel no longer covers the board.** Opened beside it, the function comes into the room that is left, and goes back
+  when it closes. Panels are narrower to begin with (drag the edge for your own width), and Fit shows a function whole
+  instead of cutting it off at the edge.
+- **What there is to do comes first.** In Sort into functions: new groups and what is in no function, before the functions
+  with nothing to add. In Home health: the tabs with something in them.
+- **A clearer look.** Everything had one weight and one surface, so a heading read like a row and the column, a page
+  and a panel ran together. Now the page, what stands beside it and what is chosen are shades apart, mixed from your
+  theme's own colors; names and section titles are bolder than what is said of them; icons sit in a square of their
+  own color; and each kind of section has a color and a bar at its heading, the same in the list and in Edit: what
+  starts it, what decides, what it does.
+- **Jump to a section.** The list has a button for each of its headings, with how many pieces it has, and Edit has one
+  for each of an automation's sections (When, Only if, Then, Settings).
+- **Home starts with counts that filter.** All, Need a look and Paused: press one to see just those
+  functions. Under each card, **Edit**, **Checks** and **History** open that function at that place.
+- **Home as rows.** **Cards | Rows** shows the functions one to a line, for a home with many of them. It is your own
+  choice, kept separately for a wide screen and a phone.
+- **A piece added to a function leaves the one it was in.** A piece in two functions is paused, versioned and deleted
+  by both, and they get in each other's way. So wherever the board adds a piece to a function (Pick items, Sort into
+  functions, a related box's **Add to function**, Find), a piece that is in another function now **moves**. The
+  message says where from, with **Keep in both** beside Undo. In Sort into functions, **Keep a piece in the function it
+  is in, too** makes the same choice beforehand, and a detected group no longer takes another function's piece unasked:
+  that piece is listed unticked, saying whose it is. A piece in two functions is still allowed, and nothing complains
+  about one you have.
+- **A version that rewrites a piece another function has too says so, whoever made it active.** From the board the
+  dialog already warned. When Home Assistant makes the switch (the Version select, an action, an automation), nobody
+  is there to warn: now the function's History and its Changes event name the pieces and the other functions
+  (`also_changed`, `also_in`), and in the other function the edit says which function's version made it (`by_function`,
+  `by_version`), where it used to read like a change made by hand.
+- **Sort into functions has two headings**: **Your functions** and **New groups**. "Go with a function you have" and
+  "On the board" read as the same thing. A function with all its pieces says **Nothing to add**, **Rescan** is at the
+  head of the list, and the merge button on each row is gone: tick and **Merge** does all of it.
+- **A deadline that was missed says each time it was met too**, with how long that took: *due from 12:00:06, and it took
+  3 s (1 of the 3 times it was due); at 12:00:00 it was so already; from 12:00:08 it took 1 s*.
+- **The map is the page, as a function's board is.** It opened on its connections in words with the picture under them. Now
+  the picture has the whole page under one bar (a phone opens on the List). What is said of a function, an arrow or a
+  shared setting you pick is in the drawer beside it (a sheet under it on a phone), and **List** opens every connection in
+  words, what two functions both set, and what the arrows mean.
+- **A calmer screen.** The left column keeps Home, Map, Sort into functions and Home health in sight, and **Tools** opens the rest, so
+  your functions get the room. With a panel open its own main button is the only filled one. The phone's bar no longer has **Now**:
+  close the panel instead. In a function's list, **Layout** offers only what applies to a list.
 - **The first open is up to twice as fast.** The page used to reach the browser as 88 files, each fetched in turn. The
   integration now sends them as one. It matters the first time a browser opens the board after an update, and most from
   away from home. After that the browser already has it.
 - **The largest files are split up.** The sandbox and its engine, the board's core, Edit, the Template Studio and, on
   Home Assistant's side, versions are now in smaller files by what they do. Nothing works differently.
+
+### Fixed
+
+- **Home health knows the attributes Home Assistant 2027.1 brings**, so none of them is reported as one an entity never has.
+- **Compare no longer starts over because another device changed a saved check of some other function.** Where that check was being run here just then, everything
+  on the page was read anew, and a finished comparison was worked out once more. It came to the same.
+- **Explore found nothing, slowly, while a script of the function was running.** Nobody knew what the script had been handed, so no scenario counted
+  and Explore went on to the end of its time. On an invented function like the one this was reported for, it had a way to run none of 9 pieces, and now
+  has one for all 9.
+- **A simulated day is lighter**: about a fifth of the data for one with an automation that starts every five minutes.
+- **On a slow machine Explore's scenarios are as short as on a fast one.** Cutting one down to the steps it needs stopped after a second and a half, though
+  there was time left.
+- **A script that waits for days counts as run** in Explore: it is past its conditions, though it has done nothing yet.
+- **Three answers the sandbox had no ground for**, where the past can't be looked up: a run that waits for a door was taken to have heard nothing
+  while nobody knew what the door did, and of two runs that start one script at the same moment one was taken to be first, and a switch that is on since a
+  moment was taken to have been off all the time before. All say *can't tell* now.
+- **A pre-release's notes are short**: they were its whole CHANGELOG entry, with every pre-release before it in it.
+
+- **Ready for Home Assistant 2027.1.** Its first beta keeps the record of an automation's runs, and reads your automations from their file, another way. On it the board no longer heard
+  which MQTT messages, webhooks and sentences had started something, and read a home's automations one at a time, which is slow in a big one. Both are followed, on every version from 2026.11.1.
+- **One MQTT entity Home Assistant refuses no longer takes the others with it** in the sandbox: it is named as missing, and the rest hear their messages.
+- **What the board couldn't write to its own files is in Home Assistant's log**, whichever write it was.
+- **What is still being played in the sandbox can't be kept as a check yet.** Over a slow connection, Save as a check pressed while a scenario from Explore was being shown kept the half of it that was there.
+- **One thing that can't be known no longer throws out what happened before it.** Explore on a function with a thermostat said of half of its pieces that nothing was found to
+  start them, since what the thermostat measures at the end isn't known. What ran before that did run, and is offered.
+- **An attribute that is a time is one in the sandbox**, as it is to your templates at home (`last_triggered`, a schedule's `next_event`), where it was a text. One attribute that can't
+  be sent (an integration's own object) isn't known there, and doesn't keep the rest of the home from being played.
+- **A light is told what it can do, as Home Assistant tells it**: a brightness beside a white level, a color for a light that has only some of the ways to tell
+  one, a step of brightness that isn't a whole number. A color set one way is told in all of them, so a trigger on the hue hears a color set by name.
+- **A light that goes off has no brightness and no color**, and comes back with those it had.
+- **A board no longer shows "Passes" beside a failure the integration keeps.** A board that never heard of a change (its connection dropped the message) went
+  on showing its own run for as long as it was open, while every other board showed the failure found on what there is now. What a board shows of its own run
+  now goes by which run the integration keeps: once that is another one, its own is put aside, everything is read again and the check run once more.
+- **A rule about two things of one entity** (a light is on, and its own brightness) asks each side by its own attribute. Both were asked by the first side's, so
+  a rule could pass on a brightness nobody knew, depending on which side was written first.
+- **"Shown by 2 of 2 scenarios" counts only scenarios that show the rule.** One that ended before the rule's time was up shows nothing, and was counted. It is
+  now told apart: "In 1 other it can't be told".
+- **A check that was refused is no pass until a run of it has been taken**: not while the next one is on its way, not when its answer is lost, and not
+  when an older answer arrives late.
+- **Compare on recorded history says whose value it is** that the record is held to: the saved version's, where the edited one sets another, or at another time.
+- **Two answers about the same checks can't come in the wrong order any more**: each says which look at them it is of.
+- **Explore and Shake it tell apart what they took for the same**: a message sent sooner or later, a second time on at another moment, an automation that began and is still
+  waiting, or was stopped before it did anything. What is shown of a scenario goes on until all that is said of it has happened, and a rule about something whose
+  state wasn't known isn't offered. Found by thousands of made-up pairs of runs, which now hold each of these claims to what the runs did.
+- **Undo takes back what somebody else did too.** A check deleted here, taken back, deleted on a phone, and then Redo and Undo: that Undo said it was done, and the
+  check stayed gone. The same for a function taken off the list, or its layout.
+- **What `automation.trigger` hands on is there in the run it starts**, a date and time helper given only a time keeps its day, and one is set by a moment
+  (`timestamp`).
+- **The sandbox no longer grows with every scenario it plays.** Its process held on to homes it had finished with.
+- **Looking at something in the sandbox no longer counts as the run having gone by it.** Showing a thing whose details aren't known could turn what the run came to into "can't tell".
+- **A template tried in an open sandbox changes nothing in it**, where a `random` in it changed what came after, and it says when its answer goes by something that isn't known.
+- **The anonymized diagnostics file hides what a saved check holds of your words**: what a calendar or a message in an attribute said, and what a call handed over. Only names it knew were taken out.
+- **A check keeps a select's options however many there are.** A long list was left out of what a check starts from, so the check could tell a select to be none of them.
+- **Compare on recorded history** said "Still passes" for a rule that has no time to spare ("not even for a moment"), and for a change seen minutes
+  after your automation asked for it, when it came within 2 seconds of the rule's limit. The 2 seconds a device takes to answer are now counted from the
+  command. Anything later is **Can't tell**.
+- **A light's brightness in percent** comes to what Home Assistant makes of it: 50% is 128, where the sandbox had 127. That was enough for something
+  that starts above 50% to start in the one and not in the other. A check saved from the sandbox that expects one of the old numbers (77 for 30%, 127 for
+  50%, 179 for 70%, 229 for 90%) fails now, and says what it is: record it again.
+- **The sandbox plays "so much brighter or darker"** (`brightness_step`, `brightness_step_pct`), **a color by name**, **white**, and a fan turned on with a preset.
+  It passed over them. A saved check that uses one is run again.
+- **Shake it** said a lamp somebody turned on by hand was on "for 0 s". It says for how long it was on, whoever turned it on.
+- **Show plays all of the time that is told of.** An example said to have the lamp on for 24 hours stopped after about 15, and so did a check made from
+  it, so a rule such as "at most 20 hours" passed there.
+- **A saved check kept saying "Passes"** when Home Assistant had something it goes by differently than this page did, if it was run twice at the same
+  time (the Checks tab opening just as you press Run). It says "Saved settings changed. Checking again."
+- **A step opened in Edit comes into view** also when Home Assistant's editor for it takes more than three seconds, on a phone most of all.
+- **Compare on recorded history** said "Still passes" where the record had broken a rule, if the change it had left out came before the time
+  the rule was about and still held then. It says **Can't tell**, and why: what both versions take to be so, and from when. A light that
+  only took longer to get there than it does here can't be told either; up to 2 seconds of that is a device answering, and decides nothing.
+- **A color counts as on its way** to another only when all of it is: green was taken for a step from red to a brighter red, and
+  left out. Colors with white in them (RGBW, RGBWW) and hues that pass 359° are read right too.
+- **The sandbox sets RGBW and RGBWW colors** a light is given. It left them as they were.
+- **A failed check on an automation that ran more than once** says of each run what that one did first. A run that was stopped at once was
+  given what the next one did.
+- **Suggested rules** count scenarios: a light that came on three times in one was "shown by 3 scenarios of 1".
+- **A light's brightness and a player's volume in a trigger** were compared as Home Assistant stores them (0 to 255, 0 to 1), not in
+  percent. "Brightness above 50 %" went off at 51 of 255.
+- **A limit that is another entity** in a temperature, power or similar trigger: Explore tried its number in the wrong unit, and found no
+  way to start it.
+- **A limit met exactly in another unit** (122 °F for 50 °C) counted as passed.
+- **A sensor with no unit, or one the trigger isn't for**, started it in the sandbox. In Home Assistant it doesn't.
+- **A number written another way** (20 and 20.0) counted as a change, and **the sun's elevation** never started anything.
+- **Templates that ask for a state with its unit or rounded** (`states('sensor.x', with_unit=True)`, `rounded=True`,
+  `state_with_unit`) got the bare state.
+- **The time zone changed while a board was open**: templates that go by the time kept their answers from the old zone.
+- **Compare took some changes made by hand for the automation's own**, and could then say that a rule didn't come up although it was broken.
+  A fan put on high and back on low within a minute was left out. Only something that really has steps on its way there (a brightness, a
+  position, a color) can be on its way now, and only until it has arrived. Where it is still a guess, the rule is "can't tell".
+- **Explore offers rules again.** Since 0.39.0b12 it stopped as soon as each automation and script had a way to run, which left too few
+  scenarios to read rules from, so **Rules it seems to keep** was missing for many functions. It now plays some more. Rules you had saved
+  were not touched.
+- **The sandbox's Checks tab lists the function's rules too**, with **Add a rule** and **Edit rules**, as the function's own Checks tab does.
+- **A measurement in a sentence** keeps its unit as it is written: a temperature read "68 °f".
+- **A script's or an automation's variables** that go by one another (`b: "{{ a + 1 }}"`) were worked out as if the others weren't there, and a
+  script's own variables went over the values it was called with. Both are as in Home Assistant now.
+- **`select('is_state', 'on')`, `map('states')` and their like** read your home and not the sandbox. So did a template that goes through
+  every light, for what a saved check had recorded.
+- **Triggers on a mode picked in their options** (a thermostat's, a humidifier's, a water heater's) never went off in the sandbox.
+- **A threshold in another unit** (a trigger "above 50 °C" on a sensor in °F, or kW on one in W) was compared as a bare number in the sandbox, so
+  105 °F set it off. It is converted as Home Assistant does, and Explore tries the right numbers for it.
+- A long name no longer runs off the side of the sandbox's **Next** button.
+- **A saved check's pass outlived the automation it was of.** An automation taken out of the function left its checks passing, and an
+  answer held up on its way could put an old pass over a newer failure. An answer is now of just the automations the function has, of
+  which of them are on, and of your home's time zone.
+- **Compare on recorded history** left out what a hand did to a value while the state stayed as it was (a fan put on high under a thermostat
+  on *heat*), and said that nothing came up. It keeps that, says how many of the recorded changes were your automations' own, and doesn't take a
+  light on its way to its brightness for somebody dimming it.
+- **A blind opened to 100 % instead of 45 %** was "exactly the same", since both are open. So was a setpoint of 0 beside *off*.
+- **A rule about an attribute** could pass because more than twelve attributes changed at once, and one about a device that was unavailable
+  passed on the last value it had. The first is held to all of them; the second can't be told, and says from when to when.
+- **What Explore offers to keep** always passes on what it was found on: a run that was stopped is kept as that. A color is kept too.
+- **A run waiting in a queue** counts from when it joined the queue, as in Home Assistant. Where a rule broke moved with how long the
+  scenario went on.
+- **The Map and "Other functions"** stopped at the third helper in a row, without a word. They go through all of them.
+- **Under a replay**, from when messages and webhook calls are kept wasn't said, and a start it had no room for was counted. An MQTT message that
+  many automations listen for could be played twice in a very large function.
+- **A webhook opened to more kinds of call**: that earlier ones weren't recorded is said.
+- **Two automations that pull one thing two ways**: "it has happened" could rest on nothing more than the word "time" in the logbook, or on
+  an event whose name differs in its capitals. Those are "close together" now.
+- **Home health** said that nothing names what's gone when an automation couldn't be read.
+- **Home health didn't open** when a helper that nothing uses was in a function. It lists it now, with the way to it in its **⋮** menu.
+- A check's result could be kept as the answer for a configuration it had never run with, when something was saved while it ran, or
+  when a script it calls was changed later.
+- With a board open, how a check came out after a change wasn't always told to your other devices: they went on saying what it had come
+  to before.
+- A light put in an area that an automation acts on wasn't seen on the board, nor by the checks, until the board was opened again.
+- The settings of a helper changed in its form (a template helper's template, say) weren't noticed by a board that was open: its sandbox and
+  its checks went on with the old ones until the page was reloaded, and History had the edit only once something else changed.
+- A check could come out as "can't tell" only because you had looked at another function before. A run is now given its own function's helpers
+  and what those go by, and nothing else.
+- A helper that only a rule speaks of stood still in a check and in the sandbox, and the rule was held to that.
+- On a home with many functions, the integration's look at them kept Home Assistant from everything else for up to half a second. It
+  gets its turn between two functions now.
+- One automation with a number longer than Home Assistant can send (over 64 bits, unquoted) kept the integration from looking at any
+  function after its own: they had no status, and nothing about them was told.
+- Compare followed a change into the first script it calls, and no further. It now goes the way the Map does.
+- "Exactly once" passed after two runs when a second start had cut the first one short (*restart* mode).
+- In History, and in what Home health and the function's entities count, two runs within two seconds of each other both got the end of
+  the first: one failure could show as none, or as two.
+- Two automations were said to be set off by the same thing when their sensors' names only began alike (`door_bell` and
+  `door_bell_test`), or when two different things happened in the same second.
+- A replay lost an automation's start when another automation's webhook or message came within a second of it.
+- A replay with more recorded than it can play stopped early without saying so. It now says up to when, and offers a shorter time.
+- "What the past week shows" in Edit counted changes the step wouldn't start on, and took time when a sensor was unavailable as time
+  the condition wasn't true.
+- "Ran far more often than it does" compared with days on which nobody was counting, and skipped a day when the clocks changed.
+- "This condition stopped the automation 300 times" was said of a week of which only the last part was kept. It now says since when.
+- If a file of the board is missing after an update that was cut off, Home Assistant's log now says which.
+- A function's list kept an empty band at its top after a function with a saved version's tab open, and the strip over a version could lie
+  over the first rows beside a panel. On a phone, the list's find row stayed open, and empty, in the next function.
+- **The function you have open goes, somewhere else.** Merged into another or taken off the list on another device, it left you in the
+  first function of the list without a word. You are now taken to where its pieces went, or to Home, and told why. A change you hadn't
+  saved yet is kept, and a button opens it there.
+- **Two devices, and a function deleted or merged on one while you were typing on the other** (a name, a time in Edit): the other said
+  "Could not save the layout: Cannot read properties of undefined", tried again every minute, and it could say that a function that was
+  gone "was rearranged on another board".
+- **What a rule can be about** was the list as the editor opened. A piece the function got while it was open wasn't in it.
+- **Home Assistant's log** said, as a function was taken off (Home Assistant 2026.12), that the integration uses something that goes away in
+  2027.10. It no longer does.
+- **Make active** said "The saved checks come back too" of a version from before there were any, and those you had saved since went. It now
+  lists which come back, which change and which go, by name, and what becomes of the rules.
+- Under Versions, a version that differs only in the layout was "The same as now". It says "but for the layout", as **Running now** does.
+- Compare said "What Garage: left open was isn't known" of a run that was only still waiting as its check ended. It says that, and to let
+  the check run on for longer.
+- What you drag, and the line for where it would land, lost their marks when the list was drawn again under your finger.
+- On a phone narrower than 416 px, a function's icon went from the header as soon as there was something to undo.
+- The strip over a saved version counted what doesn't differ too ("Only in this version: 0"), and its sign stood on a line of its own.
+- Find or do anything listed a dozen entities the board itself makes for every function, as things "in no function yet".
+- On a phone, a menu of the bar at the bottom came down over the bar, and at the right it touched the screen's edge.
+- History said an automation or a timer was changed "by its device or integration". Neither has a device: it says "by Home Assistant".
+- A snapshot downloaded as YAML said "Taken Today" in the file. It gives its date now.
+- The files of a snapshot and of the diagnostics had the day it was in Greenwich in their names: tomorrow's, for one saved on an American
+  evening. They have yours.
+- Escape did nothing in a dialog while the keyboard was in a field of it, which is where it is as most of them open. It closes the
+  dialog. When you have typed in the field, the first press leaves the field and the next one closes.
+- Closing a dialog put the keyboard on a box of the board when what it was opened from had been drawn again. It goes to that button as it is
+  now, or to where the dialog's own action put it.
+- A page stayed laid out for a phone, or for a wide screen, when the window was resized across the two, until something else changed.
+- On a phone, a check's editor laid a step's value over its words, and a list with a long name in it was wider than its dialog.
+- With a 12-hour clock, what Edit and Compare say of a time you changed was still in 24 hours, and "AM" stood on a line of its own
+  beside the sandbox's numbered steps.
+- On a phone's list, the piece a step of the sandbox lit could be hidden under the bar of its steps.
+- On a phone, a panel's name was cut to a few letters by the buttons beside it in History.
+- A box picked while a run's trace was open from History did nothing. Its panel takes the trace's place.
+- Merging two functions with more than 50 saved checks between them lost the checks of one. A check made by a newer version
+  came over without the part this one can't read, and Undo of a merge took away a check added since.
+- **Record it again** saved over what another device had saved meanwhile, without asking.
+- A function's 101st rule was said to be saved, and was gone after a reload. A first rule beside 50 checks was refused, though
+  it showed.
+- Compare said "Nothing to try it on" of a light that had been on all day with a rule that it may be on for a minute.
+- Compare kept calling another function's check a pass after that check, or the function's rules, had changed.
+- Home gave the time it was drawn as the time it had looked, and called every check passed when one had never been run.
+- Home health called a template it couldn't read looked at, and unused blueprints none when their list couldn't be read. A
+  template Home Assistant refuses is now listed, with the line and why.
+- Why? answered "why was it closed?" with a change from after the run, offered to explain attributes and measurements the
+  logbook keeps nothing of, and called a logbook it couldn't read "no change".
+- A door open for four minutes, asked to be open for ten, was said to need to be open: "it was open". It now says for how long.
+- A setting that is unavailable or gone had a control on the Map, which set nothing.
+- With part of the home not read, the Map's list said a function had no connections. It now says what couldn't be read.
+- A problem with a missing entity that several automations name came back after it was dismissed, when Home Assistant listed
+  them in another order.
+- "Today" and "yesterday" went by the browser's clock where times are shown in the home's.
+- Home's order went back to the choice before the last when the last couldn't be saved.
+- **Why? on a run that didn't happen** answered "The logbook has no run of it", right under the run you had picked. Home
+  Assistant writes no logbook entry for a run its conditions stopped, so it now asks about what stopped it (**Why was Vacation
+  mode on?**). Opened from a row, Why? reads up to that moment, looks back as far as 30 days when a day has nothing, and says
+  how far it looked.
+- **Compare said "exactly the same" when nothing had been recorded to try a change on.** It now says there was nothing to try it
+  on, and offers the last 7 days.
+- **A rule added from Explore said "nothing here tests it yet"** before any check had been run with it. Adding a rule runs the
+  function's checks, wherever it is added.
+- **The Map said "0 in · 0 out" under a box with an arrow going in**, when all that joined it to the others was a setting they
+  share. It says how many it reads, and its List has the shared settings. A switch or a choice is no longer headed "Change it
+  here" when it is changed somewhere else.
+- **Two ways to write a time, side by side.** The sandbox and Compare used 24 hours, History and Versions your browser's
+  own. Every time is now written the way your Home Assistant profile says.
+- **IDs where a name is known**: "At Wake-up time", not "At input_datetime.wake_up".
+- **A new rule started as one the board made up**, ready to be saved. It starts empty, and Save says what is missing.
+- **Pause's question moved away from under the pointer** on a wide board. It stays where the button is.
+- **The sandbox: an automation triggered twice in the same moment.** When an automation in single mode published an MQTT
+  message, or was finishing a wait, and an event of that same moment would start it again, the sandbox ran it twice. Home
+  Assistant ignores the second start, because the first is still running, and now so does the sandbox.
+- **A pause: an automation that stayed off after it.** One that Put back or a version had made only in part, finished while its
+  function was paused, stayed off when the pause ended if Home Assistant had been restarted in between.
+- **Explore: a suggestion or a scenario you kept and then deleted** still said Added or Kept, and couldn't be kept again.
+- **Home: a sort picked right after opening the page** could jump back to the old order for a moment on a slow connection.
+- **Missing references are found again when a target lists templates.** An automation or script whose target is a list
+  with a template in it stopped the look for missing entities, devices, areas, floors and labels, for every function:
+  no Repair, **Missing references** off and **Functions with a problem** at 0, whatever was gone, and an error in Home
+  Assistant's log each time. Since 0.16.2. Such a template is left out now, as one that is the whole target always was.
+- **A run whose trace Home Assistant no longer keeps isn't said to be running.** In History it stayed at "running".
+- **One automation that can't be read no longer stops the look at the others.** It is named in Home Assistant's log, once.
+- **Missing references and Functions with a problem are unknown until a look has finished**, and again if one fails,
+  where they said "off" and 0. After a restart that is a few seconds.
+- **A check that goes by what only a run has no longer fills Home Assistant's log.** The mark on an arrow that says
+  whether a condition passes right now asked Home Assistant about every condition, also one that reads what set its
+  automation off or where a loop is (`trigger.…`, `repeat.index`). Home Assistant can't answer that outside a run and
+  wrote an error in its log each time it was asked, every few seconds while the function was open. Such a condition is
+  no longer asked, and its arrow says why it can't be told now.
+- **A check that ends while an automation is still running no longer says what that run came to.** A check cut a second
+  into a three-second delay passed "doesn't run" (the run had begun) and failed "runs to the end" with "got none" (it
+  was running). How such a run ends isn't known yet, so all three (runs to the end, is stopped by its conditions,
+  doesn't run) now say they couldn't be told, name the automation, and say to let the check run on for longer. What a
+  thing *is* as the check ends still passes or fails as before (a check of "the door is still open four minutes in" is a
+  fair check), with a line under it: *Still running when it ended: … What comes after isn't in this check.*
+- **Saving a run as a check proposed "doesn't run" for an automation that was running.** Nothing is proposed of a run that
+  isn't over, and the dialog says which is still running and to step on until it is over.
+- **A conflict you said was meant was asked again when the thing both automations start from was renamed.** What you say
+  is now kept by what Home Assistant's registry knows that thing as, whatever it is called. (One said in an earlier
+  pre-release holds as before, until such a rename.)
+- **A saved check with a part this version doesn't know is no longer read as if that part weren't there.** 0.39.0b3 gave a
+  rule its attribute, and an earlier pre-release read such a rule as one about the state. From this version on, a step
+  or an expectation of a known kind with a part the board doesn't know is treated like one of a kind it doesn't know:
+  left out, the check says it isn't whole here, and it is stored as it was whatever this board saves. A check shared
+  from a newer board says so when you add it, instead of being added half read.
+- **A rule offered while saving a run was spread across the dialog**, a word to a column. It is one line again.
+- **In Home Assistant's phone app the board's header no longer scrolls off the top.** The app draws edge to edge and Home
+  Assistant pads the panel by the phone's safe areas; the board was as tall as the whole screen under that, so the page
+  scrolled and the toolbar was cut off at rest. The board is now as tall as what is left.
+- **A fan mode, a brightness or a setpoint set is said as that.** An action that changes an attribute and leaves the state as
+  it was (a thermostat's fan turned on) read as a change to the same state: "→ Heat" on the sandbox's timeline, "Leaves the
+  thermostat heat" in a scenario, and a suggested rule that the thermostat "must be heat within 10 s". The timeline and the
+  scenario now say what changed, and no rule is suggested of a state that never changed, or of a sensor at one exact number.
+- **Compare sees an attribute set to another value.** Changing which fan mode or brightness an automation sets was no
+  difference between the saved version and yours. It is one now.
+- **A rule that was never put to the test no longer passes.** "When the motion comes on, the light must be on within 10 s"
+  passed in a check with no motion in it. It now says *Didn't come up*, a check that expects nothing else couldn't be told
+  (and says what to add), a function's rule says in how many of its saved checks it came up, and Compare has **Didn't come
+  up** beside **Still passes**.
+- **"Must run exactly once" no longer fails while the run is still going.** A run that had begun and wasn't over when the
+  check ended wasn't counted, so "exactly once" failed and "not even once" passed. It is counted now, and the check says that
+  it wasn't over, or that it ended in an error.
+- **A conflict is no longer pinned on things the two automations don't share.** "It can happen" and "It has happened" were
+  said whenever the two told a thing opposite ways within a minute: a light turned on when motion began and off when it ended
+  counted. Now each of the two must have been set off by what they share (the logbook is asked what set each one off). What is
+  only one right after the other is listed apart, as **Close together**.
+- **Two automations that share more than one start** are one conflict that names every one, and "That's intended" is asked
+  again when they come to share another.
+- **A check's editor no longer saves over what someone else saved meanwhile.** With a check (or a function's rules) open
+  in two places, the second Save quietly dropped what the first had added to it, and said "saved". It now stops, says it was
+  changed somewhere else, keeps what you wrote, and offers **Show what is there now** or **Save mine over it**.
+- **A number typed into a rule is taken as typed, or said to be wrong.** 0.4 s was saved as 0 s, which is another rule;
+  an empty or negative number silently kept the one before, and the editor said "saved". The rule now says what is wrong under
+  the number as you type it and saves nothing until it is right. A check's wait of less than a second was shown rounded (0.5 s
+  as 1) and saved as that the next time the check was edited: it is shown and kept as it is.
+- **Two things with the same name can be told apart in a rule's list**: each is listed with its entity id.
+- **Every missed deadline is counted.** A rule asked several times in one check says how many of them it missed, not only
+  the first.
+- **Making a version active is no longer sometimes called an edit.** Home Assistant loads a saved automation a moment after
+  it says it is saved. A look at the function in that moment still read it as it ran before, and the next look took what the
+  switch had done for an edit: a false "edited" in the function's **Changes** event and its log.
+- **An arrow that passes several columns no longer curls back on itself.** Two of its turns could be put in the wrong order.
+- **A saved check no longer passes on something that isn't there.** A check whose automation asks about something that neither
+  the check nor your home has now says it can't tell, and what is missing. It could pass.
+- **A check made on a newer version of the board can be edited on an older one.** What the older one doesn't know stays as it is.
+  It couldn't be saved.
+- **Closing the sandbox takes its highlighting with it.** The last box it lit on the board could stay marked.
 
 ## 0.38.2 (2026-12-24)
 
@@ -2553,7 +3323,6 @@ administrator. The README's new **Privacy** section has the details.
 
 Changed: the board now refuses to open, or fetch from, anything but a path on your Home Assistant (the drawer's
 pages and Node-RED's flows), so a bad address from elsewhere can't send it somewhere else.
-
 
 ## 0.8.1 (2026-11-18)
 

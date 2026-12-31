@@ -314,7 +314,7 @@ class Pause:
         self._whole.add(str(key))
         eid = er.async_get(self.hass).async_get_entity_id("automation", "automation", str(key))
         if eid is not None and (rid := self._rid(eid)) is not None:
-            self.data["wants"][rid] = {"on": not off or rid in self.data["exempt"]}
+            self._decided(rid, not off or rid in self.data["exempt"])
             self.soon()
 
     # ---------- changing the facts (the caller holds the engine's lock, and reconciles after)
@@ -361,6 +361,13 @@ class Pause:
             self.data["holds"].pop(label, None)
         return out
 
+    def _decided(self, rid: str, on: bool) -> None:
+        """The board decided on or off: what is wanted of it now, and how it is after a start of Home Assistant. Always both:
+        one written without the other is an older decision that comes back at the next start (0.39.0b8: `finished` wrote only
+        what is wanted, and one made again in part, then finished while paused, stayed off after a start and the pause's end)."""
+        self.data["wants"][rid] = {"on": on}
+        self.data["last"][rid] = on
+
     def decide(self, ons: dict[str, bool]) -> list[str]:
         """A decision about automations' on and off ({entity id: on}): each one's want, to be carried out by
         reconcile() now, or when nothing holds it. → [registry id]."""
@@ -370,8 +377,7 @@ class Pause:
             if rid is None:
                 continue
             self._tries.pop(rid, None)
-            self.data["wants"][rid] = {"on": bool(on)}
-            self.data["last"][rid] = bool(on)
+            self._decided(rid, bool(on))
             if not on and rid in self.data["exempt"]:
                 self.data["exempt"].remove(rid)
             out.append(rid)

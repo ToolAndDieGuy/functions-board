@@ -144,8 +144,9 @@ test('the fake answers like the real Home Assistant', async () => {
   // run tried again (CI tries a failed test once more) would start where the first left the real one
   const CFN = 'contract_fn_' + Date.now().toString(36);
   const [s1f, s1r] = await both({ type: 'functions_board/set_layout', label: CFN, layout: lay, rev: 0, client: 'c1' });
-  const [s2f, s2r] = await both({ type: 'functions_board/set_layout', label: CFN, layout: lay, rev: 0, client: 'c2' });
-  check('contract: a layout saved at its revision, then one saved at a stale revision: the same answers', JSON.stringify([s1f, s2f]) === JSON.stringify([s1r, s2r]), { fake: [s1f, s2f], real: [s1r, s2r] });
+  // (another layout than what is there: the same one over again is no conflict, 0.39.0b9)
+  const [s2f, s2r] = await both({ type: 'functions_board/set_layout', label: CFN, layout: Object.assign({}, lay, { nodes: { 'cover.garage_door': { x: 7, y: 2 } } }), rev: 0, client: 'c2' });
+  check('contract: a layout saved at its revision, then one saved at a stale revision: the same answers', s2f.conflict === true && JSON.stringify([s1f, s2f]) === JSON.stringify([s1r, s2r]), { fake: [s1f, s2f], real: [s1r, s2r] });
   const [gf, gr] = await both({ type: 'functions_board/get' });
   check('contract: ... and the same store after it', JSON.stringify(gf.data.layouts[CFN]) === JSON.stringify(gr.data.layouts[CFN]) && gf.revs[CFN] === gr.revs[CFN], { fake: gf.revs, real: gr.revs });
   const [vf, vr] = await both({ type: 'functions_board/version_save', label: CFN, name: 'Contract v1', desc: 'd' });
@@ -185,20 +186,77 @@ test('the fake answers like the real Home Assistant', async () => {
   for (let i = 0; i < 40 && !Object.keys(twr.autos).length; i++) { await new Promise((r) => setTimeout(r, 500)); Object.assign(twr, await ha.ws({ type: 'functions_board/template_watch' })); }
   const seen = Object.values(twr.autos)[0];
   check('contract: ... and the real one has noted every automation with when it first saw it', Object.keys(twr.autos).length > 0 && seen && typeof seen.first === 'number' && 'fired' in seen, Object.keys(twr.autos).slice(0, 3));
-  const [df, dr] = await both({ type: 'functions_board/template_watch_dismiss', key: 'trigger|automation.contract_one', level: 'week', sig: 'abc', client: 'c1' });
-  check('contract: a dismissal is answered with every dismissal kept, the same in both', JSON.stringify(Object.keys(df.dismissed)) === JSON.stringify(Object.keys(dr.dismissed)) && df.dismissed['trigger|automation.contract_one'].level === dr.dismissed['trigger|automation.contract_one'].level
-    && dr.dismissed['trigger|automation.contract_one'].sig === 'abc', [df, dr]);
-  const [bf, br] = await both({ type: 'functions_board/template_watch_dismiss', key: 'trigger|automation.contract_one' });
-  check('contract: ... and brought back, it is gone from both', !('trigger|automation.contract_one' in bf.dismissed) && !('trigger|automation.contract_one' in br.dismissed), [bf, br]);
+  const [df, dr] = await both({ type: 'functions_board/set_aside', key: 'trigger|automation.contract_one', level: 'week', sig: 'abc', client: 'c1' });
+  check('contract: a dismissal is answered with every dismissal kept, the same in both', JSON.stringify(Object.keys(df.items)) === JSON.stringify(Object.keys(dr.items)) && df.items['trigger|automation.contract_one'].level === dr.items['trigger|automation.contract_one'].level
+    && dr.items['trigger|automation.contract_one'].sig === 'abc', [df, dr]);
+  const [bf, br] = await both({ type: 'functions_board/set_aside', key: 'trigger|automation.contract_one' });
+  check('contract: ... and brought back, it is gone from both', !('trigger|automation.contract_one' in bf.items) && !('trigger|automation.contract_one' in br.items), [bf, br]);
   const refused = async (run) => { try { await run(); return null; } catch (e) { return (e && e.code) || (String(e && e.message).match(/"code":"([a-z_]+)"/) || [])[1] || 'threw'; } };
-  const badMsg = { type: 'functions_board/template_watch_dismiss', key: 'not a key', level: 'week' };
+  const badMsg = { type: 'functions_board/set_aside', key: 'not a key', level: 'week' };
   const [xf, xr] = [await refused(() => fake.ws(Object.assign({}, badMsg))), await refused(() => ha.ws(badMsg))];
   check('contract: a key that names nothing of its kind is refused by both, with the same code', xf === 'bad_key' && xr === 'bad_key', [xf, xr]);
+  // (0.39.0) the events the recorder kept: the same parts, what was asked for only, and what each carried. (The real recorder
+  // writes a moment after)
+  const t0 = Date.now() / 1000 - 1;
+  await ha.ws({ type: 'fire_event', event_type: 'contract_press', event_data: { button: 'a', n: 2 } });
+  fake.past = { events: [{ t: Date.now() / 1000, type: 'contract_press', data: { button: 'a', n: 2 } }] };
+  const ask = { type: 'functions_board/past_events', start: t0, end: t0 + 60, event_types: ['contract_press'], automations: [] };
+  let [pf, pr] = await both(ask);
+  for (let i = 0; i < 20 && !pr.events.length; i++) { await new Promise((r) => setTimeout(r, 500)); pr = await ha.ws(ask); }
+  check('contract: a recorded event is handed over whole, by both, in the same parts', Object.keys(pf).sort().join() === Object.keys(pr).sort().join() && pr.events.length === 1 && JSON.stringify(Object.assign({}, pr.events[0], { t: 0 })) === JSON.stringify(Object.assign({}, pf.events[0], { t: 0 })) && Math.abs(pr.events[0].t - t0) < 10, { fake: pf, real: pr });
+  // (0.39.0) what isn't recorded anywhere, heard by the integration itself: on the test home's own broker, and a webhook
+  const hid = 'automation.contract_hears';
+  await ha.rest('POST', 'config/automation/config/fbhears1', { alias: 'Contract hears', triggers: [{ trigger: 'mqtt', topic: 'contract/+/press', payload: 'single' }, { trigger: 'webhook', webhook_id: 'contract-hook', local_only: true }], conditions: [{ condition: 'template', value_template: '{{ false }}' }], actions: [] });
+  const hask = { type: 'functions_board/past_events', start: t0, end: t0 + 600, event_types: [], automations: [hid] };
+  let hd = { heard: { items: [], since: {} } };
+  for (let i = 0; i < 60 && !(hd.heard.since[hid] && hd.heard.since[hid].mqtt); i++) { await new Promise((r) => setTimeout(r, 500)); hd = await ha.ws(hask); }
+  await ha.ws({ type: 'call_service', domain: 'mqtt', service: 'publish', service_data: { topic: 'contract/desk/press', payload: 'double' } });
+  await fetch(`${process.env.FB_HA_URL || 'http://127.0.0.1:8123'}/api/webhook/contract-hook`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"n":1}' });
+  for (let i = 0; i < 20 && hd.heard.items.length < 2; i++) { await new Promise((r) => setTimeout(r, 500)); hd = await ha.ws(hask); }
+  // (n, 0.39.0b12: each has a number of its own, by which a board that asks in several parts puts them together)
+  check('contract: a message on a real broker that starts nothing, and a webhook its conditions stopped, are heard, with what they said', hd.heard.items.every((x) => Number.isInteger(x.n)) && hd.heard.items[0].n !== hd.heard.items[1].n && JSON.stringify(hd.heard.items.map(({ t, n, ...x }) => x)) === JSON.stringify([{ k: 'mqtt', topic: 'contract/desk/press', payload: 'double' }, { k: 'webhook', id: 'contract-hook', data: { n: 1 }, query: {}, who: [hid] }]) && hd.heard.since[hid].trace > 0, hd.heard);
+  await ha.rest('DELETE', 'config/automation/config/fbhears1');
+  // (0.39.0) what was changed about a function: its list, a change's pieces, what its checks said, how long it is kept
+  const logs = [{ type: 'functions_board/log', label: 'contract_fn' }, { type: 'functions_board/log_change', label: 'contract_fn', row: 'none' }, { type: 'functions_board/log_keep', days: 90 }];
+  for (const m of logs) { const [a, b] = await both(m); check('contract: ' + m.type + ' answers in the same parts', Object.keys(a).sort().join() === Object.keys(b).sort().join(), { fake: a, real: b }); }
   // an automation saved and read back through the REST API
   const cfg = { alias: 'Contract automation', triggers: [{ trigger: 'event', event_type: 'contract' }], actions: [] };
   await fake.api('POST', 'config/automation/config/fbcontract1', cfg); await ha.rest('POST', 'config/automation/config/fbcontract1', cfg);
   await new Promise((r) => setTimeout(r, 1500));
   const rf = await fake.api('GET', 'config/automation/config/fbcontract1'), rr = await ha.rest('GET', 'config/automation/config/fbcontract1');
+  // (0.39.0) what is not as usual, judged by the integration: the same parts, and a real run among what it keeps, with how it
+  // ended as Home Assistant's trace says
+  {
+    const [ef, er] = await both({ type: 'functions_board/early' }), CA = 'automation.contract_automation';
+    check('contract: functions_board/early answers in the same parts', Object.keys(ef).sort().join() === Object.keys(er).sort().join() && Array.isArray(er.found) && typeof er.runs === 'object', { fake: ef, real: er });
+    let e = er;
+    for (let i = 0; i < 60 && !(e.runs && e.runs[CA]); i++) { await new Promise((r) => setTimeout(r, 500)); e = await ha.ws({ type: 'functions_board/early' }); }
+    await ha.ws({ type: 'fire_event', event_type: 'contract' });
+    let runs = [];
+    for (let i = 0; i < 180 && !(runs.length && runs[runs.length - 1].length === 3); i++) { await new Promise((r) => setTimeout(r, 500)); runs = ((await ha.ws({ type: 'functions_board/early' })).runs || {})[CA] || []; }
+    check('contract: a run on Home Assistant is among what the integration keeps, with how long it took and how it ended', runs.length >= 1 && runs[runs.length - 1][1] != null && runs[runs.length - 1][2] === 'finished', runs);
+    // (0.39.0) and in its day's row: how often it ran today, in the home's own date
+    const [af, ar] = await both({ type: 'functions_board/activity' }), row = ((ar.days || {})[CA] || {})[ar.today] || [];
+    check('contract: functions_board/activity answers in the same parts, and that run is in its day\'s row', Object.keys(af).sort().join() === Object.keys(ar).sort().join() && /^\d{4}-\d{2}-\d{2}$/.test(ar.today) && row.length === 5 && row[0] >= 1 && row[1] === 0, { fake: af, real: ar });
+    // (0.39.0) a stop by a condition: Home Assistant tells nobody of one, so the integration looks at the traces each minute
+    // and keeps each one itself, with the step it stopped at (here the second condition, the first being true)
+    {
+      const stop = { alias: 'Contract stopped', triggers: [{ trigger: 'event', event_type: 'contract_stop' }], conditions: [{ condition: 'template', value_template: '{{ true }}' }, { condition: 'template', value_template: '{{ false }}' }], actions: [] }, CS = 'automation.contract_stopped';
+      await ha.rest('POST', 'config/automation/config/fbcontract2', stop);
+      for (let i = 0; i < 60 && !(await ha.rest('GET', 'states')).some((x) => x.entity_id === CS); i++) await new Promise((r) => setTimeout(r, 500));
+      // (seen by the integration's look at what there is, a moment after it is made)
+      for (let i = 0; i < 40 && !(((await ha.ws({ type: 'functions_board/template_watch' })).autos || {})[CS]); i++) await new Promise((r) => setTimeout(r, 500));
+      for (let n = 0; n < 7; n++) await ha.ws({ type: 'fire_event', event_type: 'contract_stop' });
+      let got = {};
+      for (let i = 0; i < 150 && !((got.stops || {})[CS] || []).length; i++) { await new Promise((r) => setTimeout(r, 1000)); got = await ha.ws({ type: 'functions_board/activity', ids: [CS] }); }
+      const mine = (got.stops || {})[CS] || [], row = ((got.days || {})[CS] || {})[got.today] || [];
+      check('contract: stops by a condition are seen within the minute and kept one by one, each with the condition that said no', mine.length >= 5 && mine.every((x) => typeof x[0] === 'number' && x[1] === 'condition/1') && row[0] === 0 && row[3] === mine.length, { stops: mine, row });
+      check('contract: ... seven at once, of which Home Assistant kept five: that there were likely more is said', mine.length === 7 || row[4] === 1, { n: mine.length, row });
+      const [sf, sr] = await both({ type: 'functions_board/activity', ids: [CS] });
+      check('contract: functions_board/activity asked for some automations answers in the same parts', Object.keys(sf).sort().join() === Object.keys(sr).sort().join() && 'stops' in sr && 'edited' in sr, { fake: Object.keys(sf), real: Object.keys(sr) });
+      await ha.rest('DELETE', 'config/automation/config/fbcontract2');
+    }
+  }
   check('contract: an automation saved and read back: the same config', JSON.stringify(rf) === JSON.stringify(rr), { fake: rf, real: rr });
   const ef = [...fake.states.keys()].find((k) => fake.states.get(k).attributes.id === 'fbcontract1'), er = (await ha.rest('GET', 'states')).find((s) => s.attributes.id === 'fbcontract1');
   check('contract: ... and the same entity for it', !!er && ef === er.entity_id, { fake: ef, real: er && er.entity_id });
@@ -217,6 +275,7 @@ test('the fake answers like the real Home Assistant', async () => {
   const [hdf, hdr] = await both({ type: 'input_boolean/delete', input_boolean_id: hr.id });
   check('contract: ... and deleted: the same answer', JSON.stringify(hdf) === JSON.stringify(hdr), [hdf, hdr]);
   await both({ type: 'schedule/delete', schedule_id: sdr.id });
+  if (!older(realHa, '2027.1')) fake.tplForm = '2027.1';   // the form was arranged anew there
   const flow = async (x) => {
     const call = (m, p, b) => (x === 'fake' ? fake.api(m, p, b) : ha.rest(m, p, b));
     const f0 = await call('POST', 'config/config_entries/flow', { handler: 'template', show_advanced_options: true });

@@ -1,0 +1,1641 @@
+{
+ "functions_board": {
+  "data": {
+   "fn_rev": 1,
+   "functions": [
+    "porch"
+   ],
+   "layouts": {
+    "porch": {
+     "dismissed": [
+      {
+       "at": 1798000000000,
+       "how": "off",
+       "k": "q|automation.porch_off"
+      }
+     ],
+     "frames": [
+      {
+       "color": "blue",
+       "h": 200,
+       "id": "f1",
+       "title": "Lights",
+       "w": 300,
+       "x": 0,
+       "y": 0
+      }
+     ],
+     "nodes": {
+      "automation.porch_on": {
+       "x": 10,
+       "y": 20
+      },
+      "light.porch": {
+       "x": 400,
+       "y": 20
+      }
+     },
+     "notes": [
+      {
+       "id": "n1",
+       "text": "Bulb is dimmable",
+       "x": 5,
+       "y": 300
+      }
+     ],
+     "tools": [
+      {
+       "id": "t1",
+       "kind": "button",
+       "label": "Try",
+       "x": 20,
+       "y": 400
+      }
+     ],
+     "view": {
+      "z": 1
+     }
+    }
+   },
+   "revs": {
+    "porch": 1
+   }
+  },
+  "key": "functions_board",
+  "minor_version": 2,
+  "version": 1
+ },
+ "functions_board.checks": {
+  "data": {
+   "functions": {
+    "porch": [
+     {
+      "answers": [],
+      "at": 1798000000000,
+      "expect": [
+       {
+        "id": "light.porch",
+        "k": "state",
+        "state": "on"
+       }
+      ],
+      "id": "k1",
+      "items": [
+       "automation.porch_on"
+      ],
+      "name": "Motion turns it on",
+      "start": {
+       "binary_sensor.motion": {
+        "a": {},
+        "s": "off"
+       },
+       "input_boolean.armed": {
+        "a": {},
+        "s": "on"
+       },
+       "light.porch": {
+        "a": {},
+        "s": "off"
+       }
+      },
+      "steps": [
+       {
+        "id": "binary_sensor.motion",
+        "op": "set",
+        "state": "on"
+       },
+       {
+        "op": "next"
+       }
+      ]
+     }
+    ]
+   },
+   "revs": {
+    "porch": 1
+   }
+  },
+  "key": "functions_board.checks",
+  "minor_version": 1,
+  "version": 1
+ },
+ "functions_board.kept": {
+  "data": {
+   "items": [
+    {
+     "at": 1798398229915,
+     "by": "Mock User",
+     "cause": "item",
+     "entity": {
+      "aliases": [],
+      "area_id": null,
+      "categories": {},
+      "config_entry_id": null,
+      "device_id": null,
+      "disabled_by": null,
+      "entity_id": "script.chime",
+      "hidden_by": null,
+      "icon": null,
+      "id": "f11592c11417ff2abc4fc3a2e4220e5a",
+      "labels": [
+       "porch"
+      ],
+      "name": null,
+      "original_name": "Chime",
+      "platform": "script",
+      "unique_id": "chime"
+     },
+     "entity_id": "script.chime",
+     "holders": null,
+     "holders_who": null,
+     "id": "34a7088eb2024616989bd124f5ce0906",
+     "item": {
+      "cfg": {
+       "alias": "Chime",
+       "sequence": [
+        {
+         "action": "light.toggle",
+         "target": {
+          "entity_id": "light.porch"
+         }
+        }
+       ]
+      },
+      "dom": "script",
+      "entity_id": "script.chime",
+      "id": "chime"
+     },
+     "key": "script:script.chime",
+     "kind": "script",
+     "label": "porch",
+     "name": "Chime",
+     "names": {
+      "light.porch": {
+       "id": "porch",
+       "platform": "demo"
+      }
+     },
+     "on": null,
+     "size": 877,
+     "state": {
+      "attributes": {
+       "current": 0,
+       "friendly_name": "Chime",
+       "last_triggered": null,
+       "mode": "single"
+      },
+      "state": "off"
+     }
+    }
+   ]
+  },
+  "key": "functions_board.kept",
+  "minor_version": 1,
+  "version": 1
+ },
+ "functions_board.pause": {
+  "data": {
+   "exempt": [],
+   "holds": {
+    "porch": {
+     "@person": {
+      "at": 1798398229.915549,
+      "by": "Mock User"
+     }
+    }
+   },
+   "last": {},
+   "wants": {
+    "21a03f11d97fc69bc42fa7193a208053": {
+     "on": true
+    },
+    "e2d1d4154093cceb141539ac6e06ca65": {
+     "on": true
+    }
+   }
+  },
+  "key": "functions_board.pause",
+  "minor_version": 1,
+  "version": 1
+ },
+ "functions_board.snapshots": {
+  "data": {
+   "policy": {
+    "keep_open": 5,
+    "keep_write": 20
+   },
+   "snapshots": [
+    {
+     "at": 1798398229.915549,
+     "by": "Functions Board",
+     "cause": "input_number.create",
+     "count": 11,
+     "desc": "",
+     "id": "bc8e1d56a14f",
+     "kinds": {
+      "automation": 2,
+      "board": 2,
+      "entity": 4,
+      "label": 1,
+      "scene": 1,
+      "script": 1
+     },
+     "name": "",
+     "print": "4f4e4dfed3c9e4df12b3f776",
+     "reason": "write"
+    },
+    {
+     "at": 1798398229.915549,
+     "by": "Functions Board",
+     "cause": "input_boolean.create",
+     "count": 13,
+     "desc": "",
+     "id": "9ed5086ceab6",
+     "kinds": {
+      "automation": 2,
+      "board": 2,
+      "entity": 5,
+      "helper": 1,
+      "label": 1,
+      "scene": 1,
+      "script": 1
+     },
+     "name": "",
+     "print": "8f640ade264bf21bea6e789d",
+     "reason": "write"
+    },
+    {
+     "at": 1798398229.915549,
+     "by": "Functions Board",
+     "cause": "automation.save",
+     "count": 17,
+     "desc": "",
+     "id": "464fb8a20357",
+     "kinds": {
+      "automation": 2,
+      "board": 2,
+      "entity": 8,
+      "helper": 2,
+      "label": 1,
+      "scene": 1,
+      "script": 1
+     },
+     "name": "",
+     "print": "41046611043b920b030b24f0",
+     "reason": "write"
+    },
+    {
+     "at": 1798398229.915549,
+     "by": "Mock User",
+     "cause": "",
+     "count": 17,
+     "desc": "",
+     "id": "c7944f42a98f",
+     "kinds": {
+      "automation": 2,
+      "board": 2,
+      "entity": 8,
+      "helper": 2,
+      "label": 1,
+      "scene": 1,
+      "script": 1
+     },
+     "name": "Before the holidays",
+     "print": "5702ea243d18949be77752f4",
+     "reason": "named"
+    },
+    {
+     "at": 1798398229.915549,
+     "by": "Functions Board",
+     "cause": "script.delete",
+     "count": 17,
+     "desc": "",
+     "id": "7513ba47e9d8",
+     "kinds": {
+      "automation": 2,
+      "board": 2,
+      "entity": 8,
+      "helper": 2,
+      "label": 1,
+      "scene": 1,
+      "script": 1
+     },
+     "name": "",
+     "print": "5702ea243d18949be77752f4",
+     "reason": "write"
+    }
+   ]
+  },
+  "key": "functions_board.snapshots",
+  "minor_version": 1,
+  "version": 1
+ },
+ "functions_board.snapshots.items": {
+  "data": {
+   "items": {
+    "05c22c899d47895592c7568c": {
+     "cfg": {
+      "actions": [
+       {
+        "action": "light.turn_off",
+        "target": {
+         "entity_id": "light.porch"
+        }
+       },
+       {
+        "action": "input_boolean.turn_on",
+        "target": {
+         "entity_id": "input_boolean.armed"
+        }
+       }
+      ],
+      "alias": "Porch off",
+      "id": "a2",
+      "triggers": [
+       {
+        "entity_id": "binary_sensor.motion",
+        "for": {
+         "minutes": "{{ states('input_number.minutes') | int(5) }}"
+        },
+        "to": "off",
+        "trigger": "state"
+       }
+      ]
+     },
+     "dom": "automation",
+     "entity_id": "automation.porch_off",
+     "id": "a2"
+    },
+    "0a48f421b69c6bee639fc98e": {
+     "functions": [],
+     "layouts": {}
+    },
+    "0de52f069fda2aa57cee4116": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "automation.porch_on",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [],
+     "name": null,
+     "platform": "automation",
+     "unique_id": "a1"
+    },
+    "0ef86c8c7279916bb6baadc5": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "script.chime",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [
+      "porch"
+     ],
+     "name": null,
+     "platform": "script",
+     "unique_id": "chime"
+    },
+    "16ae83bc3666c5aeea2d26e9": {
+     "color": null,
+     "description": null,
+     "icon": null,
+     "name": "Porch"
+    },
+    "1ba6bdde248c4882ea214465": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "input_number.minutes",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [
+      "porch"
+     ],
+     "name": null,
+     "platform": "input_number",
+     "unique_id": "minutes"
+    },
+    "1c7b389ab51b6848ea7e4762": {
+     "cfg": {
+      "entities": {
+       "light.porch": {
+        "state": "on"
+       }
+      },
+      "id": "s1",
+      "name": "Evening"
+     },
+     "dom": "scene",
+     "entity_id": "scene.evening",
+     "id": "s1"
+    },
+    "1eccb24239c5349f1155ffe5": {
+     "binary_sensor.motion": {
+      "id": "motion",
+      "platform": "demo"
+     },
+     "light.porch": {
+      "id": "porch",
+      "platform": "demo"
+     }
+    },
+    "2cc2dfae0740b4777904773c": {
+     "cfg": {
+      "alias": "Chime",
+      "sequence": [
+       {
+        "action": "light.toggle",
+        "target": {
+         "entity_id": "light.porch"
+        }
+       }
+      ]
+     },
+     "dom": "script",
+     "entity_id": "script.chime",
+     "id": "chime"
+    },
+    "326e24025d2b6fac752de7f9": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "automation.porch_off",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [
+      "porch"
+     ],
+     "name": null,
+     "platform": "automation",
+     "unique_id": "a2"
+    },
+    "418c81c56bc255f11d07053b": {
+     "binary_sensor.motion": {
+      "id": "motion",
+      "platform": "demo"
+     },
+     "input_number.minutes": {
+      "id": "minutes",
+      "platform": "input_number"
+     },
+     "light.porch": {
+      "id": "porch",
+      "platform": "demo"
+     }
+    },
+    "44136fa355b3678a1146ad16": {},
+    "4421deeae850ecaa4b06af8c": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "scene.evening",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [],
+     "name": null,
+     "platform": "homeassistant",
+     "unique_id": "s1"
+    },
+    "45d38c84d27ebc7099e499ec": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "light.porch",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [
+      "porch"
+     ],
+     "name": null,
+     "platform": "demo",
+     "unique_id": "porch"
+    },
+    "4cfacf9638bd5b73d10c6b07": {
+     "functions": [
+      "porch"
+     ],
+     "layouts": {
+      "porch": {
+       "dismissed": [
+        {
+         "at": 1798000000000,
+         "how": "off",
+         "k": "q|automation.porch_off"
+        }
+       ],
+       "frames": [
+        {
+         "color": "blue",
+         "h": 200,
+         "id": "f1",
+         "title": "Lights",
+         "w": 300,
+         "x": 0,
+         "y": 0
+        }
+       ],
+       "nodes": {
+        "automation.porch_on": {
+         "x": 10,
+         "y": 20
+        },
+        "light.porch": {
+         "x": 400,
+         "y": 20
+        }
+       },
+       "notes": [
+        {
+         "id": "n1",
+         "text": "Bulb is dimmable",
+         "x": 5,
+         "y": 300
+        }
+       ],
+       "tools": [
+        {
+         "id": "t1",
+         "kind": "button",
+         "label": "Try",
+         "x": 20,
+         "y": 400
+        }
+       ],
+       "view": {
+        "z": 1
+       }
+      }
+     }
+    },
+    "5c267255a0ee4694c8e4b54d": {
+     "cfg": {
+      "actions": [
+       {
+        "action": "light.turn_on",
+        "target": {
+         "entity_id": "light.porch"
+        }
+       }
+      ],
+      "alias": "Porch on",
+      "conditions": [
+       {
+        "condition": "state",
+        "entity_id": "input_boolean.armed",
+        "state": "on"
+       }
+      ],
+      "id": "a1",
+      "triggers": [
+       {
+        "entity_id": "binary_sensor.motion",
+        "to": "on",
+        "trigger": "state"
+       }
+      ]
+     },
+     "dom": "automation",
+     "entity_id": "automation.porch_on",
+     "id": "a1"
+    },
+    "5d8d91d2dd1309e0536f4482": {
+     "binary_sensor.motion": {
+      "id": "motion",
+      "platform": "demo"
+     },
+     "input_boolean.armed": {
+      "id": "armed",
+      "platform": "input_boolean"
+     },
+     "input_number.minutes": {
+      "id": "minutes",
+      "platform": "input_number"
+     },
+     "light.porch": {
+      "id": "porch",
+      "platform": "demo"
+     }
+    },
+    "5f021fa94ae4fa6070aa06f2": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "input_number.minutes",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [],
+     "name": null,
+     "platform": "input_number",
+     "unique_id": "minutes"
+    },
+    "7150a5847f67a5f755b3d602": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "binary_sensor.motion",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [
+      "porch"
+     ],
+     "name": null,
+     "platform": "demo",
+     "unique_id": "motion"
+    },
+    "79855b26f6f401c7df35ef29": {
+     "cfg": {
+      "name": "Armed"
+     },
+     "dom": "input_boolean",
+     "id": "armed"
+    },
+    "7cdd2afd846c6fd279d87ee3": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "script.chime",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [],
+     "name": null,
+     "platform": "script",
+     "unique_id": "chime"
+    },
+    "908bf3e95f530b39412af6d3": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "automation.porch_on",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [
+      "porch"
+     ],
+     "name": null,
+     "platform": "automation",
+     "unique_id": "a1"
+    },
+    "a6b42bac5f3ef27923a637f1": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "scene.evening",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [
+      "porch"
+     ],
+     "name": null,
+     "platform": "homeassistant",
+     "unique_id": "s1"
+    },
+    "aaed85eacd47034cde1959b4": {
+     "cfg": {
+      "actions": [
+       {
+        "action": "light.turn_on",
+        "target": {
+         "entity_id": "light.porch"
+        }
+       }
+      ],
+      "alias": "Porch on",
+      "conditions": [
+       {
+        "condition": "state",
+        "entity_id": "input_boolean.armed",
+        "state": "on"
+       }
+      ],
+      "id": "a1",
+      "mode": "restart",
+      "triggers": [
+       {
+        "entity_id": "binary_sensor.motion",
+        "to": "on",
+        "trigger": "state"
+       }
+      ]
+     },
+     "dom": "automation",
+     "entity_id": "automation.porch_on",
+     "id": "a1"
+    },
+    "b479ce1a21c804ae6602c44c": {
+     "porch": [
+      {
+       "answers": [],
+       "at": 1798000000000,
+       "expect": [
+        {
+         "id": "light.porch",
+         "k": "state",
+         "state": "on"
+        }
+       ],
+       "id": "k1",
+       "items": [
+        "automation.porch_on"
+       ],
+       "name": "Motion turns it on",
+       "start": {
+        "binary_sensor.motion": {
+         "a": {},
+         "s": "off"
+        },
+        "input_boolean.armed": {
+         "a": {},
+         "s": "on"
+        },
+        "light.porch": {
+         "a": {},
+         "s": "off"
+        }
+       },
+       "steps": [
+        {
+         "id": "binary_sensor.motion",
+         "op": "set",
+         "state": "on"
+        },
+        {
+         "op": "next"
+        }
+       ]
+      }
+     ]
+    },
+    "b7af8c9c82e18fa6a0d4fdfc": {
+     "cfg": {
+      "max": 60.0,
+      "min": 0.0,
+      "mode": "slider",
+      "name": "Minutes",
+      "step": 1.0
+     },
+     "dom": "input_number",
+     "id": "minutes"
+    },
+    "f2684d4e488d4edafd2dea81": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "automation.porch_off",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [],
+     "name": null,
+     "platform": "automation",
+     "unique_id": "a2"
+    },
+    "f4388fb52a30cb2843b26e7a": {
+     "area_id": null,
+     "categories": {},
+     "config_entry_id": null,
+     "disabled_by": null,
+     "entity_id": "input_boolean.armed",
+     "hidden_by": null,
+     "icon": null,
+     "labels": [
+      "porch"
+     ],
+     "name": null,
+     "platform": "input_boolean",
+     "unique_id": "armed"
+    }
+   },
+   "maps": {
+    "464fb8a20357": {
+     "automation:automation.porch_off": "05c22c899d47895592c7568c",
+     "automation:automation.porch_on": "5c267255a0ee4694c8e4b54d",
+     "board:checks": "b479ce1a21c804ae6602c44c",
+     "board:data": "4cfacf9638bd5b73d10c6b07",
+     "entity:automation.porch_off": "326e24025d2b6fac752de7f9",
+     "entity:automation.porch_on": "908bf3e95f530b39412af6d3",
+     "entity:binary_sensor.motion": "7150a5847f67a5f755b3d602",
+     "entity:input_boolean.armed": "f4388fb52a30cb2843b26e7a",
+     "entity:input_number.minutes": "1ba6bdde248c4882ea214465",
+     "entity:light.porch": "45d38c84d27ebc7099e499ec",
+     "entity:scene.evening": "a6b42bac5f3ef27923a637f1",
+     "entity:script.chime": "0ef86c8c7279916bb6baadc5",
+     "helper:input_boolean:armed": "79855b26f6f401c7df35ef29",
+     "helper:input_number:minutes": "b7af8c9c82e18fa6a0d4fdfc",
+     "label:porch": "16ae83bc3666c5aeea2d26e9",
+     "named:all": "5d8d91d2dd1309e0536f4482",
+     "scene:scene.evening": "1c7b389ab51b6848ea7e4762",
+     "script:script.chime": "2cc2dfae0740b4777904773c"
+    },
+    "7513ba47e9d8": {
+     "automation:automation.porch_off": "05c22c899d47895592c7568c",
+     "automation:automation.porch_on": "aaed85eacd47034cde1959b4",
+     "board:checks": "b479ce1a21c804ae6602c44c",
+     "board:data": "4cfacf9638bd5b73d10c6b07",
+     "entity:automation.porch_off": "326e24025d2b6fac752de7f9",
+     "entity:automation.porch_on": "908bf3e95f530b39412af6d3",
+     "entity:binary_sensor.motion": "7150a5847f67a5f755b3d602",
+     "entity:input_boolean.armed": "f4388fb52a30cb2843b26e7a",
+     "entity:input_number.minutes": "1ba6bdde248c4882ea214465",
+     "entity:light.porch": "45d38c84d27ebc7099e499ec",
+     "entity:scene.evening": "a6b42bac5f3ef27923a637f1",
+     "entity:script.chime": "0ef86c8c7279916bb6baadc5",
+     "helper:input_boolean:armed": "79855b26f6f401c7df35ef29",
+     "helper:input_number:minutes": "b7af8c9c82e18fa6a0d4fdfc",
+     "label:porch": "16ae83bc3666c5aeea2d26e9",
+     "named:all": "5d8d91d2dd1309e0536f4482",
+     "scene:scene.evening": "1c7b389ab51b6848ea7e4762",
+     "script:script.chime": "2cc2dfae0740b4777904773c"
+    },
+    "9ed5086ceab6": {
+     "automation:automation.porch_off": "05c22c899d47895592c7568c",
+     "automation:automation.porch_on": "5c267255a0ee4694c8e4b54d",
+     "board:checks": "44136fa355b3678a1146ad16",
+     "board:data": "0a48f421b69c6bee639fc98e",
+     "entity:automation.porch_off": "f2684d4e488d4edafd2dea81",
+     "entity:automation.porch_on": "0de52f069fda2aa57cee4116",
+     "entity:input_number.minutes": "5f021fa94ae4fa6070aa06f2",
+     "entity:scene.evening": "4421deeae850ecaa4b06af8c",
+     "entity:script.chime": "7cdd2afd846c6fd279d87ee3",
+     "helper:input_number:minutes": "b7af8c9c82e18fa6a0d4fdfc",
+     "label:porch": "16ae83bc3666c5aeea2d26e9",
+     "named:all": "418c81c56bc255f11d07053b",
+     "scene:scene.evening": "1c7b389ab51b6848ea7e4762",
+     "script:script.chime": "2cc2dfae0740b4777904773c"
+    },
+    "bc8e1d56a14f": {
+     "automation:automation.porch_off": "05c22c899d47895592c7568c",
+     "automation:automation.porch_on": "5c267255a0ee4694c8e4b54d",
+     "board:checks": "44136fa355b3678a1146ad16",
+     "board:data": "0a48f421b69c6bee639fc98e",
+     "entity:automation.porch_off": "f2684d4e488d4edafd2dea81",
+     "entity:automation.porch_on": "0de52f069fda2aa57cee4116",
+     "entity:scene.evening": "4421deeae850ecaa4b06af8c",
+     "entity:script.chime": "7cdd2afd846c6fd279d87ee3",
+     "label:porch": "16ae83bc3666c5aeea2d26e9",
+     "named:all": "1eccb24239c5349f1155ffe5",
+     "scene:scene.evening": "1c7b389ab51b6848ea7e4762",
+     "script:script.chime": "2cc2dfae0740b4777904773c"
+    },
+    "c7944f42a98f": {
+     "automation:automation.porch_off": "05c22c899d47895592c7568c",
+     "automation:automation.porch_on": "aaed85eacd47034cde1959b4",
+     "board:checks": "b479ce1a21c804ae6602c44c",
+     "board:data": "4cfacf9638bd5b73d10c6b07",
+     "entity:automation.porch_off": "326e24025d2b6fac752de7f9",
+     "entity:automation.porch_on": "908bf3e95f530b39412af6d3",
+     "entity:binary_sensor.motion": "7150a5847f67a5f755b3d602",
+     "entity:input_boolean.armed": "f4388fb52a30cb2843b26e7a",
+     "entity:input_number.minutes": "1ba6bdde248c4882ea214465",
+     "entity:light.porch": "45d38c84d27ebc7099e499ec",
+     "entity:scene.evening": "a6b42bac5f3ef27923a637f1",
+     "entity:script.chime": "0ef86c8c7279916bb6baadc5",
+     "helper:input_boolean:armed": "79855b26f6f401c7df35ef29",
+     "helper:input_number:minutes": "b7af8c9c82e18fa6a0d4fdfc",
+     "label:porch": "16ae83bc3666c5aeea2d26e9",
+     "named:all": "5d8d91d2dd1309e0536f4482",
+     "scene:scene.evening": "1c7b389ab51b6848ea7e4762",
+     "script:script.chime": "2cc2dfae0740b4777904773c"
+    }
+   }
+  },
+  "key": "functions_board.snapshots.items",
+  "minor_version": 1,
+  "version": 1
+ },
+ "functions_board.tplwatch": {
+  "data": {
+   "autos": {},
+   "beat": null,
+   "dismissed": {
+    "sensor|binary_sensor.motion": {
+     "at": 1798398229.915549,
+     "level": "week",
+     "sig": "s1"
+    },
+    "trigger|automation.porch_on": {
+     "at": 1798398229.915549,
+     "level": "month",
+     "sig": "s2"
+    }
+   },
+   "gaps": [],
+   "sensors": {},
+   "since": 1798398229.915549
+  },
+  "key": "functions_board.tplwatch",
+  "minor_version": 1,
+  "version": 1
+ },
+ "functions_board.versions": {
+  "data": {
+   "active": {
+    "porch": {
+     "id": "3f38df2bfd304419a6071e92d4385b37",
+     "print": "2a32f55932f092cc97f3"
+    }
+   },
+   "fn": {},
+   "functions": {
+    "porch": [
+     {
+      "at": 1798398229915,
+      "auto": false,
+      "by": "Mock User",
+      "desc": "as built",
+      "fmt": 2,
+      "id": "ff1bd8afc3c6445ead0609640cc49271",
+      "name": "Winter",
+      "print": "2693c37efa4195ee97e2",
+      "size": 3603
+     },
+     {
+      "at": 1798398229915,
+      "auto": false,
+      "by": "Mock User",
+      "desc": "",
+      "fmt": 2,
+      "id": "3f38df2bfd304419a6071e92d4385b37",
+      "name": "Summer",
+      "print": "2a32f55932f092cc97f3",
+      "size": 3620
+     }
+    ]
+   }
+  },
+  "key": "functions_board.versions",
+  "minor_version": 1,
+  "version": 1
+ },
+ "functions_board.versions.698131fa10b8088e": {
+  "data": {
+   "snapshots": {
+    "3f38df2bfd304419a6071e92d4385b37": {
+     "checks": [
+      {
+       "answers": [],
+       "at": 1798000000000,
+       "expect": [
+        {
+         "id": "light.porch",
+         "k": "state",
+         "state": "on"
+        }
+       ],
+       "id": "k1",
+       "items": [
+        "automation.porch_on"
+       ],
+       "name": "Motion turns it on",
+       "start": {
+        "binary_sensor.motion": {
+         "a": {},
+         "s": "off"
+        },
+        "input_boolean.armed": {
+         "a": {},
+         "s": "on"
+        },
+        "light.porch": {
+         "a": {},
+         "s": "off"
+        }
+       },
+       "steps": [
+        {
+         "id": "binary_sensor.motion",
+         "op": "set",
+         "state": "on"
+        },
+        {
+         "op": "next"
+        }
+       ]
+      }
+     ],
+     "devices": {},
+     "fmt": 2,
+     "idents": {
+      "automation.porch_off": {
+       "id": "a2",
+       "platform": "automation"
+      },
+      "automation.porch_on": {
+       "id": "a1",
+       "platform": "automation"
+      },
+      "binary_sensor.motion": {
+       "id": "motion",
+       "platform": "demo"
+      },
+      "input_boolean.armed": {
+       "id": "armed",
+       "platform": "input_boolean"
+      },
+      "input_number.minutes": {
+       "id": "minutes",
+       "platform": "input_number"
+      },
+      "light.porch": {
+       "id": "porch",
+       "platform": "demo"
+      },
+      "scene.evening": {
+       "id": "s1",
+       "platform": "homeassistant"
+      },
+      "script.chime": {
+       "id": "chime",
+       "platform": "script"
+      }
+     },
+     "inputs": 1,
+     "items": {
+      "automation.porch_off": {
+       "cfg": {
+        "actions": [
+         {
+          "action": "light.turn_off",
+          "target": {
+           "entity_id": "light.porch"
+          }
+         },
+         {
+          "action": "input_boolean.turn_on",
+          "target": {
+           "entity_id": "input_boolean.armed"
+          }
+         }
+        ],
+        "alias": "Porch off",
+        "id": "a2",
+        "triggers": [
+         {
+          "entity_id": "binary_sensor.motion",
+          "for": {
+           "minutes": "{{ states('input_number.minutes') | int(5) }}"
+          },
+          "to": "off",
+          "trigger": "state"
+         }
+        ]
+       },
+       "dom": "automation",
+       "id": "a2",
+       "name": "Porch off",
+       "on": true,
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "yaml": false
+      },
+      "automation.porch_on": {
+       "cfg": {
+        "actions": [
+         {
+          "action": "light.turn_on",
+          "target": {
+           "entity_id": "light.porch"
+          }
+         }
+        ],
+        "alias": "Porch on",
+        "conditions": [
+         {
+          "condition": "state",
+          "entity_id": "input_boolean.armed",
+          "state": "on"
+         }
+        ],
+        "id": "a1",
+        "mode": "restart",
+        "triggers": [
+         {
+          "entity_id": "binary_sensor.motion",
+          "to": "on",
+          "trigger": "state"
+         }
+        ]
+       },
+       "dom": "automation",
+       "id": "a1",
+       "name": "Porch on",
+       "on": true,
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "yaml": false
+      },
+      "input_boolean.armed": {
+       "cfg": {
+        "name": "Armed"
+       },
+       "dom": "input_boolean",
+       "id": "armed",
+       "name": "Armed",
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       }
+      },
+      "input_number.minutes": {
+       "cfg": {
+        "max": 60.0,
+        "min": 0.0,
+        "mode": "slider",
+        "name": "Minutes",
+        "step": 1.0
+       },
+       "dom": "input_number",
+       "id": "minutes",
+       "name": "Minutes",
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "value": "7.0"
+      },
+      "scene.evening": {
+       "cfg": {
+        "entities": {
+         "light.porch": {
+          "state": "on"
+         }
+        },
+        "id": "s1",
+        "name": "Evening"
+       },
+       "dom": "scene",
+       "id": "s1",
+       "name": "Evening",
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "yaml": false
+      },
+      "script.chime": {
+       "cfg": {
+        "alias": "Chime",
+        "sequence": [
+         {
+          "action": "light.toggle",
+          "target": {
+           "entity_id": "light.porch"
+          }
+         }
+        ]
+       },
+       "dom": "script",
+       "id": "chime",
+       "name": "Chime",
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "yaml": false
+      }
+     },
+     "layout": {
+      "dismissed": [
+       {
+        "at": 1798000000000,
+        "how": "off",
+        "k": "q|automation.porch_off"
+       }
+      ],
+      "frames": [
+       {
+        "color": "blue",
+        "h": 200,
+        "id": "f1",
+        "title": "Lights",
+        "w": 300,
+        "x": 0,
+        "y": 0
+       }
+      ],
+      "nodes": {
+       "automation.porch_on": {
+        "x": 10,
+        "y": 20
+       },
+       "light.porch": {
+        "x": 400,
+        "y": 20
+       }
+      },
+      "notes": [
+       {
+        "id": "n1",
+        "text": "Bulb is dimmable",
+        "x": 5,
+        "y": 300
+       }
+      ],
+      "tools": [
+       {
+        "id": "t1",
+        "kind": "button",
+        "label": "Try",
+        "x": 20,
+        "y": 400
+       }
+      ]
+     },
+     "members": [
+      "light.porch",
+      "binary_sensor.motion",
+      "automation.porch_on",
+      "automation.porch_off",
+      "script.chime",
+      "scene.evening",
+      "input_number.minutes",
+      "input_boolean.armed"
+     ],
+     "prints": {
+      "flows": [],
+      "nodered": null
+     }
+    },
+    "ff1bd8afc3c6445ead0609640cc49271": {
+     "checks": [
+      {
+       "answers": [],
+       "at": 1798000000000,
+       "expect": [
+        {
+         "id": "light.porch",
+         "k": "state",
+         "state": "on"
+        }
+       ],
+       "id": "k1",
+       "items": [
+        "automation.porch_on"
+       ],
+       "name": "Motion turns it on",
+       "start": {
+        "binary_sensor.motion": {
+         "a": {},
+         "s": "off"
+        },
+        "input_boolean.armed": {
+         "a": {},
+         "s": "on"
+        },
+        "light.porch": {
+         "a": {},
+         "s": "off"
+        }
+       },
+       "steps": [
+        {
+         "id": "binary_sensor.motion",
+         "op": "set",
+         "state": "on"
+        },
+        {
+         "op": "next"
+        }
+       ]
+      }
+     ],
+     "devices": {},
+     "fmt": 2,
+     "idents": {
+      "automation.porch_off": {
+       "id": "a2",
+       "platform": "automation"
+      },
+      "automation.porch_on": {
+       "id": "a1",
+       "platform": "automation"
+      },
+      "binary_sensor.motion": {
+       "id": "motion",
+       "platform": "demo"
+      },
+      "input_boolean.armed": {
+       "id": "armed",
+       "platform": "input_boolean"
+      },
+      "input_number.minutes": {
+       "id": "minutes",
+       "platform": "input_number"
+      },
+      "light.porch": {
+       "id": "porch",
+       "platform": "demo"
+      },
+      "scene.evening": {
+       "id": "s1",
+       "platform": "homeassistant"
+      },
+      "script.chime": {
+       "id": "chime",
+       "platform": "script"
+      }
+     },
+     "inputs": 1,
+     "items": {
+      "automation.porch_off": {
+       "cfg": {
+        "actions": [
+         {
+          "action": "light.turn_off",
+          "target": {
+           "entity_id": "light.porch"
+          }
+         },
+         {
+          "action": "input_boolean.turn_on",
+          "target": {
+           "entity_id": "input_boolean.armed"
+          }
+         }
+        ],
+        "alias": "Porch off",
+        "id": "a2",
+        "triggers": [
+         {
+          "entity_id": "binary_sensor.motion",
+          "for": {
+           "minutes": "{{ states('input_number.minutes') | int(5) }}"
+          },
+          "to": "off",
+          "trigger": "state"
+         }
+        ]
+       },
+       "dom": "automation",
+       "id": "a2",
+       "name": "Porch off",
+       "on": true,
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "yaml": false
+      },
+      "automation.porch_on": {
+       "cfg": {
+        "actions": [
+         {
+          "action": "light.turn_on",
+          "target": {
+           "entity_id": "light.porch"
+          }
+         }
+        ],
+        "alias": "Porch on",
+        "conditions": [
+         {
+          "condition": "state",
+          "entity_id": "input_boolean.armed",
+          "state": "on"
+         }
+        ],
+        "id": "a1",
+        "triggers": [
+         {
+          "entity_id": "binary_sensor.motion",
+          "to": "on",
+          "trigger": "state"
+         }
+        ]
+       },
+       "dom": "automation",
+       "id": "a1",
+       "name": "Porch on",
+       "on": true,
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "yaml": false
+      },
+      "input_boolean.armed": {
+       "cfg": {
+        "name": "Armed"
+       },
+       "dom": "input_boolean",
+       "id": "armed",
+       "name": "Armed",
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       }
+      },
+      "input_number.minutes": {
+       "cfg": {
+        "max": 60.0,
+        "min": 0.0,
+        "mode": "slider",
+        "name": "Minutes",
+        "step": 1.0
+       },
+       "dom": "input_number",
+       "id": "minutes",
+       "name": "Minutes",
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "value": "7.0"
+      },
+      "scene.evening": {
+       "cfg": {
+        "entities": {
+         "light.porch": {
+          "state": "on"
+         }
+        },
+        "id": "s1",
+        "name": "Evening"
+       },
+       "dom": "scene",
+       "id": "s1",
+       "name": "Evening",
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "yaml": false
+      },
+      "script.chime": {
+       "cfg": {
+        "alias": "Chime",
+        "sequence": [
+         {
+          "action": "light.toggle",
+          "target": {
+           "entity_id": "light.porch"
+          }
+         }
+        ]
+       },
+       "dom": "script",
+       "id": "chime",
+       "name": "Chime",
+       "reg": {
+        "aliases": [],
+        "area_id": null,
+        "categories": {},
+        "disabled_by": null,
+        "hidden_by": null,
+        "icon": null,
+        "labels": [],
+        "name": null
+       },
+       "yaml": false
+      }
+     },
+     "layout": {
+      "dismissed": [
+       {
+        "at": 1798000000000,
+        "how": "off",
+        "k": "q|automation.porch_off"
+       }
+      ],
+      "frames": [
+       {
+        "color": "blue",
+        "h": 200,
+        "id": "f1",
+        "title": "Lights",
+        "w": 300,
+        "x": 0,
+        "y": 0
+       }
+      ],
+      "nodes": {
+       "automation.porch_on": {
+        "x": 10,
+        "y": 20
+       },
+       "light.porch": {
+        "x": 400,
+        "y": 20
+       }
+      },
+      "notes": [
+       {
+        "id": "n1",
+        "text": "Bulb is dimmable",
+        "x": 5,
+        "y": 300
+       }
+      ],
+      "tools": [
+       {
+        "id": "t1",
+        "kind": "button",
+        "label": "Try",
+        "x": 20,
+        "y": 400
+       }
+      ]
+     },
+     "members": [
+      "light.porch",
+      "binary_sensor.motion",
+      "automation.porch_on",
+      "automation.porch_off",
+      "script.chime",
+      "scene.evening",
+      "input_number.minutes",
+      "input_boolean.armed"
+     ],
+     "prints": {
+      "flows": [],
+      "nodered": null
+     }
+    }
+   }
+  },
+  "key": "functions_board.versions.698131fa10b8088e",
+  "minor_version": 1,
+  "version": 1
+ }
+}

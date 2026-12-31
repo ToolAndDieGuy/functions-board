@@ -7,7 +7,7 @@ and Undo puts it all back. [All the documentation](README.md).
 - [Opening it](#opening-it)
 - [1. What's being replaced](#1-whats-being-replaced)
 - [2. Replace with](#2-replace-with)
-- [3. Where](#3-where)
+- [3. Where to replace it](#3-where-to-replace-it)
 - [4. What changes](#4-what-changes)
 - [Replacing](#replacing)
 - [What it can't change](#what-it-cant-change)
@@ -16,7 +16,8 @@ and Undo puts it all back. [All the documentation](README.md).
 
 - **Replace entity / device** in the left column;
 - **More → Replace…** on a box (that entity or device is filled in);
-- **Replace…** on a [problem](problems.md#the-problems-list) about something broken or gone (filled in too).
+- **Replace…** on a [problem](problems.md#the-problems-list) about something broken or gone (filled in too), and on a row of
+  [Home health](home-health.md#reading-whats-gone) about it (over the whole home).
 
 Replace is a page (its address ends `/-/replace`). It reads in the order of the job, top to bottom. It only reads until
 you press **Replace**. What you've picked stays while the page shows; leaving the page
@@ -47,7 +48,7 @@ for one. If the old device has no entities left, its device triggers, conditions
 If the old and new are different kinds (a `switch` replaced by a `light`), it warns that actions on the old kind may
 need adjusting.
 
-## 3. Where
+## 3. Where to replace it
 
 **In {function}** (only that function's automations, scripts, scenes and helpers) or **Whole home**.
 

@@ -19,6 +19,21 @@ const night = async (start, more) => {
   return { home, board };
 };
 
+// (0.39.0b16) the tests' own ground: a Home Assistant that is stopped here is gone, as one whose process ended is. Its looks now and then
+// and its writes a while after a change stayed due, so it went on working beside the one started on its folder, and beside every test after it
+test('A Home Assistant that was stopped does nothing more', async ({ start }) => {
+  const { home } = await start(garage());
+  await home.restart();
+  const left = await home.stopped();
+  check('nothing that the one before the restart had still to do is left to happen', left === 0, left);
+  check('... and the one started after it is there, with its automations on', on(home) === 'start open stop', on(home));
+  // (the page asks each one something, and the web server in Home Assistant remembers every app it was asked through, without limit: that held
+  // each stopped one with all it was, 15 MB and more, until GitHub's machine had no memory left under four hundred of them)
+  await home.restart(); await home.restart();
+  const kept = await home.cores();
+  check('... nor is what it was kept: after three restarts there is the one in use, and at most one more', kept <= 2, kept);
+});
+
 test('A version made active just before a power cut is so after it', async ({ start }) => {
   const { home } = await night(start);
   await ask(home, 'make_version_active', { version: 'Night' });

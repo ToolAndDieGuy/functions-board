@@ -15,7 +15,10 @@ The parts of the board's class and their registry, the actions, drawing, and the
   `export async function`, `export class`. No two modules import each other (`CYCLES` is empty), and `import.meta` is only
   used beside a way in. `tests/joined.test.js` fails for anything else, and compares the class made both ways. In a home, a
   file that can't be joined means the modules are served one by one, with a warning in the log. The fake serves the modules
-  as they are on the disk; `tests/core` and the real Home Assistant suites open what is sent.
+  as they are on the disk; `tests/core` and the real Home Assistant suites open what is sent, and with `FB_JOINED=1` so does the
+  fake (0.39.0b11; the weekly strict job runs the board suites that way). A module that isn't there is another matter
+  (`MissingFile`: an update that was cut off, and the log says which file), and an exported `let` is taken only from the module that
+  exports it: a name spelled right and imported from the wrong one was accepted.
 - **Parts and the registry** (0.10.0; the registry 0.37.0, `lib/registry.js`): the board's class is in blocks, one per
   part, each under a `part: <name>:` heading in its own `ui/<part>.js` (core in `board-core.js`). In `PARTS`, a part
   has what it `owns` (its state: used only by its own code) and what it `offers`: the methods another part or core may
@@ -34,12 +37,28 @@ The parts of the board's class and their registry, the actions, drawing, and the
   of another part's method is that method added to the other's `offers` (think: is it meant for others?) and the
   generator run.
   **Plugs** (0.37.0): each part's file has a `plug()` (not a method of the board: `ui/mix.js` collects them as
-  `FunctionsBoard.plugs`) returning `{ state, actions, change, input, leave, pages }`: `state()` makes the part's own
+  `FunctionsBoard.plugs`) returning `{ state, actions, change, input, leave, pages, places }`: `state()` makes the part's own
   state when the board starts; `actions` is its action table; `change(t)`/`input(t)` hear a field (true: it was mine);
   `leave: { <mode>: (st, next) => … }` is what it ends when the drawer leaves one of its modes; `pages: { <name>: {
-  draw, title, left } }` are its pages. Core's `_plugs()` asks them (`_pageOf(name)` finds a page) and names no part:
+  draw, title, left } }` are its pages; `places: { <name>: { mode, open(at), find(item), note(el) } }` (0.39.0b10) its panels that can be
+  gone to and come back to, see Going somewhere. Core's `_plugs()` asks them (`_pageOf(name)` finds a page) and names no part:
   `_init`, `_actionTables()` (core's own `canvas`, `drawer` and `dialogs`, then each plug's `actions` under its part's
   name), `_onChange`/`_onInput`, the drawer's modes and `_pageDraw`/`_pageTitle`/`_pageLeft`.
+  **Going somewhere, and back** (0.39.0b10, `ui/go.js`, part `go`, owns `_came`, `_goWant`). Every screen that led somewhere did it in
+  steps of its own, and stopped at the function, or at a panel with what was meant far under the fold. Now a place is plain data
+  (`{ page, parts, item }`, or `{ fn, key, panel, item, … }`) and `_go(at, from)` goes there: the function opened, the piece picked,
+  the panel opened (`places` of the part whose panel it is), and `item` found (`find`), its folds opened, in sight, with the focus
+  on it (`_goSee`: it may still be read, so it is looked for a while, until the person does something). A button that leads somewhere is
+  `data-act="go"` with `data-label`, `data-key`, `data-panel`, `data-item`, never an action of its own. **The way back** is a note
+  (`_came`: a word and a place) that belongs to the panel arrived at: `_goBackBtn()` in its head, `_goBackWords()` where words are wanted.
+  `go` leaves one for whatever is pressed on a page (`_goFromPage`: the page, the row, the button). Whoever leads on from a panel in a
+  way of its own (a replay, Explore, a conflict played) asks `_goFromHere(el)` for the note: the panel that is open says how it is come
+  back to (its place's `note(el)`), and on a page it is the page's. A note keeps the one before it (`prev`), so there can be two steps back.
+  `keepInSight` keeps something there as it grows, until the person does something; `inSight(el)` (`lib/draw.js`) brings something into sight in the list it is in and moves nothing around that list (the browser's own way
+  scrolls the board under a panel too).
+  Another panel or function open, it isn't shown. A new panel that can be gone to is a line in its part's `places`.
+  **A file saved on this device** is core's `_saveFile(name, text)` (0.39.0b10: four parts each had the same five lines). A day in its
+  name is `dayKey(ms)` (`lib/times.js`), the person's own; one cut out of `toISOString()` is Greenwich's. Static rules hold both.
   **The parts beside core** (after 0.38.2: `board-core.js` had grown to 5,000 lines): `pages`, `model`, `layout`, `drawing`,
   `frames`, `onoff`, `view`, `items`, `undo`, `removal`, `groups` have no `plug()`. They are core's old work, each on what
   it does, on core's shared state; what only one of them uses is its own (`owns`), made where it is first set. Core keeps
@@ -107,6 +126,31 @@ The parts of the board's class and their registry, the actions, drawing, and the
   drops functions and layouts whose label is gone, but only on registries asked after the board data (`newer('reg',
   'data')`): that rule replaced 0.9.2's check. A restore plan reads the registries asked when it's made (`_regNow()`).
   The board's own data (`this._data`) and its sync with the shared store are as they were.
+- **Answers** (0.39.0b9): what the board works out and shows as an answer (Home health's look, a check's result, Compare, a
+  version's checks, a check's variations, what Explore found) **carries what it is of; when that is another now, it is no answer
+  any more.** Three things to have for a new one: what it is of, worked out by one method (`_checkWith(label)`: a function's
+  rules, pieces and configs; `_checksMark(label)`: its checks with those; `Store.begin(key, of)`/`end` for what is read from Home
+  Assistant); when that was *read* (never `Date.now()` in something that draws: a static rule); and what couldn't be read, said
+  (`lib/looked.js`: `looked({ of, found, failed })` → found, nothing, cant, none). It is dropped where changes are heard,
+  `_answersMoved()` in `ui/saved.js`, which every reload, config change and other board's save goes through: add it there, and
+  nowhere else. **What it is of is told by whoever worked it out, from what it was really given** (0.39.0b11): the integration
+  used to work out what a check "ran on" when its result arrived, so a config saved while it ran was taken for the one it had run on
+  (sandbox.md, "A check's answer and what it was given").
+  **What came of a run at all is the judge's to say** (0.39.0b16, `b._judge`), and what happens in one is the bench's, Home Assistant's own core (`b._bench`): two services, and no
+  screen has a verdict or a run of its own (both in [sandbox.md](sandbox.md)).
+  **What came of a check here, and whether it stands, is one machine** (0.39.0b16, `lib/confirm.js`: `Confirms`, plain data, no clock and no page): a run
+  was made (`ran`), Home Assistant took it, refused it or said nothing (`heard`), it is run again (`due`). It was four fields in `ui/problems.js`, and each
+  round found an order of events they had wrong. `tests/confirm.test.js` plays *every* order of runs, changes, answers late, lost and doubled, to a depth of ten (`FB_DEEP` for more)
+  and holds each to what may be said: never a pass of what was refused, never waiting for an answer that can't come. A new thing that can happen to a check is a new move there first.
+  **A board's own run stands only while it is the run the integration keeps** (an outside audit of the b16 candidate, A: a board that missed a change showed its own
+  "Passes" beside the failure every other board had, since what it showed of its own run asked nobody). `Checks.said()` tells which run it keeps (`run`: a mark of what
+  it was of, what it was given and how it came out), `heard()` notes which run the board's own was taken as (`mark`), and `stands(id, of, on, kept)` ends it once another
+  is kept, or the kept one counts no more. `aside()` says what to do then: `'first'`, read everything anew and run once more; `'same'`, that was done on just the same, and
+  there is nothing more to run or tell. Every run is told (there is no "the same as a moment ago" any more), and the integration tells the other boards only when what it
+  keeps changed (`news` in `ws_check_results`), so two boards never tell each other the same thing in turns.
+  **Two answers are told apart by which look they are of** (`Checks.looking`, `look()`; `Latest` on the page), never by a clock or the order they came in. What the page takes from an
+  answer in `lib/boardsync.js`: the checks and their marks go by `rev`, what came of them by `look`, the rest of the shared data by its own revision. State taken from an answer
+  without one of these is a late answer waiting to undo a newer one.
 - **The drawer** (0.24.0, `lib/drawer.js`, `this._dw`): one thing open in the side drawer at a time. Every opener
   calls `this._dw.open(mode, data)` (the state is `this._dw.state`, `{ mode, ...data }`; `_dw.current(st)` tells an
   async renderer its drawer was replaced) and `_closeDrawer()` calls `close()`; a mode's leaving is its hook in

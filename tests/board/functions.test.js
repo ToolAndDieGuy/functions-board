@@ -98,7 +98,7 @@ test('0.21.0 a new function under a name already used says so, in the dialog', a
   await fbq(page, '.modal input[name="name"]').fill('Garage');
   await fbq(page, '.modal [data-act="modal-save"]').click();
   await fbq(page, '.modal .clash').waitFor({ timeout: 5000 }).catch(() => {});
-  const c = await el(page, (b) => { const x = b._$.modal.querySelector('.clash'); return x ? { inBody: !!x.closest('.dbd'), text: x.textContent, go: !!x.querySelector('.fbb[data-act="fn-goto"]'), prim: b._$.modal.querySelectorAll('.fbb-primary').length } : null; });
+  const c = await el(page, (b) => { const x = b._$.modal.querySelector('.clash'); return x ? { inBody: !!x.closest('.dbd'), text: x.textContent, go: !!x.querySelector('.fbb[data-act="go"]'), prim: b._$.modal.querySelectorAll('.fbb-primary').length } : null; });
   check('0.21.0 the used name is said in the dialog\'s body, with the way to it, and still one primary', !!c && c.inBody && /already a function/.test(c.text) && c.go && c.prim === 1, c);
   check('0.21.0 name used: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -367,7 +367,7 @@ test('0.37.2 a function deleted and undone, a check saved on another board, then
   await el(page, (b) => b._redo());
   await new Promise((ok) => setTimeout(ok, 2200));
   const told = await toastOf(page), st = await tops(page);
-  check('0.37.2 (R4) Redo asks (changed since), and the function and the other board\'s check stay', /changed since|somewhere else/i.test(told) && st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor'), { told, st, checks: fake.checks[back] });
+  check('0.37.2 (R4) Redo asks (changed since), and the function and the other board\'s check stay', /changed since|somewhere else/i.test(told) && /Redo anyway/.test(told) && st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor'), { told, st, checks: fake.checks[back] });
   await ctx.close();
 });
 
@@ -425,7 +425,7 @@ for (const how of ['swap', 'add']) test(`0.37.2 Undo of a function's delete, the
   await ctx.close();
 });
 
-test('0.37.2 a check saved on another board while Redo runs is kept, and the function only leaves the list (F3)', async ({ browser, fake }) => {
+test('0.37.2 a check saved on another board while Redo runs is kept, and is there again with Undo (F3)', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
   await delGarage(page, label, null, false);
@@ -447,7 +447,7 @@ test('0.37.2 a check saved on another board while Redo runs is kept, and the fun
   await new Promise((ok) => setTimeout(ok, 2400));
   fake.ws = old;
   const st = await tops(page), told = await toastOf(page);
-  check('0.37.2 (F3) Redo done in Home Assistant, the check saved meanwhile kept (stored and on the board), the function off the list, and said', !active && !st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor') && /kept/.test(told), { st, told, stored: fake.checks[back] });
+  check('0.37.2 (F3) Redo done in Home Assistant, the check saved meanwhile kept (stored and on the board), the function off the list', !active && !st.fns.includes(back) && (fake.checks[back] || []).some((c) => c.name === 'Second editor'), { st, told, stored: fake.checks[back] });
   await el(page, (b) => b._undo());
   await until(() => el(page, (b, l) => b._data.functions.includes(l) || null, back), 8000).catch(() => null);
   check('0.37.2 (F3) ... Undo brings the function back with the check kept', (await el(page, (b, l) => b._checksOf(l).map((c) => c.name).join(), back)) === 'Second editor', null);

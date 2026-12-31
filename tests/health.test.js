@@ -137,6 +137,19 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const states = { 'group.g': S('group.g', 'on', { entity_id: ['light.a', 'light.gone'] }), 'scene.s': S('scene.s', 'x', { entity_id: ['light.a'] }), 'light.a': S('light.a', 'on') };
   const gone = findGoneReads({ states, sources: { 'sensor.m': { entities: ['sensor.x', 'light.a'] } }, dashboards: [{ id: 'd', path: 'dash-d', title: 'D', cfg: {} }], dashIds: () => ['light.a', 'sensor.old'] }, (x) => !!states[x]);
   check('what reads something that\'s gone: a helper\'s source, a group\'s member, a dashboard\'s card; a scene with all its members there isn\'t', gone.map((x) => x.kind + ':' + x.gone.join()).join('|') === 'helper:sensor.x|group:light.gone|dashboard:sensor.old', gone);
+  // (0.39.0b11) an entity that's gone is one row, however many name it
+  {
+    const miss = (ref, ...by) => ({ kind: 'e_missing', ref, by }), at = { 'automation.a': ['f1'], 'automation.c': ['f1'], 'automation.d': ['f2'] };
+    const once = lib.goneOnce({
+      missing: [miss('light.gone', 'automation.a', 'script.b'), miss('sensor.once', 'automation.a'), miss('sensor.same', 'automation.a', 'automation.c'), miss('sensor.fine', 'automation.a', 'automation.d'), miss('sensor.loose', 'script.b', 'script.e'), { kind: 'e_disabled', ref: 'sensor.off', by: ['automation.a', 'automation.d'] }],
+      gone: gone.concat([{ kind: 'dashboard', who: 'dash:d2', title: 'D2', path: 'd-2', gone: ['sensor.x', 'sensor.lone'] }]),
+      broken: [miss('light.gone', 'script.b'), miss('sensor.loose', 'script.b', 'script.e'), { kind: 's_missing', ref: 'light.gone', by: ['script.b'] }],
+    }, (who, p) => (p.ref === 'sensor.fine' && who === 'automation.d' ? [] : at[who] || ['']));
+    check('0.39.0b11 an entity that is gone and that is named in two places or more is one row with all that name it, the most first; one named in one place alone, in one function by two, only turned off, or said to be fine in all but one, isn\'t',
+      once.lost.map((x) => x.id + ':' + x.by.map((y) => y.who).join('+')).join(' ') === 'light.gone:automation.a+script.b+group.g sensor.x:sensor.m+dash:d2', once.lost);
+    check('0.39.0b11 ... and it is taken out of theirs: a group that misses only that has no row, a dashboard keeps what it alone misses, Configuration what those in no function alone name', once.gone.map((x) => x.who + ':' + x.gone.join()).join(' ') === 'dash:d:sensor.old dash:d2:sensor.lone' && once.broken.map((p) => p.kind + ':' + p.ref).join(' ') === 'e_missing:sensor.loose s_missing:light.gone', once);
+    check('0.39.0b11 ... the way to each is kept: a dashboard with its path', JSON.stringify(once.lost[1].by[1]) === JSON.stringify({ who: 'dash:d2', kind: 'dashboard', title: 'D2', path: 'd-2' }), once.lost[1]);
+  }
   const bp = findUnusedBlueprints({ automation: { 'a.yaml': { metadata: { name: 'A' } }, 'b.yaml': { metadata: { name: 'B' } }, 'bad.yaml': { error: 'x' } }, script: { 's.yaml': { metadata: { name: 'S' } } } }, [{ id: 'automation.x', cfg: { use_blueprint: { path: 'a.yaml' } } }, null]);
   check('blueprints nothing uses (one that can\'t be read left out)', bp.map((x) => x.dom + ':' + x.path).join() === 'automation:b.yaml,script:s.yaml', bp);
 }
@@ -198,11 +211,12 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
     && healthCounts(Object.assign({}, res, { tpl: { list: [1] }, truth: { list: [1, 2] } })).tpl === 3, n);
   check('0.37.0 counts: conflicts, what\'s gone, runs as listed; helpers with blueprints; configuration with broken references', n.conf === 2 && n.gone === 3 && n.runs === 0 && n.orph === 3 && n.cfg === 3, n);
   check('0.37.0 counts: templates not read yet are not counted (null, never 0)', n.tpl === null && healthCounts(Object.assign({}, res, { tpl: { list: [] } })).tpl === 0 && healthCounts(Object.assign({}, res, { tpl: { list: [1, 2] } })).tpl === 2, n);
+  check('0.39.0b11 counts: an entity that is gone and that several name counts once, beside what one alone misses', healthCounts({ gone: [1], lost: [1, 2] }).gone === 3, null);
   check('0.37.0 counts: the attribute findings join what can\'t work as written once the history is read', n.logic === 1 && healthCounts(Object.assign({}, res, { attr: { list: [1, 2] } })).logic === 3, n);
   check('0.37.0 addresses: every section has a word of its own, read back to its section; a word no section has is none (the first with something to say shows)',
     HEALTH_TABS.every((k) => /^[a-z]+$/.test(HEALTH_ADDR[k]) && healthTabOf(HEALTH_ADDR[k]) === k) && new Set(HEALTH_TABS.map((k) => HEALTH_ADDR[k])).size === 8
     && HEALTH_ADDR.conf === 'conflicts' && HEALTH_ADDR.tpl === 'templates' && healthTabOf('orph') === null && healthTabOf(undefined) === null && healthTabOf(false) === null, HEALTH_ADDR);
-  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, park: null, truth: null }), healthCounts(null));
+  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, park: null, truth: null, cfgIdle: 0 }), healthCounts(null));
   // (0.38.0) parked pieces worth a look: no saved version has it, or an automation that is on while parked
   const { parkedFlag } = require('./lib/board-lib');
   const parked = [{ entity_id: 'automation.a', versions: [{ id: 'v' }], running: false }, { entity_id: 'automation.b', versions: [], running: false }, { entity_id: 'automation.c', versions: [{ id: 'v' }], running: true }, { entity_id: 'script.d' }];
@@ -249,4 +263,63 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const still = [n([T6({ weekday: ['mon', 'sun'] }), T6({ weekday: ['sun'] })]), n([N({ below: 60 }), N({ above: 50 })]), n([E(), E({ entity_id: 'timer.b' })]), n([N({ below: '{{ 1 }}' }), N({ above: 50 })])];
   check('0.38.0rc21 ... a shared day, bounds that overlap, one with no filter, a bound that is a template: still one', still.join() === '1,1,1,1', still);
   check('0.38.0rc21 a time trigger inside a group is a cause like any other', n([{ triggers: [T6()] }, T6()]) === 1);
+}
+
+// 0.39.0b7: Home health's tabs, those with something in them first
+{
+  const { healthOrder, HEALTH_TABS } = require('./lib/board-lib');
+  const o = healthOrder({ conf: 0, logic: 2, tpl: null, gone: 0, orph: 0, cfg: 1, runs: 0, park: null });
+  check('0.39.0b7 the tabs with something in them come first, each group in its usual order, none left out', o.join() === 'logic,cfg,conf,tpl,gone,orph,runs,park' && healthOrder(null).join() === HEALTH_TABS.join(), o);
+}
+
+// (0.39.0b8) what Home counts as worth a look: the page's counts, less what is no fault and only a text editor can end
+{
+  const { healthCounts, healthLook, lastFailed, foundKey, setFound, foundDismissed } = require('./lib/board-lib');
+  const n = healthCounts({ config: [{ kind: 'no_id', id: 'automation.y' }, { kind: 'same_name', id: 'automation.a', ids: ['automation.a', 'automation.b'] }], broken: [], runs: [] });
+  check('0.39.0b8 an automation in YAML without an id is counted on the page and not on Home', n.cfg === 2 && n.cfgIdle === 1 && healthLook(n, 'cfg') === 1, n);
+  check('0.39.0b8 ... every other section counts the same on both, and one not read yet is still not a number', healthLook({ conf: 3, tpl: null, cfg: null }, 'conf') === 3 && healthLook({ conf: 3, tpl: null, cfg: null }, 'tpl') === null && healthLook({ cfg: null }, 'cfg') === null);
+  check('0.39.0b8 whose last run failed: the runs that ended in an error, not those skipped or too fast', lastFailed({ runs: [{ kind: 'error', id: 'automation.a' }, { kind: 'skipped', id: 'automation.b' }, { kind: 'busy', id: 'automation.c' }] }).join() === 'automation.a' && lastFailed(null).length === 0);
+
+  // dismissing a row: every list of the page, by whose it is and what was found, until that is another thing
+  const rows = {
+    logicIssues: [{ kind: 'never_state', id: 'automation.a', at: 'trigger', ent: 'light.x', value: 'opn' }, { kind: 'never_state', id: 'automation.a', at: 'trigger', ent: 'light.y', value: 'opn' }],
+    gone: [{ kind: 'dashboard', path: 'my-home', title: 'My home', gone: ['light.b', 'light.a'] }, { kind: 'group', who: 'group.g', gone: ['light.a'] }],
+    orphans: ['input_boolean.a', 'input_boolean.b'], blueprints: [{ dom: 'automation', path: 'me/Some Thing.yaml', name: 'Some thing' }],
+    config: [{ kind: 'no_id', id: 'automation.y' }], broken: [{ kind: 'gone', ref: 'light.z', by: ['automation.q', 'automation.r'] }],
+    runs: [{ kind: 'error', id: 'automation.a', at: '2026-01-01T00:00:00Z' }, { kind: 'skipped', id: 'automation.a', n: 2, of: 5 }],
+  };
+  const res = () => Object.assign(JSON.parse(JSON.stringify(rows)), { tpl: { list: [{ id: 'automation.a', path: ['conditions', 0], template: '{{ 1 }}', traps: [{ id: 't1' }] }] }, attr: { list: [{ kind: 'unknown_attr', id: 'automation.a', at: 'condition', ent: 'light.x', attr: 'brite' }] } });
+  const LISTS = ['logicIssues', 'attr', 'tpl', 'gone', 'orphans', 'blueprints', 'config', 'broken', 'runs'], of = (r, l) => (l === 'tpl' || l === 'attr' ? r[l].list : r[l]);
+  const r0 = res(), keys = LISTS.flatMap((l) => of(r0, l).map((x) => foundKey(l, x).key));
+  // (setaside.py's own shape: a kind, a mark, and one entity)
+  check('0.39.0b8 every row has a key of its own that the integration keeps, one for each thing found', keys.every((k) => /^found:[a-z0-9]{1,16}\|[a-z0-9_]+\.[a-z0-9_]+$/.test(k)) && new Set(keys).size === keys.length && keys.length === 13, keys);
+  const word = (l, x) => { const k = foundKey(l, x); return { [k.key]: { level: 'meant', sig: k.sig } }; };
+  const bad = LISTS.filter((l) => { const r = res(), x = of(r, l)[0], had = of(r, l).length, a = word(l, x); setFound(r, a); const out = of(r, l).length === had - 1 && foundDismissed(r, l).length === 1; setFound(r, a); const twice = of(r, l).length === had - 1; setFound(r, {}); return !out || !twice || of(r, l).length !== had || foundDismissed(r, l).length || JSON.stringify(of(r, l)[0]) !== JSON.stringify(x); });
+  check('0.39.0b8 a row dismissed leaves its list and its count, and brought back it is where it was: in every list', !bad.length, bad);
+  const again = (l, change) => { const r = res(), a = word(l, of(r, l)[0]); change(of(r, l)[0]); setFound(r, a); return foundDismissed(r, l).length === 0; };
+  check('0.39.0b8 ... and is listed again once it is another thing: a later run that failed, one more entity gone, an edited template', again('runs', (x) => { x.at = '2026-01-02T00:00:00Z'; }) && again('gone', (x) => { x.gone.push('light.c'); }) && again('tpl', (x) => { x.template = '{{ 2 }}'; }));
+  // (0.39.0b9) skipped runs, or too many at once: how many isn't another thing, until it is clearly worse
+  const more = (n0, n1) => { const at = (n) => { const r = res(); r.runs[1].kind = 'skipped'; r.runs[1].n = n; return r; }, r = at(n1); setFound(r, word('runs', at(n0).runs[1])); return foundDismissed(r, 'runs').length === 0; };
+  check('0.39.0b9 runs skipped and dismissed: listed again at twice as many and three more, not before, and not when there are fewer', !more(1, 3) && more(1, 4) && !more(2, 4) && more(2, 5) && !more(4, 7) && more(4, 8) && !more(4, 1), [more(1, 3), more(1, 4), more(2, 4), more(2, 5), more(4, 7), more(4, 8)]);
+  const old = res(); setFound(old, { [foundKey('runs', old.runs[1]).key]: { level: 'meant', sig: '' } });
+  check('0.39.0b9 ... one dismissed before it was said of how many stays dismissed', foundDismissed(old, 'runs').length === 1);
+  const r1 = res(); setFound(r1, word('attr', r1.attr.list[0])); r1.attr = res().attr; setFound(r1, {});
+  const r2 = res(); setFound(r2, word('runs', r2.runs[0])); r2.runs = [res().runs[1]]; setFound(r2, {});
+  check('0.39.0b8 ... a list read anew starts again: nothing of the one before is in it', r1.attr.list.length === 1 && foundDismissed(r1, 'attr').length === 0 && r2.runs.length === 1 && r2.runs[0].kind === 'skipped', [r1.attr, r2.runs]);
+}
+// 0.39.0b9 a section that couldn't look at all there is isn't one with nothing in it
+{
+  const { healthMissed, healthOrder, healthCounts, HEALTH_TABS } = require('./lib/board-lib');
+  const all = { logic: 4, read: 4, helpers: true, helpersMissed: false, srcUnread: 0, dashMissed: 0, complete: true };
+  const res = (o = {}, looked = {}) => Object.assign({ conflicts: [], orphans: [], config: [], broken: [], runs: [], early: [], logicIssues: [], gone: [], blueprints: [], bpMissed: 0, runsMissed: false, earlyMissed: false,
+    tpl: { list: [], missed: 0, capped: 0 }, attr: { list: [], missed: 0, capped: 0 }, truth: { list: [], missed: 0 }, parked: { parked: [], kept: [] }, looked: Object.assign({}, all, looked) }, o);
+  const of = (r) => Object.keys(healthMissed(r)).join();
+  check('0.39.0b9 everything read: no section missed anything', of(res()) === '', of(res()));
+  check('0.39.0b9 each thing that couldn\'t be read is its own section\'s: traces, what is as usual, a template, an attribute, a blueprint, a dashboard, what a helper reads, what is parked',
+    of(res({ runsMissed: true })) === 'runs' && of(res({ earlyMissed: true })) === 'runs' && of(res({ tpl: { list: [], missed: 1 } })) === 'tpl' && of(res({ truth: { list: [], missed: 2 } })) === 'tpl' && of(res({ attr: { list: [], missed: 1 } })) === 'logic'
+    && of(res({ bpMissed: 1 })) === 'orph' && of(res({}, { dashMissed: 1, complete: false })) === 'gone,orph' && of(res({}, { srcUnread: 1, complete: false })) === 'gone,orph' && of(res({ parked: null })) === 'park');
+  check('0.39.0b9 ... and an automation whose configuration couldn\'t be read is every section\'s that goes through them', of(res({}, { read: 3, complete: false })) === 'conf,logic,tpl,gone,orph,cfg', of(res({}, { read: 3, complete: false })));
+  check('0.39.0b9 ... what is still being read isn\'t missed', of(res({ tpl: null, attr: null, truth: null })) === '');
+  const r = res({ runsMissed: true, gone: [1, 2] }), order = healthOrder(healthCounts(r), healthMissed(r));
+  check('0.39.0b9 the order: what has something, then what couldn\'t be read, then the rest', order.slice(0, 2).join() === 'gone,runs' && order.length === HEALTH_TABS.length, order);
 }

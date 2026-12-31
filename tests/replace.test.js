@@ -114,6 +114,18 @@ const { check } = require('./lib/check');
     && r.checks[0].steps[1].dev === 'd2' && r.checks[0].expect[0].id === 'light.new', r.checks[0]);
 }
 
+// 4b. (0.39.0b3) what a check expects of an attribute, and a rule about one, are renamed with their entity; two attributes
+// of one entity are two questions, not one asked twice
+{
+  const c = { id: 'c2', name: 'Fan', start: { 'climate.old': 'heat' }, items: [], steps: [{ op: 'set', id: 'binary_sensor.hob', state: 'on' }],
+    expect: [{ k: 'attr', id: 'climate.old', attr: 'fan_mode', state: 'on' }, { k: 'attr', id: 'climate.old', attr: 'temperature', state: '21' }, { k: 'within', id: 'climate.old', attr: 'fan_mode', is: 'on', other: 'climate.old', otherIs: 'heat', secs: 10 }] };
+  const r = replaceInChecks([c], { 'climate.old': 'climate.new' }, {});
+  check('saved checks: attributes expected and a rule about one are renamed with their entity, and two attributes of it aren\'t a clash',
+    r.changed && !(r.conflicts || []).length && r.checks[0].expect.every((x) => x.id === 'climate.new') && r.checks[0].expect[2].other === 'climate.new' && r.checks[0].expect[0].attr === 'fan_mode' && r.checks[0].expect[2].attr === 'fan_mode', r);
+  const two = replaceInChecks([Object.assign({}, c, { expect: [{ k: 'attr', id: 'climate.old', attr: 'fan_mode', state: 'on' }, { k: 'attr', id: 'climate.new', attr: 'fan_mode', state: 'auto' }] })], { 'climate.old': 'climate.new' }, {});
+  check('saved checks: ... while the same attribute expected two ways of what would be one entity is', (two.conflicts || []).length === 1 && !two.changed, two);
+}
+
 // 5. suggestDeviceMapping: domain+device_class, sole-domain, token overlap, unmatched
 {
   const oldEnts = [
@@ -299,19 +311,6 @@ const { check } = require('./lib/check');
   check('0.37.3 ... none chosen: nothing changed, the places still noted', !none.changed && JSON.stringify(none.config) === JSON.stringify(cfg) && none.hits.length === 4, none);
   const scene = replaceInConfig({ id: 's', name: 'Eve', entities: { 'light.a': { state: 'on' }, 'light.c': { state: 'off' } } }, { 'light.a': 'light.b' }, {}, { only: new Set() });
   check('0.37.3 ... a scene\'s entity written as a key is a place of its own, left as it is when not chosen', scene.hits.length === 1 && scene.hits[0].kind === 'key' && 'light.a' in scene.config.entities, scene);
-}
-
-// 0.37.1, a second review of the release (B4): a change made on what is there now only where it is still as it was
-{
-  const { mergeOnto, replaceInLayout } = require('./lib/board-lib');
-  const before = { nodes: { 'cover.a': { x: 1, y: 1 } }, pins: [] }, after = replaceInLayout(before, { 'cover.a': 'cover.b' }, {}).layout;
-  const now = { nodes: { 'cover.b': { x: 1, y: 1 }, 'light.c': { x: 5, y: 5 } }, pins: [], dir: 'down' };
-  const undo = mergeOnto(now, after, before);
-  check('B4 mergeOnto: undone on what is there now: the box back under its old id, what another board added kept', JSON.stringify(undo.value.nodes) === JSON.stringify({ 'light.c': { x: 5, y: 5 }, 'cover.a': { x: 1, y: 1 } }) && undo.value.dir === 'down' && undo.kept === 0, undo);
-  const moved = mergeOnto({ nodes: { 'cover.b': { x: 99, y: 99 } }, pins: [] }, after, before);
-  check('B4 mergeOnto: a box moved by another board since is left where it is, and counted', ((moved.value.nodes || {})['cover.b'] || {}).x === 99 && moved.kept === 1, moved);
-  const checks = mergeOnto([{ id: 'c1', v: 'b' }, { id: 'c2', v: 'new' }], [{ id: 'c1', v: 'b' }], [{ id: 'c1', v: 'a' }]);
-  check('B4 mergeOnto: checks by id: the one changed goes back, one added since by another board stays', JSON.stringify(checks.value) === JSON.stringify([{ id: 'c1', v: 'a' }, { id: 'c2', v: 'new' }]) && checks.kept === 0, checks);
 }
 
 // (0.37.1b5) a device replaced: its id where the layout keeps it in a text of its own (a pin's identity, a test

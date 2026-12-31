@@ -18,10 +18,10 @@ export const itemsPart = {
       }
       if (this._sbxOn()) {
         const b = [], eng = this._sbx.eng;
-        if (!n.key.includes(':') && eng.get(n.key)) {
+        if (!n.key.includes(':') && eng.shown(n.key)) {
           b.push(['sbx-setbox', 'mdi:pencil-box-outline', T('sbx_set_here')]);
           // its first suggested values (0.11.2), one click each
-          if (this._sbx.ins) this._sbxValOpts(n.key, '').opts.filter((o) => o.v !== (eng.get(n.key) || {}).state && !['unavailable', 'unknown'].includes(o.v)).slice(0, 3).forEach((o) => b.push(['sbx-setv', 'mdi:arrow-right-bold-circle-outline', o.v.startsWith(SBX_PRESS) ? o.l : T('sbx_set_v', { v: shorten(o.v, 16) }), null, `data-v="${esc(o.v)}" data-k="${esc(n.key)}"`]));
+          if (this._sbx.ins) this._sbxValOpts(n.key, '').opts.filter((o) => o.v !== (eng.shown(n.key) || {}).state && !['unavailable', 'unknown'].includes(o.v)).slice(0, 3).forEach((o) => b.push(['sbx-setv', 'mdi:arrow-right-bold-circle-outline', o.v.startsWith(SBX_PRESS) ? o.l : T('sbx_set_v', { v: shorten(o.v, 16) }), null, `data-v="${esc(o.v)}" data-k="${esc(n.key)}"`]));
         }
         if (eng.items.has(n.key)) {
           b.push(['sbx-runbox', 'mdi:play', T('sbx_run_here')]);
@@ -75,9 +75,9 @@ export const itemsPart = {
       const kept = (this._layout(this._model.label).keep || []).includes(n.key);
       groups[3].push({ act: 'keep', icon: kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', text: kept ? T('unpin') : T('keep_in_place') });
       groups[3].push(...this._secMoreItems(n));
-      if (n.kind === 'member') groups[3].push({ act: 'remove', icon: 'mdi:link-variant-off', text: T('remove') });
+      if (n.kind === 'member') groups[3].push({ act: 'remove', icon: 'mdi:link-variant-off', text: T('remove_from_fn') });
       else if (ent) groups[3].push({ act: 'add', icon: 'mdi:link-variant-plus', text: T('add_to_function') });
-      if (!n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push({ act: 'delete', icon: 'mdi:delete-outline', text: T('delete_3') });
+      if (!n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push({ act: 'delete', icon: 'mdi:delete-outline', text: T('delete_from_ha') });
       return groups.filter((g) => g.length).reduce((out, g) => (out.length ? out.concat([{ sep: true }], g) : g), []);
     },
     _nodeMore(anchor) {
@@ -111,20 +111,21 @@ export const itemsPart = {
       return false;
     },
     // ha: Home Assistant's own editor, also for an item a recipe made (which otherwise opens in its recipe)
-    _openItem(n, ha) {
+    // from: the place it was opened from, for the panel's ← (ui/go.js)
+    _openItem(n, ha, from) {
       if (n.kind === 'nodered') { this._openNodeRed(n.nr.sub, T('node_red_2', { tabLabel: n.nr.tabLabel })); return; }
       if (!ha && this._bldHas(n.key)) { this._bldEdit(n); return; }
       if (n.domain === 'automation' || n.domain === 'script') {
         const id = this._itemId(n);
-        if (id) { this._openDrawer(`/config/${n.domain}/edit/${encodeURIComponent(id)}`, n.name); return; }
+        if (id) { this._openDrawer(`/config/${n.domain}/edit/${encodeURIComponent(id)}`, n.name, { from }); return; }
         this._moreInfo(n.key); return;
       }
       if (n.domain === 'device') { this._openDrawer(`/config/devices/device/${n.key.slice(7)}`, n.name); return; }
       if (!n.key.includes(':')) this._moreInfo(n.key);
     },
-    _openTraces(n) {
+    _openTraces(n, from) {
       const id = this._itemId(n);
-      if (id) this._openDrawer(`/config/${n.domain}/trace/${encodeURIComponent(id)}`, T('traces', { name: n.name }));
+      if (id) this._openDrawer(`/config/${n.domain}/trace/${encodeURIComponent(id)}`, T('traces', { name: n.name }), { from });
     },
     _moreInfo(entityId, view) {
       this.dispatchEvent(new CustomEvent('hass-more-info', { detail: view ? { entityId, view } : { entityId }, bubbles: true, composed: true }));
@@ -194,9 +195,10 @@ export const itemsPart = {
       if (a === 'add') {
         const rec = this._rec(), text = T('add_to_5', { name: n.name, fnName: this._fnName(label) });
         try {
-          await this._label(n.key, label, true, true, rec);
+          const r = await this._label(n.key, label, true, true, rec);
           this._keep(rec, { label, text });
-          this._toast(T('added_to_3', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: this._undoLast() }]);
+          const mv = this._movedNote([{ id: n.key, from: (r && r.from) || [] }], label);
+          this._toast(T('added_to_3', { name: n.name, fnName: this._fnName(label) }) + mv.text, [{ text: T('undo'), fn: this._undoLast() }].concat(mv.acts));
         } catch (e) { this._keep(rec, { label, text }); this._toast(T('could_not_add_3', { name: n.name, noLabelWhy: this._noLabelWhy(n.key, e) })); }
       }
     },

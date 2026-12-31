@@ -9,6 +9,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
 const { reads, Reads } = require('./fake-reads');
+const { playOn } = require('../lib/bench');
+const boarddata = require('../lib/boarddata');
 const TPL_CORPUS = require('../tpl/corpus.json');
 const TPL_PARSE = require('../tpl/parsed.json');
 // the corpus's templates and the blocks' presets as compiled (block_*), by their text
@@ -28,7 +30,7 @@ const trigKey = (t) => JSON.stringify(t, (k, v) => (v && typeof v === 'object' &
 const TPL_OPT_FIELDS = new Set(['state', 'unit_of_measurement', 'device_class', 'state_class', 'device_id', 'additional_options']);
 
 // (0.36.9) the integration's version functions_board/get gives: the board's own unless a test says otherwise (intVersion)
-const BOARD_VERSION = require('../lib/board-lib').VERSION;
+const { VERSION: BOARD_VERSION, ANSWERS, canon, textMark } = require('../lib/board-lib');
 
 let SNAPSHOT = null;
 const snapshot = () => (SNAPSHOT || (SNAPSHOT = JSON.parse(fs.readFileSync(SNAP, 'utf8'))));
@@ -45,6 +47,14 @@ const BLUEPRINTS = {
   } },
 };
 
+// what custom_components/functions_board/joined.py makes of the page's files, once a process
+let joinedOnce = null;
+function joinedPage() {
+  if (joinedOnce) return joinedOnce;
+  const py = 'import json, pathlib, sys\nsys.path.insert(0, sys.argv[1])\nimport joined\nroot = pathlib.Path(sys.argv[1]) / "frontend"\nfiles = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*.js")}\nprint(json.dumps({k: v.decode() for k, v in joined.joined(files).items() if k.endswith(".js")}))';
+  joinedOnce = JSON.parse(require('child_process').execFileSync('python3', ['-B', '-c', py, path.dirname(FRONTEND_DIR)], { encoding: 'utf8', maxBuffer: 1 << 28 }));
+  return joinedOnce;
+}
 class FakeHA {
   // opts: { admin: true, store: {data, revs} }
   constructor(opts = {}) {
@@ -126,6 +136,20 @@ class FakeHA {
     return row;
   }
   _iso() { return new Date(this._now()).toISOString(); }
+  // (0.39.0b11) a day of the home's, so many back (2026-12-28), in the home's own zone, as the integration names one. The machine a test
+  // runs on has a zone of its own: on GitHub it was tomorrow already from midnight in Greenwich until midnight in the home
+  day(back = 0) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: this.config.time_zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(this._now()).map((x) => [x.type, x.value]));
+    return new Date(Date.UTC(+p.year, p.month - 1, p.day - back)).toISOString().slice(0, 10);
+  }
+
+  // (0.39.0b16) so many hours into one of the home's days, in seconds, by the home's own clock: its zone's offset then, never one written out.
+  // Six tests had New York's winter one written, and would have been an hour out from March
+  hourOf(back, h) {
+    const wall = Date.parse(this.day(back) + 'T00:00:00Z') + h * 3600e3;
+    const off = (t) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: this.config.time_zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(t)).map((x) => [x.type, x.value])); return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000; };
+    return (wall - off(wall - off(wall))) / 1000;
+  }
 
   /* ---------- what the board sees ---------- */
   owner() { const u = this.users.find((x) => x.is_owner) || this.users[0] || { id: 'u1', name: 'Test Owner' }; return { id: u.id, name: u.name, is_admin: this.admin, is_owner: this.admin, credentials: [], mfa_modules: [] }; }
@@ -137,10 +161,24 @@ class FakeHA {
   // page clock at), route ('/functions' path), reducedMotion, init (a script run in the page before anything
   // else, as a test's own instruments) }. Returns { ctx, page }.
   // a file of the page's: as it is on the disk (tests/core/core.js: as Home Assistant sends it)
-  _file(rel, full) { return fs.readFileSync(full, 'utf8'); }
+  // the page's files: as they are on the disk, a module each; with FB_JOINED=1 the page and its worker as the integration sends them,
+  // one file each (0.39.0b11, W02: the whole layer runs that way every week, so what either does the other does)
+  _file(rel, full) { return (process.env.FB_JOINED && joinedPage()[rel]) || fs.readFileSync(full, 'utf8'); }
   async open(browser, opts = {}) {
     const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1400, height: 860 }, colorScheme: opts.light ? 'light' : 'dark', reducedMotion: opts.reducedMotion || 'no-preference' });
     const page = await ctx.newPage();
+    // what a test has saved with a function before it begins: its checks (list; its rules stay unless they are in it), or its
+    // rules. Asked for as the board asks for any change, without an undo step
+    await page.addInitScript(() => {
+      const put = async (b, label, want) => {
+        const all = b._checksAll(label), parts = all.filter((c) => !want.some((w) => w.id === c.id)).map((c) => ({ op: 'check', label, id: c.id, to: null })).concat(want.map((c, at) => ({ op: 'check', label, id: c.id, to: c, at })));
+        const r = await b._sync.change(b._data, parts);
+        if (!r.done) throw new Error('not saved: ' + JSON.stringify(r));
+        b._boardMoved([label]);
+      };
+      window.fbSeed = (b, label, list) => put(b, label, list.concat(list.some((c) => c.id === 'fn-rules') ? [] : b._checksAll(label).filter((c) => c.id === 'fn-rules')));
+      window.fbRules = (b, label, rules) => put(b, label, b._checksOf(label).concat(rules.length ? [{ id: 'fn-rules', name: 'Rules', at: 1, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: rules }] : []));
+    });
     const id = ++this.nextPage;
     this.pageIds.set(page, id);
     this.pages.add(page);
@@ -218,6 +256,61 @@ class FakeHA {
   // as the integration does (__init__.py notify): to functions_board/subscribe only, no event on the bus
   // (0.38.0rc11) a function paused, as the integration says it is: who holds it, and what waits for Resume (null: no more)
   async paused(label, p) { this.pauses = { ...this.pauses }; if (p) this.pauses[label] = { paused: true, holds: ['@person'], held_by: ['a person'], waiting: [], pending: [], members: [], ...p }; else delete this.pauses[label]; await this.notifyStore({ what: 'pause' }); }
+  // the board's own data changed in parts, as the integration's boarddata.change does: { dry, force, client } → its answer
+  async boardChange(parts, o = {}) {
+    const f = this, st = {
+      get functions() { return (f.store.data || {}).functions || []; }, set functions(v) { f.store.data = Object.assign({}, f.store.data, { functions: v }); },
+      get layouts() { const l = (f.store.data || {}).layouts; return l && typeof l === 'object' ? l : {}; }, set layouts(v) { f.store.data = Object.assign({}, f.store.data, { layouts: v }); },
+      get revs() { return f.store.revs || {}; }, set revs(v) { f.store.revs = v; }, get fnRev() { return f.fnRev || 0; }, set fnRev(v) { f.fnRev = v; },
+      get checks() { return f.checks; }, set checks(v) { f.checks = v; }, get checkRevs() { return f.checkRevs || {}; }, set checkRevs(v) { f.checkRevs = v; },
+    };
+    const r = boarddata.change(st, parts, { dry: !!o.dry, force: !!o.force, client: o.client || '' });
+    for (const t of r.told || []) await this.notifyStore(t);
+    return clone(r);
+  }
+  // (0.39.0b11) each thing a check's run is given, as it is now: its mark, as the integration makes it (reader.given_now); a scene's and
+  // a helper's rule are taken for what they were (a test that changes one says so: fake.givenNow = { name: mark })
+  _givenNow(name, was) {
+    if (this.givenNow && name in this.givenNow) return this.givenNow[name];
+    if (name === 'zone') return textMark(canon([...['time_zone', 'latitude', 'longitude', 'elevation'].map((k) => this.config[k]), this.config.unit_system.temperature]));
+    if (name === 'registry') return this.home().mark;
+    if (name.startsWith('on:')) return textMark(canon((this.states.get(name.slice(3)) || {}).state !== 'off'));
+    if (name.startsWith('reg:')) { const e = [...this.entities.values()].find((x) => x.id === name.slice(4)); return e ? textMark(canon(e.entity_id)) : null; }
+    if (name.startsWith('dp:')) return null;  // (no sensor here says how many places it is shown to)
+    const [dom, oid] = name.split('.'), st = this.states.get(name);
+    const cfg = dom === 'automation' ? this.autoByEntity[name] || (st && this.autos[st.attributes.id]) : dom === 'script' ? this.scripts[oid] || (this.scriptByEntity && this.scriptByEntity[name]) : undefined;
+    return cfg === undefined && !/^(automation|script)$/.test(dom) ? was : cfg && st ? textMark(canon(cfg)) : null;
+  }
+  // the home as the integration puts it together for the sandbox (bench/home_of.py)
+  home() {
+    const at = (x) => Date.parse(x) / 1000, reg = { areas: this.areas, floors: this.floors, labels: this.labels, devices: this.devices, entities: [...this.entities.values()] };
+    return {
+      config: Object.assign({}, this.config, { unit_system: this.config.unit_system.temperature === '°F' ? 'us_customary' : 'metric' }),
+      states: Object.fromEntries([...this.states].map(([id, s]) => [id, { state: s.state, attributes: s.attributes, last_changed: at(s.last_changed), last_reported: at(s.last_reported || s.last_updated), last_updated: at(s.last_updated), context: s.context || {} }])),
+      reg, mark: textMark(canon(reg)), services: Object.fromEntries(Object.entries(this.services).map(([d, all]) => [d, Object.keys(all).sort()])),
+    };
+  }
+  // what the integration looks up of what led up to how a thing is, or was as a recorded stretch began (host.py: Lead). A test sets fake.led ({ entity:
+  // that }), and has all there is. Else, of one from the recorder: that it had been so since its first row there, with nothing under way
+  _ledTo(id, s) {
+    if (this.led) return this.led[id];
+    const row = s.recorded && (this._historyOf || {})[id], at = row && row[0] && row[0].lu;
+    return s.recorded ? Object.assign(at ? { last_changed: at, last_updated: at, last_reported: at } : {}, { whose: 0, was: [], unkept: [] }, /^(automation|script)\./.test(id) ? { ran: [] } : {}) : null;
+  }
+  // whether what a run was given is what there is now, the function's own pieces and the check's among it (checks.py: _same)
+  _givenSame(label, check, given) {
+    if (!given || !given.items) return null;
+    const own = [...this.entities.values()].filter((e) => (e.labels || []).includes(label) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id), named = ((check || {}).items || []).filter((k) => /^(automation|script)\./.test(k));
+    return given.items === textMark(canon([...new Set([...own, ...named])].sort())) && Object.keys(given).every((k) => k === 'items' || this._givenNow(k, given[k]) === given[k]);
+  }
+  // the marks a board would name to change them (what another board has read)
+  marksOf(label) { return boarddata.marksOf(this.checks[label]); }
+  // (0.39.0b16) which look at how the checks stand an answer is of (checks.py: look)
+  _look() { this.looks = (this.looks || 0) + 1; return ['fake', this.looks]; }
+  _checkSaid(label) {
+    const marks = boarddata.marksOf(this.checks[label]), of = (id) => (this.checks[label] || []).find((c) => c.id === id);
+    return Object.fromEntries(Object.entries((this.checkResults || {})[label] || {}).filter(([id]) => marks[id]).map(([id, r]) => { const o = Object.assign({}, r, { current: r.of === marks[id] && r.rules === (marks['fn-rules'] || null) ? this._givenSame(label, of(id), r.given) : false, run: JSON.stringify([r.of, r.rules, Object.entries(r.given || {}).sort(), r.how]) }); delete o.given; return [id, o]; }));
+  }
   async notifyStore(change) { await this._deliver((m) => m.type === 'functions_board/subscribe', change); }
 
   // Wait until the board has asked nothing for `quiet` ms (it has finished what the last change set off): the
@@ -241,6 +334,8 @@ class FakeHA {
     const tell = async () => { await this.push(); await this.emit('state_changed', { entity_id: id, old_state: old || null, new_state: s }); };
     if (lag) setTimeout(() => tell().catch(() => {}), lag); else await tell();
   }
+  // things as they have been for a while (secs): one just set has only just become so, and what waits for it to stay so is counting already
+  async aged(secs, ...ids) { for (const id of ids) { const s = this.states.get(id); s.last_changed = s.last_updated = s.last_reported = new Date(Date.now() - secs * 1000).toISOString(); await this.push(); await this.emit('state_changed', { entity_id: id, old_state: s, new_state: s }); } }
   async removeState(id) { this.states.delete(id); await this.push(); }
 
   /* ---------- the board's calls ---------- */
@@ -250,6 +345,11 @@ class FakeHA {
     if (msg.type === 'trigger_platforms/subscribe') return s.triggerPlatforms || {};
     if (msg.type === 'condition_platforms/subscribe') return s.conditionPlatforms || {};
     if (msg.type === 'render_template') return { error: 'templates are rendered by the real Home Assistant (tests/e2e)', level: 'ERROR' };
+    // (0.39.0b7) what the logbook has since the stream's start comes first, as Home Assistant's does
+    if (msg.type === 'logbook/event_stream') {
+      const from = Date.parse(msg.start_time) / 1000, ents = new Set(msg.entity_ids || []), rows = (this.logbook || []).filter((r) => r.when >= from && ents.has(r.entity_id)).sort((x, y) => x.when - y.when);
+      return rows.length ? { events: clone(rows) } : undefined;
+    }
     if (msg.type === 'template/start_preview') return { error: 'the template preview is the real Home Assistant\'s (tests/e2e)' };
     return undefined;
   }
@@ -379,6 +479,9 @@ class FakeHA {
     // a test's own answer for one message type (a value, or a function of the message): fake.answers[type]
     // (a function may wait, or throw: a failure as Home Assistant would send it, { code, message })
     if (this.answers && Object.prototype.hasOwnProperty.call(this.answers, m.type)) { const a = this.answers[m.type]; return clone(typeof a === 'function' ? await a(m) : a); }
+    // (0.39.0b11) a function is named or it isn't one: refused as the integration's own schemas do (a list drawn for a function that was
+    // being deleted asked for it by no name, and nothing here noticed)
+    if (/^functions_board\//.test(m.type) && 'label' in m && typeof m.label !== 'string') throw new HAError('invalid_format', `expected str at 'label'. Got ${m.label === null ? 'None' : m.label}`);
     // what the integration reads of a function, and what a test says of the rest (fake-reads.js)
     if (/^functions_board\/(version_(now|save|overwrite|plan|apply|check|settings)|parked(_back|_delete)?|kept(_get|_drop|_restore)?|yaml_copy|item_delete|pause_state|fn_onoff(_check|_back)?|snapshot_(plan|apply|check))$/.test(m.type)) return clone(await reads(this, m));
     switch (m.type) {
@@ -492,41 +595,33 @@ class FakeHA {
         await this.notifyStore({ what: 'all', client: m.client || '' });
         return null;
       }
+      // (0.39.0b9) the board's own data, changed in parts, all of it or none (boarddata.py; tests/lib/boarddata.js is its copy here)
+      case 'functions_board/change': this._admin(); return this.boardChange(m.parts, { dry: m.dry, force: m.force, client: m.client });
+      // ... asked for the old way, as a page from before 0.39.0b9 does (and a test, for another board)
       case 'functions_board/set_functions': {
-        // (0.36.5) with rev, only when nobody saved the list since (websocket.py)
         this._admin();
-        this.fnRev = this.fnRev || 0;
-        if (m.rev != null && m.rev !== this.fnRev) return { conflict: true, rev: this.fnRev, functions: (this.store.data.functions || []).slice() };
-        this.store.data = Object.assign({}, this.store.data, { functions: [...new Set(m.functions)] });
-        this.fnRev++;
-        await this.notifyStore({ what: 'functions', client: m.client || '' });
-        return { rev: this.fnRev };
+        const r = await this.boardChange([Object.assign({ op: 'functions', to: m.functions }, m.rev != null ? { on: m.rev } : {})], m);
+        return r.done ? { rev: this.fnRev || 0 } : { conflict: true, rev: this.fnRev || 0, functions: (this.store.data.functions || []).slice() };
       }
       case 'functions_board/set_layout': {
         this._admin();
-        const layouts = this.store.data.layouts && typeof this.store.data.layouts === 'object' ? Object.assign({}, this.store.data.layouts) : {};
-        const cur = this.store.revs[m.label] || 0;
-        if (m.rev != null && m.rev !== cur) return { conflict: true, rev: cur, layout: layouts[m.label] === undefined ? null : clone(layouts[m.label]) };
-        if (m.layout == null) delete layouts[m.label]; else layouts[m.label] = clone(m.layout);
-        this.store.data = Object.assign({}, this.store.data, { layouts });
-        this.store.revs = Object.assign({}, this.store.revs, { [m.label]: cur + 1 });
-        await this.notifyStore({ what: 'layout', label: m.label, rev: cur + 1, client: m.client || '' });
-        return { rev: cur + 1 };
+        const r = await this.boardChange([Object.assign({ op: 'layout', label: m.label, to: m.layout }, m.rev != null ? { on: m.rev } : {})], m);
+        return r.done ? { rev: this.store.revs[m.label] || 0 } : { conflict: true, rev: this.store.revs[m.label] || 0, layout: clone(((this.store.data || {}).layouts || {})[m.label]) || null };
       }
       case 'history/history_during_period': {
         const from = Date.parse(m.start_time), to = m.end_time ? Date.parse(m.end_time) : Date.now(), ids = m.entity_ids || [];
-        const h = typeof this.history === 'function' ? this.history(from, to, ids) : this.history;
+        const h = this._historyOf = typeof this.history === 'function' ? this.history(from, to, ids) : this.history;
         return Object.fromEntries(ids.filter((k) => (h && h[k]) || this.states.has(k)).map((k) => [k, h && h[k] ? clone(h[k])
           : [Object.assign({ s: this.states.get(k).state, lu: from / 1000 }, m.no_attributes ? {} : { a: clone(this.states.get(k).attributes || {}) })]]));
       }
       // (0.37.0) when templates were last true, as the integration keeps it (tplwatch.py): a test sets fake.tplWatch
-      // ({ since, sensors, autos, dismissed }, times in seconds); with none set, it has watched nothing yet
+      // ({ since, sensors, autos }, times in seconds; what was dismissed is in fake.aside); with none set, it has watched nothing yet
       case 'functions_board/template_watch': {
         this._admin();
         // (an integration from before 0.37.0, updated and not yet restarted, has no such command)
         if (this.tplWatchOff) throw new HAError('unknown_command', 'Unknown command.');
         const w = this.tplWatch || {};
-        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, beat: w.beat || Date.now() / 1000, gaps: w.gaps || [], sensors: w.sensors || {}, autos: w.autos || {}, dismissed: w.dismissed || {} });
+        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, beat: w.beat || Date.now() / 1000, gaps: w.gaps || [], sensors: w.sensors || {}, autos: w.autos || {}, dismissed: Object.fromEntries(Object.entries(this.aside || {}).filter(([k]) => /^(sensor|trigger)\|/.test(k))) });
       }
       // (0.37.2) the template marks the board sees: one different from the kept mark starts the item's clock again
       case 'functions_board/template_watch_marks': {
@@ -542,14 +637,69 @@ class FakeHA {
         (this.marksSent = this.marksSent || []).push(clone(m.marks || {}));
         return { reset };
       }
-      case 'functions_board/template_watch_dismiss': {
+      // (0.39.0) the events the recorder kept (pastevents.py): a test sets fake.past ({ events: [{ t, type, data, by }], starts:
+      // [{ t, id, source, call }], before, left_out, until: up to when nothing is missing }, times in seconds), or fake.pastOff for an integration from before it
+      case 'functions_board/past_events': {
         this._admin();
-        if (!/^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+$/.test(m.key)) throw new HAError('bad_key', 'That can\'t be dismissed');
-        const w = this.tplWatch || (this.tplWatch = {});
-        w.dismissed = w.dismissed || {};
-        if (m.level) w.dismissed[m.key] = { level: m.level, sig: String(m.sig || '').slice(0, 64), at: Date.now() / 1000 }; else delete w.dismissed[m.key];
-        await this.notifyStore({ what: 'tplwatch', client: m.client || '' });
-        return { dismissed: clone(w.dismissed) };
+        if (this.pastOff) throw new HAError('unknown_command', 'Unknown command.');
+        const p = this.past || {}, left = (m.event_types || []).concat('automation_triggered').filter((x) => (p.left_out || []).includes(x)), within = (x) => x.t >= m.start && x.t <= m.end;
+        return clone({ whose: Object.fromEntries(Object.entries(p.whose || {}).filter(([k]) => (m.entities || []).includes(k)).map(([k, l]) => [k, l.filter((x) => x[0] >= m.start && x[0] <= m.end)])), events: (p.events || []).filter((e) => within(e) && (m.event_types || []).includes(e.type) && !left.includes(e.type)), starts: (p.starts || []).filter((s) => within(s) && (m.automations || []).includes(s.id)), until: p.until == null ? null : p.until, left_out: left, heard: { items: ((p.heard || {}).items || []).filter(within), since: (p.heard || {}).since || {} } });
+      }
+      // (0.39.0) what is not as usual, as the integration judges it (early.py): a test sets fake.early ({ found, failed, runs },
+      // times in seconds)
+      // (0.39.0) each automation's days (days.py): a test sets fake.activity ({ today, days: { id: { date: [ran, failed, secs, stopped, more] } } })
+      case 'functions_board/activity': { this._admin(); const a = clone(Object.assign({ now: Date.now() / 1000, today: this.day(), since: Date.now() / 1000, days: {} }, this.activity || {}));
+        // (asked for some automations: their stops one by one too, as the integration answers; a test sets fake.activity.stops)
+        if (m.ids) { const only = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => m.ids.includes(k))); a.days = only(a.days); a.stops = only(a.stops); a.edited = only(a.edited); a.stops_cut = only(a.stops_cut); } else { delete a.stops; delete a.edited; delete a.stops_cut; }
+        return a; }
+      case 'functions_board/early': this._admin(); return clone(Object.assign({ now: Date.now() / 1000, since: Date.now() / 1000, found: [], failed: {}, runs: {} }, this.early || {}));
+      // (0.39.0) what was changed about a function and what its checks said (fnlog.py): a test sets fake.fnlog ({ label: [rows] },
+      // times in seconds) and fake.logChanges ({ row id: { entity: [before, after] } })
+      case 'functions_board/log': this._admin(); return clone({ now: Date.now() / 1000, days: this.logDays == null ? 90 : this.logDays, rows: (this.fnlog || {})[m.label] || [] });
+      case 'functions_board/log_change': this._admin(); return clone({ items: (this.logChanges || {})[m.row] || null });
+      // (0.39.0) a deleted piece made again from the log (deletes.py: remake_logged): a test sees what was asked (fake.remade)
+      case 'functions_board/log_remake': this._admin(); (this.remade = this.remade || []).push({ label: m.label, row: m.row, entity_id: m.entity_id }); return { ok: true, entity_id: m.entity_id, was: m.entity_id, rows: [], notes: [] };
+      case 'functions_board/log_keep': this._admin(); this.logDays = m.days; if (!m.days) this.fnlog = {}; return { days: m.days };
+      // (0.39.0b9) how a function's checks came out in a board's sandbox, kept beside them with what they were run on (checks.py);
+      // and in the function's list, when it says something new and each of them stands
+      case 'functions_board/check_results': {
+        this._admin();
+        // (fake.holdResults: a promise it waits for first, as an answer held up on its way)
+        if (this.holdResults) await this.holdResults;
+        const label = m.label, marks = boarddata.marksOf(this.checks[label]), rules = marks['fn-rules'] || null;
+        const asked = (m.rules || null) !== rules || m.answers !== ANSWERS ? [] : m.rows.filter((r) => r.id !== 'fn-rules' && marks[r.id] === r.of && m.sets[r.with]);
+        const same = new Map(asked.map((r) => [r, this._givenSame(label, this.checks[label].find((c) => c.id === r.id), m.sets[r.with])])), took = asked.filter((r) => same.get(r)), other = asked.filter((r) => same.get(r) === false).map((r) => r.id);
+        (this.resultsSent = this.resultsSent || []).push({ label, ids: m.rows.map((r) => r.id), took: took.map((r) => r.id), sets: clone(m.sets) });
+        this.checkResults = this.checkResults || {};
+        // (0.39.0b16) a run told again as it is kept already changes nothing for the other boards (websocket.py: news)
+        const had = this._checkSaid(label), stood = (s, id) => (s[id] ? s[id].run + s[id].current : null);
+        if (took.length) this.checkResults[label] = Object.assign({}, this.checkResults[label], Object.fromEntries(took.map((r) => [r.id, Object.assign({ of: r.of, rules, given: m.sets[r.with], how: r.how, at: Date.now() / 1000, ha: this.config.version }, r.why ? { why: r.why.slice(0, 300) } : {})])));
+        const said = this._checkSaid(label), names = Object.fromEntries((this.checks[label] || []).filter((c) => c.id !== 'fn-rules').map((c) => [c.id, c.name]));
+        if (took.length && this.logDays !== 0 && Object.keys(names).every((id) => said[id] && said[id].current)) {
+          const row = Object.fromEntries(['ok', 'failed', 'unsure'].map((h) => [h, Object.entries(said).filter(([, r]) => r.how === h).map(([id, r]) => Object.assign({ id, name: names[id] }, r.why ? { why: r.why } : {}))]));
+          const rows = ((this.fnlog || (this.fnlog = {}))[label] = this.fnlog[label] || []), last = rows.filter((r) => r.kind === 'checks').pop(), key = (r) => JSON.stringify(['ok', 'failed', 'unsure'].map((k) => (r[k] || []).map((x) => x.id).sort()));
+          if (!last || key(last) !== key(row) || rows.slice(rows.indexOf(last) + 1).some((r) => r.kind === 'edited' || r.kind === 'version_made_active')) { rows.push(Object.assign({ id: 'k' + rows.length, at: Date.now() / 1000, kind: 'checks' }, row)); await this.notifyStore({ what: 'log', label, client: '' }); }
+        }
+        if (took.some((r) => stood(had, r.id) !== stood(said, r.id))) await this.notifyStore({ what: 'results', label, client: m.client || '' });
+        return clone({ now: Date.now() / 1000, known: true, took: took.map((r) => r.id), other, results: this._checkSaid(label), look: this._look() });
+      }
+      // functions merged (merging.py): a test gives the plan (fake.mergePlan: it, or (m) => it) and the answer; what a merge really
+      // does is tried on Home Assistant's own core (tests/core/merge.test.js)
+      case 'functions_board/fn_merge_plan': this._admin(); if (!this.mergePlan) return this._unknown('functions_board/fn_merge_plan with no fake.mergePlan'); return clone(typeof this.mergePlan === 'function' ? await this.mergePlan(m) : this.mergePlan);
+      case 'functions_board/fn_merge': this._admin(); (this.merges = this.merges || []).push(clone(m)); return clone(typeof this.mergeAnswer === 'function' ? await this.mergeAnswer(m) : this.mergeAnswer || { op: 'm' + this.merges.length, pieces: 1 });
+      case 'functions_board/fn_merge_check': this._admin(); return { changed: clone(this.mergeChanged || []) };
+      case 'functions_board/fn_merge_back': this._admin(); (this.mergesBack = this.mergesBack || []).push(clone(m)); return { pieces: 1, labels: [] };
+      // (0.39.0) what was set aside across the home (setaside.py): a test sets fake.aside ({ key: { level, sig, at, note } })
+      case 'functions_board/aside': this._admin(); return clone({ now: Date.now() / 1000, items: this.aside || {} });
+      case 'functions_board/set_aside': {
+        this._admin();
+        const p = String(m.key).split('|'), mk = /^([a-z]+)(:[a-z0-9]{1,16})?$/.exec(p[0]) || [], kind = !!mk[2] === (mk[1] === 'found') && { found: [2, ['meant']], sensor: [2, ['week', 'month']], trigger: [2, ['week', 'month']], conflict: [4, ['meant']], blocked: [2, ['meant']], stopped: [2, ['meant']], slower: [2, ['meant']], busier: [2, ['meant']], quiet: [2, ['meant']], nostart: [2, ['meant']] }[mk[1]];
+        if (!kind || p.length !== kind[0] || !p.slice(1).every((x) => /^[a-z0-9_]+\.[a-z0-9_]+$/.test(x))) throw new HAError('bad_key', 'That can\'t be set aside');
+        if (m.level && !kind[1].includes(m.level)) throw new HAError('bad_level', 'That can\'t be set aside');
+        this.aside = this.aside || {};
+        if (m.level) this.aside[m.key] = Object.assign({ level: m.level, sig: String(m.sig || '').slice(0, 64), at: Date.now() / 1000 }, m.note && m.note.trim() ? { note: m.note.trim() } : {}); else delete this.aside[m.key];
+        await this.notifyStore({ what: 'aside', client: m.client || '' });
+        return clone({ now: Date.now() / 1000, items: this.aside });
       }
       case 'functions_board/sources': {
         this._admin();
@@ -561,6 +711,14 @@ class FakeHA {
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
       // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
       // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it
+      // (0.39.0b16) a scenario of the sandbox: played by Home Assistant's own core, as the integration has it played (tests/lib/bench.js).
+      // fake.benchLag: how long the way there and back takes; fake.benchFails: what goes wrong instead; fake.led: _ledTo
+      case 'functions_board/bench': {
+        this._admin();
+        if (this.benchLag) await new Promise((r) => setTimeout(r, this.benchLag));
+        if (this.benchFails) throw new HAError('unknown_error', this.benchFails);
+        return (this._bench = this._bench || playOn(() => this.home(), (id, s) => this._ledTo(id, s)))(m);
+      }
       case 'functions_board/template_parse': {
         this._admin();
         // (Home Assistant's Jinja reads \r\n and \r as \n before parsing: so does this)
@@ -575,19 +733,22 @@ class FakeHA {
       }
       case 'functions_board/nodered': this._admin(); return { kept: clone(this.nodered) };
       case 'functions_board/nodered_keep': this._admin(); this.nodered = { at: this._now(), slug: m.slug, groups: clone(m.groups) }; await this.notifyStore({ what: 'nodered', client: m.client || '' }); return null;
-      case 'functions_board/checks': this._admin(); return m.label != null ? { checks: clone(this.checks[m.label] || []), rev: (this.checkRevs || {})[m.label] || 0 } : { checks: clone(this.checks), revs: clone(this.checkRevs || {}) };
+      case 'functions_board/checks': {
+        this._admin();
+        const revs = this.checkRevs || {}, now = Date.now() / 1000, all = Object.keys(this.checks);
+        return clone(m.label != null ? { now, checks: this.checks[m.label] || [], rev: revs[m.label] || 0, marks: boarddata.marksOf(this.checks[m.label]), results: this._checkSaid(m.label), look: this._look() }
+          : { now, checks: this.checks, revs, marks: Object.fromEntries(all.map((l) => [l, boarddata.marksOf(this.checks[l])])), results: Object.fromEntries(all.map((l) => [l, this._checkSaid(l)])), look: this._look() });
+      }
       case 'functions_board/set_checks': {
         this._admin();
+        // (all of a function's checks at once: a page from before 0.39.0b9, or a test, for another board)
         if (!Array.isArray(m.checks) || m.checks.length > 50) throw new HAError('invalid_format', 'Checks not stored: malformed check entry');
-        // (0.36.5) with rev, only when nobody saved this function's checks since (websocket.py)
-        this.checkRevs = this.checkRevs || {};
-        const cur = this.checkRevs[m.label] || 0;
-        if (m.rev != null && m.rev !== cur) return { conflict: true, rev: cur, checks: clone(this.checks[m.label] || []) };
-        if (m.checks.length) this.checks[m.label] = clone(m.checks);
-        else delete this.checks[m.label];
-        this.checkRevs[m.label] = cur + 1;
-        await this.notifyStore({ what: 'checks', label: m.label, client: m.client || '' });
-        return { rev: cur + 1 };
+        const cur = (this.checkRevs || {})[m.label] || 0, was = this.checks[m.label] || [];
+        if (m.rev != null && m.rev !== cur) return { conflict: true, rev: cur, checks: clone(was) };
+        const parts = was.filter((c) => !m.checks.some((x) => x.id === c.id)).map((c) => ({ op: 'check', label: m.label, id: c.id, to: null })).concat(m.checks.map((c, at) => ({ op: 'check', label: m.label, id: c.id, to: c, at })));
+        const r = await this.boardChange(parts, { force: true, client: m.client });
+        if (!r.done) throw new HAError('invalid_format', 'Checks not stored: malformed check entry');
+        return { rev: (this.checkRevs || {})[m.label] || 0 };
       }
       // snapshots of the whole home (0.22.0, retention & delete 0.23.0): parts kept under a token, then taken;
       // automatic snapshots deduped and pruned per category (open vs write); named never pruned
@@ -632,7 +793,7 @@ class FakeHA {
           throw new HAError('too_many', 'At most 25 named snapshots are kept — delete one to make room');
         }
         const seq = ++this._snapSeq || (this._snapSeq = 1);
-        const meta = { id: 's' + seq, at: Date.now() / 1000, reason: m.reason, name: m.name || '', desc: m.desc || '', by: 'Test', print: String(seq), count: Object.keys(items).length, kinds: {}, cause: m.what || '' };
+        const meta = { id: 's' + seq, at: Date.now() / 1000, reason: m.reason, name: m.name || '', desc: m.desc || '', by: 'Test', print: String(seq), count: Object.keys(items).length, kinds: Object.keys(items).reduce((o, k) => { const x = k.split(':')[0]; if (x !== 'named') o[x] = (o[x] || 0) + 1; return o; }, {}), cause: m.what || '' };
         this.snaps.push({ meta, items, print });
         this._snapPrune();
         return { snapshot: clone(meta), stored: true };
@@ -712,10 +873,13 @@ class FakeHA {
       if (!fl) throw new HAError('unknown_flow', 'Flow not found');
       if (fl.step === 'menu' && body && body.next_step_id) {
         fl.step = 'form'; fl.domain = body.next_step_id;
-        // as Home Assistant 2026.11 serialises it: availability is in the form's own section (additional_options)
+        // as Home Assistant serialises it: availability is in the form's own section (additional_options), and since
+        // 2027.1 so are an icon and a picture, with the delays in a section of their own (tplForm: '2027.1')
+        const now = this.tplForm === '2027.1', delays = fl.domain === 'binary_sensor' ? [{ name: 'delay_on' }, { name: 'delay_off' }] : [];
         const schema = [{ name: 'name' }, { name: 'state' }, { name: 'device_class' }]
           .concat(fl.domain === 'sensor' ? [{ name: 'unit_of_measurement' }, { name: 'state_class' }] : [])
-          .concat([{ name: 'device_id' }, { name: 'additional_options', type: 'expandable', schema: [{ name: 'availability' }].concat(fl.domain === 'binary_sensor' ? [{ name: 'delay_on' }, { name: 'delay_off' }] : []) }]);
+          .concat([{ name: 'device_id' }, { name: 'additional_options', type: 'expandable', schema: [{ name: 'availability' }].concat(now ? [{ name: 'icon' }, { name: 'picture' }] : delays) }])
+          .concat(now && delays.length ? [{ name: 'delay_options', type: 'expandable', schema: delays }] : []);
         return { flow_id: m[1], type: 'form', step_id: fl.domain, data_schema: schema };
       }
       const dom = fl.domain, name = (body && body.name) || 'Template helper';
@@ -903,7 +1067,8 @@ const PAGE_SIDE = `(() => {
   window.__fbConnListeners = () => [...on.values()].reduce((n, x) => n + x.size, 0);
   const make = () => ({
     states: view.states, user: view.user, themes: { darkMode: view.dark, themes: {}, default_theme: 'default' }, selectedTheme: null,
-    language: 'en', locale: { language: 'en', number_format: 'language', time_format: 'language' }, config: view.config, services: view.services,
+    language: 'en', // (24-hour, so a time in a check reads as a config has it; 0.39.0b8's own test has the other)
+    locale: { language: 'en', number_format: 'language', time_format: window.__fbHours || '24' }, config: view.config, services: view.services,
     panels: { functions: view.panel }, connected: true, auth: { external: null, data: { hassUrl: location.origin } },
     callWS: (m) => call('ws', m), callApi: (method, path, body) => call('api', { method, path, body }),
     callService: (domain, service, data, target) => call('svc', { domain, service, data, target }),
@@ -915,7 +1080,8 @@ const PAGE_SIDE = `(() => {
       connectedCallback() {
         if (this.shadowRoot) return;
         const r = this.attachShadow({ mode: 'open' });
-        r.innerHTML = '<style>:host{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;fill:currentColor;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}svg{width:100%;height:100%}</style><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>';
+        // (0.39.0b10) drawn a moment after it is put in, as Home Assistant's own is: what the board measures at once, it measures without it
+        Promise.resolve().then(() => { r.innerHTML = '<style>:host{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;fill:currentColor;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}svg{width:100%;height:100%}</style><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'; });
       }
     });
   }

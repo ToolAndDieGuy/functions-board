@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { fbq, board, until, suite, freshBoard, importAll, openFn, current } = require('./helpers');
+const { fbq, board, until, suite, freshBoard, importAll, openFn, current, toTool } = require('./helpers');
 const { test } = require('./fixtures');
 
 const { check, done } = suite('board-snapshots');
@@ -214,27 +214,27 @@ test('home', async ({ browser }) => {
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
   // (step 5) with what no function has yet listed: it's read a moment after Home shows
-  await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSum) || null), 20000);
+  await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSummary()) || null), 20000);
   await snap(page, 'home');
   // Home health as a page: its tabs, the one section in sight
   await fbq(page, '.lnav [data-act="hh-open"]').click();
   await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr && b._hh.res.truth) || null), 20000);
   await snap(page, 'home health');
   // (0.37.0) Labels, Snapshots (with none kept yet) and Replace as pages
-  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await toTool(page, 'lm-open');
   await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
   await snap(page, 'labels');
   await el(page, (b) => b._lmGo('one', b._data.functions[0]));
   await fbq(page, '.page .lmdlg .pgh').waitFor({ timeout: 8000 });
   await snap(page, 'labels: a label');
-  await fbq(page, '.lnav [data-act="snap-open"]').click();
+  await toTool(page, 'snap-open');
   await until(() => el(page, (b) => (b._snr && b._snr.list) || null), 10000);
   await snap(page, 'snapshots');
-  await fbq(page, '.lnav [data-act="rep-open"]').click();
+  await toTool(page, 'rep-open');
   await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
   await until(() => el(page, (b) => (b._rep && b._rep.broken) || null), 10000).catch(() => null);
   await snap(page, 'replace');
-  await fbq(page, '.lnav [data-act="bp-open"]').click();
+  await toTool(page, 'bp-open');
   await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
   await snap(page, 'blueprints');
   // (step 5) Sort into functions: the import manager as a page, with functions on the board
@@ -242,14 +242,14 @@ test('home', async ({ browser }) => {
   await fbq(page, '.page .mgr .cand').first().waitFor({ timeout: 20000 });
   await snap(page, 'sort into functions');
   // (step 6) Template Studio as a page: its goals
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
   await snap(page, 'template studio');
   check('S no errors (home)', page.logs.length === 0, page.logs);
   await ctx.close();
   const ph = await garage(browser, { viewport: { width: 390, height: 844 } });
   await el(ph.page, (b) => b._showPage({ page: 'home', parts: [] }));
-  await until(() => el(ph.page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSum) || null), 20000);
+  await until(() => el(ph.page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSummary()) || null), 20000);
   await snap(ph.page, 'home phone');
   check('S no errors (home, phone)', ph.page.logs.length === 0, ph.page.logs);
   await ph.ctx.close();
@@ -269,8 +269,8 @@ test('problems', async ({ browser }) => {
   await fbq(page, '.pchip').click(); await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
   await snap(page, 'problems drawer');
   // (0.37.0) the function's Checks tab, beside it: one check that passes and one that fails
-  await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'snok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-    { id: 'snbad', name: 'Expects the wrong thing', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
+  await el(page, (b) => fbSeed(b, b._data.ui.current, [{ id: 'snok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'snbad', name: 'Expects the wrong thing', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
   await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="checks"]').click();
   await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.fchk .ckr')]; return (r.length === 2 && r.every((x) => !x.classList.contains('ck-none'))) || null; }), 15000);
   await page.waitForTimeout(300);

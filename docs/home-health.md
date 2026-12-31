@@ -5,6 +5,7 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 [All the documentation](README.md).
 
 - [Opening it](#opening-it)
+- [Dismissing a row](#dismissing-a-row)
 - [Check every function](#check-every-function)
 - [Conflicts](#conflicts)
 - [What can't work as written](#what-cant-work-as-written)
@@ -19,32 +20,53 @@ shows one function. [Home](home.md) shows its counts. None of it is an error by 
 
 ## Opening it
 
-**Home health** in the left column opens its page (its address ends `/-/health`). Its sections are tabs, each with its
-count and an address of its own (`/-/health/conflicts`, `/-/health/templates`), so a link or a bookmark can point at
-one; on a phone the tabs are one list. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
-dashboard…") and changes nothing. Pressing **Home health** again while it shows looks again. Each line has:
+**Home health** in the left column opens its page (its address ends `/-/health`). Each section with
+something in it is a tab with its count. The others are together in the last tab, **Nothing found in 6 more**: each one by its
+name, and opened, what it looked at. A section has an address of its own (`/-/health/conflicts`, `/-/health/templates`), so a
+link or a bookmark can point at one. On a phone the sections with something in them are under one another, with a button for each at
+the top that goes there, and the rest are behind one line at the end. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
+dashboard…") and changes nothing. Pressing **Home health** again while it shows looks again.
+
+**A section that couldn't read everything says so** at its top: what it missed (the runs Home Assistant keeps, three
+templates, a dashboard), and that what is listed is only of the rest. With nothing found in the rest its tab has a **?**, and it
+is not among the sections with nothing found.
+
+Each line has:
 
 - **Show** or **Problems**: the item on its function's board, or that function's problems;
 - **Open**, **Edit**, **Settings** or **Runs**: Home Assistant's own page for that item;
-- a **⋮** with the rest.
+- **Dismiss**, and a **⋮** with the rest.
+
+## Dismissing a row
+
+**Dismiss** says that a row is as it should be: a helper you use by hand, an automation that is meant to be in YAML. It leaves
+the section's count and Home's, on every board. It is under **dismissed** at the end of its section, with **Bring back**.
+
+It is listed again when what was found is another thing: a run that failed is dismissed until a later run fails, a dashboard
+until something else on it is gone, a template until it is edited. **Skipped by its mode** and **Runs too fast** come back once
+it is clearly worse: at least twice as many as when you dismissed it, and at least three more. Deleting the automation or
+helper forgets it. Conflicts,
+templates not true in a while and automations that aren't as usual have their own words for it (**That's intended**, for
+one), and do the same.
 
 ## Check every function
 
 Replays every function's [saved checks](testing.md#saved-checks) in the sandbox, one function after another. Nothing is
-sent to your devices.
+sent to your devices. It is at the top of the page once a function has a saved check, and at the end until then.
 
 - **Check N functions** starts it. It says which function it's on ("Checking 3 of 12: Garage…") and has **Cancel**,
   which stops after the function in hand; what was checked is kept on each function's Problems.
-- When it's done, it lists the functions with a check that failed (or couldn't tell), each with **Problems**, or says
-  every check passed.
-- It remembers when it last finished and on which Home Assistant version ("Last checked yesterday, on Home Assistant
-  2026.12.1"), with how many functions had a check that failed, couldn't tell, or couldn't be replayed. "Every check
-  passed" means exactly that. A run remembered by an older version of the board counted only failures, so it says what
-  else it found isn't known.
+- When it's done, it lists the functions with a check that failed (or couldn't tell), each with that check's name and what was
+  wrong ("Garage open timer should end idle; it ended active"), or says every check passed. Press one to go to that check, open
+  among the function's [Checks](testing.md#saved-checks); the arrow there comes back.
+- Between runs it says how every function's checks **stand**: what each came to when it was last run, wherever that was (the
+  function opened on your phone counts), with when the oldest of those answers is from. A check that was made or changed since
+  it was last run, or for which something its run went through was (a rule, an automation, a script it calls), has no answer: it
+  is counted apart, as one **to run again**, and "every check passed" is never said over it.
 
-**Do it after Home Assistant updates.** When the board sees that Home Assistant's version has changed since every
-function was last checked, **Home health** in the left column gets a dot, and the page says "Home Assistant was
-updated from 2026.12.1 to 2026.12.2 since every function was last checked."
+**Do it after Home Assistant updates.** When one of those answers was given on another version of Home Assistant than
+yours is now, **Home health** in the left column gets a dot, and the page says "Home Assistant was updated from 2026.12.1
+to 2026.12.2 since some checks were last run."
 
 A function with no saved checks has nothing to check. [Testing](testing.md) explains how to make good ones.
 
@@ -62,8 +84,51 @@ cover and another closes it, both at 07:00.
 - Templates, toggles and values worked out at run time are left out: the board can't know what they'll do.
 - A trigger or step turned off (in Home Assistant's editor, or a sequence or branch it is in) does nothing, so it is no
   conflict. What it names still counts when you delete something.
-- Their conditions may keep them apart: then it's fine. Within one function, the same conflict is one of its
-  [problems](problems.md#what-it-finds), where you can dismiss it.
+
+A row says what happens to what, and when ("Porch light gets opposite commands when Porch motion changes to on"), and under it
+each of the two automations with what it does. Within one function, the same conflict is one of its
+[problems](problems.md#what-it-finds).
+
+### Looking into one
+
+Starting from the same thing doesn't mean both ever act: a condition may keep them apart. **Look into it** says how sure it is:
+
+- **It has happened**: in the last 10 days, one of the two changed it and the other changed it to something else within a
+  minute, **each set off by what they share**. It says how often, and when the last time was. This is read from Home
+  Assistant's logbook: the thing's own entries, and the two automations' (those say when each was set off, and by what). The
+  logbook can only show it when the state itself changes (a thermostat's target temperature is kept beside its state, so that
+  can't be seen).
+- **It can happen**: the [sandbox](sandbox.md) made it happen, from your home as it is now, with what they share setting off
+  both. It says what that takes, then each of the two commands on a line with when it came and what set it off, and how the thing is
+  left. **Show it** plays it on the board, where **←** leads back to the row you came from.
+- **Possible**: neither. That isn't proof it can't happen.
+
+**Close together** is said apart, and is never "it has happened" or "it can happen": one of the two told it and the other told
+it the other way within a minute, but from starts they don't share (one when the motion begins, the other at ten), or the
+logbook doesn't say what set one of them off. "Time" in the logbook isn't enough by itself: it counts as the time the two share only
+where one of the automation's own entries says that it started just then. That is often just the order of things; it is there as a lead.
+
+Two automations that share more than one start (both at 22:00, and both when the door opens) are one conflict that names every
+one of them.
+
+Looking changes nothing.
+
+### Which one should win?
+
+Take a hall light that goes off when the hall has been still for ten minutes, and a second automation that keeps it on while guests
+are here. When the hall goes still both act on the light, and which of them has the last word is chance. Where the sandbox made such a
+thing happen, the dialog offers to keep that scenario as a [saved check](testing.md#saved-checks) with the ending you want: **Guests stay
+over (on)**, say. The check fails until that one wins, which is how you know the fix worked, and tells you if it ever stops winning.
+
+### When it's meant
+
+Some are on purpose: the night automation is supposed to win. **That's intended**, with a reason if you like, takes a conflict off
+this list and out of the function's problems, on every board. It is kept under **marked as intended** below the list, where **Not
+intended** brings it back.
+
+What you say is about what the two do now. If either is changed in what it does to that device, or in what they both start
+from, the conflict is listed again. Renaming any of them changes nothing: the device, the two automations and what they
+start from are each known by what Home Assistant's registry knows them as, whatever they are called.
 
 ## What can't work as written
 
@@ -172,9 +237,22 @@ A function's own are also in its [Problems](problems.md#templates-not-true-in-a-
 
 ## Reading what's gone
 
-Groups, scenes, helpers that follow others (template, min/max, threshold) and dashboards that name an entity Home
-Assistant doesn't have any more: a group's member, a scene's entity, a helper's source, a dashboard's card. Automations
-and scripts that do are under [Configuration](#configuration), or in their function's [Problems](problems.md).
+What still names an entity Home Assistant doesn't have any more: a group's member, a scene's entity, the source of a helper that
+follows others (template, min/max, threshold), a dashboard's card, a step of an automation or a script.
+
+**An entity that is gone is one row**, however many still name it, since it is one thing to put right:
+
+- **Named in several places**, it is at the top, with all of them: "light.hall is gone, and 5 still name it", and under that the
+  automations and scripts (with their function), helpers, groups, scenes and dashboards. **Replace…** opens the
+  [replacer](replace.md) on it for the whole home, **Dismiss** says it is fine as it is, and the **⋮** has the way to each of them.
+- **Named by one** helper, group, scene or dashboard alone, it is in that one's row.
+- **Named only by automations and scripts of one function**, it is in that function's [Problems](problems.md); by those in no
+  function, under [Configuration](#configuration).
+
+A function where you dismissed it doesn't count among those that name it.
+
+If an automation, a script, a helper or a dashboard couldn't be read, that is said at the top, and an empty list is *Nothing found in
+what could be read*: what is in there could be the second place that names something.
 
 ## Nothing uses
 
@@ -201,15 +279,53 @@ Assistant's own search has it.
 - **Couldn't load**: an automation Home Assistant couldn't load: its configuration has an error, and Home Assistant's
   log says what.
 - **No id**: an automation set up in YAML without an `id`. Home Assistant keeps no record of its runs, and it can't be
-  edited in the UI. Add `id:` with any unique text to fix it.
+  edited in the UI. Add `id:` with any unique text to change that. It is no fault, so Home doesn't count it.
 - **Shared names**: automations and scripts with the same name, which are hard to tell apart in logs and runs.
-- **References that are gone** in automations and scripts that aren't in any function (those in one are its Problems).
+- **References that are gone** in automations and scripts that aren't in any function (those in one are its Problems), with
+  **Replace…** where the replacer can put it right, and the way to each automation in the **⋮**.
 
 ## Runs
 
+At the top: **the past two weeks for every automation together**, as bars and in words (how often they ran, how many runs
+failed, how often a condition stopped one), and the functions in which runs failed. The integration keeps these numbers a day
+at a time; see [the function's entities](home-assistant.md) to chart them in Home Assistant.
+
+**Not as usual** compares each automation with its own past, never with a fixed number:
+
+- **It hasn't got past a condition.** Something still sets it off, and the same condition has stopped it every time for a week or
+  more. It says which condition, and since when.
+- **It stopped.** It ran in a rhythm of its own and has been quiet for at least three times as long as it ever was in between.
+  If you changed it during that quiet, it is listed sooner, with when you changed it.
+- **It is slower than its own usual.** Its last run took at least three times as long as its runs do, and longer than any of
+  them. One that always takes an hour is as usual. One still going far past its usual is listed while it goes.
+- **It ran far more often than it does.** Today (or yesterday) it ran at least three times as often as on its busiest day
+  of the two weeks before, and at least twenty times more. It says how often, and the most it ran on a day before. It is
+  held to its *busiest* earlier day, so a routine that is busy every Saturday is as usual on a Saturday. Only days on which the
+  automation was on and the integration was there to count are days before: where that isn't all of them it says how many (*Of the
+  14 days before, it was on and watched on 9*), and with under a week of them there is no usual yet. A sensor that flaps, or two automations setting each other off, usually shows up
+  here first. Nothing more is recorded for this: it comes from the count of runs a day the integration already keeps.
+
+**One thing behind several.** Where an automation that isn't as usual starts from, or asks about, something that is
+unavailable or isn't there any more, its line says so. Where two or more go by the *same* such thing, they are gathered
+under it, with since when it has been unavailable: *Hob is unavailable since Dec 24, 2:02 PM. 3 automations that go by it
+aren't as usual: it may be what is behind all of them.* Each keeps its own line and buttons beneath. It is a likely
+reason, not a proven one: the board says what they share, not that it caused it.
+
+An automation that is turned off isn't judged, and neither is time when Home Assistant was down. **That's intended** takes one
+off the list on every board: a stopped one until it has run and stopped again, the others until you change them.
+
+The integration works this out itself, whether or not a board is open, from the runs it has noted since you updated it and the
+traces Home Assistant keeps; the slow ones need a while before there is enough to go by. So each function also has an entity,
+**Not as usual** (a binary sensor, on while one of its automations is listed and nobody has said it is intended): an automation
+of your own can tell you when something stops. See [the entities](home-assistant.md). The same list, for its own automations,
+is in each function's [problems](problems.md), where it counts with the function's problems: on its tab, in the header and on
+its row. An automation with no rhythm to go by that hasn't run in a month (or longer, as you choose) is in the same list: see
+[Quiet automations](problems.md#quiet-automations).
+
 From the last few runs Home Assistant keeps of each automation:
 
-- **Its last run ended in an error**, with what the error said.
+- **Its last run ended in an error**, with what the error said. If it has failed every time since you changed it, and not before,
+  it says so.
 - **Skipped by its mode**: it was started again while it was still running, and its mode skipped some of its last runs
   ("skipped 3 of its last 5 runs"). Often a sign it should be `restart` or `queued`.
 - **Runs too fast**: all its kept runs came within a minute ("ran 5 times in 12 s"), often a loop or a noisy trigger.
@@ -262,5 +378,5 @@ the traces) or was past a limit (1,500 templates, 1,000 entities' history) is sa
 clear. A blueprint automation is read as Home Assistant fills it in. An automation or script disabled in Home
 Assistant's settings is read only so that what it uses counts as used (a helper only it names is not "nothing uses");
 it is not looked over for problems, since it can't run. It reads them once when it opens;
-close and open it again to read them anew. It changes nothing. The board keeps, for you only, when every function was
-last checked and on which Home Assistant version.
+close and open it again to read them anew. It changes nothing. What each saved check came to is kept by the integration with
+the checks (`.storage/functions_board.checks`), for everyone who uses the board.

@@ -1,4 +1,4 @@
-import { btn, dialogOpen, docUrl, errText, esc, fold, helperFromState, REPO_URL, snapshotYaml, T, VERSION } from '../lib/index.js';
+import { dayKey, dialogOpen, docUrl, errText, esc, fold, helperFromState, REPO_URL, snapshotYaml, T, VERSION } from '../lib/index.js';
 
 export const diagnosticsPart = {
     /* ======================================================================================================
@@ -77,12 +77,7 @@ export const diagnosticsPart = {
           await navigator.clipboard.writeText(text);
           this._toast(T('diag_copied'));
         } else {
-          // saved on this device by the browser: a link to the file made here, clicked, then let go
-          const day = new Date().toISOString().slice(0, 10), a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob([text], { type: yaml ? 'text/yaml' : 'application/json' }));
-          a.download = yaml ? `functions_board_function_${day}${anonymise ? '_anonymized' : ''}.yaml` : `functions_board_diagnostics_${day}${anonymise ? '_anonymized' : ''}.json`;
-          document.body.appendChild(a); a.click(); a.remove();
-          this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+          this._saveFile(`functions_board_${yaml ? 'function' : 'diagnostics'}_${dayKey(Date.now())}${anonymise ? '_anonymized' : ''}.${yaml ? 'yaml' : 'json'}`, text);
           this._toast(T('diag_saved'));
         }
         this._closeModal();

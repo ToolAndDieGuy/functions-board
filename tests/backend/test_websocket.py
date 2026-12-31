@@ -105,7 +105,16 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/get"},
         {"type": "functions_board/pause_state"},
         {"type": "functions_board/template_watch"},
-        {"type": "functions_board/template_watch_dismiss", "key": "sensor|binary_sensor.x", "level": "week"},
+        {"type": "functions_board/set_aside", "key": "sensor|binary_sensor.x", "level": "week"},
+        {"type": "functions_board/aside"},
+        {"type": "functions_board/early"},
+        {"type": "functions_board/activity"},
+        {"type": "functions_board/log", "label": "x"},
+        {"type": "functions_board/log_change", "label": "x", "row": "y"},
+        {"type": "functions_board/check_results", "label": "x", "rows": [{"id": "c", "of": "m", "how": "ok", "with": 0}], "sets": [{}], "answers": 1},
+        {"type": "functions_board/change", "parts": [{"op": "function", "label": "x", "to": "in"}]},
+        {"type": "functions_board/log_keep", "days": 30},
+        {"type": "functions_board/past_events", "start": 0, "end": 1},
         {"type": "functions_board/template_watch_marks", "marks": {}},
         {"type": "functions_board/set", "data": {}},
         {"type": "functions_board/set_functions", "functions": []},
@@ -127,6 +136,7 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/diagnostics", "anonymise": True},
         {"type": "functions_board/template_parse", "template": "{{ 1 }}"},
         {"type": "functions_board/template_env"},
+        {"type": "functions_board/bench", "home": "h", "sets": {}, "plays": []},
         {"type": "functions_board/snapshots"},
         {"type": "functions_board/snapshot_get", "snapshot_id": "x"},
         {"type": "functions_board/snapshot_delete", "snapshot_id": "x"},
@@ -151,10 +161,16 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/snapshot_apply", "snapshot_id": "x", "ticks": {}},
         {"type": "functions_board/snapshot_check", "snapshot_id": "x", "rows": []},
         {"type": "functions_board/item_delete", "entity_id": "automation.x", "cause": "item"},
+        {"type": "functions_board/log_remake", "label": "x", "row": "y", "entity_id": "automation.x"},
         # (0.38.0rc7) the board's own Pause and on/off, by the engine
         {"type": "functions_board/fn_onoff", "label": "a", "what": "pause"},
         {"type": "functions_board/fn_onoff_check", "op": "x", "dir": "undo"},
         {"type": "functions_board/fn_onoff_back", "op": "x", "dir": "undo"},
+        # (0.39.0b9) functions merged, by the engine
+        {"type": "functions_board/fn_merge_plan", "into": "a", "from": ["b"]},
+        {"type": "functions_board/fn_merge", "into": "a", "from": ["b"], "sig": "s"},
+        {"type": "functions_board/fn_merge_check", "op": "x", "dir": "undo"},
+        {"type": "functions_board/fn_merge_back", "op": "x", "dir": "undo"},
     ):
         tried.add(msg["type"])
         await ws.send_json_auto_id(msg)
@@ -691,6 +707,7 @@ async def test_checks_saved_while_older_ones_move_in_are_kept(hass: HomeAssistan
     file (the move waits for that file to be written): the save is kept, and written, not undone by the move."""
     from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
 
+    from custom_components.functions_board.boarddata import change  # noqa: PLC0415
     from custom_components.functions_board.const import STORAGE_KEY  # noqa: PLC0415
 
     c = lambda cid, name: {"id": cid, "name": name, "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
@@ -701,7 +718,7 @@ async def test_checks_saved_while_older_ones_move_in_are_kept(hass: HomeAssistan
 
     async def slow(data):
         # meanwhile, another board saves the porch's checks (a callback: no lock, at once)
-        assert checks.set("porch", [c("p", "saved meanwhile")]) is None
+        assert change(hass, board, [{"op": "check", "label": "porch", "id": "p", "on": None, "to": c("p", "saved meanwhile")}])["done"]
         await real(data)
 
     checks.store.save_now = slow

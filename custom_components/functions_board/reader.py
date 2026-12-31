@@ -26,11 +26,11 @@ or flows change), a blueprint's own file, Node-RED flows, hand-written YAML.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
-import json
+from collections.abc import Callable, Iterable
+import logging
 from typing import Any
 
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
@@ -41,14 +41,18 @@ from homeassistant.helpers import (
     label_registry as lr,
 )
 from homeassistant.helpers.entity_component import DATA_INSTANCES
-from homeassistant.helpers.json import json_bytes
 from homeassistant.loader import async_get_integration
 
 from . import unfinished
-from .const import HELPER_COLLECTIONS, LAYOUT_ASIDE, PAUSE_KEYS
+from .const import HELPER_COLLECTIONS, ITEMS, LAYOUT_ASIDE, PAUSE_KEYS
+from .devices import all_devices
 from .gateway import VALUE_ACTIONS, Gateway, Refused
 from .identity import ids_named, names_id
-from .prints import canon, device_ids_in, short_hash
+from .bench import given
+from .bench.home_of import registries_of, registry_mark
+from .bench.marks import mark_of
+from .prints import canon, device_ids_in, plain, short_hash
+from .sources import rule_of
 from .uses import Uses, read_uses
 
 CONFIG_DOMAINS = ("automation", "script", "scene")
@@ -57,16 +61,13 @@ CONFIG_DOMAINS = ("automation", "script", "scene")
 RELOAD_SECONDS, RELOAD_STEP = 2.0, 0.05
 REG_FIELDS = ("name", "icon", "area_id", "categories", "labels", "hidden_by", "disabled_by", "aliases")
 
+_LOGGER = logging.getLogger(__name__)
+
 
 class Unread(HomeAssistantError):
     """Something couldn't be read. Never taken for "not there"."""
 
     code = "unreadable"
-
-
-def plain(v: Any) -> Any:
-    """What a browser would have been sent: plain data, a copy."""
-    return json.loads(json_bytes(v))
 
 
 def entry_dict(e: er.RegistryEntry) -> dict[str, Any]:
@@ -88,13 +89,6 @@ def entry_dict(e: er.RegistryEntry) -> dict[str, Any]:
         "disabled_by": e.disabled_by.value if e.disabled_by else None,
         "aliases": sorted(a for a in e.aliases if isinstance(a, str)),
     }
-
-
-def all_devices(hass: HomeAssistant) -> list[dr.DeviceEntry]:
-    """Every device (Home Assistant hands its device registry out as entries from 2026.12, as ids before)."""
-    reg = dr.async_get(hass)
-    found = [reg.async_get(d) if isinstance(d, str) else d for d in reg.devices]
-    return [d for d in found if d is not None]
 
 
 def _whole_inputs(cfg: Any) -> Any:
@@ -144,6 +138,21 @@ class Reads:
         return self._uses
 
 
+def running(hass: HomeAssistant, entity_id: str) -> Any:
+    """The automation or script Home Assistant has running under this name."""
+    comp = hass.data.get(DATA_INSTANCES, {}).get(entity_id.partition(".")[0])
+    return comp.get_entity(entity_id) if comp is not None else None
+
+
+def steps_now(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
+    """Its config, a blueprint's filled in. None: it isn't loaded, or can't be read."""
+    try:
+        raw = ent.raw_config if (ent := running(hass, entity_id)) is not None else None
+    except Exception:  # noqa: BLE001 - not there to be compared yet
+        return None
+    return plain(raw) if isinstance(raw, dict) else None
+
+
 class Reader:
     """What is there now, read in place."""
 
@@ -152,6 +161,8 @@ class Reader:
         self.hass = hass
         self._board = board
         self.gateway = gateway
+        # (0.39.0b11) the fingerprint of each configuration as it runs, by the very object Home Assistant holds (given_now)
+        self._given: dict[str, tuple[Any, str | None]] = {}
 
     # ---- the registries
 
@@ -251,16 +262,10 @@ class Reader:
     def running_config(self, dom: str, entity_id: str) -> dict[str, Any] | None:
         """The steps Home Assistant runs for an automation or script (a blueprint's filled in), as it tells apart one
         reloaded with another config from one it keeps running. None: it isn't loaded, or can't be read."""
-        ent = self._running(dom, entity_id)
-        try:
-            raw = ent.raw_config if ent is not None else None
-        except Exception:  # noqa: BLE001 - not there to be compared yet
-            return None
-        return plain(raw) if isinstance(raw, dict) else None
+        return steps_now(self.hass, entity_id)
 
     def _running(self, dom: str, entity_id: str) -> Any:
-        comp = self.hass.data.get(DATA_INSTANCES, {}).get(dom)
-        return comp.get_entity(entity_id) if comp is not None else None
+        return running(self.hass, entity_id)
 
     @staticmethod
     def _inputs(ent: Any) -> dict[str, Any] | None:
@@ -601,6 +606,69 @@ class Reader:
         }
 
     # ---- the home, as a snapshot keeps it
+
+    def pieces(self, label: str) -> set[str]:
+        """A function's automations and scripts, by its label."""
+        return {e.entity_id for e in er.async_entries_for_label(er.async_get(self.hass), label) if e.domain in ("automation", "script")}
+
+    async def given_now(self, names: Iterable[str]) -> dict[str, str | None] | None:
+        """(0.39.0b11) The fingerprint of each thing a check's run is given, as Home Assistant has it now, made as the board makes it
+        of what it handed its sandbox (canon, short_hash): the steps an automation or script runs, what a scene of the editor sets,
+        the rule a helper is worked out by ("rule:<entity>"), and what an area, a floor, a label or a device holds
+        ("target:area:<id>"); and (0.39.0b12) whether an automation is on ("on:<entity>": it starts nothing while it is off), which entity
+        an id of the registry stands for ("reg:<id>": what a device trigger or action names) and the home's time zone ("zone"); and
+        (0.39.0b13) to how many places a sensor's number is shown ("dp:<entity>": a template may ask for it as shown). None for
+        one that isn't there; left out, one that can't be told: scenes that couldn't be read, a helper
+        Home Assistant knows and hasn't set up (MQTT's right after a start). None altogether while Home Assistant starts."""
+        if self.hass.state is not CoreState.running:
+            return None
+        out: dict[str, str | None] = {}
+        scenes: dict[str, str] = {}
+        for name in set(names):
+            dom = name.split(".", 1)[0]
+            if name.startswith("rule:"):
+                if (rule := rule_of(self.hass, name[5:])) is not None or not self._awaited(name[5:]):
+                    out[name] = mark_of(rule)
+            elif name == "zone":
+                out[name] = mark_of(given.where(self.hass))
+            elif name == "registry":
+                out[name] = registry_mark(registries_of(self.hass))
+            elif name.startswith("on:"):
+                st = self.hass.states.get(name[3:])
+                out[name] = mark_of(st is None or st.state != STATE_OFF)
+            elif name.startswith("reg:"):
+                out[name] = mark_of(given.entity_of(self.hass, name[4:]))
+            elif name.startswith("dp:"):
+                out[name] = mark_of(given.places(self.hass, name[3:]))
+            elif name.startswith("target:"):
+                kind, _, ref = name[7:].partition(":")
+                out[name] = mark_of(given.held_by(self.hass, kind, ref))
+            elif dom in ("automation", "script"):
+                ent = self._running(dom, name)
+                raw = getattr(ent, "raw_config", None) if ent is not None else None
+                held = self._given.get(name)
+                if held is None or held[0] is not raw:  # (a config is another object once it was reloaded)
+                    held = self._given[name] = (raw, mark_of(plain(raw)) if isinstance(raw, dict) else None)
+                out[name] = held[1]
+            elif name != ITEMS:
+                sid = getattr(self.hass.states.get(name), "attributes", {}).get("id") if dom == "scene" else None
+                out[name] = None
+                if sid is not None:
+                    scenes[name] = str(sid)
+        if scenes:
+            try:
+                found = await self.gateway.config_stored_many("scene", list(scenes.values()))
+                out.update({name: mark_of(found.get(sid)) for name, sid in scenes.items()})
+            except Refused as err:  # (not read: not known, which isn't "none")
+                _LOGGER.debug("Scenes weren't read: %s", err)
+                for name in scenes:
+                    out.pop(name)
+        return out
+
+    def _awaited(self, entity_id: str) -> bool:
+        """Whether Home Assistant knows this entity and hasn't set it up: what it goes by can't be told."""
+        entry, comp = er.async_get(self.hass).async_get(entity_id), self.hass.data.get(DATA_INSTANCES, {}).get(entity_id.split(".", 1)[0])
+        return entry is not None and entry.disabled_by is None and (comp is None or comp.get_entity(entity_id) is None)
 
     async def home(self) -> tuple[dict[str, Any], list[str]]:
         """Everything the board can change, read now, keyed as snapshots key it; and what couldn't be read (a

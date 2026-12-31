@@ -6,8 +6,8 @@
    "members": [
     "script.close_garage",
     "script.extra",
-    "timer.garage_open",
     "input_boolean.garage_auto_close",
+    "timer.garage_open",
     "automation.garage_start_open_timer",
     "automation.garage_left_open",
     "automation.garage_closed_stop_timer",
@@ -61,6 +61,25 @@
       "aliases": []
      }
     },
+    "input_boolean.garage_auto_close": {
+     "dom": "input_boolean",
+     "id": "garage_auto_close",
+     "name": "Garage auto close",
+     "cfg": {
+      "name": "Garage auto close"
+     },
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     },
+     "value": "off"
+    },
     "timer.garage_open": {
      "dom": "timer",
      "id": "garage_open",
@@ -80,25 +99,6 @@
       "disabled_by": null,
       "aliases": []
      }
-    },
-    "input_boolean.garage_auto_close": {
-     "dom": "input_boolean",
-     "id": "garage_auto_close",
-     "name": "Garage auto close",
-     "cfg": {
-      "name": "Garage auto close"
-     },
-     "reg": {
-      "name": null,
-      "icon": null,
-      "area_id": null,
-      "categories": {},
-      "labels": [],
-      "hidden_by": null,
-      "disabled_by": null,
-      "aliases": []
-     },
-     "value": "off"
     },
     "automation.garage_start_open_timer": {
      "dom": "automation",
@@ -295,10 +295,10 @@
   },
   "versions": [
    {
-    "id": "4e16bc2b068d42999b9ef11c5ab54230",
+    "id": "1a66e8633055429f8b3fb4d0b95ec2e5",
     "name": "Winter",
     "desc": "",
-    "at": 1798084775024,
+    "at": 1798358775930,
     "by": "Test Owner",
     "size": 3260,
     "auto": false,
@@ -309,7 +309,7 @@
    }
   ],
   "made": {
-   "id": "4e16bc2b068d42999b9ef11c5ab54230",
+   "id": "1a66e8633055429f8b3fb4d0b95ec2e5",
    "print": "2bd3be3f25f8796e08cf"
   },
   "active": null,
@@ -320,9 +320,9 @@
  },
  "version_plan": {
   "version": {
-   "id": "4e16bc2b068d42999b9ef11c5ab54230",
+   "id": "1a66e8633055429f8b3fb4d0b95ec2e5",
    "name": "Winter",
-   "at": 1798084775024,
+   "at": 1798358775930,
    "fmt": 2,
    "auto": false,
    "n": null,
@@ -334,8 +334,8 @@
   "recreate": [],
   "same": [
    "script.close_garage",
-   "timer.garage_open",
    "input_boolean.garage_auto_close",
+   "timer.garage_open",
    "automation.garage_start_open_timer",
    "automation.garage_closed_stop_timer"
   ],
@@ -431,8 +431,8 @@
   },
   "names": {
    "script.close_garage": "Close garage",
-   "timer.garage_open": "Garage open",
    "input_boolean.garage_auto_close": "Garage auto close",
+   "timer.garage_open": "Garage open",
    "automation.garage_start_open_timer": "Garage: start open timer",
    "automation.garage_left_open": "Garage: left open",
    "automation.garage_closed_stop_timer": "Garage: closed, stop timer",
@@ -445,8 +445,8 @@
    "members": [
     "script.close_garage",
     "script.extra",
-    "timer.garage_open",
     "input_boolean.garage_auto_close",
+    "timer.garage_open",
     "automation.garage_start_open_timer",
     "automation.garage_left_open",
     "automation.garage_closed_stop_timer",
@@ -500,6 +500,25 @@
       "aliases": []
      }
     },
+    "input_boolean.garage_auto_close": {
+     "dom": "input_boolean",
+     "id": "garage_auto_close",
+     "name": "Garage auto close",
+     "cfg": {
+      "name": "Garage auto close"
+     },
+     "reg": {
+      "name": null,
+      "icon": null,
+      "area_id": null,
+      "categories": {},
+      "labels": [],
+      "hidden_by": null,
+      "disabled_by": null,
+      "aliases": []
+     },
+     "value": "off"
+    },
     "timer.garage_open": {
      "dom": "timer",
      "id": "garage_open",
@@ -519,25 +538,6 @@
       "disabled_by": null,
       "aliases": []
      }
-    },
-    "input_boolean.garage_auto_close": {
-     "dom": "input_boolean",
-     "id": "garage_auto_close",
-     "name": "Garage auto close",
-     "cfg": {
-      "name": "Garage auto close"
-     },
-     "reg": {
-      "name": null,
-      "icon": null,
-      "area_id": null,
-      "categories": {},
-      "labels": [],
-      "hidden_by": null,
-      "disabled_by": null,
-      "aliases": []
-     },
-     "value": "off"
     },
     "automation.garage_start_open_timer": {
      "dom": "automation",
@@ -734,7 +734,7 @@
    "notes": [],
    "categories": null
   },
-  "sig": "838e3cd70ec859f119e6"
+  "sig": "c0711f094ab86aff19e6"
  },
  "version_apply": {
   "ok": true,
@@ -744,16 +744,16 @@
   "elsewhere": {},
   "released": [],
   "version": {
-   "id": "4e16bc2b068d42999b9ef11c5ab54230",
+   "id": "1a66e8633055429f8b3fb4d0b95ec2e5",
    "name": "Winter",
-   "at": 1798084775024,
+   "at": 1798358775930,
    "fmt": 2,
    "auto": false,
    "n": null,
    "before": null
   },
   "back": {
-   "id": "04bd311875924d7eb8279fef1c44a3d0",
+   "id": "2856261177d74011ab9abf3f1822236c",
    "name": "Auto-save 1, before \"Winter\"",
    "auto": true,
    "n": 1,
@@ -791,6 +791,7 @@
    "nodered": null,
    "blueprints": []
   },
+  "shared": [],
   "warning": null
  },
  "version_check": {
@@ -817,7 +818,7 @@
     "name": "Extra script",
     "versions": [
      {
-      "id": "04bd311875924d7eb8279fef1c44a3d0",
+      "id": "2856261177d74011ab9abf3f1822236c",
       "name": "Auto-save 1, before \"Winter\"",
       "auto": true
      }
@@ -831,7 +832,7 @@
     "name": "Extra automation",
     "versions": [
      {
-      "id": "04bd311875924d7eb8279fef1c44a3d0",
+      "id": "2856261177d74011ab9abf3f1822236c",
       "name": "Auto-save 1, before \"Winter\"",
       "auto": true
      }
@@ -846,8 +847,8 @@
  "kept": {
   "kept": [
    {
-    "id": "2930f5cd3305490b9bac1c09a399729d",
-    "at": 1798084776749,
+    "id": "f6ef10d9818240b6b6233a7dd55fdf61",
+    "at": 1798358777222,
     "by": "Test Owner",
     "cause": "park",
     "label": "garage",
@@ -899,7 +900,7 @@
   "notes": []
  },
  "fn_onoff": {
-  "op": "1bad0944bcdb",
+  "op": "e62bc6ebbf62",
   "on": [],
   "off": [
    "automation.garage_closed_stop_timer",

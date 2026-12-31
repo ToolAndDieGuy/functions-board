@@ -29,7 +29,7 @@ from fb_home import auto_cfg, edit_auto, make_home, waiting
 ENTITIES = {
     "select.porch_version", "switch.porch_pause", "button.porch_go_back", "sensor.porch_status", "sensor.porch_last_run",
     "sensor.porch_parked", "sensor.porch_automations_on", "binary_sensor.porch_problem", "binary_sensor.porch_changed",
-    "binary_sensor.porch_running", "event.porch_changes",
+    "binary_sensor.porch_running", "binary_sensor.porch_unusual", "event.porch_changes", "sensor.porch_runs_today", "sensor.porch_failed_today",
 }
 BOARD = {"sensor.functions_board_functions_with_a_problem", "sensor.functions_board_parked", "sensor.functions_board_last_snapshot", "button.functions_board_take_a_snapshot"}
 
@@ -111,10 +111,15 @@ async def test_each_function_is_a_device_with_its_entities(hass: HomeAssistant, 
     assert all(home.label not in e.labels for e in mine.values()) and dev.labels == set()
     await _look(home)
     assert _st(hass, "sensor.porch_status").state == "all_on" and _st(hass, "switch.porch_pause").state == "off"
+    # (0.39.0b7) nothing has looked for what is missing yet: not known, which isn't "nothing"
+    count = "sensor.functions_board_functions_with_a_problem"
+    assert _st(hass, "binary_sensor.porch_problem").state == "unknown" and _st(hass, count).state == "unknown"
+    home.board.missing._check()
+    await _look(home)
     assert _st(hass, "binary_sensor.porch_problem").state == "off" and _st(hass, "sensor.porch_parked").state == "0"
     # never made active from a version: it can't say changed since; nothing to go back to
     assert _st(hass, "binary_sensor.porch_changed").state == "unknown" and _st(hass, "button.porch_go_back").state == "unavailable"
-    assert hass.states.get("sensor.functions_board_mode") is None and _st(hass, "sensor.functions_board_functions_with_a_problem").state == "0"
+    assert hass.states.get("sensor.functions_board_mode") is None and _st(hass, count).state == "0"
 
 
 async def test_a_hybrid_is_named_so_and_its_ids_stay_plain(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -402,6 +407,44 @@ async def test_problem_parked_and_the_boards_counts(hass: HomeAssistant, tmp_pat
     assert _st(hass, "sensor.functions_board_parked").state == "1"
 
 
+async def test_not_as_usual_is_an_entity_of_the_function(hass: HomeAssistant, tmp_path: Path) -> None:
+    """0.39.0: an automation that stopped running in its own rhythm turns the function's Not as usual on, with which and
+    what; said to be intended, it is off again. (When one is found is test_early.py.)"""
+    import time  # noqa: PLC0415
+
+    home = await _home(hass, tmp_path)
+    watch, eid, now, day = home.board.tplwatch, "automation.porch_on", time.time(), 86400.0
+    await _look(home)
+    assert _st(hass, "binary_sensor.porch_unusual").state == "off" and _st(hass, "binary_sensor.porch_unusual").attributes["count"] == 0
+    watch.data["autos"].setdefault(eid, {"first": now - 40 * day, "fired": None})["runs"] = [[now - 4 * day - (7 - i) * day, 2.0] for i in range(8)]
+    watch._early = None
+    await _look(home)
+    st = _st(hass, "binary_sensor.porch_unusual")
+    assert st.state == "on" and st.attributes["automations"] == [{"entity_id": eid, "what": "stopped"}] and st.attributes["device_class"] == "problem"
+    assert watch.aside.put(f"stopped|{eid}", "meant", watch.early()["found"][0]["sig"]) is None
+    await _look(home)
+    assert _st(hass, "binary_sensor.porch_unusual").state == "off"
+
+
+async def test_what_it_did_today_is_two_sensors_of_the_function(hass: HomeAssistant, tmp_path: Path) -> None:
+    """0.39.0: how often a function's automations ran today, and how many of those runs failed: counts that start again each
+    day, which is what Home Assistant's long-term statistics take a total from."""
+    from custom_components.functions_board import days  # noqa: PLC0415
+
+    home = await _home(hass, tmp_path)
+    watch, eid = home.board.tplwatch, "automation.porch_on"
+    await _look(home)
+    assert _st(hass, "sensor.porch_runs_today").state == "0" and _st(hass, "sensor.porch_failed_today").state == "0"
+    assert _st(hass, "sensor.porch_runs_today").attributes["state_class"] == "total_increasing" and _st(hass, "sensor.porch_failed_today").attributes["state_class"] == "total_increasing"
+    rec = watch.data["autos"].setdefault(eid, {"first": 1.0, "fired": None})
+    days.add(rec.setdefault("days", {}), watch._day(__import__("time").time()), ran=4, failed=1, secs=12.5, stopped=3)
+    days.add(rec["days"], "2020-01-01", ran=50, failed=9)
+    await _look(home)
+    st = _st(hass, "sensor.porch_runs_today")
+    assert st.state == "4" and st.attributes["failed"] == 1 and st.attributes["stopped_by_a_condition_at_least"] == 3 and st.attributes["seconds_running"] == 12.5
+    assert _st(hass, "sensor.porch_failed_today").state == "1"
+
+
 async def test_last_run_and_running(hass: HomeAssistant, tmp_path: Path) -> None:
     home = await _home(hass, tmp_path)
     er.async_get(hass).async_update_entity("sensor.porch_automations_on", disabled_by=None)
@@ -474,7 +517,7 @@ async def test_the_two_options_that_are_gone_are_let_go_of(hass: HomeAssistant, 
     assert home.board.hub is not None and dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     # the form asks for neither
     form = await hass.config_entries.options.async_init(entry.entry_id)
-    assert sorted(str(k) for k in form["data_schema"].schema) == ["card", "on_delete"]
+    assert sorted(str(k) for k in form["data_schema"].schema) == ["card", "hear", "on_delete"]
     # what needed Full manager is done
     v = await home.switch.save(home.label, "First")
     await edit_auto(home, "a1", mode="queued")

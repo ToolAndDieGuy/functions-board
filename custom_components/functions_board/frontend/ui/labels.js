@@ -145,7 +145,7 @@ export const labelsPart = {
       else { g.view = 'list'; body = this._lmList(use); }
       // (a view under the list names what it is about: the dialog's title was that)
       const sub = g.view !== 'list';
-      this._put(m, page({ help, cls: 'lmdlg', lead, title: sub ? title : '', back: sub ? btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') }) : '',
+      this._put(m, page({ phone: this._compact, help, cls: 'lmdlg', lead, title: sub ? title : '', back: sub ? btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') }) : '',
         body: (g.err ? `<p class="lgerr" role="alert">${esc(g.err)}</p>` : '') + `<div class="lmbody">${body}</div>`, foot }));
       if (g.view === 'one') this._lmMountPicker();
     },

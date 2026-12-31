@@ -1,4 +1,5 @@
 import { TPL_RE, toList, trigList } from './constants.js';
+import { tplSig } from './tpltrue.js';
 import { FIXED_STATES } from './states.js';
 import { COMMON_ATTRS, DOMAIN_ATTRS, UNRECORDED_ATTRS } from './attrs.js';
 
@@ -86,8 +87,9 @@ export const inputsOnly = (cfg) => !!(cfg && cfg.use_blueprint) && !['triggers',
 const overlap = (a, b) => a.key === b.key && (!a.to || !b.to || [...a.to].some((x) => b.to.has(x))) && !neverBoth(a.trig, b.trig);
 
 // logic: [{ id, refs, cfg }] (automations; scripts have no triggers of their own and are left out); reached(ref) → the
-// entities an action reaches past its own name. → [{ entity, a, b, cause, to, how: 'opposite' | 'values' }], each pair
-// of automations once per entity, a and b as { who, svc, value }
+// entities an action reaches past its own name. → [{ entity, a, b, cause, to, causes, how: 'opposite' | 'values' }], each pair
+// of automations once per entity, a and b as { who, svc, value }. causes (0.39.0b3): everything the two both start from
+// ([{ key, to }]); cause and to are the first of them
 export function findConflicts(logic, reached) {
   const autos = (logic || []).filter((x) => x.id.startsWith('automation.'));
   const causes = new Map(autos.map((x) => [x.id, causesOf(x.refs, x.cfg)]));
@@ -111,11 +113,13 @@ export function findConflicts(logic, reached) {
       if (!opposite && !values) return;
       const pk = a.who + '|' + b.who;
       if (seen.has(pk)) return;
-      let shared = null;
-      (causes.get(a.who) || []).some((ca) => (causes.get(b.who) || []).some((cb) => (overlap(ca, cb) ? (shared = { key: ca.key, to: ca.to && cb.to ? [...ca.to].filter((s) => cb.to.has(s)) : [...(ca.to || cb.to || [])] }) : false)));
-      if (!shared) return;
+      // (every one: a word said of the pair is said of what they share now, and another shared start later is another question)
+      const all = [];
+      (causes.get(a.who) || []).forEach((ca) => (causes.get(b.who) || []).forEach((cb) => { if (overlap(ca, cb) && !all.some((x) => x.key === ca.key)) all.push({ key: ca.key, to: ca.to && cb.to ? [...ca.to].filter((s) => cb.to.has(s)) : [...(ca.to || cb.to || [])] }); }));
+      if (!all.length) return;
+      const shared = all[0];
       seen.add(pk);
-      out.push({ entity, a: { who: a.who, svc: a.svc, value: a.value }, b: { who: b.who, svc: b.svc, value: b.value }, cause: shared.key, to: shared.to, how: opposite ? 'opposite' : 'values' });
+      out.push({ entity, a: { who: a.who, svc: a.svc, value: a.value }, b: { who: b.who, svc: b.svc, value: b.value }, cause: shared.key, to: shared.to, causes: all, how: opposite ? 'opposite' : 'values' });
     }));
   });
   return out.sort((x, y) => (x.entity < y.entity ? -1 : x.entity > y.entity ? 1 : 0));
@@ -290,6 +294,23 @@ export function findGoneReads(o, exists) {
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.who < b.who ? -1 : 1));
 }
 
+// (0.39.0b11) An entity that is gone is one row, however many name it: it is one thing to put right for all of them. One named in two
+// places or more is a row of its own, with all that name it, the most first (lost), and is taken out of theirs (gone, broken). A place
+// is a function, the automations and scripts in none, and each helper, group, scene and dashboard by itself; what one place alone
+// names is told there: in that function's Problems, under Configuration (broken), or beside the group or dashboard (gone).
+// missing: findProblems' of every automation and script; gone: findGoneReads'; broken: findProblems' of those in no function.
+// placesOf(who, p) → the places one of them is in; none: said there to be fine, and it isn't among those that name it
+// → { lost: [{ id, by: [{ who, kind: logic | helper | group | scene | dashboard, title, path }] }], gone, broken }
+export function goneOnce({ missing = [], gone = [], broken = [] }, placesOf) {
+  const by = new Map(), add = (id, x, places) => { const e = by.get(id) || { l: [], at: new Set() }; if (!e.l.some((y) => y.who === x.who)) e.l.push(x); places.forEach((p) => e.at.add(p)); by.set(id, e); };
+  missing.filter((p) => p.kind === 'e_missing').forEach((p) => p.by.forEach((who) => { const at = placesOf(who, p); if (at.length) add(p.ref, { who, kind: 'logic' }, at); }));
+  gone.forEach((r) => r.gone.forEach((id) => add(id, { who: r.who, kind: r.kind, title: r.title || '', path: r.path }, [r.who])));
+  const lost = [...by].filter(([, e]) => e.at.size > 1).map(([id, e]) => ({ id, by: e.l })).sort((a, b) => b.by.length - a.by.length || (a.id < b.id ? -1 : 1));
+  const told = new Set(lost.map((x) => x.id));
+  return { lost, broken: broken.filter((p) => p.kind !== 'e_missing' || !told.has(p.ref)),
+    gone: gone.map((r) => Object.assign({}, r, { gone: r.gone.filter((id) => !told.has(id)) })).filter((r) => r.gone.length) };
+}
+
 // ---- (0.34.0) blueprints nothing uses: each one's path, against the automations' and scripts' use_blueprint
 // (0.38.0rc13) which only a config as it was written has: Home Assistant answers automation/config with the blueprint
 // filled in, so those left here are asked of Home Assistant itself (search/related, ui/health.js)
@@ -404,6 +425,9 @@ export const HEALTH_ADDR = { conf: 'conflicts', logic: 'steps', tpl: 'templates'
 // (0.38.0) a parked piece worth a look: no saved version has it (nothing will put it back), or it is an automation
 // that is on (parked means off: someone turned it on, and it runs outside any function)
 export const parkedFlag = (p) => (!p ? null : !(p.versions || []).length ? 'orphan' : p.running ? 'running' : null);
+// (0.39.0b7) the order they show in: those with something in them first, then (0.39.0b9) those that couldn't look at all there is
+// (miss: healthMissed), each in its usual order
+export const healthOrder = (n, miss = {}) => { const at = (k) => (n && n[k] > 0 ? 0 : miss[k] ? 1 : 2); return HEALTH_TABS.slice().sort((a, b) => at(a) - at(b)); };
 export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word) || null;
 export function healthCounts(res) {
   const r = res || {}, len = (x) => (Array.isArray(x) ? x.length : 0);
@@ -411,13 +435,79 @@ export function healthCounts(res) {
     conf: len(r.conflicts),
     logic: len(r.logicIssues) + (r.attr ? len(r.attr.list) : 0),
     tpl: r.tpl ? len(r.tpl.list) + (r.truth ? len(r.truth.list) : 0) : null,
-    gone: len(r.gone),
+    gone: len(r.gone) + len(r.lost),
     orph: len(r.orphans) + len(r.blueprints),
     cfg: len(r.config) + len(r.broken),
-    runs: len(r.runs),
+    runs: len(r.runs) + len(r.early),
     // (0.38.0) parked pieces worth a look; not read yet is not counted (null, never 0)
     park: r.parked ? len((r.parked.parked || []).filter((p) => parkedFlag(p))) : null,
     // (0.37.0) templates not true in a while, alone: Home's light look counts these before the traps are read
     truth: r.truth ? len(r.truth.list) : null,
+    // (0.39.0b8) of cfg, the ones that are no fault and that only a text editor can end (an automation written in YAML
+    // without an id): listed and counted on the page, and left out of what Home says is worth a look (healthLook)
+    cfgIdle: Array.isArray(r.config) ? r.config.filter((x) => x.kind === 'no_id').length : 0,
   };
 }
+// (0.39.0b9) which of the sections couldn't look at all there is: { section: true }. One that found nothing says so only of what was
+// read, and one that wasn't read at all is never "nothing found". (One still being read is null in healthCounts, and not here.)
+export function healthMissed(res) {
+  const r = res || {}, k = r.looked || {}, logic = k.read < k.logic, t = r.tpl, w = r.truth, out = {
+    conf: logic,
+    logic: logic || !!(r.attr && (r.attr.missed || r.attr.capped)),
+    tpl: logic || !!(t && (t.missed || t.capped)) || !!(w && w.missed),
+    // (0.39.0b12: what automations and scripts name is in it since 0.39.0b11)
+    gone: logic || !!k.helpersMissed || k.srcUnread > 0 || k.dashMissed > 0,
+    orph: k.complete === false || r.bpMissed > 0,
+    cfg: logic,
+    runs: !!r.runsMissed || !!r.earlyMissed,
+    park: r.parked === null,
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
+}
+// what of a section Home counts as worth a look (null: not looked at yet)
+export const healthLook = (n, k) => (k === 'cfg' && n.cfg != null ? n.cfg - (n.cfgIdle || 0) : n[k]);
+// the automations whose last run failed, as Home health lists them: Home's cards go by the same list
+export const lastFailed = (res) => ((res && res.runs) || []).filter((x) => x.kind === 'error').map((x) => x.id);
+
+// ---- (0.39.0b8) dismissing one. Every row of Home health's own lists can be dismissed, as a function's problems can: kept by the
+// integration for every board (setaside.py: kind "found"), by whose it is and a mark of what was found; `sig` is what may change of
+// it, and once that is another it is listed again (a run that failed again, a dashboard that lost one more). Conflicts, templates
+// not true in a while and automations that aren't as usual have words of their own for it, kept in the same place.
+// FOUND[list](x) → [the entity it is of (or a name shaped like one: a dashboard, a blueprint), [what was found], what may change]
+// (0.39.0b9) ... or, where what changes is only how many there are of it, { n }: listed again once it is clearly worse, twice as many
+// and at least WORSE more. Runs skipped, or that came too fast, stayed dismissed however bad they got
+const WORSE = 3;
+const covers = (kept, now) => { const [a, b] = [kept, now].map((s) => /^n(\d+)$/.exec(s)); return b ? !a || +b[1] < 2 * +a[1] || +b[1] < +a[1] + WORSE : kept === now; };
+const named = (kind, s) => kind + '.' + (String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_') || '_').slice(0, 80);
+const FOUND = {
+  logicIssues: (x) => [x.id, [x.kind, x.at, x.ent, x.value, x.action, x.tid]],
+  attr: (x) => [x.id, [x.kind, x.at, x.ent, x.attr]],
+  tpl: (x) => [x.id, ['trap', x.path], [x.template, x.traps.map((t) => t.id)]],
+  gone: (x) => [x.kind === 'dashboard' ? named('dashboard', x.path || x.title) : x.who, ['gone', x.kind, x.kind === 'dashboard' ? x.path || x.title : ''], x.gone.slice().sort()],
+  lost: (x) => [x.id, ['lost'], x.by.map((y) => y.who).sort()],
+  orphans: (id) => [id, ['unused']],
+  blueprints: (b) => [named('blueprint', b.path), ['unused', b.dom, b.path]],
+  config: (x) => [x.id, [x.kind], x.ids || ''],
+  broken: (p) => [p.by[0], ['broken', p.kind, p.ref], p.by],
+  runs: (x) => [x.id, ['run', x.kind], x.kind === 'error' ? x.at : { n: x.n }],
+};
+export function foundKey(list, x) {
+  const [ent, what, may] = FOUND[list](x);
+  return { key: `found:${tplSig(JSON.stringify([list, ...what])).replace(':', '')}|${ent}`, sig: !may ? '' : may.n != null ? 'n' + may.n : tplSig(JSON.stringify(may)) };
+}
+// Those dismissed (aside: { key: { level, sig } }, as the integration keeps them) taken out of every list, and back where they
+// were when they no longer are: done again whenever either changes. foundDismissed(res, list): those taken out of one. (Beside
+// each list, on what holds it: { all, shown, dis }; a list read anew is another array, and starts again.)
+const holder = (res, list) => (list === 'tpl' || list === 'attr' ? [res[list], 'list'] : [res, list]);
+export function setFound(res, aside) {
+  const is = (list, x) => { const { key, sig } = foundKey(list, x), r = (aside || {})[key]; return !!r && r.level === 'meant' && covers(r.sig || '', sig); };
+  Object.keys(FOUND).forEach((list) => {
+    const [host, at] = holder(res, list);
+    if (!host || !Array.isArray(host[at])) return;
+    const by = host.found || (host.found = {}), was = by[at], all = was && was.shown === host[at] ? was.all : host[at];
+    by[at] = { all, shown: all.filter((x) => !is(list, x)), dis: all.filter((x) => is(list, x)) };
+    host[at] = by[at].shown;
+  });
+  return res;
+}
+export function foundDismissed(res, list) { const [host, at] = holder(res, list); return (host && host.found && host.found[at] && host.found[at].dis) || []; }

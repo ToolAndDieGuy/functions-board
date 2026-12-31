@@ -12,8 +12,11 @@ Canary data: every field the board keeps, and every name and ID in Home Assistan
 
 from __future__ import annotations
 
+import importlib
 import json
+import re
 import logging
+import re
 import socket
 
 import pytest
@@ -107,8 +110,10 @@ async def _fill(hass: HomeAssistant, ws, home: dict[str, str]) -> str:
         "notes": [{"id": "n1", "text": NOTE, "x": 0, "y": 400}],
         "tests": [{"id": "t1", "name": "Bramblewood open test", "kind": "state", "target": home["door"], "state": "open"}],
         # a saved check (0.9.0): its name, starting states, steps (an MQTT payload) and the answers it was given
-        "checks": [{"id": "k1", "name": "Bramblewood closes itself", "at": 0, "start": {home["door"]: {"state": "closed", "attributes": {"friendly_name": "Bramblewood door"}}},
-                    "items": ["automation.bramblewood_left_open"], "steps": [{"op": "mqtt", "topic": "home/bramblewood/door", "payload": NOTE}],
+        "checks": [{"id": "k1", "name": "Bramblewood closes itself", "at": 0, "start": {home["door"]: {"state": "closed", "attributes": {"friendly_name": "Bramblewood door", "device_class": "door", "unit_of_measurement": "°C", "agenda": [{"what": f"{NOTE}, says a calendar", "at": "2026-05-04 09:00:00"}]},
+                     "was": [[600000, "open", {"agenda": f"{NOTE}, said before"}, 600000, 1, None], [900000, f"{NOTE}, it was", None, 900000, 0, None]], "unkept": ["entity_picture"], "ran": [[5000, f"webhook {NOTE}", {"vars": {"say": f"{NOTE}, handed over", "n": 3}, "names": ["bramblewood_room"], "steps": [["sequence/0", 5000, "1a2b3c"]]}]]}},
+                    "items": ["automation.bramblewood_left_open"], "steps": [{"op": "mqtt", "topic": "home/bramblewood/door", "payload": NOTE},
+                                                                               {"op": "run", "id": "automation.bramblewood_left_open", "conds": False, "vars": {"room": f"{NOTE}, says a call", "of": home["door"], "n": 3}}],
                     "answers": [{"key": "automation.bramblewood_left_open", "text": "Is the bramblewood gate shut?", "value": True}],
                     "expect": [{"k": "state", "id": home["door"], "state": "closed"}]}],
         # dismissed problems (0.9.0): what's wrong and with what, an entity, an action, an area by name
@@ -197,6 +202,17 @@ async def test_anonymised_diagnostics_keep_shape_not_names(hass: HomeAssistant, 
     # an MQTT topic keeps its shape and protocol words, not the names in it
     step = d["checks"]["label_1"][0]["steps"][0] if "label_1" in (d.get("checks") or {}) else d["board"]["layouts"]["label_1"]["checks"][0]["steps"][0]
     assert step["topic"] == "home/topic_1/door" or step["topic"].split("/")[1].startswith("topic_"), step
+    # (0.39.0b16) what a thing had, and what a call handed over: whoever's words they are, and what Home Assistant has a word for as it is
+    kept = (d["checks"]["label_1"] if "label_1" in (d.get("checks") or {}) else d["board"]["layouts"]["label_1"]["checks"])[0]
+    had, handed = next(iter(kept["start"].values()))["attributes"], kept["steps"][1]["vars"]
+    said = re.compile(r"\[text, \d+ characters\]")
+    assert had["device_class"] == "door" and had["unit_of_measurement"] == "°C" and had["agenda"][0]["at"] == "2026-05-04 09:00:00" and said.fullmatch(had["agenda"][0]["what"]), had
+    # (... and what it was before that, and what set it off)
+    led = next(iter(kept["start"].values()))
+    assert led["was"][0][:2] == [600000, "open"] and said.fullmatch(led["was"][0][2]["agenda"]) and said.fullmatch(led["was"][1][1]) and led["was"][1][2:] == [None, 900000, 0, None], led
+    assert led["unkept"] == ["entity_picture"] and led["ran"][0][0] == 5000 and said.fullmatch(led["ran"][0][1]), led
+    assert said.fullmatch(led["ran"][0][2]["vars"]["say"]) and led["ran"][0][2]["vars"]["n"] == 3 and led["ran"][0][2]["steps"][0][:2] == ["sequence/0", 5000], led
+    assert said.fullmatch(handed["room"]) and handed["of"] == door and handed["n"] == 3, handed
 
 
 async def test_anonymised_icons_stay_as_they_are(hass: HomeAssistant, hass_ws_client) -> None:
@@ -379,7 +395,7 @@ async def test_home_assistants_own_download_is_anonymised(hass: HomeAssistant, h
     entry = hass.config_entries.async_entries("functions_board")[0]
     d = await async_get_config_entry_diagnostics(hass, entry)
     dump = json.dumps(d)
-    assert _leaks(dump) == [], _leaks(dump)
+    assert _leaks(dump) == [], [dump[max(0, i - 160) : i + 60] for i in [dump.lower().find(MARK.lower())]]
     assert d["about"]["anonymised"] is True and "About dialog" in d["about"]["note"]
     assert "snapshot_now" not in d and "version_snapshots" not in d
 
@@ -434,24 +450,32 @@ BANNED_MODULES = (
     "homeassistant.helpers.aiohttp_client", "homeassistant.helpers.httpx_client", "homeassistant.components.cloud",
     "homeassistant.components.network", "homeassistant.components.webhook", "homeassistant.components.mqtt",
 )
+# (0.39.0, the maintainer's word: keep a record of the MQTT messages that start automations) the one exception: listening, through Home
+# Assistant's own MQTT, in the one file that does it. Never sending
+LISTENS = ("heard.py: homeassistant.components.mqtt", "heard.py: homeassistant.components.mqtt.async_subscribe")
+# (0.39.0b16) the sandbox's process: Home Assistant's own code for messages on MQTT and webhooks runs in it, with every kind of socket taken
+# away before any of it is loaded. These of its files run there and nowhere else (the check below); the rest of bench/ is held as all is
+SEALED = {f"bench/{x}.py" for x in ("calls", "child", "clock", "drafts", "feeds", "home", "mqtt", "play", "record", "things", "triggers", "turns", "underway", "unsure", "zwave")}
+INSIDE = ("homeassistant.components.mqtt", "homeassistant.components.webhook")
 BANNED_CALLS = ("open_connection", "create_connection", "start_server", "async_get_clientsession", "get_async_client", "async_create_clientsession")
 
 
 def _imports_and_calls() -> tuple[list[str], list[str]]:
     mods, calls = [], []
     for py in sorted(INTEGRATION.rglob("*.py")):
+        name = py.relative_to(INTEGRATION).as_posix()
         tree = ast.parse(py.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                mods += [f"{py.name}: {a.name}" for a in node.names]
+                mods += [f"{name}: {a.name}" for a in node.names]
             elif isinstance(node, ast.ImportFrom):
                 base = "." * node.level + (node.module or "")
-                mods.append(f"{py.name}: {base}")
-                mods += [f"{py.name}: {base}.{a.name}" for a in node.names]
+                mods.append(f"{name}: {base}")
+                mods += [f"{name}: {base}.{a.name}" for a in node.names]
             elif isinstance(node, ast.Attribute) and node.attr in BANNED_CALLS:
-                calls.append(f"{py.name}: .{node.attr}")
+                calls.append(f"{name}: .{node.attr}")
             elif isinstance(node, ast.Name) and node.id in BANNED_CALLS:
-                calls.append(f"{py.name}: {node.id}")
+                calls.append(f"{name}: {node.id}")
     return mods, calls
 
 
@@ -459,8 +483,26 @@ def test_python_imports_nothing_that_reaches_the_network() -> None:
     """A5: no HTTP client, socket, mail, DNS or cloud module, and none of Home Assistant's web sessions."""
     mods, calls = _imports_and_calls()
     assert len(mods) > 20  # the walk found the imports
-    bad = [m for m in mods if any(m.split(": ", 1)[1] == b or m.split(": ", 1)[1].startswith(b + ".") for b in BANNED_MODULES)]
-    assert bad == [] and calls == [], (bad, calls)
+    of = lambda m, names: any(m.split(": ", 1)[1] == b or m.split(": ", 1)[1].startswith(b + ".") for b in names)  # noqa: E731
+    bad = [m for m in mods if m not in LISTENS and of(m, BANNED_MODULES) and not (m.split(":")[0] in SEALED and of(m, INSIDE))]
+    # (the one that takes the sockets away names them)
+    assert bad == ["bench/child.py: socket"] and calls == [], (bad, calls)
+    assert not re.search(r"async_publish|\bpublish\(", (INTEGRATION / "heard.py").read_text(encoding="utf-8"))
+
+
+def test_what_runs_sealed_runs_nowhere_else() -> None:
+    """A5 (0.39.0b16): what of the sandbox may load Home Assistant's MQTT is loaded by its own process alone, after that has no socket left."""
+    there = {p.relative_to(INTEGRATION).as_posix() for p in (INTEGRATION / "bench").glob("*.py")}
+    out_here = {"bench/__init__.py", "bench/host.py", "bench/home_of.py", "bench/marks.py", "bench/given.py"}
+    assert there == SEALED | out_here
+    mods, _ = _imports_and_calls()
+    sealed = {f[6:-3] for f in SEALED}
+    reached = [m for m in mods if m.split(":")[0] not in SEALED and set(re.split(r"[ .:]+", m.split(": ", 1)[1])) & sealed and (m.startswith("bench/") or "bench" in m.split(": ", 1)[1])]
+    assert reached == [], reached
+    with pytest.raises(ImportError, match="no other"):
+        importlib.import_module("custom_components.functions_board.bench.clock")
+    main = (INTEGRATION / "bench" / "child.py").read_text(encoding="utf-8").partition("def main()")[2]
+    assert main.index("_seal()") < main.index("import home") and "homeassistant" not in main.partition("_seal()")[0]
 
 
 def test_manifest_keeps_it_local() -> None:
@@ -468,7 +510,11 @@ def test_manifest_keeps_it_local() -> None:
     m = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
     assert m["requirements"] == []
     assert sorted(m["dependencies"]) == ["frontend", "http", "panel_custom", "websocket_api"]
-    assert m.get("after_dependencies", []) == []
+    # (0.39.0) parts of Home Assistant itself, on this computer, used when they are there: its recorder (the events it kept are
+    # read from it: pastevents.py), its MQTT client (listened to, never published with: heard.py, and the check above), and the
+    # traces it holds in memory (traces.py). (0.39.0b16) Its blueprints are loaded by the sandbox's own process alone, as automations need
+    # them (bench/home.py), and so is what tells a schedule's turns there (bench/feeds.py). hassfest wants each named
+    assert m.get("after_dependencies", []) == ["blueprint", "mqtt", "recorder", "schedule", "trace"]
     assert m["iot_class"] == "calculated"
     assert not {"zeroconf", "ssdp", "dhcp", "usb", "bluetooth", "mqtt", "homekit", "cloud"} & set(m)
 

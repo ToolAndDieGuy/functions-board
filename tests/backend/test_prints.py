@@ -113,3 +113,4 @@ def test_devices_in_a_config() -> None:
 
 def test_short_hash_counts_as_javascript_does() -> None:
     assert short_hash("😀").endswith("2") and short_hash("") == "811c9dc5010001930"
+    assert len(CASES["marks"]) >= 6 and not [c for c in CASES["marks"] if short_hash(c["text"]) != c["expect"]]

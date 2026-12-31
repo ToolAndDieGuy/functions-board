@@ -3,11 +3,11 @@
 Save a function as it is, with a name, before you change it. Open a saved version beside what's there now, read what
 changed in plain sentences, try it in the sandbox, and make it active again. [All the documentation](README.md).
 
-![A saved version, "Reminder only", open in a tab beside Now (active): a banner says it's not active and counts what changed since, and the Versions drawer lists the saved versions, each with Open, Try in sandbox, Restore, edit and delete](images/versions.png)
+![A saved version, "Reminder only", open in a tab beside Now: a banner says it's not active and counts what changed since, and the Versions panel lists the saved versions, the one running now first, each with Make active, Compare, Show on the board and Try in sandbox](images/versions.png)
 
 - [What a version keeps](#what-a-version-keeps)
 - [Saving a version](#saving-a-version)
-- [The active version and unsaved changes](#the-active-version-and-unsaved-changes)
+- [The active version, and changes since](#the-active-version-and-changes-since)
 - [Opening a version](#opening-a-version)
 - [Comparing](#comparing)
 - [Trying a version in the sandbox](#trying-a-version-in-the-sandbox)
@@ -20,7 +20,8 @@ changed in plain sentences, try it in the sandbox, and make it active again. [Al
 
 ## What a version keeps
 
-A version keeps everything the function **is**:
+A version is the function as it is now, to compare with or come back to. (The drawer says that in a line, with this list
+under **What a version keeps**.) It keeps everything the function **is**:
 
 - the configs of its automations, scripts and scenes;
 - which of its automations are on and which are off;
@@ -55,34 +56,36 @@ Save one before you change things. A saved version changes only when you save ov
 **A name is one version's in its function.** Saving under a name another version has (capitals and spaces at the ends
 aside) is refused, and the dialog says so: Home Assistant's Version entity and its actions find a version by its
 name, and a name that two share would mean one today and the other once the first is deleted. Save over the version
-instead (**Save** on its row), or give this one another name. Versions already kept under one name stay; an
+instead (**Save over…** on its row), or give this one another name. Versions already kept under one name stay; an
 automatic save names itself.
 
 A version is on the disk when the board says it is saved. If Home Assistant couldn't write it (the disk full or
 read-only), the board says so and nothing is kept; a version you were saving over is then still as it was, name,
 contents and all.
 
-## The active version and unsaved changes
+## The active version, and changes since
 
 The **active** version is the one the function is right now: its automations, scripts, helpers and layout all the same.
-It's pinned at the top of the drawer, marked **active**, with **Save** and **Save as copy**. **Save** is off while
-nothing has changed since it was saved. If only which automations are on differs from it, the row says so, with **As
-this version has them** to switch them back, and Save to keep how they are now.
+It's pinned at the top of the drawer, marked **Running now**, with **Save as a new version**. If only which automations are on
+differs from it, the row says so, with **As this version has them** to switch them back, and **Save over…** to keep how they
+are now.
 
 Every other row says how it differs from now ("2 pieces differ from now", or "The same as now"), worked out for the
-newest twelve. Each row has **Make active**, **Show on the board**, **Compare** and **Try in sandbox**; **⋮** holds
-Rename or describe, Download for debugging and Delete.
+newest twelve. Each row has **Make active…** first, which opens a review of what it would change before anything is done. Apart
+from it are the three ways to look at a version, which change nothing: **Compare**, **Show on the board** and **Try in sandbox**. The
+**⋮** beside its name holds Rename or describe, Download for debugging and Delete.
 
-Once you change something (boxes moved included), the top row says **Unsaved changes** instead, and how:
+Once you change something (boxes moved included), no version is what is running: the top row is **Running now** by itself, with
+how it differs. (What you changed is saved in Home Assistant, as always: it is only no longer what a version has.)
 
-- "Changed since *Winter timings* was made active or saved",
-- "The same as *Winter timings* but for the layout",
+- "2 pieces differ from *Winter timings*", the version it came from,
+- "The same as *Winter timings* but for the layout" (or the saved checks),
 - or "Not the same as any version".
 
-**Save** writes over that version, after asking ("*Winter timings* is replaced with the function as it is now…"), and
-**Save as copy** keeps it and saves a new one. If someone saved over the same version after you opened that dialog,
-your Save is refused and says so, rather than writing over theirs: close it to see the version as it is now, or save
-yours as a copy. A Save writes the version, its description and "the function is made from this" in one go, all on the
+**Save as a new version** keeps every version there is and adds one. **Save over…** writes over that version, after asking
+("*Winter timings* is replaced with the function as it is now, and what it held before is gone"). If someone saved over the
+same version after you opened that dialog, yours is refused and says so, rather than writing over theirs: close it to see the
+version as it is now, or save yours as a new one. Saving over a version writes the version, its description and "the function is made from this" in one go, all on the
 disk before it says saved; a rename or a new description is on the disk before it is shown too.
 
 **Automatic saves.** Before a version is made active, what's there is saved by itself if it isn't a saved version
@@ -95,12 +98,21 @@ automatic save makes it one of yours.)
 **Going back to an older board.** A version saved by 0.38.0 or later holds more than an older board reads (scenes,
 values, names). Versions saved before stay as they are; one saved since may not open on a release before 0.38.0.
 
+From 0.39 to 0.38: everything is still read, and coming back to 0.39 later finds it all. Two things to know while you are on
+0.38. What you set aside in Home health shows again, because 0.38 kept that somewhere else. And 0.38 doesn't know a function's
+**rules**: they are kept as long as you don't add, change or delete a saved check of that function there, which saves its
+checks without them.
+
+Between the pre-releases of 0.39, going back costs little: what the saved checks came to is worked out again, and a function that
+has all 50 checks and rules besides shows 49 of them, the last put aside until you return. Some of what you dismissed in Home
+health shows again, and 0.39.0b7 and earlier forget the rows dismissed since.
+
 ## Opening a version
 
 **Show on the board** on a version opens it in a tab beside **Now** (what's there now, always marked):
 
 - Its board is drawn from the saved configs. Boxes that have changed since, or are only in that version, are marked,
-  and a banner counts what changed ("Changed since: 2. Only in this version: 1. Added since: 1."). When the version is
+  and a banner counts what differs ("Changed since: 2. Only in this version: 1. Added since: 1."). When the version is
   what's there now, the banner says it's active.
 - **Sandbox** in the toolbar runs the version, as **Try in sandbox** does. **History** is about what your home did, so
   it's on the **Now** tab. Opening Home or another page goes back to what's there now, and the version's tab stays.
@@ -119,12 +131,28 @@ words:
 - "Waits 15 min instead of 10 min"
 - "Run mode changed from single to restart"
 - a trigger, condition or action added, removed or turned off
+- "A choice of 2 options, option 2: Waits 3 min instead of 1 min": a change inside another step (an if-then, a choice, a repeat,
+  steps side by side) is said with the step it is in
+- "Added action: If Garage Door is open: turn on Porch light. Otherwise: wait 1 min": a step that holds others, added or taken
+  out, by what is in it
+- "Added to a group of conditions (one is enough): Lamp is on"
 - "Its steps are in another order", when the same steps run in a different order
 - an automation **Turned on** or **Turned off**
 - a helper's setting changed
 - "The board's layout (where boxes sit, frames, notes) is different too."
 
 It reads from the version to the other, so "instead of" is always the newer value.
+
+**On your saved checks.** Below what differs, **Try the saved checks on both** runs today's saved checks (and the
+function's rules) on the version and on what it is held up to, in the sandbox, and says what came of it in the same words
+as [Compare](compare.md): **Newly broken** (it held in the version and doesn't now), **Fixed** (it broke in the version and
+holds now, so going back to the version would break it again), **Still passes**, **Already broken**, **Can't tell**. A check that
+passes on both says what is done differently all the same: *Bed Light has brightness 220 instead of 40*. Each
+side has the version's automations and scripts as it kept them, and its automations on or off as it had them; a piece only
+one of the two has is only on that side. So it is the old automations with today's rules, today's helpers and everything outside the
+function as it is now. The starting values are each check's own. Both are judged by the same checks,
+today's: a version can't look better for having had fewer. Nothing is changed, and it is worth a look before **Make
+active**.
 
 ## Trying a version in the sandbox
 
@@ -154,17 +182,18 @@ A dialog lists every change first (**What will change**):
 - what gets its name, icon, area or labels back;
 - what's the same already;
 - what's set up in YAML, which stays as it is;
-- the saved checks and the board's layout come back too (saved checks changed by someone while it runs are left
-  as they are, and the result says so);
+- the saved checks become the version's, by name: which come back, which change, which go (saved since the version), and what
+  becomes of the function's rules (saved checks changed by someone while it runs are left as they are, and the result says so);
+- the board's layout comes back too;
 - an automation or script switched off in Home Assistant's settings that the version has switched on is switched
   back on first and loaded (Home Assistant reloads automations, or scripts, to do it), then turned on or off as the
   version has it.
 
 Before anything is written:
 
-- **What's there now is saved.** If it's already a saved version, the dialog says so ("you can go back to it either
-  way"). If it isn't, it is saved first by itself, as an automatic save, and the dialog says under which number. There
-  is nothing to tick, so nothing to forget. Which automations are on, and the saved checks, count here: one turned
+- **What's there now is saved.** If it's already a saved version, the dialog names it: to go back afterwards, press Undo in the
+  message that says it is done, or make that one active. If it isn't, it is saved first by itself, as an automatic save, and the
+  dialog says under which number. There is nothing to tick, so nothing to forget. Which automations are on, and the saved checks, count here: one turned
   off by hand since the last switch, or a check changed, means what's there is saved first.
 - **What the version doesn't have** (added since it was saved). For each automation, script, scene or helper you
   choose:
@@ -178,13 +207,15 @@ Before anything is written:
 
   Other things added since (a sensor, a light, a device) are just taken out of the function. What's shared with
   another function or used elsewhere is only ever taken out of this function, never parked, turned off or deleted.
-  Under the list, the Versions drawer has the function's own setting for this, **When Home Assistant makes a version
-  active**: what is done when nobody is there to choose, and what the dialog picks first.
+  Under the list, once there is a version, the Versions drawer has the function's own setting for this, under **What Home Assistant does
+  with nobody there**: what is done when an automation makes a version active, and what the dialog picks first.
 - **Devices that were replaced**: if a device the version's steps used is gone, pick the one that replaced it (Home
   Assistant's device picker) and its steps are pointed at the new device. Left empty, they keep the old device. Once
   picked, the replacement is remembered for the function and used every time after, from the board or Home Assistant.
 - **What's shared**: if what it writes back is also in another function or used elsewhere, the dialog warns that it
-  changes there too.
+  changes there too. A switch Home Assistant makes has nobody to warn, so it is said afterwards as well, whoever
+  asked: the function's History says "It rewrote Close garage, which Morning has too", and in Morning's History the
+  edit says which function's version made it. Both are in the [Changes](home-assistant.md#changes) event too.
 - **A setting something changes now.** A helper's value is put back only while it is still a setting. If an
   automation, script or flow sets it by now, its value is left, and the dialog says so.
 

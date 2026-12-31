@@ -29,6 +29,14 @@ export function sourceEntity(source) {
 const ms = (row) => Math.round((+row.when || 0) * 1000);
 export const isRunRow = (row) => !!(row && row.run_id && (row.domain === 'automation' || row.domain === 'script'));
 
+// whether Home Assistant's logbook keeps an entity's changes at all: a counter's, and a sensor's that is a measurement, it doesn't
+export const inLogbook = (id, attrs) => { const d = String(id).split('.')[0], a = attrs || {}; return !(d === 'counter' || d === 'proximity' || (d === 'sensor' && !!(a.unit_of_measurement || a.state_class))); };
+// the same state: as the logbook has it and as a trace does (21.0 is 21)
+export const sameValue = (a, b) => String(a) === String(b) || (String(a).trim() !== '' && Number(a) === Number(b));
+// the logbook's changes (or runs) of one entity, newest first. at (ms): only those up to that moment, for "why was it so then": one a
+// second later is no answer to it (0.39.0b9)
+export const causeRows = (rows, { logic = false, at = null } = {}) => (rows || []).filter((r) => (logic ? isRunRow(r) : r.state != null && !isRunRow(r)) && (at == null || Math.floor(r.when * 1000) <= at)).sort((a, b) => b.when - a.when);
+
 // what a row's origin says made it: { kind: run | user | action | event | device, key, name, source, user, svc, event }
 export function originOf(row) {
   const et = row && row.context_event_type;

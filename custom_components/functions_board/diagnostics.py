@@ -28,15 +28,15 @@ from homeassistant.const import Platform, __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
     area_registry as ar,
-    device_registry as dr,
     entity_registry as er,
     floor_registry as fr,
     label_registry as lr,
 )
 from homeassistant.loader import async_get_integration
 
-from .reader import all_devices
 from .const import DOMAIN
+from .devices import all_devices
+from .setaside import KINDS
 
 # values under these keys are someone's words: anonymised, only their length is kept
 # a recipe's spec (0.16.1): the keys whose strings are a choice the recipe offers, not words
@@ -70,6 +70,10 @@ REDACTED_KEYS = frozenset({
 # "svc": a phone's mobile app action, kept by the notification builder (0.11.3: named after the phone)
 # (rc8: `holds`, who holds a function's pause, is a name a person or an automation gave)
 NAME_KEYS = frozenset({"alias", "name", "friendly_name", "name_by_user", "original_name", "by", "before", "user", "tab", "tabLabel", "svc", "holds"})
+# what is under these in a saved check is told as it is: a unit, a picture's name, a topic
+RECORDED_KEEP = frozenset({"unit_of_measurement", "device_class", "state_class", "icon", "topic"})
+PLACE_RE = re.compile(r"(?:action|sequence)(?:/(?:\d+|if|then|else|choose|default|sequence|conditions?|repeat|while|until|parallel|wait))*")
+MOMENT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$")
 # service names many integrations share say nothing about a home (turn_on, set_value …); others may (notify.mobile_app_jamies_phone)
 CORE_DOMAINS = frozenset({"homeassistant", "automation", "script", "scene", "logbook", "persistent_notification", "input_boolean", "input_number", "input_select", "input_text", "input_datetime", "input_button", "timer", "counter", "schedule", "system_log", "logger", "recorder"})
 
@@ -284,6 +288,13 @@ class Anonymiser:
             return state
         return f"[text, {len(state)} characters]"
 
+    def _led(self, rows: Any, key: str | None, depth: int) -> Any:
+        """(0.39.0b16) What a thing was before a saved check begins, as a state in one is, and what started it: whoever's words those are."""
+        return [
+            [self._state_of({"state": x}, key) if i == 1 and isinstance(x, str) and len(row) == 6 else self.recorded(x, None, depth + 2) for i, x in enumerate(row)] if isinstance(row, list) else None
+            for row in (rows if isinstance(rows, list) else ())
+        ]
+
     def entity(self, domain: str, obj: str) -> str:
         """An entity ID's stand-in: its domain kept, the rest numbered."""
         key = f"{domain}.{obj}"
@@ -371,6 +382,26 @@ class Anonymiser:
             return f"[text, {len(v)} characters]"
         return v
 
+    def recorded(self, v: Any, key: str | None = None, depth: int = 0) -> Any:
+        """What a saved check keeps of a thing's attributes, and of what something was handed (0.39.0b16: whole, where one that was long was
+        left out): what a calendar says, a message, a name. Every string is somebody's words, but one Home Assistant has, an entity, a time,
+        a number and a unit."""
+        if depth > 64:
+            return None
+        secret = bool(key) and str(key).lower() in REDACTED_KEYS
+        if isinstance(v, dict) and not secret:
+            return {self.key(k) if isinstance(k, str) else k: self.recorded(x, k if isinstance(k, str) else None, depth + 1) for k, x in v.items()}
+        if isinstance(v, list) and not secret:
+            return [self.recorded(x, key, depth + 1) for x in v]
+        ours = secret or key in RECORDED_KEEP or key in NAME_KEYS or key in FREE_TEXT_KEYS or key in ID_KEYS
+        if ours or not isinstance(v, str) or not v or v in self._words or v.lower() in STRUCTURE or _numberish(v) or TIMEISH_RE.match(v):
+            return self.value(v, key, depth)
+        if MOMENT_RE.match(v) or PLACE_RE.fullmatch(v):
+            return v  # (a phone number's digits look much like it; and a step's place in a config is nobody's words)
+        if (ENTITY_RE.fullmatch(v) and v.split(".", 1)[0] in self._domains) or REF.fullmatch(v):
+            return self.value(v, key, depth)
+        return f"[text, {len(v)} characters]"
+
     def value(self, v: Any, key: str | None = None, depth: int = 0) -> Any:
         """A value with everything personal in it replaced; its shape stays."""
         if depth > 64:
@@ -385,17 +416,19 @@ class Anonymiser:
         # them as much as a string)
         if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):
             return "[redacted]"
+        # (rc13, an audit: A11) a saved check holds states as they were: whatever a text helper or a person's whereabouts said
+        # among them. (0.39.0b16: a function's own list of them too, not only all of them by function)
+        if key == "checks" and not self._in_checks and isinstance(v, (dict, list)):
+            self._in_checks = True
+            try:
+                return self.value(v, key, depth)
+            finally:
+                self._in_checks = False
         if isinstance(v, dict):
-            if key == "checks" and not self._in_checks:
-                # (rc13, an audit: A11) a saved check holds states as they were: whatever a text helper or a person's
-                # whereabouts said among them
-                self._in_checks = True
-                try:
-                    return self.value(v, key, depth)
-                finally:
-                    self._in_checks = False
+            if self._in_checks and key in ("attributes", "vars", "data", "query"):
+                return self.recorded(v, None, depth + 1)
             if self._in_checks and isinstance(v.get("state"), str):
-                return {self.key(k) if isinstance(k, str) else k: (self._state_of(v, key) if k == "state" else self.value(x, k if isinstance(k, str) else None, depth + 1)) for k, x in v.items()}
+                return {self.key(k) if isinstance(k, str) else k: (self._state_of(v, key) if k == "state" else self._led(x, key, depth) if k in ("was", "ran") else self.value(x, k if isinstance(k, str) else None, depth + 1)) for k, x in v.items()}
             # (rc20) "functions" as a dict too (the pause facts): a label too short or too plain to be known by its
             # text (home, away, tv) stood there as itself, and as its stand-in everywhere else
             if key in LABEL_KEYED:
@@ -488,6 +521,14 @@ async def async_build(
         "nodered": board.nodered.kept if board.nodered else None,
         # (0.37.0) when templates were last true (tplwatch.py): how many it watches, never which
         "template_watch": board.tplwatch.counts() if board.tplwatch else None,
+        # (0.39.0) the list of what was changed about each function (fnlog.py): how many, never what
+        # (0.39.0) what started automations and isn't recorded: how many, never what
+        "heard": board.heard.counts() if getattr(board, "heard", None) else None,
+        # (0.39.0b16) the sandbox's processes: how many scenarios, how long the longest took, how one that gave no answer ended; never what was played
+        "sandbox": board.bench.counts() if getattr(board, "bench", None) else None,
+        "log": board.log.counts() if getattr(board, "log", None) else None,
+        # (0.39.0) what people set aside across the home (setaside.py): how many of each kind, never of what
+        "set_aside": {k: len(board.aside.of(k)) for k in KINDS} if getattr(board, "aside", None) else None,
         # (0.38.0) what the engine deleted and kept (kept.py): how many copies and how big, never what
         "kept": board.kept.counts() if getattr(board, "kept", None) else None,
         # (0.38.0rc6) what the engine did, for an issue report: the last of its operations (what kind, allowed or

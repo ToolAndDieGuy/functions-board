@@ -1,39 +1,32 @@
-style {153580 chars, #d281dc9c}
+style {200234 chars, #d692f6d4}
 div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
       button.cur.lbtn aria-current="page" data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
+      button.lbtn data-act="fm-open" title="How your functions depend on each other"
+        ha-icon icon="mdi:map-outline"
+        span.lbt | Map
       button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
       button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
-      button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
-        ha-icon icon="mdi:label-multiple-outline"
-        span.lbt | Labels
-      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
-        ha-icon icon="mdi:camera-timer"
-        span.lbt | Snapshots
-      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
-        ha-icon icon="mdi:swap-horizontal-bold"
-        span.lbt | Replace entity / device
-      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
-        ha-icon icon="mdi:code-braces-box"
-        span.lbt | Template Studio
-      button.lbtn data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
-        ha-icon icon="mdi:file-document-multiple-outline"
-        span.lbt | Blueprints
+      button.lbtn.navmore aria-expanded="false" data-act="nav-more" title="Labels, snapshots, replace, Template Studio and blueprints"
+        ha-icon icon="mdi:tools"
+        span.lbt | Tools
+        ha-icon icon="mdi:chevron-down"
     div.lhead
       span | Functions
       span
         button data-act="newfn" title="New empty function"
           ha-icon icon="mdi:plus"
-    div.lfind
+    button.lfind aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
+      span | Find or do anything…
+      kbd aria-hidden="true" | /
     div.fns
       div.fnrow
         button.fn data-fn="furnace_filter"
@@ -81,6 +74,8 @@ div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
         ha-icon icon="mdi:menu"
       button.ib data-act="togglelist" title="Show or hide the list of functions"
         ha-icon icon="mdi:format-list-bulleted"
+      button.ib.palb aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
+        ha-icon icon="mdi:magnify"
       div.title
         ha-icon icon="mdi:home-outline"
         div.tt
@@ -350,10 +345,10 @@ Related, not in this function. Select it to add it."
           div.notes
           svg.links aria-hidden="true"
         div.outline data-act="ol-bg"
-          div.olhead
+          div.olhead.shut
             div.olfind
               ha-icon icon="mdi:magnify"
-              input.olq aria-label="Find a piece" placeholder="Find a piece" type="search" value ·value=""
+              input.olq aria-label="Filter the pieces of this function" placeholder="Filter" title="Filter the pieces of this function" type="search" value ·value=""
             label.olsortl
               span.srt | Order
               select.olsort aria-label="Order" ·value="role"
@@ -364,9 +359,22 @@ Related, not in this function. Select it to add it."
             span.muted.oln role="status" | 10 pieces
             a.dhelp.fbb.fbb-icon aria-label="Help: the list (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/board.md#the-list" title="Help: the list (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
+          nav.jump.oljump aria-label="Jump to"
+            button.olfb aria-expanded="false" aria-label="Filter and order the list" data-act="ol-find" title="Filter and order the list"
+              ha-icon icon="mdi:filter-variant"
+            button data-act="ol-jump" data-v="g-in" | Inputs
+              span | 2
+            button data-act="ol-jump" data-v="g-logic" | Logic
+              span | 4
+            button data-act="ol-jump" data-v="g-mid" | In and out
+              span | 2
+            button data-act="ol-jump" data-v="g-out" | Outputs
+              span | 1
+            button data-act="ol-jump" data-v="g-related" | Related
+              span | 1
           div.olbody aria-label="The pieces of this function. Up and Down move between them, Space selects one, Enter opens it." role="group"
             section.olsec aria-label="Inputs" data-key="g-in"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Inputs
                 span.fbn | 2
                 small | What this function reads: what starts it and what it checks
@@ -391,7 +399,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Event
                     span.olwire | Triggers Garage: left open.
             section.olsec aria-label="Logic" data-key="g-logic"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Logic
                 span.fbn | 4
                 small | Its automations and scripts
@@ -432,9 +440,9 @@ Related, not in this function. Select it to add it."
                     span.oltags
                       span.oltag | Automation
                     span.olwire | Triggered by Garage Door. Changes Garage open timer.
-            section.olsec aria-label="In the middle" data-key="g-mid"
-              h3.olh
-                span | In the middle
+            section.olsec aria-label="In and out" data-key="g-mid"
+              h3.olh tabindex="-1"
+                span | In and out
                 span.fbn | 2
                 small | What it changes and also reads
               ul.ollist
@@ -458,7 +466,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Helper
                     span.olwire | Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Triggers Garage: left open. Is checked by Garage: restart timer when reopened.
             section.olsec aria-label="Outputs" data-key="g-out"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Outputs
                 span.fbn | 1
                 small | What it changes or runs
@@ -474,7 +482,7 @@ Related, not in this function. Select it to add it."
                       span.oltag | Action
                     span.olwire | Changed by Close garage, Garage: left open.
             section.olsec aria-label="Related" data-key="g-related"
-              h3.olh
+              h3.olh tabindex="-1"
                 span | Related
                 span.fbn | 1
                 small | Not in this function: automations and Node-RED flows that use its pieces
@@ -490,18 +498,27 @@ Related, not in this function. Select it to add it."
                     span.olwire | Checks Garage open timer. Changes Garage open timer.
         div.empty hidden
           div.welcome
-            ha-icon icon="mdi:sitemap-outline"
             h2 | Welcome to Functions
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
-            ol
-              li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
-              li | Or start a and build it with Home Assistant's own editors.
-                b | new function
-              li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
+            div.wex aria-label="An example: the motion sensor in the hall starts an automation, which turns on the light there" role="img"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:motion-sensor"
+                b | Hall motion
+                small | starts it
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:robot-outline"
+                b | Hall light on motion
+                small | decides
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:lightbulb-on-outline"
+                b | Hall light
+                small | is turned on
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
+            p.muted | Sort into functions finds the ones already in your setup, and shows them before anything is written.
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
@@ -519,6 +536,8 @@ Related, not in this function. Select it to add it."
           button data-act="zoomout" title="Zoom out" | −
           button data-act="fit" title="Zoom out to show everything"
             ha-icon icon="mdi:fit-to-screen-outline"
+          button data-act="fit-sel" hidden title="Fit the box picked and what it is joined to"
+            ha-icon icon="mdi:image-filter-center-focus"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
           button.lgt data-act="legend" | Key
@@ -536,51 +555,78 @@ Related, not in this function. Select it to add it."
       div.page
         div.home.pg
           header.hmhd
-            p.pglead | Every function in this home, and what's worth a look across all of it.
+            div
+              h2.hmt | Your functions
             a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/home.md" title="Help: this page (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
+          div.hmets aria-label="Show only" role="group"
+            button.has.hmet aria-pressed="true" data-act="home-flt" data-v="all"
+              ha-icon aria-hidden="true" icon="mdi:view-grid-outline"
+              span | All
+              strong | 3
+            button.hmet aria-pressed="false" data-act="home-flt" data-v="review" title="Functions with a problem, an automation whose last run failed, a saved check that fails or can't say, or something worth a look"
+              ha-icon aria-hidden="true" icon="mdi:alert-circle-outline"
+              span | Need a look
+              strong | 0
+            button.hmet aria-pressed="false" data-act="home-flt" data-v="paused"
+              ha-icon aria-hidden="true" icon="mdi:pause-circle-outline"
+              span | Paused
+              strong | 0
           section.hlook aria-labelledby="fbhomelook"
             div.hlt
-              h2 | Worth a look
-              div.hlks
-                button.fbtag.fbtag-amber.hlk data-act="home-look" data-v="cfg" | 1 in configuration
-              span.hlnote.muted | As of <dur>. Template traps and attributes are counted once Home health has been opened.
-            div.hla
-              button.fbb.fbb-primary data-act="hh-open" type="button"
-                ha-icon icon="mdi:heart-pulse"
-                span | Open Home health
+              h2 | Across the home
+              p.hlw role="status" | Nothing foundread <dur>, without the templates
+                span aria-hidden="true" | ·
+            button.hlgo aria-label="Open Home health" data-act="hh-open"
+              ha-icon aria-hidden="true" icon="mdi:chevron-right"
           section.hsec aria-labelledby="fbhomefns"
             div.hsh
               h2 | Functions
-              span.hfn.muted | 3 functions
+              span.hfn.muted role="status" | 3 functions
+              div.fbseg.hvsw aria-label="Show the functions as" role="radiogroup"
+                button aria-checked="false" data-act="home-view" data-v="cards" role="radio" title="A card for each function" type="button"
+                  ha-icon aria-hidden="true" icon="mdi:view-grid-outline"
+                  span | Cards
+                button.on aria-checked="true" data-act="home-view" data-v="rows" role="radio" title="One function to a line: more of them in sight" type="button"
+                  ha-icon aria-hidden="true" icon="mdi:view-list-outline"
+                  span | Rows
               button.fbb.fbb-secondary aria-haspopup="menu" data-act="home-by" title="Sort functions by" type="button"
                 ha-icon icon="mdi:sort"
                 span | Sort: A to Z
-            div.hcards data-key="c|"
-              button.hcard data-fn="furnace_filter"
-                span.hch
-                  ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
-                  span.hcn | Furnace filter
-                span.hcw | 2 automations · 1 script · 2 helpers
-                span.hcf
-                  span | No runs yet
-                  span | No checks yet
-              button.hcard data-fn="garage"
-                span.hch
-                  ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
-                  span.hcn | Garage
-                span.hcw | 3 automations · 1 script · 2 helpers
-                span.hcf
-                  span | No runs yet
-                  span | No checks yet
-              button.hcard data-fn="morning"
-                span.hch
-                  ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
-                  span.hcn | Morning
-                span.hcw | 2 automations · 1 script · 2 helpers
-                span.hcf
-                  span | No runs yet
-                  span | No checks yet
+            div.hcards.hrows data-key="c|"
+              div.hcardw data-key="w|furnace_filter"
+                button.hcard data-fn="furnace_filter"
+                  span.hch
+                    ha-icon icon="mdi:calendar-clock" style="color:var(--teal-color, teal)"
+                    span.hcn | Furnace filter
+                  span.hcw | 2 automations · 1 script · 2 helpers
+                  span.hcf
+                    span | No runs yet
+                    span
+                button.fbb.fbb-icon.hmore aria-haspopup="menu" aria-label="More for Furnace filter" data-act="home-more" data-label="furnace_filter" title="More for Furnace filter" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+              div.hcardw data-key="w|garage"
+                button.hcard data-fn="garage"
+                  span.hch
+                    ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
+                    span.hcn | Garage
+                  span.hcw | 3 automations · 1 script · 2 helpers
+                  span.hcf
+                    span | No runs yet
+                    span
+                button.fbb.fbb-icon.hmore aria-haspopup="menu" aria-label="More for Garage" data-act="home-more" data-label="garage" title="More for Garage" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+              div.hcardw data-key="w|morning"
+                button.hcard data-fn="morning"
+                  span.hch
+                    ha-icon icon="mdi:airplane" style="color:var(--purple-color, purple)"
+                    span.hcn | Morning
+                  span.hcw | 2 automations · 1 script · 2 helpers
+                  span.hcf
+                    span | No runs yet
+                    span
+                button.fbb.fbb-icon.hmore aria-haspopup="menu" aria-label="More for Morning" data-act="home-more" data-label="morning" title="More for Morning" type="button"
+                  ha-icon icon="mdi:dots-vertical"
           section.hloose.hsec aria-labelledby="fbhomeloose"
             div.hsh
               h2 | Not in any function yet
@@ -591,7 +637,7 @@ Related, not in this function. Select it to add it."
               button.fbb.fbb-secondary data-act="home-sort" title="Groups the import finds in your automations and scripts, to make functions of many at once" type="button"
                 ha-icon icon="mdi:import"
                 span | Sort them into functions
-      div.toast aria-live="polite" hidden role="status"
+      div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

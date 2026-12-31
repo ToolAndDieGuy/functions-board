@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.functions_board import putback as pbmod, websocket as wsmod
 from custom_components.functions_board.gateway import Refused
 
-from fb_home import auto_cfg, edit_auto, make_home
+from fb_home import auto_cfg, edit_auto, make_home, put_checks
 
 NEW_AUTO = {"alias": "Porch late", "triggers": [{"trigger": "event", "event_type": "porch_late"}], "actions": []}
 
@@ -278,7 +278,7 @@ async def test_the_boards_own_data_is_put_back_by_the_integration(hass: HomeAssi
     their revisions moved on and open boards told."""
     home = await make_home(hass, tmp_path)
     board = home.board
-    board.checks.set("porch", [{"id": "c1", "name": "Lights", "steps": [{"t": 0, "set": {"binary_sensor.motion": "on"}}], "expect": [{"t": 1, "entity": "light.porch", "state": "on"}]}], False)
+    put_checks(board, "porch", [{"id": "c1", "name": "Lights", "steps": [{"t": 0, "set": {"binary_sensor.motion": "on"}}], "expect": [{"t": 1, "entity": "light.porch", "state": "on"}]}])
     sid = await _snap(home)
     told: list[dict] = []
     from homeassistant.helpers.dispatcher import async_dispatcher_connect  # noqa: PLC0415
@@ -287,7 +287,7 @@ async def test_the_boards_own_data_is_put_back_by_the_integration(hass: HomeAssi
 
     async_dispatcher_connect(hass, SIGNAL_UPDATED, told.append)
     board.data = {**board.data, "functions": [], "layouts": {"porch": {"nodes": {"x": {"x": 1, "y": 1}}}}}
-    board.checks.set("porch", [], False)
+    put_checks(board, "porch", [])
     rev, fn_rev = board.revs.get("porch", 0), board.fn_rev
     steps = pbmod.public(await board.putback.plan(sid))
     ticks = _ticks(steps, ["board:data", "board:checks"])

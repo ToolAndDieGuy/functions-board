@@ -12,7 +12,8 @@
 // or its text isn't in the file any more (the list must follow the code).
 // Each entry: { name, file, find (exact text, once in the file), replace, suite, only (FB_ONLY, optional),
 // expect (a regular expression matched against the names of the failed checks), fresh (optional: the break
-// leaves Home Assistant changed, so start a fresh one after it) }.
+// leaves Home Assistant changed, so start a fresh one after it), env (optional: what its suite is run with. A break that a claim about every
+// case sees only in a rare one names how many pairs it takes, FB_CLAIMS, rather than be seen by luck) }.
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -61,7 +62,10 @@ function ofChange(l, base) {
   const lines = {}, hunks = (f) => lines[f] || (lines[f] = [...git('diff', '-U0', from, '--', f).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)].map((x) => [Number(x[1]), Number(x[1]) + Math.max(1, x[2] === undefined ? 1 : Number(x[2])) - 1]));
   const touched = (m) => { const h = hunks(m.file); if (!h.length) return false; const t = fs.readFileSync(path.join(root, m.file), 'utf8'), at = t.indexOf(m.find); if (at < 0) return true;
     const a = t.slice(0, at).split('\n').length, b = a + m.find.split('\n').length - 1; return h.some(([x, y]) => x <= b && y >= a); };
-  const fresh = l.filter((m) => !had.has(key(m))), near = l.filter((m) => had.has(key(m)) && touched(m)), moved = l.filter((m) => had.has(key(m)) && !same.has(JSON.stringify(m)) && !near.includes(m));
+  // (0.39.0b16) a break that only made-up cases see (tests/claims.test.js) is seen by the cases its generator makes: when that was changed, every
+  // one of them is the change's own. Seven homes more in the generator, and two breaks went unseen until the weekly run said so
+  const made = (m) => m.suite === 'claims' && hunks('tests/claims.test.js').length > 0;
+  const fresh = l.filter((m) => !had.has(key(m))), near = l.filter((m) => had.has(key(m)) && (touched(m) || made(m))), moved = l.filter((m) => had.has(key(m)) && !same.has(JSON.stringify(m)) && !near.includes(m));
   const max = Number(process.env.FB_MUTANTS_MAX || 40), out = [], some = (x, n) => (x.length <= n ? x : Array.from({ length: Math.max(0, n) }, (_, i) => x[Math.floor(i * x.length / n)]));
   for (const x of [fresh, near, moved]) out.push(...some(x, max - out.length));
   const found = fresh.length + near.length + moved.length;
@@ -97,7 +101,7 @@ for (const m of list) {
     r = spawnSync('sh', ['tests/run.sh', ...(realHA(m) ? (served(m) ? ['--ha'] : ['--ha', '--keep']) : []), '--only', `^${m.suite}$`], {
       cwd: root, encoding: 'utf8',
       // (0.38.0rc24) a backend mutant that names one case by its plain name runs that case, not the whole suite
-      env: Object.assign({}, process.env, { FB_OUT: out, FB_RETRIES: '0', FB_ONLY: m.only || '', FB_QUARANTINE: path.join(work, 'none.json'), FB_PY_K: m.suite === 'backend' && /^[A-Za-z0-9_|]+$/.test(m.expect) ? m.expect.split('|').join(' or ') : '' }),
+      env: Object.assign({}, process.env, { FB_OUT: out, FB_RETRIES: '0', FB_ONLY: m.only || '', FB_QUARANTINE: path.join(work, 'none.json'), FB_PY_K: m.suite === 'backend' && /^[A-Za-z0-9_|]+$/.test(m.expect) ? m.expect.split('|').join(' or ') : '' }, m.env || {}),
     });
   } finally { restore(); }
   const rep = path.join(out, m.suite + '.xml');

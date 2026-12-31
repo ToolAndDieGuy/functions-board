@@ -1,7 +1,7 @@
 // The board as a whole: starting, saving, staying in step with other boards, focus, pages, the toolbar, phones, themes, languages.
 const path = require('path');
 const { test } = require('./fixtures');
-const { BASE, ws, svc, fbq, until, suite, openFn, sleep } = require('./helpers');
+const { BASE, ws, svc, fbq, until, suite, openFn, sleep, toTool } = require('./helpers');
 const { answer } = require('./answers');
 const { imported, el, onBoard, toastSaid, holds, api, missWhileAway, sawBoth, shown, addPiece, rows, said, tops, look } = require('./common');
 const { check, done } = suite('board-shell');
@@ -65,6 +65,38 @@ test('0.9.1 a simulated state stays marked when Home Assistant\'s word of it com
   await fake.setState(DOOR, 'closed');
   check('0.9.1 ... and the mark goes when the device reports', await until(async () => !(await mark()) || null, 3000));
   check('0.9.1 simulated: no errors', page.logs.length === 0, page.logs);
+});
+
+// (0.39.0b13) on a Home Assistant that takes the function's device away with it, that says so too, and led there all the same
+test('0.39.0b13 A function another board takes off the list, and nothing but the list says so: it leads Home', async ({ browser, fake }) => {
+  const { page } = await imported(browser), label = await openFn(page, /garage/i);
+  fake.store.data = Object.assign({}, fake.store.data, { functions: fake.store.data.functions.filter((x) => x !== label) });
+  fake.store.revs = Object.assign({}, fake.store.revs, { functions: (fake.store.revs.functions || 0) + 1 });
+  fake.fnRev = (fake.fnRev || 0) + 1;
+  await fake.notifyStore({ what: 'functions', client: 'another' });
+  const now = () => el(page, (b) => ({ page: b._page && b._page.page, fns: b._data.functions, said: b._$.toast.hidden ? '' : b._$.toast.textContent }));
+  await until(async () => /any more/.test((await now()).said) || null, 8000).catch(() => null);
+  const end = await now();
+  check('0.39.0b13 taken off the list elsewhere: Home, and it is said', end.page === 'home' && /^Garage isn't a function any more\.$/.test(end.said), end);
+  done();
+});
+
+// (0.39.0b10) a function that goes by this board's own doing (its label is gone first, and the registries are read again before the rest of
+// the delete is done) isn't said to have gone somewhere else, over the message with Undo
+test('0.39.0b10 A function this board takes off itself isn\'t said to be gone while that is at work', async ({ browser }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const now = () => el(page, (b) => ({ cur: b._data.ui.current, page: b._page && b._page.page, said: b._$.toast.hidden ? '' : b._$.toast.textContent }));
+  const was = await now();
+  await el(page, async (b) => { b._acting = (b._acting || 0) + 1; b._data.functions = b._data.functions.filter((x) => x !== b._data.ui.current); await b._fnLeft(); });
+  await page.waitForTimeout(1900);
+  const mid = await now();
+  check('0.39.0b10 this board is in the middle of it: nothing is said, and nothing opened in its place', mid.cur === was.cur && !mid.page && !/any more/.test(mid.said), { was, mid });
+  await el(page, (b) => { b._acting -= 1; });
+  await until(async () => /any more/.test((await now()).said) || null, 6000).catch(() => null);
+  const end = await now();
+  check('0.39.0b10 ... and with nothing of its own at work, it went elsewhere: said, and Home is shown', /^Garage isn't a function any more\.$/.test(end.said) && end.page === 'home', end);
+  done();
 });
 
 test('0.9.2 a board started on another board\'s registries keeps a function made elsewhere since', async ({ browser, fake }) => {
@@ -269,9 +301,10 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     b._litRun = { e: { key: 'automation.garage_auto_close', run: { domain: 'automation', item_id: 'garage_auto_close', run_id: 'r1' } }, tr: null };
     b._openLitTrace();
   });
-  check('0.13.2 Trace opened from Debug has a way back (0.37.0: the frame says so itself) while keeping _drawerFocusBack as DOM element',
-    await el(page, (b) => b._dw.state.mode === 'frame' && b._dw.state.back === true && b._lensOf() === 'history' && b._drawerFocusBack instanceof Element));
-  await fbq(page, '.drawer [data-act="back"]').click();
+  check('0.13.2 Trace opened from Debug has a way back, by name (0.39.0b10: the one way back every panel has) while keeping _drawerFocusBack as DOM element',
+    await el(page, (b) => { const x = b._$.drawer.querySelector('.dhead [data-act="go-back"]'); return b._dw.state.mode === 'frame' && !!x && /^Back to /.test(x.getAttribute('aria-label')) && b._lensOf() === 'history' && b._drawerFocusBack instanceof Element; }));
+  await fbq(page, '.drawer .dhead [data-act="go-back"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'debug') || null), 5000).catch(() => null);
   check('0.13.2 Trace Back button returns to Debug drawer', await el(page, (b) => b._dw.state && b._dw.state.mode === 'debug'));
   await fbq(page, '.drawer [data-act="close"]').click();
   check('0.13.2 closing drawer restores focus to the button that opened it',
@@ -337,24 +370,20 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   check('0.13.2 builder skips disabled script IDs and validates blank button titles',
     bldCheck.nextId === 'garage_alert_2' && /label|blank/i.test(bldCheck.whyBlank || ''), bldCheck);
 
-  // Phase 2: saved checks are persisted via functions_board/set_checks, never inside functions_board/set_layout
+  // Phase 2: saved checks have a store of their own, and are never inside a layout
   const chkSep = await el(page, async (b) => {
     const label = b._data.ui.current;
-    b._setChecks(label, [{ id: 'sep1', name: 'Separate check', at: Date.now(), start: {}, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'ran', id: 'automation.garage_left_open' }] }]);
-    b._save();
-    await b._flushSave();
-    await b._saveChain;
-    // Move a box and save layout: layout write must NOT contain checks
+    await fbSeed(b, label, [{ id: 'sep1', name: 'Separate check', at: Date.now(), start: {}, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'ran', id: 'automation.garage_left_open' }] }]);
+    // (a box moved and the layout saved: it must not hold the checks)
     b._layout(label).nodes['cover.garage_door'] = { x: 123, y: 456 };
     b._save();
-    await b._flushSave();
-    await b._saveChain;
-    return { sepChecks: b._sync.sepChecks, hasInChecks: b._checksOf(label).length === 1, hasInLayout: 'checks' in b._layout(label) };
+    await b._savedNow();
+    return { hasInChecks: b._checksOf(label).length === 1, hasInLayout: 'checks' in b._layout(label) };
   });
   const fakeChk = fake.checks[garage] || [];
   const fakeLay = (fake.store.data.layouts || {})[garage] || {};
-  check('0.13.3 saved checks are stored via functions_board/set_checks and excluded from set_layout payloads',
-    chkSep.sepChecks && chkSep.hasInChecks && !chkSep.hasInLayout && fakeChk.length === 1 && fakeChk[0].id === 'sep1' && !('checks' in fakeLay),
+  check('0.13.3 saved checks are kept in a store of their own, never in the layout',
+    chkSep.hasInChecks && !chkSep.hasInLayout && fakeChk.length === 1 && fakeChk[0].id === 'sep1' && fakeLay.nodes['cover.garage_door'].x === 123 && !('checks' in fakeLay),
     { chkSep, fakeChk, hasLayChecks: 'checks' in fakeLay });
 
   // Phase 2/3: deleting a function cleans up its decoupled checks, Undo restores them, and About dialog opens at top
@@ -372,12 +401,10 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     const label = b._data.ui.current;
     await b._deleteFnDialog(label, false);
     await b._deleteGo();
-    await b._flushSave();
-    await b._saveChain;
+    await b._savedNow();
     const afterDel = (b._data.checks || {})[label] || [];
     await b._undo();
-    await b._flushSave();
-    await b._saveChain;
+    await b._savedNow();
     const restoredLabel = b._data.ui.current;
     const afterUndo = b._checksOf(restoredLabel);
     return { afterDelLen: afterDel.length, afterUndoLen: afterUndo.length, id: afterUndo[0] && afterUndo[0].id };
@@ -428,15 +455,15 @@ test('0.16.2 a rebuild asked for just before the person goes to another function
 test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools, Pause), Tools in the list, the mode shown, the Key closed and left out of the fit, a narrow board', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await page.setViewportSize({ width: 1400, height: 900 });
-  // before any function is open: the studio and Explain are in the list's Tools
-  await el(page, (b) => { b._data.ui.current = null; b._renderList(); });
+  // before any function is open: the studio and Explain are in the list's Tools (0.39.0: a fold, opened here)
+  await el(page, (b) => { b._data.ui.navMore = true; b._data.ui.current = null; b._renderList(); });
   const tools = (await fbq(page, '.lnav').innerText()) + '\n' + (await fbq(page, '.lfoot').innerText());
   // (0.20.1: Explain a template moved into Template Studio, Replace entity / device joined in 0.20.0)
   // (0.37.0: the tools are the column's navigation, above the functions; Help and diagnostics stays at the foot)
   // (0.37.0, step 5: Import left the column: Home's "Sort them into functions" and a function's Add menu open it)
   check('0.18.0 Tools in the list: Template Studio, Replace entity / device, Help and diagnostics (Import has left it)', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && !/Import/.test(tools) && /Help and diagnostics/.test(tools), tools);
   check('0.18.0 ... and the list\'s header has only New (0.37.0: the import is Sort into functions, among the pages above it)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lnav [data-act="import"]').count()) === 1 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
-  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await toTool(page, 'tw-open');
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
   await el(page, (b) => b._leavePage());
@@ -457,7 +484,7 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   const lay = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
   // (0.24.0: then Show, what the board shows, moved out of the Key)
-  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'nr-tog']), lay);
+  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'nr-tog', 'tight']), lay);
   await page.keyboard.press('Escape');
   // the Key: closed on a new board; open, the function is fitted beside it
   check('0.18.0 the Key starts closed', (await fbq(page, '.legend .lg').count()) === 0);
@@ -488,7 +515,8 @@ test('0.18.1 phone: the bottom bar\'s menus open above it, and a panel ends abov
   await openFn(page, /garage/i);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(800);
-  const box = (sel) => page.evaluate((s) => { const e = document.querySelector('functions-board').shadowRoot.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; }, sel);
+  // (as it is painted: the frame's own measuring done)
+  const box = (sel) => page.evaluate(async (s) => { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const e = document.querySelector('functions-board').shadowRoot.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; }, sel);
   for (const act of ['layout-menu', 'add-menu']) {
     await fbq(page, `.tools [data-act="${act}"]`).click();
     const [m, t, b] = [await box('.menu'), await box('.tools'), await box('.board')];
@@ -499,6 +527,14 @@ test('0.18.1 phone: the bottom bar\'s menus open above it, and a panel ends abov
   await fbq(page, '.menu [data-act="hl"]').click();
   check('0.18.1 ... and so does a menu it opens (Arrows…)', !!(await box('.menu')) && (await box('.menu')).bottom <= (await box('.tools')).top);
   await page.keyboard.press('Escape');
+  // the narrowest phone: a line too long for it wraps, and the menu keeps off both edges
+  await page.setViewportSize({ width: 360, height: 800 });
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await el(page, (b) => { b._menuEl.querySelector('.mi span').textContent = 'Draw the arrows of a lookup table only when the box they belong to is selected'; });
+  const at = await until(async () => { const [m, t, b] = [await box('.menu'), await box('.tools'), await box('.board')]; return m && m.bottom <= t.top && m.left - b.left >= 6 && b.right - m.right >= 6 ? { m, t, b } : null; }, 2000).catch(() => null);
+  check('0.39.0b10 a menu that grows as it stands there stays over the bar, clear of both edges of the screen', !!at, [await box('.menu'), await box('.tools')]);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
   // a phone's gesture bar makes the bar taller (its safe area): the board makes room for all of it
   await el(page, (b) => { b._$.tools.style.paddingBottom = '40px'; b._barRoom(); });
   await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
@@ -530,12 +566,14 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
   await page.waitForTimeout(300);
   const mid = await look();
   check('0.21.0 narrower: only Undo and Redo shorten to their icons', !mid.compact && all(mid, ['undo', 'redo']), mid);
+  // (0.39.0b7: they are there while there is something to undo, and to redo)
+  await el(page, (b) => { const st = { text: 'x', undo: async () => {}, redo: async () => {} }; b._undoStack.push(st); b._redoStack.push(st); b._renderUndo(); });
   for (const w of [412, 360]) {
     await page.setViewportSize({ width: w, height: 800 });
     await page.waitForTimeout(300);
     const ph = await look();
     // (0.24.0: Undo and Redo moved to the top beside the name, so the bar has room for Tune)
-    check(`0.21.0 phone (${w} px): the words sit under the icons, Undo and Redo as icons, nothing scrolled out of sight`, ph.compact && all(ph, ['undo', 'redo']) && ph.over <= 0, ph);
+    check(`0.21.0 phone (${w} px): the words sit under the icons, Undo and Redo as icons, nothing scrolled out of sight`, ph.compact && all(ph, ['undo', 'redo', 'lens:now']) && ph.over <= 0, ph);
     check(`0.24.0 phone (${w} px): Undo and Redo at the top with the function's name (0.37.0: on a line under it when there's no room beside it), inside the screen`, ph.top, ph);
   }
   await fbq(page, '.tools [data-act="pause"]').click();
@@ -599,7 +637,8 @@ test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
   check('0.23.2 an On opening snapshot of an unchanged home isn\'t kept twice, but is marked checked', two.a.stored && !two.b.stored && two.b.snapshot.id === two.a.snapshot.id && two.b.snapshot.checked >= two.a.snapshot.at, two);
   await el(page, (bb) => bb._snapOpen());
   const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.page.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
-  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /nothing had changed by/.test(rowText || ''), rowText);
+  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /nothing had changed by/i.test(rowText || ''), rowText);
+  check('0.39.0b10 ... its second line begins as a sentence does', /Nothing had changed by/.test(rowText || ''), rowText);
   check('0.23.2 click away, Node-RED, checked: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -656,7 +695,7 @@ test('0.37.0 The registry: the trace reports calls between parts in order, and e
   const unknown = fromParts.filter((x) => { const [from, rest] = x.split('>'), [to, m] = rest.split('.'); return !((USES[from] || {})[to] || []).includes(m) || !offered(to).includes(m); });
   check('0.37.0 every call a part made into another during a tour of the board is in the map (its use logged, the method offered)', fromParts.length > 60 && new Set(fromParts.map((x) => x.split('>')[0])).size >= 8 && unknown.length === 0, { n: fromParts.length, parts: new Set(fromParts.map((x) => x.split('>')[0])).size, unknown: unknown.slice(0, 10) });
   // 0.37.0 (b8) each part plugs itself in: its state, its buttons, its pages. Core names none of them
-  const plugged = await el(page, (b) => ({ n: b._plugs().length, parts: b._plugs().every((g) => typeof g.part === 'string'), state: ['_tune', '_probs', '_checkRes', '_watch', '_pick', '_tw', '_monSubs', '_testLog', '_secView', '_dbgSeq'].filter((k) => b[k] === undefined),
+  const plugged = await el(page, (b) => ({ n: b._plugs().length, parts: b._plugs().every((g) => typeof g.part === 'string'), state: ['_tune', '_probs', '_chkConfs', '_watch', '_pick', '_tw', '_monSubs', '_testLog', '_secView', '_dbgSeq'].filter((k) => b[k] === undefined),
     tables: Object.keys(b._actionTables()).join(), mine: typeof b.plug }));
   check('0.37.0 each part plugs itself into the board: its state is made when the board starts, and its buttons\' table is under its own name beside core\'s three',
     plugged.n >= 20 && plugged.parts && plugged.state.length === 0 && /^canvas,drawer,dialogs,/.test(plugged.tables) && /\btune\b/.test(plugged.tables) && /\bfunctions\b/.test(plugged.tables) && plugged.mine === 'undefined', plugged);
@@ -679,7 +718,7 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
   await el(page, (b) => b._loadRegistries());
 
   // Labels: the list, a label, its merge, each an address; no dialog
-  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await toTool(page, 'lm-open');
   await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
   const lm = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, inert: b._$.vp.inert }));
   check('0.37.0 Labels opens as a page at its own address, not a dialog: its name in the bar, its place marked in the column',
@@ -714,7 +753,7 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
   await el(page, async (b) => { await b._snaps.take('named', { name: 'Before the change' }); });
   const sid = fake.snaps[fake.snaps.length - 1].meta.id;
   await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
-  await fbq(page, '.lnav [data-act="snap-open"]').click();
+  await toTool(page, 'snap-open');
   await fbq(page, `.page .snapdlg [data-act="snap-plan"][data-id="${sid}"]`).waitFor({ timeout: 10000 });
   check('0.37.0 Snapshots opens as a page at its own address', (await el(page, (b) => b._$.modal.hidden && b._$.title.textContent.trim())) === 'Snapshots' && (await at()) === '/functions/-/snapshots', await at());
   await fbq(page, `.page .snapdlg [data-act="snap-plan"][data-id="${sid}"]`).click();
@@ -825,9 +864,9 @@ test('0.36.9 a page older than the integration says to reload, and says it again
 test('0.36.7 a save that fails is tried again by itself, and at once when the connection comes back', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);
-  page.allowFail = [/functions_board\/set_layout/];
+  page.allowFail = [/functions_board\/change/];
   let refused = 0;
-  const refuse = () => { fake.answers = { 'functions_board/set_layout': () => { refused++; throw { code: 'timeout', message: 'no answer' }; } }; };
+  const refuse = () => { fake.answers = { 'functions_board/change': () => { refused++; throw { code: 'timeout', message: 'no answer' }; } }; };
   const move = (dx) => el(page, (b, dx) => { const L = b._layout(b._model.label), k = [...b._model.nodes.keys()].sort()[0], n = b._model.nodes.get(k), was = L.nodes[k] || { x: n.x, y: n.y }; L.nodes[k] = { x: was.x + dx, y: was.y }; b._save(); return [k, L.nodes[k].x]; }, dx);
   const stored = (k) => { const L = (fake.store.data.layouts || {})[label]; return L && L.nodes && L.nodes[k] ? L.nodes[k].x : null; };
   refuse();
@@ -870,6 +909,20 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   }, garage);
   check('0.37.0 on a phone, in the app, with a long name: Board | List and Undo, Redo are whole and inside the screen, nothing runs off its edge', hdr.sw[0] >= 0 && hdr.sw[1] <= hdr.w && hdr.ur[0] >= 0 && hdr.ur[1] <= hdr.w && hdr.over <= 0, hdr);
   check('0.37.0 ... and the name has the line to itself', hdr.name >= 150, hdr);
+  // (0.39.0b10: with something to undo, the icon went on every phone, and only from 416 px up did that keep the header on one line)
+  const ico = async (w, app = true) => {
+    await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(300);
+    return el(page, (b, app) => {
+      const bd = b._$.board, u = b._$.urtop.querySelector('[data-act="undo"]'), was = u.disabled, mid = (x) => { const r = x.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+      if (app) bd.classList.add('m-panel', 'narrow'); u.disabled = false;
+      const out = { icon: !!b._$.title.querySelector(':scope>ha-icon').offsetWidth, one: Math.abs(mid(b._$.title.querySelector('.ttl')) - mid(b._$.viewsw)) < 12 };
+      bd.classList.remove('m-panel', 'narrow'); u.disabled = was;
+      return out;
+    }, app);
+  };
+  const [gone, kept] = [{ icon: false, one: true }, { icon: true, one: false }], icons = [await ico(430), await ico(390), await ico(390, false), await ico(360, false)];
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
+  check('0.39.0b10 ... and with something to undo its icon gives way only where that keeps all of it on one line, with Home Assistant\'s menu button in it and without', JSON.stringify(icons) === JSON.stringify([gone, kept, gone, kept]), icons);
   // Home health: a conflict's row (long words, a long button, a menu) keeps its words readable
   const st = (entity_id, to) => ({ trigger: 'state', entity_id, to });
   const lamp = (svc) => ({ action: 'light.' + svc, target: { entity_id: 'light.hh_lamp' } });
@@ -882,13 +935,18 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   await el(page, (b) => b._hhOpen());
   const row = await until(() => el(page, (b) => { const r = b._$.page.querySelector('.fbsec[data-key="conf"] .fbrow'); if (!r) return null; const m = r.querySelector('.fbrm').getBoundingClientRect(), a = r.querySelector('.fbra').getBoundingClientRect(), bx = r.getBoundingClientRect(); return { words: Math.round(m.width), h: Math.round(bx.height), under: a.top >= m.bottom - 1, inside: a.right <= bx.right + 1 && a.left >= bx.left - 1 }; }), 30000);
   check('0.37.0 Home health on a phone: a conflict\'s words keep their room, its buttons on a line of their own under them', !!row && row.words >= 200 && row.h < 600 && row.under && row.inside, row);
+  // (0.39.0b10) a row made of a name, what it has and two buttons, as Labels has: its words keep their room too, and the rest is behind a ⋮
+  await el(page, (b) => b._showPage({ page: 'labels', parts: [] }));
+  const lm = await until(() => el(page, (b) => { const l = [...b._$.page.querySelectorAll('.lmrow')]; return l.length ? l.map((r) => [Math.round(r.querySelector('.fbrm').getBoundingClientRect().width), !!r.querySelector('[data-act="lm-more"]')]) : null; }), 8000).catch(() => []);
+  check('0.39.0b10 Labels on a phone: a row\'s words keep their room beside its buttons', lm.length > 1 && lm.every(([w]) => w >= 200), lm);
+  check('0.39.0b10 ... and each has its ⋮', lm.length > 1 && lm.every(([, m]) => m), lm);
   await el(page, (b) => b._open(b._data.ui.current));
   await fbq(page, '.outline .olrow').first().waitFor({ timeout: 15000 });
   // the left column has the import again
   const nav = await el(page, (b) => [...b._$.list.querySelectorAll('.lnav [data-act]')].map((x) => x.dataset.act));
-  check('0.37.0 Sort into functions (the import) is in the left column, after Home', nav.indexOf('import') === nav.indexOf('go-home') + 1 && nav.includes('hh-open'), nav);
+  check('0.37.0 Sort into functions (the import) is in the left column, in sight, after Home and the Map (0.39.0)', nav.slice(0, 3).join() === 'go-home,fm-open,import' && nav.includes('hh-open'), nav);
   // the sandbox: saved checks are a tab; Save as a check is beside Undo once something was done
-  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
+  await el(page, (b, label) => fbSeed(b, label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
   await el(page, (b) => b._lensGo('sandbox'));
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
@@ -903,8 +961,8 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   const tl = await until(() => el(page, (b) => { const d = b._$.drawer, s = d.querySelector('.sbrec [data-act="chk-save"]'), t = d.querySelector('.sbtl').getBoundingClientRect(), dr = d.getBoundingClientRect(); return s ? { save: !s.disabled, part: Math.round(100 * t.height / dr.height) } : null; }), 8000);
   check('0.37.0 something done: Save as a check is beside Undo, and the timeline has a good part of the screen', !!tl && tl.save && tl.part >= 30, tl);
   await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
-  const cks = await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'), r = p.querySelector('.ckr'); return r && !r.classList.contains('ck-none') ? { shown: !p.hidden, cls: r.className, words: Math.round(r.querySelector('.fbrm').getBoundingClientRect().width), btns: [...p.querySelectorAll('.fchead button')].map((x) => x.dataset.act + (x.disabled ? '-' : '')).join(), acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() } : null; }), 15000);
-  check('0.37.0 the Checks tab lists each check with how it does now, Run and Replay, and Save as a check, Run all and Import above', !!cks && cks.shown && /ck-ok/.test(cks.cls) && cks.btns === 'chk-save,chk-run,chk-import' && cks.acts === 'chk-run,chk-replay,chk-more', cks);
+  const cks = await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'), r = p.querySelector('.ckr'); return r && !r.classList.contains('ck-none') ? { shown: !p.hidden, cls: r.className, words: Math.round(r.querySelector('.rsm').getBoundingClientRect().width), btns: [...p.querySelectorAll('.fbb')].filter((x) => !x.closest('.ckr')).map((x) => x.dataset.act + (x.disabled ? '-' : '')).join(), acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() } : null; }), 15000);
+  check('0.37.0 the Checks tab lists each check with how it does now; over them Save as a check and Run, under them the ways to more', !!cks && cks.shown && /ck-ok/.test(cks.cls) && cks.btns === 'chk-save,chk-run,rules-edit,chk-explore,chk-import' && cks.acts === 'chk-fold,chk-more', cks);
   check('0.37.0 ... a check\'s words keep their room on a phone: its buttons go under them', !!cks && cks.words >= 220, cks);
   // what stays put has a solid ground and casts an edge onto what scrolls under it
   const pin = await el(page, (b) => { const cs = (q) => { const x = b._$.drawer.querySelector(q); return x ? getComputedStyle(x) : null; }; const t = cs('.sbtabs'), h = cs('.dhead'); return { tabs: t && t.boxShadow !== 'none' && t.position === 'relative', head: h && h.boxShadow !== 'none', pane: cs('.sbchk').boxShadow }; });
@@ -957,10 +1015,12 @@ test('0.37.0 a phone\'s header is two rows: the name\'s row, and the counts with
   const hd = await rows();
   if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/hdr-phone.png' });
   check('0.37.0 on a phone the header\'s first row is the list button, the function\'s icon, its name and its menu, on one line', hd.n1 === 4 && hd.s1 <= 3, hd);
-  check('0.37.0 ... its second the counts at the left and Board | List, Undo and Redo at the right, on one line under it', hd.n2 === 5 && hd.s2 <= 3 && hd.under >= 24 && hd.two.off.r <= hd.two.prob.l && hd.two.prob.r <= hd.two.view.l && hd.two.view.r <= hd.two.undo.l, hd);
+  check('0.37.0 ... its second the counts at the left and Board | List and Undo at the right, on one line under it (0.39.0b7: Redo when there is something to redo)', hd.n2 === 4 && !hd.two.redo && hd.s2 <= 3 && hd.under >= 24 && hd.two.off.r <= hd.two.prob.l && hd.two.prob.r <= hd.two.view.l && hd.two.view.r <= hd.two.undo.l, hd);
   check('0.37.0 ... nothing off the screen\'s edge, and the count of automations off in fewer words', hd.left >= 0 && hd.right <= hd.W && /1 of \d+ off/.test(hd.short), hd);
   // the list: Find, the order, how many and the ? on one line
   await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  // (0.39.0b7: behind the jump bar's first button)
+  await fbq(page, '.outline .oljump [data-act="ol-find"]').click();
   await fbq(page, '.outline .olhead .olq').waitFor({ timeout: 10000 });
   const oh = await el(page, (b) => {
     const h = b._$.outline.querySelector('.olhead'), W = b._$.board.clientWidth;
@@ -1050,7 +1110,7 @@ test('0.38.0 what is made in an editor while the board is away joins the functio
 test('0.38.0rc9 the Blueprints page: each blueprint, its YAML, a download and Home Assistant\'s import', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await page.evaluate(() => { window.__fbOpened = []; window.open = (u) => { window.__fbOpened.push(u); return null; }; });
-  await fbq(page, '.lnav [data-act="bp-open"]').click();
+  await toTool(page, 'bp-open');
   await fbq(page, '.page .bplist .fbsec').first().waitFor({ timeout: 8000 });
   const shown = await el(page, (b) => [...b._$.page.querySelectorAll('.bplist .fbsec')].map((x) => ({ name: x.querySelector('h4').textContent, say: x.querySelector('.bpsay p').textContent.length, acts: [...x.querySelectorAll('.bpacts [data-act]')].map((y) => y.dataset.act).filter((a) => a !== 'bp-more'), more: !!x.querySelector('[data-act="bp-more"]') })));
   check('0.38.0rc9 the Blueprints page lists every blueprint with what it does and its three actions, Home and away first, from the column',
@@ -1121,6 +1181,30 @@ test('0.38.0rc25 The GUI looked over: a page covers the canvas whole and a messa
   await ctx.close();
 });
 
+// 0.39.0b3 in Home Assistant's phone app the page is drawn edge to edge, and Home Assistant pads a custom panel by the safe
+// areas the app hands it. The board was as tall as the screen under that padding, so the page scrolled: the header went off the
+// top with a scroll of the list, and the toolbar was cut at rest (found on a real phone). What Home Assistant's own frontend
+// does is held in tests/e2e/regress.test.js; here its padding is played on the fake
+test('0.39.0 In the phone app\'s safe areas the board is as tall as what is left: the page can\'t scroll its header away', async ({ browser }) => {
+  const { page } = await imported(browser, { viewport: { width: 412, height: 860 } });
+  await openFn(page, /garage/i);
+  const fit = () => el(page, (b) => { const r = (q) => { const x = b.shadowRoot.querySelector(q); return x ? x.getBoundingClientRect() : null; }, bar = r('.bar'), tb = r('.tbar, .toolbar, .fbar, .dock'), brd = r('.board');
+    return { vh: window.innerHeight, page: document.documentElement.scrollHeight, board: [Math.round(brd.top), Math.round(brd.bottom)], bar: bar ? Math.round(bar.top) : null }; });
+  const f0 = await fit();
+  await page.evaluate(() => { const h = document.documentElement, host = document.querySelector('functions-board').parentElement; h.style.setProperty('--safe-area-inset-top', '40px'); h.style.setProperty('--safe-area-inset-bottom', '24px'); host.style.paddingTop = '40px'; host.style.paddingBottom = '24px'; host.style.boxSizing = 'content-box'; });
+  await page.waitForTimeout(400);
+  const f1 = await fit();
+  check('0.39.0 with no safe areas the board is as tall as the screen', f0.page === f0.vh && f0.board.join() === `0,${f0.vh}` && f0.bar === 0, f0);
+  check('0.39.0 under Home Assistant\'s padding for the app\'s safe areas the page is no taller than the screen: nothing to scroll the header off with', f1.page === f1.vh && f1.board.join() === `40,${f1.vh - 24}` && f1.bar === 40, f1);
+  // and a scroll asked of the page moves nothing
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await page.mouse.move(200, 300); await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(300);
+  const f2 = await fit(), y = await page.evaluate(() => window.scrollY);
+  check('0.39.0 ... and a scroll asked of the page leaves the header where it is', y === 0 && f2.bar === 40, { y, f2 });
+  done();
+});
+
 test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on one line, groups with room, no empty band', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { viewport: { width: 412, height: 860 } });
   await openFn(page, /garage/i);
@@ -1129,7 +1213,7 @@ test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on o
   await el(page, (b) => b._openDebug());
   await fbq(page, '.drawer .dflt [role="tab"]').first().waitFor({ timeout: 8000 });
   const t = await tops('.drawer .dflt [role="tab"]');
-  check('0.38.0rc25 phone: History\'s five kinds are on one line', t.length === 5 && Math.max(...t) - Math.min(...t) < 4, t);
+  check('0.38.0rc25 phone: History\'s kinds are on one line (six since 0.39.0)', t.length === 6 && Math.max(...t) - Math.min(...t) < 4, t);
   await el(page, (b) => b._closeDrawer());
   await el(page, (b) => b._deleteItemDialog('automation.garage_left_open'));
   await fbq(page, '.modal .dftr .fbb-danger').waitFor({ timeout: 8000 });
@@ -1156,6 +1240,10 @@ test('0.38.0rc25 The GUI looked over on a phone: buttons at the right, tabs on o
   await until(() => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'); return (t && t.scrollHeight > t.clientHeight + 40) || null; }), 8000);
   const find = await el(page, (b) => Math.round(b._$.drawer.querySelector('.tfind').getBoundingClientRect().height));
   check('0.38.0rc25 phone: the search box in a function\'s Edit isn\'t squeezed by what is under it', find >= 38, find);
+  await el(page, (b) => b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')));
+  await fbq(page, '.drawer .tune .tjump').waitFor({ timeout: 8000 }).catch(() => null);
+  const jump = await until(() => el(page, (b) => { const t = b._$.drawer.querySelector('.tune'), j = t && t.querySelector('.tjump'); return j && t.scrollHeight > t.clientHeight + 40 ? Math.round(j.getBoundingClientRect().height) : null; }), 8000);
+  check('0.39.0b10 phone: ... nor the ways to its parts, in the Edit of an automation', jump >= 38, jump);
   check('0.38.0rc25 looked over on a phone: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -1206,12 +1294,12 @@ test('0.38.0rc25 Five things said better: Paused by the name, Make active first,
   // Sort into functions opens on the groups
   await el(page, (b) => b._openManager());
   await until(() => el(page, (b) => (b._$.page.querySelector('.mgr .mgh') ? 1 : null)), 20000);
-  const so = await el(page, (b) => { const d = b._$.page.querySelector('.mgr .fbfold'), g = b._$.page.querySelector('.mgr .mgh'), i = b._$.page.querySelector('.mintro'); return { open: d && d.open, how: d ? /belong|trigger, change or call/.test(d.textContent) : null, gap: Math.round(g.getBoundingClientRect().top - i.getBoundingClientRect().top) }; });
+  const so = await el(page, (b) => { const d = b._$.page.querySelector('.mgr .fbfold'), g = b._$.page.querySelector('.mgr .mgh, .mgr .cand.left'), i = b._$.page.querySelector('.mintro'); return { open: d && d.open, how: d ? /belong|trigger, change or call/.test(d.textContent) : null, gap: Math.round(g.getBoundingClientRect().top - i.getBoundingClientRect().top) }; });
   check('0.38.0rc25 Sort into functions opens on the groups: how they are made is folded over them', so.open === false && so.how && so.gap < 160, so);
   // Home health: the part that lists helpers and blueprints says neither alone
   await el(page, (b) => b._showPage({ page: 'health', parts: ['unused'] }));
   await until(() => el(page, (b) => (b._$.page.querySelector('.fbsec[data-key="orph"]') ? 1 : null)), 20000);
-  const hh = await el(page, (b) => { const n = b._hh.res.orphans.length, m = b._hh.res.blueprints.length; b._hh.res.looked.complete = true; if (!n) b._hh.res.orphans = ['input_boolean.a_forgotten']; if (!m) b._hh.res.blueprints = [{ dom: 'script', path: 'x/y.yaml', name: 'Y' }]; b._hhDraw(); const s = b._$.page.querySelector('.fbsec[data-key="orph"]'); return { name: s.getAttribute('aria-label'), subs: [...s.querySelectorAll('.hhsub')].map((x) => x.textContent) }; });
+  const hh = await el(page, (b) => { const n = b._hh.res.orphans.length, m = b._hh.res.blueprints.length; b._hh.res.looked.complete = true; if (!n) b._hh.res.orphans = ['input_boolean.a_forgotten']; if (!m) b._hh.res.blueprints = [{ dom: 'script', path: 'x/y.yaml', name: 'Y' }]; b._hhDraw(); const s = b._$.page.querySelector('.fbsec[data-key="orph"]'); return { name: s.getAttribute('aria-label') || s.querySelector('h4').firstChild.textContent.trim(), subs: [...s.querySelectorAll('.hhsub')].map((x) => x.textContent) }; });
   check('0.38.0rc25 Home health: Nothing uses, with helpers and blueprints each under their own heading and count', hh.name === 'Nothing uses' && hh.subs.length === 2 && /^\d+ helpers? nothing uses$/.test(hh.subs[0]) && /^\d+ blueprints? nothing uses$/.test(hh.subs[1]), hh);
   check('0.38.0rc25 five things: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -1271,6 +1359,49 @@ test('0.38.0rc25 Another language picked while the board is reading: it starts a
   }
   check('0.38.0rc25 another language: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
+});
+
+// 0.39.0b10 a message stood in the middle at the bottom: over Edit's Save, the sandbox's step buttons, a panel's last row
+test('0.39.0 A message stands clear of what is at the bottom, and of a panel, on a wide screen and on a phone', async ({ browser }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const over = (what) => el(page, (b, sels) => { const t = b._$.toast, r = t.getBoundingClientRect(), hit = (x) => { const q = x.getBoundingClientRect(); return q.width > 1 && q.height > 1 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }; return { shown: !t.hidden && r.height > 10, on: sels.filter((s) => [...b.shadowRoot.querySelectorAll(s)].some(hit)), in: r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, w: Math.round(r.width) }; }, what);
+  const say = async () => { await el(page, (b) => b._toast('Something was saved', [{ text: 'Undo', fn: () => {} }])); await page.waitForTimeout(400); };
+  const BOTTOM = ['.drawer .tfoot', '.zoom', '.tools', '.drawer .sbstep', '.litbar'];
+  await el(page, (b) => { b._select('automation.garage_left_open'); b._inspShow(); });
+  await until(() => el(page, (b) => b._inspBox() || null), 5000);
+  await say();
+  const a = await over(BOTTOM.concat('.drawer'));
+  check('0.39.0b10 beside a panel: in the part of the board it leaves, over nothing that can be pressed', a.shown && a.in && a.on.length === 0, a);
+  await el(page, (b) => { b._select(null); b._closeDrawer(); return b._openFnTune(); });
+  await fbq(page, '.drawer .tfoot').waitFor();
+  await say();
+  const c = await over(BOTTOM);
+  check('0.39.0b10 over Edit: clear of its foot, where Save is', c.shown && c.in && c.on.length === 0, c);
+  await page.setViewportSize({ width: 412, height: 880 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  await say();
+  const d = await over(BOTTOM);
+  check('0.39.0b10 ... on a phone too, and over the bar at the bottom', d.shown && d.in && d.on.length === 0, d);
+  check('0.39.0b10 a message’s place: no errors', page.logs.length === 0, page.logs);
+  await page.context().close();
+});
+
+test('0.39.0b16 What an area holds changed elsewhere: the board reads it, though nothing of it is a box here', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await until(() => el(page, (b) => (b._model && !b._busyLoading) || null), 5000);
+  await sleep(1500);
+  const id = await el(page, (b) => b._ents.map((e) => e.entity_id).find((k) => /^light\./.test(k) && !b._model.nodes.has(k))), area = fake.areas[0].area_id, was = await el(page, (b, k) => b._entMap.get(k).area_id || null, id);
+  const reads = () => fake.calls.filter((c) => c.type === 'config/entity_registry/list').length, n0 = reads();
+  await ws(page, { type: 'config/entity_registry/update', entity_id: id, icon: 'mdi:lamp' });
+  await sleep(1800);
+  const n1 = reads();
+  await ws(page, { type: 'config/entity_registry/update', entity_id: id, area_id: area });
+  const now = await until(() => el(page, (b, a) => ((b._entMap.get(a[0]) || {}).area_id === a[1] ? a[1] : null), [id, area]), 6000);
+  check('0.39.0b16 an entity put in an area elsewhere is read again, no box of it here', !!id && was !== area && now === area, [id, was, now]);
+  check('0.39.0b16 ... and another icon for it isn\'t worth that', n1 === n0, [n0, n1]);
+  check('0.39.0b16 what an area holds: no errors', page.logs.length === 0, page.logs);
 });
 
 test.afterAll(() => done());

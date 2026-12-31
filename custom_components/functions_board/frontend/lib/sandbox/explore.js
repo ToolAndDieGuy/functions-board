@@ -1,7 +1,6 @@
-// The sandbox: what runs reached (coverage), everything a person could do here tried one by one (Explore), and the line a
+// The sandbox: what runs reached (coverage), everything a person could do here as steps (what Explore tries: reach.js), and the line a
 import { SBX_PRESS, toList } from '../constants.js';
 import { T } from '../i18n.js';
-import { sbxDoStep } from './checks.js';
 import { sbxPressAttrs } from './devices.js';
 
 // step is drawn along on the board.
@@ -11,51 +10,52 @@ import { sbxPressAttrs } from './devices.js';
 // say(kind, x) → words for it
 export function sbxCoverage(engs, items, say) {
   const out = [];
-  const reached = (x) => engs.some((e) => e.hit.has(x));
-  const res = (x) => engs.reduce((acc, e) => { const r = e.cres.get(x) || {}; Object.keys(r).forEach((k) => { if (r[k]) acc[k] = true; }); return acc; }, {});
   items.forEach(({ id, cfg }) => {
     if (!cfg || typeof cfg !== 'object') return;
+    // (0.39.0b16: by Home Assistant's own names for the places in a config, as its traces have them: engine.js, reach)
+    const at = engs.map((e) => e.reach[id] || {}), reached = (p) => at.some((r) => r[p]), was = (p, i) => at.some((r) => r[p] && r[p][i]);
     const push = (path, kind, x, extra) => out.push(Object.assign({ id, path, kind, text: say ? say(kind, x) : '' }, extra));
-    const cond = (c, path) => { const r = res(c); push(path, 'cond', c, { t: !!r.t, f: !!r.f, hit: !!(r.t || r.f) }); };
+    const cond = (c, path) => { const t = was(path, 0), f = was(path, 1); push(path, 'cond', c, { t, f, hit: t || f }); };
     const conds = (list, path) => toList(list).forEach((c, i) => { if (c && typeof c === 'object') cond(c, `${path}/${i}`); });
     const acts = (list, path) => toList(list).forEach((a, i) => {
       if (!a || typeof a !== 'object' || Array.isArray(a) || a.enabled === false) return;
-      const at = `${path}/${i}`;
-      if (typeof a.condition === 'string' || a.and || a.or || a.not) { cond(a, at); return; }
-      push(at, 'action', a, { hit: reached(a) });
+      const p = `${path}/${i}`;
+      if (typeof a.condition === 'string' || a.and || a.or || a.not) { cond(a, p); return; }
+      push(p, 'action', a, { hit: reached(p) });
       if (a.choose) {
-        toList(a.choose).forEach((o, j) => { if (!o) return; conds(o.conditions, `${at}/choose/${j}/if`); push(`${at}/choose/${j}`, 'option', o, { hit: reached(o) }); acts(o.sequence, `${at}/choose/${j}`); });
-        if (a.default) { push(`${at}/default`, 'branch', a, { hit: !!res(a).default, branch: 'default' }); acts(a.default, `${at}/default`); }
+        toList(a.choose).forEach((o, j) => { if (!o) return; conds(o.conditions, `${p}/choose/${j}/conditions`); push(`${p}/choose/${j}`, 'option', o, { hit: reached(`${p}#${j}`) }); acts(o.sequence, `${p}/choose/${j}/sequence`); });
+        if (a.default) { push(`${p}/default`, 'branch', a, { hit: reached(`${p}#default`), branch: 'default' }); acts(a.default, `${p}/default`); }
       }
       if (a.if) {
-        conds(a.if, `${at}/if`);
-        push(`${at}/then`, 'branch', a, { hit: !!res(a).then, branch: 'then' }); acts(a.then, `${at}/then`);
-        if (a.else) { push(`${at}/else`, 'branch', a, { hit: !!res(a).else, branch: 'else' }); acts(a.else, `${at}/else`); }
+        conds(a.if, `${p}/if/condition`);
+        push(`${p}/then`, 'branch', a, { hit: reached(`${p}#then`), branch: 'then' }); acts(a.then, `${p}/then`);
+        if (a.else) { push(`${p}/else`, 'branch', a, { hit: reached(`${p}#else`), branch: 'else' }); acts(a.else, `${p}/else`); }
       }
-      if (a.repeat) { conds(a.repeat.while, `${at}/while`); conds(a.repeat.until, `${at}/until`); acts(a.repeat.sequence, `${at}/repeat`); }
-      if (a.sequence) acts(a.sequence, `${at}/seq`);
-      if (a.parallel) toList(a.parallel).forEach((b, j) => acts(b && b.sequence !== undefined ? b.sequence : b, `${at}/par/${j}`));
+      if (a.repeat) { conds(a.repeat.while, `${p}/repeat/while`); conds(a.repeat.until, `${p}/repeat/until`); acts(a.repeat.sequence, `${p}/repeat/sequence`); }
+      if (a.sequence) acts(a.sequence, `${p}/sequence`);
+      if (a.parallel) toList(a.parallel).forEach((b, j) => acts(b && b.sequence !== undefined ? b.sequence : b, `${p}/parallel/${j}/sequence`));
     });
     if (/^automation\./.test(id)) {
-      toList(cfg.triggers != null ? cfg.triggers : cfg.trigger).forEach((t, i) => { if (t && typeof t === 'object' && t.enabled !== false) push(`t/${i}`, 'trigger', t, { hit: engs.some((e) => e.fired.has(id + '#' + i)) }); });
-      conds(cfg.conditions != null ? cfg.conditions : cfg.condition, 'c');
-      acts(cfg.actions != null ? cfg.actions : cfg.action, 'a');
-    } else acts(cfg.sequence, 'a');
+      toList(cfg.triggers != null ? cfg.triggers : cfg.trigger).forEach((t, i) => { if (t && typeof t === 'object' && t.enabled !== false) push(`trigger/${i}`, 'trigger', t, { hit: reached(`trigger/${i}`) }); });
+      conds(cfg.conditions != null ? cfg.conditions : cfg.condition, 'condition');
+      acts(cfg.actions != null ? cfg.actions : cfg.action, 'action');
+    } else acts(cfg.sequence, 'sequence');
   });
   return out;
 }
-// ---- the explorer (0.11.2): from the same start, each thing you could do on its own (every value Set offers, every
-// press, webhook, tag, sentence, Home Assistant starting, and a day with nothing done), then the clock run on to
-// what that set going, up to a day. For each: what started, what was called, what changed. Then what looks wrong:
-// automations nothing started, conditions never true, two automations fighting over one entity, loops, calls
-// whose effect it doesn't know. mk() → a new engine, not started; o: { max, onProgress(i, n), stopped() }
+// ---- what could be done to a function, each thing as a step (0.11.2; 0.39.0: what Explore's search starts from, reach.js):
+// every value Set offers, every press, webhook, tag, sentence, Home Assistant starting, and a day with nothing done
+const asVal = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? parseFloat(x) : x === 'true' ? true : x === 'false' ? false : x);
+// a state it can be set to, or a value of one of its attributes (x: { id, attr }), as a step; and what such a step sets, as one name
+export const setStep = (x, v) => (x.attr ? { op: 'set', id: x.id, state: null, attrs: { [x.attr]: asVal(v) } } : { op: 'set', id: x.id, state: v });
+export const setKey = (s) => (s.attr ? `${s.id}|${s.attr}` : s.attrs && s.state == null ? `${s.id}|${Object.keys(s.attrs).sort().join()}` : s.id);
+export const runStep = (x) => ({ op: 'run', id: x.id, conds: true, ti: null, vars: x.vars || {} });
 export function sbxTries(ins, iso) {
-  const asVal = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? parseFloat(x) : x === 'true' ? true : x === 'false' ? false : x);
   const out = [{ step: { op: 'advance', ms: 864e5 }, what: T('sbx_x_day') }];
   ins.ents.forEach((x) => x.vals.forEach((v) => {
     const press = v.v.startsWith(SBX_PRESS), type = press ? v.v.slice(SBX_PRESS.length) : '';
     const step = press ? { op: 'set', id: x.id, state: null, press: true, attrs: sbxPressAttrs(v.v) }
-      : x.attr ? { op: 'set', id: x.id, state: null, attrs: { [x.attr]: asVal(v.v) } } : { op: 'set', id: x.id, state: v.v };
+      : setStep(x, v.v);
     out.push({ step, what: T('sbx_x_set', { id: x.id, v: press ? (type || T('sbx_press_now')) : (x.attr ? x.attr + ' ' : '') + v.v }) });
   }));
   ins.presses.forEach((x) => out.push({ step: { op: 'press', key: x.key }, what: x.label }));
@@ -63,59 +63,11 @@ export function sbxTries(ins, iso) {
   ins.hooks.forEach((x) => out.push({ step: { op: 'webhook', id: x.id, method: x.methods[0] || 'POST', data: {} }, what: T('sbx_webhook_called', { id: x.id }) }));
   ins.tags.forEach((x) => out.push({ step: { op: 'tag', tag: x }, what: T('sbx_tag_scanned', { tag: x }) }));
   ins.cals.forEach((x) => x.events.forEach((ev) => out.push({ step: { op: 'calendar', id: x.id, event: ev, summary: T('sbx_cal_summary') }, what: `${x.id}: ${ev}` })));
+  (ins.events || []).forEach((x) => out.push({ step: { op: 'event', type: x.type, data: x.data }, what: T('sbx_x_event', { type: x.type }) }));
+  (ins.mqtt || []).forEach((x) => out.push({ step: { op: 'mqtt', topic: x.topic, payload: x.payload }, what: T('sbx_x_mqtt', { topic: x.topic }) }));
+  (ins.runs || []).filter((x) => !x.inner).forEach((x) => out.push({ step: runStep(x), what: T('sbx_x_run', { name: x.name }) }));
   ins.says.filter((x) => !/\{/.test(x.v)).forEach((x) => out.push({ step: { op: 'say', text: x.v }, what: T('sbx_said', { s: x.v }) }));
   return out;
-}
-export async function sbxExplore(mk, o = {}) {
-  const first = mk();
-  await first.start();
-  const tries = sbxTries(first.inputs()).slice(0, o.max || 200), runs = [], engs = [];
-  for (let i = 0; i < tries.length; i++) {
-    if (o.stopped && o.stopped()) break;
-    const e = mk(), tr = tries[i];
-    await e.start();
-    const from = e.seq;
-    const step = tr.step.press ? { op: 'set', id: tr.step.id, state: e.iso(), attrs: tr.step.attrs } : tr.step;
-    // up to a day from the start, not a day past whatever is due next (something always is: a time trigger, the sun)
-    const end = e.now + 864e5;
-    await sbxDoStep(e, step);
-    for (let k = 0; k < 60 && !e.halted && isFinite(e.nextAt()) && e.nextAt() <= end; k++) await e.toNext();
-    await e.settle();
-    runs.push(sbxExploreRun(e, tr, step, from));
-    engs.push(e);
-    if (o.onProgress) o.onProgress(i + 1, tries.length);
-  }
-  return { runs, engs, flags: sbxFlags(runs, engs, first) };
-}
-// one try: what it started, called and changed, and two automations setting one entity different ways within a minute
-export function sbxExploreRun(e, tr, step, from) {
-  const log = e.log.filter((x) => x.id > from), byId = new Map(e.log.map((x) => [x.id, x]));
-  const setter = (x) => { let c = byId.get(x.cause); for (let k = 0; c && k < 50; k++) { if (c.kind === 'call') return c.key; c = byId.get(c.cause); } return null; };
-  const changes = log.filter((x) => x.kind === 'state' && x.by !== 'you').map((x) => ({ id: x.key, to: x.to, t: x.t, by: setter(x) }));
-  const fights = [];
-  changes.forEach((a, i) => changes.slice(i + 1).forEach((b) => {
-    if (a.id === b.id && a.by && b.by && a.by !== b.by && a.to !== b.to && Math.abs(b.t - a.t) <= 60000 && !fights.some((f) => f.id === a.id)) fights.push({ id: a.id, a: [a.by, a.to], b: [b.by, b.to] });
-  }));
-  return {
-    what: tr.what, step,
-    started: [...new Set(log.filter((x) => x.kind === 'trigger').map((x) => x.key))],
-    calls: log.filter((x) => x.kind === 'call').map((x) => ({ by: x.key, svc: x.svc, ents: x.ents, unknown: !!x.unknown })),
-    changes, fights, loop: !!e.halted,
-  };
-}
-export function sbxFlags(runs, engs, first) {
-  const flags = [], items = [...first.items.values()];
-  const started = new Set(runs.flatMap((r) => r.started)), called = new Set(runs.flatMap((r) => r.calls.flatMap((c) => c.ents)));
-  items.forEach((it) => { if (it.kind === 'automation' && first._on(it) && !started.has(it.id)) flags.push({ kind: 'never', id: it.id }); });
-  items.forEach((it) => { if (it.kind === 'script' && !started.has(it.id) && !called.has(it.id) && !runs.some((r) => r.calls.some((c) => c.svc === it.id))) flags.push({ kind: 'never', id: it.id }); });
-  const cov = sbxCoverage(engs, items.map((it) => ({ id: it.id, cfg: it.cfg })));
-  cov.filter((x) => x.kind === 'cond' && x.f && !x.t).forEach((x) => flags.push({ kind: 'cond_false', id: x.id, path: x.path, cond: x }));
-  runs.forEach((r, i) => r.fights.forEach((f) => flags.push(Object.assign({ kind: 'fight', run: i }, f))));
-  runs.forEach((r, i) => { if (r.loop) flags.push({ kind: 'loop', run: i }); });
-  const unk = new Map();
-  runs.forEach((r, i) => r.calls.forEach((c) => { if (c.unknown && !unk.has(c.svc)) unk.set(c.svc, { kind: 'unknown', svc: c.svc, by: c.by, run: i }); }));
-  unk.forEach((x) => flags.push(x));
-  return flags;
 }
 // a right-angled arrow between two boxes that aren't joined on the board (the flow view's temporary boxes), out of
 // and into the sides the board's own arrows use (left and right; top and bottom when it runs top to bottom).

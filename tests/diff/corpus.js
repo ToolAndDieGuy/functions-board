@@ -486,4 +486,15 @@ module.exports = [
   { name: 'an event starts what listens for it a turn later: one turned off by the run that fires its event', states: {'binary_sensor.b': ['off'], 'timer.tm': ['idle', {duration: '0:00:25'}], 'counter.c': ['0'], 'input_boolean.x': ['off'], 'input_boolean.y': ['on']},
     automations: {a: {triggers: [{trigger: 'event', event_type: 'go'}], actions: [{event: 'go2'}, {action: 'automation.turn_off', target: {entity_id: 'automation.b'}}]}, b: {triggers: [{trigger: 'event', event_type: 'go2'}], actions: [{action: 'input_boolean.toggle', target: {entity_id: 'input_boolean.y'}}]}},
     steps: [{event: 'go'}, {wait: 5}] },
+  // (0.39.0b8, the weekly random homes) turns are counted after the handing out of a change too: a single-mode run waiting for
+  // the broker's answer (four turns) is still running when an event fired in that handing out would start it (one turn)
+  { name: 'a run that published is still running when an event of the same moment would start it', mqtt: M1, states: { ...mqSt(M1), 'binary_sensor.b': ['off'], 'counter.c': ['0'], 'timer.tm': ['idle', { duration: '0:00:25' }] },
+    automations: { a: { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.b', to: 'on' }, { trigger: 'event', event_type: 'timer.started' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.c' } }, { action: 'mqtt.publish', data: { topic: 'r/x', payload: 'ON' } }] },
+      b: { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.b', to: 'on' }], actions: [{ action: 'timer.start', target: { entity_id: 'timer.tm' } }] } },
+    steps: [{ set: 'binary_sensor.b', to: 'on' }, { wait: 40 }] },
+  // an event is handed out as it is fired: what it starts comes before a wait the same change ends, whose run is still running
+  { name: 'an event fired as a change is handed out comes before the wait that change ends', states: { 'binary_sensor.b': ['off'], 'counter.c': ['0'] },
+    automations: { a: { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.b', to: 'on' }], actions: [{ event: 'go2' }] },
+      c: { triggers: [{ trigger: 'event', event_type: 'go' }, { trigger: 'event', event_type: 'go2' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.c' } }, { wait_for_trigger: [{ trigger: 'state', entity_id: 'binary_sensor.b', to: 'on' }], timeout: { seconds: 30 } }] } },
+    steps: [{ event: 'go' }, { set: 'binary_sensor.b', to: 'on' }, { wait: 40 }] },
 ];

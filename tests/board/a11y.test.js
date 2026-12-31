@@ -55,12 +55,12 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.pchip').click(); await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
     await audit(page, 'problems', found);
     // (0.37.0) the function's Checks tab: one check that passes and one that fails, then none
-    await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'a11ok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-      { id: 'a11bad', name: 'Expects the wrong thing', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: {} } }, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
+    await el(page, (b) => fbSeed(b, b._data.ui.current, [{ id: 'a11ok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+      { id: 'a11bad', name: 'Expects the wrong thing', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'], 'cover.garage_door': { state: 'closed', attributes: {} }, 'timer.garage_open': { state: 'idle', attributes: { duration: '0:15:00' } } }, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
     await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="checks"]').click();
     await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.fchk .ckr')]; return (r.length === 2 && r.every((x) => !x.classList.contains('ck-none'))) || null; }), 15000);
     await audit(page, 'the function\'s panel, Checks', found);
-    await el(page, (b) => { b._setChecks(b._data.ui.current, []); b._checksDraw(); b._applyCheckProblems(b._data.ui.current); });
+    await el(page, async (b) => { await fbSeed(b, b._data.ui.current, []); b._checksDraw(); b._applyCheckProblems(b._data.ui.current); });
     await page.waitForTimeout(300);
     await audit(page, 'the function\'s panel, no checks', found);
     await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="problems"]').click();
@@ -153,14 +153,37 @@ test('a11y', async ({ browser }) => {
     });
     await audit(page, 'history', found);
     await fbq(page, '.drawer .dtl .dbrow[data-id="st:a11y"]').click();
-    await fbq(page, '.drawer .dstep .tlbar').waitFor({ timeout: 5000 }); await page.waitForTimeout(900);
+    await fbq(page, '.drawer .dstep [data-act="dbg-why"]').waitFor({ timeout: 5000 }); await page.waitForTimeout(900);
     await audit(page, 'history, a row picked', found);
     await el(page, (b) => { b._clearLit(); b._openDebug({ key: 'automation.garage_left_open', tab: 'run' }); });
-    await fbq(page, '.drawer .dtl .dbold').waitFor({ timeout: 5000 });
+    await fbq(page, '.drawer .dtl .dbend').waitFor({ timeout: 5000 });
     await audit(page, 'history, one piece and its runs', found);
     await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click(); await page.waitForTimeout(300);
     await audit(page, 'history, paused', found);
-    await el(page, (b) => b._closeDrawer());
+    // (0.39.0) the edits and what the checks said, one of each opened; the panel over the whole width; finding anything; the map
+    await el(page, (b) => {
+      const now = Date.now(), lid = b._data.ui.current, ck = (id, why) => ({ id, name: 'Check ' + id, ...(why ? { why } : {}) });
+      b._openDebug();
+      b._fl = { label: lid, days: 90, by: new Map([['e', { busy: false, err: '', items: { 'automation.garage_left_open': [{ id: 'x', name: 'G', cfg: { id: 'x', alias: 'G', triggers: [{ trigger: 'time', at: '05:00:00' }], actions: [] } }, { id: 'x', name: 'G', cfg: { id: 'x', alias: 'G', triggers: [{ trigger: 'time', at: '06:00:00' }], actions: [] } }] } }]]) };
+      const add = (row, t, kind) => b._dbgAdd({ id: 'log:' + row.id, kind, t, key: null, ents: row.items || [], row, old: true });
+      add({ id: 'e', kind: 'edited', items: ['automation.garage_left_open'] }, now - 9e6, 'edit'); add({ id: 'k', kind: 'checks', ok: [ck('1')], failed: [ck('2', 'It stayed on')], unsure: [ck('3', 'Nothing to go by')] }, now - 8e6, 'check');
+      b._dbgFlt = 'edit'; b._dbgPick('log:e');
+    });
+    await fbq(page, '.drawer .fldet').waitFor({ timeout: 5000 });
+    await audit(page, 'history, an edit opened', found);
+    await el(page, (b) => { b._dbgPick('log:k'); b._sheetToggle(); });
+    await audit(page, 'history, a check opened, over the whole width', found);
+    await el(page, (b) => { b._closeDrawer(); b._palOpen(); });
+    await audit(page, 'find or do anything', found);
+    await fbq(page, '.palin').fill('garage');
+    await audit(page, 'find or do anything, typed', found);
+    await page.keyboard.press('Escape');
+    await el(page, (b) => b._showPage({ page: 'map', parts: [] }));
+    await fbq(page, '.page .fmap .fmscroll, .page .fmap .fmnone').first().waitFor({ timeout: 8000 });
+    await audit(page, 'the map', found);
+    // (0.39.0b3) its words, in the drawer
+    if (await fbq(page, '.page .fmbar [data-act="fm-list"]').count()) { await fbq(page, '.page .fmbar [data-act="fm-list"]').click(); await fbq(page, '.drawer .fmside').waitFor({ timeout: 8000 }); await audit(page, 'the map, its list', found); await el(page, (b) => b._closeDrawer()); }
+    await el(page, (b) => b._pageToBoard());
     // (0.37.0) the panel: a box's Overview, with its row of tabs
     // (step 4) opened by selecting the box: its actions above the tabs
     await el(page, (b) => { b._select('automation.garage_left_open'); b._inspShow(); });
@@ -186,6 +209,25 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'tune', found);
     await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-step"]').click());
     await audit(page, 'tune, a step\'s menu', found);
+    // an edit compared with what is saved: one check that breaks, one that can't tell; then a rule in its check's editor, and
+    // the first difference in the sandbox
+    await el(page, async (b) => {
+      b._closeMenu(); const L = b._data.ui.current, st = b._hass.states, base = { at: Date.now(), items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }, { op: 'advance', ms: 36e5 }], start: Object.fromEntries(Object.keys(st).slice(0, 280).concat(['cover.garage_door', 'timer.garage_open', 'input_boolean.garage_auto_close', 'sun.sun']).filter((k) => st[k]).map((k) => [k, { state: k === 'cover.garage_door' ? 'closed' : k === 'timer.garage_open' ? 'idle' : k === 'input_boolean.garage_auto_close' ? 'on' : st[k].state, attributes: k === 'cover.garage_door' ? { supported_features: 15 } : k === 'sun.sun' || k === 'timer.garage_open' || k.startsWith('automation.') ? st[k].attributes : {} }])) };
+      const start2 = Object.assign({}, base.start); delete start2['input_boolean.garage_auto_close'];
+      await fbSeed(b, L, [Object.assign({ id: 'ca', name: 'Closes by itself', expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }, { k: 'apart', id: 'cover.garage_door', is: 'open', other: 'input_boolean.garage_auto_close', otherIs: 'on', secs: 1800 }] }, base), Object.assign({ id: 'cb', name: 'An old one', expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }] }, base, { start: start2 })]);
+      const t = b._tune.cur.items[0]; t.draft = Object.assign({}, t.base, { triggers: [], actions: [] }); b._tuneDraw(); b._cmpOpen();
+    });
+    await until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase === 'done') || null; }), 15000);
+    await audit(page, 'compare', found);
+    const cmp = await el(page, (b) => [...b._$.drawer.querySelectorAll('.cmpr .fbtag, .cmpm .cmpmn, .cb-bad')].map((x) => x.textContent || 'bar'));
+    check('X1 ... the comparison audited has an answer of each kind on it', cmp.some((x) => /Newly broken/.test(x)) && cmp.some((x) => /Can.t tell/.test(x)) && cmp.some((x) => /first difference/.test(x)) && cmp.includes('bar'), cmp);
+    await fbq(page, '.drawer [data-act="rules-edit"][data-add="1"]').first().click(); await fbq(page, '.modal .ckrl').first().waitFor();
+    await audit(page, 'a rule of a check', found);
+    await el(page, (b) => b._closeModal());
+    await fbq(page, '.drawer .cmpm [data-act="cmp-show"]').first().click(); await fbq(page, '.drawer .sbcmp .cmpt').first().waitFor({ timeout: 15000 });
+    await audit(page, 'the first difference in the sandbox', found);
+    await el(page, async (b) => { b._closeDrawer(); await fbSeed(b, b._data.ui.current, []); b._tune.drafts.clear(); b._openTune(b._model.nodes.get('automation.garage_left_open')); });
+    await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
     await el(page, (b) => { b._closeMenu(); const t = b._tune.cur.items[0]; b._tuneExtra(t.key).clear(); b._tuneDiscard(); const L = b._layout(b._model.label); delete L.pins; b._closeDrawer(); });
     // 0.31.0 the function's panel: a group, two values linked out of step, a preset, the preset's name field; then its Configure
     await el(page, async (b) => {
@@ -232,6 +274,12 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.drawer [data-act="sbx-set"]').click();
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000); await page.waitForTimeout(800);
     await audit(page, 'sandbox', found);
+    // (0.39.0) what Explore found: its findings, the scenarios to keep, the rules it offers
+    await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
+    await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
+    await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 90000);
+    await audit(page, 'sandbox: what Explore found', found);
+    await fbq(page, '.drawer .sbtabs [data-tab="tl"]').click();
     // axe sees only what's on screen at that moment; this looks at every box: no words faded with opacity
     const faded = await el(page, (b) => {
       const out = [], root = b.shadowRoot.querySelector('.nodes'), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -262,7 +310,8 @@ test('a11y', async ({ browser }) => {
     // (0.37.0: a page, its sections as tabs; on a tab with rows, and back to the board after)
     await el(page, (b) => b._hhOpen()); await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 10000 });
     await audit(page, 'home health', found);
-    await fbq(page, '.page .hhtabs [data-v="orph"]').click(); await page.waitForTimeout(300);
+    // (a section with nothing in it is behind the last tab, in a fold: it is gone to by its name, wherever it is)
+    await el(page, (b) => b._hhOpen('orph')); await page.waitForTimeout(600);
     await audit(page, 'home health, helpers nothing uses', found);
     // (0.37.0) the Templates tab, with one not true in a while and one dismissed
     { const now = Date.now() / 1000, f = current.fake;
@@ -419,6 +468,17 @@ test('a11y', async ({ browser }) => {
   await page.keyboard.press('Escape');
   const after = await until(async () => { const f = await focused(page); return f && f.act ? f : null; }, 2000);
   check('K5 Escape closes it and focus goes back to the button that opened it', (await el(page, (b) => b._$.modal.hidden)) && !!after && after.act === 'about', after);
+  // (0.39.0b10) ... from a field of it too, where the focus is as most dialogs open: at once, or, with something typed there, once it is left
+  const asked = async () => { await fbq(page, '[data-act="newfn"]').first().focus(); await page.keyboard.press('Enter'); await fbq(page, '.modal .dlg input').first().waitFor({ timeout: 5000 }); await until(() => el(page, (b) => (b.shadowRoot.activeElement && b.shadowRoot.activeElement.tagName === 'INPUT') || null), 3000).catch(() => null); };
+  const esc = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(120); return el(page, (b) => ({ open: !b._$.modal.hidden, on: b.shadowRoot.activeElement ? b.shadowRoot.activeElement.tagName + (b.shadowRoot.activeElement.matches('.dlg') ? '.dlg' : '') : '' })); };
+  await asked();
+  const e1 = await esc();
+  if (e1.open) await el(page, (b) => b._closeModal());
+  await asked();
+  await page.keyboard.type('Porch');
+  const e2 = await esc(), e3 = await esc();
+  if (e3.open) await el(page, (b) => b._closeModal());
+  check('0.39.0b10 K5 Escape in a field of a dialog closes it; with something typed there it leaves the field first', !e1.open && e2.open && e2.on === 'DIV.dlg' && !e3.open, { e1, e2, e3 });
   // a drawer opened from the toolbar: focus back to that button
   await fbq(page, '[data-act="lens"][data-v="history"]').first().focus();
   await page.keyboard.press('Enter');

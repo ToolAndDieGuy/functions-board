@@ -157,6 +157,8 @@ async def test_tell_me_when_something_goes_missing(hass, tmp_path, freezer):
     told = heard(hass, "fb_told")
     await with_blueprint(h, "bp4", "tell_me.yaml", {"changes": ["event.porch_changes"], "missing": ["binary_sensor.porch_problem"], "tell": [{"event": "fb_told", "event_data": {"title": "{{ title }}", "message": "{{ message }}"}}]})
     # off for a while, then on: said once, by what uses what
+    hass.states.async_set("binary_sensor.porch_problem", "off", {"device_class": "problem"})
+    await settle(hass)
     freezer.tick(600)
     hass.states.async_set("binary_sensor.porch_problem", "on", {"missing": [{"in": "Porch on", "kind": "entity", "what": "light.gone"}], "count": 1, "device_class": "problem"})
     await settle(hass)

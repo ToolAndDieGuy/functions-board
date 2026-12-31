@@ -4,7 +4,7 @@
 // It resets the board, imports the demo functions and writes docs/images/<name>.png (FB_SHOTS_OUT to change).
 // Tests run for real on the test Home Assistant; the garage is put back at rest at the end.
 // With sharp installed (NODE_PATH), the PNGs are written with a palette, about a fifth of the size, and the sandbox's
-// run is also written as docs/images/sandbox.gif (each step a frame; the README's first picture).
+// run is also written as docs/images/sandbox.gif (each step a frame).
 const path = require('path');
 const fs = require('fs');
 const { chromium, BASE, session, ws, svc, states, ready, fbq, board, barAct, until, reset } = require('./lib');
@@ -66,7 +66,8 @@ const members = (page) => el(page, (b) => [...b._model.nodes.values()].filter((n
 const chain = (page) => el(page, (b, ks) => ks.concat([...b._model.nodes.keys()].filter((k) => k.startsWith('event:timer.finished'))), [TIMER, LEFT, AUTO, CLOSE]);
 const allBoxes = (page) => el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind !== 'tool').map((n) => n.key));
 // a narrower drawer, so the board beside it stays big enough to read (null: back to its own width)
-const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = w ? w + 'px' : ''; b._fitLitbar(); }, w);
+// (as a person drags its edge: the edge's grip and the zoom's buttons go by that width too)
+const drawerWidth = (page, w) => el(page, (b, w) => b._sideSet(w), w);
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -87,7 +88,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const gi = await el(page, (b) => b._mgr.cands.findIndex((c) => /garage/i.test(c.name)));
   await fbq(page, `.page [data-act="mgr-expand"][data-ci="${gi}"]`).click();
-  await shot(page, 'import', await rect(page, '.page .mgr'));
+  await shot(page, 'import', pad(await rect(page, '.page .mgr'), 16));
   await fbq(page, '.page [data-act="mgr-selall"]').click();
   await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(async () => (await el(page, (b) => !(b._mgr && b._mgr.busy) && (b._data.functions || []).length)), 15000);
@@ -136,7 +137,9 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   try {
     await el(page, (b) => b._olSet('list'));
     await fbq(page, '.outline .olrow').first().waitFor({ timeout: 8000 });
+    // (a row picked, as it is when a person points one out, and the list from its top)
     await el(page, (b, k) => b._select(k), TIMER);
+    await el(page, (b) => { [b._$.outline, ...b._$.outline.querySelectorAll('*')].forEach((x) => { if (x.scrollTop) x.scrollTop = 0; }); });
     await page.waitForTimeout(600);
     await shot(page, 'list', await rect(page, '.main'));
     await el(page, (b) => { b._select(null); b._olSet('board'); });
@@ -208,7 +211,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await ws(page, { type: 'fire_event', event_type: 'timer.finished', event_data: { entity_id: TIMER } });
   await until(() => el(page, (b, k) => b._dbg.entries.some((x) => x.kind === 'run' && x.key === k && x.why), LEFT), 12000);
   await el(page, (b, k) => b._select(k), LEFT);
-  await until(async () => /wasn't met/.test(await fbq(page, '.drawer .dwhy').textContent().catch(() => '')), 8000);
+  await until(async () => /needs Garage Door to be/.test(await fbq(page, '.drawer .dwhy').textContent().catch(() => '')), 8000);
   await frame(page, [LEFT, CLOSE], 1.2);
   await page.waitForTimeout(600);
   await shot(page, 'why', await rect(page, null));
@@ -308,8 +311,10 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     // otherwise move the view to each step)
     const frames = [], gifOn = !!sharp && (!only || only.test('sandbox.gif'));
     // a wider window and a slim drawer, so the function fills the frame from side to side; the frame runs from the
-    // sandbox's pill down to the bar of steps under the board, with the function between them
-    if (gifOn) { await page.setViewportSize({ width: 1760, height: H }); await drawerWidth(page, 360); await page.waitForTimeout(1200); }
+    // sandbox's pill down to the bar of steps under the board, with the function between them (a low window: the function is wide, and a
+    // tall one was mostly empty)
+    const GH = 640;
+    if (gifOn) { await page.setViewportSize({ width: 1760, height: GH }); await drawerWidth(page, 360); await page.waitForTimeout(1200); }
     await frame(page, await allBoxes(page), 1.6, 60);
     if (gifOn) {
       await el(page, (b, keys) => {
@@ -330,7 +335,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
       return { x: r.x, y: top, width: d.x - r.x, height: r.bottom - top };
     });
     const hold = () => el(page, (b, v) => { b._clock.cancel('follow'); b._view = { ...v }; b._applyView(); }, view);
-    const grab = async (ms) => { if (gifOn) { await hold(); await page.waitForTimeout(500); frames.push({ buf: await page.screenshot({ clip: inView(clip, 1760, H) }), ms }); } };
+    const grab = async (ms) => { if (gifOn) { await hold(); await page.waitForTimeout(500); frames.push({ buf: await page.screenshot({ clip: inView(clip, 1760, GH) }), ms }); } };
     // every step of what the last thing done set off, one frame each, as ▶ in the bar under the board steps them
     const steps = async () => {
       const n = await el(page, (b) => (b._flow ? b._flow.steps.length : 0));
@@ -436,7 +441,8 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     await fbq(page, '.drawer .iacts').waitFor({ timeout: 8000 });
     await el(page, (b) => b._inspGo('tune'));
     await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
-    await el(page, (b) => b._fit && b._fit());
+    // (the automation and what it is joined to, in the room beside the panel, at a size to read)
+    await el(page, (b) => b._fitSel());
     await page.waitForTimeout(900);
     await shot(page, 'edit', await rect(page, '.main'));
     await el(page, (b, l) => { b._closeDrawer(); b._select(null); return b._open(l); }, garage);

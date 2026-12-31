@@ -1,49 +1,19 @@
 // The builders (0.11.3): the notification builder's script, made from a spec, and run in the sandbox engine.
-// Run: node --test tests/builder.test.js. Templates go to a stand-in that knows the forms the builder writes;
-// tests/e2e/builder.test.js has Home Assistant itself take the script and render them.
+// Run: node --test tests/builder.test.js. It is played on Home Assistant's own core (tests/lib/bench.js);
+// tests/e2e/builder.test.js has a running Home Assistant take the script.
 
 const lib = require('./lib/board-lib');
 const { cleanNotify, notifyScript, nbSame, nbDesc, notifyTargets, slugify, cleanLayout, Sandbox, localAt, T, generateAutoRecipe, cleanAutoRecipe, autoSame, autoSameV015, leftOpenStates } = lib;
 const { check } = require('./lib/check');
+const { benched } = require('./lib/bench');
 
 const TZ = 'America/New_York';
 const at = (hhmm) => localAt(Date.parse('2026-11-17T12:00:00Z'), hhmm.split(':').map(Number), TZ);
 const S = (state, attributes) => ({ state, attributes: attributes || {}, last_changed: '2026-11-17T10:00:00Z', last_updated: '2026-11-17T10:00:00Z' });
 const MIN = 60000;
 
-// the template forms the builder writes, read from the run's variables and the sandbox's clock
-function stub(sb) {
-  const hm = () => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(sb.now));
-  return async (t, v) => {
-    v = v || {};
-    let m;
-    if ((m = /^\{\{ 'fb_' ~ context\.id \}\}$/.exec(t))) return v.context ? { ok: true, value: 'fb_' + v.context.id } : { ok: false, err: "'context' is undefined" };
-    if ((m = /^\{\{ fb_id \}\}(_\d)?$/.exec(t))) return { ok: true, value: v.fb_id + (m[1] || '') };
-    if ((m = /^\{\{ wait\.trigger is not none and wait\.trigger\.id == '(b\d)' \}\}$/.exec(t))) return { ok: true, value: !!(v.wait && v.wait.trigger && v.wait.trigger.id === m[1]) };
-    if ((m = /^\{\{ now\(\) >= today_at\('(\d\d:\d\d)'\) or now\(\) < today_at\('(\d\d:\d\d)'\) \}\}$/.exec(t))) return { ok: true, value: hm() >= m[1] || hm() < m[2] };
-    if ((m = /^\{\{ today_at\('(\d\d:\d\d)'\) <= now\(\) < today_at\('(\d\d:\d\d)'\) \}\}$/.exec(t))) return { ok: true, value: m[1] <= hm() && hm() < m[2] };
-    if (t === '{{ not fb_quiet }}') return { ok: true, value: !v.fb_quiet };
-    if ((m = /^\{\{ '([^']*)' if fb_quiet else '([^']*)' \}\}$/.exec(t))) return { ok: true, value: v.fb_quiet ? m[1] : m[2] };
-    // the motion light's (0.16.2): which lights are off, the run's own time, every sensor clear, a light still its own
-    const on = (e) => ((sb.get(e) || {}).state) === 'on', E = "'([a-z_]+\\.[a-z0-9_]+)'";
-    if (/^\{\{ \[\] (\+ \(\['[^']+'\] if is_state\('[^']+', 'off'\) else \[\]\) ?)+\}\}$/.test(t)) return { ok: true, value: [...t.matchAll(/is_state\('([^']+)', 'off'\)/g)].map((x) => x[1]).filter((e) => ((sb.get(e) || {}).state) === 'off') };
-    if (t === '{{ fb_mine | count > 0 }}') return { ok: true, value: (v.fb_mine || []).length > 0 };
-    if ((m = new RegExp('^\\{\\{ ' + E + ' in fb_mine \\}\\}$').exec(t))) return { ok: true, value: (v.fb_mine || []).includes(m[1]) };
-    if ((m = /^\{\{ as_timestamp\(now\(\)\) \+ (\d+) \}\}$/.exec(t))) return { ok: true, value: sb.now / 1000 + +m[1] };
-    if ((m = /^\{\{ not \((.*)\) \}\}$/.exec(t))) return { ok: true, value: ![...m[1].matchAll(/is_state\('([^']+)', 'on'\)/g)].some((x) => on(x[1])) };
-    if (t === '{{ wait.trigger is none }}') return { ok: true, value: !(v.wait && v.wait.trigger) };
-    if ((m = new RegExp('^\\{\\{ ' + E + ' in fb_mine and is_state\\(\'\\1\', \'on\'\\) and as_timestamp\\(states\\[\'\\1\'\\]\\.last_changed\\) <= fb_at \\}\\}$').exec(t)))
-      return { ok: true, value: (v.fb_mine || []).includes(m[1]) && on(m[1]) && Date.parse(sb.get(m[1]).last_changed) / 1000 <= v.fb_at };
-    return { ok: false, err: 'unknown to the stub: ' + t };
-  };
-}
 function make(states, cfg, now) {
-  let sb;
-  sb = new Sandbox({
-    states, items: [{ id: 'script.n', cfg }], now: now || at('20:00'), tz: TZ,
-    tpl: (t, v) => stub(sb)(t, v), ask: async () => true, name: (id) => id, condText: (c) => c.condition || 'condition',
-  });
-  return sb;
+  return new Sandbox(benched({ states, items: [{ id: 'script.n', cfg }], now: now || at('20:00'), tz: TZ, ask: async () => true, name: (id) => id, condText: (c) => c.condition || 'condition' }));
 }
 const calls = (sb) => sb.log.filter((e) => e.kind === 'call');
 const errs = (sb) => sb.log.filter((e) => e.kind === 'run' && e.outcome === 'error');
@@ -149,12 +119,9 @@ const home = { 'cover.garage': S('open'), 'light.porch': S('off'), 'person.ann':
 (async () => {
   {
     // as in Home Assistant: a script's own variables are rendered before the run has a context; its actions have one
-    const seen = [];
-    let sb;
-    sb = new Sandbox({ states: { 'script.p': S('off') }, items: [{ id: 'script.p', cfg: { variables: { a: '{{ probe }}' }, sequence: [{ variables: { b: '{{ probe }}' } }] } }], now: at('20:00'), tz: TZ,
-      tpl: async (t, v) => { seen.push(!!(v && v.context && v.context.id)); return { ok: true, value: 1 }; }, ask: async () => true, name: (id) => id, condText: () => '' });
+    const has = "{{ context is defined and context.id is defined }}", sb = new Sandbox(benched({ states: { 'script.p': S('off') }, items: [{ id: 'script.p', cfg: { variables: { a: has }, sequence: [{ variables: { b: has } }, { action: 'notify.x', data: { message: '{{ a }} {{ b }}' } }] } }], now: at('20:00'), tz: TZ, ask: async () => true, name: (id) => id, condText: () => '' }));
     await sb.start(); await sb.userRun('script.p', true);
-    check('0.11.3 sandbox: a script\'s own variables don\'t see the run\'s context; its actions do', seen.join() === 'false,true', seen);
+    check('0.11.3 sandbox: a script\'s own variables don\'t see the run\'s context; its actions do', calls(sb).map((c) => c.data.message).join() === 'False True', calls(sb));
   }
   const cfg = notifyScript(base, { alias: 'Garage open' });
   {
@@ -164,7 +131,7 @@ const home = { 'cover.garage': S('open'), 'light.porch': S('off'), 'person.ann':
     const sent = calls(sb).filter((c) => c.svc.startsWith('notify.') && c.data && c.data.message !== 'clear_notification');
     check('0.11.3 builder sandbox: sent to Ann; not to Bob, away (only when away? he is away, so he gets it)', sent.map((c) => c.svc).sort().join() === 'notify.mobile_app_ann_iphone,notify.mobile_app_bob_pixel' && !errs(sb).length, { sent: sent.map((c) => c.svc), errs: errs(sb) });
     const ids = sent.length ? sent[0].data.data.actions.map((x) => x.action) : [];
-    check('0.11.3 builder sandbox: the buttons have the run\'s own ids, rendered', /^fb_SBX0+\d+_1$/.test(ids[0]) && ids[1] === ids[0].replace(/_1$/, '_2'), ids);
+    check('0.11.3 builder sandbox: the buttons have the run\'s own ids, rendered', /^fb_[0-9A-Z]{26}_1$/.test(ids[0]) && ids[1] === ids[0].replace(/_1$/, '_2'), ids);
     await sb.userEvent('mobile_app_notification_action', { action: ids[0] || 'none' });
     check('0.11.3 builder sandbox: pressing Close it closes the garage and clears the notification', sb.get('cover.garage').state === 'closed' && calls(sb).filter((c) => c.data && c.data.message === 'clear_notification').length === 2 && sb.get('light.porch').state === 'off');
   }
@@ -196,8 +163,7 @@ const home = { 'cover.garage': S('open'), 'light.porch': S('off'), 'person.ann':
   const S0 = (state, attrs) => ({ state, attributes: attrs || {}, last_changed: new Date(0).toISOString() });
   const run = async (kind, spec, states) => {
     const cfg = generateAutoRecipe(kind, cleanAutoRecipe(kind, spec), { alias: 'r' });
-    let sb;
-    sb = new Sandbox({ states, items: [{ id: 'automation.r', cfg }], now: at('20:00'), tz: TZ, tpl: (t, v) => stub(sb)(t, v), ask: async () => true, name: (id) => id, condText: (c) => c.condition || 'condition' });
+    const sb = new Sandbox(benched({ states, items: [{ id: 'automation.r', cfg }], now: at('20:00'), tz: TZ, fetch: async () => ({ mode: 'parallel', sequence: [] }), ask: async () => true, name: (id) => id, condText: (c) => c.condition || 'condition' }));
     await sb.start();
     return sb;
   };

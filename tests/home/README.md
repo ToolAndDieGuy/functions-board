@@ -8,7 +8,7 @@ person would, through its config flow. Everything listens on 127.0.0.1 only, and
 
 | What | Listens on | In Home Assistant |
 |---|---|---|
-| MQTT broker (`mqtt.mjs`, aedes) | 11883 (`FB_MQTT_PORT`) | the MQTT integration (MQTT 3.1.1: aedes doesn't speak 5) |
+| MQTT broker (`mqtt.mjs`, aedes) | 11883 (`FB_MQTT_PORT`) | the MQTT integration (MQTT 3.1.1, or 5, which Home Assistant alone speaks from 2027.1) |
 | Z-Wave mock controller (`zwave-mock.cjs`) | 15555 (`FB_ZWAVE_MOCK_PORT`), its control page 15556 (`FB_ZWAVE_CTL`) | through the Z-Wave JS server |
 | Z-Wave JS server (`@zwave-js/server`, `zwave-server.cjs`) | 13000 (`FB_ZWAVE_PORT`) | the Z-Wave JS integration |
 | Node-RED with the Home Assistant nodes (`nodered-settings.js`) | 11880 (`FB_NODERED_PORT`) | its own token and server node (`fb_ha_server`) |

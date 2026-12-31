@@ -67,3 +67,26 @@ export function morph(target, html) {
   // an element moved to its new place loses focus on the way: give it back
   if (focused && focused !== doc.body && target.contains(focused) && root.activeElement !== focused) focused.focus({ preventScroll: true });
 }
+
+// scrolled to in the list it is in, a third of the way down, when it isn't all in sight there. (Nothing around that list moves:
+// the browser's own way scrolls the board under a panel too)
+export function inSight(el) {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(p).overflowY) || p.scrollHeight <= p.clientHeight + 1) continue;
+    const a = el.getBoundingClientRect(), b = p.getBoundingClientRect(), third = Math.max(0, (b.height - a.height) / 3);
+    if (a.top < b.top + Math.min(third, 56) || a.bottom > b.bottom - Math.min(third, 24)) p.scrollTop += a.top - b.top - third;
+    return;
+  }
+}
+// ... and kept so as what is drawn there goes on growing (Home Assistant's editors take seconds over it), until the person does something.
+// (after 0.39.0b14) That is told by what they do, never by where the list stands or by how long it has been: a list moves by itself as what is above
+// changes, and an editor that came after three seconds was left under the fold. acts: where their doings are heard; → what ends it
+const ACTS = ['pointerdown', 'wheel', 'touchmove', 'keydown'];
+export function keepInSight(el, body, acts) {
+  const grows = new ResizeObserver(() => { if (el.isConnected) inSight(el); else stop(); });
+  const stop = () => { grows.disconnect(); ACTS.forEach((k) => acts.removeEventListener(k, stop)); };
+  ACTS.forEach((k) => acts.addEventListener(k, stop, { passive: true }));
+  [el, ...body.children].forEach((x) => grows.observe(x));
+  inSight(el);
+  return stop;
+}

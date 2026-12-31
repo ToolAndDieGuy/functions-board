@@ -129,3 +129,99 @@ async def test_missing_ignores_all_none_and_malformed_functions(hass: HomeAssist
 
     res = missing_by_function(hass, [{"odd": 1}, "", 42], "not_a_dict")  # type: ignore[arg-type]
     assert res == {}
+
+
+async def _home_with(hass: HomeAssistant, scripts: dict) -> dict[str, str]:
+    """Scripts, each in a function of its own: { script: its function's label }."""
+    hass.states.async_set("light.there", "off")
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "script", {"script": scripts})
+    await hass.async_block_till_done()
+    ents, labels, out = er.async_get(hass), lr.async_get(hass), {}
+    for key in scripts:
+        out[key] = labels.async_create(key).label_id
+        ents.async_update_entity(f"script.{key}", labels={out[key]})
+    return out
+
+
+NIGHT = {"alias": "Night", "sequence": [{"action": "light.turn_off", "target": {"entity_id": ["light.there", "light.gone"]}}]}
+
+
+async def test_missing_with_templates_in_a_target_list(hass: HomeAssistant) -> None:
+    """0.39.0b7: a target that lists templates. Home Assistant hands back the Template objects among the ids: the look
+    stopped there, for every function, and nothing missing was said any more."""
+    from custom_components.functions_board.missing import missing_by_function  # noqa: PLC0415
+    from custom_components.functions_board.uses import read_uses, refs_of  # noqa: PLC0415
+
+    def off(**target):
+        return {"action": "light.turn_off", "target": target}
+
+    fns = await _home_with(hass, {
+        "two": {"alias": "Two", "sequence": [off(entity_id=["{{ 'light.' ~ a }}", "{{ 'light.' ~ b }}"])]},
+        "mixed": {"alias": "Mixed", "sequence": [off(entity_id=["{{ 'light.' ~ a }}", "light.there", "light.lost"])]},
+        "device": {"alias": "Device", "sequence": [off(device_id=["{{ a }}"])]},
+        "places": {"alias": "Places", "sequence": [off(area_id=["{{ a }}"], floor_id=["{{ a }}"], label_id=["{{ a }}"])]},
+        "alone": {"alias": "Alone", "sequence": [off(entity_id="{{ 'light.' ~ a }}")]},
+        "night": NIGHT,
+    })
+    # what a template will name isn't known until it runs, so it isn't missing; what is written beside it still is, and
+    # the functions after it are looked at too
+    unread: set[str] = set()
+    assert missing_by_function(hass, list(fns.values()), None, unread) == {
+        fns["mixed"]: [("script.mixed", "entity", "light.lost")], fns["night"]: [("script.night", "entity", "light.gone")]}
+    assert unread == set()
+    # the one reader both the look and the index of who uses what go through
+    refs, whole = refs_of(hass.data["entity_components"]["script"].get_entity("script.mixed"))
+    assert whole and refs["entity"] == ["light.lost", "light.there"]
+    assert [u["who"] for u in (await read_uses(hass)).of("light.lost")] == ["script.mixed"]
+
+
+async def test_one_that_cant_be_read_doesnt_stop_the_others(hass: HomeAssistant, caplog) -> None:
+    """0.39.0b7: Home Assistant raising for one script leaves that one out, said once in the log, and finds the rest."""
+    from unittest.mock import patch  # noqa: PLC0415
+
+    from custom_components.functions_board import DATA_KEY  # noqa: PLC0415
+
+    fns = await _home_with(hass, {"bad": {"alias": "Bad", "sequence": [{"action": "light.turn_on", "target": {"entity_id": "light.lost"}}]}, "night": NIGHT})
+    ent = hass.data["entity_components"]["script"].get_entity("script.bad")
+    entry = MockConfigEntry(domain=DOMAIN, title="Functions Board", data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    board = hass.data[DATA_KEY]
+    board.data["functions"] = list(fns.values())
+
+    was = type(ent).referenced_entities
+
+    def read(self):
+        if self is ent:
+            raise TypeError("no")
+        return was.__get__(self)
+
+    with patch.object(type(ent), "referenced_entities", property(read)):
+        board.missing._check()
+        board.missing._check()
+    assert board.missing.found == {fns["night"]: [("script.night", "entity", "light.gone")]}
+    assert caplog.text.count("What script.bad refers to couldn't be read in full") == 1
+
+
+async def test_a_look_that_fails_says_nothing_is_known(hass: HomeAssistant) -> None:
+    """0.39.0b7: found is None until a look has finished, and again when one fails: "0" was said for a day by a look that
+    never got to its end."""
+    from unittest.mock import patch  # noqa: PLC0415
+
+    import pytest  # noqa: PLC0415
+
+    from custom_components.functions_board import DATA_KEY  # noqa: PLC0415
+
+    fns = await _home_with(hass, {"night": NIGHT})
+    entry = MockConfigEntry(domain=DOMAIN, title="Functions Board", data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    board = hass.data[DATA_KEY]
+    board.data["functions"] = list(fns.values())
+    assert board.missing.found is None
+    board.missing._check()
+    assert list(board.missing.found) == [fns["night"]]
+    with patch("custom_components.functions_board.missing.missing_by_function", side_effect=RuntimeError("x")), pytest.raises(RuntimeError):
+        board.missing._check()
+    assert board.missing.found is None

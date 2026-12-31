@@ -1,29 +1,36 @@
-style {153580 chars, #d281dc9c}
+style {200234 chars, #d692f6d4}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
       button.lbtn data-act="go-home" title="Every function in this home, and what's worth a look"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
+      button.lbtn data-act="fm-open" title="How your functions depend on each other"
+        ha-icon icon="mdi:map-outline"
+        span.lbt | Map
       button.cur.lbtn aria-current="page" data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
         ha-icon icon="mdi:import"
         span.lbt | Sort into functions
       button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers and blueprints nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
-      button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
+      button.lbtn.navmore aria-expanded="true" data-act="nav-more" title="Labels, snapshots, replace, Template Studio and blueprints"
+        ha-icon icon="mdi:tools"
+        span.lbt | Tools
+        ha-icon icon="mdi:chevron-up"
+      button.lbtn.sub data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
         ha-icon icon="mdi:label-multiple-outline"
         span.lbt | Labels
-      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
+      button.lbtn.sub data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
         ha-icon icon="mdi:camera-timer"
         span.lbt | Snapshots
-      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
+      button.lbtn.sub data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
         ha-icon icon="mdi:swap-horizontal-bold"
         span.lbt | Replace entity / device
-      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
+      button.lbtn.sub data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
         ha-icon icon="mdi:code-braces-box"
         span.lbt | Template Studio
-      button.lbtn data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
+      button.lbtn.sub data-act="bp-open" title="Blueprints for Home Assistant that use your functions: home and away, pause while something is on, and more"
         ha-icon icon="mdi:file-document-multiple-outline"
         span.lbt | Blueprints
     div.lhead
@@ -31,9 +38,10 @@ div.board.m-panel.onpage.pc
       span
         button data-act="newfn" title="New empty function"
           ha-icon icon="mdi:plus"
-    div.lfind
+    button.lfind aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
       ha-icon icon="mdi:magnify"
-      input.find aria-label="Find anything" placeholder="Find in your home…" value ·value=""
+      span | Find or do anything…
+      kbd aria-hidden="true" | /
     div.fns
       div.fnrow
         button.fn data-fn="furnace_filter"
@@ -81,6 +89,8 @@ div.board.m-panel.onpage.pc
         ha-icon icon="mdi:menu"
       button.ib data-act="togglelist" title="Show or hide the list of functions"
         ha-icon icon="mdi:format-list-bulleted"
+      button.ib.palb aria-haspopup="dialog" data-act="pal-open" title="Find a function, anything in your home, a page, or something to do (press /)"
+        ha-icon icon="mdi:magnify"
       div.title
         ha-icon icon="mdi:import"
         div.tt
@@ -352,18 +362,27 @@ Related, not in this function. Select it to add it."
         div.outline data-act="ol-bg" hidden
         div.empty hidden
           div.welcome
-            ha-icon icon="mdi:sitemap-outline"
             h2 | Welcome to Functions
             p | A function is everything that makes one job work: its automations, scripts, helpers and devices, on one board and wired together from their own configs.
-            ol
-              li | finds the functions already in your setup: automations, scripts and helpers that trigger, change or call each other, plus your categories and labels.
-                b | Import
-              li | Or start a and build it with Home Assistant's own editors.
-                b | new function
-              li | Open a function to see what drives what. Click a box to light up its chain; double-click it to edit.
+            div.wex aria-label="An example: the motion sensor in the hall starts an automation, which turns on the light there" role="img"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:motion-sensor"
+                b | Hall motion
+                small | starts it
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:robot-outline"
+                b | Hall light on motion
+                small | decides
+              ha-icon.wexto aria-hidden="true" icon="mdi:arrow-right"
+              span.wexb
+                ha-icon aria-hidden="true" icon="mdi:lightbulb-on-outline"
+                b | Hall light
+                small | is turned on
             div.wbtns
-              button.primary data-act="import" | Import from my setup
+              button.primary data-act="import" | Sort into functions
               button data-act="newfn" | New function
+            p.muted | Sort into functions finds the ones already in your setup, and shows them before anything is written.
             p.wdocs
               a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
@@ -379,8 +398,10 @@ Related, not in this function. Select it to add it."
         div.edgebar hidden
         div.zoom
           button data-act="zoomout" title="Zoom out" | −
-          button data-act="fit" title="Zoom out to show everything"
+          button data-act="fit" title="Fit everything"
             ha-icon icon="mdi:fit-to-screen-outline"
+          button data-act="fit-sel" hidden title="Fit the box picked and what it is joined to"
+            ha-icon icon="mdi:image-filter-center-focus"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
           button.lgt data-act="legend" | Key
@@ -410,47 +431,12 @@ Related, not in this function. Select it to add it."
             div.mbody
               div.hint.mintro
                 b | 8 of 9 automations and 3 of 4 scripts are in a group or a function.
+                button.fbb.fbb-text data-act="mgr-rescan" type="button"
+                  ha-icon icon="mdi:refresh"
+                  span | Rescan
               details.fbfold data-key="how"
                 summary | How the groups are made
                 p | Traced 9 automations and 4 scripts. Each group below is a set of automations, scripts and helpers that trigger, change or call each other, start from the same device or are named as one system (with the Node-RED flows that use them, while the board reads Node-RED), and what you filed under the same category. Where two groups may be one system, a group offers to merge them and says why; a merged group shows what it's made from and can be separated again. Rename a group, open it to untick pieces that don't belong, then import it, or tick several and import them together. Helpers that many unrelated automations use (mode flags, shared notification scripts) don't join groups.
-              h4.mgh data-k="done" | On the board
-              div.cand.done data-key="0"
-                div.crow
-                  input data-csel="0" disabled title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
-                  ha-icon icon="mdi:garage-lock"
-                  input.cname data-cname="0" disabled title="Already a function" value="Garage" ·value="Garage"
-                  span.ccount | 3 automations · 1 script · 2 helpers
-                  button.ib data-act="mgr-merge-menu" data-ci="0" disabled title="Add to another group or function…"
-                    ha-icon icon="mdi:call-merge"
-                  button.ib data-act="mgr-expand" data-ci="0" title="Show the pieces"
-                    ha-icon icon="mdi:chevron-down"
-                  span.onb | On the board
-              div.cand.done data-key="1"
-                div.crow
-                  input data-csel="1" disabled title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
-                  ha-icon icon="mdi:calendar-clock"
-                  input.cname data-cname="1" disabled title="Already a function" value="Furnace filter" ·value="Furnace filter"
-                  span.ccount | 2 automations · 1 script · 2 helpers
-                  button.ib data-act="mgr-merge-menu" data-ci="1" disabled title="Add to another group or function…"
-                    ha-icon icon="mdi:call-merge"
-                  button.ib data-act="mgr-to-open" data-ci="1" title="Add these pieces to Garage, the function that's open"
-                    ha-icon icon="mdi:tray-arrow-down"
-                  button.ib data-act="mgr-expand" data-ci="1" title="Show the pieces"
-                    ha-icon icon="mdi:chevron-down"
-                  span.onb | On the board
-              div.cand.done data-key="2"
-                div.crow
-                  input data-csel="2" disabled title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
-                  ha-icon icon="mdi:airplane"
-                  input.cname data-cname="2" disabled title="Already a function" value="Morning" ·value="Morning"
-                  span.ccount | 2 automations · 1 script · 2 helpers
-                  button.ib data-act="mgr-merge-menu" data-ci="2" disabled title="Add to another group or function…"
-                    ha-icon icon="mdi:call-merge"
-                  button.ib data-act="mgr-to-open" data-ci="2" title="Add these pieces to Garage, the function that's open"
-                    ha-icon icon="mdi:tray-arrow-down"
-                  button.ib data-act="mgr-expand" data-ci="2" title="Show the pieces"
-                    ha-icon icon="mdi:chevron-down"
-                  span.onb | On the board
               div.cand.left
                 div.crow
                   ha-icon icon="mdi:help-circle-outline"
@@ -459,20 +445,54 @@ Related, not in this function. Select it to add it."
                   span.csrc | no wiring or category ties them to a group
                   button.ib data-act="mgr-left" title="Show them"
                     ha-icon icon="mdi:chevron-down"
+              h4.mgh data-k="fns" | Your functions
+              div.cand.done data-key="0"
+                div.crow
+                  input aria-label="Tick Garage" data-csel="0" title="Tick to import it, or to merge it with others you tick" type="checkbox" ·value="on" ·checked=false
+                  ha-icon icon="mdi:garage-lock"
+                  input.cname data-cname="0" disabled title="Already a function" value="Garage" ·value="Garage"
+                  span.ccount | 3 automations · 1 script · 2 helpers
+                  button.ib data-act="mgr-expand" data-ci="0" title="Show the pieces"
+                    ha-icon icon="mdi:chevron-down"
+                  span.onb | Nothing to add
+              div.cand.done data-key="1"
+                div.crow
+                  input aria-label="Tick Furnace filter" data-csel="1" title="Tick to import it, or to merge it with others you tick" type="checkbox" ·value="on" ·checked=false
+                  ha-icon icon="mdi:calendar-clock"
+                  input.cname data-cname="1" disabled title="Already a function" value="Furnace filter" ·value="Furnace filter"
+                  span.ccount | 2 automations · 1 script · 2 helpers
+                  button.ib data-act="mgr-to-open" data-ci="1" title="Add these pieces to Garage, the function that's open"
+                    ha-icon icon="mdi:tray-arrow-down"
+                  button.ib data-act="mgr-expand" data-ci="1" title="Show the pieces"
+                    ha-icon icon="mdi:chevron-down"
+                  span.onb | Nothing to add
+              div.cand.done data-key="2"
+                div.crow
+                  input aria-label="Tick Morning" data-csel="2" title="Tick to import it, or to merge it with others you tick" type="checkbox" ·value="on" ·checked=false
+                  ha-icon icon="mdi:airplane"
+                  input.cname data-cname="2" disabled title="Already a function" value="Morning" ·value="Morning"
+                  span.ccount | 2 automations · 1 script · 2 helpers
+                  button.ib data-act="mgr-to-open" data-ci="2" title="Add these pieces to Garage, the function that's open"
+                    ha-icon icon="mdi:tray-arrow-down"
+                  button.ib data-act="mgr-expand" data-ci="2" title="Show the pieces"
+                    ha-icon icon="mdi:chevron-down"
+                  span.onb | Nothing to add
             label.chk.mcats | File imported pieces under a category named after their function (pieces that already have one keep it)
               input checked data-mcats type="checkbox" ·value="on" ·checked=true
+            label.chk.mboth title="A piece that is in another function moves to the one it is added to. Ticked, it is added and stays in the other as well: then both functions pause it, keep versions of it and can delete it." | Keep a piece in the function it is in, too
+              input data-mboth type="checkbox" ·value="on" ·checked=false
           footer.dft
             div.dftl
-              button.fbb.fbb-text data-act="mgr-rescan" type="button"
-                ha-icon icon="mdi:refresh"
-                span | Rescan
-              button.fbb.fbb-text data-act="mgr-selall" disabled type="button"
+              button.fbb.fbb-text data-act="mgr-selall" type="button"
                 span | Select all
+              button.fbb.fbb-secondary data-act="mgr-merge-sel" disabled title="Tick two or more, of either kind, to make them one. Groups become one group; groups ticked with a function join it; of two functions, you choose which one stays." type="button"
+                ha-icon icon="mdi:call-merge"
+                span | Merge
             div.dftr
-              span.dreason | Tick the functions to import.
+              span.dreason | Tick what to import, or two or more to merge.
               button.fbb.fbb-primary aria-describedby="fbdlgwhy" data-act="mgr-import-sel" disabled type="button"
                 span | Import selected
-      div.toast aria-live="polite" hidden role="status"
+      div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"
         span | Imported 3 functions
         button data-act="toast-act" data-i="0" | Undo
   div.modal hidden

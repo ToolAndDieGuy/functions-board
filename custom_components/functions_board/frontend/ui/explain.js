@@ -1,4 +1,4 @@
-import { P, T, TPL_KINDS, btn, dialog, dialogFoot, errText, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps } from '../lib/index.js';
+import { T, TPL_KINDS, btn, dialog, dialogFoot, errText, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps, dateText } from '../lib/index.js';
 
 // (0.37.0) values to start from for what only a run gives a template, as JSON a person can change
 const VARS_START = {
@@ -234,7 +234,7 @@ export const explainPart = {
     _txWiHtml(tx) {
       const ids = ((tx.listeners && tx.listeners.entities) || []).slice(0, WI_MAX), wi = tx.wi || {};
       if (!ids.length) return '';
-      const res = (r) => (!r ? `<span class="muted">${T('tx_reading')}</span>` : r.ok ? `<code>${esc(this._txShown(r.value))}</code>` : `<span class="txbadv">${esc(T('tx_cant', { error: r.err }))}</span>`);
+      const res = (r) => (!r ? `<span class="muted">${T('tx_reading')}</span>` : r.ok ? `<code>${esc(this._txShown(r.value))}</code>${r.unsure ? ` <span class="muted">${T('tx_wi_unsure')}</span>` : ''}` : `<span class="txbadv">${esc(T('tx_cant', { error: r.err }))}</span>`);
       const head = `<button class="txwih" data-act="tx-wi-open" aria-expanded="${wi.open ? 'true' : 'false'}"><ha-icon icon="${wi.open ? 'mdi:chevron-down' : 'mdi:chevron-right'}"></ha-icon>${T('tx_wi_h')}</button>`;
       if (!wi.open) return `<div class="txwi" data-key="txwi">${head}</div>`;
       const rows = wi.rows ? wi.rows.map((r) => `<li data-key="wi-${esc(r.id)}"><span>${esc(T('tx_wi_row', { name: this._nameOf(r.id) }))}</span> ${res(r.res)}</li>`).join('') : '';
@@ -384,7 +384,7 @@ export const explainPart = {
       Object.values(tr.trace).flat().filter((x) => x && x.changed_variables).sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
         .forEach((x) => Object.assign(vars, x.changed_variables));
       delete vars.context;
-      this._txVarsSet(vars, T('tx_vars_from_run', { when: new Date(last.timestamp.start).toLocaleString() }));
+      this._txVarsSet(vars, T('tx_vars_from_run', { when: dateText(Date.parse(last.timestamp.start)) }));
     },
     // typed: a place to write them, started with the shape of each
     _txVarsType() {

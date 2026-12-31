@@ -47,7 +47,9 @@ Edit opens in the drawer beside the board (a sheet on a phone).
 
 ## What Edit shows
 
-An automation or script reads as what it does, with the values you can change in place:
+An automation or script reads as what it does, with the values you can change in place. Over its steps are buttons
+for its sections (**When**, **Only if**, **Then**, **Settings**), which go there in a long one; each heading has the
+color its kind has in the list.
 
 - **When** (its triggers), **Only if** (its conditions) and **Then** (its actions), each step **a sentence**, with what's
   inside an if, a choose, a repeat or a parallel step indented under it.
@@ -83,6 +85,32 @@ Shown as controls in the sentences without asking, because they are what gets ch
 
 Each value is written back the way it was written: a delay of `00:05:00` stays that form, and `{ minutes: 5 }` stays a
 mapping. A template is shown, not a control: **Explain** it from the step's menu, or open its step.
+
+## What the past week shows
+
+Under a step whose trigger or condition is one entity's state or number, Edit says what that entity's recorded history
+shows for the step **as it is written now**:
+
+- a trigger: how often it happened in the past 7 days. With a wait ("has been on for 5 min"), how many of those times lasted
+  that long, and the longest it ever was: "this happened 3 times. 2 times it lasted 5 min or longer (the longest: 30 min)".
+- a number against a threshold: how often it was crossed, and between what the number was in those days.
+- a condition: how much of the time it was true.
+- where the entity was unavailable or unknown for part of it, for how long: what happened then isn't known, so a count over it is
+  said as **at least**. Where it was that all the time, there is nothing to go by, and that is said.
+- a condition at the top of an automation's **Only if**, of any kind (a template too): **how often it stopped the automation**,
+  "This condition stopped the automation 4 times". That comes from the integration's own record of each stop, not from the
+  history. It counts from when the automation was last changed if that is within the week (and says so). The record holds the last
+  few hundred stops of an automation: where it goes back less than a week, the count says since when. It is said of
+  the condition as it is saved: change or move it and the count goes until you save.
+
+Change the wait or the threshold and the line changes as you type, before anything is saved: make a wait longer than the
+thing ever lasts and it says so.
+
+It is about that one step by itself: whether the automation would have gone on to do anything is for
+[the sandbox](sandbox.md) and the line above Save, which try the whole of it. It is about the days Home Assistant recorded: an
+entity recorded for three days says "Past 3 days". And it needs Home Assistant's history; without it, or for a step the
+rows can't speak to (a template, a value read from a helper, several entities at once, a state trigger that names no state),
+nothing is said rather than something guessed.
 
 ## A value that isn't listed
 
@@ -128,6 +156,7 @@ choices as in **Settings → Automations**, and the same menu on the step (its o
 an if or a repeat opens with the steps inside it.
 
 - **Opening a step changes nothing.** Only what you do in it counts.
+- The step comes up as it opens, so you see it from its first field, on a phone too.
 - What you change is put in that step's place as your unsaved change. The count beside **Save** goes up, and
   [Review](#review) says it.
 - A step you changed there is written as Home Assistant's editor writes it today (an entity as a list, say). Steps you
@@ -214,16 +243,17 @@ and helpers, in one place. Change what you need, try it in the sandbox, save. It
   its first inputs; for a helper, a timer's duration or a counter's start.
 - **All of it** beside a part's name opens that part's own Edit.
 
-With nothing pinned, it shows each part's main values and says so. A part set up in YAML has nothing to change here, so
+With nothing pinned, it shows each part's main values and says so. In a function with no numbers and no times, it shows one step of
+each part instead, with a pin, so there is something to begin with. A part set up in YAML has nothing to change here, so
 it's left to its own Edit, where it's shown read only.
 
 The suggestions are the board's guess at what matters, made without knowing what the function is for. **Hide
-suggestions** beside their heading leaves only what you pinned (and Find, to pin more); **Show** brings them back. It
+suggestions** beside their heading (on a phone, under **⋮** at the top) leaves only what you pinned (and Find, to pin more); **Show** brings them back. It
 is kept for you, for that function, and changes nothing for anyone else.
 
 ### Find
 
-Type in **Find a step or a value in this function to pin** at the top: it lists the steps and values of every part
+Type in **Find a step or value to pin** at the top: it lists the steps and values of every part
 that match (by their words, or a step by its part's name), each with the part it's in and a **Pin**. Pin one and it
 joins what's pinned at once.
 
@@ -235,7 +265,7 @@ the same, for the keyboard.
 
 ### Arrange
 
-**Arrange** at the top lays out what's pinned, steps and values alike. The layout belongs to the function, so everyone using the board sees the
+**Arrange** at the top, there once something is pinned, lays out what's pinned, steps and values alike. The layout belongs to the function, so everyone using the board sees the
 same, and every change is a step for the toolbar's **Undo**.
 
 - **Groups**: **Add a group** and name it (Evenings, Away, Safety…), move groups up and down, delete one (its values
@@ -309,8 +339,10 @@ yet), so the automation goes on as it did. A **linked value** becomes one helper
 ### A setting changes live
 
 A setting shows in Edit as its helper's value, marked **Live**, with "Setting: *its name*" beside it. Change it and let
-go (or leave the field), and it's set at once in your home with the helper's own action, as a dashboard would (Full
-manager). Each change is a step for the toolbar's **Undo**. A setting isn't part of **Save**, presets or Review: it has
+go (or leave the field), and it's set at once in your home with the helper's own action, as a dashboard would. Where other
+automations or scripts go by it too, that is said beside it ("also read by Porch light and 2 more"): the change is for all of
+them. Each change is a step for the toolbar's **Undo**, which puts the value back; what an automation did with it meanwhile
+stays done. A setting isn't part of **Save**, presets or Review: it has
 no unsaved state. In a version's tab it's shown, not changed.
 
 ### Make it fixed again
@@ -327,13 +359,23 @@ The count of changes beside **Save** opens **Review**, which lists what changes,
 - "Motion stops · For: 5 min → 10 min"
 - "Garage door is closed: switched off"
 - "Added action: Turn on Porch light", "Removed trigger: Garage door opens" (steps added, removed, or changed into
-  something else in their editor are said step by step, in the words [Versions](versions.md) compares with)
+  something else in their editor are said step by step, in the words [Versions](versions.md#comparing) compares with)
+- "An if-then, else: Added action: Turn off Porch light" (one inside another step says which)
 
 and what else uses what you changed ("Garage open timer is also used by Porch light at night"), so a helper changed for
 one automation doesn't surprise another. That list comes from the same look through your home as
 [Where used](where-used.md).
 
+## Compare
+
+**Compare**, beside **Save**, tries the change and what is saved on the same days and says what would break, what would be
+fixed, and what would first happen differently, before anything is saved. See
+[Compare a change before you save it](compare.md).
+
 ## Try in sandbox
+
+Once something is changed, the line above Save says what came of it on your saved checks, with **See what changes** (or, with
+no saved checks, **See what it would have done**) to [compare](compare.md) the two. **Try in sandbox** is beside it.
 
 **Try in sandbox** opens the [sandbox](sandbox.md) with your changes in place of what's saved: an automation's or
 script's new config, a blueprint filled in by Home Assistant from your new inputs, a helper's new settings as its

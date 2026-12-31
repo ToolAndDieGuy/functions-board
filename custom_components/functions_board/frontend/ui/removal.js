@@ -1,4 +1,4 @@
-import { analyze, buildUses, canon, cleanLayout, errText, esc, HELPER_DOMAINS, HELPER_PLATFORMS, impactOf, isNotFound, P, platformOf, sameIdentity, T } from '../lib/index.js';
+import { analyze, buildUses, canon, errText, esc, HELPER_DOMAINS, HELPER_PLATFORMS, impactOf, isNotFound, P, platformOf, sameIdentity, T } from '../lib/index.js';
 
 export const removalPart = {
     /* ======================================================================================================
@@ -132,8 +132,8 @@ export const removalPart = {
       const nrFresh = !!(nr && !nr.err && !nr.need && Array.isArray(nr.groups));
       const nrCompanion = !!(this._hass.config && (this._hass.config.components || []).includes('nodered'));
       const nrMissed = !nrFresh && (nrCompanion || (nrOn && !!(nr && nr.slug)));
-      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed, srcUnread: srcUnread.length };
-      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed && !srcUnread.length;
+      const looked = { logic: ids.length, read, helpers: helpersOk, helpersMissed: this._storeMode === 'shared' && !helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed, srcUnread: srcUnread.length };
+      looked.complete = read === ids.length && !looked.helpersMissed && !dashMissed && !nrMissed && !srcUnread.length;
       return { uses, logic, dashboards, sources, looked };
     },
     // (0.37.1, a third review: 16) the stored config of an automation or script turned off in the registry (no state,
@@ -146,7 +146,7 @@ export const removalPart = {
     },
     // (0.36.4, B08; 0.37.2 for Where used too, N51) what couldn't be read of a _usesRead's look, in words ('' when all was)
     _lookedMissed(looked) {
-      return [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', this._storeMode === 'shared' && !looked.helpers ? T('hh_missed_helpers') : '', looked.srcUnread ? P('hh_missed_src', looked.srcUnread) : '',
+      return [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', looked.helpersMissed ? T('hh_missed_helpers') : '', looked.srcUnread ? P('hh_missed_src', looked.srcUnread) : '',
         looked.dashMissed ? P('hh_missed_dash', looked.dashMissed) : '', looked.nrMissed ? (looked.nrWhy === 'read' ? T('hh_missed_nr_read') : T('hh_missed_nr')) : ''].filter(Boolean).join(', ');
     },
     // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.
@@ -312,9 +312,9 @@ export const removalPart = {
     // deleted the label whatever had it since
     async _runFnDelete(d) {
       const label = d.label, lab = this._labelMap.get(label), name = lab ? lab.name : label;
-      const layout = this._data.layouts[label] ? JSON.parse(JSON.stringify(this._data.layouts[label])) : null;
-      const pos = this._data.functions.indexOf(label);
-      const savedChecks = this._checksOf(label).map((c) => JSON.parse(JSON.stringify(c)));
+      // (0.39.0b9) its saved checks go with it: not read, nothing is deleted on a guess
+      if (!(await this._checksRead())) { this._toast(T('fn_del_unread', { name })); return; }
+      await this._savedNow();
       const rec = this._rec(), cur = () => rec.idOf(label);
       // (the step this makes, however it ends: Undo's own words are put on it)
       let items = [], kept = null;
@@ -338,7 +338,7 @@ export const removalPart = {
       // (0.36.11, J04) if that fails, the function stays as it is, but its items above are deleted all the same: that
       // much is an undo step of its own, and the message says what was and wasn't done
       // (0.37.2, R7) the items this step puts back itself have the label again after Undo: never "something new" to Redo
-      const ours = async () => items.filter((p) => p.isBack).map((p) => p.id);
+      const ours = async () => items.filter((p) => p.isBack).map((p) => p.id), own = rec.steps.length;
       try { await rec.registry('label', 'delete', { label_id: label }, { strip: true, ours }); } catch (e) {
         // (0.37.2, R6) no answer came, and whether the label went couldn't be read: its step is kept with the rest
         kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome' ? T('delete', { name }) : T('fn_del_items_step', { count: P('n_items', items.length), name }) });
@@ -355,42 +355,22 @@ export const removalPart = {
       // no function (the dialog says so); Undo makes the label again and puts it back on them, with the function
       const park = Object.keys(this._sync.parking || {}).find((lid) => this._sync.parking[lid] === label && this._labelMap.has(lid));
       if (park) { try { await rec.registry('label', 'delete', { label_id: park }, { strip: true, ours: async () => [] }); } catch (e) { catErrs.push(`${(this._labelMap.get(park) || {}).name || park}: ${errText(e)}`); } }
-      // 4. the board's own data: off now, back with Undo under the label's new id
-      const off = () => { const id = cur(); this._takeOff(id); delete this._data.layouts[id]; this._setChecks(id, []); this._save(); };
-      // (0.37.2, a recheck: F3) what is there already (kept by a Redo that found it changed on another board) stays
-      const put = () => {
-        const id = cur();
-        if (layout && !this._data.layouts[id]) { const L = cleanLayout(layout); if (L.categories) L.categories = Object.fromEntries(Object.entries(L.categories).map(([sc, c]) => [sc, rec.idOf(c)])); this._data.layouts[id] = L; }
-        if (savedChecks.length && !this._checksOf(id).length) this._setChecks(id, savedChecks);
-        if (!this._data.functions.includes(id)) this._data.functions.splice(Math.max(0, pos), 0, id);
-        this._data.ui.current = id;
-        this._save();
-      };
-      // (0.37.2, a review: R4) the board's own data, as Undo put it back, is what Redo takes off: a check saved or the
-      // layout changed since (on another board) and Redo asks, rather than delete it with the function
-      let restored = null, boardBack = false;
-      // (its view, and the marks of a label gone a moment, aren't the board's data changing)
-      const ownNow = () => { const id = cur(), L = Object.assign({}, this._data.layouts[id] || {}); delete L.view; delete L.gone; delete L.goneFn; return canon({ checks: this._checksOf(id), layout: L }); };
-      rec.note({ check: async (dir) => dir !== 'redo' || restored == null || ownNow() === restored, undo: async () => {}, redo: async () => {} });
-      off();
+      // 4. the board's own data (0.39.0b9: as one change, in the same change set as the rest). Its step is before the label's: Undo
+      // makes the label again first (its new id is followed), then this, then the items. Redo asks first when any of it was
+      // changed since, on this board or another
+      const off = await this._boardChange(this._sync.allOf(this._data, label).concat([{ op: 'layout', label, to: null }, { op: 'function', label, to: 'out', bare: true }]), { rec, at: own, force: true });
+      // (its label is gone all the same: the function leaves the list at the next read, and what is kept of it goes after 30 days)
+      if (!off.ok) { this._takeOff(label); catErrs.push(off.said); }
       kept = this._keep(rec, {
         label: { get: cur }, text: T('delete', { name }),
         onUndo: async () => {
-          // (0.37.2, a recheck: F1) put back once: Undo again after part of it stopped finishes the items, and what was
-          // changed on another board meanwhile stays (it put the old checks over a newer one), for Redo to ask about
-          if (!boardBack) { put(); restored = ownNow(); boardBack = true; }
+          this._data.ui.current = cur();
           // (0.37.2, R3) a holder that is gone, or whose entity id another thing has now, is left alone and said
           const left = rec.unresolved.splice(0);
           if (left.length) this._toast(T('fn_undo_unresolved', { list: [...new Set(left.map((x) => x.who))].join(', ') }));
           await this._loadRegistries();
         },
-        // (0.37.2, a recheck: F3) checked again here, after Home Assistant was changed: changed on another board while
-        // Redo ran, the board's own data is kept (the function only leaves the list), said; Undo brings it back with it
-        onRedo: async () => {
-          if (restored != null && ownNow() !== restored) { this._takeOff(cur()); this._save(); if (kept) kept.said = T('fn_redo_kept', { name }); } else off();
-          boardBack = false;
-          await this._loadRegistries();
-        },
+        onRedo: () => this._loadRegistries(),
       });
       await this._loadRegistries();
       this._renderList();

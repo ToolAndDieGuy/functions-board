@@ -1,6 +1,6 @@
-import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList, trigFlat } from './constants.js';
+import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, toList, trigFlat } from './constants.js';
 import { PROTO, SEP, STUB, arrowGeo, orderLanes, orthoAll, orthoSides } from './geometry.js';
-import { P, T } from './i18n.js';
+import { T } from './i18n.js';
 
 /* ---------- config analysis: what does an automation/script read, wait on, change, call ---------- */
 // Home Assistant 2026.x purpose-specific triggers (light.turned_on, door.opened, counter.incremented...):
@@ -221,6 +221,9 @@ export function analyze(cfg, isScript, known) {
 // among the dismissed.
 export const PROB_FORGET_MS = 24 * 3600 * 1000;
 export const probKey = (p) => p.kind + '|' + p.ref;
+// what of them the replacer can put right: something named that is gone, or that can't be used as it is
+const REPLACEABLE = new Set(['e_missing', 'e_notloaded', 'e_disabled', 'e_unavail', 'm_broken', 'd_missing', 'd_disabled']);
+export const canReplace = (p) => REPLACEABLE.has(p.kind);
 export function splitDismissed(problems, dismissed, now, covers) {
   const list = Array.isArray(dismissed) ? dismissed : [], have = new Set(problems.map(probKey)), out = [];
   let changed = false;
@@ -324,49 +327,14 @@ export function findProblems(items, members, ctx) {
     else if (k.startsWith('automation.') && st.state === 'off' && !ctx.paused) add('warn', 'm_off', k, null);
     else if (st.state === 'unavailable') add('warn', 'e_unavail', k, null);
   }
+  // (0.39.0b9: who names it in one order, whatever order they were read in: a dismissal is kept by it)
+  out.forEach((p) => p.by.sort());
   return [...out.values()].sort((x, y) => (x.sev === y.sev ? 0 : x.sev === 'error' ? -1 : 1));
 }
 
-// Quiet / never-fired automations (0.16.0): enabled, healthy automations in a function whose
-// last_triggered is null ("never") or older than `days` days. Kept separate from broken-wiring errors.
+// (0.39.0) how long without a run counts as quiet, as a person may choose (0: only never run). Which automations are quiet
+// is the integration's to say (early.py), with everything else that is not as usual
 export const QUIET_DAYS = [30, 90, 365, 0];
-export function findQuietAutomations(members, ctx, opts = {}) {
-  const days = opts.days == null ? 30 : +opts.days;
-  const now = opts.now == null ? Date.now() : opts.now;
-  const dismissed = Array.isArray(opts.dismissed) ? opts.dismissed : [];
-  const disSet = new Set(dismissed.filter((d) => d && typeof d.k === 'string' && !d.ever).map((d) => d.k));
-  const ignSet = new Set(dismissed.filter((d) => d && typeof d.k === 'string' && d.ever).map((d) => d.k));
-  const shown = [], hidden = [], ignored = [];
-  for (const k of members || []) {
-    if (typeof k !== 'string' || !k.startsWith('automation.')) continue;
-    const st = ctx.state(k), reg = ctx.ent(k);
-    if (!st || (reg && reg.disabled_by)) continue;
-    if (st.state !== 'on') continue; // disabled/off/unavailable automations are already surfaced in Problems
-    const lt = st.attributes && st.attributes.last_triggered;
-    let item = null;
-    if (!lt) {
-      // one that has never run is quiet only once it has been there the whole window (at least 30 days when the list
-      // shows only those that never ran): one made yesterday isn't (0.16.2). The registry says when it was made, in
-      // seconds; without that, it counts.
-      const made = reg && typeof reg.created_at === 'number' ? reg.created_at * 1000 : 0;
-      if (now - made >= (days > 0 ? days : 30) * 86400000) item = { id: k, never: true, daysAgo: Infinity, lastTriggered: null };
-    } else {
-      const ts = Date.parse(lt);
-      if (Number.isFinite(ts) && days > 0) {
-        const d = Math.floor(Math.max(0, now - ts) / 86400000);
-        if (d >= days) item = { id: k, never: false, daysAgo: d, lastTriggered: lt };
-      }
-    }
-    if (!item) continue;
-    const qk = 'q|' + k;
-    if (ignSet.has(qk)) ignored.push(item);
-    else if (disSet.has(qk)) hidden.push(item);
-    else shown.push(item);
-  }
-  const cmp = (a, b) => (a.never !== b.never ? (a.never ? -1 : 1) : b.daysAgo - a.daysAgo || a.id.localeCompare(b.id));
-  shown.sort(cmp); hidden.sort(cmp); ignored.sort(cmp);
-  return { shown, hidden, ignored };
-}
 
 /* ---------- layered layout (left to right): inputs -> logic -> outputs ---------- */
 // wrap (top to bottom only): the most a row may span, in px. Boxes stand side by side there, so a script that
@@ -825,46 +793,11 @@ export function toLoose(v) {
   if (!flat) return JSON.stringify(v, null, 2);
   return Object.entries(v).map(([k, x]) => `${k}: ${typeof x === 'string' && (x === '' || /^[\s'"]|[\s]$|^(true|false|null|~|-?\d+(\.\d+)?)$/.test(x)) ? JSON.stringify(x) : x}`).join('\n');
 }
-// a condition in a few words, for "why didn't it run?"
-export function condText(c, nm) {
-  const name = (x) => (nm ? nm(x) : x);
-  if (c == null) return T('a_condition');
-  if (typeof c === 'string') return T('template_2', { c: shorten(c, 60) });
-  const ent = toList(c.entity_id).map(name).join(', ');
-  switch (c.condition) {
-    case 'state': return T('is', { ent, state: toList(c.state).join(T('or')) });
-    case 'numeric_state': return [ent, c.above != null ? T('above', { above: c.above }) : '', c.below != null ? T('below', { below: c.below }) : ''].filter(Boolean).join(' ');
-    case 'template': return T('template', { value_template: shorten(c.value_template, 60) });
-    case 'time': return T('time_2', { list: [c.after ? T('after', { after: c.after }) : '', c.before ? T('before', { before: c.before }) : '', c.weekday ? T('on_2', { weekday: toList(c.weekday).join(', ') }) : ''].filter(Boolean).join(' ') });
-    case 'and': case 'or': case 'not': return `${c.condition} (${P('n_conditions', toList(c.conditions).length)})`;
-    default: return String(c.condition || 'condition') + (ent ? ' ' + ent : '');
-  }
-}
 // the trigger variables of a run: which trigger fired, and on what
 export function trigVar(g) {
   const tr = (g && g.trace) || {}, k = Object.keys(tr).find((p) => /^trigger(\/\d+)?$/.test(p));
   const el = k && tr[k] && tr[k][0];
   return (el && el.changed_variables && el.changed_variables.trigger) || null;
-}
-// why a stopped run stopped: the condition that failed and what it saw, why a trigger didn't fire, or the error
-export function whyStopped(g, nm) {
-  const tr = (g && g.trace) || {}, cfg = (g && g.config) || {};
-  if (g.not_triggered || g.script_execution === 'not_triggered') {
-    const k = Object.keys(tr).find((p) => /^trigger(\/\d+)?$/.test(p)), el = k && tr[k][0], res = (el && el.result) || {};
-    const i = k && k.includes('/') ? +k.split('/')[1] : 0;
-    return T('trigger_saw_a_change_but', { n: i + 1, extra: res.reason ? ': ' + String(res.reason).replace(/_/g, ' ') : '' });
-  }
-  if (g.script_execution === 'failed_conditions') {
-    const k = Object.keys(tr).find((p) => /^condition\/\d+$/.test(p) && tr[p].some((el) => el.result && el.result.result === false));
-    if (!k) return T('a_condition_was_not_met');
-    const i = +k.split('/')[1], conds = toList(cfg.conditions != null ? cfg.conditions : cfg.condition);
-    const sub = Object.keys(tr).filter((p) => p.startsWith(k + '/')).map((p) => tr[p][0])
-      .find((el) => el && el.result && el.result.result === false && el.result.state !== undefined);
-    return T('condition_wasn_t_met', { n: i + 1, condText: condText(conds[i], nm), extra: sub ? T('it_was', { state: sub.result.state, extra: sub.result.wanted_state != null ? T('needs', { wanted_state: sub.result.wanted_state }) : '' }) : '' });
-  }
-  if (g.error) return T('error', { error: g.error });
-  const bad = Object.keys(tr).map((p) => [p, (tr[p] || []).find((el) => el && el.error)]).find(([, el]) => el);
-  return bad ? T('failed_4', { bad: bad[0], error: bad[1].error }) : '';
 }
 // the arrows a run actually used, from its trace (4.5): the trigger that fired it and every action it called
 export function runPath(key, g, edges) {

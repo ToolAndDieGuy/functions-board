@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, VERB, analyze, btn, canon, dialogOpen, dropRefs, errText, esc, fill, fmtValue, getPath, humanize, refPlace, refsTo, scalar, shorten, toList, toYaml } from '../lib/index.js';
+import { P, T, TGT_RE, VERB, analyze, btn, dialogOpen, dropRefs, errText, esc, fill, fmtValue, getPath, humanize, refPlace, refsTo, scalar, shorten, toList, toYaml } from '../lib/index.js';
 
 export const arrowsPart = {
     /* ======================================================================================================

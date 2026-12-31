@@ -4,7 +4,7 @@ const { chromium, BASE, session, fbq, board, ws, ready, until, suite, reset, imp
 const { test } = require('./fixtures');
 const { check, done } = suite('sync');
 
-const writes = (page) => page.sent.filter((m) => /^functions_board\/(set|set_layout|set_functions)$/.test(m.type)).length;
+const writes = (page) => page.sent.filter((m) => /^functions_board\/(set|change)$/.test(m.type)).length;
 
 test('sync', async ({ browser }) => {
   {

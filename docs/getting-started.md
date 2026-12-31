@@ -2,6 +2,9 @@
 
 From nothing to your first function on a board, in about ten minutes. [All the documentation](README.md).
 
+To look around before you install anything, there is [a demo in your browser](https://toolanddieguy.github.io/functions-board/):
+the board on a whole invented home, to click, change and break as you like.
+
 - [What you need](#what-you-need)
 - [Install](#install)
 - [Add the integration](#add-the-integration)
@@ -73,9 +76,10 @@ integration ([Removing the integration](what-it-changes.md#removing-the-integrat
 
 ## First run: import what you already have
 
-Open **Functions** from the sidebar. The page opens on a short welcome with two buttons.
+Open **Functions** from the sidebar. The page opens on a short welcome: one function as an example (a motion sensor starts an
+automation, which turns on a light), and under it two buttons.
 
-**Import from my setup** reads every automation and script you have and finds the systems already in it:
+**Sort into functions** reads every automation and script you have and finds the systems already in it:
 automations, scripts and helpers that trigger, change or call each other, start from the same device, or are named as
 one system, along with the categories and labels you already use (and your Node-RED flows, if you switch those on).
 It lists each group it found with its pieces.
@@ -86,7 +90,8 @@ For each group you can:
 - **Rename it** (the name becomes the function's name and label).
 - **Merge** it with another group. Where two groups may be one system, the import offers to merge them and says why
   ("they share the garage door"). A merged group shows what it's made from and can be separated again.
-- **Import** it on its own, or tick several and **Import selected**.
+- **Import** it on its own, or tick several and **Import selected**. Beside that button is what it will write: how many pieces go into
+  how many functions, and what each gets.
 
 Leave **File imported pieces under a category named after their function** ticked to give each piece without a
 category one with the function's name (pieces that already have a category keep it).
@@ -118,17 +123,19 @@ it to.
    something, **aqua** ones run a script, and **grey dashed** ones are checks and reads. Open the **Key** at the
    bottom left to see every mark explained.
 2. **Click a box.** Everything it depends on and everything it sets off lights up, and the rest fades. Its panel opens
-   beside the board, with **Open in Home Assistant**, **Turn off**, **Test** and **More**, and its tabs.
+   beside the board, with **Open in Home Assistant**, **Test**, **More** and, apart at the end, **Turn off**, and its tabs.
 3. **Double-click an automation**: its **Edit** tab opens, with what it does step by step. Change a value in place,
    or open a step to change it in Home Assistant's own editor, then **Save**. **Open in Home Assistant** is the whole
    automation in Home Assistant's editor, beside the board; the board follows what you save there.
-4. **Press Runs** in the toolbar to see every run in the function. Pick one and the arrows it actually used light
-   up.
+4. **Press History** in the toolbar to see what ran and what changed in the function. Pick a run and the arrows it actually used
+   light up.
 5. **Open the Sandbox** from the toolbar. Change a state (open a door, turn on a switch), and watch what the function
    would do, step by step on the board. Move its clock forward to see delays and timers finish. Nothing is sent to
    your devices.
 6. **Look at the problems chip** in the header, if there is one: it counts what the function's automations point at
    that isn't there or can't work.
+7. **Go Home** at the top of the left column: every function on one page. One that needs a look says why under its name, and that
+   line takes you there.
 
 ## Where to go next
 

@@ -8,6 +8,12 @@
      what's held if it's fresh, and otherwise waits for an answer asked after the last change.
    - newer(a, b): whether a's fact was asked after b's. The board deletes nothing on the strength of a fact older
      than what it would delete (a function and its layout go only on registries asked after the board data).
+   (0.39.0b9) And what the board works out from such facts (Home health's look at the whole home): an answer is kept with what it
+   is of, when its reading began and when it was read.
+   - begin(key, of) as the reading begins; end(job, value) once it is read. One that comes in parts is ended with each: it is as
+     old as its first part. One whose reading began before the one held never replaces it.
+   - Anything it is of changed after its reading began, and movedOn() says when, wherever that was changed: here, on another
+     board, by an Undo. Showing an answer never touches its times.
    load(key) → a promise of the fact; now(): the time (for tests). */
 export class Store {
   constructor(load, opt = {}) {
@@ -16,6 +22,7 @@ export class Store {
     this._held = new Map();     // key → { value, asked }
     this._changes = new Map();  // prefix → when Home Assistant last said it changed
     this._flight = new Map();   // key → { asked, p } the question in flight
+    this._answers = new Map();  // key → { value, of, since, read } what was worked out
     this._last = 0;
   }
   // the time, never the same twice: of a change and a question in the same millisecond, the later call is later
@@ -67,6 +74,22 @@ export class Store {
       if (!this.stale(key, maxAge)) return this.get(key);
     }
     throw Object.assign(new Error('Home Assistant kept changing while it was read'), { code: 'still_changing' });
+  }
+  // ---- (0.39.0b9) answers. of: the keys or prefixes ('cfg:', 'reg') of what it is made from
+  begin(key, of) { return { key, of, since: this._tick() }; }
+  end(job, value) {
+    const h = this._answers.get(job.key), a = { value, of: job.of, since: job.since, read: h && h.since === job.since ? h.read : this._now() };
+    if (h && h.since > job.since) return h;
+    this._answers.set(job.key, a);
+    return a;
+  }
+  answer(key) { return this._answers.get(key) || null; }
+  // when something it is of last changed, if that was after its reading began; else 0
+  movedOn(key) {
+    const a = this._answers.get(key);
+    let t = 0;
+    if (a) for (const [p, at] of this._changes) if (at > a.since && at > t && a.of.some((o) => o.startsWith(p) || p.startsWith(o))) t = at;
+    return t;
   }
   forget(prefix) { for (const k of [...this._held.keys()]) if (k.startsWith(prefix)) this._held.delete(k); }
 }

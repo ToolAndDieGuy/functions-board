@@ -1,6 +1,6 @@
 // Round 1, on the page: every case of the brief, on Home Assistant's own core, through the build's driver.js. What a case must
 // answer is in cases.js, and Home Assistant's own record of it in truth.json.
-const { test, suite, openAt, C, namesOf, WORDS, LABELS, checkOf, words, flat, holdAnswers, record, askedFor, inZone, storedChecks } = require('./stage');
+const { test, suite, openAt, C, namesOf, WORDS, FINER, LABELS, checkOf, words, flat, holdAnswers, record, askedFor, inZone, storedChecks } = require('./stage');
 const { saysTime, saysTimes, saysSpans, wordsIn } = require('./say');
 const { truth, actor } = require('./facts');
 const { check, done } = suite('judge-round1');
@@ -17,12 +17,15 @@ async function shown(page, what, part, all, ...says) {
   check(`${what}: says what it has to`, missing.length === 0, { says: it, missing: missing.map(String) });
 }
 const OUTCOMES = Object.values(WORDS), names = (s) => Object.values(namesOf(s));
+// an outcome is said by its word, or by a finer word of the build's own that its driver reads as that outcome ("Didn't come
+// up" for a rule that nothing put to the test in either version: unchanged, and more exact than "Still passes")
+const said = (o) => { const finer = Object.keys(FINER).filter((w) => FINER[w] === o); return finer.length ? (t) => [WORDS[o], ...finer].some((w) => t.includes(w)) : WORDS[o]; };
 // what is said of the whole can't be better than its parts
 async function overall(page, r) {
   if (!r || !r.overall) return;
   const l = (r.rows || []).map((x) => x.outcome), good = ['unchanged', 'fixed', 'untested'];
   check('the whole isn\'t called better than its parts', !(good.includes(r.overall) && l.some((x) => /broken|can't tell/.test(x))) && !(r.overall !== 'unchanged' && l.length && l.every((x) => x === 'unchanged')) && !(r.overall === 'already broken' && l.includes('newly broken')), { overall: r.overall, rows: l });
-  await shown(page, 'the whole', r, OUTCOMES, WORDS[r.overall]);
+  await shown(page, 'the whole', r, OUTCOMES, said(r.overall));
 }
 // the outcome of one check's rows
 async function outcomes(page, want, r, of) {
@@ -33,7 +36,7 @@ async function outcomes(page, want, r, of) {
     // (one fixed: when it was broken is good to say, and right if it is said. A final state is broken at the end, said or not)
     const optional = what === 'end' || w.outcome === 'fixed';
     check(`${name}: when it was first broken`, ['saved', 'edited'].every((v) => (x[v] || null) === w[v] || (optional && !x[v])), { want: w, got: x });
-    await shown(page, name, x, OUTCOMES, WORDS[w.outcome], ...(what === 'rule' && w.edited ? [(t) => saysTime(t, w.edited)] : []));
+    await shown(page, name, x, OUTCOMES, said(w.outcome), ...(what === 'rule' && w.edited ? [(t) => saysTime(t, w.edited)] : []));
   }
 }
 // the answer of a case with everything known

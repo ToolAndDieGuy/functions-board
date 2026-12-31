@@ -110,7 +110,7 @@ parallel (`tests/board.config.js`, one worker per CPU).
 | `board/smoke.test.js` | the board starts, imports and draws the garage |
 | `board/a11y.test.js` | axe-core (WCAG 2.2 AA) on every view in dark and light, the keyboard, spoken names, less motion |
 | `board/layout.test.js` | large synthetic functions in both directions: no overlap, arrow spacing, no arrow through a box, hops, wrapping |
-| `board/<feature>.test.js` | every case that needs only the board, named by version, in the file of the feature a person would say it is about: `builders`, `canvas` (layout, arrows, frames, bundles, sections), `edit`, `functions` (made, deleted, renamed), `health`, `history` (History, Why?, traces, the timeline), `home`, `import`, `labels`, `panel` (a box's panel, the list), `problems`, `replace`, `sandbox`, `shell` (the toolbar, pages, dialogs, start, connection), `snaps` (snapshots of the home), `studio`, `undo`, `versions`. What several of them share is `board/common.js` |
+| `board/<feature>.test.js` | every case that needs only the board, named by version, in the file of the feature a person would say it is about: `builders`, `canvas` (layout, arrows, frames, bundles, sections), `compare` (an unsaved edit compared with what is saved), `early` (automations not as usual), `edit`, `fnlog` (edits and checks in History), `functions` (made, deleted, renamed), `health`, `history` (History, Why?, traces, the timeline), `home`, `import`, `labels`, `map` (how functions depend on each other), `palette` (find or do anything, the panel's edge, compact rows), `panel` (a box's panel, the list), `problems`, `replace`, `rules`, `sandbox`, `shell` (the toolbar, pages, dialogs, start, connection), `snaps` (snapshots of the home), `studio`, `undo`, `versions`. What several of them share is `board/common.js` |
 | `board/snapshots.test.js` | every view's shadow DOM as text, compared with `board/snapshots/<view>.txt` (taken from 0.9.1, before the rebuild); `FB_SNAP_UPDATE=1` records them again, on purpose, in the commit that changes what's shown |
 | `board/leak.test.js` | the board taken off the page and put back 50 times: no subscription, interval, running timer or window listener left, every board let go (garbage collected), the 50th asking no more than the 2nd |
 | `board/draw.test.js` | `morph()`, which draws the board's views in place: the same result as innerHTML, elements kept with their focus, scroll and listeners, form fields, SVG |
@@ -130,8 +130,8 @@ a delay. It turns the loop until nothing is ready to run and no thread is workin
 The corpus has no templates (the sandbox renders those through Home Assistant, which this test doesn't have) and
 covers state, numeric, time, time pattern and event triggers, conditions, every action, the four modes, waits,
 helpers and their chains, timers, errors Home Assistant refuses, and the order things happen in when one change
-starts several runs. Each scenario that once found a difference stays in it. Weekly, `random.js` adds 1,000 random
-small homes (`FB_DIFF_RANDOM=1000 FB_DIFF_SEED=<seed>`: the same seed makes the same homes); one that differs opens
+starts several runs. Each scenario that once found a difference stays in it. Weekly, `random.js` adds 1,000 random (in two halves)
+small homes (`FB_DIFF_RANDOM=500 FB_DIFF_SEED=<seed>`: the same seed makes the same homes); one that differs opens
 an issue with the seed, and its smallest form goes into the corpus with the fix.
 
 ### Layer 4: a real Home Assistant
@@ -164,6 +164,11 @@ In CI, Playwright runs a failed browser test once more (`retries`, and `FB_RETRI
 logged with its test and try (`tests/lib/checks.js`): only a test's last try counts, and a test that failed and
 then passed is **flaky**: the run passes and its summary (`tests/.results/summary.md`, and the CI job's summary)
 lists it. The weekly strict run (`FB_STRICT=1`) fails on any flaky test.
+
+What an earlier try failed for is printed with what the check said, whatever the last try came to (0.39.0b11). Read it: a
+green run with a flaky test in it has a cause to find, and a second try can fail for what the first one left behind
+rather than for the fault. It is a warning on the run's page on GitHub, and in the job's log under "flaky:" or "an earlier try
+of".
 
 A check that fails for a reason that can't be fixed at once can be put in `tests/quarantine.json`
 (`{ "suite": "e2e-tools", "check": "part of its name", "why": "…", "since": "YYYY-MM-DD" }`). It still runs and
@@ -200,14 +205,16 @@ The two real-HA jobs split the suites between them (a rule in `static.test.js` c
 one). uv's downloads, npm's and Playwright's Chromium are cached between runs. Each job's summary shows the report
 (`summary.md`: results, times, flaky tests, quarantined checks), and its `tests/.results/` is kept as an artifact.
 
-`.github/workflows/weekly.yml` runs once a week (and by hand): the beta, mutants, strict (with the size test),
+`.github/workflows/weekly.yml` runs once a week (and by hand): the beta, mutants, strict (with the size test), the
+reference home (`tests/reference/README.md`: every function of a whole invented household opened and tried, and how long each
+took beside the week before),
 jitter (every board suite on shaken fakes, a new seed each week, no retries), diff (the sandbox against Home
 Assistant's core on 1,000 random homes, a new seed each week), monkey (the hostile-names suite with three seeded
 walks over every button) and README pictures jobs. None is a required check; a failure opens an issue, or adds to
 the open one **with the same label**, so each job has a label of its own (`ha-beta`, `ha-minimum`, `mutants`, `flaky`,
-`jitter`, `monkey`, `sandbox-diff`, `pause-model`, `docs`): while three jobs shared one, the jitter job's failures were comments on
-the sandbox's issue and were closed with it, three weeks running. The mutants run in eight parts side by side
-(`node tests/mutants.js --ha --shard=i/8`); as one job they outgrew its time limit and none was checked.
+`jitter`, `monkey`, `sandbox-diff`, `pause-model`, `docs`, `reference`): while three jobs shared one, the jitter job's failures were comments on
+the sandbox's issue and were closed with it, three weeks running. The mutants run in ten parts side by side
+(`node tests/mutants.js --ha --shard=i/10`); as one job they outgrew its time limit and none was checked.
 
 `tests/run.sh` names each suite as it starts and stops one after 30 minutes (`FB_LIMIT`, in seconds), so a run that
 stands still says where, and the other suites still run.

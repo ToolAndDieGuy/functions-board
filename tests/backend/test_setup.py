@@ -120,7 +120,7 @@ async def test_static_files_sent_gzipped(hass: HomeAssistant, hass_client) -> No
     # every module has its copy, and nothing else gets one (the source maps are asked for by a browser's tools only)
     copy = Path(hass.config.cache_path(fb.DOMAIN)) / base.rsplit("/", 1)[1]
     mods = [p for p in copy.rglob("*.js")]
-    assert mods and all(p.with_name(p.name + ".gz").is_file() for p in mods)
+    assert mods and all(p.with_name(p.name + ".gz").is_file() for p in [*mods, *copy.rglob("*.map")])
     assert not list(copy.rglob("*.gz.gz"))
 
 
@@ -150,6 +150,20 @@ async def test_page_is_sent_as_one_file(hass: HomeAssistant, hass_client, caplog
     _, copy = await hass.async_add_executor_job(fb._frontend_snapshot, cache, set())  # noqa: SLF001
     assert (copy / fb.BOARD_FILE).read_bytes() == (fb.FRONTEND_DIR / fb.BOARD_FILE).read_bytes()
     assert "one by one" in caplog.text and "made up" in caplog.text
+
+    # (0.39.0b11, W05) a file that isn't there: said as an installation that isn't whole, with what to do, and nothing raised
+    whole = fb.FRONTEND_DIR
+    for gone in (fb.BOARD_FILE, "lib/index.js"):
+        caplog.clear()
+        part = cache.parent / "not_whole"
+        shutil.rmtree(part, ignore_errors=True)
+        shutil.copytree(whole, part)
+        (part / gone).unlink()
+        monkeypatch.undo()
+        monkeypatch.setattr(fb, "FRONTEND_DIR", part)
+        await hass.async_add_executor_job(fb._frontend_snapshot, cache, set())  # noqa: SLF001
+        assert "isn't installed whole" in caplog.text and gone in caplog.text and "HACS" in caplog.text
+        shutil.rmtree(part)
 
 
 async def test_static_served_from_its_snapshot_until_restart(hass: HomeAssistant, hass_client, tmp_path, monkeypatch) -> None:
@@ -187,7 +201,9 @@ async def test_static_served_from_its_snapshot_until_restart(hass: HomeAssistant
     assert (await (await client.get(new)).text()) == "// replaced by an update\n"
     assert "customElements.define" in await (await client.get(old)).text()
     # the copies live in Home Assistant's cache folder (not in backups), one per digest this run serves
-    assert sorted(x.name for x in (Path(hass.config.cache_path(DOMAIN))).iterdir()) == sorted([old.split("/")[2], new.split("/")[2]])
+    # (beside the sandbox's own files as they were at the start, one copy of them: bench/host.py)
+    kept = sorted(x.name for x in (Path(hass.config.cache_path(DOMAIN))).iterdir())
+    assert [x for x in kept if not x.startswith("bench-")] == sorted([old.split("/")[2], new.split("/")[2]]) and len(kept) == 3
 
 
 async def test_old_check_repairs_cleared_on_start(hass: HomeAssistant) -> None:

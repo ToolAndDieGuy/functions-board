@@ -27,7 +27,7 @@ test('sandbox', async ({ browser }) => {
   // a dialog first, every time: what it's for and what it can't do, to click through
   await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
   const intro = await fbq(page, '.modal .sbxdlg').textContent();
-  check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 9 && /doesn't prove/.test(intro), intro.slice(0, 120));
+  check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 8 && /not that your devices/.test(intro), intro.slice(0, 120));
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   check('Cancel: no sandbox', await el(page, (b) => !b._sbx && !b._$.board.classList.contains('sbx')));
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
@@ -161,27 +161,32 @@ test('sandbox', async ({ browser }) => {
   const rows = await fbq(page, '.drawer .sbtl .dbrow').count();
   check('the timeline shows every step', rows >= 12, rows);
 
-  // templates: Home Assistant renders them from the sandbox's states
-  const t1 = await el(page, (b) => b._sbxTpl("{{ is_state('cover.garage_door', 'closed') and is_state('input_boolean.garage_auto_close', 'on') }}", {}));
-  check('a template reads the sandbox\'s states, rendered by Home Assistant', t1.ok && t1.value === true && t1.partly.length === 0, t1);
-  const t2 = await el(page, (b) => b._sbxTpl("{{ (now() - states.cover.garage_door.last_changed).total_seconds() | int }}", {}));
+  // templates: Home Assistant's own, on the sandbox's states and clock
+  const tpl = (t) => el(page, (b, x) => b._sbx.eng.render(x), t);
+  const t1 = await tpl("{{ is_state('cover.garage_door', 'closed') and is_state('input_boolean.garage_auto_close', 'on') }}");
+  check('a template reads the sandbox\'s states, rendered by Home Assistant', t1.ok && t1.value === true, t1);
+  const t2 = await tpl("{{ (now() - states.cover.garage_door.last_changed).total_seconds() | int }}");
   check('... and its clock: the door closed 0 s ago on the sandbox clock', t2.ok && t2.value === 0, t2);
-  const t3 = await el(page, (b) => b._sbxTpl("{{ states | selectattr('entity_id', 'eq', 'input_boolean.garage_auto_close') | map(attribute='state') | list }}", {}));
-  check('every state at once (states | ...) reads the sandbox\'s too', t3.ok && JSON.stringify(t3.value) === '["on"]' && t3.partly.length === 0, t3);
-  const t3b = await el(page, (b) => b._sbxTpl("{% set e = 'cover.' ~ 'garage_door' %}{{ states[e].state }} {{ states['cover'] | selectattr('entity_id', 'eq', e) | map(attribute='state') | first }}", {}));
+  const t3 = await tpl("{{ states | selectattr('entity_id', 'eq', 'input_boolean.garage_auto_close') | map(attribute='state') | list }}");
+  check('every state at once (states | ...) reads the sandbox\'s too', t3.ok && JSON.stringify(t3.value) === '["on"]', t3);
+  const t3b = await tpl("{% set e = 'cover.' ~ 'garage_door' %}{{ states[e].state }} {{ states['cover'] | selectattr('entity_id', 'eq', e) | map(attribute='state') | first }}");
   check('a state looked up by a variable (states[e]) reads the sandbox\'s', t3b.ok && t3b.value === 'closed closed', t3b);
-  const t3c = await el(page, (b) => b._sbxTpl("{{ closest('zone.home') }}", {}));
-  check('locations are marked partly real', t3c.partly.includes('closest'), t3c);
-  const t4 = await el(page, (b) => b._sbxTpl('{{ this is not a template', {}));
-  check('one Home Assistant can\'t render comes back as not rendered', !t4.ok, t4);
+  const t3c = await tpl("{{ distance('zone.home') < 1 }}");
+  check('0.39.0b16 where home is, is the home\'s own', t3c.ok && t3c.value === true, t3c);
+  const t4 = await tpl('{{ this is not a template');
+  check('one Home Assistant can\'t render comes back as not rendered', !t4.ok && /TemplateSyntaxError|expected/i.test(t4.err), t4);
 
+  // the same sandbox with other configs for some of its pieces, back at its start with nothing done
+  const withConfigs = (cfgs) => el(page, async (b, c) => { const g = b._sbx; g.opts = { ...g.opts, items: g.opts.items.map((x) => (c[x.id] ? { ...x, cfg: c[x.id] } : x)) }; await b._sbxRewind(0); }, cfgs);
   // what it can't know, it asks
   // (an integration's own device condition: sun, zone and entity device conditions are worked out since 0.11.1)
-  const asked = el(page, (b) => { const e = b._sbx.eng; const run = { item: { id: 'automation.garage_left_open' }, vars: {}, cause: null }; return e._cond({ condition: 'device', device_id: 'fbx', domain: 'zha', type: 'is_device_ringing' }, run); });
+  await withConfigs({ 'automation.garage_left_open': { triggers: [{ trigger: 'event', event_type: 'fb_probe' }], conditions: [{ condition: 'device', device_id: 'fbx', domain: 'zha', type: 'is_device_ringing' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch_light' } }] } });
+  const asked = el(page, (b) => b._sbxDo((x) => x.userRun('automation.garage_left_open', true, 0)));
   await fbq(page, '.drawer .sbq [data-v="1"]').waitFor({ timeout: 5000 });
   check('an integration\'s own device condition: the question shows in the drawer', /device/i.test(await fbq(page, '.drawer .sbq').textContent()));
   await fbq(page, '.drawer .sbq [data-v="1"]').click();
-  check('... and your answer is used', (await asked).ok === true);
+  await asked;
+  check('... and your answer is used', await el(page, (b) => b._sbx.eng.log.some((e) => e.kind === 'cond' && e.ok === true) && b._sbx.eng.log.some((e) => e.kind === 'call' && e.svc === 'light.turn_on')));
 
   // run as if a chosen trigger fired: the trigger picker follows the automation picked
   await fbq(page, '.drawer .sbrun').selectOption('automation.garage_start_open_timer');
@@ -203,10 +208,9 @@ test('sandbox', async ({ browser }) => {
 
   // a run shaped like a light flashing over MQTT: an event trigger, a check on something not on the board, a script
   // that publishes to the light's /set topic and waits. The automation and script stand in for the garage ones
-  await el(page, (b) => {
-    const e = b._sbx.eng;
-    e.add('automation.garage_left_open', { triggers: [{ trigger: 'event', event_type: 'fb_probe' }], conditions: [{ condition: 'template', value_template: "{{ states('zone.home') not in ['unavailable'] }}" }], actions: [{ action: 'script.close_garage' }] });
-    e.add('script.close_garage', { sequence: [{ action: 'mqtt.publish', data: { topic: 'zigbee2mqtt/Garage Lamp/set', payload: '{"effect":"blink"}' } }, { delay: { seconds: 3 } }] });
+  await withConfigs({
+    'automation.garage_left_open': { triggers: [{ trigger: 'event', event_type: 'fb_probe' }], conditions: [{ condition: 'template', value_template: "{{ states('zone.home') not in ['unavailable'] }}" }], actions: [{ action: 'script.close_garage' }] },
+    'script.close_garage': { sequence: [{ action: 'mqtt.publish', data: { topic: 'zigbee2mqtt/Garage Lamp/set', payload: '{"effect":"blink"}' } }, { delay: { seconds: 3 } }] },
   });
   await el(page, (b) => b._sbxDo((x) => x.userRun('automation.garage_left_open', true, 0)));
   const fx = await until(() => el(page, (b) => { const f = b._flow; return f && f.at === f.steps.length - 1 ? { steps: f.steps.map((s) => [s.e.kind, s.box, s.links.map((l) => [l.a, l.b, !!l.edge])]), wait: [...b._$.flow.querySelectorAll('.fwait')].map((x) => x.textContent), arrows: b._$.flowx.querySelectorAll('path.fx').length, marks: b._$.flowx.querySelectorAll('g.cres.ok').length, bar: [...b._$.litbar.querySelectorAll('.fstep')].map((x) => x.title).join(' | ') } : null; }), 20000);
@@ -230,6 +234,20 @@ test('sandbox', async ({ browser }) => {
   const hr = await el(page, (b) => ({ n: b._sbx.hist.n, at: b._sbx.rec.at, cmp: b._sbx.hist.cmp.length, pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '' }));
   check('0.11.2 a replay reads Home Assistant\'s own history, from six hours ago, and says how it compares', /Replayed \d+ real changes? from/.test(hr.pane) && hr.cmp > 0 && Date.now() - hr.at > 5.9 * 3600e3, hr);
   await page.screenshot({ path: path.join(STATE, 'shots', 'sandbox.png') });
+  // (0.39.0) Explore, on a real Home Assistant (its templates rendered there, its history read): a way to run every piece
+  // of the garage, none said to have no way; a shake reads a week of real history; and all of it only reads
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._openSandbox());
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && !b._sbx.hist) || null), 20000);
+  await fbq(page, '.drawer .sbtabs [data-tab="ex"]').click();
+  await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
+  await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.res) || null), 180000);
+  const exr = await el(page, (b) => { const r = b._sbx.ex.res; return { tried: r.tried, levels: r.pieces.map((p) => p.id + ':' + p.level), look: [...b._$.drawer.querySelectorAll('.sbex .sbxf')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), scenarios: r.scenarios.length }; });
+  check('0.39.0 Explore on a real Home Assistant: every piece of the garage has a way to run, and nothing is said to have none', exr.levels.length >= 4 && exr.levels.every((x) => /:2$/.test(x)) && exr.look.length === 0 && exr.scenarios >= 2, exr);
+  await fbq(page, '.drawer .sbex [data-act="sbx-shake"]').click();
+  await until(() => el(page, (b) => (b._sbx.ex && !b._sbx.ex.running && b._sbx.ex.shake) || null), 180000);
+  const shk = await el(page, (b) => ({ sh: b._sbx.ex.shake, hist: b._sbx.exHist && Object.keys(b._sbx.exHist).length, text: (b._$.drawer.querySelector('.sbex [data-key="shake"]') || {}).innerText || '' }));
+  check('0.39.0 ... a shake reads the past week from Home Assistant\'s own history and says what it came to', shk.hist > 0 && (shk.sh.cover && shk.sh.cover.seqs > 0 && /sequences? tried across/.test(shk.text)), shk);
   check('nothing was sent to Home Assistant that changes anything', changing().length === 0, changing());
   const real1 = await page.evaluate((ids) => Object.fromEntries(ids.map((i) => [i, document.querySelector('home-assistant').hass.states[i].state])), [DOOR, TIMER, AUTO]);
   check('your home\'s states are as they were', JSON.stringify(real0) === JSON.stringify(real1), [real0, real1]);
@@ -263,8 +281,8 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   const real0 = await page.evaluate((ids) => ids.map((i) => document.querySelector('home-assistant').hass.states[i].state), [LOCK, LIGHT]);
   await until(() => el(page, (b, a) => { if (b._model && b._model.edges.some((e) => e.from === 'mqtt:' + a.TOPIC && e.to === a.LOCK)) return true; b._store.changed('reg'); b._open(a.garage, true); return null; }, { LOCK, TOPIC, garage }), 20000, 1500);
   const src = await el(page, (b, k) => b._src.get(k), LOCK);
-  check('0.11.3 sources: the YAML lock on the real broker follows its state topic, with its own payloads', src && src.how === 'mqtt' && src.topics.includes(TOPIC) && src.rule && src.rule.state.topic === TOPIC
-    && src.rule.state.map.LOCKED === 'locked' && src.rule.state.map.UNLOCKED === 'unlocked', src);
+  check('0.11.3 sources: the YAML lock on the real broker follows its state topic, with its own payloads', src && src.how === 'mqtt' && src.topics.includes(TOPIC) && src.rule && src.rule.held.state_topic === TOPIC
+    && src.rule.held.state_locked === 'LOCKED' && src.rule.held.state_unlocked === 'UNLOCKED', src);
   check('0.11.3 the board: the publish points to the topic\'s box, the topic\'s box to the lock', await el(page, (b, a) => b._model.edges.some((e) => e.from === 'automation.garage_say_the_shed_is_unlocked' && e.to === 'mqtt:' + a.TOPIC)
     && b._model.edges.some((e) => e.from === 'mqtt:' + a.TOPIC && e.to === a.LOCK && e.role === 'source'), { LOCK, TOPIC }));
   // from here on: nothing published to the broker, nothing sent to Home Assistant that changes anything
@@ -276,7 +294,7 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const settle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 10000);
-  check('0.11.3 the sandbox follows the lock\'s topic', await el(page, (b, k) => b._sbx.eng.mq.has(k), LOCK));
+  check('0.11.3 the sandbox follows the lock\'s topic', await el(page, (b, k) => ((b._sbx.opts.derived[k] || {}).rule || {}).kind === 'mqtt', LOCK));
   // the publishing automation run in the sandbox: its message moves the lock, which starts the other one
   await el(page, (b) => b._sbx.eng.userRun('automation.garage_say_the_shed_is_unlocked', false)); await settle();
   const after = await el(page, (b, a) => ({ lock: b._sbx.eng.get(a.LOCK).state, light: b._sbx.eng.get(a.LIGHT).state, ran: b._sbx.eng.log.some((e) => e.kind === 'trigger' && e.key === 'automation.garage_when_the_shed_unlocks') }), { LOCK, LIGHT });

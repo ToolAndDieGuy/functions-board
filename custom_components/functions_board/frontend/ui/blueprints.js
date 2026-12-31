@@ -39,7 +39,7 @@ export const blueprintsPart = {
         return section({ key: b.file, title: html`${b.name}`, body: html`<div class="bpsay">${raw(say)}</div><div class="bpacts">${raw(acts)}${raw(moreBtn)}</div>`
           + (open ? html`<pre class="yprev" tabindex="0" role="region" aria-label="${T('bp_yaml_of', { name: b.name })}">${b.text}</pre>` : '') });
       }).join('');
-      this._put(this._$.page, page({ cls: 'bplist', lead: T('bp_lead'), help: 'blueprints', body: cards }));
+      this._put(this._$.page, page({ phone: this._compact, cls: 'bplist', lead: T('bp_lead'), help: 'blueprints', body: cards }));
     },
     _bpMore(file) {
       if (!this._bp || !this._bpOf(file)) return;
@@ -58,11 +58,7 @@ export const blueprintsPart = {
     _bpSave(file) {
       const b = this._bpOf(file);
       if (!b) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([b.text], { type: 'text/yaml' }));
-      a.download = `functions_board_${b.file}`;
-      document.body.appendChild(a); a.click(); a.remove();
-      this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+      this._saveFile(`functions_board_${b.file}`, b.text);
       this._toast(T('bp_saved', { name: b.name }));
     },
     // Home Assistant's own import, in a new tab, of the file as it is at the version installed (the page my.home-
