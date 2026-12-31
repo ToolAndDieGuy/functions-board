@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import subprocess
+import sys
 
-from conftest import watchdog
+from conftest import processes, waits_at, watchdog
 from test_blueprints import settle
 from test_entities import _home
 from test_rc14_recheck import _gone
@@ -37,3 +39,27 @@ def test_the_watchdog_leaves_no_thread_behind():
         with watchdog(60, lambda: None) as timer:
             assert timer.is_alive()
         assert not timer.is_alive()
+
+
+async def test_a_test_that_hangs_says_how_far_in_it_waits():
+    """0.39.0b16: a weekly run ended with no more to go by than that it had."""
+
+    async def inner(over: asyncio.Event) -> None:
+        await over.wait()
+
+    async def outer(over: asyncio.Event) -> None:
+        await inner(over)
+
+    over = asyncio.Event()
+    task = asyncio.create_task(outer(over))
+    await asyncio.sleep(0)
+    at = [part.split(":")[0] for part in waits_at(task).split(" > ")]
+    over.set()
+    await task
+    assert at == ["test_harness.py", "test_harness.py", "locks.py"]
+
+
+def test_a_test_that_hangs_says_what_it_started():
+    with subprocess.Popen([sys.executable, "-c", "input()  # a planted child"], stdin=subprocess.PIPE) as one:  # noqa: S603
+        there = [line for line in processes() if f"{one.pid} " in line and "a planted child" in line]
+    assert there

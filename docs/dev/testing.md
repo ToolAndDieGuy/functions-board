@@ -105,6 +105,10 @@ for the board layer).
 
 Every runner writes JUnit into `tests/.results/` (and its screen output to `<suite>.log` there), and the run's result
 comes from those reports (`tests/lib/report.js`): a failure, a missing or empty report, or a non-zero exit fails it.
+A suite that ended without one is shown with the last lines of its log. For a backend test that hung that is all there is
+to go by: which one, where each task waits, from its own code in, and what it started that is still there
+(`tests/backend/conftest.py`). Where a test holds the clock, no limit on waiting ever comes up: what would be an error
+after 45 seconds at home stands there for ever.
 `tests/selftest/` plants a failure in each runner and checks the report catches it. Node tests use `node:test` through
 `check()` in `tests/lib/check.js`; the library comes from `tests/lib/board-lib.js`, which returns everything the
 library section defines.

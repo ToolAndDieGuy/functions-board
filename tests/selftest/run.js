@@ -65,6 +65,13 @@ if (planted.includes('board-self-pw')) {
   cases.push({ name: 'a failed check\'s own words are printed under its name', ok: rep.status === 1 && /planted view: as in its snapshot\n\s+line 3 of 5\/5\n\s+- div\.a "one" <b>\n\s+\+ div\.a "two" <b>/.test(rep.stdout), detail: rep.stdout });
 }
 
+// ... and a suite that ended without a report says what it said last: the one that hung, say
+{
+  fs.writeFileSync(path.join(self, 'self-hung.log'), '....\nHUNG: a planted test took too long\n  what it waited for\n');
+  const rep = spawnSync(process.execPath, [path.join(__dirname, '..', 'lib', 'report.js'), self, 'self-hung'], { encoding: 'utf8', env: Object.assign({}, process.env, quiet) });
+  cases.push({ name: 'a suite that ended without a report is shown with what it said last', ok: rep.status === 1 && /self-hung .*no report.*\n\s+\.\.\.\.\n\s+HUNG: a planted test took too long\n\s+what it waited for/.test(rep.stdout), detail: rep.stdout });
+}
+
 // what passes, but must be shown: a test that passed on its second try (flaky), and a quarantined check failing
 jsonl('self-flaky', [{ name: 'a', ok: true, retry: 0 }, { name: 'b', ok: false, detail: 'planted words', retry: 0 }, { name: 'a', ok: true, retry: 1 }, { name: 'b', ok: true, retry: 1 }]); writeSuite(self, 'self-flaky');
 fs.writeFileSync(path.join(self, 'self-flaky.exit'), '0');

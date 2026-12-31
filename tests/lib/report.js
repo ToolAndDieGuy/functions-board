@@ -36,7 +36,13 @@ const layers = ['board', 'core'].map((of) => ({ of, code: (() => { try { return 
 
 for (const name of want) {
   const file = path.join(dir, name + '.xml');
-  if (!fs.existsSync(file)) { bad++; out(name, 'FAILED: no report (it crashed or didn\'t run)'); continue; }
+  if (!fs.existsSync(file)) {
+    bad++; out(name, 'FAILED: no report (it crashed or didn\'t run)');
+    // (what it said last is all there is to go by, and in CI the log itself is a download away: which test hung, and what it waited for)
+    const said = path.join(dir, name + '.log');
+    if (fs.existsSync(said)) fs.readFileSync(said, 'utf8').trim().split('\n').slice(-40).forEach((l) => console.log('        ' + l.slice(0, 600)));
+    continue;
+  }
   const r = read(file), ex = path.join(dir, name + '.exit'), code = fs.existsSync(ex) ? +fs.readFileSync(ex, 'utf8').trim() : 0;
   if (!r.tests) { bad++; out(name, 'FAILED: its report has no tests'); continue; }
   r.all.forEach((n) => quarantine.forEach((q) => { if (q.suite === name && n.includes(q.check)) seen.add(q); }));

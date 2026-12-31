@@ -10,8 +10,8 @@
  {
   "name": "report: a missing report no longer fails the run",
   "file": "tests/lib/report.js",
-  "find": "if (!fs.existsSync(file)) { bad++; out(name,",
-  "replace": "if (!fs.existsSync(file)) { out(name,",
+  "find": "    bad++; out(name, 'FAILED: no report (it crashed or didn\\'t run)');",
+  "replace": "    out(name, 'FAILED: no report (it crashed or didn\\'t run)');",
   "suite": "selftest",
   "expect": "crashes before its report"
  },
@@ -29751,6 +29751,30 @@
   "replace": "            late = False\n",
   "suite": "backend",
   "expect": "test_whether_one_is_waiting_is_never_guessed"
+ },
+ {
+  "name": "report: a suite that ended without a report says nothing of why (0.39.0b16)",
+  "file": "tests/lib/report.js",
+  "find": "    if (fs.existsSync(said)) fs.readFileSync(said",
+  "replace": "    if (false) fs.readFileSync(said",
+  "suite": "selftest",
+  "expect": "is shown with what it said last"
+ },
+ {
+  "name": "the tests: one that hangs says only the first line it waits at (0.39.0b16)",
+  "file": "tests/backend/conftest.py",
+  "find": "        step = getattr(step, \"cr_await\", None) or getattr(step, \"gi_yieldfrom\", None)\n",
+  "replace": "        step = None\n",
+  "suite": "backend",
+  "expect": "test_a_test_that_hangs_says_how_far_in_it_waits"
+ },
+ {
+  "name": "the tests: one that hangs says nothing of what it started (0.39.0b16)",
+  "file": "tests/backend/conftest.py",
+  "find": "if \"child.py\" in line or f\" {os.getpid()} \" in line]",
+  "replace": "if False]",
+  "suite": "backend",
+  "expect": "test_a_test_that_hangs_says_what_it_started"
  },
  {
   "name": "past: since when it was so is when it was last written (0.39.0b16)",
