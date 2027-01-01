@@ -154,6 +154,37 @@ test('0.39.2 changed somewhere else: not deployed over it; discarded, with a way
   await end(ctx, fake);
 });
 
+test('0.39.2 a helper that is in no function is saved from Template Studio at once, never over what changed since', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  const now = () => { const e = fake.helperEntries.find((x) => x.entry_id === 'fbtpl1'); return { state: e.options.state, name: fake.entities.get(AT).name }; };
+  // taken out of its function, with the automation that goes by it (a helper used by what is in a function is drawn there, and deployed from it)
+  for (const k of [AT, K]) {
+    fake.entities.get(k).labels = [];
+    await fake.emit('entity_registry_updated', { action: 'update', entity_id: k, changes: { labels: [] } });
+  }
+  check('0.39.2 (a helper in no function: set up)', !!await until(() => el(page, (b, k) => (b._model && !b._model.nodes.has(k) && !b._fnsOfKey(k).length) || null, AT), 8000).catch(() => null), null);
+  const open = async (h, name) => {
+    await el(page, (b, [k, t]) => { b._twFromHelper({ key: k, name: 'Wake time' }, { state: t }); }, [AT, now().state]);
+    await fbq(page, '.twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
+    await until(() => el(page, (b) => (b._tsw && b._tsw.on) || null), 8000).catch(() => null);
+    await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(TPL(h));
+    if (name) await fbq(page, '.twdlg input[name="tw_name"]').fill(name);
+    await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  };
+  await open('06:30', 'Wake up time');
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => !b._tsw || null), 10000).catch(() => null);
+  check('0.39.2 a helper in no function: Update saves it at once, its new name too, and nothing waits for Deploy',
+    now().state === TPL('06:30') && now().name === 'Wake up time' && kept(fake) === '' && await bar(page) === '', { now: now(), kept: kept(fake) });
+  await open('07:30');
+  fake.helperEntries.find((x) => x.entry_id === 'fbtpl1').options.state = TPL('08:15');
+  page.allowFail = [/./];
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  const err = await until(() => el(page, (b) => (!b._tsw ? 'closed' : !b._tsw.busy && b._tsw.err) || null), 10000).catch(() => null);
+  check('0.39.2 ... and isn\'t saved over settings changed somewhere else since: the studio says so', /changed somewhere else since this opened/.test(err || '') && now().state === TPL('08:15'), { err, now: now() });
+  await end(ctx, fake);
+});
+
 test('0.39.2 a helper the sandbox can\'t make is no pass: it can\'t tell, by name', async ({ browser, fake }) => {
   const { page, ctx } = await ready(browser, fake);
   fake.helperLost = true;
