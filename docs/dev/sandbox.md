@@ -499,6 +499,9 @@ recorded as theirs, no run here. It stays as recorded and is told as something t
 Conflicts goes by that (`conflict.js`), but it has states only, no attributes. All of the next paragraph is for a change nobody recorded an origin for: before 0.39.0b16 it was
 for every change, and five rounds of findings were about it. `took[].by` says which of the two it was, `told` counts them.
 
+**What a thing is set up with is no part of a recorded day** (after 0.39.2, `start.js`, `begun`). Home Assistant never records a select's `options`. A check that didn't keep them goes by the home's now and says
+so (`lent`), since a check is a home of its own; a recorded day is played in the home as it is set up now, its automations and helpers too, so there it is no gap.
+
 **A record is never played step by step from the page** (0.39.2). Each ask of the bench is a question to the integration with every step so far in it, so a loop that asks after each
 step costs the square of the steps: a day of a function with a CO2 sensor and a thermostat in it (3,000 changes) was 3,000 asks and 313 MB, and Compare hung on a phone. Whoever has the steps
 already asks for them at once: `doAll` (`engine_you.js`), and in the sandbox `_sbxPlay`, with `_sbxThings` for which steps were one thing done. Whoever has to decide the next step from

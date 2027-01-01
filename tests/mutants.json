@@ -5155,8 +5155,8 @@
  {
   "name": "checks: what a select or a timer is set up with, gone by without a word (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
-  "find": "b.attributes[own] = here; lent.push(k);",
-  "replace": "b.attributes[own] = here;",
+  "find": "if (!s.recorded) lent.push(k);",
+  "replace": "",
   "suite": "sandbox",
   "expect": "left out of a check's capture: the home's is gone by, and said"
  },
@@ -30647,5 +30647,13 @@
   "replace": "                self._look(step[\"id\"])\n                self._run(self._step({\"do\": \"advance\", \"ms\": 1000}))\n            else:\n",
   "suite": "backend",
   "expect": "test_a_look_on_the_way_changes_nothing"
+ },
+ {
+  "name": "replay: a select's options, which are never recorded, are a gap (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/start.js",
+  "find": "if (!s.recorded) lent.push(k);",
+  "replace": "lent.push(k);",
+  "suite": "sandbox",
+  "expect": "a select that is told something on a recorded day"
  }
 ]

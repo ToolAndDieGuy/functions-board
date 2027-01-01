@@ -179,5 +179,5 @@ the doing of whoever told it. A wall switch pressed in those seconds is recorded
 - On history, how other automations would have answered a different result isn't worked out: what they did is played as it was.
 - How the rest of your home would be by now, had it had your change all along, isn't worked out: Compare begins with things as they were. What your change would have been in the middle of just then is
   ([how](#whose-change-it-was)).
-- It plays 2,000 recorded changes at most, what the integration heard among them. With more than that the answer is of the part
+- It plays 10,000 recorded changes at most, what the integration heard among them. With more than that the answer is of the part
   before, and says up to when, with a shorter time to pick that it can play whole.

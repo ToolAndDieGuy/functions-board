@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Compare and the sandbox play 10,000 recorded changes**, where it was 2,000. With a sensor that reports every half minute, that wasn't a day.
+
+### Fixed
+
+- **Compare couldn't tell what came of a change whenever a select was told something** in the days it looked at. Home Assistant never records what a select can be set to, and Compare took
+  that for something unknown of the select. It also said that nothing of it was recorded, which wasn't so.
+
 ## 0.39.2 (2027-01-01)
 
 ### Added

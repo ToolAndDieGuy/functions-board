@@ -1,4 +1,5 @@
 // The sandbox: what really happened, from history: replayed, and compared with what the sandbox did.
+import { REPLAY_MAX } from '../limits.js';
 import { runsOf } from './outcome.js';
 import { pastStep } from './past.js';
 // ---- replay from history (0.11.2): Home Assistant's history (history/history_during_period, compressed rows: s
@@ -20,7 +21,7 @@ import { pastStep } from './past.js';
 // known: { id: 'yes' | 'late' (not at the start) | 'none' (no rows) }; at: when a cut replay stops.
 export const histT = (r) => Math.round(((r.lu != null ? r.lu : r.lc) || 0) * 1000);
 export function sbxHistory(hist, o) {
-  const start = {}, changes = [], real = {}, runs = {}, known = {}, max = o.max || 2000;
+  const start = {}, changes = [], real = {}, runs = {}, known = {}, max = o.max || REPLAY_MAX;
   const rows = (id) => (Array.isArray(hist && hist[id]) ? hist[id] : []);
   // each row's state with the attributes as they stand (a row without "a" keeps the last; "a": {} is none)
   const walk = (id, each) => { let A = {}; rows(id).forEach((r, i) => { if (r.a && typeof r.a === 'object') A = r.a; each({ t: histT(r), lu: r.lu, lc: r.lc != null ? r.lc * 1000 : histT(r), state: String(r.s), attributes: Object.assign({}, A) }, i); }); };

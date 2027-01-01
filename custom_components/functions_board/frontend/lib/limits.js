@@ -19,6 +19,8 @@ export const LAYOUT_MAX = { pins: 200, 'panel.groups': 50, 'panel.presets': 30, 
 // (0.39.0b11) the things one run of a check can have been given and still be told to the integration (one that acts on a whole big home
 // by its label could have more): its answer stays this page's own
 export const GIVEN_MAX = 2000;
+// (after 0.39.2) the recorded changes one replay plays. It was 2,000, when each was asked about by itself; a CO2 sensor says something every half minute, so that wasn't a day
+export const REPLAY_MAX = 10000;
 
 // what a check holds too much of: [{ what, n, most }]
 export function checkOver(c) {
