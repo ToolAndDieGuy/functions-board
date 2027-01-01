@@ -1,4 +1,4 @@
-style {200234 chars, #d692f6d4}
+style {201477 chars, #7b679186}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -130,6 +130,7 @@ div.board.m-panel.pc.sbx
         button.pause.sec data-act="pause" data-mode="pause" data-sig="pause/3/3/0/on//" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
+    div.dftbar aria-label="Changes not deployed" hidden role="region"
     div.stage
       div.vp style="background-size: # #; background-position: # #;"
         div.world style="transform: translate(#, #) scale(#);"
@@ -405,6 +406,7 @@ Related, not in this function. Select it to add it."
           button.fbb.fbb-icon aria-label="Close the sandbox: the board shows your home again" data-act="close" title="Close the sandbox: the board shows your home again" type="button"
             ha-icon icon="mdi:close"
         div.ibarh
+        div.sbdft hidden
         div.sbcmp hidden
         div.dbg.sbx
           div.sbviews aria-label="The sandbox's two views" role="tablist"

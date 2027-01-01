@@ -89,7 +89,7 @@ kbd{padding:0 var(--fb-s1);border:1px solid var(--divider-color);border-radius:v
 .fnt{display:flex;flex-direction:column;min-width:0;flex:1}
 .fnn{font-size:var(--fb-t-lg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fnc{font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
-.dot{width:8px;height:8px;border-radius:50%;flex:none}.dot.warn{background:var(--fb-amber)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}.dot.warn{background:var(--fb-amber)}.dot.dft{background:var(--fb-blue)}
 .lnav{display:flex;flex-direction:column;gap:2px;padding:var(--fb-s3) var(--fb-s2) var(--fb-s2);border-bottom:1px solid var(--divider-color)}
 .lnav .lbtn,.lfoot .lbtn{border-color:transparent}
 .lnav .lbtn.cur{background:color-mix(in srgb,var(--primary-color) 14%,transparent);color:var(--fb-primary-ink,var(--primary-color));font-weight:var(--fb-w-strong)}
@@ -167,6 +167,7 @@ kbd{padding:0 var(--fb-s1);border:1px solid var(--divider-color);border-radius:v
 .olrow.off .ic{color:var(--disabled-text-color,var(--secondary-text-color))}
 .olrow .oltags{display:flex;gap:var(--fb-s1);flex-wrap:wrap;justify-content:flex-end}
 .olrow .oltag{font-size:var(--fb-t-xs);color:var(--secondary-text-color);border:1px solid var(--divider-color);border-radius:var(--fb-r1);padding:1px var(--fb-s2);white-space:nowrap}
+.olrow .oltag.oldft{color:var(--fb-blue-ink);border-color:currentColor}
 .olrow .oltag.vd-chg,.olrow .oltag.vd-only{color:var(--fb-amber-ink);border-color:currentColor}
 .olrow .olwire,.olrow .olprob{grid-column:2 / -1;font-size:var(--fb-t-sm);color:var(--secondary-text-color);overflow-wrap:anywhere}
 .olrow .olprob{display:flex;align-items:flex-start;gap:var(--fb-s1)}
@@ -268,6 +269,17 @@ button.hlk{cursor:pointer;text-decoration:underline;text-underline-offset:3px;te
    on a line of their own under it when there isn't (the Home Assistant app's menu button, a long name, a problems
    chip). Before, the line ran off the screen's right edge */
 .barx{display:contents}
+/* (0.39.2) what isn't deployed yet, over the board. Edit says it in its own foot */
+.dftbar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s4);border-bottom:1px solid var(--divider-color);background:color-mix(in srgb,var(--fb-blue) 10%,var(--card-background-color));font-size:var(--fb-t-md)}
+.dftbar[hidden],.board:has(.drawer:not([hidden]) .tfoot) .dftbar,.board.compact:has(.drawer:not([hidden])) .dftbar{display:none}
+.dftbar>ha-icon{color:var(--fb-blue-ink)}
+.dftbar .dfw{flex:1 1 auto;min-width:0}
+.board.compact .dftbar{padding:var(--fb-s1) var(--fb-s3)}
+.board.compact .dftbar .fbb ha-icon{display:none}
+.dftbar .dfb{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s2);margin-left:auto}
+.sbdft{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s1) var(--fb-s2);padding:var(--fb-s2) var(--fb-s4);background:color-mix(in srgb,var(--fb-blue) 10%,transparent);font-size:var(--fb-t-sm)}
+.sbdft[hidden]{display:none}
+.sbdft>span{flex:1 1 auto}
 .board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}
 /* 0.37.0: a narrow board's header is two rows, each on one line: the menu, the list, the name and its menu; under
    them the counts at the left and Board | List with Undo and Redo at the right. (Before, the counts wrapped inside the
@@ -1028,6 +1040,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vtabs .vban ha-icon{--mdc-icon-size:16px}
 .board.vview .vp{background-image:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--primary-color) 5%,transparent) 0 14px,transparent 14px 28px)}
 .node .vdtag{position:absolute;left:10px;top:-9px;font-size:10px;line-height:14px;padding:0 6px;border-radius:7px;z-index:2;white-space:nowrap}
+.node>.dfttag{top:auto;bottom:-9px;left:12px;background:color-mix(in srgb,var(--fb-blue) 60%,#000);color:#fff}
 .node.vd-chg{outline:2px dashed var(--primary-color);outline-offset:2px}.node.vd-chg .vdtag{background:var(--primary-color);color:#fff}
 .node.vd-only{outline:2px dashed var(--fb-red);outline-offset:2px}.node.vd-only .vdtag{background:color-mix(in srgb,var(--fb-red) 70%,#000);color:#fff}
 .vers{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto}

@@ -1,0 +1,163 @@
+// What is edited of a function and not deployed yet (0.39.2): one draft of all its pieces, made in Edit or in Template Studio, kept by the
+// integration until Deploy or Discard; what Compare, the sandbox and the bar over the board make of it. (The service that keeps it by
+// itself: tests/drafts.test.js; the integration's side: tests/backend/test_undeployed.py.)
+const { test } = require('./fixtures');
+const { fbq, until, suite, openFn } = require('./helpers');
+const { imported, el, addPiece } = require('./common');
+const { check, done } = suite('board-deploy');
+const K = 'automation.fb_dawn', K2 = 'automation.fb_dusk', LIGHT = 'light.bed_light', AT = 'sensor.fb_wake', T0 = Date.parse('2026-01-12T09:50:00Z');
+const TPL = (h) => `{{ today_at('${h}') }}`;
+const SUN = { state: 'below_horizon', attributes: {} };
+const dawn = { alias: 'Dawn light', description: '', mode: 'single', triggers: [{ trigger: 'time', at: AT }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT } }] };
+const dusk = { alias: 'Dusk light', description: '', mode: 'single', triggers: [{ trigger: 'time', at: '21:00:00' }], conditions: [], actions: [{ action: 'light.turn_off', target: { entity_id: LIGHT } }] };
+// a saved check that says the light is on by six
+const CHECK = { id: 'six', name: 'On by six', at: T0, items: [K], start: { 'sun.sun': SUN, [LIGHT]: { state: 'off', attributes: {} }, [AT]: { state: '2026-01-12T10:30:00+00:00', attributes: { device_class: 'timestamp' } } }, steps: [{ op: 'advance', ms: 70 * 6e4 }], answers: [], expect: [{ k: 'state', id: LIGHT, state: 'on' }] };
+
+// the garage with a template helper that says when, an automation that goes by it, and another
+async function ready(browser, fake, opts) {
+  const got = await imported(browser, opts), { page } = got, lid = await openFn(page, /garage/i);
+  page.allowFail = [/render_template|templates are rendered/];
+  fake.config.time_zone = 'America/New_York';
+  await addPiece(page, fake, K, dawn, [lid]);
+  await addPiece(page, fake, K2, dusk, [lid]);
+  fake.helperEntries.push({ entry_id: 'fbtpl1', domain: 'template', title: 'Wake time', options: { name: 'Wake time', template_type: 'sensor', state: TPL('05:30'), device_class: 'timestamp' } });
+  fake.entities.set(AT, { entity_id: AT, unique_id: 'fbtpl1', platform: 'template', config_entry_id: 'fbtpl1', name: null, original_name: 'Wake time', labels: [lid], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null });
+  fake.sources[AT] = { entities: [], domains: [], all: false, how: 'template', rule: { kind: 'template', state: TPL('05:30'), device_class: 'timestamp' }, templates: { state: TPL('05:30'), ui: true, entry_id: 'fbtpl1' } };
+  await fake.setState(AT, '2026-01-12T10:30:00+00:00', { friendly_name: 'Wake time', device_class: 'timestamp' });
+  await fake.emit('entity_registry_updated', { action: 'create', entity_id: AT });
+  await el(page, (b) => { b._hass.config.time_zone = 'America/New_York'; b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b, ks) => (b._model && ks.every((k) => b._model.nodes.has(k))) || null, [K, K2, AT]), 8000);
+  await el(page, async (b, c) => { await fbSeed(b, b._data.ui.current, c); b._save(); }, [CHECK]);
+  return Object.assign(got, { lid });
+}
+const bar = (page) => el(page, (b) => { const x = b._$.dftbar; return x.hidden || getComputedStyle(x).display === 'none' ? '' : x.querySelector('.dfw').textContent.trim(); });
+const say = (page, sel) => el(page, (b, s) => [...b._$.drawer.querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), sel);
+const tpl = (fake) => fake.helperEntries.find((e) => e.entry_id === 'fbtpl1').options.state;
+const kept = (fake) => Object.keys(fake.undeployed || {}).sort().join();
+// the wake time moved to another hour in Template Studio, as far as its button
+async function studio(page, h) {
+  await el(page, (b, [k, t]) => { b._twFromHelper(b._model.nodes.get(k), { state: t }); }, [AT, TPL('05:30')]);
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
+  const was = await fbq(page, '.twdlg textarea[name="tw_cstate"]').inputValue();
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(TPL(h));
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  return { was, btn: (await fbq(page, '.twdlg [data-act="tw-save"]').textContent()).trim() };
+}
+// (these templates aren't among those Home Assistant's parse was recorded of: the studio shows them unexplained)
+const end = (ctx, fake) => { fake.unknown = fake.unknown.filter((x) => !/template_parse of a template not in/.test(x)); return ctx.close(); };
+const compared = (page) => until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return c && c.dataset.phase !== 'run' ? c.dataset.phase : null; }), 15000);
+
+test('0.39.2 a template changed in Template Studio: what it changes is shown before it is deployed, and Undo takes it back', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  const st = await studio(page, '06:30');
+  check('0.39.2 the studio\'s button leads to what changes, for a helper that is there', st.btn === 'See what changes', st);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  const ph = await compared(page).catch(() => null);
+  const v = await say(page, '.cmpv'), chg = await say(page, '.cmpvt, .cmpmore, .cmp li');
+  check('0.39.2 ... an hour later, and the light isn\'t on by six any more: said by Compare, on Home Assistant\'s core, from the template', ph === 'done' && /^Newly broken/.test(v[0] || ''), { ph, v, chg });
+  // (told to the integration a moment after it is changed)
+  await until(() => (kept(fake) === AT ? true : null), 5000).catch(() => null);
+  check('0.39.2 ... and nothing is changed at home', tpl(fake) === TPL('05:30') && kept(fake) === AT, { tpl: tpl(fake), kept: kept(fake) });
+  await el(page, (b) => b._closeDrawer());
+  check('0.39.2 the bar over the board says so once the panel is closed', await bar(page) === '1 change not deployed', await bar(page));
+  // opened again, the studio goes on from it
+  const again = await studio(page, '05:45');
+  check('0.39.2 the studio opened again goes on from what isn\'t deployed', again.was === TPL('06:30'), again);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await compared(page).catch(() => null);
+  const ok = await say(page, '.cmpv');
+  check('0.39.2 ... a quarter of an hour later passes, with what is different said', /^Still passes ?Bed Light is on for 15 min less\./.test(ok[0] || ''), ok);
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (tpl(fake) === TPL('05:45') ? true : null), 8000).catch(() => null);
+  await until(() => (kept(fake) === '' ? true : null), 4000).catch(() => null);
+  check('0.39.2 Deploy writes it, once, and nothing is left undeployed', tpl(fake) === TPL('05:45') && kept(fake) === '' && await bar(page) === '', { tpl: tpl(fake), kept: kept(fake) });
+  await el(page, (b) => b._undo());
+  check('0.39.2 ... and Undo puts it back', !!await until(() => (tpl(fake) === TPL('05:30') ? true : null), 8000).catch(() => null), tpl(fake));
+  await end(ctx, fake);
+});
+
+test('0.39.2 one draft for the function: pieces changed one after another, kept over a reload, deployed together from the bar', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K2);
+  await fbq(page, '.drawer input[type="time"]').first().fill('22:00');
+  await el(page, (b) => b._closeDrawer());
+  await studio(page, '06:30');
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await compared(page).catch(() => null);
+  const list = (await say(page, '.cmp')).join(' ');
+  check('0.39.2 Compare has every change of the function that isn\'t deployed', /21:00 → 22:00/.test(list) && /Wake time/.test(list), list.slice(0, 600));
+  await el(page, (b) => b._closeDrawer());
+  check('0.39.2 ... and the bar counts them all', await bar(page) === '2 changes not deployed', await bar(page));
+  await until(() => (kept(fake) === [K2, AT].sort().join() ? true : null), 5000).catch(() => null);
+  // the page is left and come back to
+  await page.reload();
+  const back = await until(async () => (await bar(page).catch(() => '')) || null, 20000).catch(() => null);
+  const marks = await el(page, (b) => [...b._$.nodes.querySelectorAll('.dfttag')].map((x) => x.closest('.node').dataset.key).sort().join());
+  check('0.39.2 after a reload they are there, with the boxes marked', back === '2 changes not deployed' && marks === [K2, AT].sort().join() && fake.autos.fbfb_dusk.triggers[0].at === '21:00:00', { back, marks });
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
+  await until(() => (tpl(fake) === TPL('06:30') && fake.autos.fbfb_dusk.triggers[0].at !== '21:00:00' ? true : null), 8000).catch(() => null);
+  const steps = await el(page, (b) => b._undoStack.length);
+  check('0.39.2 Deploy on the bar writes both as one undo step', tpl(fake) === TPL('06:30') && /^22:00/.test(fake.autos.fbfb_dusk.triggers[0].at) && steps === 1, { tpl: tpl(fake), at: fake.autos.fbfb_dusk.triggers[0].at, steps });
+  await end(ctx, fake);
+});
+
+test('0.39.2 the sandbox runs with what isn\'t deployed, and says so; without it when asked', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K2);
+  await fbq(page, '.drawer input[type="time"]').first().fill('22:00');
+  await el(page, (b) => { b._closeDrawer(); b._data.ui.sbxIntro = false; return b._openSandbox(); });
+  const at = () => el(page, (b, k) => { const x = b._sbx && b._sbx.opts && b._sbx.opts.items.find((i) => i.id === k), l = b._$.drawer.querySelector('.sbdft'); return x ? { at: x.cfg.triggers[0].at, say: l && !l.hidden ? l.textContent.trim() : '' } : null; }, K2);
+  const on = await until(at, 10000);
+  check('0.39.2 the sandbox has the edited automation', /^22:00/.test(on.at) && /With your changes that aren't deployed\./.test(on.say), on);
+  await fbq(page, '.sbdft [data-act="sbx-live"]').click();
+  const off = await until(async () => { const x = await at(); return x && /As it runs at home/.test(x.say) ? x : null; }, 10000).catch(at);
+  check('0.39.2 ... and what runs at home when that is asked for', off.at === '21:00:00', off);
+  await end(ctx, fake);
+});
+
+test('0.39.2 a change made just before the page is left is kept too', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K2);
+  await fbq(page, '.drawer input[type="time"]').first().fill('22:00');
+  const sent = await el(page, (b) => { b._draftSync(); const was = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState'); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); window.dispatchEvent(new Event('pagehide')); const on = !!b._drafts.going; delete document.visibilityState; return { on, was: !!was }; });
+  check('0.39.2 it is told as the page goes, not a moment later', sent.on, sent);
+  await until(() => (kept(fake) === K2 ? true : null), 5000).catch(() => null);
+  await end(ctx, fake);
+});
+
+test('0.39.2 changed somewhere else: not deployed over it; discarded, with a way back; and what another device did is taken in', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K2);
+  await fbq(page, '.drawer input[type="time"]').first().fill('22:00');
+  await el(page, (b) => b._closeDrawer());
+  await until(() => (kept(fake) === K2 ? true : null), 5000);
+  await fbq(page, '.dftbar [data-act="dft-discard"]').click();
+  const gone = [await bar(page), await until(() => (kept(fake) === '' ? 'let go' : null), 5000).catch(() => null)];
+  await el(page, (b) => b._toastActs.find((a) => /Undo/.test(a.text)).fn());
+  const back = await bar(page);
+  check('0.39.2 Discard lets go of it everywhere, and its Undo brings it back', gone.join() === ',let go' && back === '1 change not deployed', { gone, back });
+  await until(() => (kept(fake) === K2 ? true : null), 5000);
+  // Home Assistant's own editor, or somebody else, meanwhile
+  fake.autos.fbfb_dusk = Object.assign({}, fake.autos.fbfb_dusk, { triggers: [{ trigger: 'time', at: '20:00:00' }] });
+  await el(page, (b) => { b._store.changed('cfg:'); b._configChanged(); });
+  const stale = await until(async () => { const x = await bar(page); return /somewhere else/.test(x) ? x : null; }, 5000).catch(() => bar(page));
+  const off = await fbq(page, '.dftbar [data-act="tune-save"]').isDisabled();
+  await el(page, (b) => b._tuneSave());
+  check('0.39.2 changed somewhere else since: said, and Deploy writes nothing', /Dusk light was changed somewhere else since/.test(stale) && off && fake.autos.fbfb_dusk.triggers[0].at === '20:00:00', { stale, off });
+  // the phone discards it
+  delete fake.undeployed[K2];
+  await fake.notifyStore({ what: 'undeployed', client: 'phone' });
+  check('0.39.2 discarded on another device, it is gone here too', !!await until(async () => ((await bar(page)) === '' ? true : null), 5000).catch(() => null), await bar(page));
+  await end(ctx, fake);
+});
+
+test('0.39.2 a helper the sandbox can\'t make is no pass: it can\'t tell, by name', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  fake.helperLost = true;
+  await studio(page, '05:45');
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  const ph = await compared(page).catch(() => null), v = await say(page, '.cmpv'), all = await say(page, '.cmp');
+  check('0.39.2 the answer is that it can\'t tell, and which helper', !/^Still passes/.test(v[0] || '') && /Can’t tell|Can’t be tried/.test(v[0] || '') && /Wake time/.test(all.join(' ')), { ph, v, all });
+  await end(ctx, fake);
+});
+test.afterAll(() => done());

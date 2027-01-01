@@ -19,6 +19,7 @@ whole home. Published through HACS. Read this before changing anything.
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: **the sandbox is Home Assistant's own core**, run sealed off in a process of its own, where it was a copy written by hand; **one
   place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b17: Explore starts with nothing under way, and the sandbox knows from Home Assistant's traces where a run is; every version has short release notes of its own (`docs/releases/`). b14 and b15 weren't published.
+- **0.39.2, on `pre-release-0.39.2`**: a function's edits are one draft, kept until Deploy (`docs/dev/edit-and-templates.md`, "One draft, then Deploy"); Compare and the sandbox go by it, template helpers included.
 - **The project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
   round after round.
@@ -234,7 +235,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
   - **the board's own data** (0.39.0b9): `boarddata.py` (functions, layouts, saved checks and rules, changed here and
     nowhere else: `change`, and `change_now`, on the disk before it is called done) and `checks.py` (`Checks`: the saved
     checks' store, `.storage/functions_board.checks`, and what each came to when it was last run, held to what it was
-    given; they run only in the board, by the sandbox).
+    given; they run only in the board, by the sandbox) and `undeployed.py` (`Undeployed`, 0.39.2: the edits that aren't deployed yet, for every board).
   - **the engine** (0.38.0; `docs/dev/changing-home-assistant.md`): `reader.py` (`Reader`, strict reads: there, not
     there, or not read), `identity.py` (who a saved thing is now), `uses.py` (who uses what, who changes what, and
     `refs_of`, what Home Assistant says something refers to), `devices.py` (Home Assistant's devices, whichever version
@@ -299,7 +300,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
       `manager` (Sort into functions), `merge`, `blueprints`, `palette` (Find or do anything).
     - **making things, and the rest**: `builders` (Recipes), `wizard` and `explain` (Template Studio), `tools` (test
       steps, monitors, watched triggers, messages), `nodered`, `diagnostics`.
-    - `tune`, `wizard` and `sandbox` are in several files: `ui/<part>.js` and the ones it joins from `ui/<part>/`.
+    - `tune`, `wizard` and `sandbox` are in several files: `ui/<part>.js` and the ones it joins from `ui/<part>/` (`ui/tune/deploy.js`: a function's one draft, and Deploy).
   - `lib/`: pure functions and the services, loaded directly in Node via `tests/lib/board-lib.js` (which returns
     everything `lib/index.js` exports). By what they are for:
     - **the map of the code**: `registry.js` (`PARTS`, `CORE`, `USES`, `LIBS`, `SERVICES`: what every part owns, offers
@@ -315,7 +316,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
     - **services**, one module each, knowing nothing of the board's class: `clock.js` (`Clock`), `link.js` (`Link`),
       `store.js` (`Store`), `draw.js` (`morph`), `writer.js` (`Writer`, `isWrite`, `errText`: the write gateway),
       `recorder.js` (`Recorder`: undo made by the gateway), `change.js` (`applyChanges`, `changeMoved`: one way to
-      change things), `boardsync.js` (`BoardSync`: the board's own data), `confirm.js`
+      change things), `boardsync.js` (`BoardSync`: the board's own data), `drafts.js` (`Drafts`: what is edited and not deployed, the same on every board), `confirm.js`
       (`Confirms`: whether what came of a check still stands; `Latest`), `homesnap.js` (`HomeSnapshots`), `drag.js`
       (`dragPlace`), `drawer.js` (`Drawer`, `EditorWatch`), `offload.js` (`Offload`),
       `laywork.js` (layout and routes as jobs, `JobCache`) and `layworker.js` (the one worker).
@@ -453,4 +454,5 @@ at the bottom, never on it.
     tell** or **Nothing to try it on**. A variation of a check **breaks a rule**, or the check **depends on it**;
   - a function **needs a look**; what is of the whole home is **across the home**; an automation is **not as usual**;
   - a finding is **dismissed**; what is meant to be so is **intended**; what is there now is **Running now**;
-  - a test is tried in the sandbox (**Try in sandbox**) or run for real (**Run at home**).
+  - a test is tried in the sandbox (**Try in sandbox**) or run for real (**Run at home**);
+  - an edit is **not deployed** until **Deploy**, or it is **discarded** (0.39.2). "Save" is for versions, checks and rules.

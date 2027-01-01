@@ -4,9 +4,9 @@
 
 [The other notes](README.md) · [How to work here](../../CLAUDE.md)
 
-- **Compare** (after 0.38.2, `ui/compare.js`, part `compare`, owns `_cmp`): an unsaved edit against what is saved. It is a view
+- **Compare** (after 0.38.2, `ui/compare.js`, part `compare`, owns `_cmp`): everything of the function that isn't deployed against what is saved. It is a view
   of Edit: the drawer stays in the mode `tune` and the draft in `_tune.cur`, and `_tuneDraw` hands over to `_cmpDraw` while
-  `_cmpOn()`. What it takes from Edit: `_tuneNow()` (what is open and changed), `_tuneExtras(items)` (a draft as configs and
+  `_cmpOn()`. What it takes from Edit: `_tuneNow()` (what isn't deployed, by `_draftOf`), `_tuneExtras(items)` (a draft as configs and
   helper settings, which Try in sandbox uses too) and `_tuneChangeRows(seen)` (the changed values with their controls).
   **An answer has one question**: `_cmpSig()` is the drafts, the checks, the configs' generation and the scenario;
   `_cmpChanged()` (an input, a check saved, `_tuneRefresh`) clears the answer the moment it differs and asks again 350 ms
@@ -81,6 +81,21 @@
   the whole home). With no look yet, or one from before a change, it asks for one, and Edit is drawn again when it is there. It asks a
   moment after Edit was drawn last (`LOOK_SETTLE_MS`), never at once: Home Assistant answers a save and sets what was saved up again after
   it, and read in between, its config is the old one or `not_found`.
+- **One draft, then Deploy** (0.39.2, `ui/tune/deploy.js`, `lib/drafts.js`, `undeployed.py`). A function's edits are one draft, whoever made them (Edit,
+  Template Studio), kept by the integration until Deploy or Discard. **`_draftOf(label)` is the one answer to "what is changed"**: Edit's foot, Compare,
+  the sandbox, the bar over the board and the versions' dialogs all ask it, and nothing else keeps a list of its own. A row is
+  `{ kind: logic | helper | entry, dom, id, entry, name, label, base, draft, rekeys, named, spec, fields }` by entity id; `base` is what it was read as, and Deploy
+  writes over that and nothing else.
+  - *Kept*: `Drafts` is a Map whose changes go to `functions_board/undeployed_set`, each with the count (`n`) it was read with. Another device's is
+    handed back and taken in, never written over; one the connection lost is told again. `_draftCheck()` holds each against what is there
+    (`stale`: Deploy is off), and lets go of one that is there just as edited.
+  - *Deploy* (`_tuneSave`): every row through `applyChanges`, one undo step. A change made meanwhile stays, on what was written.
+  - *A new place that edits something of a function* makes a row with `_draftAdd` and writes nothing. What still happens at once does so because it isn't
+    an edit of a config that runs (on/off, labels, the layout), can't be taken apart into one (Make this a setting, Replace: several things that only work together), or
+    makes something nothing goes by yet.
+  - *A helper as edited*: `_tuneExtras` asks `functions_board/helper_with` (`sources.py`, `rule_with`) for the helper as saved and as edited, both as its config
+    entry, and the bench has Home Assistant make it. The page never works out what a template gives. One that can't be made is `lost`, and `_cmpPart` caps the
+    answer at "can't tell".
 - **Tune panel** (0.24.0, `ui/tune.js` and `ui/tune/`: a function's own settings, one setting, steps; part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items
   (`_tune.cur = { mode: one | fn, label, items }`; an item `{ key, kind: logic | helper, dom, id, base, draft, ro,
   meta, stale, bp }`). A box's **Tune** tab (`_openTune(n)`, there when `_canTune(n)`): an automation or script (its
@@ -95,7 +110,7 @@
   item as `extra` (a list: a config, a blueprint filled in by `blueprint/substitute`, or a helper as its state with
   `helperAttrs`), with `tune` on the sandbox's state for its ← (`'@fn'` for the function's). Save reads every changed
   item first (any changed elsewhere: `stale`, nothing written), then `rec.saveConfig` or `rec.helper(dom, 'update',
-  …)` for each, one `_history` step. Unsaved drafts are kept per entity in `_tune.drafts`. `_tuneRefresh()` (from
+  …)` for each, one `_history` step. Drafts are the function's (0.39.2, "One draft, then Deploy" below). `_tuneRefresh()` (from
   `_configChanged`) follows what's stored. Not in it on purpose: adding, moving or deleting steps, YAML.
   **Sentences with knobs** (0.37.0, the Tune rework, in place of 0.29.0's Quick Tune: the values worth tuning, the
   folds, a component's Configure screen and a switch on every step are gone). In `lib/tune.js`: `tuneOffered(f)` is

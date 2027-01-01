@@ -27,7 +27,7 @@ have installed.
   of boxes.
 - [Building and editing](building.md): adding automations, scripts and helpers, editing in Home Assistant's own
   editors, drawing arrows, recipes, the notification builder, Pause, and deleting.
-- [Compare a change before you save it](compare.md): what a change you haven't saved would break, fix or do differently, on
+- [Compare a change before you deploy it](compare.md): what a change you haven't deployed would break, fix or do differently, on
   your saved checks and on recorded history; and the rules a check can hold a run to.
 - [Map](map.md): how your functions depend on each other, and what would feel a change to an entity.
 - [Edit](edit.md): change a delay or a threshold in place, or open any step in Home Assistant's own editor where

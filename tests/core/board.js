@@ -38,6 +38,14 @@ class Board {
   async _step(act, keys) { const b = this.$(`.tools [data-act="${act}"], .bar [data-act="${act}"]`).first(); if ((await b.count()) && (await b.isVisible())) await this._done(b.click()); else await this._done(this.page.keyboard.press(keys)); }
   // the steps Undo and Redo would take, by what they say
   async steps() { const t = async (a) => { const b = this.$(`[data-act="${a}"]`).first(); return (await b.isEnabled()) ? b.getAttribute('title') : null; }; return { undo: await t('undo'), redo: await t('redo') }; }
+  // a template helper's template written over in Template Studio, and the studio's button
+  async studio(id, text) {
+    await this.pick(id); await this._click('.drawer [role="tab"]:has-text("Edit")'); await this._click('.drawer [data-act="tw-from-box"]');
+    await this._done(this.$('.twdlg textarea[name="tw_cstate"]').fill(text));
+    await this._click('.twdlg [data-act="tw-save"]');
+  }
+  // the line over the board: what isn't deployed yet (null: nothing)
+  notDeployed() { return this._text('.dftbar .dfw'); }
   canUndo() { return this.$('[data-act="undo"]').first().isEnabled(); }
 
   // ---- the toolbar's Pause, Resume and the choices between

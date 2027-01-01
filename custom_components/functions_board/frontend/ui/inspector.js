@@ -399,7 +399,7 @@ export const inspectorPart = {
       S.asked = false;
       delete S.own;
       // (Home Assistant's editor is held; a trace or another of its pages isn't an edit to lose, wherever it was opened from)
-      if ((this._lensOf() !== 'now' && mode !== 'frame') || (mode === 'frame' && !!st.edKey) || (mode === 'tune' && (asked ? this._tuneHolds() : this._tuneUnsaved()))) { this._inspBarRefresh(); return; }
+      if ((this._lensOf() !== 'now' && mode !== 'frame') || (mode === 'frame' && !!st.edKey)) { this._inspBarRefresh(); return; }
       const box = this._inspBox();
       const n = this._sel && this._model.nodes.get(this._sel);
       // only the selection's own panel is closed or moved by the selection changing (own: it was, when it changed):

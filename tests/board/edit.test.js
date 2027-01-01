@@ -86,8 +86,8 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
 
   // closed with changes: kept, and said so; opened again, they're there
   await fbq(page, '.drawer .dhead [data-act="close"]').click();
-  const kept = await el(page, (bb, k) => ({ toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent, has: bb._tune.drafts.has(k) }), K);
-  check('0.24.0 closing with unsaved changes keeps them, and says so with a way back', /aren't saved yet/.test(kept.toast) && /Open/.test(kept.toast) && kept.has, kept);
+  const kept = await el(page, (bb, k) => ({ bar: bb._$.dftbar.hidden ? '' : bb._$.dftbar.textContent, has: bb._tune.drafts.has(k), tag: !!bb._els.get(k).querySelector('.dfttag') }), K);
+  check('0.39.2 (0.24.0) closing with changes keeps them: the bar over the board says how many aren\'t deployed, and the box is marked', /3 changes not deployed/.test(kept.bar) && /See what changes/.test(kept.bar) && /Deploy/.test(kept.bar) && kept.has && kept.tag, kept);
   await editBox(page, K);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].draft) || null), 8000);
   check('0.24.0 ... opened again, the changes are there', await el(page, (bb) => bb._tune.cur.items[0].draft.triggers[0].for === '00:10:00'), null);
@@ -436,11 +436,10 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await put(inp(K2, ['triggers', 0, 'for'], '[data-u="m"]'), '5');
   await clickEmpty();
   await page.waitForTimeout(300);
-  const held = await el(page, (bb) => ({ open: bb._dw.is('tune'), toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }));
-  check('0.29.0 a click beside the drawer with an unsaved change: Tune stays open and says why', held.open && /aren't saved/.test(held.toast), held);
-  await el(page, (bb) => bb._tuneDiscard());
-  await clickEmpty();
-  check('0.29.0 ... with nothing unsaved it closes as any drawer does', await until(() => el(page, (bb) => !bb._dw.state || null), 3000).catch(() => false), null);
+  const held = await el(page, (bb) => ({ open: !!bb._dw.state, bar: bb._$.dftbar.hidden ? '' : bb._$.dftbar.textContent }));
+  check('0.39.2 (0.29.0) a click beside the drawer with a change in hand: it closes as any drawer does, and the bar has the change', !held.open && /1 change not deployed/.test(held.bar), held);
+  await fbq(page, '.dftbar [data-act="dft-discard"]').click();
+  check('0.39.2 ... Discard on the bar lets go of it, with a way back', await until(() => el(page, (bb) => (bb._$.dftbar.hidden && !bb._tune.drafts.size && /Discarded/.test(bb._$.toast.textContent) && /Undo/.test(bb._$.toast.textContent)) || null), 3000).catch(() => false), null);
 
   // the function's Tune: what's pinned, then each other part's main values; a part set up in YAML has none to change
   await fbq(page, '.tools [data-act="fn-tune"]').click();
@@ -1002,7 +1001,7 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
   const fsel = `.tune .selbox[data-form='${G}']`;
   await until(() => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s); return (b && b.firstElementChild && b.firstElementChild.localName === 'ha-form') || null; }, fsel), 8000);
   const f0 = await el(page, (bb, [s, k]) => { const e = bb._$.drawer.querySelector(s).firstElementChild, t = bb._tuneItemOf(k); return { names: (e.schema || []).map((x) => x.name), data: JSON.parse(JSON.stringify(e.data)), copy: e.data !== t.draft, label: e.computeLabel({ name: 'round_digits' }), lv: typeof e.localizeValue, lead: bb._$.drawer.querySelector('.tune .tleadl').textContent, try: !!bb._$.drawer.querySelector('[data-act="tune-try"]'), kind: t.kind }; }, [fsel, G]);
-  check('0.37.0 (b10) a helper set up through a form in Settings has an Edit tab: Home Assistant\'s own options form for it, with the form\'s fields and a copy of what they hold', tabs.includes('tune') && f0.kind === 'entry' && f0.names.join() === 'entity_ids,type,round_digits' && f0.data.type === 'max' && f0.data.round_digits === 1 && f0.copy && f0.label === 'Round digits' && f0.lv === 'function' && /own form/.test(f0.lead) && !f0.try, { tabs, f0 });
+  check('0.37.0 (b10) a helper set up through a form in Settings has an Edit tab: Home Assistant\'s own options form for it, with the form\'s fields and a copy of what they hold', tabs.includes('tune') && f0.kind === 'entry' && f0.names.join() === 'entity_ids,type,round_digits' && f0.data.type === 'max' && f0.data.round_digits === 1 && f0.copy && f0.label === 'Round digits' && f0.lv === 'function' && /own form/.test(f0.lead) && f0.try, { tabs, f0 });
   check('0.37.0 ... reading the form opened its options flow and gave it up again: nothing left open', Object.keys(fake._hlpFlows || {}).length === 0 && /Nothing changed yet/.test(await foot()), Object.keys(fake._hlpFlows || {}));
   await answer(fsel, { entity_ids: ['sensor.kitchen_temp', 'sensor.outside_temperature'], type: 'min', round_digits: 1 }, false);
   const fq = await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base; }, G);

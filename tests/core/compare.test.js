@@ -4,7 +4,7 @@
 // sequences.test.js.)
 const { test, suite } = require('./fixtures');
 const { same, diff } = require('./home');
-const { DAWN, HOME, CHECK, comparing } = require('./comparing');
+const { DAWN, DONE, HOME, CHECK, comparing } = require('./comparing');
 const { Driver } = require('../judge/driver');
 const L = require('../lib/board-lib');
 const { check, done } = suite('core-compare');
@@ -68,3 +68,26 @@ test('0.39.0b11 Undo goes by how things are now: a configuration another editor 
   check('... and Redo asks the same way', (await asks()) && (await home.stored(DAWN)).description === 'By hand', [await board.said(), await home.stored(DAWN)]);
 });
 test.afterAll(done);
+
+// (0.39.2) a template changed in Template Studio, and what goes by it: from the studio's button to Deploy, Undo and Compare in between, with Home Assistant
+// itself answering for the helper as it is and as it is edited
+test('0.39.2 A template helper\'s time an hour later: what comes of it is said before it is deployed, and nothing is written until then', async ({ start }) => {
+  const { home, page, board } = await start(HOME()), WAKE = 'sensor.wake_time', at = (t) => `{{ today_at('${t}') }}`;
+  const said = async () => (await home.stateOf(WAKE)).state.slice(11, 16);
+  await home.helperOf('template', ['sensor', { name: 'Wake time', state: at('05:30'), device_class: 'timestamp' }], WAKE, 'Garage');
+  await home.store(DAWN, { alias: 'Dawn light', triggers: [{ trigger: 'time', at: WAKE }], actions: [{ action: 'input_boolean.turn_on', target: { entity_id: DONE } }] });
+  const was = await said();
+  await home.conn.ask({ type: 'functions_board/set_checks', label: home.labelOf.Garage, checks: [{ ...CHECK, start: { ...CHECK.start, [WAKE]: { state: '2026-01-12T10:30:00+00:00', attributes: { device_class: 'timestamp' } } } }] });
+  await board.open('Garage');
+  const d = new Driver({ home, page }), before = await home.picture();
+  await board.studio(WAKE, at('06:30'));
+  await d.over();
+  const r = await d.result();
+  check('0.39.2 an hour later its light comes after the check has ended: newly broken, on Home Assistant\'s own core', !!r && r.overall === 'newly broken', r);
+  check('0.39.2 ... and the home is as it was', same(await home.picture(), before) && (await said()) === was, [diff(before, await home.picture()), await said()]);
+  await d.cancel(); await d.save();
+  const now = await said();
+  check('0.39.2 Deploy: the helper gives the hour after', +now.slice(0, 2) === (+was.slice(0, 2) + 1) % 24 && !(await board.notDeployed()), { was, now });
+  await board.undo();
+  check('0.39.2 ... and Undo the hour before', (await said()) === was, await said());
+});

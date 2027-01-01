@@ -20,7 +20,7 @@ Here 40 turned out too dark, so it gets a value in between.
 ## 2. Change it where it is
 
 Select *Dawn light* on the board and open **Edit**. Its steps are sentences with the values in them: type 90 where it says 220.
-Nothing in your home has changed: it is unsaved until you press Save. [Edit](edit.md)
+Nothing in your home has changed: your change isn't live until you press Deploy. [Edit](edit.md)
 
 ## 3. See what the change does
 

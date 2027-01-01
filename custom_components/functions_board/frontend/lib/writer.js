@@ -63,6 +63,10 @@ export function flowValues(schema) {
   });
   return { values, flat };
 }
+// (0.39.2) the names of a form's fields, and a form with other values filled in
+export const flowFlatNames = (schema) => flatSchema(schema).map((x) => x.name);
+export const flowFill = (schema, values) => (schema || []).map((f) => (!f ? f : f.type === 'expandable' && Array.isArray(f.schema) ? Object.assign({}, f, { schema: flowFill(f.schema, (values || {})[f.name]) })
+  : Object.assign({}, f, { description: Object.assign({}, f.description, { suggested_value: (values || {})[f.name] }) })));
 // why a flow's answer isn't a saved entry, or null when it is
 function flowRefused(r) {
   if (!r) return 'no answer';

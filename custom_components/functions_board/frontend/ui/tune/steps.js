@@ -62,7 +62,7 @@ export const tunePartSteps = {
       try { r = await this._apply([{ dom: t.dom, id: t.id, on: t.base, to, name: t.name }], { label: c.label, text: T('tune_bp_take_step', { name: t.name }) }); } catch (e) { r = { error: e, done: [], stale: [], taken: [] }; }
       const why = r.error && !r.done.length ? T('tune_save_err', { name: t.name, e: errText(r.error) }) : this._applyWhy(r);
       if (why) { if (r.stale.length) { t.stale = true; if (S.cur === c) this._tuneDraw(); } this._toast(why); return; }
-      S.take = null; S.drafts.delete(t.key); S.bpd.delete(t.key);
+      S.take = null; S.drafts.delete(t.key); t.draft = t.base; S.bpd.delete(t.key);
       this._toast(T('tune_bp_taken', { name: t.name }), [{ text: T('undo'), fn: this._undoLast() }]);
       this._configChanged();
       // read again: it is an automation of its own now, with its steps to edit

@@ -529,6 +529,8 @@ async def async_build(
         "log": board.log.counts() if getattr(board, "log", None) else None,
         # (0.39.0) what people set aside across the home (setaside.py): how many of each kind, never of what
         "set_aside": {k: len(board.aside.of(k)) for k in KINDS} if getattr(board, "aside", None) else None,
+        # (0.39.2) edits that aren't deployed (undeployed.py): how many, never what
+        "undeployed": len(board.undeployed.items) if getattr(board, "undeployed", None) else None,
         # (0.38.0) what the engine deleted and kept (kept.py): how many copies and how big, never what
         "kept": board.kept.counts() if getattr(board, "kept", None) else None,
         # (0.38.0rc6) what the engine did, for an issue report: the last of its operations (what kind, allowed or

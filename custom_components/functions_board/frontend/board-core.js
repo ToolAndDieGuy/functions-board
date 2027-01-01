@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, Bench, Judge, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, Bench, Judge, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drafts, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
 
 let REG = null;
 // what the script domain does itself: every other action of it is a script's own
@@ -19,7 +19,7 @@ export class FunctionsBoard extends HTMLElement {
       super();
       this.attachShadow({ mode: 'open' });
       this._init();
-      this._flushNow = () => { if (document.visibilityState !== 'visible') this._flushSave(); };
+      this._flushNow = () => { if (document.visibilityState === 'visible') return; this._flushSave(); this._drafts.flush(); };
       this._winKeyFn = (e) => this._winKey(e);
     }
     // the state of a fresh page; _relang starts from it again
@@ -67,6 +67,9 @@ export class FunctionsBoard extends HTMLElement {
       });
       // (0.39.0b16) the sandbox is Home Assistant's own core, run by the integration in a process of its own (lib/sandbox/bench.js)
       this._bench = new Bench({ ask: (m) => this._ws(Object.assign({ type: 'functions_board/bench' }, m), { timeout: 180000 }), states: () => this._hass.states });
+      // (0.39.2) what is edited and not deployed yet, kept by the integration (lib/drafts.js; Edit's: ui/tune/deploy.js)
+      this._drafts = new Drafts({ ask: (m) => this._ws(m), on: () => this._storeMode === 'shared', after: (name, ms, fn) => this._clock.after(name, ms, fn), client: () => this._client(), changed: (keys) => this._draftMoved(keys),
+        theirs: (l) => this._toast(T('dft_theirs', { name: l.map((d) => d.name).join(', ') })), full: (d) => this._toast(T('dft_full', { name: d.name })) });
       // ... and what came of a scenario is the judge's to say, for every screen that asks (lib/sandbox/judge.js)
       this._judge = new Judge({ rules: (label) => ({ list: this._fnRules(label), cut: this._fnRulesCut(label) }), mark: (label) => this._checkWith(label), read: (...a) => this._checksWith(...a) });
       this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
@@ -496,6 +499,7 @@ export class FunctionsBoard extends HTMLElement {
         <button data-act="pause" class="pause sec" hidden></button>
       </div>
     </header>
+    <div class="dftbar" role="region" aria-label="${T('dft_a')}" hidden></div>
     <div class="stage">
     <div class="vp">
       <div class="world"><div class="frames"></div><div class="trays"></div><svg class="edges" aria-hidden="true"></svg><svg class="flowx" aria-hidden="true"></svg><div class="nodes" role="group" aria-label="${T('boxes_arrow_keys_follow_the')}"></div><div class="flow"></div><div class="notes"></div><svg class="links" aria-hidden="true"></svg></div>
@@ -529,7 +533,7 @@ export class FunctionsBoard extends HTMLElement {
         world: q('.world'), frames: q('.frames'), trays: q('.trays'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
         empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), page: q('.page'), stage: q('.stage'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
-        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'), outline: q('.outline'), viewsw: q('.viewsw'), shgrip: q('.shgrip'),
+        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'), outline: q('.outline'), viewsw: q('.viewsw'), shgrip: q('.shgrip'), dftbar: q('.dftbar'),
       };
       // the shadow root outlives a rebuild in another language (_relang): it keeps its listeners
       if (!this._rootOn) {
@@ -618,6 +622,7 @@ export class FunctionsBoard extends HTMLElement {
         }
         else if (cur) await this._open(cur, false, { replace: true });
         else { this._renderHeader(); this._setEmpty(); }
+        this._draftRead();
         this._staleCheck();
         this._resumeCapture();
         if (this._regWarm) this._clock.after('warm', 600, () => this._refreshWarm());
@@ -740,7 +745,7 @@ export class FunctionsBoard extends HTMLElement {
       this._regWarm = false;
       this._clock.once('probscan2', 3000, () => this._scanProblems());
       this._clock.after('reg', 300, async () => {
-        if (this._storeMode === 'shared') { await this._pausesRead(); await this._onShared({ what: 'all' }); }
+        if (this._storeMode === 'shared') { await this._pausesRead(); this._draftRead(); await this._onShared({ what: 'all' }); }
         await this._reload();
         if (this._ew.watches.size) this._ew.heard();
       });
@@ -1143,11 +1148,10 @@ export class FunctionsBoard extends HTMLElement {
     }
     // a click on the board's empty space closes the drawer (0.23.2), unless closing it would lose what the board can't
     // keep: Home Assistant's own editor (its unsaved edits are its own), a sandbox session, the debugger's recording.
-    // A Tune panel's unsaved changes are kept (and said so)
+    // What is changed in Edit is kept with the function (the bar over the board says so)
     _clickAway() {
       const st = this._dw.state;
       if (!st || ['frame', 'sandbox', 'debug'].includes(st.mode) || this._linking) return;
-      if (st.mode === 'tune' && this._tuneHolds()) return;
       this._closeDrawer();
     }
     // Leaving the board for one of Home Assistant's pages (the phone app). The board stops while it's away, so

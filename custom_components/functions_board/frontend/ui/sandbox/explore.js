@@ -34,7 +34,7 @@ export const sandboxPartExplore = {
     // the past week of what the function reads, read once for a sandbox: null when it can't be
     async _sbxExHist(g) {
       if (g.exHist !== undefined) return g.exHist;
-      try { g.exHist = await this._sbxHistOf(g.opts.items).read(g.opts.now - WEEK, g.opts.now); } catch (e) { g.exHist = null; }
+      try { g.exHist = await this._sbxHistOf(g.opts.items, [], new Set(g.opts.anew || [])).read(g.opts.now - WEEK, g.opts.now); } catch (e) { g.exHist = null; }
       return g.exHist;
     },
     // what changed in it, as the states each thing was in
@@ -44,7 +44,7 @@ export const sandboxPartExplore = {
       return Object.assign(shakeVars(hist || {}, probe.inputs(), { named: true }), { read: !!hist, ins: probe.inputs() });
     },
     // what a search is of: the function (or the version of it), its pieces, and the configs
-    _sbxExOf(g) { return canon([g.label, this._ver ? this._ver.id : '', g.opts.items.filter((x) => !x.outside).map((x) => x.id).sort(), this._cfgGen || 0]); },
+    _sbxExOf(g) { return canon([g.label, this._ver ? this._ver.id : '', g.opts.items.filter((x) => !x.outside).map((x) => x.id).sort(), this._cfgGen || 0, toList(g.extra).map((x) => [x.id, x.cfg || x.derived || x.attrs || null])]); },
     _sbxExNew(g, o = {}) {
       const p = this._sbxExPieces(g), at = g.opts.now, rest = startRest(g.eng.real, g.opts.items.map((x) => x.id), at), named = new Set(g.opts.items.flatMap((x) => [x.id, ...(JSON.stringify(x.cfg || '').match(ENTITY_RE) || [])])), here = o.from === 'here' && g.rec.steps.length ? g.rec.steps.slice() : null;
       return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, now: at, at: g.rec.at, items: g.rec.items.slice(), real: rest.states, rested: rest.rested.filter((k) => named.has(k)),

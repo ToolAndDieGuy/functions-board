@@ -647,3 +647,11 @@ doesn't move under a hand that keeps some. **A conflict kept as a check**: `conf
 `_cflKeep`. **What the record covers**: `sbxHistory` returns `cover` and `startsOf`, drawn by `_sbxCovFold` in a replay and in Compare.
 **Shake it** shakes attributes too (`setKey`), marks the values nobody saw (`made`), and counts sequences, inputs and combinations
 apart. **An example under a rule** is `_ruleEdge` (`ui/rules.js`): a new kind of rule needs its `chk_eg_*`.
+
+**A helper whose settings are edited** (0.39.2, `madeAgain` in `compare.js`, `anew` in `bench/feeds.py`). Both versions are given the helper made by Home Assistant of their own settings, and both
+begin as those make it, not as the check caught it: what the check has is what the saved settings came to. So does what is worked out from it
+alone (another template that reads it). What keeps something of its own is as it was left, and what a trigger starts too. The first difference is one of what the
+function does; what the helper itself comes to is told only when there is none (`behind`).
+
+**The sandbox and the draft** (0.39.2, `_sbxDrafts`). Opened on a function, it runs with what isn't deployed; `opt.live` leaves it out (a conflict, "Run without them"), and a saved check or a
+version never has it. The line in its drawer says which, always.

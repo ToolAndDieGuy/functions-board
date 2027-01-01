@@ -172,8 +172,9 @@ class Feeds:
         # (a scenario that says what its states are, a check, says it of what a helper goes by, not of the helper: that begins as it is worked
         # out from them, not as the home has it now. One that something starts stays what it was made then, and one with something of its own is
         # as it was)
-        own = self.stage.play.get("own")
-        here = [eid for eid, rule in self.rules.items() if own is None or eid in own or rule.get("on") or rule.get("keeps")]
+        # (0.39.2) nor does one tried with settings that aren't saved begin as the home has it: that is what the saved ones came to
+        own, anew = self.stage.play.get("own"), set(self.stage.play.get("anew") or ())
+        here = [eid for eid, rule in self.rules.items() if (own is None or eid in own) and eid not in anew or rule.get("on") or rule.get("keeps")]
         self.known = set(here)
         self.stage.worked_out(eid for eid in self.rules if eid not in here)
         self.stage._as_it_was(here)  # noqa: SLF001

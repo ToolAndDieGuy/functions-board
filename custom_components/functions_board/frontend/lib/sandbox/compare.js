@@ -11,6 +11,19 @@ import { isRule, ruleEnts, ruleLanes, runRule } from './rules.js';
 import { asBegun, startNew, startWith } from './start.js';
 import { attrStr, localAt } from './values.js';
 
+// (0.39.2) What goes by a helper whose settings are edited, however far: those that are worked out from others alone, so that begin again as the
+// edited ones make them (anew, the edited ones among them unless they keep something of their own), and those that keep something, or that something
+// starts, and are as they were left (held). derived: id → { rule, reads }, as a run has them; ids: the edited ones
+const holds = (d) => !d || !d.rule || d.rule.kind === 'mqtt' || !!d.rule.on || !!d.rule.keeps;
+export function madeAgain(derived, ids) {
+  const out = new Set(ids), held = new Set(), all = Object.entries(derived || {}).filter(([, d]) => d && d.rule);
+  for (let grew = true; grew;) {
+    grew = false;
+    all.forEach(([k, d]) => { if (out.has(k) || held.has(k) || !(d.reads || []).some((x) => out.has(x))) return; (holds(d) ? held : out).add(k); grew = true; });
+  }
+  return { anew: [...out].filter((k) => !holds(derived[k])), held: [...held] };
+}
+
 /* ---------- outcomes, worst first: 'broken' newly, 'cant' it can't be told, 'already' in both, 'fixed', 'same' passes in both,
    'idle' (0.39.0b3) a rule that didn't come up in either: nothing is broken and nothing was shown, so it is no pass */
 export const CMP_ORDER = ['broken', 'cant', 'already', 'fixed', 'same', 'idle'];
@@ -106,6 +119,9 @@ function earlierOrder(a, b, before) {
 // (0.39.0b4) side.cfgs: Map of the configs this version has that the check's own pieces don't list (a script of this function
 // that another function's automation runs): what the run fetches on its way is this version's too. side.on: { automation: 'on'
 // | 'off' }, where this version has them otherwise than the check began with (a saved version of the function)
+// (0.39.2) side.made: { helper: { rule, reads, all } }, the helpers whose settings are edited, as this version has them. Both versions are given theirs,
+// made by Home Assistant of its settings in the same way, and both begin as those make them and not as the check caught them: what the check has is what
+// the saved settings came to. What such a helper itself does is told apart (behind): what the function does with it comes first
 export async function cmpRun(c, o, side) {
   const start = Object.assign({}, c.start), states = Object.assign({}, o.states);
   Object.entries(side.attrs || {}).forEach(([k, a]) => {
@@ -116,17 +132,21 @@ export async function cmpRun(c, o, side) {
     if (start[k] && String(start[k].state) !== s) start[k] = startNew(start[k], s);
     if (states[k] && states[k].state !== s) states[k] = asBegun(k, startNew(states[k], s), c.at);
   });
+  const made = Object.keys(side.made || {}), derived = made.length ? Object.assign({}, o.derived, side.made) : o.derived;
+  if (made.length) madeAgain(derived, made).anew.forEach((k) => { delete start[k]; });
   const fetch = side.cfgs && side.cfgs.size ? (id) => (side.cfgs.has(id) ? side.cfgs.get(id) : o.fetch(id)) : o.fetch;
-  const r = await runCheck(Object.assign({}, c, { start }), Object.assign({}, o, { items: side.items, states, fetch }));
-  return Object.assign(r, { effects: cmpEffects(r.log) });
+  const r = await runCheck(Object.assign({}, c, { start }), Object.assign({}, o, { items: side.items, states, fetch, derived }));
+  const all = cmpEffects(r.log);
+  return Object.assign(r, { effects: all.filter((x) => !made.includes(x.key)), behind: all.filter((x) => made.includes(x.key)) });
 }
 export function cmpPut(c, saved, edited) {
   // (what one version did can be known where the other's can't: each is kept, though the outcome of the two can't be told)
   const says = (r, i) => (r.res[i] ? r.res[i].says : 'cant'), told = (r, i) => (says(r, i) === 'cant' ? null : says(r, i) !== 'broken');
   const idle = (i) => says(saved, i) === 'idle' && says(edited, i) === 'idle';
   const rows = c.expect.map((x, i) => ({ x, i, outcome: idle(i) ? 'idle' : cmpOutcome(told(saved, i), told(edited, i)), saved: saved.res[i], edited: edited.res[i], told: [told(saved, i), told(edited, i)] }));
-  const diffs = cmpDiffs(saved.effects, edited.effects);
-  const first = earlierOrder(saved.effects, edited.effects, diffs.length ? diffs[0].t : Infinity) || diffs[0] || null;
+  const told2 = (a, b) => { const l = cmpDiffs(a, b); return { diffs: l, first: earlierOrder(a, b, l.length ? l[0].t : Infinity) || l[0] || null }; };
+  // (0.39.2: nothing the function does is another: what the edited helper itself comes to, if that is)
+  const does = told2(saved.effects, edited.effects), { diffs, first } = does.first ? does : told2(saved.behind || [], edited.behind || []);
   // (0.39.0b16, an outside audit, C and D) "the same" is said by all that came of the two runs (outcome.js allOf), not by finding nothing in what is
   // told of them: rest is what they don't share that `diffs` has no word for (what was asked for in another way, a run that began at another
   // time), and same is true only with nothing in either, of two runs that were known all the way; null: nothing differs that can be told here
