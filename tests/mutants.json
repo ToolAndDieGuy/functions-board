@@ -30251,8 +30251,8 @@
  {
   "name": "compare: a helper that can't be made passes all the same (0.39.2)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "edit.ids.length ? 'none' : 'lost';",
-  "replace": "'none';",
+  "find": "if (c.phase === 'none' && c.lost) return say(",
+  "replace": "if (false) return say(",
   "suite": "board-deploy",
   "only": "is no pass",
   "expect": "the answer is that it can't tell, and which helper"
