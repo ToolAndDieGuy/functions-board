@@ -60,6 +60,8 @@ test('0.39.2 a template changed in Template Studio: what it changes is shown bef
   check('0.39.2 ... and nothing is changed at home', tpl(fake) === TPL('05:30') && kept(fake) === AT, { tpl: tpl(fake), kept: kept(fake) });
   await el(page, (b) => b._closeDrawer());
   check('0.39.2 the bar over the board says so once the panel is closed', await bar(page) === '1 change not deployed', await bar(page));
+  const dots = await el(page, (b) => [...b._$.board.querySelectorAll('.fns .fn .dot.dft')].map((x) => ({ fn: x.closest('.fn').querySelector('.fnn').textContent, w: x.getBoundingClientRect().width })));
+  check('0.39.2 ... and so does a dot at its function in the list, problems counted or not', dots.length === 1 && /garage/i.test(dots[0].fn) && dots[0].w > 0, dots);
   // opened again, the studio goes on from it
   const again = await studio(page, '05:45');
   check('0.39.2 the studio opened again goes on from what isn\'t deployed', again.was === TPL('06:30'), again);
