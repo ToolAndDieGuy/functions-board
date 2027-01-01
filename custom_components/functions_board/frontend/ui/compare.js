@@ -577,7 +577,7 @@ export const comparePart = {
         // (0.39.0b10) a run that wasn't over: "What X was isn't known from 8:53 on" said that something was missing, where it was only waiting
         : u.going ? (x.history ? T('cmp_u_going_h', { name: nm, a: esc(this._cmpWhen(u.from, x)) }) : T('cmp_u_going', { name: nm, a: esc(this._cmpWhen(u.from, x)), check: esc(x.name) }))
         : u.from != null ? (u.until != null ? T('cmp_u_part', { name: nm, a: esc(this._cmpWhen(u.from, x)), b: esc(this._cmpWhen(u.until, x)) }) : T('cmp_u_from', { name: nm, a: esc(this._cmpWhen(u.from, x)) })) + (x.history ? '' : ` (${esc(x.name)})`)
-          : x.history ? T('cmp_u_never', { name: nm }) : T('cmp_u_check', { name: nm, check: esc(x.name) })}</li>`; }).join('');
+          : x.history ? T('cmp_u_some', { name: nm }) : T('cmp_u_check', { name: nm, check: esc(x.name) })}</li>`; }).join('');
       return `<section class="fbsec cmpunk" data-key="unk"><h4>${T('cmp_h_unknown')}</h4><ul>${li}${by.size > 8 ? `<li>${esc(T('and_more', { n: by.size - 8 }))}</li>` : ''}</ul></section>`;
     },
     // what it does differently (0.39.0b10): the moments worth going to, for how long things were on, and the bars

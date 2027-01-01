@@ -196,7 +196,7 @@ shows:
 - Each change is the whole state as it was recorded: an attribute that went away is gone here too.
 - Something the recorder has nothing on is **not known**: it isn't compared, and the result says so rather than "the
   same".
-- It plays 2,000 changes at most, what the integration heard among them. With more than that, what it did is compared only up to
+- It plays 10,000 changes at most, what the integration heard among them. With more than that, what it did is compared only up to
   where the replay stopped, and it says when that was.
 
 **What the record covers, one by one**, under the result, lists each thing it went by with what the record has of it: *recorded from

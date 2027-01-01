@@ -135,7 +135,7 @@ export function asBegun(id, s, at) {
   if (s.recorded) return { entity_id: id, state, attributes, recorded: true };
   return Object.assign({ entity_id: id, state, attributes }, some({ last_changed: iso(age), last_updated: iso(still), last_reported: iso(seen) }), left ? { left } : {}, all ? {} : { more: true }, rest);
 }
-// all of them on top of the home's states → { states, lent: [ids that go by the home's own now for what they are set up with, which wasn't kept] }. items: the
+// all of them on top of the home's states → { states, lent: [ids that go by the home's own now for what they are set up with, which a check didn't keep] }. items: the
 // automations and scripts of it. One that it says nothing of is on or off as the home has it now; what that is in the middle of here and now is nothing to it
 export function begun(states, start, at, items = []) {
   const out = Object.assign({}, states), lent = [];
@@ -143,7 +143,10 @@ export function begun(states, start, at, items = []) {
   Object.entries(start || {}).forEach(([k, s]) => {
     const live = states[k], b = asBegun(k, s, at), own = setUp(k), here = own && ((live || {}).attributes || {})[own];
     if (here != null && b.attributes[own] == null) {
-      b.attributes[own] = here; lent.push(k);
+      b.attributes[own] = here;
+      // (after 0.39.2: what one is set up with is no part of a recorded day. Home Assistant never records a select's options, and such a day is played in the home as it
+      // is set up now, its automations and helpers too)
+      if (!s.recorded) lent.push(k);
       if (b.left) b.left = b.left.filter((n) => n !== own);
     }
     out[k] = b;

@@ -3804,6 +3804,7 @@ export const STR = {
     cmp_h_unknown: 'Not known',
     cmp_u_until: '{name} was first recorded at {t}. Before that, what it was isn\u2019t known.',
     cmp_u_never: '{name}: Home Assistant recorded nothing of it in this time.',
+    cmp_u_some: '{name}: not all of how it was then is known, and something went by that.',
     cmp_u_part: 'What {name} was isn\u2019t known from {a} to {b}.',
     cmp_u_from: 'What {name} was isn\u2019t known from {a} on.',
     cmp_u_going: '{name} began at {a} and was still running when "{check}" ended, so how that run ends isn\u2019t known. Let the check run on for longer.',

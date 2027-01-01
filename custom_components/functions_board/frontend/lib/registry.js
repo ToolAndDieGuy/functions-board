@@ -1029,7 +1029,7 @@ export const LIBS = {
   'sandbox/past': ['constants', 'pairs', 'sandbox/devices', 'sandbox/feeds'],
   'sandbox/reach': ['constants', 'sandbox/engine_vague', 'sandbox/explore', 'sandbox/judge', 'sandbox/known',
     'sandbox/outcome', 'sandbox/rules', 'sandbox/seek', 'sandbox/values'],
-  'sandbox/replay': ['sandbox/outcome', 'sandbox/past'],
+  'sandbox/replay': ['limits', 'sandbox/outcome', 'sandbox/past'],
   'sandbox/rules': ['constants', 'sandbox/outcome', 'sandbox/values', 'states'],
   'sandbox/seek': ['sandbox/explore', 'sandbox/judge', 'sandbox/rules', 'sandbox/values'],
   'sandbox/shake': ['constants', 'sandbox/explore', 'sandbox/values'],

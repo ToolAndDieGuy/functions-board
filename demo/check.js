@@ -64,8 +64,8 @@ async function visit(browser, url, wide) {
       check('wide: Edit has the script’s wait to change', !!field);
       if (field) {
         await field.fill('50'); await field.press('Tab');
-        await seen(board.locator('.drawer').getByText('Save', { exact: true })).click();
-        check('wide: an edit is saved', await there(board.getByText('Saved Close the garage')));
+        await seen(board.locator('.drawer').getByText('Deploy', { exact: true })).click();
+        check('wide: an edit is deployed', await there(board.getByText('Deployed Close the garage')));
         await seen(board.locator('[data-act="undo"]')).click();
         check('wide: and taken back', await there(board.getByText('Undone: Edit Close the garage')) && !!await value('45'));
       }

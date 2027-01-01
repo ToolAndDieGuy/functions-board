@@ -1622,6 +1622,10 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   check('0.39.0b16 what a select or a timer is set up with, left out of a check\'s capture: the home\'s is gone by, and said, once it is told to do something; not where it is only read',
     p1.res.every((r) => r.ok) && unc(p1, 'input_select.m') && unc(p1, 'timer.t') && p3.ok, { p1: [p1.res, p1.gaps], p3: [p3.ok, p3.gaps] });
   check('0.39.0b16 ... a check made now keeps a select\'s options, however many: a pass', p2.ok && was['input_select.m'].attributes.options.length === 60, [p2.res, p2.gaps]);
+  // (after 0.39.2) of a recorded day it is no gap: Home Assistant never records a select's options, and every such select made Compare say "can't tell"
+  const rec = lib.sbxHistory({ 'light.a': [{ s: 'off', a: {}, lu: 1 }, { s: 'on', a: {}, lu: 5 }], 'input_select.m': [{ s: many[0], a: {}, lu: 1 }] }, { inputs: ['light.a', 'input_select.m'], outputs: [], autos: [], from: 1000, to: 9000 });
+  const p4 = await runCheck({ id: 't6', name: '', at: 1000, start: rec.start, items: ['automation.pick'], steps: rec.steps, answers: [], expect: [told[0]] }, o(live, pickItems));
+  check('0.39.3 a select that is told something on a recorded day, whose options Home Assistant doesn\'t record: it is set up as it is now, and all of it is known', p4.res[0].ok && !p4.gaps.length, [p4.res, p4.gaps]);
   // (0.39.0b16) the sun moves 340 times a day by itself: shown where something came of it, there for a rule to go by all the same
   // (at a time the sun is up, as it is said to be)
   const sky = new Sandbox(Object.assign(o({ 'light.a': S('off'), 'sun.sun': S('above_horizon', { elevation: 10, azimuth: 80 }) }, [{ id: 'automation.low', cfg: { triggers: [{ trigger: 'numeric_state', entity_id: 'sun.sun', attribute: 'elevation', below: -2 }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }] } }]), { now: Date.parse('2026-07-01T18:00:00Z') }));
