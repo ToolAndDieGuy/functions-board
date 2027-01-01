@@ -11231,8 +11231,8 @@
  {
   "name": "delete: Redo deletes whatever has the entity id now (0.37.1, a third review: 01)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "        redo: () => this._redoDelete(done, !!this._confirmStep),",
-  "replace": "        redo: async () => { const again = await this._howDelete(p.id); if (again.can && again.how === 'config') await this._w.deleteConfig(again.dom, again.cid); },",
+  "find": "          redo: () => this._redoDelete(items, !!this._confirmStep),",
+  "replace": "          redo: async () => { const again = await this._howDelete(items[0].id); if (again.can && again.how === 'config') await this._w.deleteConfig(again.dom, again.cid); },",
   "suite": "core-delete",
   "only": "An item is deleted as it was reviewed, and Un",
   "expect": "Redo anyway deletes that one where it is now, never what has its old entity id"
@@ -11243,7 +11243,16 @@
   "find": "        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); return; }",
   "replace": "",
   "suite": "core-delete",
-  "only": "An item is deleted as it was reviewed, and Un",
+  "only": "Edited since a function",
+  "expect": "an item edited since the function's dialog is left, and said"
+ },
+ {
+  "name": "deploy: a piece changed since its dialog is taken for deleted (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "      if (!is.now || !is.same) {",
+  "replace": "      if (false) {",
+  "suite": "core-delete",
+  "only": "An item is deleted as it was reviewed",
   "expect": "edited since the review: left, and said"
  },
  {
@@ -13856,8 +13865,8 @@
  {
   "name": "undo delete: a made-again item's settings refused is said nowhere (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "undo: async () => { const said = await this._undoDelete(done); if (said && def.say) def.say(said); },",
-  "replace": "undo: async () => { await this._undoDelete(done); },",
+  "find": "if (said && step.kept) step.kept.said = said; }",
+  "replace": "}",
   "suite": "core-delete",
   "only": "An item made again without all of its setting",
   "expect": "it is back, what isn't is said, and the copy is still there"
@@ -15514,8 +15523,8 @@
  {
   "name": "rc13 what Undo says of a part deletion is lost (0.38.0rc13)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "        kept = this._keep(rec, { label, text: e && e.code",
-  "replace": "        const kept = this._keep(rec, { label, text: e && e.code",
+  "find": "        step.kept = kept;\n        if (kept) this._store.changed('cfg:');",
+  "replace": "        if (kept) this._store.changed('cfg:');",
   "suite": "core-delete",
   "expect": "\\.\\.\\. and says what of an item didn't come back",
   "only": "The label can't be deleted after the items we"
@@ -17514,7 +17523,7 @@
   "find": "let t = i > 0 ? l[i].t : Date.parse(A[attr]);",
   "replace": "let t = Date.parse(A[attr]);",
   "suite": "compare",
-  "expect": "history: the sun starts as it was"
+  "expect": "history: the sun starts up or down as it was"
  },
  {
   "name": "compare: a helper's edited settings aren't tried",
@@ -21164,7 +21173,7 @@
   "name": "compare on the core: the way back from a comparison saves the edit",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
   "find": "'cmp-back': () => { this._cmpClose(); },",
-  "replace": "'cmp-back': () => { this._cmpClose(); this._tuneSave(); },",
+  "replace": "'cmp-back': () => { this._cmpClose(); this._tuneSave(true); },",
   "suite": "core-compare",
   "expect": "0.39.0b4 a comparison asks Home Assistant to change nothing|0.39.0b4 ... leaves every config|0.39.0b4 ... and takes no step",
   "only": "A comparison between a pause"

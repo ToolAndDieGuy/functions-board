@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.39.2b2 (2027-01-01)
+
+### Added
+
+- **Deploy.** What you change in Edit or Template Studio isn't live until you press **Deploy**, which makes all of a function's changes live
+  together, as one Undo. Until then they are kept with the function, whether you leave the screen, close the page or go on on your phone. A line over
+  the board says how many there are, with **Discard**, **See what changes** and **Deploy**, and each part that has some says **Not deployed**. Turning something on or
+  off, deleting a whole function, labels, Make this a setting, Replace and new helpers still happen at once.
+  ([Deploy](docs/edit.md#deploy))
+- **Compare has every change of the function that isn't deployed**, not only what is open in Edit.
+- **Compare works for template helpers**, and the other helpers made of settings pages. Change a template so that a time comes an hour later,
+  and it says that the light that goes by it comes on an hour later. Home Assistant's own core makes the helper both ways in the sandbox.
+  ([Compare](docs/compare.md))
+- **The sandbox runs with your changes that aren't deployed**, and says so, with **Run without them** beside it.
 
 ### Changed
 
@@ -16,32 +29,14 @@
 - **A button's press over MQTT is said in words.** Explore, saved checks and the sandbox said `MQTT zigbee2mqtt/…: {"action":"down_double"}`; now it is
   the switch's name and the press, as in **Porch switch: double tap · down**. The message itself is in the timeline's small print, in a check's steps, and when you
   point at it. A message that isn't clearly a press is shown as it was sent.
-
-### Fixed
-
-- **Compare couldn't tell what came of a template that goes by the sun** (an hour more before sunset, say). In the sandbox the sun now says all that Home Assistant's own says at that time and place.
-
-## 0.39.2b1 (2026-12-31)
-
-### Added
-
-- **Deploy.** What you change in Edit or Template Studio isn't live until you press **Deploy**, which makes all of a function's changes live
-  together, as one Undo. Until then they are kept with the function, whether you leave the screen, close the page or go on on your phone. A line over
-  the board says how many there are, with **Discard**, **See what changes** and **Deploy**, and each part that has some says **Not deployed**. Turning something on or
-  off, deleting, labels, Make this a setting, Replace and new helpers still happen at once.
-  ([Deploy](docs/edit.md#deploy))
-- **Compare has every change of the function that isn't deployed**, not only what is open in Edit.
-- **Compare works for template helpers**, and the other helpers made of settings pages. Change a template so that a time comes an hour later,
-  and it says that the light that goes by it comes on an hour later. Home Assistant's own core makes the helper both ways in the sandbox.
-  Template Studio's button on a helper that's there is **See what changes** now, and goes there. ([Compare](docs/compare.md))
-- **The sandbox runs with your changes that aren't deployed**, and says so, with **Run without them** beside it.
-
-### Changed
-
 - **Save** in Edit is **Deploy**. Versions still save what runs, and **Save over** is there as before.
 - Two devices have the same changes: the one that was first stays, and the other board shows it and says so.
 - **Sort into functions keeps you there.** A group merged into a function, or imported, could open that function and take you away
   from the rest you were sorting. Now the message has **Go there** instead. Only your very first import still opens what it made.
+
+### Fixed
+
+- **Compare couldn't tell what came of a template that goes by the sun** (an hour more before sunset, say). In the sandbox the sun now says all that Home Assistant's own says at that time and place.
 
 ## 0.39.1 (2026-12-31)
 

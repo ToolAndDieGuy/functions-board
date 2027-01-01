@@ -85,6 +85,16 @@ test('An item made again without all of its settings says so, and its copy stays
   check('it is back, what isn\'t is said, and the copy is still there', !!(await home.stored(LEFT)) && /not all of its settings were put back/.test((await board.said()) || '') && (await home.kept()).some((k) => k.entity_id === LEFT), [await board.said(), await home.labels(LEFT)]);
 });
 
+test('Edited since a function\'s delete was looked over: that one stays, and it is said', async ({ start }) => {
+  const { home, board } = await start(garage());
+  await board.open('Garage');
+  await board.deleteFunction();
+  await home.store(LEFT, { ...(await home.stored(LEFT)), description: 'edited meanwhile' });
+  await board.yes();
+  const now = await home.picture();
+  check('an item edited since the function\'s dialog is left, and said', !!now.entities[LEFT] && !now.entities[START], Object.keys(now.entities));
+});
+
 const TWO = (more = {}) => garage({
   automations: { ask: { alias: 'Ask the garage', triggers: [{ trigger: 'time', at: '09:00:00' }], actions: [{ action: 'script.close_garage' }] }, both: { alias: 'Shared one', triggers: [], actions: [] }, held: { alias: 'Held by a group', triggers: [], actions: [] } },
   yaml: ['group:', '  upkeep:', '    name: Upkeep rules', '    entities: [automation.held_by_a_group]'],

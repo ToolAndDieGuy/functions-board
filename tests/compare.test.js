@@ -201,8 +201,8 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
 
   // the sun: when it rose and set is recorded, when it next would isn't: that is Home Assistant's to work out (the bench has its sun)
   const sunNow = S('above_horizon', { next_rising: '2026-01-13T12:16:00Z', next_setting: '2026-01-12T21:45:00Z' }), sr = (t, s) => ({ s, a: {}, lu: Date.parse(t) / 1000 }), f0 = Date.parse('2026-01-10T05:00:00Z');
-  const sun = L.cmpSun([sr('2026-01-10T05:00:00Z', 'below_horizon'), sr('2026-01-10T12:18:00Z', 'above_horizon'), sr('2026-01-10T21:42:00Z', 'below_horizon')], sunNow, f0), sun2 = L.cmpSun([], sunNow, f0);
-  check('0.39.2 history: the sun starts up or down as it was, with nothing made up of when it next rises or sets', sun.state === 'below_horizon' && !Object.keys(sun.attributes).length, sun);
+  const sun = L.cmpSun([sr('2026-01-10T05:00:00Z', 'below_horizon'), sr('2026-01-10T12:18:00Z', 'above_horizon'), sr('2026-01-10T21:42:00Z', 'below_horizon')], sunNow, f0), sun2 = L.cmpSun([], sunNow, f0), sun3 = L.cmpSun([sr('2026-01-10T06:00:00Z', 'below_horizon'), sr('2026-01-10T12:18:00Z', 'above_horizon')], null, f0);
+  check('0.39.2 history: the sun starts up or down as it was, with nothing made up of when it next rises or sets', sun.state === 'below_horizon' && !Object.keys(sun.attributes).length && !!sun3 && sun3.state === 'below_horizon', [sun, sun3]);
   check('0.39.2 history: ... with none of it recorded, as it is now a day apart', sun2.state === 'below_horizon' && L.cmpSun([], null, f0) === null, sun2);
   {
     // a light that comes on fifteen hours before the sun sets, by a template helper, over two nights: first what the home did, on its own sun, then that as its
