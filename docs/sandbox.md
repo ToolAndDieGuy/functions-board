@@ -143,6 +143,9 @@ event triggers and the scene's event entity hear too.
 JSON it sends (also when the trigger's value template has a `default` or the like after what it reads), and the events, counts
 and motion Frigate publishes. Explore tries those same messages. Where a template does more than read one value, only the template knows the message: type it. MQTT entities on that topic follow it through their
 own templates, as in Home Assistant.
+A button's press is said in words wherever a step or the timeline names it: **Porch switch: double tap · down** for `{"action":"down_double"}`, by the
+device's name, or its topic when it isn't known to be one device's. The message itself is in the timeline's small print, in a check's steps, and
+when you point at the step. Any other message is shown as it was sent.
 
 ## Send an event
 

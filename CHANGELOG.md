@@ -21,6 +21,9 @@
 - Two devices have the same changes: the one that was first stays, and the other board shows it and says so.
 - **Sort into functions keeps you there.** A group merged into a function, or imported, could open that function and take you away
   from the rest you were sorting. Now the message has **Go there** instead. Only your very first import still opens what it made.
+- **A button's press over MQTT is said in words.** Explore, saved checks and the sandbox said `MQTT zigbee2mqtt/…: {"action":"down_double"}`; now it is
+  the switch's name and the press, as in **Porch switch: double tap · down**. The message itself is in the timeline's small print, in a check's steps, and when you
+  point at it. A message that isn't clearly a press is shown as it was sent.
 
 ## 0.39.1 (2026-12-31)
 

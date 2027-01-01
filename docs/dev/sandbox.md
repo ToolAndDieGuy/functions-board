@@ -187,6 +187,10 @@ button sends (handed to the bench with the device's topics, as `said`). It reads
 other: that isn't tried or suggested, and a button's payload then goes as it is, which is said. Until it was one, there were three readers, each knowing another part of a template, and Explore's
 passed over every trigger that had one. What it says is held to Home Assistant in `tests/offered.test.js`.
 
+**A press in an MQTT message, in words** (0.39.2), is `sbxPressIn`'s to say (`lib/sandbox/feeds.js`): a list of ways to press (`PRESSES`) at the end or the beginning of Zigbee2MQTT's `action`, the rest being the
+button. `null` for anything else ("on" may be a button or a state), and the message is then shown raw. `_mqttPress` (`ui/problems.js`) puts the device's name before it; what it
+stands for stays in reach (`title`, `_chkStepRaw`, the timeline's small print). It changes only what is shown: steps keep the message.
+
 **Whole home** (`_data.ui.sbxWhole`, `_sbxReach`) adds the automations outside the function that start from what it reads or changes, marked `outside` in the items (left out
 of coverage). **A replay from history** (`_sbxHistory`) starts a sandbox from the states at a period's start (`sbxHistory`, from `history/history_during_period`), replays the
 inputs' real changes as steps and compares outputs and runs (`last_triggered` against each run's `started`) with `sbxCompare`.
