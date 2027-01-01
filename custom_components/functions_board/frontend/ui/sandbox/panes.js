@@ -22,7 +22,11 @@ export const sandboxPartPanes = {
           const main = e.msg && said ? T('sbx_would_say', { text: said }) : sv ? sv + (who ? ': ' + who : '') : `${e.svc}${who ? ' → ' + who : ''}`;
           return { main, sub: [e.msg || sv ? e.svc : '', e.msg ? T('sbx_msg') : e.unknown ? T('sbx_unknown') : nm(e.key)].filter(Boolean).join(' · ') };
         }
-        case 'mqtt': return { main: `MQTT ${e.text}${e.payload ? ': ' + shorten(e.payload, 60) : ''}`, sub: e.by === 'you' ? T('sbx_by_you') : (by(e.cause) && by(e.cause).key ? T('sbx_by', { name: nm(by(e.cause).key) }) : '') };
+        // (0.39.2) a button's press in words, the message as it was sent in the small print
+        case 'mqtt': {
+          const sent = `MQTT ${e.text}${e.payload ? ': ' + shorten(e.payload, 60) : ''}`, press = this._mqttPress(e.text, e.payload);
+          return { main: press || sent, sub: [press ? sent : '', e.by === 'you' ? T('sbx_by_you') : (by(e.cause) && by(e.cause).key ? T('sbx_by', { name: nm(by(e.cause).key) }) : '')].filter(Boolean).join(' · ') };
+        }
         case 'run': return { main: `${nm(e.key)} · ${({ stopped: T('sbx_out_stopped'), cancelled: T('sbx_out_cancelled'), error: T('sbx_out_error') })[e.outcome] || T('sbx_out_finished')}`, sub: e.why || '' };
         case 'ask': return { main: e.text, sub: e.answer === undefined ? T('sbx_waiting_you') : T('sbx_you_said', { a: typeof e.answer === 'boolean' ? (e.answer ? T('sbx_true') : T('sbx_false')) : JSON.stringify(e.answer) }) };
         default: return { main: e.text || '', sub: '' };

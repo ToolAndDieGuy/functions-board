@@ -30294,6 +30294,75 @@
   "expect": "a dot at its function in the list"
  },
  {
+  "name": "mqtt press: which button is left out",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "return rest.some((x) => Object.hasOwn(PRESSES, x.toLowerCase())) ? null : [PRESSES[how](), rest.join(' ')]",
+  "replace": "return rest.some((x) => Object.hasOwn(PRESSES, x.toLowerCase())) ? null : [PRESSES[how]()]",
+  "suite": "sandbox",
+  "expect": "0.39.2 a button's press in an MQTT message"
+ },
+ {
+  "name": "mqtt press: two presses in one read as the last",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "return rest.some((x) => Object.hasOwn(PRESSES, x.toLowerCase())) ? null : [",
+  "replace": "return [",
+  "suite": "sandbox",
+  "expect": "0.39.2 a message that isn't surely a press"
+ },
+ {
+  "name": "mqtt press: a topic for actions not known",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "let a = /\\/action$/.test(String(topic || '')) ? raw : null;",
+  "replace": "let a = null;",
+  "suite": "sandbox",
+  "expect": "0.39.2 a press sent as it is"
+ },
+ {
+  "name": "mqtt press: the device's name not looked up",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "`${(d && (d.name_by_user || d.name)) || topic}: ${what}`",
+  "replace": "`${topic}: ${what}`",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 a press is the device's name"
+ },
+ {
+  "name": "mqtt press: no topic where no device is known",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "`${(d && (d.name_by_user || d.name)) || topic}: ${what}`",
+  "replace": "`${(d && (d.name_by_user || d.name)) || ''}: ${what}`",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 a press of no known device"
+ },
+ {
+  "name": "mqtt press: Explore's steps are raw",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (press) return `<span title",
+  "replace": "      if (press && !s) return `<span title",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 Explore's scenarios say the press"
+ },
+ {
+  "name": "mqtt press: the message left out of the timeline",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
+  "find": "[press ? sent : '', e.by",
+  "replace": "['', e.by",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 the sandbox's timeline says the press"
+ },
+ {
+  "name": "mqtt press: a check's steps without the message",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "`<li>${this._chkStepText(x)}${this._chkStepRaw(x)}</li>`",
+  "replace": "`<li>${this._chkStepText(x)}</li>`",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 a check's steps have the message"
+ },
+ {
   "name": "studio: an edit is put over settings changed since it opened (0.39.2)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
   "find": "if (canon(form.values) !== canon(on)) throw",

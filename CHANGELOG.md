@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A button's press over MQTT is said in words.** Explore, saved checks and the sandbox said `MQTT zigbee2mqtt/…: {"action":"down_double"}`; now it is
+  the switch's name and the press, as in **Porch switch: double tap · down**. The message itself is in the timeline's small print, in a check's steps, and when you
+  point at it. A message that isn't clearly a press is shown as it was sent.
+
 ## 0.39.2b1 (2026-12-31)
 
 ### Added

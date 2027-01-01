@@ -1114,7 +1114,14 @@ const st = (sb, id) => (sb.get(id) || {}).state;
 
   // ---- 0.11.2 integrations: the MQTT message a trigger fires on, and what well-known ones send
   await part(async () => {
-    const { sbxPayloadFor, sbxKnownPayloads } = lib;
+    const { sbxPayloadFor, sbxKnownPayloads, sbxPressIn } = lib;
+    // a press in an MQTT message, in words; whatever isn't surely one is left as it came
+    const PR = [['{"action":"down_double"}', 'double tap · down'], ['{"action":"config_held"}', 'held · config'], ['{"action":"single"}', 'single tap'], ['{"action":"1_single"}', 'single tap · 1'], ['{"action":"button_2_long_press"}', 'long press · button 2'],
+      ['{"action":"up_hold_release","linkquality":90}', 'released after a hold · up'], ['{"action":"single_left"}', 'single tap · left'], ['{"action":"on_press"}', 'press · on']];
+    const said = PR.map(([p]) => sbxPressIn('z/sw', p)), NOT = ['{"action":"on"}', '{"action":"brightness_move_up"}', '{"action":""}', '{"action":null}', '{"state":"held"}', '{"action":"double_single"}', '{"action":"constructor"}', '{"action":"down double"}', '{"action":', 'double', '', null, '["double"]'];
+    check('0.39.2 a button\'s press in an MQTT message, in words: how it was pressed and which button', said.every((x, i) => x === PR[i][1]), said);
+    check('0.39.2 a message that isn\'t surely a press isn\'t said to be one', NOT.every((p) => sbxPressIn('z/sw', p) === null), NOT.map((p) => [p, sbxPressIn('z/sw', p)]));
+    check('0.39.2 a press sent as it is, on a topic for actions', sbxPressIn('z/sw/action', 'down_double') === 'double tap · down' && sbxPressIn('z/sw/action', 'on') === null, sbxPressIn('z/sw/action', 'down_double'));
     check('0.11.2 an MQTT trigger\'s payload as it is, or as the JSON its value_template reads (Zigbee2MQTT\'s action); one only its template knows isn\'t said', sbxPayloadFor({ payload: 'on' }) === 'on' && sbxPayloadFor({ payload: 'single', value_template: '{{ value_json.action }}' }) === '{"action":"single"}'
       && sbxPayloadFor({ payload: 'true', value_template: "{{ value_json['occupancy'] }}" }) === '{"occupancy":"true"}' && sbxPayloadFor({ payload: 'x', value_template: '{{ value_json.a | tojson }}' }) === null);
     const ev = sbxKnownPayloads('frigate/events'), cnt = sbxKnownPayloads('frigate/driveway/person'), mo = sbxKnownPayloads('frigate/driveway/motion');
