@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.39.3b1 (2027-01-01)
 
 ### Changed
 
