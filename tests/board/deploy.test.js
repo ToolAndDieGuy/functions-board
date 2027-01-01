@@ -98,7 +98,8 @@ test('0.39.2 one draft for the function: pieces changed one after another, kept 
   check('0.39.2 after a reload they are there, with the boxes marked', back === '2 changes not deployed' && marks === [K2, AT].sort().join() && fake.autos.fbfb_dusk.triggers[0].at === '21:00:00', { back, marks });
   await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(() => (tpl(fake) === TPL('06:30') && fake.autos.fbfb_dusk.triggers[0].at !== '21:00:00' ? true : null), 8000).catch(() => null);
-  const steps = await el(page, (b) => b._undoStack.length);
+  // (the step is the page's once it has heard that both are written, which is after they are)
+  const steps = (await until(() => el(page, (b) => (!b._tune.going && b._undoStack.length) || null), 8000).catch(() => null)) || 0;
   check('0.39.2 Deploy on the bar writes both as one undo step', tpl(fake) === TPL('06:30') && /^22:00/.test(fake.autos.fbfb_dusk.triggers[0].at) && steps === 1, { tpl: tpl(fake), at: fake.autos.fbfb_dusk.triggers[0].at, steps });
   await end(ctx, fake);
 });
