@@ -40,6 +40,8 @@ export const drawingPart = {
       this._$.nodes.querySelectorAll('.node').forEach((el) => this._els.set(el.dataset.key, el));
       this._renderNotes();
       this._renderMons();
+      this._draftBar();
+      this._draftCheck();
       this._conn = this._connText();
       this._rove(this._sel || (this._roveKey && vis.has(this._roveKey) ? this._roveKey : [...vis][0]));
       this._applyView();
@@ -64,6 +66,7 @@ export const drawingPart = {
         + ((this._layout(this._model.label).keep || []).includes(n.key) ? `<ha-icon class="kept" icon="mdi:pin" title="${T('kept_in_place_auto_arrange')}"></ha-icon>` : '');
       const vd = this._ver && this._ver.diff ? (this._ver.diff.changed.has(n.key) ? 'chg' : this._ver.diff.only.has(n.key) ? 'only' : '') : '';
       return `<div class="node ${n.kind} d-${esc(n.domain)}${vd ? ' vd-' + vd : ''}" data-key="${esc(n.key)}" role="button" tabindex="-1" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">`
+        + (!vd && !this._ver && this._draftRow(n.key) ? this._draftTag() : '')
         + (vd ? `<span class="vdtag" title="${vd === 'chg' ? T('ver_changed_t') : T('ver_only_t')}">${vd === 'chg' ? T('ver_changed_tag') : T('ver_only_tag')}</span>` : '')
         + `<span class="tag">${esc(this._tagOf(n.key))}</span> <ha-icon class="ic" icon="${esc(n.icon)}"></ha-icon> <div class="txt"><div class="name">${esc(n.name)}</div> `
         + (n.kind === 'outside' ? '' : '<div class="sub"></div>') + '</div> '
@@ -497,6 +500,7 @@ export const drawingPart = {
     },
 
     _renderHeader() {
+      this._draftBar();
       const vb = this._$.tools && this._$.tools.querySelector('[data-act="lens"][data-v="versions"]');
       if (vb) vb.hidden = !this._verOK();
       const l = this._labelMap.get(this._data && this._data.ui.current);

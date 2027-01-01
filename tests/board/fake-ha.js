@@ -708,6 +708,26 @@ class FakeHA {
         if ((m.entity_ids || []).length > 500) throw new HAError('invalid_format', 'length of value must be at most 500 for dictionary value @ data[\'entity_ids\']');
         return { sources: Object.fromEntries((m.entity_ids || []).filter((k) => this.sources[k]).map((k) => [k, clone(this.sources[k])])), unread: (m.entity_ids || []).filter((k) => (this.sourcesUnread || []).includes(k)) };
       }
+      // (0.39.2) what is edited and not deployed (undeployed.py): fake.undeployed ({ entity id: row with n }); and a helper made in the UI as its
+      // settings would make it (sources.py: rule_with), of the entities its templates name
+      case 'functions_board/undeployed': this._admin(); return clone({ items: this.undeployed || {} });
+      case 'functions_board/undeployed_set': {
+        this._admin();
+        const all = this.undeployed = this.undeployed || {}, was = all[m.entity_id] || null;
+        if ((was ? was.n : null) !== (m.on == null ? null : m.on)) return clone({ done: false, now: was });
+        if (m.draft) all[m.entity_id] = Object.assign(clone(m.draft), { n: this.undeployedN = (this.undeployedN || 0) + 1, at: Date.now() / 1000 }); else delete all[m.entity_id];
+        await this.notifyStore({ what: 'undeployed', client: m.client || '' });
+        return { done: true, n: m.draft ? this.undeployedN : null };
+      }
+      case 'functions_board/helper_with': {
+        this._admin();
+        const reg = this.entities.get(m.entity_id), entry = reg && (this.helperEntries || []).find((e) => e.entry_id === reg.config_entry_id);
+        if (!entry || entry.domain !== 'template' || this.helperLost) return { helper: null };
+        const of = (options) => { const entities = [...new Set((JSON.stringify(options).match(/\b[a-z_]+\.[a-z0-9_]+\b/g) || []).filter((x) => this.states.has(x)))];
+          return { entities, domains: [], all: false, rule: { kind: 'entry', domain: entry.domain, id: entry.entry_id, title: entry.title, version: [1, 1], options, entities, keeps: false } }; };
+        const now = clone(entry.options);
+        return { helper: { saved: of(now), edited: of(Object.assign(Object.fromEntries(Object.entries(now).filter(([k]) => !m.fields.includes(k))), clone(m.values))) } };
+      }
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
       // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
       // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it

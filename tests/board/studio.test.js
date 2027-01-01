@@ -524,6 +524,12 @@ test('0.21.0 Explain: one primary, that edits it', async ({ browser, fake }) => 
   await ctx.close();
 });
 
+// (0.39.2) what the studio changed of an automation that is there is deployed from its function
+async function deploy(page, fake, id) {
+  const was = JSON.stringify(fake.autos[id]);
+  await fbq(page, '.drawer [data-act="tune-save"]').click({ timeout: 10000 });
+  await until(() => (JSON.stringify(fake.autos[id]) !== was ? true : null), 10000);
+}
 test('0.36.5 Template Studio replaces the template it was pointed at, found by what it says, never by its number', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
@@ -547,6 +553,7 @@ test('0.36.5 Template Studio replaces the template it was pointed at, found by w
   fake.autos[cfgId].actions.unshift({ action: 'light.turn_on', target: { entity_id: 'light.kitchen_lights' }, data: { brightness: '{{ 30 }}' } });
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(() => el(page, (b) => b._$.page.hidden || null), 10000);
+  await deploy(page, fake, cfgId);
   const acts = fake.autos[cfgId].actions.map((a) => (a.data || {}).brightness).filter(Boolean);
   check('0.36.5 (D22) moved by an edit since, the template picked ({{ 20 }}) is the one replaced; the one now at its old place is untouched',
     acts.includes('{{ 30 }}') && acts.includes('{{ 10 }}') && !acts.includes('{{ 20 }}') && acts.length === 3, acts);
@@ -654,6 +661,7 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
   await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(() => el(page, (b) => b._$.page.hidden || (b._tsw && b._tsw.err) || null), 10000);
+  await deploy(page, fake, cfgId);
   const acts = fake.autos[cfgId].actions.map((a) => a.data || {});
   check('0.37.0 (rc2) ... and Save replaces it at once, with nothing to pick again; the other template is as it was',
     acts.some((d) => d.title === C.nested_fn) && acts.some((d) => d.message === C.trap_attr_math) && !(await el(page, (b) => b._tsw && b._tsw.err)), { acts, err: await el(page, (b) => b._tsw && b._tsw.err) });
@@ -726,6 +734,8 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
   await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => el(page, (b) => !b._tune.drafts.size || null), 10000);
   const named = await el(page, async (b, k) => { await b._regNow(); return (b._entMap.get(k) || {}).name; }, madeId);
   await el(page, (b) => b._undo());
   await until(() => el(page, async (b, k) => { await b._regNow(); return (b._entMap.get(k) || {}).name !== 'Garage is open' || null; }, madeId), 10000);

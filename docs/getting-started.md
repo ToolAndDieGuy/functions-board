@@ -125,7 +125,7 @@ it to.
 2. **Click a box.** Everything it depends on and everything it sets off lights up, and the rest fades. Its panel opens
    beside the board, with **Open in Home Assistant**, **Test**, **More** and, apart at the end, **Turn off**, and its tabs.
 3. **Double-click an automation**: its **Edit** tab opens, with what it does step by step. Change a value in place,
-   or open a step to change it in Home Assistant's own editor, then **Save**. **Open in Home Assistant** is the whole
+   or open a step to change it in Home Assistant's own editor, then **Deploy**. **Open in Home Assistant** is the whole
    automation in Home Assistant's editor, beside the board; the board follows what you save there.
 4. **Press History** in the toolbar to see what ran and what changed in the function. Pick a run and the arrows it actually used
    light up.

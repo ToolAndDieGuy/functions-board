@@ -223,6 +223,8 @@ export const versionsPart = {
     _verKeepsHtml() {
       const k = (this._verCache && this._verCache.keeps) || { flows: [], bp: [], yaml: [] }, some = (l) => l.slice(0, 4).join(', ') + (l.length > 4 ? T('and_more', { n: l.length - 4 }) : '');
       const lines = [k.flows.length ? T('ver_warn_nodered', { flows: k.flows.join(', ') }) : '', k.bp.length ? P('ver_save_bp', k.bp.length, { list: some(k.bp) }) : '', k.yaml.length ? P('ver_save_yaml', k.yaml.length, { list: some(k.yaml) }) : ''].filter(Boolean);
+      // (0.39.2) a version is what runs at home
+      if (this._draftOf(this._data.ui.current).length) lines.push(T('dft_ver'));
       return lines.length ? `<div class="dwarn vkeeps"><ha-icon icon="mdi:information-outline"></ha-icon><div>${lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div></div>` : '';
     },
     async _verSetExtra(value) {

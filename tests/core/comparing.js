@@ -38,4 +38,4 @@ async function comparing({ home, page, board }, kept = CHECK) {
     return list.at(-1);
   } };
 }
-module.exports = { DAWN, HOME, CHECK, comparing };
+module.exports = { DAWN, DONE, HOME, CHECK, comparing };

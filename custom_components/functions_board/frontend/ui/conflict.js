@@ -209,7 +209,7 @@ export const conflictPart = {
       if (!this._model || this._model.label !== label) return;
       if (this._sbxOn()) this._closeDrawer();
       const on = r.off.map((k) => ({ id: k, state: asBegun(k, startNew(this._hass.states[k], 'on'), Date.now()) }));
-      await this._openSandbox({ from, extra: r.extra.map((x) => Object.assign({}, x, on.find((y) => y.id === x.id) || {})) });
+      await this._openSandbox({ live: true, from, extra: r.extra.map((x) => Object.assign({}, x, on.find((y) => y.id === x.id) || {})) });
       const g = this._sbx;
       if (!g || !this._sbxOn()) return;
       await this._sbxDo(async (e) => { for (const s of r.steps) { this._sbxRec(s); await sbxDoStep(e, s); } });

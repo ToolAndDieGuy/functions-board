@@ -39,7 +39,7 @@ from .pastevents import MAX_EVENTS, NoRecorder, async_past_events, async_whose, 
 from .reader import Unread
 from .setaside import LEVELS, MAX_NOTE
 from .snapshots import Snapshots
-from .sources import async_sources, topic_devices
+from .sources import async_sources, rule_with, topic_devices
 from .storage import WriteFailed
 from .versions import meta as version_meta
 from .zwave import zwave_values
@@ -63,6 +63,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_set_layout,
         ws_subscribe,
         ws_sources,
+        ws_helper_with,
         ws_zwave_values,
         ws_nodered,
         ws_nodered_keep,
@@ -84,6 +85,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_env,
         ws_template_watch,
         ws_aside,
+        ws_undeployed,
+        ws_undeployed_set,
         ws_past_events,
         ws_early,
         ws_activity,
@@ -367,6 +370,25 @@ async def ws_sources(
     devices = topic_devices(hass, [e[5:] for e in msg["entity_ids"] if e.startswith("mqtt:")])
     sources |= {f"mqtt:{topic}": {"device": device} for topic, device in devices.items()}
     connection.send_result(msg["id"], {"sources": sources, "unread": sorted(unread)})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/helper_with",
+        vol.Required("entity_id"): vol.All(str, vol.Length(max=255)),
+        vol.Required("values"): dict,
+        vol.Required("fields"): vol.All([vol.All(str, vol.Length(max=100))], vol.Length(max=200)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_helper_with(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """(0.39.2) A helper as it is saved and as an edit that isn't would make it, for the sandbox and Compare. Nothing is changed."""
+    connection.send_result(msg["id"], {"helper": rule_with(hass, msg["entity_id"], msg["values"], msg["fields"])})
 
 
 @websocket_api.websocket_command(
@@ -899,6 +921,40 @@ def ws_set_aside(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.send_result(msg["id"], board.aside.answer())
 
 
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/undeployed"})
+@websocket_api.require_admin
+@callback
+def ws_undeployed(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """(0.39.2) What is edited on the board and not deployed yet (undeployed.py)."""
+    edits = _board(hass).undeployed
+    connection.send_result(msg["id"], {"items": edits.items if edits else {}})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/undeployed_set",
+        vol.Required("entity_id"): cv.entity_id,
+        # what it is now, or null: deployed, or discarded
+        vol.Required("draft"): vol.Any(None, dict),
+        # the count it was read with (null: there was none)
+        vol.Required("on"): vol.Any(None, int),
+        vol.Optional("client", default=""): CLIENT,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_undeployed_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Keep an edit that isn't deployed, or let go of it. Nothing of Home Assistant's changes."""
+    board = _board(hass)
+    if not board.undeployed:
+        connection.send_error(msg["id"], "not_ready", "Not set up")
+        return
+    out = board.undeployed.put(msg["entity_id"], msg["draft"], msg["on"])
+    if out["done"]:
+        board.notify(hass, {"what": "undeployed", "client": msg["client"]})
+    connection.send_result(msg["id"], out)
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "functions_board/past_events",
@@ -1076,6 +1132,7 @@ _CHANGES = frozenset(
         ws_snapshot_delete,
         ws_snapshot_settings,
         ws_set_aside,
+        ws_undeployed_set,
         ws_template_watch_marks,
     )
 )

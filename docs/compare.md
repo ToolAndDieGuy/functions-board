@@ -1,8 +1,12 @@
-# Compare a change before you save it
+# Compare a change before you deploy it
 
-You change a value in **Edit**. Before you save it: will what you rely on still work, and if not, when does it first go wrong?
+You change a value in **Edit**, or a template in **Template Studio**. Before you deploy it: will what you rely on still work, and if not, when does it first go wrong?
 
-As soon as you change something in Edit, a line above **Save** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. Bed Light has brightness 220 instead of 40.*), with **See what changes** beside it. That opens Compare, which tries your change and what is saved on the same days, in the sandbox, and puts the two side by side. With no saved checks the button is **See what it would have done**, on recorded history. **Try in sandbox**, beside it, opens the [sandbox](sandbox.md) with your change instead, to play with by hand. Nothing is written, and nothing in your home is changed. Your unsaved change stays as it is.
+As soon as you change something in Edit, a line above **Deploy** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. Bed Light has brightness 220 instead of 40.*), with **See what changes** beside it. That opens Compare, which tries your change and what runs now on the same days, in the sandbox, and puts the two side by side. With no saved checks the button is **See what it would have done**, on recorded history. **Try in sandbox**, beside it, opens the [sandbox](sandbox.md) with your change instead, to play with by hand. Nothing is written, and nothing in your home is changed. Your change stays as it is.
+
+**It has all of the function's changes that aren't deployed**, whichever part they are in and wherever they were made, so it is the running total of what **Deploy** would do. From the board, **See what changes** on the line over it opens the same; so does the button at the foot of Template Studio.
+
+**A template helper, or another made of settings pages** (a group, a min/max…), is tried too. Home Assistant's own core makes the helper twice in the sandbox, of the settings it has and of yours, so what comes of a new template is what it would give: a time an hour later, and the light that goes by it an hour later. Where nothing the function does is different, the answer says what the helper itself comes to instead. A helper that keeps something of its own (one that adds up over days, say) starts from what it had. One the sandbox can't make is **Can't tell**, by name.
 
 ## What it tries
 
@@ -21,7 +25,7 @@ A function with no saved checks starts on history. Pick the other one at any tim
 | **Still passes** | It holds either way |
 | **Didn't come up** | A rule that had nothing to say in what was tried, with either version: nothing is broken, and nothing was put to the test |
 | **Can't tell** | Something it depends on isn't known, and it says what |
-| **Nothing to try it on** | The function has no saved checks, or nothing it reads was recorded in those days and no rule had anything to say of them. It says nothing about your change, either way. With a shorter time picked, it offers the last 7 days. You can still save |
+| **Nothing to try it on** | The function has no saved checks, or nothing it reads was recorded in those days and no rule had anything to say of them. It says nothing about your change, either way. With a shorter time picked, it offers the last 7 days. You can still deploy |
 
 The answer at the top is never better than the worst one under it.
 
@@ -78,7 +82,7 @@ Their checks aren't tried until you ask (**Try their saved checks too**): it can
 tried with every further change, like the function's own. Each function then says one of:
 
 - **Newly broken**, **Fixed**, **Still passes** and the rest, from its own saved checks on both versions, with the check and
-  the expectation. If another function's check is newly broken, that is also said right under the answer, so nobody saves on
+  the expectation. If another function's check is newly broken, that is also said right under the answer, so nobody deploys on
   "Still passes" without seeing it.
 - **Not covered**: it has saved checks, but none of them runs what you changed. Such a check comes out the same whatever you
   change here, so it says nothing about this, and the board doesn't call it a pass. (A check runs the function's own
@@ -172,6 +176,5 @@ the doing of whoever told it. A wall switch pressed in those seconds is recorded
 - On history, how other automations would have answered a different result isn't worked out: what they did is played as it was.
 - How the rest of your home would be by now, had it had your change all along, isn't worked out: Compare begins with things as they were. What your change would have been in the middle of just then is
   ([how](#whose-change-it-was)).
-- A change to a helper made of settings pages (a template or a group helper) isn't part of it.
 - It plays 2,000 recorded changes at most, what the integration heard among them. With more than that the answer is of the part
   before, and says up to when, with a shorter time to pick that it can play whole.

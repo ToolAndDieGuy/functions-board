@@ -31,7 +31,7 @@ export const PARTS = {
   go: {
     owns: ['_came', '_goWant'],
     offers: ['_go', '_goArrive', '_goBackAt', '_goBackBtn', '_goBackWords', '_goFrom', '_goFromHere', '_goFromPage',
-      '_goMark', '_goReturn', '_goSince'],
+      '_goMark', '_goNote', '_goReturn', '_goSince'],
   },
   model: {
     owns: ['_grefsAt', '_noState'],
@@ -192,13 +192,13 @@ export const PARTS = {
   },
   tune: {
     owns: ['_tune'],
-    offers: ['_canTune', '_openFnTune', '_openTune', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot',
-      '_tuneHolds', '_tuneInHand', '_tuneLiveCan', '_tuneLiveCtl', '_tuneNow', '_tunePins', '_tunePresetCancel', '_tunePresetOk',
-      '_tuneRefresh', '_tuneReopen', '_tuneSentence', '_tuneUnsaved'],
+    offers: ['_canTune', '_draftAdd', '_draftBar', '_draftCheck', '_draftHas', '_draftHome', '_draftMoved', '_draftOf', '_draftRead', '_draftRow', '_draftSee', '_draftSync', '_draftTag',
+      '_openFnTune', '_openTune', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneLiveCan', '_tuneLiveCtl', '_tuneNow',
+      '_tunePins', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh', '_tuneReopen', '_tuneSentence'],
   },
   compare: {
     owns: ['_cmp', '_cmpPre'],
-    offers: ['_cmpChanged', '_cmpClose', '_cmpCounts', '_cmpDiffSays', '_cmpDraw', '_cmpEnd', '_cmpFor', '_cmpLeft', '_cmpOn',
+    offers: ['_cmpChanged', '_cmpClose', '_cmpCounts', '_cmpDiffSays', '_cmpDraw', '_cmpEnd', '_cmpFor', '_cmpLeft', '_cmpOn', '_cmpOpen',
       '_cmpOutTag', '_cmpPreAsk', '_cmpPreHtml', '_cmpRowHtml', '_cmpRulesSaved', '_cmpStrip', '_cmpWhen'],
   },
   vary: {
@@ -259,7 +259,7 @@ export const PARTS = {
   },
   outline: {
     owns: ['_ol'],
-    offers: ['_olApply', '_olFit', '_olKey', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch', '_olTop'],
+    offers: ['_olApply', '_olDraw', '_olFit', '_olKey', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch', '_olTop'],
   },
   timeline: {
     owns: [],
@@ -287,7 +287,7 @@ export const CORE = {
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
 // nothing of the board's class or of each other. MAKES is the one default a service has of its own.
-export const SERVICES = ['Clock', 'Link', 'Store', 'Writer', 'Recorder', 'BoardSync', 'HomeSnapshots', 'Drawer', 'EditorWatch', 'Offload', 'JobCache', 'Bench'];
+export const SERVICES = ['Clock', 'Link', 'Store', 'Writer', 'Recorder', 'BoardSync', 'HomeSnapshots', 'Drawer', 'EditorWatch', 'Offload', 'JobCache', 'Bench', 'Drafts'];
 export const MAKES = { link: ['Clock'] };
 // import cycles the library has and may keep: none, since the page is joined into one file (joined.py), which can't be
 // done with modules that import each other
@@ -347,7 +347,7 @@ export const USES = {
     sandbox: ['_fmtChange', '_openSandbox', '_renderSbx', '_sbxCovFold', '_sbxDo', '_sbxHistOf', '_sbxOn',
       '_sbxPastEnd', '_sbxPastOf', '_sbxPastSays', '_sbxRec'],
     saved: ['_checksOf'],
-    tune: ['_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneNow', '_tuneReopen'],
+    tune: ['_draftSync', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneNow', '_tuneReopen'],
     view: ['_applyView'],
   },
   conflict: {
@@ -394,7 +394,7 @@ export const USES = {
     saved: ['_answersMoved', '_boardForget', '_flushSave', '_onShared', '_save'],
     tools: ['_startMonitors', '_stopMonitors', '_stopWatches', '_testConds', '_testCondsSoon', '_testDialog',
       '_watchDrawer', '_watchModal'],
-    tune: ['_tuneHolds', '_tuneRefresh'],
+    tune: ['_draftMoved', '_draftRead', '_tuneRefresh'],
     undo: ['_history', '_historyAmend', '_historyDrop', '_layoutStep', '_redo', '_renderUndo', '_snap', '_undo'],
     versions: ['_openVersions', '_renderVtabs', '_verFromUrl', '_verRefresh'],
     view: ['_applyView', '_fit', '_fitPress', '_fitSel', '_lift', '_onDown', '_onKey', '_onMove', '_onUp', '_onWheel',
@@ -439,6 +439,7 @@ export const USES = {
     saved: ['_save'],
     sections: ['_secFrameHtml', '_secFrameShown', '_secInto', '_secIsPort', '_secMark', '_secReveal', '_secViewOn'],
     tools: ['_condTitle', '_renderMons', '_renderWhy', '_testCondsSoon', '_toolHTML', '_watching'],
+    tune: ['_draftBar', '_draftCheck', '_draftRow', '_draftTag'],
     versions: ['_verOK', '_vert'],
     view: ['_applyView', '_rove'],
   },
@@ -493,7 +494,6 @@ export const USES = {
       '_runFnDelete', '_runItemDelete', '_sharedWhy'],
     saved: ['_save'],
     tools: ['_addMenu'],
-    tune: ['_tuneInHand'],
     undo: ['_undoing'],
   },
   go: {
@@ -565,7 +565,7 @@ export const USES = {
     sandbox: ['_sbxOn'],
     saved: ['_checksOf', '_save'],
     tools: ['_openImpact'],
-    tune: ['_canTune', '_openFnTune', '_openTune', '_tuneHolds', '_tunePins', '_tuneSentence', '_tuneUnsaved'],
+    tune: ['_canTune', '_openFnTune', '_openTune', '_tunePins', '_tuneSentence'],
     view: ['_showBox', '_viewRoom'],
   },
   items: {
@@ -619,6 +619,7 @@ export const USES = {
     pages: ['_showPage'],
     problems: ['_probBadge', '_probCount'],
     saved: ['_save'],
+    tune: ['_draftHas'],
     versions: ['_restoreFn'],
   },
   manager: {
@@ -685,6 +686,7 @@ export const USES = {
     layout: ['_visEdges', '_visibleKeys'],
     problems: ['_probTitle'],
     saved: ['_save'],
+    tune: ['_draftRow'],
     view: ['_showBox'],
   },
   pages: {
@@ -775,7 +777,7 @@ export const USES = {
       '_known', '_layout', '_openDrawer', '_openHeight', '_openWidth', '_put', '_stLow', '_stepText', '_toast',
       '_undoLast', '_valLow', '_ws'],
     drawing: ['_applyFocus', '_drawEdges', '_refreshStates', '_renderLegend', '_renderNodebar'],
-    go: ['_go', '_goBackBtn', '_goFrom', '_goFromHere'],
+    go: ['_go', '_goBackBtn', '_goFrom', '_goFromHere', '_goNote'],
     layout: ['_visEdges', '_visibleKeys'],
     list: ['_fnName'],
     model: ['_fetchConfig', '_followRules'],
@@ -785,7 +787,7 @@ export const USES = {
     saved: ['_boardChange', '_checksOf', '_dlgSaves', '_save'],
     timeline: ['_tlBarHtml', '_tlRowHtml'],
     tools: ['_stateHints', '_testConds', '_testCondsSoon'],
-    tune: ['_openFnTune'],
+    tune: ['_draftOf', '_openFnTune', '_tuneExtras'],
     versions: ['_vert'],
     view: ['_applyView', '_centerOn', '_fitK', '_saveView'],
   },
@@ -803,6 +805,7 @@ export const USES = {
     parked: ['_parkedHeard', '_parkedStale'],
     problems: ['_checkViewsChanged', '_checksSoon', '_scanProblems'],
     sandbox: ['_renderSbx'],
+    tune: ['_draftRead'],
     vary: ['_varyMoved'],
     versions: ['_renderVersions', '_switchHeard', '_verChecksMoved', '_verOnFollow'],
   },
@@ -848,11 +851,11 @@ export const USES = {
     view: ['_center', '_showBox'],
   },
   tune: {
-    compare: ['_cmpChanged', '_cmpDraw', '_cmpEnd', '_cmpLeft', '_cmpOn', '_cmpPreAsk', '_cmpPreHtml'],
+    compare: ['_cmpChanged', '_cmpDraw', '_cmpEnd', '_cmpLeft', '_cmpOn', '_cmpOpen', '_cmpPreAsk', '_cmpPreHtml'],
     core: ['_boxName', '_closeDrawer', '_closeMenu', '_configChanged', '_ensureSelector', '_fitLitbar', '_fmtState',
       '_keep', '_layout', '_menu', '_nameOf', '_put', '_rec', '_says', '_svcName', '_svcWords', '_toast', '_undoLast',
       '_ws'],
-    drawing: ['_applyWhy'],
+    drawing: ['_applyWhy', '_refreshStates'],
     explain: ['_txOpen'],
     functions: ['_deleteItemDialog', '_label'],
     go: ['_goBackBtn'],
@@ -860,9 +863,10 @@ export const USES = {
     inspector: ['_inspAt', '_inspBarHtml', '_inspFnBarHtml', '_inspWidth'],
     items: ['_editItem', '_itemId', '_openItem', '_readStoredConfig'],
     layout: ['_flt', '_setFlt'],
-    list: ['_fnName'],
+    list: ['_fnName', '_renderList'],
     model: ['_fetchConfig'],
-    removal: ['_impactFor', '_impactRead', '_impactWho'],
+    outline: ['_olDraw'],
+    removal: ['_fnsOfKey', '_impactFor', '_impactRead', '_impactWho'],
     replace: ['_repOpen'],
     sandbox: ['_openSandbox', '_sbxHistOf'],
     saved: ['_save'],
@@ -903,6 +907,7 @@ export const USES = {
     sandbox: ['_clearLit', '_openSandbox', '_sbxIntro', '_sbxOn'],
     saved: ['_checksOf', '_save', '_savedNow', '_sharedNow'],
     snaps: ['_resultOpen'],
+    tune: ['_draftOf'],
   },
   view: {
     arrows: ['_clearEdgeSel', '_endLink', '_linkDialog', '_linkMove', '_startLink'],
@@ -932,6 +937,7 @@ export const USES = {
     pages: ['_pageDone', '_pageToBoard', '_showPage'],
     sandbox: ['_openSandbox', '_sbxOn'],
     saved: ['_save'],
+    tune: ['_draftAdd', '_draftHome', '_draftRow', '_draftSee', '_tuneExtras'],
   },
 };
 export const LIBS = {
@@ -950,6 +956,7 @@ export const LIBS = {
   'conflict': ['cause', 'pairs', 'sandbox/compare', 'sandbox/seek', 'sandbox/values', 'tpltrue'],
   'connectors': ['constants'],
   'constants': ['i18n', 'times'],
+  'drafts': ['constants'],
   'drag': [],
   'draw': [],
   'drawer': ['constants'],
@@ -966,16 +973,16 @@ export const LIBS = {
   'identity': [],
   'impact': [],
   'index': ['activity', 'arrows', 'attrs', 'blueprints', 'boardsync', 'builders', 'bundles', 'cause', 'change',
-    'clean', 'clock', 'confirm', 'conflict', 'connectors', 'constants', 'drag', 'draw', 'drawer', 'early', 'evidence',
-    'fnlog', 'fnmap', 'frames', 'geometry', 'health', 'home', 'homesnap', 'i18n', 'identity', 'impact', 'inspector',
-    'kit', 'labels', 'laywork', 'limits', 'link', 'looked', 'loose', 'merge', 'offload', 'outline', 'pairs',
-    'palette', 'recorder', 'replace', 'router', 'runtime', 'sandbox/bench', 'sandbox/checks', 'sandbox/compare',
-    'sandbox/devices', 'sandbox/engine', 'sandbox/explore', 'sandbox/feeds', 'sandbox/judge', 'sandbox/known',
-    'sandbox/outcome', 'sandbox/past', 'sandbox/reach', 'sandbox/replay', 'sandbox/rules', 'sandbox/seek',
-    'sandbox/shake', 'sandbox/start', 'sandbox/suggest', 'sandbox/told', 'sandbox/values', 'sandbox/vary', 'sections',
-    'setting', 'snapshot_yaml', 'states', 'steps', 'stopped', 'store', 'styles', 'timeline', 'times', 'tpl/blocks',
-    'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint', 'tpl/probe', 'tpl/words', 'tpltrue', 'tune',
-    'uses', 'ver_diff', 'wiring', 'writer'],
+    'clean', 'clock', 'confirm', 'conflict', 'connectors', 'constants', 'drafts', 'drag', 'draw', 'drawer', 'early',
+    'evidence', 'fnlog', 'fnmap', 'frames', 'geometry', 'health', 'home', 'homesnap', 'i18n', 'identity', 'impact',
+    'inspector', 'kit', 'labels', 'laywork', 'limits', 'link', 'looked', 'loose', 'merge', 'offload', 'outline',
+    'pairs', 'palette', 'recorder', 'replace', 'router', 'runtime', 'sandbox/bench', 'sandbox/checks',
+    'sandbox/compare', 'sandbox/devices', 'sandbox/engine', 'sandbox/explore', 'sandbox/feeds', 'sandbox/judge',
+    'sandbox/known', 'sandbox/outcome', 'sandbox/past', 'sandbox/reach', 'sandbox/replay', 'sandbox/rules',
+    'sandbox/seek', 'sandbox/shake', 'sandbox/start', 'sandbox/suggest', 'sandbox/told', 'sandbox/values',
+    'sandbox/vary', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'stopped', 'store', 'styles',
+    'timeline', 'times', 'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint',
+    'tpl/probe', 'tpl/words', 'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
   'inspector': [],
   'kit': ['constants', 'i18n'],
   'labels': ['constants'],

@@ -53,6 +53,9 @@ sensor") and an optional description of what's different about it.
 
 Save one before you change things. A saved version changes only when you save over it on purpose.
 
+A version is the function as it runs: [changes that aren't deployed](edit.md#changes-not-deployed-yet) aren't in it, and the dialog says so when
+there are some. Deploy them first to have them in it.
+
 **A name is one version's in its function.** Saving under a name another version has (capitals and spaces at the ends
 aside) is refused, and the dialog says so: Home Assistant's Version entity and its actions find a version by its
 name, and a name that two share would mean one today and the other once the first is deleted. Save over the version
@@ -85,7 +88,7 @@ how it differs. (What you changed is saved in Home Assistant, as always: it is o
 **Save as a new version** keeps every version there is and adds one. **Save over…** writes over that version, after asking
 ("*Winter timings* is replaced with the function as it is now, and what it held before is gone"). If someone saved over the
 same version after you opened that dialog, yours is refused and says so, rather than writing over theirs: close it to see the
-version as it is now, or save yours as a new one. Saving over a version writes the version, its description and "the function is made from this" in one go, all on the
+version as it is now, or save yours as a new one. It is there for changes made in Home Assistant's own editor as much as for those you deployed here. Saving over a version writes the version, its description and "the function is made from this" in one go, all on the
 disk before it says saved; a rename or a new description is on the disk before it is shown too.
 
 **Automatic saves.** Before a version is made active, what's there is saved by itself if it isn't a saved version

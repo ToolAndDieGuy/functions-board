@@ -707,7 +707,7 @@ export const problemsPart = {
     },
     // what a function's checks run with (runCheck's o), read once for all of them: { items: each check's automations and
     // scripts [{ id, cfg }], of(items) → o for those }. (Apart since the comparison of an edit runs them too, on two versions)
-    // also: configs that run besides ([{ id, cfg }]: an edit's)
+    // also: configs that run besides ([{ id, cfg }]: an edit's), and (0.39.2) what a helper goes by with settings that aren't saved ([{ id, reads }])
     // (0.39.0b16) What each run rests on is told by the process that played it (bench/given.py), from what it was given and what of the home
     // it reached for; the integration holds that against what Home Assistant has now (reader.given_now, checks.py).
     // of(items, { ids: all it was to be handed, also one that couldn't be read })
@@ -720,8 +720,8 @@ export const problemsPart = {
         return ids.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg);
       };
       const itemsList = await Promise.all(ids1.map((ids) => itemsFor(ids)));
-      const derived = await this._followRules(label, [...new Map(itemsList.flat().map((x) => [x.id, x.cfg])), ...also.map((x) => [x.id, x.cfg])],
-        list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))), this._hass.states);
+      const derived = await this._followRules(label, [...new Map(itemsList.flat().map((x) => [x.id, x.cfg])), ...also.filter((x) => x.cfg).map((x) => [x.id, x.cfg])],
+        list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))).concat(also.flatMap((x) => x.reads || [])), this._hass.states);
       const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
       const o = { bench: this._bench, given: true, states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()),

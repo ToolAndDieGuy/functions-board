@@ -61,6 +61,8 @@ class Driver {
   // whether there is anything to compare: an edit that isn't saved
   async canCompare() { return (await this.board.$('.drawer .tfoot [data-act="cmp-open"]').count()) > 0; }
   async compare() { await this.start(); await this._over(); }
+  // (one started somewhere else, over)
+  over() { return this._over(); }
   async start() {
     if (!(await this.board.$('.drawer .cmp').count())) await this._do('.drawer .tfoot [data-act="cmp-open"]');
     else if (await this.board.$('.drawer .cmpsrc [data-v="history"][aria-checked="true"]').count()) await this._do('.drawer .cmpsrc [data-v="checks"]');

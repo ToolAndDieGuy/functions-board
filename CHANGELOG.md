@@ -2,8 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+- **Deploy.** What you change in Edit or Template Studio isn't live until you press **Deploy**, which makes all of a function's changes live
+  together, as one Undo. Until then they are kept with the function, whether you leave the screen, close the page or go on on your phone. A line over
+  the board says how many there are, with **Discard**, **See what changes** and **Deploy**, and each part that has some says **Not deployed**. Turning something on or
+  off, deleting, labels, Make this a setting, Replace and new helpers still happen at once.
+  ([Deploy](docs/edit.md#deploy))
+- **Compare has every change of the function that isn't deployed**, not only what is open in Edit.
+- **Compare works for template helpers**, and the other helpers made of settings pages. Change a template so that a time comes an hour later,
+  and it says that the light that goes by it comes on an hour later. Home Assistant's own core makes the helper both ways in the sandbox.
+  Template Studio's button on a helper that's there is **See what changes** now, and goes there. ([Compare](docs/compare.md))
+- **The sandbox runs with your changes that aren't deployed**, and says so, with **Run without them** beside it.
+
 ### Changed
 
+- **Save** in Edit is **Deploy**. Versions still save what runs, and **Save over** is there as before.
+- Two devices have the same changes: the one that was first stays, and the other board shows it and says so.
 - **An MQTT topic's box has its device's name**: a switch that an automation hears over MQTT is on the board by the switch's
   name instead of as `zigbee2mqtt/…`. Point at it for the topic. A topic that no device has, or that several share, is called by itself as before.
 - Checks are run once more after this update: what a press of an MQTT button sends can be another message than before (below).

@@ -1,4 +1,4 @@
-style {200234 chars, #d692f6d4}
+style {201477 chars, #7b679186}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -125,6 +125,7 @@ div.board.m-panel.onpage.pc
         button.pause.sec data-act="pause" data-mode="pause" data-sig="pause/3/3/0/on//" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
+    div.dftbar aria-label="Changes not deployed" hidden role="region"
     div.stage
       div.vp style="background-size: # #; background-position: # #;"
         div.world style="transform: translate(#, #) scale(#);"

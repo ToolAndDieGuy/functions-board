@@ -1,4 +1,4 @@
-import { T, TPL_KINDS, btn, page, dialogFoot, errText, esc, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart, leadKept, dateText } from '../lib/index.js';
+import { T, TPL_KINDS, btn, canon, page, dialogFoot, errText, esc, flowFill, flowFlatNames, flowValues, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart, leadKept, dateText } from '../lib/index.js';
 import { wizardPartQuestions } from './wizard/questions.js';
 import { wizardPartAnswers } from './wizard/answers.js';
 import { GOALS, isNum, toCrow, badWindow } from './wizard/words.js';
@@ -217,17 +217,25 @@ export const wizardPart = joinPart('wizard', {
       const raw = await this._api('GET', `config/${dom}/config/${encodeURIComponent(cfgId)}`, undefined, { optional: 'checks if the automation or script is UI-editable', fallback: null });
       if (!raw || typeof raw !== 'object') return { err: T('tw_auto_not_ui') };
       if (raw.use_blueprint) return { err: T('comes_from_a_blueprint_its', { name: this._nameOf(key) }) };
-      return { cfg: raw, cfgId, dom, isScript };
+      // (0.39.2) what is edited of it and not deployed goes on: into that, over what that was made on
+      const row = this._draftHome(key, this._data.ui.current) ? this._draftRow(key) : null, on = row && row.kind === 'logic' ? row : null;
+      return { cfg: on ? on.draft : raw, on: on ? on.base : raw, moved: !!on && canon(on.base) !== canon(raw), cfgId, dom, isScript };
     },
 
     // a template helper (UI or YAML, guided or custom): reopened in Template Studio without losing its unique_id
     async _twFromHelper(n, customOvr = null) {
       const res = await this._ws({ type: 'functions_board/sources', entity_ids: [n.key], include_templates: true }, { optional: 'an entity that isn\'t a template helper has no templates to give', fallback: null });
       const info = res && res.sources && res.sources[n.key];
-      const t = (info && info.templates) || {};
+      const t = Object.assign({}, info && info.templates);
+      // (0.39.2) edited already and not deployed: it goes on from there
+      const row = this._draftRow(n.key), kept = row && row.kind === 'entry' ? row : null;
+      const read0 = kept ? await this._w.flowRead(kept.entry, { optional: 'its form can\'t be read: it opens as it is saved', fallback: null }) : null, had0 = read0 ? flowValues(flowFill(read0.schema, kept.draft)).flat : null;
+      if (had0) { t.state = had0.state || ''; t.availability = had0.availability || ''; if (had0.icon !== undefined) t.icon = had0.icon; t.delay_on = ''; t.delay_off = ''; }
+      // (opened from Explain, which shows what is saved: what is edited of it already stands in for that)
+      if (had0 && customOvr && norm(String(customOvr.state || '')) === norm(String(flowValues(flowFill(read0.schema, kept.base)).flat.state || ''))) customOvr = Object.assign({}, customOvr, { state: t.state, avail: t.availability }, had0.icon !== undefined ? { icon: had0.icon } : {});
       const rule = (info && info.rule && info.rule.kind === 'template' && info.rule) || {};
       const state = customOvr && customOvr.state !== undefined ? customOvr.state : (t.state || rule.state || '');
-      const avail = customOvr && customOvr.avail !== undefined ? customOvr.avail : (t.availability || rule.availability || '');
+      const avail = customOvr && customOvr.avail !== undefined ? customOvr.avail : (t.availability || (kept ? '' : rule.availability) || '');
       const st = this._hass.states[n.key], a = (st && st.attributes) || {}, e = this._entMap.get(n.key);
       const kind = n.key.split('.')[0];
       const entryId = (e && e.config_entry_id) || t.entry_id || null;
@@ -235,7 +243,7 @@ export const wizardPart = joinPart('wizard', {
       if (!state && !t.action_only && !isYaml && !customOvr) return false;
       let spec = null;
       if (!customOvr && state && !t.triggered) {
-        const bld = this._bldEntry && this._bldEntry(n.key);
+        const bld = (kept && kept.spec) || (this._bldEntry && this._bldEntry(n.key));
         if (bld && bld.kind === 'blocks' && bld.spec) {
           const cm = tplCompile(bld.spec);
           if (cm && norm(cm.state) === norm(state) && (cm.availability ? norm(cm.availability) : '') === (avail ? norm(avail) : '')) spec = cm.spec;
@@ -259,8 +267,8 @@ export const wizardPart = joinPart('wizard', {
       };
       if (Array.isArray(more.extra.fan_speeds)) more.extra.fan_speeds = more.extra.fan_speeds.join(', ');
       // (0.36.12) its options form as it is on opening: what Update is saved over (lib/change.js's `on`)
-      const form = entryId ? await this._w.flowRead(entryId, { optional: 'a helper whose form can\'t be read opens without its actions', fallback: null }) : null;
-      if (form) more.on = form.values;
+      const read = read0 || !entryId ? read0 : await this._w.flowRead(entryId, { optional: 'a helper whose form can\'t be read opens without its actions', fallback: null }), form = read && had0 ? Object.assign({}, read, { flat: had0 }) : read;
+      if (form) more.on = kept ? kept.base : form.values;
       if (TPL_KINDS[kind] && entryId) {
         if (form) {
           const had = form.flat;
@@ -280,7 +288,9 @@ export const wizardPart = joinPart('wizard', {
           if (kind === 'number') Object.assign(more, { nmin: had.min ?? '', nmax: had.max ?? '', nstep: had.step ?? '' });
         }
       }
-      const base = { key: n.key, entryId, kind, name: a.friendly_name || n.name, unit: a.unit_of_measurement || '', dc: a.device_class || '', sc: a.state_class || '' };
+      // (what its form says, where there is one: a state says it a moment later, and not all of it)
+      const is = form ? form.flat : a;
+      const base = { key: n.key, entryId, kind, name: (kept && kept.named) || a.friendly_name || n.name, unit: is.unit_of_measurement || '', dc: is.device_class || '', sc: is.state_class || '' };
       if (spec) {
         this._twOpen(Object.assign({ spec }, base, more));
       } else {
@@ -387,7 +397,7 @@ export const wizardPart = joinPart('wizard', {
       if (sb) sb.disabled = !ready || !this._model;
       const toAuto = tw.dest === 'automation' && ready && !this._twIsYaml(made);
       const yamlOnly = ready && this._twIsYaml(made);
-      if (save) save.querySelector('span').textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
+      if (save) save.querySelector('span').textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : (toAuto ? tw.auto && this._draftHome(tw.auto, this._data.ui.current) : tw.entryId && tw.key && this._draftHome(tw.key, tw.fn || this._data.ui.current)) ? T('cmp_pre_see') : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
       const lacks = ready && !toAuto && !yamlOnly && this._twHelper(made).missing.length > 0;
       // the one primary is off with its reason (0.21.0)
       const reason = !ready ? (tw.mode === 'custom' ? T('tw_why_write') : T('tw_why_make')) : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
@@ -709,9 +719,11 @@ export const wizardPart = joinPart('wizard', {
         },
         derived: { rule: Object.assign({ kind: 'template', state: made.state, availability: avail }, Object.fromEntries(['unit_of_measurement', 'device_class', 'state_class', 'delay_on', 'delay_off', 'auto_off'].filter((k) => helper.flow[k]).map((k) => [k, helper.flow[k]]))), reads },
       };
+      // (0.39.2) one that is there already: made by Home Assistant of its settings as edited, as Compare has it
+      const tried = tw.entryId && tw.key ? await this._ha.soft(this._twBodyNow(tw, helper).then(({ draft, fields }) => this._tuneExtras([{ kind: 'entry', key: tw.key, draft, fields }])), 'the helper is tried by its template alone', null) : null;
       await this._twPreviewStop();
       this._pageToBoard();
-      await this._openSandbox({ extra, studio: true, from: { word: T('tw_back_studio'), at: { page: 'studio' } } });
+      await this._openSandbox({ extra: tried && tried.length ? tried : extra, studio: true, from: { word: T('tw_back_studio'), at: { page: 'studio' } } });
       // (gone from again before it was up: what is said of it would be said over where they are now)
       if (this._sbxOn()) this._toast(T('tw_sbx_started', { name }));
     },
@@ -735,6 +747,33 @@ export const wizardPart = joinPart('wizard', {
         this._store.changed('reg');
       })(), 'a helper registered late gets its label and spec', null);
     },
+    // the answers its form would be given: over what is edited of it already, else over what is saved
+    async _twBodyNow(tw, helper) {
+      const form = await this._w.flowRead(tw.entryId), row = this._draftRow(tw.key), was = row && row.kind === 'entry' ? row.draft : null;
+      const draft = this._twBody(was ? flowFill(form.schema, was) : form.schema, helper.flow, helper.availability, true);
+      const fields = (form.schema || []).map((f) => f && f.name).filter(Boolean);
+      if (!flowFlatNames(form.schema).includes('name')) delete draft.name;
+      Object.keys(draft).forEach((k) => { const v = draft[k]; if (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length && !(k in form.values)) delete draft[k]; });
+      return { form, draft, fields };
+    },
+    // put with the function's other changes, and shown there; false: no function has it, so there is nowhere to deploy it from
+    async _twDraft(tw, made, helper) {
+      const home = this._draftHome(tw.key, tw.fn || this._data.ui.current);
+      if (!home) return false;
+      const { form, draft, fields } = await this._twBodyNow(tw, helper), on = tw.on || form.values;
+      if (canon(form.values) !== canon(on)) throw Object.assign(new Error('changed since the studio read it'), { code: 'stale' });
+      const real = (this._hass.states[tw.key] && this._hass.states[tw.key].attributes.friendly_name) || tw.name0 || '', name = tw.name.trim(), named = name && name !== real.trim() ? name : undefined;
+      const prev = (this._layout(home).builders || {})[tw.key] || null, spec = made.spec ? { kind: 'blocks', spec: made.spec } : undefined;
+      const some = this._draftAdd({ key: tw.key, kind: 'entry', dom: 'template', id: tw.entryId, entry: tw.entryId, name: real || name || tw.key, label: home, fields, base: on, draft, named, spec: canon(spec || null) === canon(prev) ? undefined : spec });
+      await this._twDrafted(tw, home, some);
+      return true;
+    },
+    // the function it is of, with what changes
+    async _twDrafted(tw, home, some) {
+      await this._twDone(tw, home);
+      if (!some) { this._toast(T('tw_same')); return; }
+      if (this._data.ui.current === home && this._model && !this._page) await this._draftSee();
+    },
     async _twSave() {
       const tw = this._tsw, made = this._twMade(), m = this._$.page;
       if (!tw || !made || tw.busy) return;
@@ -749,6 +788,15 @@ export const wizardPart = joinPart('wizard', {
       if (tw.dest === 'automation') { tw.busy = false; await this._twToAuto(); return; }
       const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       const label = tw.fn || null;
+      // (0.39.2) a helper there already, in a function: into what isn't deployed of it, where what comes of the change is seen first
+      if (tw.entryId && tw.key) {
+        try { if (await this._twDraft(tw, made, helper)) return; } catch (e) {
+          tw.busy = false;
+          tw.err = e && e.code === 'stale' ? T('chg_stale', { name: helper.flow.name }) : T('ts_not_saved', { e: errText(e) });
+          if (m.querySelector('.twdlg')) this._twDraw();
+          return;
+        }
+      }
       // (0.37.1, N29) made before the work, so whatever it wrote before something stopped it is still an undo step
       const rec = this._rec();
       let late = false, madeT = null;
@@ -852,7 +900,8 @@ export const wizardPart = joinPart('wizard', {
       try {
         const read = await this._twReadAutoCfg(key);
         if (read.err) throw new Error(read.err);
-        const { cfg: before, cfgId, dom, isScript } = read;
+        const { cfg: before, on, cfgId, dom, isScript } = read;
+        if (read.moved) throw Object.assign(new Error('changed since it was edited'), { code: 'stale' });
         const where = { as, name: tw.varName.trim() || slugify(name) || 'value', path: null };
         if (as === 'replace') {
           // (0.36.5, D22) the template picked, in the config as it is now: at its place, or (moved by an edit since) the one
@@ -863,6 +912,8 @@ export const wizardPart = joinPart('wizard', {
           where.was = found.template;
         }
         const cfg = tplPut(before, where, made.state, as === 'variable' || as === 'replace' ? null : name, isScript);
+        const home = this._draftHome(key, label);
+        if (home) { await this._twDrafted(tw, home, this._draftAdd({ key, kind: 'logic', dom, id: String(cfgId), name: this._nameOf(key), label: home, base: on, draft: cfg })); return; }
         const rec = this._rec(), autoName = this._nameOf(key);
         // (0.37.1, N29) a step also when the save's answer never came
         try { await rec.saveConfig(dom, cfgId, cfg, { on: before }); } finally { this._keep(rec, { label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }); }
