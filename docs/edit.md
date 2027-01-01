@@ -31,6 +31,7 @@ Edit was called Tune before 0.37.0. What was **Edit** then (Home Assistant's edi
 - [Review](#review)
 - [Try in sandbox](#try-in-sandbox)
 - [Deploy](#deploy)
+- [Deleting a part](#deleting-a-part)
 - [Changes not deployed yet](#changes-not-deployed-yet)
 - [What Edit doesn't do](#what-edit-doesnt-do)
 
@@ -398,9 +399,26 @@ including ones the board doesn't know about. A step you changed in Home Assistan
 - An automation or script is saved through Home Assistant's own config API (rewriting `automations.yaml` or
   `scripts.yaml` as its editor does); a helper through Home Assistant's own helper update, or its options form.
 
-**What doesn't wait for Deploy**: turning something on or off, deleting, labels, moving boxes, pins and presets,
+**Deploy asks first in two cases only**, and names what it is about: when a saved check that passes now has been tried with your
+changes and would break, and when a part is to be deleted that **Undo** can't bring back. It has **See what changes**
+and **Deploy anyway**. Otherwise one press deploys. It doesn't wait for an answer that isn't there yet: **See what changes** is where you look.
+
+**What doesn't wait for Deploy**: turning something on or off, deleting a whole function, labels, moving boxes, pins and presets,
 [Make this a setting](#make-this-a-setting), [Replace](replace.md), and a new automation, script or helper. Those
 happen when you do them, each with its own Undo.
+
+## Deleting a part
+
+**Delete from Home Assistant…** on a part of a function shows what uses it, and then the delete is one of the function's changes: the
+part says **To be deleted**, and it goes when you press **Deploy**, after the other changes and as part of the same **Undo**.
+
+- Until then Home Assistant still runs it. [Compare](compare.md) and the [sandbox](sandbox.md) already run without it, so you see
+  what the function does when it is gone.
+- **Keep it**, on its box, in Edit or in Review, takes the delete back. What you had edited of it is still there.
+- On **Deploy** it is looked at again: if it was changed somewhere else since, or something more uses it by now, it stays and the message says so.
+- A helper that an integration set up can't be made again by **Undo**. The dialog says so, and **Deploy** asks before it deletes one.
+
+What is part of no function, and a [whole function](where-used.md#before-you-delete), is deleted as soon as you confirm it.
 
 ## Changes not deployed yet
 

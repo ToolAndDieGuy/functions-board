@@ -527,7 +527,7 @@ test('0.21.0 Explain: one primary, that edits it', async ({ browser, fake }) => 
 // (0.39.2) what the studio changed of an automation that is there is deployed from its function
 async function deploy(page, fake, id) {
   const was = JSON.stringify(fake.autos[id]);
-  await fbq(page, '.drawer [data-act="tune-save"]').click({ timeout: 10000 });
+  await fbq(page, '.dftbar [data-act="tune-save"]').click({ timeout: 10000 });
   await until(() => (JSON.stringify(fake.autos[id]) !== was ? true : null), 10000);
 }
 test('0.36.5 Template Studio replaces the template it was pointed at, found by what it says, never by its number', async ({ browser, fake }) => {
@@ -734,7 +734,7 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
   await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
-  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(() => el(page, (b) => !b._tune.drafts.size || null), 10000);
   const named = await el(page, async (b, k) => { await b._regNow(); return (b._entMap.get(k) || {}).name; }, madeId);
   await el(page, (b) => b._undo());

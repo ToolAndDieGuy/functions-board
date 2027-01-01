@@ -51,6 +51,9 @@ function made(more = {}) {
   check('... and is, by itself, once it is back', !home.items[K] && !a.due.size, home.items);
   await b.read();
   check('let go of on one, it is gone on the other', !b.has(K), [...b.keys()]);
+  a.set('automation.out', Object.assign(row(7), { gone: true })); await a.go(); await b.read();
+  check('0.39.2 one that is to be deleted is that on another device too, with what was edited of it', b.get('automation.out').gone === true && b.get('automation.out').draft.n === 7, b.get('automation.out'));
+  a.delete('automation.out'); await a.go();
   a.set(K, row(6));
   home.items[K] = Object.assign(row(9), { n: ++home.n });
   await a.read();

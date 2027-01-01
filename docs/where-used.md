@@ -42,7 +42,8 @@ Deleting shows what it reaches first, from the same look through your home:
 
 **Deleting an item** (**More → Delete**) lists what uses it, grouped by the function each is in: "These use it, and will
 refer to something that's gone". You decide; the dialog doesn't stop you. An item set up in YAML can't be deleted from
-the board, and the dialog says what will refer to something that's gone once you delete it in its file.
+the board, and the dialog says what will refer to something that's gone once you delete it in its file. A part of a function is deleted
+when you press **Deploy**, and can be kept after all until then ([Deleting a part](edit.md#deleting-a-part)).
 
 **Deleting a function with its items** (**⋮ → Delete function and its items…**) lists everything it would delete, and
 **never deletes what's shared**:

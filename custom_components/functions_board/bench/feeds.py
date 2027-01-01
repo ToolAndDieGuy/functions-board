@@ -13,7 +13,7 @@ from types import MappingProxyType
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES, EntityComponent
 from homeassistant.setup import async_setup_component
@@ -311,8 +311,6 @@ def where(stage: Any) -> dict[str, dict[str, Any]]:
 
 async def outside(stage: Any, named: set[str]) -> None:
     """What of the home is there without being asked for."""
-    if "sun" in named and "sun.sun" in stage.text:
-        await stage.part("sun", _sun(stage), {"sun.sun": {"clock": True}})
     if "persistent_notification" in named:
         await async_setup_component(stage.hass, "persistent_notification", {})
     # (whether the configs name one or not: a check may be of a group's state, and so may what is shown)
@@ -335,6 +333,12 @@ def _held(stage: Any) -> dict[str, dict[str, Any]]:
     return out
 
 
+async def sky(stage: Any, named: set[str]) -> None:
+    """The sun, before whatever is worked out from it."""
+    if "sun" in named and "sun.sun" in stage.text:
+        await stage.part("sun", _sun(stage), {"sun.sun": {"clock": True}})
+
+
 async def _sun(stage: Any) -> None:
     from homeassistant.components.sun.entity import Sun  # noqa: PLC0415
 
@@ -344,6 +348,15 @@ async def _sun(stage: Any) -> None:
     # was most of what a scenario took)
     sun._attr_should_poll = False  # noqa: SLF001
     await EntityComponent(_LOG, "sun", stage.hass).async_add_entities([sun])
+    # (0.39.2) when it next rises or sets, and the rest of what it says, follows from the time and the place: what of that a scenario doesn't say (the recorder
+    # never has it) is as Home Assistant works it out here. Only what it says itself stands
+    now, was = stage.hass.states.bare("sun.sun"), stage.began.get("sun.sun")
+    if now is not None and was is not None and (dim := stage.rec.dim.get("sun.sun")):
+        stage.began["sun.sun"] = State("sun.sun", was.state, {**now.attributes, **was.attributes}, was.last_changed, was.last_reported, was.last_updated, was.context, False)
+        # (all there is to one is what Home Assistant's own has; but for its state, where nobody knows that)
+        stage.rec.dim["sun.sun"] = dim & {""}
+        if not stage.rec.dim["sun.sun"]:
+            del stage.rec.dim["sun.sun"]
     stage._as_it_was(["sun.sun"])  # noqa: SLF001
 
 

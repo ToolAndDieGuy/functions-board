@@ -11,7 +11,10 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.sun import get_astral_event_next
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.functions_board import DATA_KEY
@@ -19,6 +22,7 @@ from custom_components.functions_board.bench import host as host_module
 from custom_components.functions_board.bench.host import Host, copied
 
 from inside import inside
+from test_bench import a_set as a_set_of, host  # noqa: F401
 
 NOW = 1_770_000_000_000
 CLOSED = {"error": "the sandbox was closed"}
@@ -292,3 +296,37 @@ tell([e.entity_id for e in there if e.should_poll and not hasattr(e, "async_upda
 tell([e["to"] for e in out["log"] if e["kind"] == "state" and e["key"] == "sun.sun" and e["to"] != e["from"]]); tell(sorted({e.entity_id.partition(".")[0] for e in there}))
 """)
     assert polled == [] and sun == ["below_horizon", "above_horizon"] and {"sun", "zone", "group", "automation"} <= {*helpers}, (polled, sun, helpers)
+
+
+async def test_the_sun_says_all_it_says_at_home(hass: HomeAssistant, host: Host, freezer) -> None:
+    """(0.39.2) The recorder never has when the sun next rises or sets. It follows from the time and the place, so in the sandbox it is what Home Assistant's own
+    sun says there and then, and known; only what a scenario says itself stands."""
+    freezer.move_to("2026-02-02T17:40:00+00:00")
+    await hass.config.async_update(latitude=52, longitude=5, time_zone="Europe/Amsterdam")
+    now = int(dt_util.utcnow().timestamp() * 1000)
+    asks = "{{ [" + ", ".join(f"state_attr('sun.sun', '{a}') | string" for a in ("next_rising", "next_setting", "next_dusk", "next_noon")) + "] }}"
+    goes = {"triggers": [{"trigger": "state", "entity_id": "sun.sun"}], "actions": [{"event": "x"}]}
+    bare = {"state": "below_horizon", "attributes": {}, "more": True}
+    sets = {"s": {**a_set_of({"automation.a": goes}, {"sun.sun": bare}), "now": now}, "t": {**a_set_of({"automation.a": goes}, {"sun.sun": {**bare, "attributes": {"next_rising": "2026-02-03T01:02:03+00:00"}}}), "now": now}}
+    out, own = await host.play("h", sets, [{"set": k, "steps": [], "render": [{"t": asks}]} for k in ("s", "t")])
+    is_ = [get_astral_event_next(hass, e).isoformat() for e in ("sunrise", "sunset", "dusk", "noon")]
+    assert out["rendered"] == [{"r": is_}] and "sun.sun" not in out["dim"], (out, is_)
+    assert own["rendered"][0]["r"][0].startswith("2026-02-03") and own["rendered"][0]["r"][1:] == is_[1:], own
+
+
+async def test_one_to_be_deleted_isnt_there(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.2) A scenario tried without a piece of the home: its entity isn't there, nor in the registry, nor its service."""
+    reg = er.async_get(hass)
+    reg.async_get_or_create("script", "script", "x", suggested_object_id="x")
+    reg.async_get_or_create("input_boolean", "input_boolean", "flag", suggested_object_id="flag")
+    hass.states.async_set("input_boolean.flag", "on")
+    hass.states.async_set("script.x", "off")
+    hass.states.async_set("light.a", "off")
+    x = {"sequence": [{"action": "light.turn_on", "target": {"entity_id": "light.a"}}]}
+    a = {"triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to": "on"}], "actions": [{"action": "script.x"}]}
+    asks = [{"t": "{{ states('input_boolean.flag') }} {{ 'input_boolean.flag' | has_value }}"}]
+    sets = {"with": a_set_of({"automation.a": a}, scripts={"script.x": x}), "without": a_set_of({"automation.a": a}, scripts={"script.x": x}, gone=["script.x", "input_boolean.flag"])}
+    had, out = await host.play("h", sets, [{"set": k, "steps": [{"do": "set", "id": "binary_sensor.door", "state": "on"}], "render": asks} for k in sets])
+    ran = [[e["key"] for e in o["log"] if e["kind"] == "state" and e["key"] == "light.a"] for o in (had, out)]
+    assert out["found"].get("input_boolean.flag") is None and out["found"].get("script.x") is None, out["found"]
+    assert ran == [["light.a"], []] and (had["rendered"][0]["r"], out["rendered"][0]["r"]) == ("on True", "unknown False"), (had, out)

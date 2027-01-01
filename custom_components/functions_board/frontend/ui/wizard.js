@@ -80,6 +80,7 @@ export const wizardPart = joinPart('wizard', {
           'tw-sandbox': () => { this._twSandbox(); },
           'tw-yaml': () => { this._twYaml(); },
           'tw-save': () => this._twSave(),
+          'tw-see': () => this._twSave(true),
           // (0.37.0) Custom Jinja: a trap's fix; an action as Home Assistant's own steps; the helper made for this goal
           'tw-fix': (el) => { this._twFix(el); },
           'tw-fix-a': (el) => { this._twFix(el); },
@@ -176,7 +177,7 @@ export const wizardPart = joinPart('wizard', {
         this._twHeld = null;
         this._tsw = held;
         Object.assign(held, { shown: false, busy: false, err: '', preview: null, start: { goal: null, custom: held.mode === 'custom', spec: true } });
-        this._toast(T('tw_restored'), [{ text: T('tw_start_over'), fn: () => this._twOpen({}) }]);
+        if (held.again) held.again = false; else this._toast(T('tw_restored'), [{ text: T('tw_start_over'), fn: () => this._twOpen({}) }]);
       }
       if (!this._tsw) { this._twOpen({}); return; }
       const tw = this._tsw;
@@ -373,6 +374,7 @@ export const wizardPart = joinPart('wizard', {
         foot: dialogFoot({
           left: [btn({ kind: 'text', act: 'tw-explain', icon: 'mdi:text-box-search-outline', text: T('tw_explain') }),
             btn({ kind: 'text', act: 'tw-sandbox', icon: 'mdi:flask-outline', text: T('tw_try_sandbox'), title: T('tw_try_sandbox_t') })],
+          beside: { act: 'tw-see', text: T('cmp_pre_see'), title: T('tw_see_t') },
           cancel: false, primary: { act: 'tw-save', text: tw.entryId ? T('tw_update') : T('tw_save'), disabled: true }, reason: ' ',
         }),
       }));
@@ -397,12 +399,15 @@ export const wizardPart = joinPart('wizard', {
       if (sb) sb.disabled = !ready || !this._model;
       const toAuto = tw.dest === 'automation' && ready && !this._twIsYaml(made);
       const yamlOnly = ready && this._twIsYaml(made);
-      if (save) save.querySelector('span').textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : (toAuto ? tw.auto && this._draftHome(tw.auto, this._data.ui.current) : tw.entryId && tw.key && this._draftHome(tw.key, tw.fn || this._data.ui.current)) ? T('cmp_pre_see') : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
+      // (0.39.2) in a function: saved with what else is changed there, for its Deploy; what comes of it can be looked at first, and needn't be
+      const waits = ready && !yamlOnly && !!(toAuto ? tw.auto && this._draftHome(tw.auto, this._data.ui.current) : tw.entryId && tw.key && this._draftHome(tw.key, tw.fn || this._data.ui.current)), see = m.querySelector('[data-act="tw-see"]');
+      if (save) save.querySelector('span').textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : waits ? T('tw_keep') : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
       const lacks = ready && !toAuto && !yamlOnly && this._twHelper(made).missing.length > 0;
       // the one primary is off with its reason (0.21.0)
       const reason = !ready ? (tw.mode === 'custom' ? T('tw_why_write') : T('tw_why_make')) : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
         : toAuto && !tw.auto ? T('tw_why_auto') : toAuto && tw.autoErr ? T('tw_why_auto_err') : toAuto && this._twAs() === 'replace' && !(tw.place >= 0) ? T('tw_why_place') : '';
       if (save) save.disabled = !!reason;
+      if (see) { see.hidden = !waits; see.disabled = !!reason; }
       const why = m.querySelector('#fbdlgwhy');
       if (why) why.textContent = reason;
       const v = m.querySelector('.aval');
@@ -757,24 +762,32 @@ export const wizardPart = joinPart('wizard', {
       return { form, draft, fields };
     },
     // put with the function's other changes, and shown there; false: no function has it, so there is nowhere to deploy it from
-    async _twDraft(tw, made, helper) {
+    async _twDraft(tw, made, helper, see) {
       const home = this._draftHome(tw.key, tw.fn || this._data.ui.current);
       if (!home) return false;
       const { form, draft, fields } = await this._twBodyNow(tw, helper), on = tw.on || form.values;
       if (canon(form.values) !== canon(on)) throw Object.assign(new Error('changed since the studio read it'), { code: 'stale' });
       const real = (this._hass.states[tw.key] && this._hass.states[tw.key].attributes.friendly_name) || tw.name0 || '', name = tw.name.trim(), named = name && name !== real.trim() ? name : undefined;
       const prev = (this._layout(home).builders || {})[tw.key] || null, spec = made.spec ? { kind: 'blocks', spec: made.spec } : undefined;
-      const some = this._draftAdd({ key: tw.key, kind: 'entry', dom: 'template', id: tw.entryId, entry: tw.entryId, name: real || name || tw.key, label: home, fields, base: on, draft, named, spec: canon(spec || null) === canon(prev) ? undefined : spec });
-      await this._twDrafted(tw, home, some);
+      const was = this._draftRow(tw.key), some = this._draftAdd({ key: tw.key, kind: 'entry', dom: 'template', id: tw.entryId, entry: tw.entryId, name: real || name || tw.key, label: home, fields, base: on, draft, named, spec: canon(spec || null) === canon(prev) ? undefined : spec });
+      await this._twDrafted(tw, home, some, see, { tw, key: tw.key, was });
       return true;
     },
-    // the function it is of, with what changes
-    async _twDrafted(tw, home, some) {
+    // the function it is of; see: with what comes of it, from where the way back is this studio, as it was (from: what was kept of it before)
+    async _twDrafted(tw, home, some, see, from) {
       await this._twDone(tw, home);
       if (!some) { this._toast(T('tw_same')); return; }
-      if (this._data.ui.current === home && this._model && !this._page) await this._draftSee();
+      if (see && this._data.ui.current === home && this._model && !this._page) await this._draftSee(from); else this._toast(T('tw_kept', { name: this._fnName(home) }));
     },
-    async _twSave() {
+    // back from there: nothing of it is saved
+    _twAgain({ tw, key, was }) {
+      if (was) this._draftAdd(was); else this._draftDrop(key);
+      Object.assign(tw, { saved: false, again: true });
+      this._twHeld = tw;
+      this._showPage({ page: 'studio', parts: [] });
+    },
+    // see: to look at what comes of it, and not (yet) to save it
+    async _twSave(see) {
       const tw = this._tsw, made = this._twMade(), m = this._$.page;
       if (!tw || !made || tw.busy) return;
       this._clock.cancel('tw-run');
@@ -785,12 +798,12 @@ export const wizardPart = joinPart('wizard', {
       const helper = this._twHelper(made);
       await this._twPreviewStop(false, tw);
       if (this._twIsYaml(made)) { tw.busy = false; await this._twReloadFind(); return; }
-      if (tw.dest === 'automation') { tw.busy = false; await this._twToAuto(); return; }
+      if (tw.dest === 'automation') { tw.busy = false; await this._twToAuto(see); return; }
       const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       const label = tw.fn || null;
       // (0.39.2) a helper there already, in a function: into what isn't deployed of it, where what comes of the change is seen first
       if (tw.entryId && tw.key) {
-        try { if (await this._twDraft(tw, made, helper)) return; } catch (e) {
+        try { if (await this._twDraft(tw, made, helper, see)) return; } catch (e) {
           tw.busy = false;
           tw.err = e && e.code === 'stale' ? T('chg_stale', { name: helper.flow.name }) : T('ts_not_saved', { e: errText(e) });
           if (m.querySelector('.twdlg')) this._twDraw();
@@ -891,7 +904,7 @@ export const wizardPart = joinPart('wizard', {
     },
 
     // into an automation or script, through Home Assistant's own config API
-    async _twToAuto() {
+    async _twToAuto(see) {
       const tw = this._tsw, made = this._twMade(), m = this._$.page;
       if (!tw.auto) return;
       tw.busy = true;
@@ -913,7 +926,7 @@ export const wizardPart = joinPart('wizard', {
         }
         const cfg = tplPut(before, where, made.state, as === 'variable' || as === 'replace' ? null : name, isScript);
         const home = this._draftHome(key, label);
-        if (home) { await this._twDrafted(tw, home, this._draftAdd({ key, kind: 'logic', dom, id: String(cfgId), name: this._nameOf(key), label: home, base: on, draft: cfg })); return; }
+        if (home) { const was = this._draftRow(key); await this._twDrafted(tw, home, this._draftAdd({ key, kind: 'logic', dom, id: String(cfgId), name: this._nameOf(key), label: home, base: on, draft: cfg }), see, { tw, key, was }); return; }
         const rec = this._rec(), autoName = this._nameOf(key);
         // (0.37.1, N29) a step also when the save's answer never came
         try { await rec.saveConfig(dom, cfgId, cfg, { on: before }); } finally { this._keep(rec, { label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }); }

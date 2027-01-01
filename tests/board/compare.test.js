@@ -165,7 +165,7 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   const h = { v: (await say(page, '.cmpv'))[0], f: (await say(page, '.cmpm'))[0], cover: (await say(page, '.cmpcover'))[0], src: await fbq(page, '.cmpsrcs [aria-checked="true"]').allTextContents() };
   check('0.39.0 with no checks it starts on history, and asks for what the function reads and changes', h.src.some((x) => /history/i.test(x)) && asked.ids.includes(AWAY) && asked.ids.includes(LIGHT) && Math.abs(asked.from / 1000 - day(0)) < 3700, { asked, h });
   // (up to now: this morning's half hour is in it too, as much of it as there has been when this is run)
-  check('0.39.0 ... the first difference is five in the morning, by the automation; that nothing is held to a rule is said', /05:00 ?Dawn light turns Bed Light on, 30 min earlier/.test(h.f || '') && /^It would have been different\. ?Bed Light is on for (30 min|[345]\d min [\d ]+s|1 h) longer\. See it$/.test(h.v), h);
+  check('0.39.0 ... the first difference is five in the morning, by the automation; that nothing is held to a rule is said', /05:00 ?Dawn light turns Bed Light on, 30 min earlier/.test(h.f || '') && /^It would have been different\. ?Bed Light is on for (30 min|[345]\d min [\d ]+s|1 h) longer(, all its times together)?\. See it$/.test(h.v), h);
   // (0.39.0b8) the answer first, and that no rule says whether it is good or bad in a line under it
   const nr = await el(page, (b) => { const d = b._$.drawer, r = d.querySelector('[data-key="norules"]'), f = d.querySelector('.cmpms'); return r && f ? { after: !!(f.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), says: r.textContent, box: !!r.closest('.cmpv') } : null; });
   check('0.39.0b8 ... with no rule to judge it by, what is different comes first and that is a line under it, with Add a rule', !!nr && nr.after && !nr.box && /Whether that is good or bad is yours to say/.test(nr.says) && /Add a rule/.test(nr.says), nr);
@@ -173,6 +173,11 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   const diffs = await el(page, (b) => b._cmp.ones[0].diffs.filter((d) => d.t < b._cmp.ones[0].at + 864e5).length), sets = await el(page, (b) => b._cmp.ones[0].c.steps.filter((s) => s.op === 'set').map((s) => s.id + ' ' + s.state));
   check('0.39.0 ... what the automation did itself isn\'t played back at it; what a hand did is', sets.join() === LIGHT + ' off' && diffs === 2, { sets, diffs });
   const all = fake.history;
+  // (0.39.2) over several days it is on more than once: how long at a time, and the time of them all together called that
+  fake.history = (from, to, ids) => ({ ...all(from, to, ids), [LIGHT]: [{ s: 'off', a: {}, lu: from / 1000 }, ...[2, 1].flatMap((d) => [{ s: 'on', a: {}, lu: fake.hourOf(d, 5.5) }, { s: 'off', a: {}, lu: fake.hourOf(d, 9) }])] });
+  await fbq(page, '.cmpsrcs [data-act="cmp-days"][data-v="7"]').click(); await over(page);
+  const many = { v: (await say(page, '.cmpv'))[0], on: (await say(page, '.cmpon')).join() };
+  check('0.39.2 on more than once: the longest at a time, and the total called a total', /^Bed Light is on for up to .+ at a time\. All its times together: .+ → /.test(many.on) && /Bed Light is on for .+ longer, all its times together\./.test(many.v), many);
   fake.history = (from, to, ids) => ({ ...all(from, to, ids), [AWAY]: [{ s: 'off', a: {}, lu: day(20) }] });
   await fbq(page, '.cmpsrcs [data-act="cmp-days"][data-v="3"]').click(); await over(page);
   const u = { v: (await say(page, '.cmpv'))[0], u: (await say(page, '.cmpunk'))[0] };
@@ -496,6 +501,7 @@ test('0.39.0b11 A morning light changes without failing: said all the same, then
   // saved, and held up to the version from before it
   await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
   await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await fbq(page, '.modal [data-act="dft-go"]').click();  // (0.39.2: it is known to break that check, so it is asked)
   await until(() => (JSON.stringify(fake.autoByEntity[K] || fake.autos).includes('220') ? true : null), 8000).catch(() => null);
   await el(page, (b) => b._closeDrawer());
   await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();

@@ -81,7 +81,7 @@ export const outlinePart = {
       return `<li class="olli" data-key="${esc(n.key)}"><div class="olrow k-${esc(n.kind)}" role="button" tabindex="${n.key === rove ? 0 : -1}" aria-pressed="${n.key === this._sel}" data-act="ol-row" data-key="${esc(n.key)}">`
         + `<ha-icon class="ic" icon="${esc(n.icon)}"></ha-icon><span class="olt"><span class="olname">${esc(n.name)}</span><span class="olsub"></span></span>`
         + '<span class="oltags">' + (vd ? `<span class="oltag vd-${vd}">${vd === 'chg' ? T('ver_changed_tag') : T('ver_only_tag')}</span>` : '')
-        + (!this._ver && this._draftRow(n.key) ? `<span class="oltag oldft" title="${T('dft_tag_t')}">${T('dft_tag')}</span>` : '')
+        + (!this._ver && this._draftRow(n.key) ? `<span class="oltag oldft" title="${this._draftGone(n.key) ? T('dft_tag_gone_t') : T('dft_tag_t')}">${this._draftGone(n.key) ? T('dft_tag_gone') : T('dft_tag')}</span>` : '')
         + (n.kind === 'outside' ? `<span class="oltag olout" title="${T('ol_outside_t')}">${T('ol_outside')}</span>` : '')
         + (home ? `<span class="oltag olhome" title="${esc(T('ol_home_t', { fn: home }))}">${esc(T('ol_home', { fn: home }))}</span>` : '')
         + `<span class="oltag">${esc(r.text)}</span></span>`

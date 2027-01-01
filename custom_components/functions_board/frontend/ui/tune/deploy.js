@@ -1,7 +1,7 @@
 // part: tune (ui/tune.js, which joins its files): what is edited and not deployed yet (0.39.2). A function's draft is one: the changes of every piece of
 // it, made in Edit or in Template Studio, kept by the integration (lib/drafts.js) until somebody presses Deploy or discards them. Nothing of it runs at
 // home. Whoever asks what is changed asks _draftOf: Edit's foot, Compare, the sandbox, the bar over the board, Versions.
-import { applyChanges, btn, canon, errText, esc, P, presetMatch, T, tuneEdits } from '../../lib/index.js';
+import { applyChanges, btn, canon, dialog, dialogFoot, errText, esc, lead, P, presetMatch, row, T, tuneEdits } from '../../lib/index.js';
 
 export const tunePartDeploy = {
     // ---- the draft
@@ -15,9 +15,9 @@ export const tunePartDeploy = {
         const had = S.drafts.get(t.key);
         if (!this._tuneDirty(t)) { if (had) { S.drafts.delete(t.key); moved = true; } return; }
         const rk = t.rekeys && t.rekeys.length ? t.rekeys.slice() : undefined;
-        if (had && had.base === t.base && had.draft === t.draft && had.named === t.named && canon(had.rekeys || []) === canon(rk || [])) { had.stale = t.stale; return; }
+        if (had && had.base === t.base && had.draft === t.draft && had.named === t.named && !!had.gone === !!t.gone && canon(had.rekeys || []) === canon(rk || [])) { had.stale = t.stale; return; }
         S.drafts.set(t.key, { kind: t.kind, dom: t.dom, id: t.id == null ? undefined : String(t.id), entry: t.entry, name: t.name, label: (had && had.label) || c.label, bp: !!t.bp, meta: t.meta,
-          fields: t.kind === 'entry' ? t.fields || (t.schema || []).map((f) => f.name) : undefined, base: t.base, draft: t.draft, rekeys: rk, named: t.named, spec: t.spec, stale: t.stale });
+          fields: t.kind === 'entry' ? t.fields || (t.schema || []).map((f) => f.name) : undefined, base: t.base, draft: t.draft, rekeys: rk, named: t.named, spec: t.spec, gone: t.gone || undefined, stale: t.stale });
         moved = true;
       });
       if (moved) this._draftBar();
@@ -37,10 +37,10 @@ export const tunePartDeploy = {
     _draftHas(label) { const S = this._tune; return !!S && [...S.drafts.values()].some((d) => this._draftIn(d, label)); },
     _draftRow(key) { const S = this._tune; this._draftSync(); return (S && S.drafts.get(key)) || null; },
     // something edited there, put with the rest (Template Studio): false where it changes nothing
-    _draftAdd(row) {
-      const S = this._tuneState(), same = canon(row.base) === canon(row.draft) && !row.named, t = S.cur && S.cur.items.find((x) => x.key === row.key);
-      if (t) Object.assign(t, { base: row.base, draft: row.draft, named: row.named, spec: row.spec, rekeys: row.rekeys, stale: false });
-      if (same) S.drafts.delete(row.key); else S.drafts.set(row.key, row);
+    _draftAdd(d) {
+      const S = this._tuneState(), same = canon(d.base) === canon(d.draft) && !d.named && !d.gone, t = S.cur && S.cur.items.find((x) => x.key === d.key);
+      if (t) Object.assign(t, { base: d.base, draft: d.draft, named: d.named, spec: d.spec, rekeys: d.rekeys, gone: d.gone, stale: false });
+      if (same) S.drafts.delete(d.key); else S.drafts.set(d.key, d);
       this._draftBar();
       return !same;
     },
@@ -54,7 +54,7 @@ export const tunePartDeploy = {
         if (!keys.includes(t.key) || !t.base || t.ro) return;
         const d = S.drafts.get(t.key);
         shown = true;
-        if (d) Object.assign(t, { base: d.base, draft: d.draft, rekeys: d.rekeys, named: d.named, spec: d.spec }); else { t.draft = t.base; delete t.rekeys; delete t.named; delete t.spec; }
+        if (d) Object.assign(t, { base: d.base, draft: d.draft, rekeys: d.rekeys, named: d.named, spec: d.spec, gone: d.gone }); else { t.draft = t.base; delete t.rekeys; delete t.named; delete t.spec; delete t.gone; }
       });
       if (shown && this._dw.is('tune')) this._tuneDraw();
       this._draftBar();
@@ -70,11 +70,40 @@ export const tunePartDeploy = {
         rows.forEach((d, i) => {
           if (S.drafts.get(d.key) !== d || now[i] === undefined || S.going) return;
           const is = now[i] ? canon(now[i]) : null;
+          if (d.gone) { d.stale = now[i] ? is !== canon(d.base) : false; return; }
           if (is !== canon(d.base) && is === canon(d.draft) && !d.named) S.drafts.delete(d.key); else d.stale = is !== canon(d.base);
         });
         this._draftBar();
       });
     },
+    // ---- (0.39.2) a piece to be deleted: an edit like any other, which waits for Deploy. What was edited of it stays with it, for when it is kept after all
+    _draftGone(key) { const d = this._draftRow(key); return !!(d && d.gone); },
+    // the entities that go with it: a helper set up through a form goes with all that its entry made
+    _draftGoes(t) { return t.kind === 'entry' ? [...new Set([t.key].concat(this._ents.filter((e) => e.config_entry_id === t.entry).map((e) => e.entity_id)))] : [t.key]; },
+    // p: how it can be deleted (ui/removal.js: _howDelete)
+    async _draftDelete(p, label) {
+      // (changed since the dialog read it: nobody has agreed to that one going)
+      const is = await this._delNow(p);
+      if (!is.now || !is.same) { this._toast(T('could_not_delete', { failed: `${p.name}: ${is.why}${is.now ? ' ' + T('del_review_again') : ''}` })); return; }
+      const at = p.how === 'config' ? { kind: 'logic', dom: p.dom, id: String(p.cid) } : p.how === 'collection' ? { kind: 'helper', dom: p.dom, id: String(p.item.id) } : { kind: 'entry', dom: p.reg.platform, id: p.entryId, entry: p.entryId };
+      const base = (await this._tuneRead(at)) || (p.how === 'entry' ? {} : null), had = this._draftRow(p.id), on = had && canon(had.base) === canon(base) ? had : null;
+      if (!base) throw new Error(T('del_gone'));
+      this._draftAdd(Object.assign({}, on || { draft: base }, at, { key: p.id, name: p.name, label, base, gone: true, stale: false }));
+      this._draftShow();
+      this._toast(T('dft_del', { name: p.name }), [{ text: T('undo'), fn: () => this._draftKeep(p.id) }]);
+    },
+    _draftDrop(key) { const d = this._draftRow(key); if (d) this._draftAdd(Object.assign({}, d, { draft: d.base, named: undefined, gone: undefined })); },
+    _draftKeep(key) {
+      const d = this._draftRow(key);
+      if (!d || !d.gone || this._tune.going) return;
+      this._draftAdd(Object.assign({}, d, { gone: undefined }));
+      this._draftShow();
+    },
+    _draftShow() { if (this._dw.is('tune') && this._tune.cur) this._tuneDraw(); },
+    // in Edit: it, and the way to keep it
+    _draftGoneHtml(list) { return list.map((t) => row({ key: 'del|' + t.key, icon: 'mdi:delete-clock-outline', title: esc(t.name), sub: this._tuneChanges(t).map(esc).join(' '), actions: [btn({ kind: 'text', act: 'dft-keep', icon: 'mdi:restore', data: { k: t.key }, text: T('dft_keep') })] })).join(''); },
+    // what the bar is about, for who tries it (ui/compare.js)
+    _draftNow(label) { const dirty = this._draftOf(label); return { key: '@bar', label, dirty, stale: dirty.some((t) => t.stale) }; },
     // ---- the bar over the board: how much isn't deployed, and what to do with it (not while Edit is open, whose foot says it)
     _draftBar() {
       const el = this._$ && this._$.dftbar, label = this._data && this._data.ui.current;
@@ -91,31 +120,47 @@ export const tunePartDeploy = {
       // (and the functions, in their list)
       const fns = this._data.functions.filter((l) => this._draftHas(l)).join();
       if (fns !== this._tune.fns) { this._tune.fns = fns; this._renderList(); }
-      const list = [...keys].sort().join();
+      const gone = new Set(items.filter((t) => t.gone).map((t) => t.key)), list = [...keys].sort().map((k) => k + (gone.has(k) ? '-' : '')).join();
+      // (0.39.2) tried on the saved checks by itself, as in Edit's foot: Deploy says so where one would newly break
+      if (!this._dw.is('tune')) this._cmpPreBar(label, n);
       if (list !== this._tune.marked) { this._tune.marked = list; this._olDraw(); }
       this._els.forEach((b, k) => {
         const had = b.querySelector(':scope>.dfttag');
-        if (keys.has(k) === !!had) return;
+        if (keys.has(k) === !!had && (!had || had.hasAttribute('data-gone') === gone.has(k))) return;
         moved = true;
-        if (had) had.remove(); else b.insertAdjacentHTML('afterbegin', this._draftTag());
+        if (had) had.remove();
+        if (keys.has(k)) b.insertAdjacentHTML('afterbegin', this._draftTag(k));
       });
       if (moved) this._refreshStates();
     },
-    _draftTag() { return `<span class="vdtag dfttag" title="${T('dft_tag_t')}">${T('dft_tag')}</span> `; },
+    _draftTag(key) { return this._draftGone(key) ? `<span class="vdtag dfttag" data-gone title="${T('dft_tag_gone_t')}">${T('dft_tag_gone')}</span> ` : `<span class="vdtag dfttag" title="${T('dft_tag_t')}">${T('dft_tag')}</span> `; },
     // all of it, held against what runs now (Compare). Changed somewhere else since: the piece that was
-    async _draftSee() {
+    // from: Template Studio's, which asked for it: what is there to do next is its own (ui/wizard.js: _twAgain)
+    async _draftSee(from) {
       const label = this._data.ui.current, items = this._draftOf(label), stale = items.find((t) => t.stale);
       if (!items.length) return;
       if (stale) { await this._tuneReopen(stale.key); return; }
       await this._openFnTune();
-      if (this._dw.is('tune')) this._cmpOpen();
+      if (this._dw.is('tune')) this._cmpOpen(from);
     },
     // ---- Deploy: every changed piece of the function, each only over what it was made on (changed elsewhere since, it says so instead), as one undo step
-    async _tuneSave() {
+    // (0.39.2) it asks first only where there is something to know: a check that was tried and would newly break, or a part that nothing can bring back
+    _tuneSaveAsk(label, items) {
+      const breaks = this._cmpBreaks(label), hard = items.filter((t) => t.gone && t.kind === 'entry').map((t) => t.name);
+      if (!breaks.length && !hard.length) return false;
+      const m = this._$.modal, li = (l) => `<ul class="dlist2">${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      m.hidden = false;
+      m.innerHTML = dialog({ help: 'edit#deploy', icon: 'mdi:alert-outline', title: T('dft_ask_h'),
+        body: (breaks.length ? `<p class="dtext">${P('dft_ask_breaks', breaks.length)}</p>${li(breaks)}` : '') + (hard.length ? `<p class="dtext dno">${T('dft_ask_hard')}</p>${li(hard)}` : ''),
+        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'dft-ask-see', icon: 'mdi:compare-horizontal', text: T('cmp_pre_see') })], primary: { act: 'dft-go', text: T('dft_ask_go'), kind: 'danger' } }) });
+      return true;
+    },
+    async _tuneSave(asked) {
       const S = this._tuneState(), c = S.cur && this._dw.is('tune') ? S.cur : null, label = c ? c.label : this._data.ui.current;
       if (S.going || !label) return;
-      const items = this._draftOf(label);
-      if (!items.length || items.some((t) => t.stale)) return;
+      const all = this._draftOf(label), items = all.filter((t) => !t.gone), gone = all.filter((t) => t.gone);
+      if (!all.length || all.some((t) => t.stale)) return;
+      if (!asked && this._tuneSaveAsk(label, all)) return;
       // (0.36.11) through the one way to change things (lib/change.js), which is what this save always did: any place
       // moved, nothing written; a write that fails stops the rest, and what was written is one undo step
       const rec = this._rec();
@@ -123,10 +168,13 @@ export const tunePartDeploy = {
       // (0.37.1, a review: R11) with each config the pins that follow it as they are now: an edit made while the save is
       // on its way (and its pins) is the draft's still, written with the next save
       const writes = items.map((t) => Object.assign({ d: t.draft, rk: (t.rekeys || []).slice(), named: t.named, spec: t.spec }, t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
-      let err = null, failed = null, kept = false, done = [];
+      let err = null, failed = null, kept = false, done = [], dels = null;
       S.going = true;
       this._draftBar();
       try {
+        // (what is to be deleted was changed somewhere else since: nothing is done, as with any other edit)
+        const is = await Promise.all(gone.map((t) => this._tuneRead(t))), moved = gone.filter((t, i) => is[i] && canon(is[i]) !== canon(t.base));
+        if (moved.length) { moved.forEach((t) => { t.stale = true; }); if (S.cur === c && c) { this._cmpEnd(); this._tuneDraw(); } return; }
         const r = await applyChanges(rec, writes.filter((w) => canon(w.on) !== canon(w.d)));
         r.stale.forEach((w) => { w.t.stale = true; });
         if (r.stale.length && !r.done.length) { if (S.cur === c && c) { this._cmpEnd(); this._tuneDraw(); } return; }
@@ -140,31 +188,49 @@ export const tunePartDeploy = {
           if (w.named) await rec.registry('entity', 'update', { entity_id: k, name: w.named });
         }
         if (r.failed && !r.stale.length) { err = r.error; failed = r.failed.t; }
+        // (last: what was edited may be what stops using them)
+        if (gone.length && !r.failed && !r.stale.length) {
+          // (one that isn't there any more: somebody else did it)
+          const plans = await Promise.all(gone.map((t) => this._howDelete(t.key, true)));
+          plans.filter((p) => p.gone).forEach((p) => S.drafts.delete(p.id));
+          dels = await this._delInto(rec, plans, { cause: 'item', label });
+          dels.failed.push(...plans.filter((p) => !p.can && !p.gone).map((p) => `${p.name}: ${p.why}`));
+        }
       } catch (e) { err = e; } finally { S.going = false; }
       // a preset applied and still matching what's saved: the step is named for it
       const pre = done.length && c && c.mode === 'fn' && S.preset && (this._tunePanel(c.label).presets || []).find((p) => p.id === S.preset);
       const named = pre && presetMatch(pre, this._tuneValueOf(this._tuneFnEntries(c)));
       // (0.37.1, N29) a step whenever the recorder holds a write: one whose answer never came is in it (it may have
       // been made) though nothing here is known to be saved. It was dropped while only `done` was looked at
-      kept = this._keep(rec, { label, text: named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : done.length ? T('tune_step_fn', { n: done.length, fnName: this._fnName(label) }) : T('tune_step', { name: failed ? failed.name : this._fnName(label) }) });
+      const went = dels ? dels.done : [], n = done.length + went.length;
+      kept = this._keep(rec, { label, text: went.length && n === 1 ? T('delete', { name: went[0].name }) : went.length ? T('tune_step_fn', { n, fnName: this._fnName(label) }) : named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : done.length ? T('tune_step_fn', { n: done.length, fnName: this._fnName(label) }) : T('tune_step', { name: failed ? failed.name : this._fnName(label) }) });
       // (0.37.1, a second review: H3) (0.37.0rc3) what was written, not the draft as it is by now: a change made while it was on its way stays, on what
       // was written, for the next Deploy
       done.forEach((w) => {
-        const k = w.t.key, in_ = S.cur ? S.cur.items.find((x) => x.key === k) : null, row = S.drafts.get(k);
-        new Set([w.t, in_, row].filter(Boolean)).forEach((x) => {
+        const k = w.t.key, in_ = S.cur ? S.cur.items.find((x) => x.key === k) : null, had = S.drafts.get(k);
+        new Set([w.t, in_, had].filter(Boolean)).forEach((x) => {
           if (w.rk.length && canon((x.rekeys || []).slice(0, w.rk.length)) === canon(w.rk)) { const rest = x.rekeys.slice(w.rk.length); if (rest.length) x.rekeys = rest; else delete x.rekeys; }
           if (canon(x.base) !== canon(w.on)) return; x.base = w.d; if (x.named === w.named) delete x.named; if (x.spec === w.spec) delete x.spec;
         });
-        const now = in_ || row;
-        if (row && (!now || !this._tuneDirty(now))) S.drafts.delete(k); else if (row) S.drafts.set(k, Object.assign({}, row, { base: now.base, draft: now.draft, rekeys: now.rekeys }));
+        const now = in_ || had;
+        if (had && (!now || !this._tuneDirty(now))) S.drafts.delete(k); else if (had) S.drafts.set(k, Object.assign({}, had, { base: now.base, draft: now.draft, rekeys: now.rekeys }));
       });
+      if (dels) dels.step.kept = kept;
+      const goneKeys = new Set(went.map((p) => p.id));
+      goneKeys.forEach((k) => S.drafts.delete(k));
+      if (S.cur && goneKeys.size) S.cur.items = S.cur.items.filter((t) => !goneKeys.has(t.key));
       S.review = false;
       S.preset = null;
-      if (S.cur && S.cur === c && this._dw.is('tune')) { this._cmpEnd(); this._tuneDraw(); }
+      if (this._sel && goneKeys.has(this._sel)) this._select(null);
+      if (S.cur && S.cur === c && this._dw.is('tune')) { this._cmpEnd(); if (c.items.length || c.mode === 'fn') this._tuneDraw(); else this._closeDrawer(); }
       this._draftBar();
-      if (err) this._toast(T('tune_save_err', { name: failed ? failed.name : '', e: errText(err) }), kept ? [{ text: T('undo'), fn: this._undoLast() }] : undefined);
+      const back = done.length || went.some((p) => p.undo) ? [{ text: T('undo'), fn: this._undoLast() }] : undefined;
+      if (!err && dels && dels.failed.length) this._toast(T('could_not_delete', { failed: dels.failed.join('; ') }), kept ? back : undefined);
+      else if (!err && went.length) this._toast(n === 1 ? T('deleted_2', { name: went[0].name }) : T('tune_saved_fn', { n }), back);
+      else if (err) this._toast(T('tune_save_err', { name: failed ? failed.name : '', e: errText(err) }), kept ? [{ text: T('undo'), fn: this._undoLast() }] : undefined);
       else this._toast(done.length === 1 ? T('tune_saved', { name: done[0].name }) : T('tune_saved_fn', { n: done.length }), [{ text: T('undo'), fn: this._undoLast() }]);
-      if (done.some((w) => w.named)) this._store.changed('reg');
+      if (went.length) this._store.changed('cfg:');
+      if (went.length || done.some((w) => w.named)) this._store.changed('reg');
       this._configChanged();
     },
     _draftSpec(rec, label, key, spec) {
@@ -184,7 +250,7 @@ export const tunePartDeploy = {
       items.forEach((t) => {
         S.drafts.delete(t.key);
         // pins that followed a step into what it was changed to are back with what it is (they were never written)
-        delete t.rekeys; delete t.named; delete t.spec;
+        delete t.rekeys; delete t.named; delete t.spec; delete t.gone;
         t.draft = t.base;
         this._tuneOpen(t.key).clear();
       });
@@ -201,6 +267,6 @@ export const tunePartDeploy = {
         if (open) this._tuneReopen(open);
       } }]);
     },
-    // changed or not: its values, or (Template Studio) the name it is to have
-    _tuneDirty(t) { return !!t && !!t.base && !t.ro && (!!t.named || tuneEdits(t.base, t.draft).length > 0); },
+    // changed or not: its values, (Template Studio) the name it is to have, or that it is to be deleted
+    _tuneDirty(t) { return !!t && !!t.base && !t.ro && (!!t.gone || !!t.named || tuneEdits(t.base, t.draft).length > 0); },
 };

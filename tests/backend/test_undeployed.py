@@ -9,7 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
 from custom_components.functions_board import DATA_KEY
-from custom_components.functions_board.undeployed import MAX_ITEMS, Undeployed
+from custom_components.functions_board.undeployed import MAX_ITEMS, Undeployed, sound
 
 
 def _row(n: int = 1, **more: Any) -> dict[str, Any]:
@@ -86,3 +86,16 @@ async def test_there_is_room_for_so_many(hass: HomeAssistant) -> None:
         assert edits.put(f"automation.a{i}", _row(), None)["done"]
     assert edits.put("automation.late", _row(), None) == {"done": False, "why": "too_many"}
     assert edits.put("automation.a0", _row(5), edits.items["automation.a0"]["n"])["done"]
+
+
+async def test_one_to_be_deleted_is_kept_as_that(hass: HomeAssistant, hass_ws_client) -> None:
+    """A piece deleted in a function waits for Deploy like an edit, with what was edited of it; and what says so in another way isn't taken."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    for gone, good in ((True, True), (None, True), ("yes", False), (False, False)):
+        assert sound(_row(1, gone=gone)) is good, gone
+    await ws.send_json_auto_id({"type": "functions_board/undeployed_set", "entity_id": "automation.night_light", "draft": _row(1, gone=True), "on": None, "client": "desk"})
+    assert (await ws.receive_json())["result"]["done"]
+    await ws.send_json_auto_id({"type": "functions_board/undeployed"})
+    kept = (await ws.receive_json())["result"]["items"]["automation.night_light"]
+    assert kept["gone"] is True and kept["draft"]["n"] == 1

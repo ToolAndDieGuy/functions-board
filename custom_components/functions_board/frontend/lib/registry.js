@@ -85,9 +85,8 @@ export const PARTS = {
   },
   removal: {
     owns: [],
-    offers: ['_delNow', '_fnCategories', '_fnsOfKey', '_howDelete', '_impactFor', '_impactHtml', '_impactRead',
-      '_impactWho', '_itemsStep', '_lookedMissed', '_parkedFor', '_runFnDelete', '_runItemDelete', '_sharedWhy',
-      '_usesRead'],
+    offers: ['_delInto', '_delNow', '_fnCategories', '_fnsOfKey', '_howDelete', '_impactFor', '_impactHtml', '_impactRead',
+      '_impactWho', '_itemsStep', '_lookedMissed', '_parkedFor', '_runFnDelete', '_runItemDelete', '_sharedWhy', '_usesRead'],
   },
   groups: {
     owns: [],
@@ -161,7 +160,7 @@ export const PARTS = {
   },
   wizard: {
     owns: ['_tsw', '_twHeld'],
-    offers: ['_twClosed', '_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
+    offers: ['_twAgain', '_twClosed', '_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
   },
   versions: {
     owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp', '_verDn', '_verDnGen', '_verOnDrawn', '_verKeyed', '_verBusy'],
@@ -192,14 +191,17 @@ export const PARTS = {
   },
   tune: {
     owns: ['_tune'],
-    offers: ['_canTune', '_draftAdd', '_draftBar', '_draftCheck', '_draftHas', '_draftHome', '_draftMoved', '_draftOf', '_draftRead', '_draftRow', '_draftSee', '_draftSync', '_draftTag',
-      '_openFnTune', '_openTune', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneLiveCan', '_tuneLiveCtl', '_tuneNow',
-      '_tunePins', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh', '_tuneReopen', '_tuneSentence'],
+    offers: ['_canTune', '_draftAdd', '_draftBar', '_draftCheck', '_draftDelete', '_draftDrop', '_draftGone', '_draftHas',
+      '_draftHome', '_draftKeep', '_draftMoved', '_draftNow', '_draftOf', '_draftRead', '_draftRow', '_draftSee',
+      '_draftSync', '_draftTag', '_openFnTune', '_openTune', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot',
+      '_tuneLiveCan', '_tuneLiveCtl', '_tuneNow', '_tunePins', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh',
+      '_tuneReopen', '_tuneSentence'],
   },
   compare: {
     owns: ['_cmp', '_cmpPre'],
-    offers: ['_cmpChanged', '_cmpClose', '_cmpCounts', '_cmpDiffSays', '_cmpDraw', '_cmpEnd', '_cmpFor', '_cmpLeft', '_cmpOn', '_cmpOpen',
-      '_cmpOutTag', '_cmpPreAsk', '_cmpPreHtml', '_cmpRowHtml', '_cmpRulesSaved', '_cmpStrip', '_cmpWhen'],
+    offers: ['_cmpBreaks', '_cmpChanged', '_cmpClose', '_cmpCounts', '_cmpDiffSays', '_cmpDraw', '_cmpEnd', '_cmpFor',
+      '_cmpLeft', '_cmpOn', '_cmpOpen', '_cmpOutTag', '_cmpPreBar', '_cmpPreHtml', '_cmpRowHtml', '_cmpRulesSaved',
+      '_cmpStrip', '_cmpWhen'],
   },
   vary: {
     owns: ['_vary'],
@@ -334,7 +336,8 @@ export const USES = {
     timeline: ['_tlBarHtml', '_tlGo', '_tlRowHtml'],
   },
   compare: {
-    core: ['_boxName', '_expText', '_fmtState', '_known', '_put', '_ranGot', '_stLow', '_valLow'],
+    core: ['_boxName', '_closeDrawer', '_expText', '_fmtState', '_known', '_put', '_ranGot', '_stLow', '_toast',
+      '_valLow'],
     drawing: ['_applyFocus'],
     go: ['_goBackWords'],
     inspector: ['_inspWidth'],
@@ -347,8 +350,10 @@ export const USES = {
     sandbox: ['_fmtChange', '_openSandbox', '_renderSbx', '_sbxCovFold', '_sbxDo', '_sbxHistOf', '_sbxOn',
       '_sbxPastEnd', '_sbxPastOf', '_sbxPastSays', '_sbxRec'],
     saved: ['_checksOf'],
-    tune: ['_draftSync', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneNow', '_tuneReopen'],
+    tune: ['_draftNow', '_draftSync', '_tuneChangeRows', '_tuneDraw', '_tuneExtras', '_tuneFoot', '_tuneNow',
+      '_tuneReopen'],
     view: ['_applyView'],
+    wizard: ['_twAgain'],
   },
   conflict: {
     compare: ['_cmpFor', '_cmpWhen'],
@@ -494,6 +499,7 @@ export const USES = {
       '_runFnDelete', '_runItemDelete', '_sharedWhy'],
     saved: ['_save'],
     tools: ['_addMenu'],
+    tune: ['_draftHome'],
     undo: ['_undoing'],
   },
   go: {
@@ -584,7 +590,7 @@ export const USES = {
     sandbox: ['_sbxOn', '_sbxValOpts'],
     sections: ['_secMoreItems'],
     tools: ['_canTest', '_watching'],
-    tune: ['_canTune', '_openTune'],
+    tune: ['_canTune', '_draftGone', '_draftKeep', '_openTune'],
   },
   labels: {
     core: ['_boxName', '_closeMenu', '_closeModal', '_ensureSelector', '_goTo', '_keep', '_loadRegistries', '_menu',
@@ -687,7 +693,7 @@ export const USES = {
     layout: ['_visEdges', '_visibleKeys'],
     problems: ['_probTitle'],
     saved: ['_save'],
-    tune: ['_draftRow'],
+    tune: ['_draftGone', '_draftRow'],
     view: ['_showBox'],
   },
   pages: {
@@ -751,6 +757,7 @@ export const USES = {
     nodered: ['_nodered', '_nrState'],
     pages: ['_leavePage'],
     saved: ['_boardChange', '_checksRead', '_savedNow'],
+    tune: ['_draftDelete'],
     undo: ['_history'],
   },
   replace: {
@@ -852,11 +859,12 @@ export const USES = {
     view: ['_center', '_showBox'],
   },
   tune: {
-    compare: ['_cmpChanged', '_cmpDraw', '_cmpEnd', '_cmpLeft', '_cmpOn', '_cmpOpen', '_cmpPreAsk', '_cmpPreHtml'],
-    core: ['_boxName', '_closeDrawer', '_closeMenu', '_configChanged', '_ensureSelector', '_fitLitbar', '_fmtState',
-      '_keep', '_layout', '_menu', '_nameOf', '_put', '_rec', '_says', '_svcName', '_svcWords', '_toast', '_undoLast',
-      '_ws'],
-    drawing: ['_applyWhy', '_refreshStates'],
+    compare: ['_cmpBreaks', '_cmpChanged', '_cmpDraw', '_cmpEnd', '_cmpLeft', '_cmpOn', '_cmpOpen', '_cmpPreBar',
+      '_cmpPreHtml'],
+    core: ['_boxName', '_closeDrawer', '_closeMenu', '_closeModal', '_configChanged', '_ensureSelector', '_fitLitbar',
+      '_fmtState', '_keep', '_layout', '_menu', '_nameOf', '_put', '_rec', '_says', '_svcName', '_svcWords', '_toast',
+      '_undoLast', '_ws'],
+    drawing: ['_applyWhy', '_refreshStates', '_select'],
     explain: ['_txOpen'],
     functions: ['_deleteItemDialog', '_label'],
     go: ['_goBackBtn'],
@@ -867,7 +875,7 @@ export const USES = {
     list: ['_fnName', '_renderList'],
     model: ['_fetchConfig'],
     outline: ['_olDraw'],
-    removal: ['_fnsOfKey', '_impactFor', '_impactRead', '_impactWho'],
+    removal: ['_delInto', '_delNow', '_fnsOfKey', '_howDelete', '_impactFor', '_impactRead', '_impactWho'],
     replace: ['_repOpen'],
     sandbox: ['_openSandbox', '_sbxHistOf'],
     saved: ['_save'],
@@ -938,7 +946,7 @@ export const USES = {
     pages: ['_pageDone', '_pageToBoard', '_showPage'],
     sandbox: ['_openSandbox', '_sbxOn'],
     saved: ['_save'],
-    tune: ['_draftAdd', '_draftHome', '_draftRow', '_draftSee', '_tuneExtras'],
+    tune: ['_draftAdd', '_draftDrop', '_draftHome', '_draftRow', '_draftSee', '_tuneExtras'],
   },
 };
 export const LIBS = {

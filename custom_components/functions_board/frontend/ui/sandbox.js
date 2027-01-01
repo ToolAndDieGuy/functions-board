@@ -178,11 +178,14 @@ export const sandboxPart = joinPart('sandbox', {
       const ids = [...m.nodes.keys()].filter((k) => /^(automation|script)\./.test(k));
       const cfgs = await Promise.all(ids.map((k) => this._fetchConfig(k)));
       const extras = (Array.isArray(extra) ? extra : [extra]).filter((x) => x && x.id);
+      // (0.39.2) tried without what is to be deleted
+      const gone = extras.filter((x) => x.gone).map((x) => x.id);
+      gone.forEach((id) => { const i = ids.indexOf(id); if (i >= 0) { ids.splice(i, 1); cfgs.splice(i, 1); } });
       extras.forEach((x) => { if (!x.cfg) return; const i = ids.indexOf(x.id); if (i < 0) { ids.push(x.id); cfgs.push(x.cfg); } else cfgs[i] = x.cfg; });
       // whole home: the automations outside the function that its changes reach run too (a check that had some
       // replays them as well)
       const outside = new Set(check ? (check.items || []).filter((k) => /^(automation|script)\./.test(k) && !ids.includes(k)) : []);
-      if (this._data.ui.sbxWhole && !check) (await this._sbxReach(ids, cfgs)).forEach((k) => outside.add(k));
+      if (this._data.ui.sbxWhole && !check) (await this._sbxReach(ids, cfgs)).forEach((k) => { if (!gone.includes(k)) outside.add(k); });
       const more = [...outside], moreCfgs = await Promise.all(more.map((k) => this._fetchConfig(k)));
       more.forEach((k, i) => { if (moreCfgs[i]) { ids.push(k); cfgs.push(moreCfgs[i]); } });
       const g = { label, asks: [], pre: check ? check.answers.slice() : [], outside, extra: extra || null };
@@ -191,6 +194,7 @@ export const sandboxPart = joinPart('sandbox', {
       extras.forEach((x) => {
         if (x.cfg && !states[x.id]) states[x.id] = asBegun(x.id, startNew({ attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' } }, 'off'), now);
         if (x.state) states[x.id] = x.state;
+        if (x.gone) delete states[x.id];
       });
       // (0.37.0rc3) a saved version's sandbox starts with its automations on and off as the version has them
       const verOff = [];
@@ -213,7 +217,8 @@ export const sandboxPart = joinPart('sandbox', {
       const derived = await this._followRules(label, ids.map((id, i) => [id, cfgs[i]]), (check ? Object.keys(check.start).concat((check.expect || []).flatMap(expEnts)) : []).concat(this._fnRules(label).flatMap(expEnts), extras.flatMap((x) => (x.derived ? x.derived.reads : []))), states);
       extras.forEach((x) => { if (x.derived) derived[x.id] = x.derived; });
       // (0.39.2) a helper tried with settings that aren't saved begins as those make it, and so does what follows it
-      const anew = madeAgain(derived, extras.filter((x) => x.derived).map((x) => x.id)).anew;
+      const anew = madeAgain(derived, extras.filter((x) => x.derived).map((x) => x.id).concat(gone)).anew;
+      gone.forEach((id) => { delete derived[id]; });
       // the triggers of the function's devices (0.13.0): every one the Press row can offer, and MQTT ones' topics
       const dt = await this._devTrigs(this._sbxDevIds(cfgs));
       g.devPress = dt.press;
@@ -224,11 +229,11 @@ export const sandboxPart = joinPart('sandbox', {
         .concat(verOff.length ? [P('sbx_ver_off', verOff.length, { list: verOff.map((k) => this._boxName(k)).join(', ') })] : []);
       g.opts = {
         states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote, bench: this._bench, full: true,
-        ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
+        ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => (gone.includes(id) ? null : this._fetchConfig(id)),
         name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()), onLog: () => this._sbxLogged(),
         entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), actText: (a) => this._actText(a),
         onPause: () => this._renderSbx(),
-        derived, anew, devMqtt: dt.mqtt, pressMore: (t) => this._pressMore(t), zwave: zw, devOf: (e) => this._devOfEnt(e),
+        derived, anew, ...(gone.length ? { gone } : {}), devMqtt: dt.mqtt, pressMore: (t) => this._pressMore(t), zwave: zw, devOf: (e) => this._devOfEnt(e),
       };
       g.eng = new Sandbox(g.opts);
       g.tab = (dw && dw.tab0) || 'tl';

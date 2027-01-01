@@ -317,8 +317,10 @@ a rule, because it shared its second).
   side: outcomes (`cmpOutcome`; the whole is the worst, `cmpWorst`), what differs (`cmpEffects`, `cmpDiffs`: all an entity does
   in one moment, in order) and by whom (`cmpBy`). **History** is a scenario too: `cmpOwnOut` plays it through the saved version
   and takes out what that version just did itself, so its own changes aren't played at the edited one; `cmpStart` begins a
-  period where none of the times being changed lies around it; `cmpSun` gives the sun its next rising and setting, which the
-  recorder leaves out. What a run turns out to read besides is asked for, and it is run again.
+  period where none of the times being changed lies around it; `cmpSun` has the sun up or down as recorded and nothing else: its
+  next rising and setting, which the recorder leaves out, are Home Assistant's to work out (`feeds.py`, `sky`: whatever a scenario doesn't say of the sun is what
+  its own integration says at that time and place). Read off the recorded changes they came out four minutes late, since the state turns after the time
+  it names, and a template going by them was not taken for the run that was recorded (0.39.2). What a run turns out to read besides is asked for, and it is run again.
   `cmpMoved(one)` (0.39.0b10): whether the first difference is the same thing done at another time (earlier, later), only in one version,
   or each version's own; `cmpBreak(one, side, outs)`: the first moment a rule that came to one of those outcomes breaks, and until when.
 - **What isn't there** (`absent`): a condition or a rule that reads what neither the check nor the home has makes the check unsure.

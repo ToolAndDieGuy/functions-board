@@ -4,9 +4,22 @@
 
 ### Changed
 
+- **Deleting a part of a function waits for Deploy** too. Until then it says **To be deleted**, Compare and the sandbox run without it, and **Keep it** takes
+  it back. Deleting a whole function still happens once you confirm it. ([Deleting a part](docs/edit.md#deleting-a-part))
+- **Deploy asks first when it is known to break something**: a saved check that passes now and wouldn't any more, by name, or a delete that Undo can't bring back.
+  **See what changes** or **Deploy anyway**. Otherwise one press deploys, as before.
+- **Template Studio has Save and See what changes**, side by side. Save keeps the change with the function's others, and you no longer go through Compare to get there.
+  ([Template Studio](docs/template-studio.md))
+- **Compare says how long something is on at a time.** Over several days it added up every time a light was on and told that as one. Now it has the longest it is on at a
+  time, and a total is called that.
+- **What changed in a long template is shown**, not its first line twice.
 - **A button's press over MQTT is said in words.** Explore, saved checks and the sandbox said `MQTT zigbee2mqtt/…: {"action":"down_double"}`; now it is
   the switch's name and the press, as in **Porch switch: double tap · down**. The message itself is in the timeline's small print, in a check's steps, and when you
   point at it. A message that isn't clearly a press is shown as it was sent.
+
+### Fixed
+
+- **Compare couldn't tell what came of a template that goes by the sun** (an hour more before sunset, say). In the sandbox the sun now says all that Home Assistant's own says at that time and place.
 
 ## 0.39.2b1 (2026-12-31)
 

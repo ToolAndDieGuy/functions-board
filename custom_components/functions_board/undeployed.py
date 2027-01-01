@@ -36,6 +36,7 @@ def sound(row: Any) -> bool:
         and row.get("kind") in KINDS
         and isinstance(row.get("base"), dict)
         and isinstance(row.get("draft"), dict)
+        and row.get("gone") in (None, True)  # it is to be deleted
         and all(row.get(k) is None or (isinstance(row[k], str) and len(row[k]) <= most) for k, most in _TEXT.items())
         and (json_len(row) or MAX_ONE + 1) <= MAX_ONE
     )

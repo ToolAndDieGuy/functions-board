@@ -316,12 +316,14 @@ export const functionsPart = {
       if (!still()) return;
       // what uses it, and will refer to something that's gone (0.27.0: the uses engine, dashboards and flows too)
       const ids = [id].concat(plan.siblings || []), imp = read ? this._impactFor(read, ids, new Set(ids)) : null;
-      this._pendingDelete = { kind: 'item', plan: [plan], label: this._data.ui.current };
+      // (0.39.2) on a function's board it waits for Deploy; an integration from before that, or a thing in no function, and it goes at once
+      const home = plan.can && this._storeMode === 'shared' && !this._ver && !this._page ? this._draftHome(id, this._data.ui.current) : null;
+      this._pendingDelete = { kind: 'item', plan: [plan], label: this._data.ui.current, home };
       const kind = this._tagOf(id).toLowerCase();
       m.innerHTML = dialog({ help: 'where-used#before-you-delete',
         icon: 'mdi:delete-outline', title: T('delete_2', { name: esc(plan.name) }),
         body: plan.can
-          ? `<p class="dtext">${T('deletes_this_from_home_assistant', { kind: esc(kind), where: esc(plan.where), extra: plan.how === 'entry' && plan.siblings && plan.siblings.length > 1 ? T('that_also_deletes_the_same', { n: esc(P('n_other_entities', plan.siblings.length - 1)) }) : '' })}</p>${this._impactHtml(imp, T('imp_del_item'))}<p class="dtext ${plan.undo ? '' : 'dno'}">${plan.undo ? T('undo_brings_it_back_with') : esc(T('this_can_t_be_undone', { why: plan.why }))}</p>`
+          ? `<p class="dtext">${T('deletes_this_from_home_assistant', { kind: esc(kind), where: esc(plan.where), extra: plan.how === 'entry' && plan.siblings && plan.siblings.length > 1 ? T('that_also_deletes_the_same', { n: esc(P('n_other_entities', plan.siblings.length - 1)) }) : '' })}</p>${home ? `<p class="dtext">${T('del_waits')}</p>` : ''}${this._impactHtml(imp, T('imp_del_item'))}<p class="dtext ${plan.undo ? '' : 'dno'}">${plan.undo ? T('undo_brings_it_back_with') : esc(home ? T('del_hard_after', { why: plan.why }) : T('this_can_t_be_undone', { why: plan.why }))}</p>`
           : `<p class="dtext">${T('the_board_can_t_delete', { why: esc(plan.why) })}</p>${this._impactHtml(imp, T('imp_del_elsewhere'))}`,
         foot: dialogFoot({ cancel: plan.can ? 'cancel' : 'close', primary: plan.can ? { act: 'del-go', text: T('delete_3'), kind: 'danger', confirm: true } : null }),
       });

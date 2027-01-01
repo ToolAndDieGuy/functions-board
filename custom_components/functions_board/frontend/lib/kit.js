@@ -87,12 +87,13 @@ export function dialogOpen({ cls = '', icon, title, lead, wide = false, help } =
 
 // A dialog's footer: at most two secondary actions on the left (text buttons), then Cancel (or Close when nothing is
 // pending: cancel 'close'; none: false) and at most one primary on the right. A primary that's off says why (`reason`).
-export function dialogFoot({ left = [], cancel = 'cancel', primary, reason } = {}) {
+// (0.39.2) beside: another way on, next to the one that is filled
+export function dialogFoot({ left = [], cancel = 'cancel', primary, beside, reason } = {}) {
   if (left.length > 2) against('dialogFoot: two actions on the left at most');
   const why = reason ? `<span class="dreason" id="fbdlgwhy">${reason}</span>` : '';
   const p = primary ? btn(Object.assign({ kind: 'primary' }, primary, reason ? { describedby: 'fbdlgwhy' } : {})) : '';
   const c = cancel ? btn({ kind: primary ? 'text' : 'secondary', act: 'modal-cancel', text: cancel === 'close' ? T('close') : T('cancel') }) : '';
-  return `<footer class="dft">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why}${c}${p}</div></footer>`;
+  return `<footer class="dft">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why}${c}${beside ? btn(beside) : ''}${p}</div></footer>`;
 }
 
 // Choosing one of 2–4 settings: a segmented control (joined buttons in one pill; role radiogroup). options:

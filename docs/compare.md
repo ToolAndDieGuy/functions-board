@@ -4,7 +4,7 @@ You change a value in **Edit**, or a template in **Template Studio**. Before you
 
 As soon as you change something in Edit, a line above **Deploy** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. Bed Light has brightness 220 instead of 40.*), with **See what changes** beside it. That opens Compare, which tries your change and what runs now on the same days, in the sandbox, and puts the two side by side. With no saved checks the button is **See what it would have done**, on recorded history. **Try in sandbox**, beside it, opens the [sandbox](sandbox.md) with your change instead, to play with by hand. Nothing is written, and nothing in your home is changed. Your change stays as it is.
 
-**It has all of the function's changes that aren't deployed**, whichever part they are in and wherever they were made, so it is the running total of what **Deploy** would do. From the board, **See what changes** on the line over it opens the same; so does the button at the foot of Template Studio.
+**It has all of the function's changes that aren't deployed**, whichever part they are in and wherever they were made, so it is the running total of what **Deploy** would do. From the board, **See what changes** on the line over it opens the same; so does the button at the foot of Template Studio. A part that is [to be deleted](edit.md#deleting-a-part) isn't there in your version: what it did doesn't happen, and what reads it finds it gone.
 
 **A template helper, or another made of settings pages** (a group, a min/max…), is tried too. Home Assistant's own core makes the helper twice in the sandbox, of the settings it has and of yours, so what comes of a new template is what it would give: a time an hour later, and the light that goes by it an hour later. Where nothing the function does is different, the answer says what the helper itself comes to instead. A helper that keeps something of its own (one that adds up over days, say) starts from what it had. One the sandbox can't make is **Can't tell**, by name.
 
@@ -46,7 +46,8 @@ change does all the same, in the scenario it does it in. A start that moved with
 off at 05:00 instead of 05:30, and its conditions stop it both times.* Under the answer:
 
 - **The moments that matter, each with Show.** *The first difference*: when it is, what is different and which automation does it, with how much earlier or later than as saved. And, when something breaks, *where the rule is broken from*. They can be minutes apart.
-- For how long things are on, and the values they are given, before and after, in words.
+- For how long things are on, and the values they are given, before and after, in words. What is on more than once in the days looked at says the longest
+  it is on at a time, and the time of all of them together as that: a lamp on for eight hours each of two nights isn't on for sixteen.
 - What each thing did, as bars, as saved and with your change. The part that breaks is striped.
 
 **Show** opens the sandbox at that moment, with your change running, and the timeline in front of you. Over it is where you are: which check this is, **With your change** or **As saved**, and both moments to go between. **Back to comparison** brings you back to where you were.

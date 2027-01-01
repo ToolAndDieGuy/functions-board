@@ -21,7 +21,7 @@ export class Sandbox {
   //      entity ids, onLog(entry), entityOf(registry id) → entity id, derived, zwave, devMqtt, name, condText, actText, full: with every run's
   //      variables, brief: what comes of it only (a search), given: tell what it rests on (this.given: bench/given.py), ids: all the automations and
   //      scripts it was to have, own: the entities whose states here are the scenario's own,
-  //      anew: the helpers tried with settings that aren't saved, which begin as those make them }
+  //      anew: the helpers tried with settings that aren't saved, which begin as those make them, gone: what the home has and this is tried without }
   constructor(o) {
     this.o = o; this.real = o.own ? Object.assign({}, o.states) : o.states || {}; this.tz = o.tz; this.now = o.now == null ? Date.now() : o.now; this.t0 = this.now;
     this.items = new Map(); this.log = []; this.changed = new Map(); this.due = []; this.going = []; this.reach = {};
@@ -61,7 +61,7 @@ export class Sandbox {
     const { scripts, scenes } = await more;
     return bench.set(o, () => ({
       items: [...this.items.values()].map((x) => ({ id: x.id, cfg: x.cfg })), now: this.t0, states: this.real, scripts, scenes, derived: o.derived || {}, zwave: o.zwave || {}, mqtt: (o.devMqtt || []).map((d) => ({ ...d, said: sbxPayloadFor(d) })),
-      full: !!o.full, brief: !!o.brief, ids: o.ids || [], own: o.own, anew: o.anew,
+      full: !!o.full, brief: !!o.brief, ids: o.ids || [], own: o.own, anew: o.anew, gone: o.gone,
     }));
   }
   async _called() {

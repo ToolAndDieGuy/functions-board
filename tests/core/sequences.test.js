@@ -21,7 +21,7 @@ const STEPS = {
   choice: { can: async ({ board }) => (await board.button()).menu, go: async ({ board, pick }) => { const c = (await board.choices()).filter((x) => /^(Turn|Pause|As)/.test(x)), t = pick(c); await board.choose(t); return `choose "${t}"`; } },
   turn: { can: async () => true, go: async ({ board, s }) => { s.dir = s.dir === 'Top to bottom' ? 'Left to right' : 'Top to bottom'; await board.layoutMenu(s.dir); return s.dir; } },
   rename: { can: async () => true, go: async ({ board, s }) => { s.n += 1; await board.renameFunction('Garage ' + s.n); return 'rename the function to Garage ' + s.n; } },
-  deleteItem: { can: async ({ home, board }) => (await board.boxes()).some((b) => ITEMS.includes(b) && home.states.has(b)), go: async ({ home, board, pick }) => { const id = pick((await board.boxes()).filter((b) => ITEMS.includes(b) && home.states.has(b))); const says = await board.deleteItem(id); await board.yes().catch(async (e) => { throw new Error(`no Delete for ${id}: ${says} // ${await board.dialog()} // ${await board.said()}: ${e.message.split('\n')[0]}`); }); return 'delete ' + id; } },
+  deleteItem: { can: async ({ home, board }) => (await board.boxes()).some((b) => ITEMS.includes(b) && home.states.has(b)), go: async ({ home, board, pick }) => { const id = pick((await board.boxes()).filter((b) => ITEMS.includes(b) && home.states.has(b))); const says = await board.deleteItem(id); await board.yes().catch(async (e) => { throw new Error(`no Delete for ${id}: ${says} // ${await board.dialog()} // ${await board.said()}: ${e.message.split('\n')[0]}`); }); await board.deploy(); return 'delete ' + id; } },
 };
 // what goes on in the home meanwhile
 const WORLD = {

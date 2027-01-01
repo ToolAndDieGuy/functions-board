@@ -1,5 +1,5 @@
-// What is edited of the functions and not deployed yet (0.39.2): a Map of piece → what it was read as (base), what it is to be (draft) and what writing
-// it takes, kept by the integration (undeployed.py), so that leaving the page loses nothing and every device has the same. A service: it knows
+// What is edited of the functions and not deployed yet (0.39.2): a Map of piece → what it was read as (base), what it is to be (draft; gone: it is to be
+// deleted) and what writing it takes, kept by the integration (undeployed.py), so that leaving the page loses nothing and every device has the same. A service: it knows
 // nothing of the board, of Edit or of what a function is.
 //
 // It is used as the Map it is: set() and delete() are what a person does, and are told to the integration a moment later, one at a time. What isn't taken (the
@@ -9,7 +9,7 @@ import { canon } from './constants.js';
 
 const LATER = 400, AGAIN = 5000;
 // what is kept of one, in this order; the rest of a row (stale) is this page's own
-const KEEP = ['kind', 'dom', 'id', 'entry', 'name', 'label', 'bp', 'fields', 'base', 'draft', 'rekeys', 'named', 'spec'];
+const KEEP = ['kind', 'dom', 'id', 'entry', 'name', 'label', 'bp', 'fields', 'base', 'draft', 'rekeys', 'named', 'spec', 'gone'];
 export const draftKept = (row) => JSON.parse(JSON.stringify(Object.fromEntries(KEEP.filter((k) => row[k] !== undefined && row[k] !== null && row[k] !== false).map((k) => [k, row[k]]))));
 
 export class Drafts extends Map {

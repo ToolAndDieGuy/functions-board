@@ -214,10 +214,13 @@ If the helper's settings are changed somewhere else while the studio has it open
 on another board), your change isn't put over them and the studio says so: leave the studio and open the helper again to work
 on it as it is now.
 
-**See what changes**, at the foot, shows what your change would do before it is live: the function's [Compare](compare.md)
-opens, with the helper as it is and as you made it, on your saved checks or on the past days. Change a template so that a time
-comes an hour later, and it says which light then comes on an hour later. The change is kept with the function's others,
-marked **Not deployed**, until you press [Deploy](edit.md#deploy) or Discard. Open the helper again and the studio goes on from it.
+At the foot are two ways on, and neither needs the other:
+
+- **Save** keeps your change with the function's others, marked **Not deployed**, and closes the studio. It goes live when you press
+  [Deploy](edit.md#deploy) there. Until then you can discard it, or open the helper again and go on from it.
+- **See what changes** keeps it too and opens the function's [Compare](compare.md): the helper as it is and as you made it, on your saved
+  checks or on the past days. Change a template so that a time comes an hour later, and it says which light then comes on an hour later.
+  **Back to Template Studio** goes on with it.
 
 A helper that is part of no function has nowhere to be deployed from: there the button is **Update**, and it saves at once.
 **A new helper** is made at once too, since nothing goes by it yet.

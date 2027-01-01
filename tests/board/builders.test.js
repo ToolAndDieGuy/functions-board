@@ -124,7 +124,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), createdId);
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw) || null), 8000);
   const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.page.querySelector('[data-act="tw-save"]').textContent }));
-  check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && /See what changes/.test(back.save), back);
+  check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && back.save === 'Save', back);
   // (0.36.12) its settings changed in Home Assistant's own dialog while the studio is open: Update saves nothing over them
   const tplEntry = fake.helperEntries.find((e) => e.entry_id === back.entryId);
   const wasState = tplEntry.options.state;

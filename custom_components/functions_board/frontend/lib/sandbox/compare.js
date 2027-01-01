@@ -99,6 +99,13 @@ export const cmpActive = (id) => { const d = String(id).split('.')[0]; return AC
 // for how long a lane was in one of these states, in ms
 export const cmpTimeIn = (lane, states, end) => lane.reduce((sum, x, i) => sum + (states.includes(x.s) ? (lane[i + 1] ? lane[i + 1].t : end) - x.t : 0), 0);
 
+// (0.39.2) ... and the same in stretches: how many there are, and how long the longest. Of two nights, the time added up is no night's
+export function cmpSpells(lane, states, end) {
+  let n = 0, most = 0, from = null;
+  lane.concat({ s: null, t: end }).forEach((x) => { const on = states.includes(x.s); if (on && from == null) { from = x.t; n++; } if (!on && from != null) { most = Math.max(most, x.t - from); from = null; } });
+  return { n, most };
+}
+
 // Before the first per-entity difference, both sides have exactly the same transitions
 // per entity and time. They can still visit different intermediate states across entities.
 // Carry both witnesses and their original log positions through to Show.
@@ -122,7 +129,10 @@ function earlierOrder(a, b, before) {
 // (0.39.2) side.made: { helper: { rule, reads, all } }, the helpers whose settings are edited, as this version has them. Both versions are given theirs,
 // made by Home Assistant of its settings in the same way, and both begin as those make them and not as the check caught them: what the check has is what
 // the saved settings came to. What such a helper itself does is told apart (behind): what the function does with it comes first
-export async function cmpRun(c, o, side) {
+// side.gone: what this version is without, since the edit deletes it: it isn't there from the start, nobody can press or set it, and Home Assistant does
+// what it does without it. side.apart: the same ones, told to the saved version too, so that what such a helper itself did is told apart there as well
+export async function cmpRun(c0, o, side) {
+  const gone = new Set(side.gone || []), c = gone.size ? Object.assign({}, c0, { steps: c0.steps.filter((s) => !gone.has(s.id)) }) : c0;
   const start = Object.assign({}, c.start), states = Object.assign({}, o.states);
   Object.entries(side.attrs || {}).forEach(([k, a]) => {
     if (start[k]) start[k] = startWith(start[k], { attributes: Object.assign({}, start[k].attributes, a) });
@@ -132,12 +142,13 @@ export async function cmpRun(c, o, side) {
     if (start[k] && String(start[k].state) !== s) start[k] = startNew(start[k], s);
     if (states[k] && states[k].state !== s) states[k] = asBegun(k, startNew(states[k], s), c.at);
   });
-  const made = Object.keys(side.made || {}), derived = made.length ? Object.assign({}, o.derived, side.made) : o.derived;
-  if (made.length) madeAgain(derived, made).anew.forEach((k) => { delete start[k]; });
-  const fetch = side.cfgs && side.cfgs.size ? (id) => (side.cfgs.has(id) ? side.cfgs.get(id) : o.fetch(id)) : o.fetch;
-  const r = await runCheck(Object.assign({}, c, { start }), Object.assign({}, o, { items: side.items, states, fetch, derived }));
-  const all = cmpEffects(r.log);
-  return Object.assign(r, { effects: all.filter((x) => !made.includes(x.key)), behind: all.filter((x) => made.includes(x.key)) });
+  const made = Object.keys(side.made || {}), derived = made.length || gone.size ? Object.assign({}, o.derived, side.made) : o.derived;
+  if (made.length || gone.size) madeAgain(derived, made.concat([...gone])).anew.forEach((k) => { delete start[k]; });
+  gone.forEach((k) => { delete start[k]; delete states[k]; delete derived[k]; });
+  const fetch = gone.size || (side.cfgs && side.cfgs.size) ? (id) => (gone.has(id) ? null : side.cfgs && side.cfgs.has(id) ? side.cfgs.get(id) : o.fetch(id)) : o.fetch;
+  const r = await runCheck(Object.assign({}, c, { start }), Object.assign({}, o, { items: side.items.filter((x) => !gone.has(x.id)), states, fetch, derived }, gone.size ? { gone: [...gone] } : {}));
+  const all = cmpEffects(r.log), aside = made.concat(side.apart || []);
+  return Object.assign(r, { effects: all.filter((x) => !aside.includes(x.key)), behind: all.filter((x) => aside.includes(x.key)) });
 }
 export function cmpPut(c, saved, edited) {
   // (what one version did can be known where the other's can't: each is kept, though the outcome of the two can't be told)
@@ -415,9 +426,12 @@ export function cmpRecordPut(one, c, took) {
   one.outcome = cmpWorst(one.rows.map((r) => r.outcome));
   return one;
 }
-// the sun as a period of history began: up or down, and when it next rose and set. The recorder has when it did (its state),
-// not when it next would (its attributes, left out of history), which is what sun triggers and conditions go by; where it has
-// none of it, from the sun as it is now, a day apart. rows: the sun's history; now: its state now
+// the sun as a period of history began: up or down. The recorder has when it rose and set (its state), and where it has none of it, the sun as it is now
+// says it, a day apart. When it would next, and the rest its state says, the recorder never has, and nothing is made up for it here: the bench has
+// that from Home Assistant's own sun, which goes by the time and the place (0.39.2, feeds.py _sun). Taken from when the state changed, it was
+// four minutes late, since the sun is below the horizon only some time after next_setting: a light that goes by that attribute was started at
+// another time than at home, its own recorded run was taken for nobody's, and the answer was "can't tell".
+// rows: the sun's history; now: its state now
 export function cmpSun(rows, now, from) {
   const l = (Array.isArray(rows) ? rows : []).map((r) => ({ t: Math.round((r.lu != null ? r.lu : r.lc) * 1000), s: String(r.s) })), A = (now && now.attributes) || {};
   const first = (s, attr) => {
@@ -431,7 +445,7 @@ export function cmpSun(rows, now, from) {
   const up = first('above_horizon', 'next_rising'), down = first('below_horizon', 'next_setting');
   if (up == null && down == null) return null;
   const at0 = l.length && l[0].t <= from + 1000 ? l[0].s : up == null || (down != null && down < up) ? 'above_horizon' : 'below_horizon';
-  return { state: at0, attributes: Object.assign({}, up == null ? {} : { next_rising: new Date(up).toISOString() }, down == null ? {} : { next_setting: new Date(down).toISOString() }) };
+  return { state: at0, attributes: {} };
 }
 // when a period that goes back some days starts: at a moment none of the times being changed lies around. Begun between the old
 // time and the new one, the day would have one of them and not the other. times: [['05:30', '05:00'], …]

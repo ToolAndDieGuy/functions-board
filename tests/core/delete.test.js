@@ -1,6 +1,8 @@
 // Deleting an item, a function, a function with its items, and what only a deleted version had: what stays, and Undo.
 const { test, suite } = require('./fixtures');
 const { garage, same, diff } = require('./home');
+const { DAWN, HOME } = require('./comparing');
+const { Driver } = require('../judge/driver');
 const { check, done } = suite('core-delete');
 const LEFT = 'automation.garage_left_open', START = 'automation.garage_start_open_timer', STOP = 'automation.garage_closed_stop_timer', CLOSE = 'script.close_garage';
 const CHECK = (name) => ({ id: 'c1', name, at: 0, items: [], steps: [{ op: 'next' }], answers: [], start: { 'cover.garage_door': { state: 'closed', attributes: {} } }, expect: [{ k: 'state', id: 'cover.garage_door', state: 'closed' }] });
@@ -16,7 +18,9 @@ test('An item is deleted as it was reviewed, and Undo makes the same one again',
   check('edited since the review: left, and said', !!(await home.stored(LEFT)) && /edited since/.test((await board.said()) || ''), await board.said());
   await home.store(LEFT, was.configs[LEFT]);
   await board.deleteItem(LEFT); await board.yes();
-  check('reviewed again, it is deleted, a copy kept', !(await home.entity(LEFT)) && (await home.kept()).some((k) => k.entity_id === LEFT));
+  check('0.39.2 reviewed again, it waits for Deploy: still at home, kept with the function\'s changes, and the bar says so', !!(await home.stored(LEFT)) && !!(await home.entity(LEFT)) && /1 change/.test((await board.notDeployed()) || ''), await board.notDeployed());
+  await board.deploy();
+  check('reviewed again and deployed, it is deleted, a copy kept', !(await home.entity(LEFT)) && (await home.kept()).some((k) => k.entity_id === LEFT));
 
   page.allowFail = [/kept_restore/, /automation/];
   await home.refuse('store automation', 1);
@@ -34,6 +38,22 @@ test('An item is deleted as it was reviewed, and Undo makes the same one again',
   await board.press('Redo anyway');
   now = await home.picture();
   check('Redo anyway deletes that one where it is now, never what has its old entity id', !!now.entities[LEFT] && !now.entities[LEFT + '_moved'], Object.keys(now.entities));
+});
+
+test('0.39.2 A piece deleted and another edited go live together with Deploy, as one step: undone, and done again', async ({ start }) => {
+  const { home, page, board } = await start(HOME()), d = new Driver({ home, page });
+  await board.open('Garage');
+  const was = await home.picture();
+  await board.deleteItem('script.close_garage'); await board.yes();
+  await d.openEdit(DAWN); await d.setTime('05:00'); await d.closeEdit();
+  check('0.39.2 two changes wait, and the home is as it was', /^2 changes/.test((await board.notDeployed()) || '') && same(await home.picture(), was), [await board.notDeployed(), diff(was, await home.picture())]);
+  await board.deploy();
+  const now = await home.picture();
+  check('0.39.2 Deploy does both', !now.entities['script.close_garage'] && /^05:00/.test((await home.stored(DAWN)).triggers[0].at) && !(await board.notDeployed()), [await board.notDeployed(), await board.said()]);
+  await board.undo();
+  check('0.39.2 ... one Undo takes back both', same(await home.picture(), was), diff(was, await home.picture()));
+  await board.redo();
+  check('0.39.2 ... and Redo does both again', same(await home.picture(), now), diff(now, await home.picture()));
 });
 
 test('Deleting what is gone already says it is gone, not that it is set up in YAML', async ({ start }) => {
@@ -58,7 +78,7 @@ test('Deleting what is gone already says it is gone, not that it is set up in YA
 test('An item made again without all of its settings says so, and its copy stays kept', async ({ start }) => {
   const { home, page, board } = await start(garage());
   await board.open('Garage');
-  await board.deleteItem(LEFT); await board.yes();
+  await board.deleteItem(LEFT); await board.yes(); await board.deploy();
   page.allowFail = [/kept_restore/];
   await home.refuse('change entity', 1);
   await board.undo();

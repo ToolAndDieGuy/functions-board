@@ -83,6 +83,9 @@ export const tunePart = joinPart('tune', {
           'tune-discard': () => { this._tuneDiscard(); },
           'dft-discard': () => { this._tuneDiscard(true); },
           'dft-see': () => this._draftSee(),
+          'dft-keep': (el) => this._draftKeep(el.dataset.k),
+          'dft-ask-see': () => { this._closeModal(); if (!this._cmpOn()) this._draftSee(); },
+          'dft-go': () => { this._closeModal(); this._tuneSave(true); },
           'tune-save': () => this._tuneSave(),
           'tune-cfg': () => { this._tuneCfg(true); },
           'tune-more': (el) => { this._menu(el, [{ act: 'tune-sug', icon: 'mdi:eye-off-outline', text: T('tune_sug_hide') }], T('tune_more_a')); },
@@ -185,7 +188,7 @@ export const tunePart = joinPart('tune', {
         }
         t = { key: n.key, kind: 'helper', dom, id, name: n.name, base, draft: base, ro, meta: null, stale: false, bp: false };
       }
-      if (kept && t.base && !t.ro) { t.draft = kept.draft; ['rekeys', 'named', 'spec'].forEach((k) => { if (kept[k] !== undefined) t[k] = kept[k]; }); if (canon(kept.base) !== canon(t.base) && canon(kept.draft) !== canon(t.base)) { t.stale = true; t.base = kept.base; } }
+      if (kept && t.base && !t.ro) { t.draft = kept.draft; ['rekeys', 'named', 'spec', 'gone'].forEach((k) => { if (kept[k] !== undefined) t[k] = kept[k]; }); if (canon(kept.base) !== canon(t.base) && canon(kept.draft) !== canon(t.base)) { t.stale = true; t.base = kept.base; } }
       // (0.37.3, N36) pins made before a step's areas, floors and labels were part of what it is: moved, once, to the step
       // each still stands for alone (none, or more than one: left as it is)
       if (t.kind === 'logic' && t.base && !this._ver) {
@@ -420,6 +423,13 @@ export const tunePart = joinPart('tune', {
       this._tuneEvAsk();
       if (c.mode === 'fn') { this._tuneDrawFn(); return; }
       const t = c.items[0], close = btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') });
+      // (0.39.2) to be deleted: that, and the way to keep it, in place of what there is to edit
+      const going = this._draftRow(t.key);
+      if (going && going.gone) {
+        this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(t.name)}</span>${helpBtn('edit#deleting-a-part', T('tune_btn'))}${close}</div>${this._inspBarHtml(t.key, 'tune')}<div class="tune tone1">${this._draftGoneHtml([going])}${lead(T('dft_gone_lead'), { phone: this._compact, cls: 'tsub tleadl' })}</div><footer class="dft tfoot"></footer>`);
+        this._tuneFoot();
+        return;
+      }
       if (!t.base) {
         this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(t.name)}</span>${helpBtn('edit', T('tune_btn'))}${close}</div>${this._inspBarHtml(t.key, 'tune')}<div class="tune"><p class="tnote">${t.why === 'pages' ? T('tune_entry_pages') : T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
         return;
@@ -670,6 +680,7 @@ export const tunePart = joinPart('tune', {
     // what changed, in the panel's own words: "Motion stops · For: 5 min → 10 min", "Garage door is closed: switched off"
     _tuneChanges(t) {
       if (!this._tuneDirty(t)) return [];
+      if (t.gone) return [t.kind === 'entry' ? T('dft_rv_gone_hard') : T('dft_rv_gone')];
       const m = this._tuneModel(t), out = [], seen = new Set();
       // (0.37.0) steps added, deleted, moved, or changed in a way that isn't one of the panel's values (Home Assistant's
       // editor can do all of that): said step by step, in the words Versions compares with
@@ -874,6 +885,7 @@ export const tunePart = joinPart('tune', {
     async _tuneExtras(items) {
       const extras = [];
       for (const t of items) {
+        if (t.gone) { this._draftGoes(t).forEach((id) => extras.push({ id, gone: true })); continue; }
         // (0.39.2) one set up through a form (a template, a group …): Home Assistant makes it of its settings in the sandbox, as saved (was) and as
         // edited. Where it can't be made of those alone (one whose value comes of what has been), it isn't part of this, and that is said (lost)
         if (t.kind === 'entry') {
@@ -915,7 +927,7 @@ export const tunePart = joinPart('tune', {
       // (0.39.2: all that isn't deployed of the function; a piece that isn't open here is told without its controls)
       const open = c.items.filter((t) => t.base && !t.ro);
       open.concat(this._draftOf(c.label).filter((t) => !open.includes(t))).forEach((t) => {
-        if (t.kind === 'entry') { this._tuneChanges(t).forEach((x) => more.push(`${t.name}: ${x}`)); if (t.lost && this._tuneDirty(t)) more.push(T('cmp_not_entry', { name: t.name })); return; }
+        if (t.gone || t.kind === 'entry') { this._tuneChanges(t).forEach((x) => more.push(`${t.name}: ${x}`)); if (!t.gone && t.lost && this._tuneDirty(t)) more.push(T('cmp_not_entry', { name: t.name })); return; }
         const m = this._tuneModel(t), mine = m.fields.filter((x) => { const k = t.key + '|' + pathKey(x.f.path); if (!this._tuneEdited(t, x.f) && !seen.has(k)) return false; seen.add(k); return true; });
         mine.forEach((x) => {
           const old = tuneGet(t.base, x.f.path), now = tuneGet(t.draft, x.f.path);
@@ -932,6 +944,7 @@ export const tunePart = joinPart('tune', {
     // the drawer shows something else: what is changed is kept with the function (_draftOf), and the bar over the board says so
     _tuneLeave(st, next) {
       const S = this._tuneState(), c = S.cur;
+      this._clock.after('dft-bar', 0, () => this._draftBar());
       if (!c || (st.key && !(c.mode === 'one' && c.items[0].key === st.key)) || (st.fn && c.mode !== 'fn')) return;
       this._draftSync();
       S.cur = null;

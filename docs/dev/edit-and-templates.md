@@ -96,6 +96,12 @@
   - *A helper as edited*: `_tuneExtras` asks `functions_board/helper_with` (`sources.py`, `rule_with`) for the helper as saved and as edited, both as its config
     entry, and the bench has Home Assistant make it. The page never works out what a template gives. One that can't be made is `lost`, and `_cmpPart` caps the
     answer at "can't tell".
+  - *A piece deleted* (0.39.2) is a row with `gone: true`, with whatever was edited of it (`_draftDelete`, `_draftKeep`). Deploy deletes after it has written, by `_delInto`, the same as
+    a whole function's delete uses, in the same undo step. `_tuneExtras` leaves it out of the edited side and names it in `gone`, and the bench sets the home up without it
+    (`bench/home.py`): that it isn't there is known, so it is no reason for "can't tell" (`known.js`).
+  - *Deploy asks* only for what is known to be bad: a saved check already tried on just these changes that newly breaks (`_cmpBreaks`), or a delete that Undo can't take back (`_draftNow`).
+    It never waits for an answer. (The maintainer's: a screen to confirm every time would annoy.)
+  - *Template Studio* has **See what changes** and **Save**, both `_twDrafted`. Deploy is the function's word and isn't in it.
 - **Tune panel** (0.24.0, `ui/tune.js` and `ui/tune/`: a function's own settings, one setting, steps; part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items
   (`_tune.cur = { mode: one | fn, label, items }`; an item `{ key, kind: logic | helper, dom, id, base, draft, ro,
   meta, stale, bp }`). A box's **Tune** tab (`_openTune(n)`, there when `_canTune(n)`): an automation or script (its

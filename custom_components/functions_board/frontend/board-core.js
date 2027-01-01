@@ -975,6 +975,7 @@ export class FunctionsBoard extends HTMLElement {
           'remove': (el, { a }) => { this._nodeAction(a, el); },
           'add': (el, { a }) => this._nodeAction(a, el),
           'delete': (el, { a }) => { this._nodeAction(a, el); },
+          'undelete': (el, { a }) => { this._nodeAction(a, el); },
           'node-more': (el) => { this._nodeMore(el); },
           'history': () => { if (this._sel) this._moreInfo(this._sel, 'history'); },
           'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },

@@ -246,6 +246,7 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   check('8.2 a helper that automations use names them first', /These use it, and will refer to something that's gone:\s*Not in any function: FB uses the toggle \(automation\)/.test(txt), txt);
   check('8.2 says Undo brings it back', /Undo brings it back/.test(txt), txt);
   await fbq(page, '.modal [data-act="del-go"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(() => page.evaluate((k) => !document.querySelector('home-assistant').hass.states[k], hid), 6000);
   check('8.2 the helper is gone', !(await page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], hid)));
   await fbq(page, '[data-act="undo"]').click();
@@ -271,6 +272,7 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   await el(page, (b, k) => b._select(k), aent);
   await barAct(page, 'delete');
   await fbq(page, '.modal [data-act="del-go"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(() => page.evaluate((k) => !document.querySelector('home-assistant').hass.states[k], aent), 6000);
   let gone = true; try { await api(page, 'GET', 'config/automation/config/' + aid); gone = false; } catch (e) { gone = true; }
   check('8.2 the automation is gone from automations.yaml', gone);
@@ -841,12 +843,13 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   await fbq(page, '.twdlg select[name="tw_auto"]').selectOption(auto);
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Any light on');
   const made = await el(page, (b) => b._twMade().state);
-  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await fbq(page, '.twdlg [data-act="tw-see"]').click();
   // (0.39.2) an automation of this function: what changes is shown, and it is as it was until Deploy
   await tried();
   const held = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   check('0.39.2 ... held until Deploy: the automation is as it was', JSON.stringify(held) === JSON.stringify(before), held);
-  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await fbq(page, '.cmpf [data-act="cmp-keep"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(async () => JSON.stringify((await ws(page, { type: 'automation/config', entity_id: auto })).config) !== JSON.stringify(before) || null, 15000);
   const after = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   const conds = after.conditions || after.condition;
@@ -866,7 +869,7 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   await fbq(page, '.twdlg input[name="tw_var"]').fill('lights_on');
   const made2 = await el(page, (b) => b._twMade().state);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await tried(); await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(async () => ((await ws(page, { type: 'automation/config', entity_id: auto })).config.variables || {}).lights_on || null, 15000);
   const withVar = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   check('0.17.0 Template Studio into an automation: a number as a variable its actions read, the rest as it was',

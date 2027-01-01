@@ -110,7 +110,7 @@ export const tunePartFn = {
       // (0.37.0) ... which are the board's guesses, out of the function's context: they can be hidden (per person, per
       // function), leaving only what was pinned
       const sug = this._flt(c.label).tunesug;
-      const restAll = c.items.filter((t) => t.base && !mine.has(t.key) && t.ro !== 'yaml').map((t) => {
+      const restAll = c.items.filter((t) => t.base && !t.gone && !mine.has(t.key) && t.ro !== 'yaml').map((t) => {
         const main = this._tuneMainOf(t, this._tuneModel(t)), rows = [], seen = new Set();
         if (!main.length) return '';
         main.forEach((x) => {
@@ -140,7 +140,7 @@ export const tunePartFn = {
         : `<p class="muted">${T('tune_fn_none')}</p>` + this._tuneStartsHtml(c);
       this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtitle">${esc(this._fnName(c.label))}</span>${helpBtn('edit#the-functions-edit', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + this._inspFnBarHtml('tune')
-        + `<div class="tune">${secs.length || restAll.length ? lead(say, { phone: this._compact, cls: 'tlead' }) : ''}<div class="tfindr">${find}${tools}</div>${found}${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
+        + `<div class="tune">${secs.length || restAll.length ? lead(say, { phone: this._compact, cls: 'tlead' }) : ''}<div class="tfindr">${find}${tools}</div>${found}${pins.length ? this._tunePresetsHtml(c, ents) : ''}${this._draftGoneHtml(this._draftOf(c.label).filter((t) => t.gone))}${notes}${body}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       this._tuneMount();
       this._tuneDragOn();

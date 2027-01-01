@@ -434,7 +434,7 @@ class Scenario:
         for eid in {*rec.reads, *rec.heard, *rec.changed} - told:
             if eid not in own:
                 told.add(eid)
-                st = self.home.states.get(eid)
+                st = None if eid in self.stage.gone else self.home.states.get(eid)
                 out[eid] = None if st is None else [st.state, int(st.last_updated.timestamp() * 1000)]
         return out
 

@@ -40,7 +40,7 @@ markup of its own.
    a phone under the title, the dialog's whole width)
    and a ✕ at the top right, always. Body: sections, each with a sentence-case title (`--fb-t-lg`, 500). Footer: on
    the left, at most two secondary *text* buttons (Explain, Try in sandbox); on the right, Cancel (or Close when
-   nothing is pending) and at most **one** primary. On a phone the footer is one row that stays in sight; more
+   nothing is pending) and at most **one** primary, with at most one outlined button beside it for another way on (Template Studio's **See what changes** by **Save**). On a phone the footer is one row that stays in sight; more
    actions go into a ⋯ menu.
 2. **Drawer.** As it is: the title "What · Function", icon actions and a ✕, then the same body rules as a dialog.
 3. **Buttons.** Pills, as Home Assistant's. Primary (filled), secondary (outlined), text (Cancel beside a primary),

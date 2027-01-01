@@ -21,7 +21,7 @@ test('0.39.0 A comparison between a pause, a rename and a delete changes nothing
   await board.resume(); pics.push(await home.picture());
   await board.renameFunction('Garage 2'); pics.push(await home.picture());
   const c = await compare('05:45');
-  await board.deleteItem('script.close_garage'); await board.yes(); pics.push(await home.picture());
+  await board.deleteItem('script.close_garage'); await board.yes(); await board.deploy(); pics.push(await home.picture());
   const e = await compare('05:30'), f = await compare('05:10');
   check('0.39.0b4 ... after a rename and a delete, and nothing to compare when the edit is taken back', c.answer === 'unchanged' && e.answer === null && f.answer === 'unchanged', list.map((x) => [x.to, x.answer]));
   check('0.39.0b4 a comparison asks Home Assistant to change nothing', list.every((x) => !x.asked.length), list.map((x) => x.asked));
@@ -85,7 +85,7 @@ test('0.39.2 A template helper\'s time an hour later: what comes of it is said b
   const r = await d.result();
   check('0.39.2 an hour later its light comes after the check has ended: newly broken, on Home Assistant\'s own core', !!r && r.overall === 'newly broken', r);
   check('0.39.2 ... and the home is as it was', same(await home.picture(), before) && (await said()) === was, [diff(before, await home.picture()), await said()]);
-  await d.cancel(); await d.save();
+  await board.keepStudio(); await board.deploy();
   const now = await said();
   check('0.39.2 Deploy: the helper gives the hour after', +now.slice(0, 2) === (+was.slice(0, 2) + 1) % 24 && !(await board.notDeployed()), { was, now });
   await board.undo();

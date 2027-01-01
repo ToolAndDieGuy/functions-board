@@ -3919,8 +3919,8 @@
  {
   "name": "tune panel: Save makes no undo step (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
-  "find": "      kept = this._keep(rec, { label, text: named",
-  "replace": "      kept = false && this._keep(rec, { label, text: named",
+  "find": "      kept = this._keep(rec, { label, text: went.length",
+  "replace": "      kept = false && this._keep(rec, { label, text: went.length",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "one undo step, named for it"
@@ -8420,7 +8420,7 @@
  {
   "name": "fn tune: a part with pins listed again under the other parts (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
-  "find": "c.items.filter((t) => t.base && !mine.has(t.key) && ",
+  "find": "c.items.filter((t) => t.base && !t.gone && !mine.has(t.key) && ",
   "replace": "c.items.filter((t) => t.base && ",
   "suite": "board-edit",
   "only": "0.37.0 Tune: sentences",
@@ -8980,8 +8980,8 @@
  {
   "name": "Edit: Discard leaves the pin on what the step became (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
-  "find": "        delete t.rekeys; delete t.named; delete t.spec;\n",
-  "replace": "        delete t.named; delete t.spec;\n",
+  "find": "        delete t.rekeys; delete t.named; delete t.spec; delete t.gone;\n",
+  "replace": "        delete t.named; delete t.spec; delete t.gone;\n",
   "suite": "board-edit",
   "only": "0.37.0 Edit: a step opens",
   "expect": "and Discard puts the pin back"
@@ -10154,8 +10154,8 @@
  {
   "name": "undo: a change set is kept only when a write is known done (0.37.1, N29)",
   "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
-  "find": "kept = this._keep(rec, { label, text: named",
-  "replace": "kept = !!done.length && this._keep(rec, { label, text: named",
+  "find": "kept = this._keep(rec, { label, text: went.length",
+  "replace": "kept = !!done.length && this._keep(rec, { label, text: went.length",
   "suite": "board-edit",
   "only": "0.37.1 Edit: a save whose answer",
   "expect": "0.37.1 ... and it is an undo step"
@@ -11173,8 +11173,8 @@
  {
   "name": "tune: a change kept when Edit was left during a save is dropped by the save (0.37.1, a second review: H3)",
   "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
-  "find": "if (row && (!now || !this._tuneDirty(now))) S.drafts.delete(k);",
-  "replace": "if (row) S.drafts.delete(k);",
+  "find": "if (had && (!now || !this._tuneDirty(now))) S.drafts.delete(k);",
+  "replace": "if (had) S.drafts.delete(k);",
   "suite": "board-edit",
   "expect": "left while saving",
   "only": "left while a save is on its way"
@@ -12285,8 +12285,8 @@
  {
   "name": "board: items not all back taken as undone (0.37.2, R5)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
-  "replace": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { this._toast(errText(e)); } },",
+  "find": "          undo: async () => { try { const said = await this._undoDelete(items, map); if (said && step.kept) step.kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
+  "replace": "          undo: async () => { try { const said = await this._undoDelete(items, map); if (said && step.kept) step.kept.said = said; } catch (e) { this._toast(errText(e)); } },",
   "suite": "core-delete",
   "only": "Undo of a deleted function that Home Assistan",
   "expect": "the function is back, the item not, said, and still the step to undo"
@@ -20694,7 +20694,7 @@
  {
   "name": "side: what a run fetches is what is saved",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "const fetch = side.cfgs && side.cfgs.size ?",
+  "find": "const fetch = gone.size || (side.cfgs && side.cfgs.size) ?",
   "replace": "const fetch = false ?",
   "suite": "compare",
   "expect": "a side: a script the run fetches on its way"
@@ -20737,7 +20737,7 @@
  {
   "name": "far, board: every check is taken to cover the change",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "return [...cfgs.keys()].some((id) => runs.some((r) => has(r, id)))",
+  "find": "return [...cfgs.keys(), ...edit.gone].some((id) => runs.some((r) => has(r, id)))",
   "replace": "return true",
   "suite": "board-compare",
   "expect": "0.39.0b4 changed again, the other functions are tried again by themselves",
@@ -21154,8 +21154,8 @@
  {
   "name": "compare on the core: a comparison tries what is saved on both sides",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "const now = await run.side(i, { items: edit.items(items), attrs: edit.attrs, cfgs, made: edit.made });",
-  "replace": "const now = await run.side(i, { items, attrs: edit.attrs, cfgs, made: edit.made });",
+  "find": "const now = await run.side(i, { items: edit.items(items), attrs: edit.attrs, cfgs, made: edit.made, gone: edit.gone });",
+  "replace": "const now = await run.side(i, { items, attrs: edit.attrs, cfgs, made: edit.made, gone: edit.gone });",
   "suite": "core-compare",
   "expect": "0.39.0b4 a comparison answers: half past five moved",
   "only": "A comparison between a pause"
@@ -25125,8 +25125,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 10;",
-  "replace": "export const ANSWERS = 11;",
+  "find": "export const ANSWERS = 11;",
+  "replace": "export const ANSWERS = 12;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -26926,7 +26926,7 @@
  {
   "name": "call: what isn't there is said nothing of (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
-  "find": "  eng.log.forEach((e) => { if (e.absent) { gone.add(e.key); ends(e); } });\n",
+  "find": "  eng.log.forEach((e) => { if (e.absent && !without.has(e.key)) { gone.add(e.key); ends(e); } });\n",
   "replace": "",
   "suite": "services",
   "expect": "0.39.0b16 one that is unavailable is passed over"
@@ -28243,7 +28243,7 @@
  {
   "name": "bench: ... and nobody says that it isn't known (0.39.0b16)",
   "file": "custom_components/functions_board/bench/home.py",
-  "find": "            if k not in own:\n                self.rec.begins(k, left)",
+  "find": "            if k not in own and k not in self.gone:\n                self.rec.begins(k, left)",
   "replace": "            pass",
   "suite": "backend",
   "expect": "test_an_attribute_is_what_it_is_at_home"
@@ -30206,8 +30206,8 @@
  {
   "name": "studio: Update writes at once (0.39.2)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "        try { if (await this._twDraft(tw, made, helper)) return; }",
-  "replace": "        try { if (await this._twDraft(tw, made, helper)) { await this._tuneSave(); return; } }",
+  "find": "        try { if (await this._twDraft(tw, made, helper, see)) return; }",
+  "replace": "        try { if (await this._twDraft(tw, made, helper, see)) { await this._tuneSave(); return; } }",
   "suite": "board-deploy",
   "only": "a template changed in Template Studio",
   "expect": "and nothing is changed at home"
@@ -30379,5 +30379,131 @@
   "suite": "board-studio",
   "only": "0.37.0 Template Studio, mended",
   "expect": "a helper.s new name is saved"
+ },
+ {
+  "name": "bench: what the sun doesn't say stays unknown (0.39.2)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "if now is not None and was is not None and (dim := stage.rec.dim.get(\"sun.sun\")):",
+  "replace": "if False and (dim := stage.rec.dim.get(\"sun.sun\")):",
+  "suite": "backend",
+  "expect": "test_the_sun_says_all_it_says_at_home"
+ },
+ {
+  "name": "bench: a helper to be deleted is there as at home (0.39.2)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "            if k not in self.gone:\n                states.put(st)",
+  "replace": "            if True:\n                states.put(st)",
+  "suite": "backend",
+  "expect": "test_one_to_be_deleted_isnt_there"
+ },
+ {
+  "name": "bench: a script to be deleted is run from the home (0.39.2)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": ".items() if k not in self.gone}",
+  "replace": ".items()}",
+  "suite": "backend",
+  "expect": "test_one_to_be_deleted_isnt_there"
+ },
+ {
+  "name": "drafts: what is to be deleted isn't told to the others (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/drafts.js",
+  "find": "'spec', 'gone']",
+  "replace": "'spec']",
+  "suite": "drafts",
+  "expect": "one that is to be deleted is that on another device too"
+ },
+ {
+  "name": "undeployed: anything passes for gone (0.39.2)",
+  "file": "custom_components/functions_board/undeployed.py",
+  "find": "row.get(\"gone\") in (None, True)  #",
+  "replace": "True  #",
+  "suite": "backend",
+  "expect": "test_one_to_be_deleted_is_kept_as_that"
+ },
+ {
+  "name": "diff: two long templates cut at the end alone (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "const at = Math.max(x.length, y.length) <= PART || i <= PART - LEAD ? 0 :",
+  "replace": "const at = true ? 0 :",
+  "suite": "ver_diff",
+  "expect": "a long template changed near its end"
+ },
+ {
+  "name": "compare: the time of all stretches told as one (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "most = Math.max(most, x.t - from); from = null;",
+  "replace": "most += x.t - from; from = null;",
+  "suite": "compare",
+  "expect": "the time added up is no night's"
+ },
+ {
+  "name": "compare: one to be deleted counts as not known (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
+  "find": "[...eng.absent].filter((id) => !without.has(id))",
+  "replace": "[...eng.absent]",
+  "suite": "compare",
+  "expect": "a helper deleted that a condition goes by"
+ },
+ {
+  "name": "compare: \"it doesn't run\" isn't known of one that is to be deleted (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "    if (without.has(x.id)) return { ok: true, got };\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "holds of one that isn.t there"
+ },
+ {
+  "name": "compare: more than one stretch is told as one time (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "many: sp.some((x) => x.n > 1)",
+  "replace": "many: false",
+  "suite": "board-compare",
+  "only": "recorded history: no checks",
+  "expect": "on more than once"
+ },
+ {
+  "name": "deploy: nothing is asked though a check would break (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "const breaks = this._cmpBreaks(label),",
+  "replace": "const breaks = [],",
+  "suite": "board-deploy",
+  "only": "a piece deleted in a function",
+  "expect": "Deploy asks first"
+ },
+ {
+  "name": "deploy: a delete nobody can undo isn't asked about (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "hard = items.filter((t) => t.gone && t.kind === 'entry')",
+  "replace": "hard = items.filter(() => false)",
+  "suite": "board-deploy",
+  "only": "a piece to be deleted is kept",
+  "expect": "Deploy asks before it deletes"
+ },
+ {
+  "name": "removal: a piece of a function is deleted at once (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
+  "find": "      if (d.home) { await this._draftDelete(d.plan[0], d.home); return; }\n",
+  "replace": "",
+  "suite": "core-delete",
+  "only": "A piece deleted and another edited",
+  "expect": "two changes wait"
+ },
+ {
+  "name": "deploy: the deletes aren't done (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "if (gone.length && !r.failed && !r.stale.length) {",
+  "replace": "if (false) {",
+  "suite": "core-delete",
+  "only": "A piece deleted and another edited",
+  "expect": "Deploy does both"
+ },
+ {
+  "name": "studio: Save looks at what changes first (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "'tw-save': () => this._twSave(),",
+  "replace": "'tw-save': () => this._twSave(true),",
+  "suite": "board-deploy",
+  "only": "a template changed in Template Studio",
+  "expect": "Save, without looking"
  }
 ]

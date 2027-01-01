@@ -534,6 +534,8 @@ Related, not in this function. Select it to add it."
                 span | Try in sandbox
             div.dftr
               span.dreason | Answer the questions to make it first.
+              button.fbb.fbb-secondary data-act="tw-see" disabled hidden title="What your change would do, before you save it" type="button"
+                span | See what changes
               button.fbb.fbb-primary aria-describedby="fbdlgwhy" data-act="tw-save" disabled type="button"
                 span | Save helper
       div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"

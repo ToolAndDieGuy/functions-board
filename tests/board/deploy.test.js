@@ -49,9 +49,9 @@ const compared = (page) => until(() => el(page, (b) => { const c = b._$.drawer.q
 
 test('0.39.2 a template changed in Template Studio: what it changes is shown before it is deployed, and Undo takes it back', async ({ browser, fake }) => {
   const { page, ctx } = await ready(browser, fake);
-  const st = await studio(page, '06:30');
-  check('0.39.2 the studio\'s button leads to what changes, for a helper that is there', st.btn === 'See what changes', st);
-  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  const st = await studio(page, '06:30'), see = fbq(page, '.twdlg [data-act="tw-see"]');
+  check('0.39.2 the studio has See what changes beside Save, for a helper that is there', st.btn === 'Save' && (await see.textContent()).trim() === 'See what changes' && await see.isVisible(), st);
+  await see.click();
   const ph = await compared(page).catch(() => null);
   const v = await say(page, '.cmpv'), chg = await say(page, '.cmpvt, .cmpmore, .cmp li');
   check('0.39.2 ... an hour later, and the light isn\'t on by six any more: said by Compare, on Home Assistant\'s core, from the template', ph === 'done' && /^Newly broken/.test(v[0] || ''), { ph, v, chg });
@@ -65,11 +65,21 @@ test('0.39.2 a template changed in Template Studio: what it changes is shown bef
   // opened again, the studio goes on from it
   const again = await studio(page, '05:45');
   check('0.39.2 the studio opened again goes on from what isn\'t deployed', again.was === TPL('06:30'), again);
-  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await fbq(page, '.twdlg [data-act="tw-see"]').click();
   await compared(page).catch(() => null);
   const ok = await say(page, '.cmpv');
   check('0.39.2 ... a quarter of an hour later passes, with what is different said', /^Still passes ?Bed Light is on for 15 min less\./.test(ok[0] || ''), ok);
-  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const foot = await say(page, '.cmpf button');
+  check('0.39.2 what changes, seen from the studio: back to it, or Save, and no Deploy', foot.join() === 'Back to Template Studio,Save', foot);
+  await fbq(page, '.cmpf [data-act="cmp-back"]').click();
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
+  check('0.39.2 ... back in the studio with what was written, and not saved: what was kept before it is', (await fbq(page, '.twdlg textarea[name="tw_cstate"]').inputValue()) === TPL('05:45') && (await el(page, (b, k) => b._draftRow(k).draft.state, AT)) === TPL('06:30'), null);
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b, [k, t]) => (!b._tsw && b._draftRow(k).draft.state === t) || null, [AT, TPL('05:45')]), 8000).catch(() => null);
+  const sv = { open: await el(page, (b) => b._dw.is('tune')), at: tpl(fake), bar: await bar(page) };
+  check('0.39.2 Save, without looking at what changes: kept with the function\'s changes, nothing opened and nothing written', !sv.open && sv.at === TPL('05:30') && sv.bar === '1 change not deployed', sv);
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(() => (tpl(fake) === TPL('05:45') ? true : null), 8000).catch(() => null);
   await until(() => (kept(fake) === '' ? true : null), 4000).catch(() => null);
   check('0.39.2 Deploy writes it, once, and nothing is left undeployed', tpl(fake) === TPL('05:45') && kept(fake) === '' && await bar(page) === '', { tpl: tpl(fake), kept: kept(fake) });
@@ -84,7 +94,7 @@ test('0.39.2 one draft for the function: pieces changed one after another, kept 
   await fbq(page, '.drawer input[type="time"]').first().fill('22:00');
   await el(page, (b) => b._closeDrawer());
   await studio(page, '06:30');
-  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await fbq(page, '.twdlg [data-act="tw-see"]').click();
   await compared(page).catch(() => null);
   const list = (await say(page, '.cmp')).join(' ');
   check('0.39.2 Compare has every change of the function that isn\'t deployed', /21:00 → 22:00/.test(list) && /Wake time/.test(list), list.slice(0, 600));
@@ -189,9 +199,82 @@ test('0.39.2 a helper the sandbox can\'t make is no pass: it can\'t tell, by nam
   const { page, ctx } = await ready(browser, fake);
   fake.helperLost = true;
   await studio(page, '05:45');
-  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await fbq(page, '.twdlg [data-act="tw-see"]').click();
   const ph = await compared(page).catch(() => null), v = await say(page, '.cmpv'), all = await say(page, '.cmp');
   check('0.39.2 the answer is that it can\'t tell, and which helper', !/^Still passes/.test(v[0] || '') && /Can’t tell|Can’t be tried/.test(v[0] || '') && /Wake time/.test(all.join(' ')), { ph, v, all });
+  await end(ctx, fake);
+});
+
+// ---- a piece deleted: a change like any other
+const del = async (page, k) => {
+  await el(page, (b, x) => b._deleteItemDialog(x), k);
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  const text = (await fbq(page, '.modal').innerText()).replace(/\s+/g, ' ');
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await until(() => el(page, (b, x) => b._draftGone(x) || null, k), 8000).catch(() => null);
+  return text;
+};
+const tags = (page) => el(page, (b) => [...b._$.nodes.querySelectorAll('.dfttag')].map((x) => `${x.closest('.node').dataset.key} ${x.textContent}`).sort());
+const tried = (page) => until(() => el(page, (b) => (b._cmpPre && b._cmpPre.phase === 'done') || null), 15000).catch(() => null);
+
+test('0.39.2 a piece deleted in a function waits for Deploy: marked, kept over a reload, tried without, and deployed', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
+  await fbq(page, '.drawer .tune').waitFor({ timeout: 8000 });
+  await el(page, (b) => b._closeDrawer());
+  const text = await del(page, K);
+  check('0.39.2 the dialog says it stays until Deploy', /It stays at home until you press Deploy/.test(text), text);
+  await until(() => (kept(fake) === K ? true : null), 5000).catch(() => null);
+  check('0.39.2 it is at home still, marked as to be deleted, and the bar counts it', !!fake.autos.fbfb_dawn && kept(fake) === K && (await tags(page)).join() === K + ' To be deleted' && await bar(page) === '1 change not deployed', { tags: await tags(page), bar: await bar(page) });
+  await page.reload();
+  await until(async () => ((await bar(page).catch(() => '')) || null), 20000).catch(() => null);
+  check('0.39.2 ... after a reload too', (await tags(page)).join() === K + ' To be deleted', await tags(page));
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
+  const ed = (await say(page, '.tune')).join(' ');
+  check('0.39.2 Edit has the way to keep it, and nothing to edit', /Keep it/.test(ed) && !await fbq(page, '.drawer input[type="time"]').count(), ed);
+  await el(page, (b) => { b._closeDrawer(); b._data.ui.sbxIntro = false; return b._openSandbox(); });
+  const ids = await until(() => el(page, (b) => (b._sbx && b._sbx.opts ? { items: b._sbx.opts.items.map((x) => x.id), gone: b._sbx.opts.gone } : null)), 10000).catch(() => null);
+  check('0.39.2 the sandbox runs without it', !!ids && !ids.items.includes(K) && ids.items.includes(K2) && (ids.gone || []).join() === K, ids);
+  await el(page, (b) => b._closeDrawer());
+  await tried(page);
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
+  const ask = await fbq(page, '.modal').innerText().catch(() => '');
+  check('0.39.2 Deploy asks first, since a check that passes now would break, by its name', /would break/.test(ask) && /On by six/.test(ask) && !/can't bring/.test(ask) && !!fake.autos.fbfb_dawn, ask);
+  await fbq(page, '.modal [data-act="dft-ask-see"]').click();
+  const ph = await compared(page).catch(() => null), v = await say(page, '.cmpv');
+  check('0.39.2 See what changes: newly broken without it', ph === 'done' && /^Newly broken/.test(v[0] || ''), { ph, v });
+  const asked = () => fake.calls.filter((c) => c.type === 'functions_board/item_delete');
+  page.allowFail.push(/item_delete/);
+  await fbq(page, '.cmpf [data-act="tune-save"]').click();
+  check('0.39.2 ... nothing is deleted until that is answered', asked().length === 0);
+  await fbq(page, '.modal [data-act="dft-go"]').click();
+  // (the fake has no engine to delete with: deleted, undone and done again is tests/core/delete.test.js)
+  const said = await until(() => el(page, (b) => (!b._tune.going && /Could not delete/.test(b._$.toast.textContent) ? b._$.toast.textContent : null)), 8000).catch(() => null);
+  check('0.39.2 Deploy anyway deletes it; where Home Assistant refuses, that is said, and it waits still', /Dawn light/.test(said || '') && asked().length === 1 && kept(fake) === K && await el(page, (b, k) => b._draftGone(k), K), { said, asked: asked().length, kept: kept(fake) });
+  await end(ctx, fake);
+});
+
+test('0.39.2 a piece to be deleted is kept after all with what was edited of it; a helper nothing can bring back is asked about', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K2);
+  await fbq(page, '.drawer input[type="time"]').first().fill('22:00');
+  await el(page, (b) => b._closeDrawer());
+  await del(page, K2);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K2);
+  await fbq(page, '.drawer [data-act="dft-keep"]').click();
+  const row = await el(page, (b, k) => { const d = b._draftRow(k); return d && { gone: !!d.gone, at: d.draft.triggers[0].at }; }, K2);
+  check('0.39.2 kept after all, its edit is there as before', !!row && !row.gone && /^22:00/.test(row.at), row);
+  await el(page, (b) => { b._tuneDiscard(true); b._closeDrawer(); });
+  const text = await del(page, AT);
+  check('0.39.2 the dialog of one that can\'t be undone says so', /Once you press Deploy, this can't be undone/.test(text), text);
+  await tried(page);
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
+  const ask = await fbq(page, '.modal').innerText().catch(() => '');
+  check('0.39.2 Deploy asks before it deletes what Undo can\'t bring back, by its name', /can't bring these back/.test(ask) && /Wake time/.test(ask) && fake.helperEntries.some((e) => e.entry_id === 'fbtpl1'), ask);
+  await el(page, (b) => b._closeModal());
+  await fbq(page, '.dftbar [data-act="dft-discard"]').click();
+  await until(() => (kept(fake) === '' ? true : null), 5000).catch(() => null);
+  check('0.39.2 Discard keeps it', fake.helperEntries.some((e) => e.entry_id === 'fbtpl1') && kept(fake) === '' && !(await tags(page)).length, { kept: kept(fake), tags: await tags(page) });
   await end(ctx, fake);
 });
 test.afterAll(() => done());
