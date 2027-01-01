@@ -260,7 +260,7 @@ by step, and the calls and states compared. What nobody can know (what an integr
 
 ## Feedback
 
-This is an early release (v0.39.2b4), and what would help most is hearing how it does in a real home:
+This is an early release (v0.39.2), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't
