@@ -226,6 +226,26 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     check('0.39.2 ... two nights are two stretches, an hour longer each, and the time added up is no night\'s', sp[0].n === 2 && sp[1].n === 2 && sp[1].most - sp[0].most === 36e5 && all[1] - all[0] === 72e5 && sp[1].most < 9 * 36e5 && all[1] > 15 * 36e5, { sp, all });
   }
 
+  // ---- (0.39.2) a recorded day with much in it: taken apart in a few plays, whatever there is of it
+  {
+    const SW = 'switch.pump', LP = 'light.den', CO = 'sensor.air', A = 'automation.a', B = 'automation.b', at = Date.parse('2026-01-12T05:00:00Z'), auto = (id, trigger, action) => ({ id, cfg: { alias: id, triggers: [trigger], actions: [action] } });
+    const its = [auto(A, { trigger: 'event', event_type: 'never' }, { action: 'switch.turn_on', target: { entity_id: SW } }), auto(B, { trigger: 'state', entity_id: SW, to: 'on', for: 60 }, { action: 'light.turn_on', target: { entity_id: LP } })];
+    const took = async (steps) => {
+      const o = opts({ [SW]: S('off'), [LP]: S('off'), [CO]: S('400'), [A]: S('on'), [B]: S('on') }), ask = o.bench.o.ask;
+      let n = 0;
+      o.bench.o.ask = (m) => { n += m.plays.length; return ask(m); };
+      const r = await L.cmpOwnOut({ id: 'h', name: '', at, start: { [SW]: S('off'), [LP]: S('off'), [CO]: S('400') }, items: [A, B], steps, answers: [], expect: [] }, Object.assign({}, o, { items: its }), new Set([SW, LP]));
+      return { r, n, sets: r.steps.filter((x) => x.op === 'set' && x.id !== CO).map((x) => x.id + ' ' + x.state).join() };
+    };
+    const day = Array.from({ length: 300 }, (_, i) => [{ op: 'advance', ms: 2e5 }, { op: 'set', id: CO, state: String(400 + (i % 90)), attrs: {}, whole: true }, ...(i % 3 ? [] : [{ op: 'set', id: SW, state: i % 2 ? 'on' : 'off', attrs: {}, whole: true }])]).flat(), many = await took(day);
+    check('0.39.2 history: a day with hundreds of changes is taken apart in a few plays (it was asked about one change at a time, and took minutes)', many.n <= 4 && many.r.steps.filter((x) => x.op === 'set' && x.id === CO).length === 300, { n: many.n });
+    // recorded as one of theirs, by a run that isn't known here: it stays. So the light that came on a minute later is theirs, which shows only once the first is there
+    const on = await took([{ op: 'advance', ms: 1000 }, { op: 'set', id: SW, state: 'on', attrs: {}, whole: true, who: { by: A, run: at } }, { op: 'advance', ms: 60500 }, { op: 'set', id: LP, state: 'on', attrs: {}, whole: true }, { op: 'advance', ms: 1000 }]);
+    check('0.39.2 history: ... whose a change was is decided from what was decided of the ones before it, as often as that takes', on.sets === SW + ' on' && on.r.apart.length === 1 && on.r.own === 1, { sets: on.sets, apart: on.r.apart, own: on.r.own, n: on.n });
+    const none = await L.cmpOwnOut({ id: 'h', name: '', at, start: {}, items: [A, B], steps: [], answers: [], expect: [] }, Object.assign({}, opts({}), { items: its }), new Set(), () => false);
+    check('0.39.2 history: ... and goes no further once nobody waits for it', none === null, none);
+  }
+
   // ---- (0.39.2) an edit that deletes a piece: tried without it
   {
     const B = 'binary_sensor.button', F = 'input_boolean.flag', LP = 'light.den', A = 'automation.a', X = 'script.x', st = { [B]: S('off'), [F]: S('on'), [LP]: S('off'), [A]: S('on'), [X]: S('off'), 'binary_sensor.both': S('on') };

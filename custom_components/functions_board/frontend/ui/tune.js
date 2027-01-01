@@ -87,6 +87,7 @@ export const tunePart = joinPart('tune', {
           'dft-ask-see': () => { this._closeModal(); if (!this._cmpOn()) this._draftSee(); },
           'dft-go': () => { this._closeModal(); this._tuneSave(true); },
           'tune-save': () => this._tuneSave(),
+          'tune-keep': () => this._tuneKept(),
           'tune-cfg': () => { this._tuneCfg(true); },
           'tune-more': (el) => { this._menu(el, [{ act: 'tune-sug', icon: 'mdi:eye-off-outline', text: T('tune_sug_hide') }], T('tune_more_a')); },
           'tune-sug': () => { const c = this._tune.cur; if (c && c.mode === 'fn') { this._setFlt(c.label, 'tunesug', !this._flt(c.label).tunesug); this._tuneDraw(); const b = this._$.drawer.querySelector('[data-act="tune-sug"]'); if (b) b.focus(); } },
@@ -713,16 +714,17 @@ export const tunePart = joinPart('tune', {
     _tuneFoot() {
       const S = this._tuneState(), c = S.cur, foot = this._$.drawer.querySelector('.tfoot');
       if (!c || !foot || this._cmpOn()) return;
-      // (0.39.2) what isn't deployed is the function's, whichever piece of it is open
+      // (0.39.2) what isn't deployed is the function's: all of it is in the function's own Edit, which deploys it. One piece's Edit has that piece's, and
+      // saves it with the others
       this._draftSync();
-      const mine = c.items.filter((t) => t.base), drafts = this._draftOf(c.label), items = mine.concat(drafts.filter((t) => !mine.includes(t))), named = c.mode === 'fn' || drafts.some((t) => !mine.includes(t));
+      const mine = c.items.filter((t) => t.base), fn = c.mode === 'fn', all = this._draftOf(c.label), drafts = fn ? all : all.filter((t) => mine.includes(t)), items = mine.concat(drafts.filter((t) => !mine.includes(t))), named = fn;
       const changes = drafts.flatMap((t) => this._tuneChanges(t).map((x) => (named ? `${t.name}: ${x}` : x)));
       const n = changes.length, ro = !n && mine.length === 1 && mine[0].ro, stale = items.some((t) => t.stale);
       const why = ro === 'yaml' ? T('tune_why_yaml') : ro === 'version' ? T('tune_why_version') : stale ? T('tune_why_stale') : !n ? T('tune_why_none') : '';
       const left = [];
       const can = !ro;
       // (0.39.0) what comes of the change on the saved checks, worked out by itself and said here
-      const tried = n && can && !stale;
+      const tried = n && can && !stale && !all.some((t) => t.stale);
       if (tried) this._cmpPreAsk();
       const pre = tried ? this._cmpPreHtml() : '';
       // (0.39.0b8: in that line once there is one)
@@ -733,7 +735,7 @@ export const tunePart = joinPart('tune', {
       const imp = open && S.imp && S.imp.read ? items.filter((t) => this._tuneChanges(t).length).map((t) => ({ t, i: this._impactFor(S.imp.read, [t.key], new Set(items.map((x) => x.key))) })).filter((x) => x.i.total) : [];
       const impLines = imp.map(({ t, i }) => `<li class="trimp" data-i="imp-${esc(t.key)}"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T('tune_imp', { name: t.name, names: i.users.slice(0, 4).map((u) => this._impactWho(u)).join(', ') + (i.users.length > 4 ? T('and_more', { n: i.users.length - 4 }) : '') }))}</span></li>`).join('');
       const review = n ? btn({ kind: 'text', act: 'tune-review', cls: 'tcount', icon: open ? 'mdi:chevron-down' : 'mdi:chevron-up', text: P('tune_n_changes', n) }).replace('<button ', `<button aria-expanded="${open}" `) : '';
-      this._put(foot, `${open ? `<ul class="trev" aria-label="${T('tune_rv_title')}">${changes.map((x, i) => `<li data-i="${i}">${esc(x)}</li>`).join('')}${impLines}</ul>` : ''}${pre}<div class="tfrow">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why ? `<span class="dreason" id="tunewhy">${why}</span>` : ''}${review}${btn({ kind: 'primary', act: 'tune-save', text: T('tune_save'), disabled: !!why, describedby: why ? 'tunewhy' : undefined })}</div></div>`);
+      this._put(foot, `${open ? `<ul class="trev" aria-label="${T('tune_rv_title')}">${changes.map((x, i) => `<li data-i="${i}">${esc(x)}</li>`).join('')}${impLines}</ul>` : ''}${pre}<div class="tfrow">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why ? `<span class="dreason" id="tunewhy">${why}</span>` : ''}${review}${this._tuneDone(!fn, !!why)}</div></div>`);
       // what's been edited, marked where it is
       this._$.drawer.querySelectorAll('.tune [data-fp]').forEach((el) => {
         const at = el.dataset.fp.indexOf('|'), t = this._tuneItemOf(el.dataset.fp.slice(0, at)), f = t && this._tuneFieldOf(t, el.dataset.fp.slice(at + 1));

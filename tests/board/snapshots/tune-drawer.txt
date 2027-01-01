@@ -540,8 +540,8 @@ Related, not in this function. Select it to add it."
                 span | Try in sandbox
             div.dftr
               span.dreason | Nothing changed yet
-              button.fbb.fbb-primary aria-describedby="tunewhy" data-act="tune-save" disabled type="button"
-                span | Deploy
+              button.fbb.fbb-primary aria-describedby="tunewhy" data-act="tune-keep" disabled type="button"
+                span | Save
       button.shgrip.side aria-expanded="false" aria-label="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" data-act="sheet-size" title="Click for the whole width. Drag, or use the left and right arrow keys, to size the panel" type="button"
         i
       div.page hidden

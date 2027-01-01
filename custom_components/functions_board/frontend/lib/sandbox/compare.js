@@ -288,8 +288,34 @@ function onLine(k, a, v, b) {
   if (!(all > 0) || f < 0 || f > 1) return false;
   return Math.hypot(...q.map((x, i) => x - p[i] - f * way[i])) <= Math.max(0.02, Math.min(0.1, Math.sqrt(all) / 4));
 }
-export async function cmpOwnOut(c, o, written) {
-  const steps = [], taken = new Set(), rows = new Map(), took = [], mine = new Set((o.items || []).map((x) => x.id));
+// (0.39.2) What of a step happens hangs on how it stood just before, so on what was decided of the steps before it. It was asked for one step at a time: a
+// question over the network for every change in the record, each with all the steps before it, and a day with a sensor and a thermostat in it took minutes
+// (on a phone away from home, longer than anyone waits). Now it is all supposed, and played at once, with a look just before each step that has to
+// be decided; then each is decided from its look. Where all come out as supposed, each was decided from what the ones before it came to, which is what
+// asking one by one gives. Else it is played again with what was decided: every time at least one more, from the first on, is right for good.
+// live: whether anybody still waits for it (null is the answer where nobody does)
+export async function cmpOwnOut(c, o, written, live = () => true) {
+  const ids = new Set((o.items || []).map((x) => x.id)), due = (s) => (s.op === 'set' && written.has(s.id)) || s.op === 'event' || s.op === 'mqtt';
+  const bare = (s) => { if (!s || !s.who) return s; const x = Object.assign({}, s); delete x.who; return x; };
+  // (to begin with: what is recorded as theirs is, and the rest isn't)
+  let set = c.steps.map((s) => (due(s) && s.op === 'set' && s.who && ids.has(s.who.by) ? null : bare(s)));
+  for (;;) {
+    const plan = c.steps.flatMap((s, i) => (due(s) ? [{ op: 'look', id: s.op === 'set' ? s.id : null }] : []).concat(set[i] ? [set[i]] : []));
+    const { eng } = await playCheck(Object.assign({}, c, { steps: plan, expect: [] }), o, o.states);
+    if (!live()) return null;
+    const by = ownOf(c, o, written, eng), now = by.set.map((x, i) => (x === undefined ? set[i] : bare(x)));
+    const same = now.every((x, i) => x === set[i] || canon(x) === canon(set[i]));
+    set = now;
+    if (!same) continue;
+    const steps = [];
+    set.forEach((s) => { const last = steps[steps.length - 1]; if (!s) return; if (s.op === 'advance' && last && last.op === 'advance') steps[steps.length - 1] = { op: 'advance', ms: last.ms + s.ms }; else steps.push(s); });
+    return Object.assign({}, c, { steps, own: by.own, told: by.told, took: by.took, apart: by.apart });
+  }
+}
+// what of each step happens, by how it stood just before it in this run (its looks) → { set: for each step what of it is done (null: nothing,
+// undefined: there was no look, since the run ended before it), own, told, took, apart }
+function ownOf(c, o, written, run) {
+  const taken = new Set(), rows = new Map(), took = [], mine = new Set((o.items || []).map((x) => x.id));
   let t = c.at, own = 0, told = 0;
   c.steps.forEach((s) => { if (s.op === 'advance') t += s.ms; else if (s.op === 'set' && written.has(s.id)) rows.set(s.id, (rows.get(s.id) || []).concat({ s, t })); });
   const valOf = (s, k) => (k == null ? String(s.state) : (s.attrs || {})[k] ?? null), same = (a, b) => canon(a ?? null) === canon(b ?? null);
@@ -363,16 +389,20 @@ export async function cmpOwnOut(c, o, written) {
     took.push(...out);
     return left.length ? part(left) : null;
   };
-  await playCheck(c, Object.assign({}, o, { play: async (eng, s, go) => {
-    if (s.op === 'set' && written.has(s.id)) { const n = others(eng, s); if (n === undefined) return; if (!n) { own++; if (s.who && mine.has(s.who.by)) told++; return; } s = n; }
-    if (s.who) { s = Object.assign({}, s); delete s.who; }
-    // (0.39.0) ... or an event they just fired, or a start of theirs that came about by itself
-    if (sbxOwn(eng, s, taken)) return;
-    const last = steps[steps.length - 1];
-    if (s.op === 'advance' && last && last.op === 'advance') steps[steps.length - 1] = { op: 'advance', ms: last.ms + s.ms }; else steps.push(s);
-    await go(eng, s);
-  } }), o.states);
-  return Object.assign({}, c, { steps, own, told, took, apart });
+  let n = 0;
+  const set = c.steps.map((s) => {
+    const mayBe = s.op === 'set' && written.has(s.id);
+    if (!mayBe && s.op !== 'event' && s.op !== 'mqtt') return s;
+    const at = run.looks[n++];
+    if (!at) return undefined;
+    const eng = { log: run.log.slice(0, at.n), now: at.now, get: () => (at.gone ? null : at.state || run.shownFirst(s.id)), named: (v) => run.named(v) };
+    // (0.39.0) an event they just fired, or a message they sent, comes about by itself
+    if (!mayBe) return sbxOwn(eng, s, taken) ? null : s;
+    const what = others(eng, s);
+    if (what === null) { own++; if (s.who && mine.has(s.who.by)) told++; }
+    return what || null;
+  });
+  return { set, own, told, took, apart };
 }
 // (0.39.0b13) what the record itself says of a rule, whoever did it: c: the check as recorded, before anything is left out; id → r (runRule),
 // for each rule it broke. A replay goes by who did what, which is worked out; that the light was on for an hour is not

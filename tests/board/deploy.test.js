@@ -277,4 +277,27 @@ test('0.39.2 a piece to be deleted is kept after all with what was edited of it;
   check('0.39.2 Discard keeps it', fake.helperEntries.some((e) => e.entry_id === 'fbtpl1') && kept(fake) === '' && !(await tags(page)).length, { kept: kept(fake), tags: await tags(page) });
   await end(ctx, fake);
 });
+
+test('0.39.2 one automation is saved with the function\'s changes, and only the function is deployed', async ({ browser, fake }) => {
+  const { page, ctx } = await ready(browser, fake);
+  const foot = () => el(page, (b) => { const x = b._$.drawer.querySelector('.tfoot'); return { main: [...x.querySelectorAll('.fbb-primary')].map((y) => y.textContent.trim()).join(), all: b._$.drawer.textContent, n: (x.querySelector('.tcount') || {}).textContent || '' }; });
+  const time = async (k, v) => { await el(page, (b, id) => b._openTune(b._model.nodes.get(id)), k); await fbq(page, '.drawer input[type="time"]').first().fill(v); };
+  await el(page, async (b, k) => { await b._openTune(b._model.nodes.get(k)); const t = b._tune.cur.items[0]; t.draft = Object.assign({}, t.draft, { description: 'Another' }); b._cmpChanged(); b._closeDrawer(); }, K);
+  await time(K2, '22:00');
+  const one = await foot();
+  check('0.39.2 one automation\'s Edit has Save, counts what is changed of it alone, and says nothing of Deploy', one.main === 'Save' && /1 change/.test(one.n) && !/deploy/i.test(one.all), one);
+  await fbq(page, '.drawer [data-act="cmp-open"]').click(); await compared(page).catch(() => null);
+  const cmp = await foot();
+  check('0.39.2 ... nor does Compare, opened from there', cmp.main === 'Save' && !/deploy/i.test(cmp.all), cmp);
+  await fbq(page, '.drawer [data-act="tune-keep"]').click();
+  const after = await el(page, (b) => ({ open: b._dw.is('tune'), toast: b._$.toast.textContent }));
+  check('0.39.2 Save puts it with the function\'s others and goes back to the board, where the line over it has Deploy', !after.open && /They go live when you press Deploy/.test(after.toast) && /2 changes not deployed/.test(await bar(page)) && await fbq(page, '.dftbar [data-act="tune-save"]').isEnabled() && !/^22/.test(fake.autos.fbfb_dusk.triggers[0].at), { after, bar: await bar(page) });
+  await el(page, (b) => b._openFnTune()); await until(() => el(page, (b) => (b._tune.cur && b._tune.cur.mode === 'fn' && b._$.drawer.querySelector('.tfoot .tcount')) ? true : null), 8000);
+  const fn = await foot();
+  check('0.39.2 the function\'s own Edit has all of them, and Deploy', fn.main === 'Deploy' && /2 changes/.test(fn.n), fn);
+  await el(page, (b) => b._closeDrawer());
+  await fbq(page, '.dftbar [data-act="dft-see"]').click(); await compared(page).catch(() => null);
+  check('0.39.2 ... and so has Compare from the line over the board', (await foot()).main === 'Deploy', await foot());
+  await end(ctx, fake);
+});
 test.afterAll(() => done());

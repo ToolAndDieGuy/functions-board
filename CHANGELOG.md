@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Deploy is only for a function's changes together.** Edit on one automation, script or helper has **Save**, and so has the Compare opened from it. It keeps your
+  change with the function's others and goes back to the board, where the line over it has **Deploy**. Its count and Review are of that part alone; the function's own Edit
+  has all of them, with **Deploy**. ([Deploy](docs/edit.md#deploy))
+
+### Fixed
+
+- **Compare hung on "Trying it on both versions…"** on a function with much going on, such as one with a CO2 sensor or a thermostat in it. It asked Home Assistant about each
+  recorded change by itself, thousands of them for one day. Now they are asked about together, and a day takes seconds. The same goes for replaying recorded history in the sandbox, going
+  back a step there, and doing a session again.
+
 ## 0.39.2b3 (2027-01-01)
 
 ### Added
@@ -29,7 +43,7 @@
 - **A button's press over MQTT is said in words.** Explore, saved checks and the sandbox said `MQTT zigbee2mqtt/…: {"action":"down_double"}`; now it is
   the switch's name and the press, as in **Porch switch: double tap · down**. The message itself is in the timeline's small print, in a check's steps, and when you
   point at it. A message that isn't clearly a press is shown as it was sent.
-- **Save** in Edit is **Deploy**. Versions still save what runs, and **Save over** is there as before.
+- **Edit's changes go live with Deploy**, not with Save. Versions still save what runs, and **Save over** is there as before.
 - Two devices have the same changes: the one that was first stays, and the other board shows it and says so.
 - **Sort into functions keeps you there.** A group merged into a function, or imported, could open that function and take you away
   from the rest you were sorting. Now the message has **Go there** instead. Only your very first import still opens what it made.

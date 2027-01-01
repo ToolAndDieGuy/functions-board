@@ -102,6 +102,19 @@ export const tunePartDeploy = {
     _draftShow() { if (this._dw.is('tune') && this._tune.cur) this._tuneDraw(); },
     // in Edit: it, and the way to keep it
     _draftGoneHtml(list) { return list.map((t) => row({ key: 'del|' + t.key, icon: 'mdi:delete-clock-outline', title: esc(t.name), sub: this._tuneChanges(t).map(esc).join(' '), actions: [btn({ kind: 'text', act: 'dft-keep', icon: 'mdi:restore', data: { k: t.key }, text: T('dft_keep') })] })).join(''); },
+    // the main button of Edit and of Compare: one part's edit is saved with the function's others, and only the function is deployed
+    _tuneDone(one, off) {
+      const o = { kind: 'primary', disabled: off, describedby: off ? 'tunewhy' : undefined };
+      return btn(one ? Object.assign(o, { act: 'tune-keep', text: T('tw_keep') }) : Object.assign(o, { act: 'tune-save', text: T('tune_save') }));
+    },
+    // one piece is done with: what was changed of it is with the function's others already (_draftSync), and the board, with Deploy over it, is what is next
+    _tuneKept() {
+      const c = this._tune.cur;
+      if (!c) return;
+      this._draftSync();
+      this._closeDrawer();
+      this._toast(T('tw_kept', { name: this._fnName(c.label) }));
+    },
     // what the bar is about, for who tries it (ui/compare.js)
     _draftNow(label) { const dirty = this._draftOf(label); return { key: '@bar', label, dirty, stale: dirty.some((t) => t.stale) }; },
     // ---- the bar over the board: how much isn't deployed, and what to do with it (not while Edit is open, whose foot says it)

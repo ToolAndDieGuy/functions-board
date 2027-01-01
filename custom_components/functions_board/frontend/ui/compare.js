@@ -1,4 +1,4 @@
-import { attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpDiffers, cmpDimWords, cmpFirst, cmpSame, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpStart, cmpSun, cmpTicks, cmpSpells, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, madeAgain, looked, ruleEnts, ruleSubjects, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpDiffers, cmpDimWords, cmpFirst, cmpSame, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpStart, cmpSun, cmpTicks, cmpSpells, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, madeAgain, looked, ruleEnts, ruleSubjects, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -47,7 +47,6 @@ export const comparePart = {
         actions: {
           'cmp-open': () => { this._cmpOpen(); },
           'cmp-back': () => { this._cmpClose(); },
-          'cmp-keep': () => { const c = this._cmp; this._closeDrawer(); if (c) this._toast(T('tw_kept', { name: this._fnName(c.label) })); },
           'cmp-src': (el) => { this._cmpSet({ src: el.dataset.v }); },
           'cmp-days': (el) => { this._cmpSet({ days: +el.dataset.v }); },
           'cmp-sel': (el) => { const c = this._cmp; if (c) { c.sel = el.dataset.id; c.whole = false; this._cmpDraw(); const h = this._$.drawer.querySelector('.cmpwhat'); if (h) { h.scrollIntoView({ block: 'nearest' }); h.focus({ preventScroll: true }); } } },
@@ -62,6 +61,8 @@ export const comparePart = {
         places: { compare: { mode: 'tune', open: (at) => { const c = this._cmp; if (c && c.key === at.key && c.away) { c.away = false; c.refocus = true; } else this._cmpEnd(); return this._tuneReopen(at.key); } } },
       };
     },
+    // one piece's Edit, or Template Studio, is where it was opened from: its change is saved with the function's others there, and deployed with them
+    _cmpOne() { const c = this._cmp; return !!c && (!!c.from || c.key !== '@fn'); },
     // it is what Edit shows now
     _cmpOn() { const c = this._cmp, n = c && !c.away && this._tuneNow(); return !!n && n.key === c.key; },
     _cmpOpen(from) {
@@ -76,7 +77,8 @@ export const comparePart = {
     _cmpClose() { const from = this._cmp && this._cmp.from; this._cmpEnd(); if (from) { this._twAgain(from); return; } this._tuneDraw(); this._cmpFocus('.tfoot [data-act="cmp-open"]'); },
     _cmpEnd() { if (this._cmp) this._cmp.seq++; this._cmp = null; },
     // Edit gave way to something else: its own sandbox (the comparison waits for its ←), or anything (it is over)
-    _cmpLeft(own) { const c = this._cmp; if (!own) this._cmpPre = null; if (!c) return; if (own && c.away) return; this._cmpEnd(); },
+    // (what was tried for Edit's foot is of the function's changes, so it stands for the bar over the board as well, which asks where one newly breaks)
+    _cmpLeft(own) { const c = this._cmp; if (!own && this._cmpPre) this._cmpPre.key = '@bar'; if (!c) return; if (own && c.away) return; this._cmpEnd(); },
     _cmpFocus(sel) { const el = this._$.drawer.querySelector(sel); if (el) el.focus(); },
     _cmpHist() { return ((this._hass.config && this._hass.config.components) || []).includes('history'); },
     _cmpSet(o) { const c = this._cmp; if (!c) return; Object.assign(c, o, { sel: null, whole: false }); this._cmpChanged(); },
@@ -233,7 +235,7 @@ export const comparePart = {
       const was = this._cmpPre;
       if (!n || !n.dirty.length || n.stale) { this._cmpPre = null; return; }
       const sig = this._cmpPreSig(n);
-      if (was && was.sig === sig) return;
+      if (was && was.sig === sig) { was.key = n.key; return; }
       const p = this._cmpPre = { key: n.key, label: n.label, sig, phase: 'run', n: 0, i: 0, base: was ? was.base : new Map(), baseSig: was ? was.baseSig : '' };
       if (!this._checksOf(n.label).length) { p.phase = 'none'; return; }
       // (a moment after the last change: a value being typed isn't tried at every letter)
@@ -241,7 +243,7 @@ export const comparePart = {
     },
     // the same for what the bar over the board is about, while Edit isn't open
     _cmpPreBar(label, n) { if (n || (this._cmpPre && this._cmpPre.key === '@bar')) this._cmpPreAsk(this._draftNow(label)); },
-    _cmpPreSig(n) { return canon([n.key, n.dirty.map((t) => [t.key, t.draft, t.base, !!t.gone]), this._checksMark(n.label)]); },
+    _cmpPreSig(n) { return canon([n.label, n.dirty.map((t) => [t.key, t.draft, t.base, !!t.gone]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), this._checksMark(n.label)]); },
     _cmpPreOf(p) { return p.key === '@bar' ? this._draftNow(p.label) : this._tuneNow(); },
     // (0.39.2) what has been tried of these changes and would newly break, by name; nothing is tried for it. Only what stands: of the changes, the checks and the
     // pieces as they are now
@@ -261,7 +263,7 @@ export const comparePart = {
     async _cmpPreWork(p) {
       const mine = () => this._cmpPre === p;
       try {
-        const n = this._cmpPreOf(p), extras = n && n.key === p.key ? await this._tuneExtras(n.dirty) : null;
+        const n = this._cmpPreOf(p), extras = n && p.sig === this._cmpPreSig(n) ? await this._tuneExtras(n.dirty) : null;
         if (!extras || !mine()) return;
         const edit = cmpEdit(extras), ones = edit.ids.length ? await this._cmpChecks(p, mine, edit) : null;
         if (!mine()) return;
@@ -336,7 +338,9 @@ export const comparePart = {
         const all = [...new Set(H.inputs.concat(H.outputs))].filter((k) => k !== 'sun.sun'), sun = cmpSun(hist['sun.sun'], this._hass.states['sun.sun'], from);
         h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, scripts: H.scripts, from, to: now, events: pe.events, starts: pe.starts, whose: got ? got.whose : {}, short: this._sbxPastEnd(got) });
         const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': Object.assign(sun, { recorded: true }) } : {}), items: items.map((x) => x.id), steps: h.steps });
-        const { own: n, told: by, took: left, apart: loose, ...ck } = await cmpOwnOut(raw, Object.assign({}, o, { items, derived: Object.assign({}, o.derived, edit.was) }), H.writes);
+        const theirs = await cmpOwnOut(raw, Object.assign({}, o, { items, derived: Object.assign({}, o.derived, edit.was) }), H.writes, mine);
+        if (!theirs) return null;
+        const { own: n, told: by, took: left, apart: loose, ...ck } = theirs;
         own = n; told = by; took = left; apart = loose;
         if (!mine()) return null;
         r = cmpRecordPut(cmpPut(ck, await run.side(0, { made: edit.was, apart: edit.gone }, ck), await run.side(0, { items: ed, attrs: edit.attrs, made: edit.made, gone: edit.gone }, ck)), raw, took);
@@ -473,7 +477,7 @@ export const comparePart = {
       const change = `<section class="cmpch" data-key="ch" aria-label="${T('cmp_h_change')}">${ch.vals.map(val).join('')}${ch.more.length ? `<ul class="cmpmore">${ch.more.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
       const src = `<div class="cmpsrcs" data-key="src">${seg({ act: 'cmp-src', value: c.src, label: T('cmp_h_on'), options: [['checks', esc(checks ? P('cmp_src_checks', checks) : T('cmp_src_checks_0'))], ['history', T('cmp_src_hist')]] })}`
         + `${c.src === 'history' && hist ? seg({ act: 'cmp-days', value: String(c.days), label: T('cmp_days_a'), options: DAYS.map((x) => [String(x), P('cmp_days', x)]) }) : ''}</div>`;
-      const foot = `<footer class="dft tfoot cmpf"><div class="tfrow"><div class="dftl">${btn({ kind: 'text', act: 'cmp-back', icon: 'mdi:arrow-left', text: c.from ? T('tw_back_studio') : c.phase === 'run' ? T('cancel') : T('cmp_to_edit') })}</div><div class="dftr">${c.phase === 'clean' ? `<span class="dreason" id="tunewhy">${T('tune_why_none')}</span>` : n.stale ? `<span class="dreason" id="tunewhy">${T('tune_why_stale')}</span>` : ''}${c.from ? btn({ kind: 'primary', act: 'cmp-keep', text: T('tw_keep') }) : btn({ kind: 'primary', act: 'tune-save', text: T('tune_save'), disabled: c.phase === 'clean' || n.stale, describedby: c.phase === 'clean' || n.stale ? 'tunewhy' : undefined })}</div></div></footer>`;
+      const one = this._cmpOne(), foot = `<footer class="dft tfoot cmpf"><div class="tfrow"><div class="dftl">${btn({ kind: 'text', act: 'cmp-back', icon: 'mdi:arrow-left', text: c.from ? T('tw_back_studio') : c.phase === 'run' ? T('cancel') : T('cmp_to_edit') })}</div><div class="dftr">${c.phase === 'clean' ? `<span class="dreason" id="tunewhy">${T('tune_why_none')}</span>` : n.stale ? `<span class="dreason" id="tunewhy">${T('tune_why_stale')}</span>` : ''}${this._tuneDone(one, c.phase === 'clean' || !!n.stale)}</div></div></footer>`;
       this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'cmp-back', icon: 'mdi:arrow-left', label: c.from ? T('tw_back_studio') : T('cmp_back_a') })}<span class="dtitle">${T('cmp_title', { name: esc(n.name) })}</span>${helpBtn('compare', T('cmp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="tune cmp" data-phase="${c.phase}">${change}${src}<div class="cmpans" data-key="ans">${this._cmpAnswer(c)}</div></div>${foot}`);
       // back from the sandbox: the board as it was, where it was, and the button that led there
@@ -490,8 +494,8 @@ export const comparePart = {
       if (c.phase === 'clean') return say('v-none', 'mdi:equal', T('cmp_clean'));
       if (c.phase === 'run') return say('v-run', 'mdi:progress-clock', c.n > 1 ? T('cmp_run_n', { i: c.i, n: c.n }) : T('cmp_run')) + this._cmpSaidHtml(c);
       if (c.phase === 'err') return say('v-cant', OUT.cant[2], T('cmp_err', { e: esc(c.err) }));
-      if (c.phase === 'none' && c.lost) return say('v-cant', OUT.cant[2], `<b class="cmpw">${T('cmp_lost')}</b> ${esc(T('cmp_lost_t', { name: this._cmpLost() }))}`, `<p class="cmpvs">${T('cmp_none_save')}</p>`);
-      if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
+      if (c.phase === 'none' && c.lost) return say('v-cant', OUT.cant[2], `<b class="cmpw">${T('cmp_lost')}</b> ${esc(T('cmp_lost_t', { name: this._cmpLost() }))}`, `<p class="cmpvs">${this._cmpOne() ? T('cmp_none_keep') : T('cmp_none_save')}</p>`);
+      if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${this._cmpOne() ? T('cmp_none_keep') : T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
       const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some(cmpDiffers), shows = ones.some((x) => x.first || (x.rest || []).some((d) => d.kind === 'order')), same = cmpSame(ones);
       // the whole, never better than its worst part
       const rows = ones.flatMap((x) => x.rows), many = ones.length > 1;
@@ -729,7 +733,7 @@ export const comparePart = {
         before.push(s);
         if (s.op === 'advance') t += s.ms;
       }
-      const play = (list) => this._sbxDo(async (e) => { for (const s of list) { this._sbxRec(s); await sbxDoStep(e, s); } });
+      const play = (list) => this._sbxDo((e) => this._sbxPlay(e, list));
       if (before.length) await play(before);
       if (this._sbx !== g) return;
       if (then.length) await play(then);

@@ -501,7 +501,12 @@ export const sandboxPart = joinPart('sandbox', {
       if (!g2 || g2 === g || this._dw.state !== dw) return;
       this._renderSbxCtl();
       const taken = new Set();
-      await this._sbxDo(async (e) => { for (const st of h.steps) { if (sbxOwn(e, st, taken)) continue; this._sbxRec(st); await sbxDoStep(e, st); } }, true);
+      // (as many at once as hang on nothing that came of the ones before: whether they did an event or a message themselves does)
+      await this._sbxDo(async (e) => {
+        let now = [];
+        for (const st of h.steps) { if (st.op === 'event' || st.op === 'mqtt') { await this._sbxPlay(e, now); now = []; if (sbxOwn(e, st, taken)) continue; } now.push(st); }
+        await this._sbxPlay(e, now);
+      }, true);
       if (this._sbx !== g2) return;
       g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, cover: h.cover, startsOf: h.startsOf, kept: past ? sbxHeardFrom(hears, past, from) : [], past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
@@ -597,7 +602,7 @@ export const sandboxPart = joinPart('sandbox', {
     // o.again: what was done is done again on the new one (another set of automations, the same steps)
     async _sbxReset(o = {}) {
       if (!this._sbx) return;
-      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;
+      const label = this._sbx.label, was = this._sbx.rec ? this._sbxDone(this._sbx) : null;
       this._sbxKeep();
       this._sbx.asks.forEach((a) => a.res(false));
       this._sbx.speed = 0; this._sbx.exStop = true;
@@ -616,7 +621,7 @@ export const sandboxPart = joinPart('sandbox', {
     // the next sandbox of the same function to do again: asked for, never by itself
     _sbxKeep() {
       const g = this._sbx;
-      if (g && g.rec && g.rec.steps.length && !g.hist) this._sbxKept = { label: g.label, ver: this._ver ? this._ver.id : '', steps: g.rec.steps.slice(), answers: g.rec.answers.slice() };
+      if (g && g.rec && g.rec.steps.length && !g.hist) this._sbxKept = { label: g.label, ver: this._ver ? this._ver.id : '', ...this._sbxDone(g) };
     },
     _sbxKeptNow() { const k = this._sbxKept, g = this._sbx; return k && g && k.label === g.label && k.ver === (this._ver ? this._ver.id : '') && !g.rec.steps.length ? k : null; },
     // steps done again on the sandbox as it is (a new one), each a thing done with its sentence
@@ -625,7 +630,7 @@ export const sandboxPart = joinPart('sandbox', {
       if (!g || g.busy || !k) return;
       this._sbxKept = null;
       g.pre = k.answers.slice();
-      for (const st of k.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); }
+      for (const list of k.things) { if (this._sbx !== g) return; await this._sbxDo((e) => this._sbxPlay(e, list)); }
       if (this._sbx === g) this._toast(P('sbx_redone', k.steps.length));
     },
     // (0.37.0rc3) a number moved to a value over a time, in ten steps: one thing done, each step recorded
@@ -710,6 +715,12 @@ export const sandboxPart = joinPart('sandbox', {
       g.rec.steps.push(step);
       g.lastAdv = step.op === 'advance' ? step : null;
     },
+    // several steps done and kept, asked for at once (engine_you.js: doAll)
+    _sbxPlay(e, steps) { const done = e.doAll(steps); steps.forEach((s) => this._sbxRec(s)); return done; },
+    // the steps done here, by the things they were done as
+    _sbxThings(g, steps) { const at = [...new Set([0].concat((g.acts || []).map((a) => a.step0)))].filter((i) => i < steps.length).sort((a, b) => a - b); return at.map((x, i) => steps.slice(x, at[i + 1])); },
+    // all that was done in a sandbox, as another takes it up (_sbxRedo)
+    _sbxDone(g) { return { steps: g.rec.steps.slice(), things: this._sbxThings(g, g.rec.steps), answers: g.rec.answers.slice() }; },
     // what one thing you did came to, in a sentence: what it started, what it changed, what it left waiting
     _sbxSum(act) {
       const g = this._sbx, log = newsOf(g.eng.log).filter((e) => e.id >= act.a && e.id <= act.b), nm = (k) => this._boxName(k);
@@ -734,7 +745,7 @@ export const sandboxPart = joinPart('sandbox', {
     async _sbxRewind(k) {
       const g = this._sbx;
       if (!g || g.busy) return;
-      const steps = g.rec.steps.slice(0, Math.max(0, k)), answers = g.rec.answers.slice(), breaks = new Set(g.eng.breaks), stepping = g.eng.stepping;
+      const steps = g.rec.steps.slice(0, Math.max(0, k)), things = this._sbxThings(g, steps), answers = g.rec.answers.slice(), breaks = new Set(g.eng.breaks), stepping = g.eng.stepping;
       g.busy = true;
       g.speed = 0; this._clock.cancel('sbxplay');
       g.asks.forEach((a) => a.res(false)); g.asks = [];
@@ -745,11 +756,11 @@ export const sandboxPart = joinPart('sandbox', {
       eng.breaks = breaks;
       try {
         await eng.start();
-        for (const st of steps) {
+        // (each thing that was done as one again, however many steps it was: a day of history is one)
+        for (const list of things) {
           const from = eng.seq, step0 = g.rec.steps.length;
-          g.rec.steps.push(st);
-          await sbxDoStep(eng, st);
-          await eng.settle();
+          g.rec.steps.push(...list);
+          await eng.doAll(list);
           if (eng.seq > from) { const act = { a: from + 1, b: eng.seq, step0 }; act.sum = this._sbxSum(act); g.acts.push(act); }
         }
       } catch (e) { this._sbxFailed(g, e); } finally { g.busy = false; }

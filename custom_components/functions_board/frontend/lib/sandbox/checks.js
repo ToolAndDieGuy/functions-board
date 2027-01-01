@@ -170,8 +170,7 @@ export async function runCheck(c, o0) {
   res.forEach((r) => { r.says = blind ? 'cant' : rowSays(r); });
   return { says: idle ? 'idle' : unsure ? 'cant' : ok ? 'pass' : 'fail', ok, unsure, idle, blind, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going, given };
 }
-// one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
-// one that looks at the run on its way (compare.js)
+// one run of a check, from these states of the home (what it didn't capture)
 export async function playCheck(c, o, live) {
   // (0.36.4, D10) the states as they were captured, attributes and all, each since when it was so. (lent: what one was set up with and its capture
   // left out, a select with a long list of options, is the home's now: said below, once it is told to do something)
@@ -187,11 +186,7 @@ export async function playCheck(c, o, live) {
       return Promise.resolve(false);
     },
   }));
-  if (o.play) {
-    await eng.start();
-    for (const s of c.steps) await o.play(eng, s, sbxDoStep);
-    await eng.settle();
-  } else await eng.follow(c.steps);
+  await eng.follow(c.steps);
   // (0.37.2, N23) what it read that it didn't capture: such a state is this home's now, not the check's, so a pass on it says nothing of the
   // check. What the run itself changed was set by the check, and counts as captured. (0.39.0b16) Home Assistant's own state machine says what
   // was read: by a condition, a template, a trigger, a script that toggles, whoever it was (bench/record.py). What was set counts as read too:

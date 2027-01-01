@@ -19,7 +19,7 @@ whole home. Published through HACS. Read this before changing anything.
   rounding and time zone), b14 (an answer goes by the thing itself, not by what stands in for it), b15 (the
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: **the sandbox is Home Assistant's own core**, run sealed off in a process of its own, where it was a copy written by hand; **one
   place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b17: Explore starts with nothing under way, and the sandbox knows from Home Assistant's traces where a run is; every version has short release notes of its own (`docs/releases/`). b14 and b15 weren't published.
-- **0.39.2, on `pre-release-0.39.2`, out as the pre-release 0.39.2b3**: a function's edits are one draft, deleted pieces too, kept until Deploy (`docs/dev/edit-and-templates.md`, "One draft, then Deploy"); Compare and the sandbox go by it, template helpers included.
+- **0.39.2, on `pre-release-0.39.2`, the pre-release 0.39.2b4**: a function's edits are one draft, deleted pieces too, kept until Deploy (`docs/dev/edit-and-templates.md`, "One draft, then Deploy"); Compare and the sandbox go by it, template helpers included.
 - **The project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
   round after round.
@@ -102,7 +102,7 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
   (`lib/sandbox/outcome.js`; `cmpSame`, `cmpDiffers`), not by what is shown of them; a board's own run stands while it is the run the
   integration keeps (`Confirms.stands`). What tells a thing in short may change what is shown, never what is so.
 - **A tool is measured on a full function over a slow connection** (the weekly reference home: 80 ms on every answer),
-  not on six pieces beside the server.
+  not on six pieces beside the server. And nothing asks the sandbox once for every recorded change: a day can have thousands (`doAll`, `look`).
 - **One reader of a thing, one place for a question.** Before writing a second, look for the first and widen it. What a
   run did is `lib/sandbox/outcome.js`'s to say, what came of it `lib/sandbox/judge.js`'s, whether all it went by was known `lib/sandbox/known.js`'s, why one stopped
   `lib/stopped.js`'s, and which of two tellings of a thing are one `lib/pairs.js`'s and `pairs.py`'s. When two tools disagree, look for the second description before the fault.
@@ -455,4 +455,4 @@ at the bottom, never on it.
   - a function **needs a look**; what is of the whole home is **across the home**; an automation is **not as usual**;
   - a finding is **dismissed**; what is meant to be so is **intended**; what is there now is **Running now**;
   - a test is tried in the sandbox (**Try in sandbox**) or run for real (**Run at home**);
-  - an edit is **not deployed** until **Deploy**, or it is **discarded** (0.39.2). "Save" is for versions, checks and rules, and in Template Studio for keeping a change with the function's others.
+  - an edit is **not deployed** until **Deploy**, or it is **discarded** (0.39.2). **Deploy** is for all of a function's changes and is said nowhere else: one part's Edit, its Compare and Template Studio have **Save**, which keeps the change with the function's others. "Save" is for versions, checks and rules too.

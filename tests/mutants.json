@@ -9860,8 +9860,8 @@
  {
   "name": "sandbox: Start over forgets the session's steps (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;\n      this._sbxKeep();",
-  "replace": "      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;",
+  "find": "      const label = this._sbx.label, was = this._sbx.rec ? this._sbxDone(this._sbx) : null;\n      this._sbxKeep();",
+  "replace": "      const label = this._sbx.label, was = this._sbx.rec ? this._sbxDone(this._sbx) : null;",
   "suite": "board-sandbox",
   "only": "0.37.0 the sandbox, one thing at a time",
   "expect": "Start over keeps the session's steps"
@@ -17504,8 +17504,8 @@
  {
   "name": "compare: history plays the function's own changes at the edited version",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (!n) { own++; if (s.who && mine.has(s.who.by)) told++; return; } s = n; }",
-  "replace": "if (n) s = n; }",
+  "find": "    return what || null;\n  });",
+  "replace": "    return what || s;\n  });",
   "suite": "compare",
   "expect": "history: what the saved automations did themselves is taken out"
  },
@@ -18637,8 +18637,8 @@
  {
   "name": "explore: Show plays a scenario after what was done here",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "      await this._sbxRewind(0);\n      await this._sbxDo(async (e) => { for (const st of s.steps)",
-  "replace": "      await this._sbxDo(async (e) => { for (const st of s.steps)",
+  "find": "      await this._sbxRewind(0);\n      await this._sbxDo((e) => this._sbxPlay(e, s.steps));",
+  "replace": "      await this._sbxDo((e) => this._sbxPlay(e, s.steps));",
   "suite": "board-explore",
   "expect": "Show plays the scenario in the sandbox, from the start it was found from",
   "only": "a scenario shown"
@@ -18646,8 +18646,8 @@
  {
   "name": "explore: what was done here is lost to Show without a word",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "const mine = g.rec.steps.length && !g.exShown ? {",
-  "replace": "const mine = false ? {",
+  "find": "const mine = g.rec.steps.length && !g.exShown ? this._sbxDone(g)",
+  "replace": "const mine = false ? this._sbxDone(g)",
   "suite": "board-explore",
   "expect": "what was done here before is set aside, and said",
   "only": "a scenario shown"
@@ -18655,8 +18655,8 @@
  {
   "name": "explore: what was set aside for Show can't be brought back",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "g.pre = mine.answers.slice(); for (const st of mine.steps) {",
-  "replace": "g.pre = mine.answers.slice(); for (const st of []) {",
+  "find": "for (const list of mine.things)",
+  "replace": "for (const list of [])",
   "suite": "board-explore",
   "expect": "and can be brought back",
   "only": "a scenario shown"
@@ -27015,8 +27015,8 @@
  {
   "name": "compare: whose it was stays in the steps (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (s.who) { s = Object.assign({}, s); delete s.who; }",
-  "replace": "",
+  "find": "if (!s || !s.who) return s;",
+  "replace": "return s;",
   "suite": "compare",
   "expect": "nothing of it is left in the steps"
  },
@@ -30578,5 +30578,74 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "compare: a recorded day is decided after one look (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "    if (!same) continue;\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "whose a change was is decided from what was decided of the ones before it"
+ },
+ {
+  "name": "compare: a recorded day goes on though nobody waits for it (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "    if (!live()) return null;\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "goes no further once nobody waits for it"
+ },
+ {
+  "name": "sandbox: a recorded day is asked for change by change (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "_sbxPlay(e, steps) { const done = e.doAll(steps); steps.forEach((s) => this._sbxRec(s)); return done; }",
+  "replace": "async _sbxPlay(e, steps) { for (const s of steps) { this._sbxRec(s); await e.doAll([s]); } }",
+  "suite": "board-sandbox",
+  "expect": "a recorded day is played in a few questions",
+  "only": "a recorded day with much in it"
+ },
+ {
+  "name": "sandbox: gone back in, every step is a thing of its own (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "[...new Set([0].concat((g.acts || []).map((a) => a.step0)))]",
+  "replace": "steps.map((_, i) => i)",
+  "suite": "board-sandbox",
+  "expect": "played again it is one thing still",
+  "only": "a recorded day with much in it"
+ },
+ {
+  "name": "Edit: one automation is deployed by itself (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "return btn(one ? Object.assign(o",
+  "replace": "return btn(false ? Object.assign(o",
+  "suite": "board-deploy",
+  "expect": "one automation's Edit has Save",
+  "only": "one automation is saved"
+ },
+ {
+  "name": "Compare: one automation's has Deploy (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "return !!c && (!!c.from || c.key !== '@fn');",
+  "replace": "return !!c && !!c.from;",
+  "suite": "board-deploy",
+  "expect": "nor does Compare, opened from there",
+  "only": "one automation is saved"
+ },
+ {
+  "name": "Edit: one automation's counts the function's changes (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "drafts = fn ? all : all.filter((t) => mine.includes(t))",
+  "replace": "drafts = all",
+  "suite": "board-deploy",
+  "expect": "one automation's Edit has Save",
+  "only": "one automation is saved"
+ },
+ {
+  "name": "bench: a look on the way is a step of its own (0.39.2)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "                self._look(step[\"id\"])\n            else:\n",
+  "replace": "                self._look(step[\"id\"])\n                self._run(self._step({\"do\": \"advance\", \"ms\": 1000}))\n            else:\n",
+  "suite": "backend",
+  "expect": "test_a_look_on_the_way_changes_nothing"
  }
 ]

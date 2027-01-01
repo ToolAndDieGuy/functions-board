@@ -51,9 +51,9 @@ class Driver {
     await this.page.keyboard.type(pad(h % 12 || 12) + pad(m) + (h < 12 ? 'AM' : 'PM')); await this.home.settled();
   }
   async time(nth = 0) { const t = this.board.$('.drawer input[type="time"]').nth(nth); return (await t.count()) ? t.inputValue() : null; }
-  // Edit's Save; and Edit closed, the draft left as it is
-  async save() { await this.board._click('.drawer [data-act="tune-save"]'); }
-  async closeEdit() { await this.board._click('.drawer [data-act="close"]'); }
+  // Edit's Save, and Deploy on the board after it; and Edit closed (Save has done so), the draft left as it is
+  async save() { await this.board.deploy(); }
+  async closeEdit() { if (await this.board.$('.drawer [data-act="close"]').first().isVisible()) await this.board._click('.drawer [data-act="close"]'); }
 
   // ---- the comparison
   // started on the function's saved checks, and over; `start` only starts it, and doesn't wait for the answer (the judge

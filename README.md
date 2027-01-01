@@ -74,7 +74,7 @@ everything that names it, for before you rename or delete it.
 Looking after a home is mostly small changes: 5 minutes to 10, another light, a step switched off for a while.
 [Edit](docs/edit.md) puts those values in sentences you can type into, for one automation or for the whole function.
 
-![Edit on "Furnace filter: count down daily": its steps as sentences, each value a field in place, a pin at the end of every line, and Try in sandbox and Deploy at the foot](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/edit.png)
+![Edit on "Furnace filter: count down daily": its steps as sentences, each value a field in place, a pin at the end of every line, and Try in sandbox and Save at the foot](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/edit.png)
 
 - **Any step opens in Home Assistant's own editor,** in place, and steps can be added, moved and deleted there.
 - **Pin what you change most,** link values that belong together, and save presets ("Winter", "Guests") that set

@@ -499,6 +499,13 @@ recorded as theirs, no run here. It stays as recorded and is told as something t
 Conflicts goes by that (`conflict.js`), but it has states only, no attributes. All of the next paragraph is for a change nobody recorded an origin for: before 0.39.0b16 it was
 for every change, and five rounds of findings were about it. `took[].by` says which of the two it was, `told` counts them.
 
+**A record is never played step by step from the page** (0.39.2). Each ask of the bench is a question to the integration with every step so far in it, so a loop that asks after each
+step costs the square of the steps: a day of a function with a CO2 sensor and a thermostat in it (3,000 changes) was 3,000 asks and 313 MB, and Compare hung on a phone. Whoever has the steps
+already asks for them at once: `doAll` (`engine_you.js`), and in the sandbox `_sbxPlay`, with `_sbxThings` for which steps were one thing done. Whoever has to decide the next step from
+what came of the last puts a `{ do: 'look', id }` where it has to look (`bench/play.py`: it notes the log's length, the time and the state, and does nothing else), supposes a
+decision for every step, plays it all, decides each from its look, and plays again until what was decided is what was supposed (`cmpOwnOut`). Every round settles at
+least one more, and real days take two. A day tried is given up when nobody waits for it any more (`live`).
+
 **Who did a recorded change, by its looks** (`cmpOwnOut`). What the automations set is waited for once. A value that isn't it is theirs only before that, only
 for what has a way to be on (`WAYS`, `MOVING`) and only between what it was and what it was set to; `BACK` (10 s) is for lights that say at once
 they are there and then tell the way. What is left out is said (`took`), and the record is asked by itself too: `cmpRecorded` runs the

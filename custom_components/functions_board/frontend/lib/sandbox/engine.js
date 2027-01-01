@@ -42,6 +42,8 @@ export class Sandbox {
     const s = this.real[id];
     return s ? { state: s.state, attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated || s.last_changed } : null;
   }
+  // ... as it was before anything was done
+  shownFirst(id) { const s = this.real[id]; return s ? { state: s.state, attributes: s.attributes || {} } : null; }
   iso(ms) { return new Date(ms == null ? this.now : ms).toISOString(); }
   _name(id) { return this.o.name ? this.o.name(id) : id; }
   running(id) { return this.going.some((g) => g.key === id); }
@@ -103,7 +105,9 @@ export class Sandbox {
     this.since = out.since ? { line: out.since[0], t: out.since[1] } : null;
     this.unfollowed = new Set(Object.keys(out.unfollowed)); this.why = out.unfollowed;
     this.zwv = new Map(out.zwave.map(([dev, id, v]) => [dev + '|' + id, v]));
-    out.log.forEach((e) => { this.log.push(this._line(e)); const both = e.kind === 'trigger' && this._fromInto(e); if (both) this.log.push(this._line(both)); });
+    const upTo = [from];
+    out.log.forEach((e) => { this.log.push(this._line(e)); const both = e.kind === 'trigger' && this._fromInto(e); if (both) this.log.push(this._line(both)); upTo.push(this.log.length); });
+    this.looks = out.looks.map((x) => ({ n: upTo[Math.max(0, x.n - this.have)], now: x.now, state: x.state, gone: !!x.gone }));
     this.have += out.log.length;
     if (out.log.length) this.seq = out.log[out.log.length - 1].id;
     const paused = new Set(out.paused);
@@ -114,12 +118,12 @@ export class Sandbox {
   // what came of it hangs on, of the home: what was read, and what a trigger listens to (whether one fires hangs on what it was before). This is
   // what a check made of it has to capture (checks.js asks for just these)
   get hangsOn() { return [...new Set([...this.reads, ...this.heard])]; }
-  // one more thing done, after all that was. (Breakpoints set since are told with it.) One that got no answer wasn't done
+  // one more thing done, after all that was, or several (a list). (Breakpoints set since are told with it.) What got no answer wasn't done
   _do(step) {
     const go = async () => {
       const n = this.steps.length, told = this._told, at = JSON.stringify([this.stepping, [...this.breaks].sort()]);
       if (at !== (this._told || '[false,[]]')) { this.steps.push({ do: 'breaks', all: this.stepping, on: [...this.breaks] }); this._told = at; }
-      if (step) this.steps.push(step);
+      if (step) this.steps.push(...toList(step));
       try { await this._play({ steps: this.steps }); } catch (e) { this.steps.length = n; this._told = told; throw e; }
     };
     const p = this._work.then(go);

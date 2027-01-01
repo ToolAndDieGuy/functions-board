@@ -108,7 +108,7 @@ Change the wait or the threshold and the line changes as you type, before anythi
 thing ever lasts and it says so.
 
 It is about that one step by itself: whether the automation would have gone on to do anything is for
-[the sandbox](sandbox.md) and the line above Deploy, which try the whole of it. It is about the days Home Assistant recorded: an
+[the sandbox](sandbox.md) and the line above Save, which try the whole of it. It is about the days Home Assistant recorded: an
 entity recorded for three days says "Past 3 days". And it needs Home Assistant's history; without it, or for a step the
 rows can't speak to (a template, a value read from a helper, several entities at once, a state trigger that names no state),
 nothing is said rather than something guessed.
@@ -158,7 +158,7 @@ an if or a repeat opens with the steps inside it.
 
 - **Opening a step changes nothing.** Only what you do in it counts.
 - The step comes up as it opens, so you see it from its first field, on a phone too.
-- What you change is put in that step's place as a change that isn't deployed. The count beside **Deploy** goes up, and
+- What you change is put in that step's place as a change that isn't deployed. The count beside **Save** goes up, and
   [Review](#review) says it.
 - A step you changed there is written as Home Assistant's editor writes it today (an entity as a list, say). Steps you
   didn't open are saved exactly as they were read.
@@ -223,7 +223,7 @@ An automation made from a blueprint has no steps of its own to change: they are 
   through Home Assistant's own helper update.
 - **A helper set up through a form** (a template, a group, a min/max, a threshold, a derivative, a utility meter and
   the like): **Home Assistant's own options form for it**, in the panel, with the same fields and the same words as
-  **Settings → Devices & services → Helpers → Options**. Opening it changes nothing; **Deploy** answers that form, as one
+  **Settings → Devices & services → Helpers → Options**. Opening it changes nothing; deployed, it answers that form, as one
   step for the toolbar's **Undo**, and only over what was read. It has no Try in sandbox. A helper whose options are
   on more than one page says so and is opened in Home Assistant. The function's own Edit doesn't list these helpers:
   each is edited in its own panel.
@@ -355,7 +355,8 @@ stays.
 
 ## Review
 
-The count of changes beside **Deploy** opens **Review**, which lists what changes, in words:
+The count of changes beside **Save** (or **Deploy**) opens **Review**, which lists what changes, in words. In one part's Edit that is what you
+changed there; in the function's own, all of its changes:
 
 - "Motion stops · For: 5 min → 10 min"
 - "Garage door is closed: switched off"
@@ -375,7 +376,7 @@ deployed, not only what is open in Edit. See [Compare a change before you deploy
 
 ## Try in sandbox
 
-Once something is changed, the line above Deploy says what came of it on your saved checks, with **See what changes** (or, with
+Once something is changed, the line above the buttons says what came of it on your saved checks, with **See what changes** (or, with
 no saved checks, **See what it would have done**) to [compare](compare.md) the two. **Try in sandbox** is beside it.
 
 **Try in sandbox** opens the [sandbox](sandbox.md) with your changes in place of what runs now: an automation's or
@@ -387,6 +388,10 @@ comes back to Edit, with your changes as you left them.
 
 Nothing you change in Edit is live until you press **Deploy**. It makes every change of the function live together:
 automations, scripts and helpers, those from [Template Studio](template-studio.md) too.
+
+- **One part's Edit has Save**, and so has Compare when you open it from there. It puts your changes with the function's others and goes back to
+  the board. Nothing in your home changes. (Close Edit without it and they are kept all the same.)
+- **Deploy is the function's**: it is on the line over the board, in the function's own Edit (**Edit** in the toolbar), and in the Compare opened from either.
 
 It writes only what you changed. Every other step and key is saved exactly as it was read,
 including ones the board doesn't know about. A step you changed in Home Assistant's editor is saved as that editor wrote it.
@@ -427,7 +432,7 @@ Every administrator's board has the same ones, so what you began at the computer
 change the same part, the first one's change stays, and the other board shows it and says so.
 
 - Over the board, a line says how many there are (*3 changes not deployed*), with **Discard**, **See what changes** and
-  **Deploy**. While Edit is open, its foot says it instead.
+  **Deploy**. While Edit is open, it makes way for it.
 - A part that has changes says **Not deployed** on its box and in the list, and its function has a dot in the left column.
 - Home Assistant goes on running everything as it was. The board, History and Versions show what runs.
 - **Discard** lets go of them, with an **Undo** for a moment in case it was a slip.

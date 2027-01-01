@@ -151,7 +151,7 @@ export const sandboxPartControls = {
       if (k === 'day') steps.push({ op: 'advance', ms: 864e5 });
       if (k === 'week') steps.push({ op: 'advance', ms: 6048e5 });
       if (!steps.length) { this._toast(T('sbx_w_nothing')); return; }
-      await this._sbxDo(async (e) => { for (const st of steps) { this._sbxRec(st); await sbxDoStep(e, st); } });
+      await this._sbxDo((e) => this._sbxPlay(e, steps));
       this._renderSbxCtl();
     },
     // what the automations change (the entities their calls reach), for how a device answers

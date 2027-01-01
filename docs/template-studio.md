@@ -217,7 +217,7 @@ on it as it is now.
 At the foot are two ways on, and neither needs the other:
 
 - **Save** keeps your change with the function's others, marked **Not deployed**, and closes the studio. It goes live when you press
-  [Deploy](edit.md#deploy) there. Until then you can discard it, or open the helper again and go on from it.
+  [Deploy](edit.md#deploy) on its board. Until then you can discard it, or open the helper again and go on from it.
 - **See what changes** keeps it too and opens the function's [Compare](compare.md): the helper as it is and as you made it, on your saved
   checks or on the past days. Change a template so that a time comes an hour later, and it says which light then comes on an hour later.
   **Back to Template Studio** goes on with it.

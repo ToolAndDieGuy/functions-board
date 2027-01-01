@@ -49,6 +49,7 @@ class Scenario:
         self.paused: dict[int, tuple[str, str] | asyncio.Future[None]] = {}  # a line → what waits there
         self.step_all, self.breaks = False, set()
         self.waited: list[float] | None = None
+        self.looks: list[dict[str, Any]] = []
 
     # ---- each has a loop of its own, so that what one waits for is nothing to another. Whoever asks for it holds the clock
     def _run(self, doing: Any) -> None:
@@ -110,8 +111,18 @@ class Scenario:
         for step in steps:
             if self.stage.need is not None:
                 return
-            self._run(self._step(step))
+            if step["do"] == "look":
+                self._look(step["id"])
+            else:
+                self._run(self._step(step))
             self.done.append(step)
+
+    def _look(self, eid: str | None) -> None:
+        """How it stood between two steps, for whoever decides from that what the next one was to be (compare.js: cmpOwnOut): how much had been written
+        down, the time, and one entity. Nothing is done, and nothing of the scenario is another for it."""
+        st = self.stage.hass.states.bare(eid) if eid in self.stage.rec.changed else None
+        gone = st is None and eid in self.stage.rec.changed
+        self.looks.append({"n": len(self.stage.rec.log), "now": round(self.clock * 1000), "state": None if st is None else {"state": st.state, "attributes": plain(st.attributes)}, **({"gone": True} if gone else {})})
 
     async def _step(self, step: Mapping[str, Any]) -> None:
         self.stage.rec.anew()
@@ -475,7 +486,7 @@ class Scenario:
                 "need": stage.need, "log": log[have:], "now": round(Clock.now * 1000), "changed": states, "reads": sorted(e for e, first in rec.reads.items() if first), "heard": sorted(rec.heard), "absent": sorted(rec.absent),
                 "dim": {e: [sorted(k), sorted(rec.sure.get(e, ()))] for e, k in rec.dim.items()}, "was_dim": {e: sorted(k) for e, k in rec.was_dim.items()}, "leaned": {e: sorted(k) for e, k in rec.leaned.items()}, "unanswered": sorted(rec.unanswered), "since": rec.since,
                 "pending": self.pending(), "paused": sorted(self.paused), "going": going, "halted": rec.halted, "reach": rec.reach, "zwave": [[d, i, v] for (d, i), v in stage.zwave.items()],
-                "unfollowed": stage.unfollowed, "broken": stage.broken, "without": stage.without, "worked": {e: told(st) for e, st in stage.worked.items()}, "lost": rec.lost, "waited": self.waited,
+                "unfollowed": stage.unfollowed, "broken": stage.broken, "without": stage.without, "worked": {e: told(st) for e, st in stage.worked.items()}, "lost": rec.lost, "waited": self.waited, "looks": self.looks,
                 "stumbled": [f"{said} ({why})" for said, why in rec.stumbled],
             }
         finally:
