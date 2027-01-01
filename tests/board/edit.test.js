@@ -86,8 +86,9 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
 
   // closed with changes: kept, and said so; opened again, they're there
   await fbq(page, '.drawer .dhead [data-act="close"]').click();
-  const kept = await el(page, (bb, k) => ({ bar: bb._$.dftbar.hidden ? '' : bb._$.dftbar.textContent, has: bb._tune.drafts.has(k), tag: !!bb._els.get(k).querySelector('.dfttag') }), K);
+  const kept = await el(page, (bb, k) => ({ bar: bb._$.dftbar.hidden ? '' : bb._$.dftbar.textContent, has: bb._tune.drafts.has(k), tag: !!bb._els.get(k).querySelector('.dfttag'), held: !!bb._tune.cur }), K);
   check('0.39.2 (0.24.0) closing with changes keeps them: the bar over the board says how many aren\'t deployed, and the box is marked', /3 changes not deployed/.test(kept.bar) && /See what changes/.test(kept.bar) && /Deploy/.test(kept.bar) && kept.has && kept.tag, kept);
+  check('0.39.2 ... and Edit has let go of what it had open', !kept.held, kept);
   await editBox(page, K);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].draft) || null), 8000);
   check('0.24.0 ... opened again, the changes are there', await el(page, (bb) => bb._tune.cur.items[0].draft.triggers[0].for === '00:10:00'), null);

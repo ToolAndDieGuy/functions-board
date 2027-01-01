@@ -5723,9 +5723,9 @@
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
   "find": "helper.availability, true), tw.on ? { on: tw.on } : {});",
   "replace": "helper.availability, true), {});",
-  "suite": "board-builders",
-  "only": "0.17.0 Recipes",
-  "expect": "0.36.12 Template Studio: a helper whose settings changed elsewhere"
+  "suite": "board-deploy",
+  "only": "0.39.2 a helper that is in no function",
+  "expect": "isn't saved over settings changed somewhere else since"
  },
  {
   "name": "router: a page the board doesn't have taken as one (0.37.0)",
@@ -8707,7 +8707,7 @@
   "replace": "        void g.leave;",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
-  "expect": "closing with unsaved changes keeps them"
+  "expect": "Edit has let go of what it had open"
  },
  {
   "name": "off: the automations on are counted as off (0.37.0)",
@@ -9375,9 +9375,9 @@
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
   "find": "if (entityId && named && named !== (tw.name0 || '').trim()) await",
   "replace": "if (false) await",
-  "suite": "board-studio",
-  "only": "0.37.0 Template Studio, mended",
-  "expect": "a helper.s new name is saved"
+  "suite": "board-deploy",
+  "only": "0.39.2 a helper that is in no function",
+  "expect": "Update saves it at once, its new name too"
  },
  {
   "name": "studio: the sandbox has no way back to it (0.37.0)",
@@ -30292,5 +30292,23 @@
   "suite": "board-deploy",
   "only": "a template changed in Template Studio",
   "expect": "a dot at its function in the list"
+ },
+ {
+  "name": "studio: an edit is put over settings changed since it opened (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "if (canon(form.values) !== canon(on)) throw",
+  "replace": "if (false) throw",
+  "suite": "board-builders",
+  "only": "0.17.0 Recipes",
+  "expect": "0.36.12 Template Studio: a helper whose settings changed elsewhere"
+ },
+ {
+  "name": "deploy: a helper's new name isn't deployed (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "if (w.named) await",
+  "replace": "if (false) await",
+  "suite": "board-studio",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "a helper.s new name is saved"
  }
 ]
