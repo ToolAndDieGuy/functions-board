@@ -32,6 +32,20 @@ SECRET_BITS = ["192.0.2.47", "616-555-0123", "sam@example.com", "https://bramble
 NOTE = "Spare key is under the bramblewood pot, alarm code 4321-alarm, call 616-555-0123"
 
 
+def _has(dump: str, code: str) -> bool:
+    """Whether a number is in the file, as a number of its own. (0.39.1) The file has times in it (when it was made, since when
+    something is watched), and among the digits of a time any four turn up: from 23:33 on the last of December 2026 every one had
+    9876 in it, for three hours."""
+    return re.search(rf"(?<!\d)(?<!\d\.){re.escape(code)}(?!\d)", dump) is not None
+
+
+def test_a_code_is_told_from_the_digits_of_a_time() -> None:
+    """0.39.1: what the tests below look for codes with."""
+    assert not _has('{"at": 1798760590044, "since": 1798760590.0422277, "to": 1798.9876}', "9876")
+    for leaked in ('{"code": 9876}', '{"code": "9876"}', '"canary-pass-9876"', '"the code is 9876."', '"x9876y"'):
+        assert _has(leaked, "9876"), leaked
+
+
 def test_network_is_off_in_these_tests() -> None:
     """B3: the backend suite runs with sockets blocked: any test whose code opens one fails (the test plugin
     checks after every test), so no test can pass by reaching out. Trying one here would fail this test, so it
@@ -274,7 +288,7 @@ async def test_anonymised_redacts_whatever_a_secret_key_holds(hass: HomeAssistan
     res = await ws.receive_json()
     assert res["success"], res
     dump = json.dumps(res["result"])
-    assert "7731" not in dump, dump[:600]
+    assert not _has(dump, "7731"), dump[:600]
     assert "180" in dump
 
 
@@ -380,7 +394,7 @@ async def test_anonymiser_covers_states_dot_compressed_ipv6_rtsps_and_recipe_sec
     assert res["success"], res
     dump = json.dumps(res["result"])
     assert "elspeth" not in dump.lower(), dump
-    assert "9876" not in dump and "secrethomewifi" not in dump.lower(), dump
+    assert not _has(dump, "9876") and "secrethomewifi" not in dump.lower(), dump
     assert "rtsps://" not in dump and "fe80::" not in dump, dump
     assert "12:30:00" in dump, dump
 
@@ -536,5 +550,6 @@ async def test_anonymiser_covers_credentials_in_urls_and_free_text(hass: HomeAss
     res = await ws.receive_json()
     assert res["success"], res
     dump = json.dumps(res["result"])
-    for canary in ("canaryuser", "canarypass", "cam-canary", "canarytoken9", "canary-host", "wilhelmina", "555-0142", "4417"):
+    for canary in ("canaryuser", "canarypass", "cam-canary", "canarytoken9", "canary-host", "wilhelmina", "555-0142"):
         assert canary not in dump.lower(), (canary, dump)
+    assert not _has(dump, "4417"), dump

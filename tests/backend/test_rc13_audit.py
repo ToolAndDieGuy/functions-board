@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from pathlib import Path
 
@@ -364,7 +365,8 @@ async def test_what_the_diagnostics_file_leaves_out(hass: HomeAssistant, tmp_pat
     h.board.checks.by_label = {h.label: [{"id": "c1", "name": "n", "steps": [], "start": {"input_text.gate": {"state": "97531"}, "person.a": {"state": "Greenhouse"}, "light.porch": {"state": "on"}, "sensor.t": {"state": "21.5"}}, "expect": [{"id": "input_text.gate", "state": "97531"}]}]}
     text = str(await async_build(hass, anonymise=True))
     for word in ("Marigold", "97531", "8642", "Greenhouse"):
-        assert word not in text, word
+        # (0.39.1: a number as one of its own: the digits of the file's own times can be any)
+        assert not re.search(rf"(?<!\d)(?<!\d\.){word}(?!\d)", text), word
     assert "21.5" in text and "'state': 'on'" in text
     assert "97531" in str(await async_build(hass, anonymise=False)), "asked as it is, it is as it is"
 

@@ -29012,6 +29012,22 @@
   "expect": "what can be done there is asked once, not by every search again"
  },
  {
+  "name": "diagnostics: what a key for secrets holds is sent as it is (0.39.1)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "        if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):\n            return \"[redacted]\"",
+  "replace": "        if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):\n            return v",
+  "suite": "backend",
+  "expect": "test_anonymised_redacts_whatever_a_secret_key_holds"
+ },
+ {
+  "name": "diagnostics: ... a code in a recipe too (0.39.1)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "                return v\n            return \"[redacted]\"",
+  "replace": "                return v\n            return v",
+  "suite": "backend",
+  "expect": "test_anonymiser_covers_states_dot_compressed_ipv6_rtsps_and_recipe_secrets"
+ },
+ {
   "name": "seek: what was found is cut down by the clock, though nobody has a time to keep (0.39.1)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
   "find": "o.shrink == null ? Infinity : ",
