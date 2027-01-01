@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.39.2 (2027-01-01)
+
+### Added
+
+- **Deploy.** What you change in Edit or Template Studio isn't live until you press **Deploy**, which makes all of a function's changes live
+  together, as one Undo. Until then they are kept with the function, whether you leave the screen, close the page or go on on your phone. A line over
+  the board says how many there are, with **Discard**, **See what changes** and **Deploy**, and each part that has some says **Not deployed**. Turning something on or
+  off, deleting a whole function, labels, Make this a setting, Replace and new helpers still happen at once.
+  ([Deploy](docs/edit.md#deploy))
+- **Compare has every change of the function that isn't deployed**, not only what is open in Edit.
+- **Compare works for template helpers**, and the other helpers made of settings pages. Change a template so that a time comes an hour later,
+  and it says that the light that goes by it comes on an hour later. Home Assistant's own core makes the helper both ways in the sandbox.
+  ([Compare](docs/compare.md))
+- **The sandbox runs with your changes that aren't deployed**, and says so, with **Run without them** beside it.
+
+### Changed
+
+- **Deploy is only for a function's changes together.** Edit on one automation, script or helper has **Save**, and so has the Compare opened from it. It keeps your
+  change with the function's others and goes back to the board, where the line over it has **Deploy**. Its count and Review are of that part alone; the function's own Edit
+  has all of them, with **Deploy**. ([Deploy](docs/edit.md#deploy))
+- **Deleting a part of a function waits for Deploy** too. Until then it says **To be deleted**, Compare and the sandbox run without it, and **Keep it** takes
+  it back. Deleting a whole function still happens once you confirm it. ([Deleting a part](docs/edit.md#deleting-a-part))
+- **Deploy asks first when it is known to break something**: a saved check that passes now and wouldn't any more, by name, or a delete that Undo can't bring back.
+  **See what changes** or **Deploy anyway**. Otherwise one press deploys, as before.
+- **Template Studio has Save and See what changes**, side by side. Save keeps the change with the function's others, and you no longer go through Compare to get there.
+  ([Template Studio](docs/template-studio.md))
+- **Compare says how long something is on at a time.** Over several days it added up every time a light was on and told that as one. Now it has the longest it is on at a
+  time, and a total is called that.
+- **What changed in a long template is shown**, not its first line twice.
+- **A button's press over MQTT is said in words.** Explore, saved checks and the sandbox said `MQTT zigbee2mqtt/…: {"action":"down_double"}`; now it is
+  the switch's name and the press, as in **Porch switch: double tap · down**. The message itself is in the timeline's small print, in a check's steps, and when you
+  point at it. A message that isn't clearly a press is shown as it was sent.
+- **Edit's changes go live with Deploy**, not with Save. Versions still save what runs, and **Save over** is there as before.
+- Two devices have the same changes: the one that was first stays, and the other board shows it and says so.
+- **Sort into functions keeps you there.** A group merged into a function, or imported, could open that function and take you away
+  from the rest you were sorting. Now the message has **Go there** instead. Only your very first import still opens what it made.
+
+### Fixed
+
+- **Compare hung on "Trying it on both versions…"** on a function with much going on, such as one with a CO2 sensor or a thermostat in it. It asked Home Assistant about each
+  recorded change by itself, thousands of them for one day. Now they are asked about together, and a day takes seconds. The same goes for replaying recorded history in the sandbox, going
+  back a step there, and doing a session again.
+- **Compare couldn't tell what came of a change after Home Assistant was restarted**, and said of automations nobody had touched that they were "another version at home before this". Which version there was before a restart
+  may not be known, and that was taken for another one that might still be running. Now it counts only for an automation with a delay or a wait that had been started shortly before, and it is said as what it is. One made from a blueprint is known across a restart too.
+- **An edited automation that listens for an event or a message could get an answer it shouldn't have**: where it isn't known which version the home had, what that one made nothing of isn't recorded anywhere, so Compare says it can't tell.
+- An automation that waits for something to stay as it is for a while, whatever that is, could start twice in the sandbox where its attributes had changed shortly before.
+- The reasons for **Can't tell** have an automation's name in quotes.
+- **Compare couldn't tell what came of a template that goes by the sun** (an hour more before sunset, say). In the sandbox the sun now says all that Home Assistant's own says at that time and place.
+
 ## 0.39.1 (2026-12-31)
 
 ### Changed

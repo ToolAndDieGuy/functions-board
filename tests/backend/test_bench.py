@@ -22,7 +22,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.functions_board import DATA_KEY
 from custom_components.functions_board.bench import host as host_module
 from custom_components.functions_board.bench.host import Host, copied
-from custom_components.functions_board.sources import async_sources
+from custom_components.functions_board.sources import async_sources, rule_with
 
 NOW = 1_770_000_000_000
 LAMP = {"triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to": "on"}], "actions": [{"action": "light.turn_on", "target": {"area_id": "hall"}}]}
@@ -597,3 +597,55 @@ async def test_what_the_recorder_wrote_down_was_a_change(hass: HomeAssistant, ho
     again = {"do": "set", "id": "binary_sensor.door", "state": "off", "attrs": {"n": 1}, "whole": True, **({"recorded": True} if recorded else {})}
     (out,) = await host.play("h", {"s": a_set({"automation.a": one}, states)}, [{"set": "s", "steps": [again, {"do": "advance", "ms": 5000}, {"do": "set", "id": "sensor.t", "state": "21"}]}])
     assert "notify.mark" in [e.get("svc") for e in out["log"]] and (out["since"] is None) is sure, (out["since"], out["log"])
+
+
+async def test_a_look_on_the_way_changes_nothing(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.2) What a scenario came to at each step, asked for at once: how far its log was, the time and the state, and the run is the same as without."""
+    one = {"triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to": "on"}], "actions": [{"delay": 30}, {"action": "light.turn_on", "target": {"entity_id": "light.x"}}]}
+    sets, steps = {"s": a_set({"automation.a": one}, {"binary_sensor.door": {"state": "off"}, "light.x": {"state": "off"}})}, [*OPEN, {"do": "advance", "ms": 40000}]
+    look = {"do": "look", "id": "light.x"}
+    bare, seen = await host.play("h", sets, [{"set": "s", "steps": steps}, {"set": "s", "steps": [look, *(x for st in steps for x in (st, look)), {"do": "look", "id": None}]}])
+    assert seen["log"] == bare["log"] and (seen["now"], seen["changed"]) == (bare["now"], bare["changed"]) and bare["looks"] == []
+    at = seen["looks"]
+    assert [x["now"] - NOW for x in at] == [0, 0, 40000, 40000] and [(x["state"] or {}).get("state") for x in at] == [None, None, "on", None], at
+    assert at[0]["n"] < at[1]["n"] < at[2]["n"] == at[3]["n"] == len(seen["log"]), at
+
+
+async def test_a_helper_as_it_would_be_saved(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.2) A helper's settings that aren't saved yet: the sandbox has Home Assistant make the helper of them, beside the one that is saved, and each
+    begins as its own settings make it. What the form doesn't ask stays, and nothing of the home's is changed."""
+    for e, s in {"sensor.a": "18", "sensor.b": "30", "light.x": "on", "light.y": "off"}.items():
+        hass.states.async_set(e, s)
+    made = {
+        "sensor.late": ("template", {"name": "Late", "template_type": "sensor", "state": "{{ states('sensor.a') | int + 1 }}", "additional_options": {"availability": "{{ has_value('sensor.a') }}"}}),
+        "light.both": ("group", {"name": "Both", "group_type": "light", "entities": ["light.x"], "all": False, "hide_members": False}),
+        "sensor.top": ("min_max", {"name": "Top", "type": "max", "round_digits": 0, "entity_ids": ["sensor.a"]}),
+        "binary_sensor.hot": ("threshold", {"name": "Hot", "entity_id": "sensor.a", "upper": 25.0, "lower": None, "hysteresis": 0.0}),
+        "sensor.rise": ("derivative", {"name": "Rise", "source": "sensor.a", "round": 1, "time_window": {"seconds": 0}, "unit_time": "h"}),
+    }
+    entries = {}
+    for eid, (domain, options) in made.items():
+        entries[eid] = MockConfigEntry(domain=domain, title=options["name"], options=options, version=1)
+        entries[eid].add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entries[eid].entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get(eid) is not None, (eid, hass.states.async_entity_ids())
+    edits = {
+        "sensor.late": ({"state": "{{ states('sensor.b') | int + 60 }}"}, ["state", "additional_options"]),
+        "light.both": ({"entities": ["light.x", "light.y"], "all": True, "hide_members": False}, ["entities", "all", "hide_members"]),
+        "sensor.top": ({"type": "max", "round_digits": 0, "entity_ids": ["sensor.a", "sensor.b"]}, ["entity_ids", "type", "round_digits"]),
+        "binary_sensor.hot": ({"entity_id": "sensor.a", "upper": 15.0, "hysteresis": 0.0}, ["entity_id", "upper", "lower", "hysteresis"]),
+    }
+    was = {eid: dict(e.options) for eid, e in entries.items()}
+    got = {eid: rule_with(hass, eid, *e) for eid, e in edits.items()}
+    assert got["sensor.late"]["saved"]["entities"] == ["sensor.a"] and got["sensor.late"]["edited"]["entities"] == ["sensor.b"]
+    assert "additional_options" not in got["sensor.late"]["edited"]["rule"]["options"] and got["sensor.late"]["edited"]["rule"]["options"]["template_type"] == "sensor"
+    assert rule_with(hass, "sensor.rise", {}, []) is None and rule_with(hass, "sensor.a", {}, []) is None  # (one whose value comes of what has been; no helper)
+    is_ = {}
+    for side in ("saved", "edited"):
+        what = a_set({}, derived={eid: {"rule": g[side]["rule"], "reads": g[side]["entities"]} for eid, g in got.items()}, anew=sorted(got))
+        (out,) = await host.play(side, {side: what}, [{"set": side, "steps": [], "render": [{"t": f"{{{{ states('{eid}') }}}}", "v": {}} for eid in edits]}])
+        assert "error" not in out and not out["lost"] and not out["without"], out
+        is_[side] = [str(r.get("r")) for r in out["rendered"]]
+    assert is_ == {"saved": [hass.states.get(eid).state for eid in edits], "edited": ["90", "off", "30.0", "on"]}
+    assert was == {eid: dict(e.options) for eid, e in entries.items()} and hass.states.get("sensor.late").state == "19"

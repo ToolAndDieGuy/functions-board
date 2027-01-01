@@ -305,6 +305,9 @@ them.
   rows (`area`, `dcs`, `ints`; a device has its entities' classes and platforms). **Whose a piece is**: `_homeOf(key,
   but)` (`ui/functions.js`: its own label or its device's, other than this function) for outside and related boxes
   (tooltip, `aria-label`, the list's `.olhome` tag, the panel's "Belongs to" with a `go` to that piece).
+- **Sorting isn't left by itself** (0.39.2): `_mgrImport` and `_mgrLabelsAdd` open a function only when the board had none before
+  (`first`: the welcome's import). They went by `!this._model`, which is also so whenever the page was opened from Home, a link or a
+  reload. The message has Go there. Pick items still goes to the function added to: that is one job, done.
 - **One home for a piece unless chosen** (0.39.0b5, the soft rule; the maintainer's). `_label(id, label, add, withCat,
   rec, opt)` (`ui/functions.js`): added, a piece loses the labels of the other functions it has itself (`_ownFns`; a
   label on its device isn't its own to lose) unless `opt.keep`; it answers `from`. `_labelMany` and `_importGroup`

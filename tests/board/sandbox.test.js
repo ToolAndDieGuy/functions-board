@@ -545,6 +545,28 @@ test('0.11.2 the sandbox: replay a period from history, and how it compares with
   check('0.11.2 ... and can be saved as a check (Save as a check is on)', await D((b) => !b._$.drawer.querySelector('[data-act="chk-save"]').disabled));
 });
 
+test('0.39.2 the sandbox: a recorded day with much in it is played in a few questions, and gone back in as the one thing it was', async ({ browser, fake }) => {
+  const { page } = await imported(browser);
+  await openFn(page, /garage/i);
+  fake.history = (from) => ({ 'cover.garage_door': Array.from({ length: 120 }, (_, i) => ({ s: i % 2 ? 'open' : 'closed', ...(i ? {} : { a: { friendly_name: 'Garage Door' } }), lu: from / 1000 + i * 170 })) });
+  let asked = 0;
+  const ws0 = fake.ws;
+  fake.ws = async (m) => { if (m.type === 'functions_board/bench') asked += m.plays.length; return ws0.call(fake, m); };
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbhist').waitFor({ timeout: 10000 });
+  await el(page, (b) => { b._$.drawer.querySelector('.sbhist').value = 'h6'; });
+  asked = 0;
+  await fbq(page, '.drawer [data-act="sbx-history"]').click();
+  await until(() => el(page, (b) => (b._sbx && b._sbx.hist && !b._sbx.busy) || null), 30000);
+  const got = () => el(page, (b) => ({ sets: b._sbx.rec.steps.filter((x) => x.op === 'set').length, door: b._sbx.eng.shown('cover.garage_door').state, acts: (b._sbx.acts || []).length, failed: b._sbx.failed || '' })), r = Object.assign({ asked }, await got());
+  check('0.39.2 a recorded day is played in a few questions (it was one for every change)', r.asked <= 4 && r.sets === 119 && r.door === 'open' && r.acts === 1, r);
+  asked = 0;
+  await el(page, (b) => b._sbxRewind(b._sbx.rec.steps.length));
+  const r2 = Object.assign({ asked }, await got());
+  check('0.39.2 ... and played again it is one thing still, in as few', r2.asked <= 4 && r2.sets === 119 && r2.door === 'open' && r2.acts === 1 && !r2.failed, r2);
+});
+
 test('0.11.2 the sandbox: a notification\'s buttons to press, and the messages Zigbee2MQTT and Frigate send', async ({ browser, fake }) => {
   const { page } = await imported(browser);
   const garage = await openFn(page, /garage/i);

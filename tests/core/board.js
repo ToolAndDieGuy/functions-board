@@ -38,6 +38,16 @@ class Board {
   async _step(act, keys) { const b = this.$(`.tools [data-act="${act}"], .bar [data-act="${act}"]`).first(); if ((await b.count()) && (await b.isVisible())) await this._done(b.click()); else await this._done(this.page.keyboard.press(keys)); }
   // the steps Undo and Redo would take, by what they say
   async steps() { const t = async (a) => { const b = this.$(`[data-act="${a}"]`).first(); return (await b.isEnabled()) ? b.getAttribute('title') : null; }; return { undo: await t('undo'), redo: await t('redo') }; }
+  // a template helper's template written over in Template Studio, and the studio's button
+  async studio(id, text) {
+    await this.pick(id); await this._click('.drawer [role="tab"]:has-text("Edit")'); await this._click('.drawer [data-act="tw-from-box"]');
+    await this._done(this.$('.twdlg textarea[name="tw_cstate"]').fill(text));
+    await this._click('.twdlg [data-act="tw-see"]');
+  }
+  // what it would do has been looked at: Save, there
+  async keepStudio() { await this._click('.drawer [data-act="tune-keep"]'); }
+  // the line over the board: what isn't deployed yet (null: nothing)
+  notDeployed() { return this._text('.dftbar .dfw'); }
   canUndo() { return this.$('[data-act="undo"]').first().isEnabled(); }
 
   // ---- the toolbar's Pause, Resume and the choices between
@@ -61,6 +71,8 @@ class Board {
   async deleteItem(id) { await this.more(id, /^Delete/); return this.dialog(); }
   async deleteFunction({ items = true } = {}) { await this._click('.title [data-act="fn-menu"]'); await this.choose(items ? 'Delete function and its items' : /^Delete function…$/); return this.dialog(); }
   async yes() { await this._click('.modal [data-act="del-go"]'); }
+  // (0.39.2) a piece deleted waits with the function's other changes: Deploy, on the bar or at the foot of Edit while that is open, and yes to what it asks where something can't be undone
+  async deploy() { const keep = this.$('.drawer [data-act="tune-keep"]'); if (await keep.count() && await keep.isVisible() && await keep.isEnabled()) await this._click('.drawer [data-act="tune-keep"]'); await this._click('.dftbar:not([hidden]) [data-act="tune-save"]:visible, .drawer .tfoot [data-act="tune-save"]:visible'); const ask = this.$('.modal [data-act="dft-go"]'); if (await ask.count() && await ask.isVisible()) await this._done(ask.click()); }
   async renameFunction(to) { await this._click('.title [data-act="fn-menu"]'); await this.choose(/^Edit/); await this.$('.modal input[name="name"]').fill(to); await this._click('.modal .fbb-primary'); }
   // the rows of a dialog that has a list to tick
   rows() { return this.$('.modal .drow').evaluateAll((l) => l.map((r) => ({ name: (r.querySelector('b') || r).textContent, says: r.textContent.replace(/\s+/g, ' ').trim(), on: r.querySelector('input').checked, off: r.querySelector('input').disabled }))); }

@@ -293,7 +293,25 @@ export const removalPart = {
       };
       this._history(this._rec().wrap(def));
     },
+    // items deleted as part of a change set (a function with its items, a Deploy), by the item engine → what it gave, and step: whoever keeps the set as an
+    // undo step puts that there (kept), for Undo's own words. map: the ids things made again in the same set have now
+    async _delInto(rec, plan, o, map) {
+      const r = await this._deleteItems(plan, o), step = { kept: null }, items = r.done;
+      // (0.37.2, a review: R5) whatever of them didn't come back keeps this step in Undo (Undo again puts back only
+      // those), while the rest of Undo goes on and the function comes back. Before, the error was caught and the step
+      // taken as undone: the next Undo acted on an unrelated change
+      if (items.length) {
+        rec.note({
+          check: (dir) => this._delCheck(items, dir),
+          undo: async () => { try { const said = await this._undoDelete(items, map); if (said && step.kept) step.kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },
+          redo: () => this._redoDelete(items, !!this._confirmStep),
+        });
+      }
+      return Object.assign(r, { step });
+    },
     async _runItemDelete(d) {
+      // (0.39.2) in a function: it waits for Deploy with the rest of what is changed there
+      if (d.home) { await this._draftDelete(d.plan[0], d.home); return; }
       const p = d.plan[0], label = d.label;
       const { done, failed } = await this._deleteItems(d.plan, { cause: 'item', label });
       if (!done.length) { this._toast(T('could_not_delete', { failed: failed.join('; ') })); return; }
@@ -317,22 +335,12 @@ export const removalPart = {
       await this._savedNow();
       const rec = this._rec(), cur = () => rec.idOf(label);
       // (the step this makes, however it ends: Undo's own words are put on it)
-      let items = [], kept = null;
+      let items = [], kept = null, step = {};
       // 1. the items, when asked
       if (d.withItems && d.plan.length) {
-        const r = await this._deleteItems(d.plan, { cause: 'function', label });
-        items = r.done;
+        const r = await this._delInto(rec, d.plan, { cause: 'function', label }, (x) => rec.idOf(x));
+        items = r.done; step = r.step;
         if (r.failed.length) this._toast(T('some_items_could_not_be', { failed: r.failed.join('; ') }));
-        // (0.37.2, a review: R5) whatever of them didn't come back keeps this step in Undo (Undo again puts back only
-        // those), while the rest of Undo goes on and the function comes back. Before, the error was caught and the step
-        // taken as undone: the next Undo acted on an unrelated change
-        if (items.length) {
-          rec.note({
-            check: (dir) => this._delCheck(items, dir),
-            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },
-            redo: () => this._redoDelete(items, !!this._confirmStep),
-          });
-        }
       }
       // 2. the label (Home Assistant takes it off every entity, device and area)
       // (0.36.11, J04) if that fails, the function stays as it is, but its items above are deleted all the same: that
@@ -342,6 +350,7 @@ export const removalPart = {
       try { await rec.registry('label', 'delete', { label_id: label }, { strip: true, ours }); } catch (e) {
         // (0.37.2, R6) no answer came, and whether the label went couldn't be read: its step is kept with the rest
         kept = this._keep(rec, { label, text: e && e.code === 'unknown_outcome' ? T('delete', { name }) : T('fn_del_items_step', { count: P('n_items', items.length), name }) });
+        step.kept = kept;
         if (kept) this._store.changed('cfg:');
         this._toast(items.length ? T('fn_del_part', { count: P('n_items', items.length), name, e: errText(e) }) : T('could_not_delete_2', { message: errText(e) }), items.some((p) => p.undo) ? [{ text: T('undo'), fn: this._undoLast() }] : []);
         return;
@@ -372,6 +381,7 @@ export const removalPart = {
         },
         onRedo: () => this._loadRegistries(),
       });
+      step.kept = kept;
       await this._loadRegistries();
       this._renderList();
       // (0.37.0) deleted from a page (Home's column), the page stays; with no functions left there is no Home

@@ -51,6 +51,7 @@ from .fnlog import FunctionLog
 from .heard import Heard
 from .setaside import SetAside
 from .tplwatch import TemplateWatch
+from .undeployed import Undeployed
 from .versions import Versions
 from .const import (
     BOARD_FILE,
@@ -126,6 +127,8 @@ class BoardData:
     asked: set[str] = field(default_factory=set)
     # (0.39.0) what people set aside across the home (setaside.py): the one list of it
     aside: SetAside | None = None
+    # (0.39.2) what is edited on the board and not deployed yet (undeployed.py)
+    undeployed: Undeployed | None = None
     # (0.39.0) what was changed about each function, and what its checks said (fnlog.py)
     log: FunctionLog | None = None
     heard: Heard | None = None
@@ -286,6 +289,8 @@ async def _load(hass: HomeAssistant, board: BoardData) -> None:
     await log.async_load()
     board.aside = aside = SetAside(hass)
     await aside.async_load()
+    board.undeployed = edits = Undeployed(hass, lambda: board.notify(hass, {"what": "undeployed", "client": ""}))
+    await edits.async_load()
     board.tplwatch = watch = TemplateWatch(hass, aside)
     await watch.async_load()
     board.heard = heard = Heard(hass)
@@ -410,6 +415,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.tplwatch.start()
     if board.aside:
         board.aside.start()
+    if board.undeployed:
+        board.undeployed.start()
     if board.log:
         board.log.stop()
         board.log.start()
@@ -494,6 +501,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.tplwatch.stop()
     if board.aside:
         board.aside.stop()
+    if board.undeployed:
+        board.undeployed.stop()
     if board.log:
         board.log.stop()
     if board.heard:
@@ -520,7 +529,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     board.removed = True
     if entry.options.get(CONF_ON_DELETE, ON_DELETE_KEEP) != ON_DELETE_DELETE or hass.config_entries.async_entries(DOMAIN):
         return
-    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "setaside", "log", "heard", "kept"]
+    names = ["", "checks", "nodered", "snapshots", "snapshots.items", "tplwatch", "setaside", "undeployed", "log", "heard", "kept"]
     names += board.versions.store_names() if board.versions else ["versions"]
     names.append("pause")
     gone = await remove_all(hass, names)

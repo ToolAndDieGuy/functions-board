@@ -23,7 +23,7 @@ export function evidenceReason({ asked, gaps }, nameOf) {
     const what = g.what || '';
     const text = { cut: () => T('chk_gap_cut', { what }), action: () => T('chk_gap_action', { name }), vague: () => T('chk_gap_vague', { name, what }), field: () => T('chk_gap_field', { name, what }), answer: () => T('chk_gap_answer', { what }), halted: () => T('chk_gap_halted'),
       missing: () => T('chk_gap_missing', { name }), broken: () => T('chk_gap_broken', { name, e: what }), trigger: () => T('chk_gap_trigger', { name }), unknown: () => T('chk_gap_unknown'), uncaptured: () => T('chk_gap_uncaptured', { what }), unsaid: () => T('chk_gap_unsaid', { what }), handed: () => T('chk_gap_handed', { name, what }), absent: () => T('chk_gap_absent', { what }), waiting: () => T('chk_gap_waiting', { name }), midrun: () => T('chk_gap_midrun', { name }),
-      edited: () => T('chk_gap_edited', { name }), order: () => T('chk_gap_order', { name, what: nameOf ? nameOf(what) : what }) }[g.why] || (() => T('chk_gap_other'));
+      edited: () => T('chk_gap_edited', { name }), untold: () => T('chk_gap_untold', { name }), order: () => T('chk_gap_order', { name, what: nameOf ? nameOf(what) : what }) }[g.why] || (() => T('chk_gap_other'));
     unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
   } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
   return unsure || null;
@@ -46,10 +46,11 @@ export function runEvidence(eng, { states = eng.real, name, need = [], extra = [
   extra.forEach((g) => gap(g.why, g));
   if (gaps.some((g) => g.why === 'broken') || extra.length) from(0, eng.t0);
   // what it read while there was no such thing, neither in the scenario nor in the home (by whatever reads: a condition, a template, a trigger)
-  const gone = new Set(eng.absent);
+  // (0.39.2: but for what this is tried without, which is to be deleted. That it isn't there is known, and what Home Assistant does then is what comes of it)
+  const without = new Set((eng.o && eng.o.gone) || []), gone = new Set([...eng.absent].filter((id) => !without.has(id)));
   need.forEach((id) => { if (!states[id] && !eng.changed.has(id)) { gone.add(id); from(0, eng.t0); } });
   // (0.39.0b16) ... and what it told to do something: Home Assistant passes over what isn't there, and so what was to come of it isn't known
-  eng.log.forEach((e) => { if (e.absent) { gone.add(e.key); ends(e); } });
+  eng.log.forEach((e) => { if (e.absent && !without.has(e.key)) { gone.add(e.key); ends(e); } });
   if (gone.size) gap('absent', { what: gapNames([...gone], name), ids: [...gone] });
   // (0.39.0b16) unsaid(id, k): is this part of what it began as one that an earlier version kept nothing of (since when it was so, an attribute that may have
   // been left out)? Where that is all that something went by, the check can be recorded again to have it

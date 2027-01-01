@@ -214,7 +214,8 @@ Undo takes it back.
 ## Deleting
 
 - **More → Delete** on an automation, script, scene or helper deletes it from Home Assistant. The dialog lists what
-  uses it first, grouped by function ("These use it, and will refer to something that's gone").
+  uses it first, grouped by function ("These use it, and will refer to something that's gone"). In a function it then
+  [waits for Deploy](edit.md#deleting-a-part), so you can see what happens without it first.
 - **⋮ → Delete function…** deletes the function's label and layout. The items stay, without the label.
 - **⋮ → Delete function and its items…** also deletes its automations, scripts and helpers, but never one that's
   shared: a piece that's also in another function, or used by something outside this one, stays and says why.

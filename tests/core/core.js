@@ -179,6 +179,16 @@ class Core extends FakeHA {
     await this.push();
     await this.settled();
   }
+  // a helper made of settings pages, as somebody makes one under Settings: its form's answers one after the other; put into a function. How one is now
+  async helperOf(domain, answers, entity_id, fn) {
+    let f = await this.api('POST', 'config/config_entries/flow', { handler: domain });
+    f = await this.api('POST', `config/config_entries/flow/${f.flow_id}`, { next_step_id: answers[0] });
+    for (const a of answers.slice(1)) f = await this.api('POST', `config/config_entries/flow/${f.flow_id}`, a);
+    if (f.type !== 'create_entry') throw new Error('the helper was not made: ' + JSON.stringify(f));
+    await this.settled();
+    await this.conn.ask({ type: 'config/entity_registry/update', entity_id, labels: [this.labelOf[fn]] }); await this.settled();
+  }
+  async stateOf(entity_id) { return (await this.conn.ask({ type: 'get_states' })).find((s) => s.entity_id === entity_id) || null; }
   // time gone by in Home Assistant: everything due by then, run
   async later(seconds) { await this.host.ask('later', { seconds }); await this.settled(); }
   // what Home Assistant has stored for an automation or script, and storing one as its own editor does

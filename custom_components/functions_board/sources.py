@@ -34,9 +34,11 @@ import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant, split_entity_id, valid_entity_id
+from homeassistant.exceptions import TemplateError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.script_variables import ScriptVariables
+from homeassistant.helpers.template import Template, is_template_string
 from homeassistant.loader import async_get_integrations, async_get_loaded_integration
 
 
@@ -414,6 +416,63 @@ def _follows(hass: HomeAssistant, domain: str, entity: Any) -> dict[str, Any] | 
     found = sorted(_named_entities(hass, er.async_get(hass), entity.entity_id, [options, *held], False))
     clock = BY_CLOCK.get(platform) or any(options.get(k) for k in ("max_age", "max_sub_interval")) or bool(getattr(entity, "_samples_max_age", None) or getattr(entity, "_max_sub_interval", None)) or not found
     return {"kind": "follows", "by": platform, "entities": found, "keeps": True, **({"clock": clock} if clock else {})}
+
+
+# (0.39.2) A helper whose settings are edited and not saved yet can be tried where Home Assistant makes the same of it from its settings alone
+TRIED = {*ENTRIES, "min_max", "threshold"}
+# (what a form left empty is saved as, where that isn't left out)
+_EMPTY: dict[str, dict[str, Any]] = {"threshold": {"lower": None, "upper": None}}
+
+
+def rule_with(hass: HomeAssistant, entity_id: str, values: dict[str, Any], fields: Iterable[str]) -> dict[str, Any] | None:
+    """(0.39.2) A helper made in the UI as it is saved, and as it would be with these values in its options form: { saved, edited }, each as
+    `async_sources` hands one over ({ rule, entities, domains, all }). None: it can't be made from its settings.
+
+    fields: what the form asks. One it has no value for is taken out, as Home Assistant does; an option the form doesn't ask stays."""
+    reg = er.async_get(hass)
+    entry = reg.async_get(entity_id)
+    conf = hass.config_entries.async_get_entry(entry.config_entry_id) if entry is not None and entry.config_entry_id else None
+    if conf is None or conf.domain not in TRIED:
+        return None
+    # (one that was told something, a thermostat's mode or a switch with no template for its state, goes on from how the home has it)
+    keeps = bool((rule_of(hass, entity_id) or {}).get("keeps", ENTRIES.get(conf.domain, False)))
+    asked, now = set(fields), dict(conf.options)
+
+    def of(options: dict[str, Any]) -> dict[str, Any]:
+        plain = _json_safe(options)
+        reads = _template_reads(hass, entity_id, plain) if conf.domain == "template" else {"entities": [], "domains": [], "all": False}
+        found = sorted({*reads["entities"], *_named_entities(hass, reg, entity_id, plain, True)})
+        rule = {"kind": "entry", "domain": conf.domain, "id": conf.entry_id, "title": conf.title, "version": [conf.version, conf.minor_version], "options": plain, "entities": found, "keeps": keeps}
+        return {**reads, "entities": found, "rule": rule}
+
+    return {"saved": of(now), "edited": of({**_EMPTY.get(conf.domain, {}), **{k: v for k, v in now.items() if k not in asked}, **values})}
+
+
+def _template_reads(hass: HomeAssistant, entity_id: str, options: Any) -> dict[str, Any]:
+    """What the templates in these settings listen to, as things are now: Home Assistant's own answer."""
+    entities: set[str] = set()
+    domains: set[str] = set()
+    every = False
+
+    def walk(value: Any) -> None:
+        nonlocal every
+        if isinstance(value, dict):
+            for v in value.values():
+                walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+        elif isinstance(value, str) and is_template_string(value):
+            try:
+                info = Template(value, hass).async_render_to_info({"this": hass.states.get(entity_id)})
+            except TemplateError:  # (it isn't one: Home Assistant says so on the bench, and the helper isn't known there)
+                return
+            entities.update(info.entities)
+            domains.update(info.domains, info.domains_lifecycle)
+            every = every or info.all_states or info.all_states_lifecycle
+
+    walk(options)
+    return {"entities": sorted(entities - {entity_id}), "domains": sorted(domains), "all": bool(every)}
 
 
 def _tpl(value: Any) -> str | None:

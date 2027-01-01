@@ -1,4 +1,4 @@
-style {200234 chars, #d692f6d4}
+style {201477 chars, #7b679186}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -140,6 +140,7 @@ div.board.m-panel.onpage.pc
         button.pause.sec data-act="pause" data-mode="pause" data-sig="pause/3/3/0/on//" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
+    div.dftbar aria-label="Changes not deployed" hidden role="region"
     div.stage
       div.vp style="background-size: # #; background-position: # #;"
         div.world style="transform: translate(#, #) scale(#);"
@@ -533,6 +534,8 @@ Related, not in this function. Select it to add it."
                 span | Try in sandbox
             div.dftr
               span.dreason | Answer the questions to make it first.
+              button.fbb.fbb-secondary data-act="tw-see" disabled hidden title="What your change would do, before you save it" type="button"
+                span | See what changes
               button.fbb.fbb-primary aria-describedby="fbdlgwhy" data-act="tw-save" disabled type="button"
                 span | Save helper
       div.toast aria-live="polite" hidden role="status" style="left: #; max-width: #; bottom: #;"

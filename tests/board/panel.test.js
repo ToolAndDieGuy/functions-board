@@ -442,8 +442,8 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   await el(page, (b) => b._menuEl.querySelector('[data-act="tune-on"]').click());
   await until(() => el(page, (b) => b._tuneDirty(b._tune.cur.items[0]) || null), 5000);
   await el(page, (b, k) => { b._select(k); b._inspShow(); }, D);
-  const u1 = await el(page, (b) => ({ mode: b._dw.state && b._dw.state.mode, key: b._dw.state && b._dw.state.key, toast: b._$.toast.textContent }));
-  check('0.37.0 Tune with changes not saved keeps the panel, and says why', u1.mode === 'tune' && u1.key === K && /not saved|unsaved|Save or discard/i.test(u1.toast), u1);
+  const u1 = await el(page, (b, k) => ({ key: b._insp && b._insp.key, kept: b._tune.drafts.has(k), bar: b._$.dftbar.hidden ? '' : b._$.dftbar.textContent }), K);
+  check('0.39.2 (0.37.0) Edit with changes in hand gives way to another box selected: they are kept, and the bar says so', u1.key === D && u1.kept && /1 change not deployed/.test(u1.bar), u1);
   check('0.37.0 The panel follows the selection: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
   await ctx.close();
 });

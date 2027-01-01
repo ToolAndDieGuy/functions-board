@@ -30,8 +30,9 @@ Edit was called Tune before 0.37.0. What was **Edit** then (Home Assistant's edi
   - [Make it fixed again](#make-it-fixed-again)
 - [Review](#review)
 - [Try in sandbox](#try-in-sandbox)
-- [Save](#save)
-- [Changes not saved yet](#changes-not-saved-yet)
+- [Deploy](#deploy)
+- [Deleting a part](#deleting-a-part)
+- [Changes not deployed yet](#changes-not-deployed-yet)
 - [What Edit doesn't do](#what-edit-doesnt-do)
 
 ## Opening Edit
@@ -101,7 +102,7 @@ shows for the step **as it is written now**:
   "This condition stopped the automation 4 times". That comes from the integration's own record of each stop, not from the
   history. It counts from when the automation was last changed if that is within the week (and says so). The record holds the last
   few hundred stops of an automation: where it goes back less than a week, the count says since when. It is said of
-  the condition as it is saved: change or move it and the count goes until you save.
+  the condition as it is saved: change or move it and the count goes until you deploy.
 
 Change the wait or the threshold and the line changes as you type, before anything is saved: make a wait longer than the
 thing ever lasts and it says so.
@@ -120,7 +121,7 @@ Everything else that can be changed is one click away. **Add a value not listed�
   (a message, a title, an option, an effect), each said by its step.
 
 Pick one and its control appears in its step's sentence. It stays for as long as the page is open. To keep it there
-for good, **pin it**. A value you changed stays in view until it's saved or discarded.
+for good, **pin it**. A value you changed stays in view until it's deployed or discarded.
 
 ## Pinning a value or a step
 
@@ -140,8 +141,8 @@ control, a step as a module that opens to Home Assistant's editor there.
 - A pin follows its step by what the step is (its name, or what kind of step it is and what it acts on: its entities,
   devices, areas, floors and labels), so it stays on the right value when steps are added or moved and values change.
   When you change what a step is in its editor (pick another entity, say), its pins are shown going with it, and are
-  written when you save, together with the change: in every function that pins it, and the presets that hold its
-  values too. Discard leaves them as they were; Undo of the save puts them back, whichever function is open then.
+  written when you deploy, together with the change: in every function that pins it, and the presets that hold its
+  values too. Discard leaves them as they were; Undo of the deploy puts them back, whichever function is open then.
 - Two steps exactly alike can't be pinned apart: their pins are off and say so, until you give one a name (an alias) in
   Home Assistant's editor. Two steps alike but for the area, floor or label they act on are two steps, each with its
   own pin. A pin made before 0.37.3 on such a step is moved, the first time the part is read, to the step it still
@@ -157,12 +158,12 @@ an if or a repeat opens with the steps inside it.
 
 - **Opening a step changes nothing.** Only what you do in it counts.
 - The step comes up as it opens, so you see it from its first field, on a phone too.
-- What you change is put in that step's place as your unsaved change. The count beside **Save** goes up, and
+- What you change is put in that step's place as a change that isn't deployed. The count beside **Save** goes up, and
   [Review](#review) says it.
 - A step you changed there is written as Home Assistant's editor writes it today (an entity as a list, say). Steps you
   didn't open are saved exactly as they were read.
 - **Done** under the step (or Home Assistant's own arrow on it) closes it back to its sentence.
-- Deleted or duplicated from Home Assistant's own menu on the step, it is deleted or duplicated in your unsaved changes.
+- Deleted or duplicated from Home Assistant's own menu on the step, it is deleted or duplicated in your changes.
 
 It is Home Assistant's editor, so it follows Home Assistant: a new kind of trigger or a changed field shows up here when
 it does there. If it can't be loaded, the step says so, and **Open in Home Assistant** still works.
@@ -175,7 +176,7 @@ it does there. If it can't be loaded, the step says so, and **Open in Home Assis
 - A step with others beside it has a **grip** at its start: drag it up or down among them. A line shows where it will
   go. (A step moves within its own list: a trigger among the triggers, a step of an if among that if's steps.)
 
-All of it is your unsaved change until you save: **Review** lists steps added and removed, **Try in sandbox** runs the
+None of it is live until you deploy: **Review** lists steps added and removed, **Try in sandbox** runs the
 function with them, and **Discard changes** takes them all back.
 
 ## A step's menu
@@ -210,7 +211,7 @@ An automation made from a blueprint has no steps of its own to change: they are 
 - **What it does**: the blueprint filled in with the inputs as they are now, by Home Assistant itself, as the same
   sentences any automation reads as. Change an input and it is read again a moment later. It is shown, not changed;
 - **Take control…**: makes it an automation of its own. It asks first. The steps shown are saved into
-  the automation (your unsaved input changes included), its name and description stay, and it is no longer tied to
+  the automation (your input changes that aren't deployed included), its name and description stay, and it is no longer tied to
   the blueprint, so a later change to the blueprint won't reach it. Then every step can be changed here. It is what
   **Take control** in Home Assistant's own editor does, with one difference: the toolbar's **Undo** puts the blueprint
   back.
@@ -222,7 +223,7 @@ An automation made from a blueprint has no steps of its own to change: they are 
   through Home Assistant's own helper update.
 - **A helper set up through a form** (a template, a group, a min/max, a threshold, a derivative, a utility meter and
   the like): **Home Assistant's own options form for it**, in the panel, with the same fields and the same words as
-  **Settings → Devices & services → Helpers → Options**. Opening it changes nothing; **Save** answers that form, as one
+  **Settings → Devices & services → Helpers → Options**. Opening it changes nothing; deployed, it answers that form, as one
   step for the toolbar's **Undo**, and only over what was read. It has no Try in sandbox. A helper whose options are
   on more than one page says so and is opened in Home Assistant. The function's own Edit doesn't list these helpers:
   each is edited in its own panel.
@@ -230,7 +231,7 @@ An automation made from a blueprint has no steps of its own to change: they are 
 ## The function's Edit
 
 **Edit** in the toolbar is the function's own: the steps and values you care about, from all its automations, scripts
-and helpers, in one place. Change what you need, try it in the sandbox, save. It is never empty:
+and helpers, in one place. Change what you need, try it in the sandbox, deploy. It is never empty:
 
 - **Pinned**: what you pinned, under the part it's in (or in groups of your own). A pinned **value** is in its step's
   sentence with its pin pressed. A pinned **step** is a module: its sentence with its values, and its arrow opens it to
@@ -296,8 +297,8 @@ A **preset** is a named set of the pinned values, such as Summer and Winter, or 
 
 - **Save as preset…** keeps the values shown now under a name (Enter saves, Escape cancels).
 - A preset's menu has **Apply**, **Update to the values shown**, **Rename** and **Delete**.
-- **Apply** puts the preset's values in as your unsaved changes, each written in its place's own form. Nothing changes
-  in your home yet: **Review** lists what would, **Try in sandbox** runs it, and **Save** writes it as one step for the
+- **Apply** puts the preset's values in as changes that aren't deployed, each written in its place's own form. Nothing changes
+  in your home yet: **Review** lists what would, **Try in sandbox** runs it, and **Deploy** writes it as one step for the
   toolbar's **Undo**, named for the preset ("Apply Summer to Garage").
 - A preset whose values match what's shown is marked with a check.
 - A value the preset holds that isn't pinned any more, or can't be saved here, is left as it is, and Apply says how
@@ -342,8 +343,8 @@ A setting shows in Edit as its helper's value, marked **Live**, with "Setting: *
 go (or leave the field), and it's set at once in your home with the helper's own action, as a dashboard would. Where other
 automations or scripts go by it too, that is said beside it ("also read by Porch light and 2 more"): the change is for all of
 them. Each change is a step for the toolbar's **Undo**, which puts the value back; what an automation did with it meanwhile
-stays done. A setting isn't part of **Save**, presets or Review: it has
-no unsaved state. In a version's tab it's shown, not changed.
+stays done. A setting isn't part of **Deploy**, presets or Review: it
+changes at once. In a version's tab it's shown, not changed.
 
 ### Make it fixed again
 
@@ -354,7 +355,8 @@ stays.
 
 ## Review
 
-The count of changes beside **Save** opens **Review**, which lists what changes, in words:
+The count of changes beside **Save** (or **Deploy**) opens **Review**, which lists what changes, in words. In one part's Edit that is what you
+changed there; in the function's own, all of its changes:
 
 - "Motion stops · For: 5 min → 10 min"
 - "Garage door is closed: switched off"
@@ -368,40 +370,76 @@ one automation doesn't surprise another. That list comes from the same look thro
 
 ## Compare
 
-**Compare**, beside **Save**, tries the change and what is saved on the same days and says what would break, what would be
-fixed, and what would first happen differently, before anything is saved. See
-[Compare a change before you save it](compare.md).
+**See what changes** tries your changes and what runs now on the same days, and says what would break, what would be
+fixed, and what would first happen differently, before any of it is live. It has every change of the function that isn't
+deployed, not only what is open in Edit. See [Compare a change before you deploy it](compare.md).
 
 ## Try in sandbox
 
-Once something is changed, the line above Save says what came of it on your saved checks, with **See what changes** (or, with
+Once something is changed, the line above the buttons says what came of it on your saved checks, with **See what changes** (or, with
 no saved checks, **See what it would have done**) to [compare](compare.md) the two. **Try in sandbox** is beside it.
 
-**Try in sandbox** opens the [sandbox](sandbox.md) with your changes in place of what's saved: an automation's or
-script's new config, a blueprint filled in by Home Assistant from your new inputs, a helper's new settings as its
-state. See what the function would do before anything changes in your home. The **←** at the top of the sandbox comes
-back to Edit, with your changes as you left them.
+**Try in sandbox** opens the [sandbox](sandbox.md) with your changes in place of what runs now: an automation's or
+script's new config, a blueprint filled in by Home Assistant from your new inputs, a helper as Home Assistant makes it of
+its new settings. See what the function would do before anything changes in your home. The **←** at the top of the sandbox
+comes back to Edit, with your changes as you left them.
 
-## Save
+## Deploy
 
-**Save** writes only what you changed. Every other step and key is saved exactly as it was read,
-including ones the board doesn't know about, and an unedited config would save byte for byte the same. A step you
-changed in Home Assistant's editor is saved as that editor wrote it.
+Nothing you change in Edit is live until you press **Deploy**. It makes every change of the function live together:
+automations, scripts and helpers, those from [Template Studio](template-studio.md) too.
 
-- Several parts saved together are **one step** for the toolbar's **Undo**.
+- **One part's Edit has Save**, and so has Compare when you open it from there. It puts your changes with the function's others and goes back to
+  the board. Nothing in your home changes. (Close Edit without it and they are kept all the same.)
+- **Deploy is the function's**: it is on the line over the board, in the function's own Edit (**Edit** in the toolbar), and in the Compare opened from either.
+
+It writes only what you changed. Every other step and key is saved exactly as it was read,
+including ones the board doesn't know about. A step you changed in Home Assistant's editor is saved as that editor wrote it.
+
+- Everything deployed together is **one step** for the toolbar's **Undo**.
 - The [snapshot](snapshots.md) before the session's first change is taken, as for any change.
-- Before writing, Edit reads each part again. If something changed somewhere else since you opened it (in Home
-  Assistant's editor, on another board), **Save** is off and says which, rather than writing over that change. Close
-  and reopen Edit to start from what's there now.
+- Before writing, the board reads each part again. If something changed somewhere else since you began (in Home
+  Assistant's editor, say), **Deploy** is off and says which, rather than writing over that change. **Look at it** opens
+  that part; **Discard** lets your change to it go and starts from what's there now.
 - An automation or script is saved through Home Assistant's own config API (rewriting `automations.yaml` or
-  `scripts.yaml` as its editor does); a helper through Home Assistant's own helper update.
+  `scripts.yaml` as its editor does); a helper through Home Assistant's own helper update, or its options form.
 
-## Changes not saved yet
+**Deploy asks first in two cases only**, and names what it is about: when a saved check that passes now has been tried with your
+changes and would break, and when a part is to be deleted that **Undo** can't bring back. It has **See what changes**
+and **Deploy anyway**. Otherwise one press deploys. It doesn't wait for an answer that isn't there yet: **See what changes** is where you look.
 
-Closing Edit with changes not saved keeps them, and says so, with a way back: open Edit on the same box again and
-they're still there, until you save or discard them. That includes a change made while a save was on its way: the
-save writes what you pressed it for, and the later change waits for the next. A click on the board beside Edit doesn't close it while you have
-changes: it says so, and **✕** still closes it (keeping them).
+**What doesn't wait for Deploy**: turning something on or off, deleting a whole function, labels, moving boxes, pins and presets,
+[Make this a setting](#make-this-a-setting), [Replace](replace.md), and a new automation, script or helper. Those
+happen when you do them, each with its own Undo.
+
+## Deleting a part
+
+**Delete from Home Assistant…** on a part of a function shows what uses it, and then the delete is one of the function's changes: the
+part says **To be deleted**, and it goes when you press **Deploy**, after the other changes and as part of the same **Undo**.
+
+- Until then Home Assistant still runs it. [Compare](compare.md) and the [sandbox](sandbox.md) already run without it, so you see
+  what the function does when it is gone.
+- **Keep it**, on its box, in Edit or in Review, takes the delete back. What you had edited of it is still there.
+- On **Deploy** it is looked at again: if it was changed somewhere else since, or something more uses it by now, it stays and the message says so.
+- A helper that an integration set up can't be made again by **Undo**. The dialog says so, and **Deploy** asks before it deletes one.
+
+What is part of no function, and a [whole function](where-used.md#before-you-delete), is deleted as soon as you confirm it.
+
+## Changes not deployed yet
+
+Leave Edit, the page, or the computer: your changes are kept with the function until you press **Deploy** or **Discard**.
+Every administrator's board has the same ones, so what you began at the computer is there on your phone. If two devices
+change the same part, the first one's change stays, and the other board shows it and says so.
+
+- Over the board, a line says how many there are (*3 changes not deployed*), with **Discard**, **See what changes** and
+  **Deploy**. While Edit is open, it makes way for it.
+- A part that has changes says **Not deployed** on its box and in the list, and its function has a dot in the left column.
+- Home Assistant goes on running everything as it was. The board, History and Versions show what runs.
+- **Discard** lets go of them, with an **Undo** for a moment in case it was a slip.
+- A part that belongs to two functions has the change in both, and deploying it from one deploys it for both.
+- If the part is deleted in Home Assistant, its changes go with it. If its entity is renamed, they follow it.
+
+A change made while a deploy is on its way waits for the next one.
 
 ## What Edit doesn't do
 

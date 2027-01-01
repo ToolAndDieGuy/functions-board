@@ -124,7 +124,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), createdId);
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw) || null), 8000);
   const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.page.querySelector('[data-act="tw-save"]').textContent }));
-  check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && /Update/.test(back.save), back);
+  check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && back.save === 'Save', back);
   // (0.36.12) its settings changed in Home Assistant's own dialog while the studio is open: Update saves nothing over them
   const tplEntry = fake.helperEntries.find((e) => e.entry_id === back.entryId);
   const wasState = tplEntry.options.state;
@@ -138,13 +138,14 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
     stale.open && /changed somewhere else since this opened/.test(stale.err) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, stale);
   page.allowFail = null;
   if (stale.open) await el(page, (b) => { if (b._page) b._pageToBoard(); });
-  // opened again, it is built on what's there now, and Update saves
+  // opened again, it is built on what's there now; nothing changed in it, so there is nothing to deploy (0.39.2)
   await el(page, (b, k) => { b._tsw = null; return b._openItem(b._model.nodes.get(k)); }, createdId);
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw.on) || null), 8000);
   await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
-  check('0.36.12 ... opened again on what is there now, Update saves, the change made elsewhere kept', (await el(page, (b) => !b._tsw)) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, tplEntry.options);
+  const left = await el(page, (b) => [...b._tune.drafts.values()].map((d) => ({ base: d.base, draft: d.draft, named: d.named, spec: d.spec })));
+  check('0.39.2 ... opened again on what is there now, and nothing changed: nothing is left to deploy, the change made elsewhere kept', (await el(page, (b) => !b._tsw)) && !left.length && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, { left, options: tplEntry.options });
   // edited by hand: Edit opens Home Assistant's own editor, not the studio
   fake.sources[createdId].templates.state = require('../tpl/corpus.json').hand_garage;
   fake.sources[createdId].rule.state = require('../tpl/corpus.json').hand_garage;

@@ -1,4 +1,4 @@
-import { asKept, startAgain, hearRule, saysOfKept, runEvidence, analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, howStands, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, sbxGoing, sbxDoStep, sbxZwLabel, section, sameYear, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
+import { asKept, startAgain, hearRule, saysOfKept, runEvidence, analyze, bothWays, btn, canon, canReplace, checkOver, checkStart, cleanCheck, cleanRule, condText, dialog, dialogFoot, errText, esc, evid, EXACT_RE, expEnts, firstBad, field, findProblems, fmtDurLong, fold, FN_RULES_ID, fnRulesRecord, helpBtn, howStands, isRule, markProblems, overSaid, P, probKey, QUIET_DAYS, result, row, runCheck, sbxGoing, sbxDoStep, sbxPressIn, sbxZwLabel, section, sameYear, shorten, sign, splitDismissed, T, TGT_RE, timeText, dayText, uid, unhtml, CHECK_WAIT_MAX, Confirms, typedNumber, attrStr, leftBy, outcomeExpect, endOf, lead } from '../lib/index.js';
 
 // an answer the integration doesn't take, being of how things no longer are: run again after so long, three times as long each time, so often at most
 const LEFT_MS = 1500, LEFT_MAX = 4;
@@ -123,6 +123,14 @@ export const problemsPart = {
       return l.length ? T('chk_from_with', { when, what: l.length > 5 ? T('and_more_2', { names: l.slice(0, 4).join(' \u00b7 '), n: l.length - 4 }) : l.join(' \u00b7 ') }) : T('chk_from', { when });
     },
     _checkStSays(k, state) { return `${this._checkName(k)}: ${this._stLow(k, state)}`; },
+    // (0.39.2) a button's press sent over MQTT, in words: the device whose topic it is, or the topic while none is known to be, and how it was
+    // pressed (feeds.js says which messages are one). null: any other message
+    _mqttPress(topic, payload) {
+      const what = sbxPressIn(topic, payload), d = what && this._devMap.get((this._src.get('mqtt:' + topic) || {}).device);
+      return what && `${(d && (d.name_by_user || d.name)) || topic}: ${what}`;
+    },
+    // the message itself, beside a step that is said as a press: where a step is looked at closely
+    _chkStepRaw(s) { return s.op === 'mqtt' && this._mqttPress(s.topic, s.payload) ? ` <span class="muted">${T('chk_s_mqtt', { topic: esc(s.topic), payload: esc(shorten(s.payload, 200)) })}</span>` : ''; },
     _chkStepText(s) {
       const nm = (k) => esc(this._checkName(k));
       if (s.op === 'set' && s.attrs && s.state == null) return T('chk_s_attr', { name: nm(s.id), what: esc(Object.entries(s.attrs).map(([k, v]) => `${k} ${v}`).join(', ')) });
@@ -139,6 +147,8 @@ export const problemsPart = {
       if (s.op === 'calendar') return s.event === 'end' ? T('sbx_cal_ends', { name: nm(s.id), summary: esc(s.summary) }) : T('sbx_cal_starts', { name: nm(s.id), summary: esc(s.summary) });
       if (s.op === 'say') return T('sbx_said', { s: esc(s.text) });
       if (s.op === 'event') return T('chk_s_event', { type: esc(s.type) });
+      const press = s.op === 'mqtt' ? this._mqttPress(s.topic, s.payload) : null;
+      if (press) return `<span title="${T('chk_s_mqtt', { topic: esc(s.topic), payload: esc(shorten(s.payload, 200)) })}">${esc(press)}</span>`;
       if (s.op === 'mqtt') return T('chk_s_mqtt', { topic: esc(s.topic), payload: esc(shorten(s.payload, 40)) });
       if (s.op === 'run') return T('chk_s_run', { name: nm(s.id) });
       // (a part of a second is said as it is: as a clock time, half a second read "+0:01")
@@ -210,7 +220,7 @@ export const problemsPart = {
         body: ''
           + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(d.name)}">` })
           + starts
-          + section({ title: T('chk_steps_h'), body: `<ol class="cksteps">${d.rec.steps.map((x) => `<li>${this._chkStepText(x)}</li>`).join('')}</ol>` })
+          + section({ title: T('chk_steps_h'), body: `<ol class="cksteps">${d.rec.steps.map((x) => `<li>${this._chkStepText(x)}${this._chkStepRaw(x)}</li>`).join('')}</ol>` })
           + section({ title: T('chk_expect_h'), body: d.sug.length ? d.sug.map((s, i) => `<label class="chk"><input type="checkbox" name="ckx" value="${i}"${s.on ? ' checked' : ''}><span>${this._expText(s.x)}</span></label>`).join('') : `<p class="muted">${T('chk_expect_none')}</p>` })
           + (d.going.length ? `<p class="muted ckgoing">${esc(T('chk_save_going', { what: d.going.map((k) => this._checkName(k)).join(', ') }))}</p>` : '')
           // (0.39.0b9) what it needs and nothing here knows: said before it is saved, not at its first run
@@ -468,7 +478,7 @@ export const problemsPart = {
         : s.op === 'advance' ? `<input data-ckst="${i}" type="number" min="0" step="any" inputmode="decimal" aria-label="${esc(T('chk_e_seconds'))}" value="${esc(d.bad.has(s) ? d.bad.get(s).ms.raw : (s.ms || 0) / 1000)}"${d.bad.has(s) ? ' aria-invalid="true"' : ''}><span class="muted">${T('chk_e_s')}</span><span class="ckbad" role="alert">${d.bad.has(s) ? esc(this._numBadText(d.bad.get(s).ms.why, 'wait')) : ''}</span>`
           : s.op === 'event' ? `<input data-ckst="${i}" aria-label="${esc(T('sbx_event_type'))}" value="${esc(s.type || '')}">` : '');
       const off = (x) => (x ? ' disabled' : '');
-      const steps = c.steps.map((s, i) => `<li class="ckeo${d.bad.has(s) ? ' ckwrong' : ''}" data-key="st${i}"><span class="cket">${this._chkStepText(s)}</span>${stepField(i, s)}`
+      const steps = c.steps.map((s, i) => `<li class="ckeo${d.bad.has(s) ? ' ckwrong' : ''}" data-key="st${i}"><span class="cket">${this._chkStepText(s)}${this._chkStepRaw(s)}</span>${stepField(i, s)}`
         + `<button class="ib" data-act="chk-st-up" data-i="${i}" title="${esc(T('chk_e_up'))}"${off(i === 0)}><ha-icon icon="mdi:arrow-up"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-down" data-i="${i}" title="${esc(T('chk_e_down'))}"${off(i === c.steps.length - 1)}><ha-icon icon="mdi:arrow-down"></ha-icon></button>`
         + `<button class="ib" data-act="chk-st-del" data-i="${i}" title="${esc(T('chk_e_drop_step'))}"${off(c.steps.length < 2)}><ha-icon icon="mdi:close"></ha-icon></button></li>`).join('');
@@ -707,7 +717,7 @@ export const problemsPart = {
     },
     // what a function's checks run with (runCheck's o), read once for all of them: { items: each check's automations and
     // scripts [{ id, cfg }], of(items) → o for those }. (Apart since the comparison of an edit runs them too, on two versions)
-    // also: configs that run besides ([{ id, cfg }]: an edit's)
+    // also: configs that run besides ([{ id, cfg }]: an edit's), and (0.39.2) what a helper goes by with settings that aren't saved ([{ id, reads }])
     // (0.39.0b16) What each run rests on is told by the process that played it (bench/given.py), from what it was given and what of the home
     // it reached for; the integration holds that against what Home Assistant has now (reader.given_now, checks.py).
     // of(items, { ids: all it was to be handed, also one that couldn't be read })
@@ -720,8 +730,8 @@ export const problemsPart = {
         return ids.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg);
       };
       const itemsList = await Promise.all(ids1.map((ids) => itemsFor(ids)));
-      const derived = await this._followRules(label, [...new Map(itemsList.flat().map((x) => [x.id, x.cfg])), ...also.map((x) => [x.id, x.cfg])],
-        list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))), this._hass.states);
+      const derived = await this._followRules(label, [...new Map(itemsList.flat().map((x) => [x.id, x.cfg])), ...also.filter((x) => x.cfg).map((x) => [x.id, x.cfg])],
+        list.flatMap((c) => Object.keys(c.start || {}).concat((c.expect || []).flatMap((x) => (x ? [x.id, x.other] : [])))).concat(also.flatMap((x) => x.reads || [])), this._hass.states);
       const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
       const o = { bench: this._bench, given: true, states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()),

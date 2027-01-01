@@ -80,7 +80,7 @@ any rows can be made one: tick two or more, of either kind, and press **Merge**.
 - **New groups only** become one group. Nothing is changed in Home Assistant yet: name it and **Import** it like any
   other. **Separate** takes it apart again.
 - **A function and groups**: the groups' pieces join the function at once, as **Add missing** does. One Undo takes them
-  out again.
+  out again. You stay in the list, to go on sorting.
 - **Two functions or more** (with or without groups): a dialog asks **which one stays**, the one with most in it
   chosen first, and lists what happens. Every piece of the others gets the label of the one that stays in place of
   its own, and the others are deleted as functions. The pieces themselves aren't changed.
@@ -124,6 +124,8 @@ one with the function's name; pieces that already have a category keep it.
 
 Each function is a new label on its pieces; devices get it on the device. Every item stays where it is, keeps its other
 labels and works exactly as before. The new functions are laid out automatically. One **Undo** takes the import back.
+You stay here to go on sorting, and **Go there** in the message opens the function. Only the very first import opens what it made
+by itself.
 
 ## Labels
 

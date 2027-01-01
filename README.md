@@ -80,7 +80,8 @@ Looking after a home is mostly small changes: 5 minutes to 10, another light, a 
 - **Pin what you change most,** link values that belong together, and save presets ("Winter", "Guests") that set
   several at once.
 - **Make this a setting** turns a fixed value into a helper, so it can go on a dashboard.
-- **Before you save,** it says what would come of the change. After, it's one **Undo**.
+- **Nothing is live until you press Deploy.** Until then your changes are kept with the function, it says what would come of
+  them, and the sandbox runs with them. After, it's one **Undo**.
 
 ## Find out what happened: History and Why?
 
@@ -113,7 +114,7 @@ with stand-ins for your devices. When something can't be known there, it says so
 - **[Saved checks](docs/testing.md):** keep a run from the sandbox, and it's played again after every change to the function.
   You hear about it when it stops passing.
 - **[Rules](docs/rules.md):** what must always hold ("the garage door is never open for more than an hour"), whatever happens.
-- **[Compare](docs/compare.md):** an edit you haven't saved, held against your checks and against what really happened in the past
+- **[Compare](docs/compare.md):** edits you haven't deployed, held against your checks and against what really happened in the past
   days: what it would newly break, what it would fix, and what stays the same.
 
 **What it's for:** changing one automation without breaking the three that count on it, and running every check in the home after a Home
@@ -259,7 +260,7 @@ by step, and the calls and states compared. What nobody can know (what an integr
 
 ## Feedback
 
-This is an early release (v0.39.1), and what would help most is hearing how it does in a real home:
+This is an early release (v0.39.2), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

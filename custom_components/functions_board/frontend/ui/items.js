@@ -77,7 +77,7 @@ export const itemsPart = {
       groups[3].push(...this._secMoreItems(n));
       if (n.kind === 'member') groups[3].push({ act: 'remove', icon: 'mdi:link-variant-off', text: T('remove_from_fn') });
       else if (ent) groups[3].push({ act: 'add', icon: 'mdi:link-variant-plus', text: T('add_to_function') });
-      if (!n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push({ act: 'delete', icon: 'mdi:delete-outline', text: T('delete_from_ha') });
+      if (!n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push(!this._ver && this._draftGone(n.key) ? { act: 'undelete', icon: 'mdi:restore', text: T('dft_keep') } : { act: 'delete', icon: 'mdi:delete-outline', text: T('delete_from_ha') });
       return groups.filter((g) => g.length).reduce((out, g) => (out.length ? out.concat([{ sep: true }], g) : g), []);
     },
     _nodeMore(anchor) {
@@ -167,6 +167,7 @@ export const itemsPart = {
       if (a === 'edit') { this._editItem(n); return; }
       if (a === 'trace') { this._openTraces(n); return; }
       if (a === 'delete') { this._deleteItemDialog(n.key); return; }
+      if (a === 'undelete') { this._draftKeep(n.key); return; }
       if (a === 'toggle') {
         const st = this._hass.states[n.key];
         // (0.22.2: a refusal, no snapshot or the mode, was lost unsaid)

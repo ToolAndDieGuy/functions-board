@@ -35,7 +35,7 @@ Answers to the questions people ask most, what the board's messages mean, and ho
 Point at it: the tooltip says why. Usually:
 
 - **Pause is off while the sandbox is open**: close the sandbox first.
-- **Save is off in Edit**: something changed somewhere else since you opened it ([Edit](edit.md#save)), or nothing has
+- **Save or Deploy is off**: something changed somewhere else since you opened it ([Edit](edit.md#deploy)), or nothing has
   changed.
 - **A dialog's main button is off**: the dialog says what it still needs ("Give it a name first", "Tick at least one").
 - **Read only**: the item is set up in YAML, or you're looking at a saved version's tab.

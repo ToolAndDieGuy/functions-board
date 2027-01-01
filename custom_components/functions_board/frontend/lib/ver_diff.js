@@ -45,6 +45,17 @@ function valText(v) {
   return String(v);
 }
 
+// (0.39.2) two long texts that begin alike, each from a little before where they part: cut at the end alone, a template an hour later read the same as before
+const PART = 40, LEAD = 14, fieldText = (k, a, b) => { const [old, now] = partText(a, b); return T('vd_field_changed', { field: humanize(k), old, now }); };
+function partText(a, b) {
+  const [x, y] = [a, b].map((v) => valText(v).replace(/\s+/g, ' ').trim());
+  let i = 0;
+  while (i < x.length && x[i] === y[i]) i++;
+  // (from the start of a word)
+  const at = Math.max(x.length, y.length) <= PART || i <= PART - LEAD ? 0 : Math.max(0, x.lastIndexOf(' ', i - LEAD) + 1);
+  return [x, y].map((t) => (at ? '…' : '') + shorten(t.slice(at), PART));
+}
+
 // a sun trigger's offset as Home Assistant takes it ("-00:30:00", seconds or { minutes: -30 }) in words: "-30 min"
 // (0.16.2: one written as a mapping read "[object Object]")
 function offText(o) {
@@ -428,7 +439,7 @@ export function diffConfigs(before, after, kind, opts = {}) {
       if (!pa || !pb) return [{ kind: 'changed', area: 'setting', text: pb ? T('vd_bp_now', { path: pb }) : T('vd_bp_no_more', { path: pa }) }];
       if (pa !== pb) out.push({ kind: 'changed', area: 'setting', text: T('vd_bp_changed', { old: pa, now: pb }) });
       for (const k of [...new Set([...Object.keys(ia), ...Object.keys(ib)])].sort()) {
-        if (canon(ia[k]) !== canon(ib[k])) out.push({ kind: 'changed', area: 'setting', text: T('vd_field_changed', { field: humanize(k), old: shorten(valText(ia[k]), 40), now: shorten(valText(ib[k]), 40) }) });
+        if (canon(ia[k]) !== canon(ib[k])) out.push({ kind: 'changed', area: 'setting', text: fieldText(k, ia[k], ib[k]) });
       }
     }
     if ((a.alias || '') !== (b.alias || '')) {
@@ -488,7 +499,7 @@ export function diffConfigs(before, after, kind, opts = {}) {
     } else if (k === 'duration') {
       out.push({ kind: 'changed', area: 'setting', text: T('vd_waits_instead', { newDur: fmtDiffDur(b[k]) || valText(b[k]), oldDur: fmtDiffDur(a[k]) || valText(a[k]) }) });
     } else {
-      out.push({ kind: 'changed', area: 'setting', text: T('vd_field_changed', { field: humanize(k), old: shorten(valText(a[k]), 40), now: shorten(valText(b[k]), 40) }) });
+      out.push({ kind: 'changed', area: 'setting', text: fieldText(k, a[k], b[k]) });
     }
   }
   if (!out.length) out.push({ kind: 'changed', area: 'setting', text: T('vd_other_changed') });

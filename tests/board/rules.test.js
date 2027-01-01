@@ -689,6 +689,11 @@ test('0.39.0 Explore looks for a way to break the function\'s rules, plays it, a
   await fbq(page, '.drawer [data-act="sbx-tab"][data-tab="ex"]').click();
   await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
   await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.sbex .sbxheld'); return x ? true : null; }), 40000);
+  // (it looks for twenty seconds, and on a busy machine those can be over before a rule's turn has come: it is told to look some more then, as anybody would)
+  for (let i = 0; i < 4 && !(await saw(page, 'drawer', '.sbxf.k-rule')).length; i++) {
+    await fbq(page, '.drawer .sbex [data-act="sbx-ex-more"]').click();
+    await until(() => el(page, (b) => (b._sbx.ex && b._sbx.ex.running ? null : true)), 60000);
+  }
   const f = (await saw(page, 'drawer', '.sbxf.k-rule'))[0] || '', held = (await saw(page, 'drawer', '.sbxheld'))[0];
   check('0.39.0 a way to break a rule no one thing breaks is found, and said: the rule, when, and what it takes', /A way to break a rule\. Bed Light must not be on while Away is on/.test(f) && /broken from/.test(f) && /Set Away to on/.test(f) && /Set Hall motion to on/.test(f), f);
   check('0.39.0 ... the rule it found no way to break is counted, with how many it tried, and not called safe', /No way found to break the other rule, in \d+ scenarios\. That isn't proof/.test(held), held);

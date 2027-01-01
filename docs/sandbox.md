@@ -37,7 +37,7 @@ runs), takes about 200 MB of memory while it is used, and ends by itself a quart
 
 Use it to:
 
-- check a change before you rely on it (Edit's **Try in sandbox** opens it with your unsaved change);
+- check a change before you rely on it (Edit's **Try in sandbox** opens it with your changes that aren't deployed);
 - see why something didn't happen;
 - walk through a chain that takes hours in real life ("left open for 15 minutes, then close it" is a click);
 - understand a function you didn't write;
@@ -58,6 +58,10 @@ While the sandbox is open:
 - **Pause** is off (it would change your real automations).
 
 **✕** closes it, and the board shows your home again.
+
+**With your changes that aren't deployed.** If the function has [changes that aren't deployed](edit.md#changes-not-deployed-yet), the
+sandbox runs with them, and a line at the top of its drawer says so. **Run without them** starts it again as your home runs now, and
+**Run with them** goes back. A saved check, a saved version and a conflict are played as they are saved.
 
 Other ways in: **Try in sandbox** in [Edit](edit.md#try-in-sandbox), the [notification builder](building.md#the-notification-builder),
 a [recipe](building.md#recipes) or [Template Studio](template-studio.md); **Try in sandbox** on a saved
@@ -139,6 +143,9 @@ event triggers and the scene's event entity hear too.
 JSON it sends (also when the trigger's value template has a `default` or the like after what it reads), and the events, counts
 and motion Frigate publishes. Explore tries those same messages. Where a template does more than read one value, only the template knows the message: type it. MQTT entities on that topic follow it through their
 own templates, as in Home Assistant.
+A button's press is said in words wherever a step or the timeline names it: **Porch switch: double tap · down** for `{"action":"down_double"}`, by the
+device's name, or its topic when it isn't known to be one device's. The message itself is in the timeline's small print, in a check's steps, and
+when you point at the step. Any other message is shown as it was sent.
 
 ## Send an event
 

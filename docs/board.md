@@ -265,7 +265,8 @@ Only what applies to the box you selected is listed, in five groups:
    - **Remove from this function** (in the function): takes the function's label off it. It stays in Home Assistant and keeps working.
    - **Add to function** (outside or related): puts the function's label on it.
 5. **Delete from Home Assistant…** (automations, scripts, scenes and helpers): deletes it, after
-   showing what uses it ([Before you delete](where-used.md#before-you-delete)).
+   showing what uses it ([Before you delete](where-used.md#before-you-delete)). In a function that happens when you
+   press **Deploy** ([Deleting a part](edit.md#deleting-a-part)); until then the same button is **Keep it**.
 
 ## Clicking an arrow
 

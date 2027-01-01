@@ -199,11 +199,72 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
   const hu = await replay([{ s: 'off', a: {}, lu: h(23.9) }], [rule(5)]);
   check('history: Vacation recorded only at the end: a rule about it can\'t be told, until then', hu.r.rows[0].outcome === 'cant' && hu.r.unknown.some((u) => u.id === VACATION && hm(u.until) === '23:54'), hu.r.unknown);
 
-  // the sun: when it rose and set is recorded, when it next would isn't
+  // the sun: when it rose and set is recorded, when it next would isn't: that is Home Assistant's to work out (the bench has its sun)
   const sunNow = S('above_horizon', { next_rising: '2026-01-13T12:16:00Z', next_setting: '2026-01-12T21:45:00Z' }), sr = (t, s) => ({ s, a: {}, lu: Date.parse(t) / 1000 }), f0 = Date.parse('2026-01-10T05:00:00Z');
-  const sun = L.cmpSun([sr('2026-01-10T05:00:00Z', 'below_horizon'), sr('2026-01-10T12:18:00Z', 'above_horizon'), sr('2026-01-10T21:42:00Z', 'below_horizon')], sunNow, f0), sun2 = L.cmpSun([], sunNow, f0);
-  check('history: the sun starts as it was, and its next rising and setting are when it did', sun.state === 'below_horizon' && sun.attributes.next_rising === '2026-01-10T12:18:00.000Z' && sun.attributes.next_setting === '2026-01-10T21:42:00.000Z', sun);
-  check('history: ... with none of it recorded, a day apart from how it is now', sun2.state === 'below_horizon' && sun2.attributes.next_rising === '2026-01-10T12:16:00.000Z' && sun2.attributes.next_setting === '2026-01-10T21:45:00.000Z' && L.cmpSun([], null, f0) === null, sun2);
+  const sun = L.cmpSun([sr('2026-01-10T05:00:00Z', 'below_horizon'), sr('2026-01-10T12:18:00Z', 'above_horizon'), sr('2026-01-10T21:42:00Z', 'below_horizon')], sunNow, f0), sun2 = L.cmpSun([], sunNow, f0), sun3 = L.cmpSun([sr('2026-01-10T06:00:00Z', 'below_horizon'), sr('2026-01-10T12:18:00Z', 'above_horizon')], null, f0);
+  check('0.39.2 history: the sun starts up or down as it was, with nothing made up of when it next rises or sets', sun.state === 'below_horizon' && !Object.keys(sun.attributes).length && !!sun3 && sun3.state === 'below_horizon', [sun, sun3]);
+  check('0.39.2 history: ... with none of it recorded, as it is now a day apart', sun2.state === 'below_horizon' && L.cmpSun([], null, f0) === null, sun2);
+  {
+    // a light that comes on fifteen hours before the sun sets, by a template helper, over two nights: first what the home did, on its own sun, then that as its
+    // record compared with sixteen hours. (From when the state changed, sunset was four minutes late: its own run was taken for nobody's, and it couldn't tell)
+    const TIME = 'sensor.turn_on', SW = 'switch.lamp', UP = 'automation.on', DOWN = 'automation.off', tpl = (h) => `{{ as_datetime(state_attr('sun.sun', 'next_setting')) - timedelta(hours=${h}) }}`;
+    const rule = (h) => ({ [TIME]: { reads: ['sun.sun'], entities: ['sun.sun'], domains: [], all: false, rule: { kind: 'entry', domain: 'template', id: 'e', title: 'Turn on', version: [1, 1], options: { name: 'Turn on', template_type: 'sensor', state: tpl(h), device_class: 'timestamp' }, entities: ['sun.sun'], keeps: false } } });
+    const its = [{ id: UP, cfg: { alias: 'on', triggers: [{ trigger: 'time', at: TIME }], actions: [{ action: 'switch.turn_on', target: { entity_id: SW } }] } }, { id: DOWN, cfg: { alias: 'off', triggers: [{ trigger: 'time', at: '09:00:00' }], actions: [{ action: 'switch.turn_off', target: { entity_id: SW } }] } }];
+    const o = benched({ states: { [SW]: S('off'), [TIME]: S('unknown'), [UP]: S('on'), [DOWN]: S('on'), 'sun.sun': S('above_horizon', {}) }, tz: C.ZONE, resolve: () => [], fetch: async () => null, name: (id) => id, condText: () => 'c' });
+    const at0 = Date.parse('2026-12-28T20:00:00Z'), from = Date.parse('2026-12-30T05:00:00Z'), to = Date.parse('2027-01-01T04:00:00Z');
+    const home = (await L.cmpRun({ id: 't', name: '', at: at0, start: { [SW]: S('off') }, items: [UP, DOWN], steps: [{ op: 'advance', ms: to - at0 }], answers: [], expect: [] }, o, { items: its, made: rule(15) })).log;
+    const rows = (k, s0) => { const l = home.filter((e) => e.kind === 'state' && e.key === k && e.from !== e.to), was = l.filter((e) => e.t <= from).pop(); return [{ s: was ? was.to : s0, a: {}, lu: from / 1000 - 100 }, ...l.filter((e) => e.t > from && e.t < to).map((e) => ({ s: e.to, a: {}, lu: e.t / 1000 }))]; };
+    const H = L.sbxHistory({ [SW]: rows(SW, 'off'), [UP]: [{ s: 'on', a: {}, lu: from / 1000 }], [DOWN]: [{ s: 'on', a: {}, lu: from / 1000 }] }, { inputs: [SW], outputs: [], autos: [UP, DOWN], from, to });
+    let t = from;
+    H.steps.forEach((x) => { if (x.op === 'advance') t += x.ms; if (x.op === 'set') { const by = x.state === 'on' ? UP : DOWN; x.who = { by, run: home.filter((e) => e.kind === 'trigger' && e.key === by && e.t <= t).pop().t }; } });
+    const c0 = { id: 'h', name: '', at: from, start: Object.assign({}, H.start, { 'sun.sun': Object.assign(L.cmpSun(rows('sun.sun', 'above_horizon'), null, from), { recorded: true }) }), items: [UP, DOWN], steps: H.steps, answers: [], expect: [] };
+    const { own, apart, told: _t, took: _k, ...ck } = await L.cmpOwnOut(c0, Object.assign({}, o, { items: its, derived: rule(15) }), new Set([SW]));
+    const r = L.cmpPut(ck, await L.cmpRun(ck, o, { items: its, made: rule(15) }), await L.cmpRun(ck, o, { items: its, made: rule(16) })), lane = (v) => L.cmpLane(r, v, SW), ons = (v) => r[v].log.filter((e) => e.kind === 'state' && e.key === SW && e.to === 'on').map((e) => e.t);
+    check('0.39.2 history: a template that goes by when the sun sets comes to what it did at home: its own run, both nights, and nothing unknown', own === 4 && !apart.length && !r.unsure && !r.unknown.length, { own, apart, unsure: r.unsure, unknown: r.unknown });
+    check('0.39.2 ... and with an hour more, it is an hour earlier each night', ons('saved').length === 2 && ons('edited').map((x, i) => ons('saved')[i] - x).join() === '3600000,3600000', [ons('saved'), ons('edited')]);
+    const sp = ['saved', 'edited'].map((v) => L.cmpSpells(lane(v), ['on'], r.end)), all = ['saved', 'edited'].map((v) => L.cmpTimeIn(lane(v), ['on'], r.end));
+    check('0.39.2 ... two nights are two stretches, an hour longer each, and the time added up is no night\'s', sp[0].n === 2 && sp[1].n === 2 && sp[1].most - sp[0].most === 36e5 && all[1] - all[0] === 72e5 && sp[1].most < 9 * 36e5 && all[1] > 15 * 36e5, { sp, all });
+  }
+
+  // ---- (0.39.2) a recorded day with much in it: taken apart in a few plays, whatever there is of it
+  {
+    const SW = 'switch.pump', LP = 'light.den', CO = 'sensor.air', A = 'automation.a', B = 'automation.b', at = Date.parse('2026-01-12T05:00:00Z'), auto = (id, trigger, action) => ({ id, cfg: { alias: id, triggers: [trigger], actions: [action] } });
+    const its = [auto(A, { trigger: 'event', event_type: 'never' }, { action: 'switch.turn_on', target: { entity_id: SW } }), auto(B, { trigger: 'state', entity_id: SW, to: 'on', for: 60 }, { action: 'light.turn_on', target: { entity_id: LP } })];
+    const took = async (steps) => {
+      const o = opts({ [SW]: S('off'), [LP]: S('off'), [CO]: S('400'), [A]: S('on'), [B]: S('on') }), ask = o.bench.o.ask;
+      let n = 0;
+      o.bench.o.ask = (m) => { n += m.plays.length; return ask(m); };
+      const r = await L.cmpOwnOut({ id: 'h', name: '', at, start: { [SW]: S('off'), [LP]: S('off'), [CO]: S('400') }, items: [A, B], steps, answers: [], expect: [] }, Object.assign({}, o, { items: its }), new Set([SW, LP]));
+      return { r, n, sets: r.steps.filter((x) => x.op === 'set' && x.id !== CO).map((x) => x.id + ' ' + x.state).join() };
+    };
+    const day = Array.from({ length: 300 }, (_, i) => [{ op: 'advance', ms: 2e5 }, { op: 'set', id: CO, state: String(400 + (i % 90)), attrs: {}, whole: true }, ...(i % 3 ? [] : [{ op: 'set', id: SW, state: i % 2 ? 'on' : 'off', attrs: {}, whole: true }])]).flat(), many = await took(day);
+    check('0.39.2 history: a day with hundreds of changes is taken apart in a few plays (it was asked about one change at a time, and took minutes)', many.n <= 4 && many.r.steps.filter((x) => x.op === 'set' && x.id === CO).length === 300, { n: many.n });
+    // recorded as one of theirs, by a run that isn't known here: it stays. So the light that came on a minute later is theirs, which shows only once the first is there
+    const on = await took([{ op: 'advance', ms: 1000 }, { op: 'set', id: SW, state: 'on', attrs: {}, whole: true, who: { by: A, run: at } }, { op: 'advance', ms: 60500 }, { op: 'set', id: LP, state: 'on', attrs: {}, whole: true }, { op: 'advance', ms: 1000 }]);
+    check('0.39.2 history: ... whose a change was is decided from what was decided of the ones before it, as often as that takes', on.sets === SW + ' on' && on.r.apart.length === 1 && on.r.own === 1, { sets: on.sets, apart: on.r.apart, own: on.r.own, n: on.n });
+    const none = await L.cmpOwnOut({ id: 'h', name: '', at, start: {}, items: [A, B], steps: [], answers: [], expect: [] }, Object.assign({}, opts({}), { items: its }), new Set(), () => false);
+    check('0.39.2 history: ... and goes no further once nobody waits for it', none === null, none);
+  }
+
+  // ---- (0.39.2) an edit that deletes a piece: tried without it
+  {
+    const B = 'binary_sensor.button', F = 'input_boolean.flag', LP = 'light.den', A = 'automation.a', X = 'script.x', st = { [B]: S('off'), [F]: S('on'), [LP]: S('off'), [A]: S('on'), [X]: S('off'), 'binary_sensor.both': S('on') };
+    const auto = (actions, conditions = []) => ({ id: A, cfg: { alias: 'a', triggers: [{ trigger: 'state', entity_id: B, to: 'on' }], conditions, actions } }), lit = { action: 'light.turn_on', target: { entity_id: LP } }, script = { id: X, cfg: { alias: 'x', sequence: [lit] } };
+    const both = { 'binary_sensor.both': { reads: [F], rule: { kind: 'template', state: `{{ is_state('${F}', 'on') }}` } } };
+    const put = async (its, gone, expect, more = {}) => {
+      const o = Object.assign(opts(st), { derived: both }, more), c = L.cleanCheck({ id: 'c', name: 'c', at: C.startedAt, items: its.map((x) => x.id), start: { [B]: S('off'), [F]: S('on'), [LP]: S('off') }, steps: [{ op: 'set', id: B, state: 'on' }, { op: 'advance', ms: 3000 }], answers: [], expect });
+      return L.cmpPut(c, await L.cmpRun(c, o, { items: its, apart: gone }), await L.cmpRun(c, o, { items: its, gone }));
+    };
+    const on = [{ k: 'state', id: LP, state: 'on' }];
+    const r1 = await put([auto([lit])], [A], on), r2 = await put([auto([lit])], [A], [{ k: 'notran', id: A }]);
+    check('0.39.2 without the automation that did it, its light stays off: newly broken, and known', r1.outcome === 'broken' && !r1.unsure, [r1.outcome, r1.unsure]);
+    check('0.39.2 ... and "it doesn\'t run" holds of one that isn\'t there, never "can\'t tell"', r2.outcome === 'fixed', [r2.outcome, r2.unsure]);
+    const r3 = await put([auto([{ action: X }]), script], [X], on);
+    check('0.39.2 a script deleted that another calls: the call goes to nothing, as it would at home', r3.outcome === 'broken' && !r3.edited.log.some((e) => e.key === X && e.kind === 'run'), [r3.outcome, r3.unsure]);
+    const cond = (id) => [{ condition: 'state', entity_id: id, state: 'on' }], r4 = await put([auto([lit], cond(F))], [F], on), r5 = await put([auto([lit], cond('binary_sensor.both'))], [F], on);
+    check('0.39.2 a helper deleted that a condition goes by: the condition fails, and that is known', r4.outcome === 'broken', [r4.outcome, r4.unsure, r4.edited.gaps]);
+    check('0.39.2 ... and what is worked out from it begins as it comes to without it', r5.outcome === 'broken', [r5.outcome, r5.unsure, r5.edited.gaps]);
+  }
 
   // ---- where a period starts
   const now = Date.parse('2026-01-12T17:00:00Z'), st = (times, tz = C.ZONE, n = now, d = 1) => new Date(L.cmpStart(n, d, times, tz)).toISOString();

@@ -400,7 +400,7 @@ class Lead:
         runs, ids, drafts = self.runs.keys() | self.drafts.ids, self.read | self.follows, self.drafts
         return {
             "ids": sorted((ids | runs) - {"bench.nothing"}), "runs": sorted(runs), "back": round((self.now - self.first) * 1000),
-            **({"did": drafts.told()} if drafts.asis else {"home": True} if drafts.ids and not drafts.quiet() else {}),
+            **({"did": drafts.told()} if drafts.asis else {"home": True} if drafts.asks() else {}),
         }
 
     # ---- all of it
@@ -422,7 +422,7 @@ class Lead:
         for who, armed in self.stage.armed.items():
             for conf in armed.which(lambda c, who=who: (who in held and held[who][2](c)) or (self.takes(who) and drafts.hears(c))):
                 self.follows |= self.stage.follows_of.get(id(conf), set())
-        self.runs = {eid: r for eid in self.stage.items if eid not in drafts.ids and (r := self.running(eid)) is not None}
+        self.runs = {eid: r for eid in self.stage.items if eid not in drafts.ids | drafts.idle and (r := self.running(eid)) is not None}
         if not held and not self.runs and not drafts.ids:
             return
         rec.led = self
@@ -471,13 +471,18 @@ class Lead:
 
     def begun(self, eid: str, at: float, source: str | None, pace: Pace | None = None) -> list[tuple[float, Callable[[], Any]]]:
         """One of its runs, begun then: by the trigger that did it, where that can be told."""
-        ent, off = self.entity(eid), []
+        ent, off, over = self.entity(eid), [], []
         if ent is None:
             return []
         armed, there = self.stage.armed.get(eid), self.since(eid) or self.now
 
+        async def heard(*args: Any, **kwargs: Any) -> Any:
+            # (0.39.2) until its run has begun. A state trigger without from or to counts anew for each attribute that changes, and lets go of the last count only: the
+            # others go on once it is taken away, and started the automation of the scenario once more
+            return None if over else await armed.action(*args, **kwargs)
+
         async def listen(asked: list[Any]) -> None:
-            off.append(await armed.attach(Maybe(eid), lambda c: any(c is x for x in asked)))
+            off.append(await armed.attach(Maybe(eid), lambda c: any(c is x for x in asked), heard))
             self.follows |= {e for c in asked for e in self.stage.follows_of.get(id(c), ())}
 
         plan = []
@@ -490,6 +495,7 @@ class Lead:
         def go() -> None:
             for x in off:
                 x()
+            over.append(True)
             by = self.rec.whose(eid, Context(), DOING)
             if eid.startswith("script."):
                 # (one that a run of ours has just called is there already)
@@ -864,7 +870,7 @@ class Lead:
         if not self.drafts.ids & {*self.bad}:
             self.drafts.differ()
         for eid in self.bad:
-            why = "edited" if eid in self.drafts.ids else "midrun"
+            why = self.drafts.why(eid)
             rec.add("note", eid, cause=None, code=why, gap=why, warn=True)
             rec.doubt()
 

@@ -246,6 +246,7 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   check('8.2 a helper that automations use names them first', /These use it, and will refer to something that's gone:\s*Not in any function: FB uses the toggle \(automation\)/.test(txt), txt);
   check('8.2 says Undo brings it back', /Undo brings it back/.test(txt), txt);
   await fbq(page, '.modal [data-act="del-go"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(() => page.evaluate((k) => !document.querySelector('home-assistant').hass.states[k], hid), 6000);
   check('8.2 the helper is gone', !(await page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], hid)));
   await fbq(page, '[data-act="undo"]').click();
@@ -271,6 +272,7 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   await el(page, (b, k) => b._select(k), aent);
   await barAct(page, 'delete');
   await fbq(page, '.modal [data-act="del-go"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(() => page.evaluate((k) => !document.querySelector('home-assistant').hass.states[k], aent), 6000);
   let gone = true; try { await api(page, 'GET', 'config/automation/config/' + aid); gone = false; } catch (e) { gone = true; }
   check('8.2 the automation is gone from automations.yaml', gone);
@@ -831,6 +833,7 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const auto = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const tried = () => until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase !== 'run') || null; }), 30000);
   const before = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   await el(page, (b) => b._twOpen({}));
   await fbq(page, '.twdlg [data-act="tw-goal"][data-goal="yesno"]').click();
@@ -840,8 +843,14 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   await fbq(page, '.twdlg select[name="tw_auto"]').selectOption(auto);
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Any light on');
   const made = await el(page, (b) => b._twMade().state);
-  await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(async () => (await ws(page, { type: 'automation/config', entity_id: auto })).config.conditions !== undefined || null, 15000);
+  await fbq(page, '.twdlg [data-act="tw-see"]').click();
+  // (0.39.2) an automation of this function: what changes is shown, and it is as it was until Deploy
+  await tried();
+  const held = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+  check('0.39.2 ... held until Deploy: the automation is as it was', JSON.stringify(held) === JSON.stringify(before), held);
+  await fbq(page, '.cmpf [data-act="tune-keep"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
+  await until(async () => JSON.stringify((await ws(page, { type: 'automation/config', entity_id: auto })).config) !== JSON.stringify(before) || null, 15000);
   const after = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   const conds = after.conditions || after.condition;
   const last = Array.isArray(conds) ? conds[conds.length - 1] : conds;
@@ -860,6 +869,7 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   await fbq(page, '.twdlg input[name="tw_var"]').fill('lights_on');
   const made2 = await el(page, (b) => b._twMade().state);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   await until(async () => ((await ws(page, { type: 'automation/config', entity_id: auto })).config.variables || {}).lights_on || null, 15000);
   const withVar = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   check('0.17.0 Template Studio into an automation: a number as a variable its actions read, the rest as it was',
@@ -1369,7 +1379,9 @@ test('0.37.0 Edit: Home Assistant\'s own editor for a step, on the real one: its
   const ok = d1 ? await ws(page, { type: 'validate_config', triggers: [d1.trig] }) : null;
   check('0.37.0 real HA: Home Assistant takes the step as it came back', !!ok && ok.triggers.valid === true, ok);
   // saved through the board's one way to change things, and it runs on what was saved
-  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await fbq(page, '.drawer [data-act="tune-keep"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), A);
   const stored = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + id); return c.triggers[0].not_to ? c : null; }, 10000).catch(() => api(page, 'GET', 'config/automation/config/' + id));
   await sleep(800);
   check('0.37.0 real HA: saved, Home Assistant has the step as edited and the rest exactly as it was written (the bare template still bare)', !!stored && JSON.stringify(stored.triggers[0].not_to) === '["on"]' && stored.conditions[0] === TPL && JSON.stringify(stored.actions) === JSON.stringify(CFG.actions), stored);
@@ -1443,7 +1455,9 @@ test('0.37.0 Edit, the rest, on the real one: a setup-flow helper in Home Assist
   await page.keyboard.press('Tab');
   const d1 = await until(() => el(page, (b, k) => { const t = b._tuneItemOf(k); return t.draft !== t.base ? { draft: t.draft, foot: b._$.drawer.querySelector('.tfoot').textContent } : null; }, G), 8000).catch(() => null);
   check('0.37.0 real HA: a change typed into the form\'s own field is the unsaved change', !!d1 && +d1.draft.round_digits === 0 && d1.draft.type === 'max' && /1 change/.test(d1.foot), d1);
-  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await fbq(page, '.drawer [data-act="tune-keep"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), G);
   const read = () => el(page, (b, e) => b._w.flowRead(e, { optional: 'read by the test', fallback: null }).then((r) => r && r.values), entry);
   const s1 = await until(async () => { const v = await read(); return v && +v.round_digits === 0 ? v : null; }, 10000).catch(() => null);
   check('0.37.0 real HA: Save answers the helper\'s options form: Home Assistant has the new precision, the rest as it was', !!s1 && s1.type === 'max' && JSON.stringify(s1.entity_ids) === JSON.stringify(nums), s1);

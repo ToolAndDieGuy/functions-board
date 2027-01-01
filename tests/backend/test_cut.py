@@ -474,6 +474,10 @@ FOUND: dict[str, dict[str, Any]] = {
         "autos": [{**ON_TEMP, "actions": [lately("states.input_boolean.flag.last_changed")]}],
         "steps": [(171.0, FLAG_ON), (200.0, temp("high"))], "cut": 100.2, "sure": False, "ways": vaguely(FLAG, state="on", left=[""]),
     },
+    "one that counts anew for every attribute starts once for each count": {
+        "autos": [{"mode": "parallel", "triggers": [{"trigger": "state", "entity_id": TEMP}, {"trigger": "state", "entity_id": TEMP, "for": {"seconds": 90}}], "actions": [{"delay": 60}, says("done")]}],
+        "steps": [(60.0, temp("high")), (80.0, temp("low"))], "cut": 100.2, "sure": True,
+    },
 }
 
 

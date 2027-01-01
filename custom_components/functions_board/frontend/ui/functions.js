@@ -316,12 +316,14 @@ export const functionsPart = {
       if (!still()) return;
       // what uses it, and will refer to something that's gone (0.27.0: the uses engine, dashboards and flows too)
       const ids = [id].concat(plan.siblings || []), imp = read ? this._impactFor(read, ids, new Set(ids)) : null;
-      this._pendingDelete = { kind: 'item', plan: [plan], label: this._data.ui.current };
+      // (0.39.2) on a function's board it waits for Deploy; an integration from before that, or a thing in no function, and it goes at once
+      const home = plan.can && this._storeMode === 'shared' && !this._ver && !this._page ? this._draftHome(id, this._data.ui.current) : null;
+      this._pendingDelete = { kind: 'item', plan: [plan], label: this._data.ui.current, home };
       const kind = this._tagOf(id).toLowerCase();
       m.innerHTML = dialog({ help: 'where-used#before-you-delete',
         icon: 'mdi:delete-outline', title: T('delete_2', { name: esc(plan.name) }),
         body: plan.can
-          ? `<p class="dtext">${T('deletes_this_from_home_assistant', { kind: esc(kind), where: esc(plan.where), extra: plan.how === 'entry' && plan.siblings && plan.siblings.length > 1 ? T('that_also_deletes_the_same', { n: esc(P('n_other_entities', plan.siblings.length - 1)) }) : '' })}</p>${this._impactHtml(imp, T('imp_del_item'))}<p class="dtext ${plan.undo ? '' : 'dno'}">${plan.undo ? T('undo_brings_it_back_with') : esc(T('this_can_t_be_undone', { why: plan.why }))}</p>`
+          ? `<p class="dtext">${T('deletes_this_from_home_assistant', { kind: esc(kind), where: esc(plan.where), extra: plan.how === 'entry' && plan.siblings && plan.siblings.length > 1 ? T('that_also_deletes_the_same', { n: esc(P('n_other_entities', plan.siblings.length - 1)) }) : '' })}</p>${home ? `<p class="dtext">${T('del_waits')}</p>` : ''}${this._impactHtml(imp, T('imp_del_item'))}<p class="dtext ${plan.undo ? '' : 'dno'}">${plan.undo ? T('undo_brings_it_back_with') : esc(home ? T('del_hard_after', { why: plan.why }) : T('this_can_t_be_undone', { why: plan.why }))}</p>`
           : `<p class="dtext">${T('the_board_can_t_delete', { why: esc(plan.why) })}</p>${this._impactHtml(imp, T('imp_del_elsewhere'))}`,
         foot: dialogFoot({ cancel: plan.can ? 'cancel' : 'close', primary: plan.can ? { act: 'del-go', text: T('delete_3'), kind: 'danger', confirm: true } : null }),
       });
@@ -488,8 +490,6 @@ export const functionsPart = {
       const at = new Map(), had = [...m.nodes.values()].filter((n) => n.kind === 'member'), name = m.name || was;
       had.forEach((n) => this._homeOf(n.key, was).forEach((l) => at.set(l, (at.get(l) || 0) + 1)));
       const into = [...at].filter(([, n]) => n * 2 > had.length).sort((a, b) => b[1] - a[1]).map(([l]) => l)[0];
-      // (a change being made in Edit is kept, and that is said with it)
-      const held = this._tuneInHand();
       this._closeDrawer();
       this._fnGone(was);
       if (into) await this._open(into, false, { replace: true });
@@ -497,7 +497,7 @@ export const functionsPart = {
       else if (this._mode() === 'panel') { this._renderHeader(); this._showPage({ page: 'home', parts: [] }, { replace: true }); }
       else await this._open(fns[0]);
       const say = into ? T('fn_left_into', { name, into: this._fnName(into) }) : T('fn_left', { name });
-      this._toast(held ? `${say} ${held.say}` : say, held && into ? held.acts : undefined);
+      this._toast(say);
     },
     // label several items, carrying on past ones that can't take a label; one undo step for all of them
     // (0.39.0b5) moved: [{ id, from }] the ones that left another function for this one

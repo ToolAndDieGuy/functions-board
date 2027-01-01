@@ -3,7 +3,7 @@
 // function reads through the states it was in lately (lib/sandbox/shake.js), and offers what it found to keep: scenarios as
 // saved checks, and rules the function seems to keep (lib/sandbox/suggest.js). It only simulates and reads history; what is
 // kept goes where every check and rule goes.
-import { asKept, cap, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxDoStep, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, startRest, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
+import { asKept, cap, attrStr, btn, canon, condText, conflictGoal, conflictKey, dialog, dialogFoot, ENTITY_RE, errText, esc, fold, outcomeDiff, outcomeExpect, P, reachFirst, reachNew, reachResult, result, row, sameDay, Sandbox, sbxRandom, sbxReach, sbxShakeRun, sbxWaitsIn, seekRule, seekSets, seg, setKey, shakeCombos, shakeCover, shakePlans, shakeVars, startRest, suggestRules, T, tag, toList, tplSig, uid, unhtml, ruleSame, dayText, timeText } from '../../lib/index.js';
 
 const WEEK = 7 * 864e5, FIND_MS = 20000, MORE_MS = 30000, SHAKE_MS = 60000, SAMPLE = 24;
 const asideKey = (id) => 'nostart|' + id;
@@ -34,7 +34,7 @@ export const sandboxPartExplore = {
     // the past week of what the function reads, read once for a sandbox: null when it can't be
     async _sbxExHist(g) {
       if (g.exHist !== undefined) return g.exHist;
-      try { g.exHist = await this._sbxHistOf(g.opts.items).read(g.opts.now - WEEK, g.opts.now); } catch (e) { g.exHist = null; }
+      try { g.exHist = await this._sbxHistOf(g.opts.items, [], new Set(g.opts.anew || [])).read(g.opts.now - WEEK, g.opts.now); } catch (e) { g.exHist = null; }
       return g.exHist;
     },
     // what changed in it, as the states each thing was in
@@ -44,7 +44,7 @@ export const sandboxPartExplore = {
       return Object.assign(shakeVars(hist || {}, probe.inputs(), { named: true }), { read: !!hist, ins: probe.inputs() });
     },
     // what a search is of: the function (or the version of it), its pieces, and the configs
-    _sbxExOf(g) { return canon([g.label, this._ver ? this._ver.id : '', g.opts.items.filter((x) => !x.outside).map((x) => x.id).sort(), this._cfgGen || 0]); },
+    _sbxExOf(g) { return canon([g.label, this._ver ? this._ver.id : '', g.opts.items.filter((x) => !x.outside).map((x) => x.id).sort(), this._cfgGen || 0, toList(g.extra).map((x) => [x.id, x.cfg || x.derived || x.attrs || null])]); },
     _sbxExNew(g, o = {}) {
       const p = this._sbxExPieces(g), at = g.opts.now, rest = startRest(g.eng.real, g.opts.items.map((x) => x.id), at), named = new Set(g.opts.items.flatMap((x) => [x.id, ...(JSON.stringify(x.cfg || '').match(ENTITY_RE) || [])])), here = o.from === 'here' && g.rec.steps.length ? g.rec.steps.slice() : null;
       return { running: null, i: 0, ex: reachNew(o.only ? [o.only] : p.on, this._sbxExGoals(g)), res: null, off: p.off, only: o.only || null, prefix: here, now: at, at: g.rec.at, items: g.rec.items.slice(), real: rest.states, rested: rest.rested.filter((k) => named.has(k)),
@@ -153,16 +153,16 @@ export const sandboxPartExplore = {
     async _sbxExShow(key) {
       const g = this._sbx, s = this._sbxExSc(key);
       if (!g || !s || g.busy) return;
-      const mine = g.rec.steps.length && !g.exShown ? { steps: g.rec.steps.slice(), answers: g.rec.answers.slice() } : null;
+      const mine = g.rec.steps.length && !g.exShown ? this._sbxDone(g) : null;
       // (what was under way as the sandbox was opened is no part of it. It is again once what the person had done is brought back)
       const own = g.exOwn || (g.exOwn = g.opts);
       g.opts = Object.assign({}, own, this._sbxExStart(g));
       await this._sbxRewind(0);
-      await this._sbxDo(async (e) => { for (const st of s.steps) { this._sbxRec(st); await sbxDoStep(e, st); } });
+      await this._sbxDo((e) => this._sbxPlay(e, s.steps));
       if (this._sbx !== g) return;
       g.exShown = true;
       this._sbxShowTab('tl');
-      if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { g.opts = own; g.exOwn = null; await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const st of mine.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); } })(), 'the sandbox says what it couldn\'t do', null); } }]);
+      if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { g.opts = own; g.exOwn = null; await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const list of mine.things) { if (this._sbx !== g) return; await this._sbxDo((e) => this._sbxPlay(e, list)); } })(), 'the sandbox says what it couldn\'t do', null); } }]);
     },
     // a scenario as a check: its steps from the start it was found from, expecting what came of it (one that breaks a rule: the rule)
     _sbxExCheck(s, say) {

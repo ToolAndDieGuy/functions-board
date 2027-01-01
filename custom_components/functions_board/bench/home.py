@@ -263,6 +263,7 @@ class Stage:
     def __init__(self, home: Home, play: Mapping[str, Any]) -> None:
         self.home, self.play = home, play
         self.items: dict[str, dict[str, Any]] = {x["id"]: x["cfg"] for x in play.get("items") or () if isinstance(x.get("cfg"), dict)}
+        self.gone = frozenset(play.get("gone") or ())  # what the home has and this is tried without: one that is to be deleted (0.39.2)
         self.text = ""
         self.hass: HomeAssistant = None  # type: ignore[assignment]
         self.unfollowed: dict[str, list[str]] = {}  # an automation → its triggers that nothing here can start
@@ -291,7 +292,7 @@ class Stage:
 
     def _with_called(self) -> None:
         """The scripts these run, and those they run: a function's automation often runs one of another's."""
-        more = {**(self.home.spec.get("scripts") or {}), **(self.play.get("scripts") or {})}
+        more = {k: v for k, v in {**(self.home.spec.get("scripts") or {}), **(self.play.get("scripts") or {})}.items() if k not in self.gone}
         todo = [json.dumps(c, default=str) for c in (*self.items.values(), self.play.get("derived") or {})]
         while todo:
             for m in calls.WORD.finditer(todo.pop()):
@@ -361,7 +362,8 @@ class Stage:
         hass, regs = self.hass, self.home.registries()
         for of, reg, more in (("areas", ar.async_get(hass).areas, None), ("floors", fr.async_get(hass).floors, None), ("labels", lr.async_get(hass).labels, None), ("devices", _of(dr.async_get(hass), "_devices", "devices"), None), ("entities", er.async_get(hass).entities, self._own_entries())):
             for k, v in {**regs[of], **(more or {})}.items():
-                reg[k] = v
+                if k not in self.gone:
+                    reg[k] = v
 
     def _own_entries(self) -> dict[str, er.RegistryEntry]:
         """The automations and scripts by the ids of these configs, so that each has the entity it has at home."""
@@ -383,10 +385,11 @@ class Stage:
     def _states(self) -> None:
         """How everything is to begin with, and how much of that is known."""
         states, now, own = self.hass.states, dt_util.utcnow(), {k: v and self.said(k) for k, v in (self.play.get("states") or {}).items()}
-        for st in self.home.states.values():
-            states.put(st)
+        for k, st in self.home.states.items():
+            if k not in self.gone:
+                states.put(st)
         for k, left in self.home.left.items():
-            if k not in own:
+            if k not in own and k not in self.gone:
                 self.rec.begins(k, left)
         for k, v in own.items():
             if v is None:
@@ -417,6 +420,7 @@ class Stage:
         named = self._domains()
         things = hass.data.setdefault(DATA_DOMAIN_ENTITIES, {})
         confs = self.feeds.confs
+        await feeds.sky(self, named)
         if named & {"zone", "person", "device_tracker"}:
             await self.part("zone", feeds.zones(self), feeds.where(self))
         self.feeds.clear()
@@ -549,7 +553,7 @@ class Stage:
         services = self.hass.services
         for dom, all_ in self.home.services.items():
             for svc in all_:
-                if not services.has_service(dom, svc):
+                if not services.has_service(dom, svc) and f"{dom}.{svc}" not in self.gone:
                     calls.stand_in(self.hass, self.rec, dom, svc)
         # (one that would read the home's files again)
         for dom, all_ in services.async_services_internal().items():

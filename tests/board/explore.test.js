@@ -2,7 +2,7 @@
 // what it found can be kept: scenarios as saved checks and rules the function seems to keep, one by one or all at once. And a
 // shake of what the function reads through the states it was in lately. (The search itself is tests/explore.test.js.)
 const { test } = require('./fixtures');
-const { fbq, until, suite, openFn } = require('./helpers');
+const { fbq, until, suite, openFn, ws } = require('./helpers');
 const { imported, el, addPiece, toastSaid, seen } = require('./common');
 const { loadFunction } = require('./yamlhome');
 const { check, done } = suite('board-explore');
@@ -570,4 +570,40 @@ test('0.39.0b17 Explore starts with nothing under way: a script running at home 
   const back = await until(async () => { const s = await state(); return s.rain === 'on' && s.steps === 1 ? s : null; }, 15000).catch(() => null);
   check('0.39.0b17 ... and brought back, what was done here is again of the home as it was', !!back && back.doubt, back);
   done();
+});
+
+test('0.39.2 a button\'s press over MQTT is said in words, with the message itself where it is looked at closely', async ({ browser, fake }) => {
+  fake.devices.find((x) => x.name_by_user || x.name).name_by_user = 'Porch switch';
+  const { page } = await imported(browser);
+  const garage = await openFn(page, /garage/i), OF = 'zigbee2mqtt/porch_paddle', NONE = 'zigbee2mqtt/spare_button', SENT = 'MQTT ' + OF + ': {"action":"down_double"}';
+  const dev = await el(page, (b) => { const d = b._devs.find((x) => x.name_by_user || x.name); return { id: d.id, name: d.name_by_user || d.name }; });
+  fake.sources['mqtt:' + OF] = { device: dev.id };
+  const on = (topic, payload) => ({ trigger: 'mqtt', topic, payload, value_template: '{{ value_json.action }}' });
+  const A = { paddle: on(OF, 'down_double'), spare: on(NONE, 'single'), dial: on(OF, 'brightness_move_up') };
+  for (const [k, t] of Object.entries(A)) { await addPiece(page, fake, 'automation.fb_' + k, { alias: 'Garage ' + k, mode: 'single', triggers: [t], conditions: [], actions: [{ action: 'script.close_garage' }] }); await ws(page, { type: 'config/entity_registry/update', entity_id: 'automation.fb_' + k, labels: [garage] }); }
+  await fake.idle(400);
+  await until(() => el(page, (b, k) => b._src.has(k) || null, 'mqtt:' + OF), 10000);
+  const say = (topic, action) => el(page, (b, s) => { const d = document.createElement('div'); d.innerHTML = b._chkStepText(s); const t = d.querySelector('[title]'); return { text: d.textContent, tip: t && t.title }; }, { op: 'mqtt', topic, payload: JSON.stringify({ action }) });
+  const press = await say(OF, 'down_double'), spare = await say(NONE, 'single'), dial = await say(OF, 'brightness_move_up');
+  check('0.39.2 a press is the device\'s name and how it was pressed, its message pointed at', press.text === dev.name + ': double tap · down' && press.tip === SENT, press);
+  check('0.39.2 a press of no known device goes by its topic', spare.text === NONE + ': single tap', spare);
+  check('0.39.2 any other message is shown as it came', dial.text === 'MQTT ' + OF + ': {"action":"brightness_move_up"}' && !dial.tip, dial);
+  await explore(page);
+  const cards = await txt(page, '.sbex .sbxfs');
+  check('0.39.2 Explore\'s scenarios say the press in words', cards.some((x) => x.includes(dev.name + ': double tap · down')) && !cards.some((x) => x.includes('down_double')), cards);
+  const pic = async (n) => { if (process.env.FB_PIC) for (const [w, h] of [[1440, 900], [412, 900]]) { await page.setViewportSize({ width: w, height: h }); await fake.idle(300); await page.screenshot({ path: `${process.env.FB_PIC}/press-${n}-${w}.png` }); } };
+  await el(page, (b) => { const t = [...b._$.drawer.querySelectorAll('.sbex .sbxfs')].find((x) => /double tap/.test(x.textContent)); if (t) t.scrollIntoView({ block: 'center' }); });
+  await pic('explore');
+  // done in the sandbox: the timeline has the press, and what was sent in the small print; so has the check made of it
+  await el(page, (b) => b._sbxShowTab('tl'));
+  await el(page, (b, s) => b._sbxDo((e) => { b._sbxRec(s); return e.userMqtt(s.topic, s.payload); }), { op: 'mqtt', topic: OF, payload: '{"action":"down_double"}' });
+  await until(() => el(page, (b) => (!b._sbx.busy && b._sbx.eng.log.some((e) => e.kind === 'mqtt')) || null), 15000);
+  const line = await el(page, (b) => b._sbxText(b._sbx.eng.log.find((e) => e.kind === 'mqtt')));
+  check('0.39.2 the sandbox\'s timeline says the press, and the message under it', line.main === dev.name + ': double tap · down' && line.sub.startsWith(SENT + ' · '), line);
+  await pic('timeline');
+  await el(page, (b) => b._checkSaveDlg());
+  const step = await until(() => el(page, (b) => { const l = b.shadowRoot.querySelector('.ckdlg .cksteps li'); return l && l.textContent; }), 10000);
+  check('0.39.2 a check\'s steps have the message beside the press', String(step).startsWith(dev.name + ': double tap · down') && String(step).includes(SENT), step);
+  await pic('check');
+  check('0.39.2 a press in words: no errors', page.logs.length === 0, page.logs);
 });

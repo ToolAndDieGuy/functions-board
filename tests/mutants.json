@@ -296,8 +296,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare early edit explore fnlog functions go health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
-  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare early edit explore fnlog functions go health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "find": "BOARD=\"smoke a11y layout snapshots leak draw gallery hostile builders canvas compare deploy early edit explore fnlog functions go health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
+  "replace": "BOARD=\"smoke a11y layout snapshots leak draw builders canvas compare deploy early edit explore fnlog functions go health history home import labels map palette panel problems replace rules sandbox shell snaps studio undo versions\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -804,6 +804,15 @@
   "suite": "board-import",
   "only": "0.11.0",
   "expect": "offers to merge with the garage"
+ },
+ {
+  "name": "import manager: a merge into a function opens it (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "const leave = first && !this._model,",
+  "replace": "const leave = !this._model,",
+  "suite": "board-import",
+  "only": "0.39.2",
+  "expect": "still in Sort into functions, with Undo and Go there"
  },
  {
   "name": "import manager: Separate keeps the merge",
@@ -3892,26 +3901,26 @@
  {
   "name": "tune panel: closing drops unsaved changes (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      kept.forEach((t) => S.drafts.set(t.key, { base: t.base, draft: t.draft, rekeys: t.rekeys }));",
-  "replace": "",
+  "find": "    _tuneLeave(st, next) {\n      const S = this._tuneState(), c = S.cur;",
+  "replace": "    _tuneLeave(st, next) {\n      const S = this._tuneState(), c = S.cur;\n      if (c) { S.cur = null; S.drafts.clear(); return; }",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
-  "expect": "closing with unsaved changes keeps them"
+  "expect": "closing with changes keeps them"
  },
  {
   "name": "tune panel: Save writes over a change made elsewhere (0.24.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        const r = await applyChanges(rec, writes);\n        r.stale.forEach((w) => { w.t.stale = true; });",
-  "replace": "        for (const w of writes) w.on = await rec.read(w);\n        const r = await applyChanges(rec, writes);\n        r.stale.forEach((w) => { w.t.stale = true; });",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "        const r = await applyChanges(rec, writes.filter(",
+  "replace": "        for (const w of writes) w.on = await rec.read(w);\n        const r = await applyChanges(rec, writes.filter(",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "Save reads what's stored first"
  },
  {
   "name": "tune panel: Save makes no undo step (0.24.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        kept = this._keep(rec, { label: c.label, text: named ? T('tune_step_preset'",
-  "replace": "        kept = false && this._keep(rec, { label: c.label, text: named ? T('tune_step_preset'",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "      kept = this._keep(rec, { label, text: went.length",
+  "replace": "      kept = false && this._keep(rec, { label, text: went.length",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "one undo step, named for it"
@@ -4502,15 +4511,6 @@
   "replace": "  const rg = () => ROWG;",
   "suite": "bundles",
   "expect": "more room asked for under a box in a column is put there"
- },
- {
-  "name": "Quick Tune: a click beside the drawer drops unsaved changes (0.29.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      if (!this._tuneUnsaved()) return false;",
-  "replace": "      if (true) return false;",
-  "suite": "board-edit",
-  "only": "0.37.0 Tune: sentences",
-  "expect": "a click beside the drawer with an unsaved change: Tune stays open and says why"
  },
  {
   "name": "Quick Tune: a pin moved isn't moved (0.29.0)",
@@ -5723,9 +5723,9 @@
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
   "find": "helper.availability, true), tw.on ? { on: tw.on } : {});",
   "replace": "helper.availability, true), {});",
-  "suite": "board-builders",
-  "only": "0.17.0 Recipes",
-  "expect": "0.36.12 Template Studio: a helper whose settings changed elsewhere"
+  "suite": "board-deploy",
+  "only": "0.39.2 a helper that is in no function",
+  "expect": "isn't saved over settings changed somewhere else since"
  },
  {
   "name": "router: a page the board doesn't have taken as one (0.37.0)",
@@ -7461,8 +7461,8 @@
  {
   "name": "panel: a lens gives way to a box selected (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "if ((this._lensOf() !== 'now' && mode !== 'frame') || (mode === 'frame' && !!st.edKey) ||",
-  "replace": "if ((mode === 'frame' && !!st.edKey) ||",
+  "find": "if ((this._lensOf() !== 'now' && mode !== 'frame') || (mode === 'frame' && !!st.edKey)) {",
+  "replace": "if (mode === 'frame' && !!st.edKey) {",
   "suite": "board-panel",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 a lens that's on keeps the panel"
@@ -7484,15 +7484,6 @@
   "suite": "board-panel",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... but not the function's own"
- },
- {
-  "name": "panel: Tune with changes not saved gives way to another box (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": " || (mode === 'tune' && (asked ? this._tuneHolds() : this._tuneUnsaved()))) { this._inspBarRefresh(); return; }",
-  "replace": ") { this._inspBarRefresh(); return; }",
-  "suite": "board-panel",
-  "only": "0.37.0 The panel follows",
-  "expect": "0.37.0 Tune with changes not saved keeps the panel"
  },
  {
   "name": "panel: the tab last used on a kind isn't the one opened (0.37.0)",
@@ -8429,7 +8420,7 @@
  {
   "name": "fn tune: a part with pins listed again under the other parts (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune/fn.js",
-  "find": "c.items.filter((t) => t.base && !mine.has(t.key) && ",
+  "find": "c.items.filter((t) => t.base && !t.gone && !mine.has(t.key) && ",
   "replace": "c.items.filter((t) => t.base && ",
   "suite": "board-edit",
   "only": "0.37.0 Tune: sentences",
@@ -8438,7 +8429,7 @@
  {
   "name": "fn tune: only the parts with pins are read (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n) && !this._tuneEntryOf(n)).map((n) => n.key);",
+  "find": "const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n) && (!this._tuneEntryOf(n) || S.drafts.has(n.key))).map((n) => n.key);",
   "replace": "const keys = [...new Set(this._tunePins(label).map((p) => p.k))].filter((k) => this._model.nodes.has(k));",
   "suite": "board-edit",
   "only": "0.37.0 Tune: sentences",
@@ -8716,7 +8707,7 @@
   "replace": "        void g.leave;",
   "suite": "board-edit",
   "only": "0.24.0 Tune panel: edit in place",
-  "expect": "closing with unsaved changes keeps them"
+  "expect": "Edit has let go of what it had open"
  },
  {
   "name": "off: the automations on are counted as off (0.37.0)",
@@ -8988,9 +8979,9 @@
  },
  {
   "name": "Edit: Discard leaves the pin on what the step became (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      c.items.forEach((t) => { delete t.rekeys; this._tuneOpen(t.key).clear(); });",
-  "replace": "      c.items.forEach((t) => { this._tuneOpen(t.key).clear(); });",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "        delete t.rekeys; delete t.named; delete t.spec; delete t.gone;\n",
+  "replace": "        delete t.named; delete t.spec; delete t.gone;\n",
   "suite": "board-edit",
   "only": "0.37.0 Edit: a step opens",
   "expect": "and Discard puts the pin back"
@@ -9309,7 +9300,7 @@
  },
  {
   "name": "rest: a setup-flow helper is saved as a config (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
   "find": "t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ?",
   "replace": "t.kind === 'never' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ?",
   "suite": "board-edit",
@@ -9319,7 +9310,7 @@
  {
   "name": "rest: the function's Edit opens every helper's form (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": ".filter((n) => this._canTune(n) && !this._tuneEntryOf(n)).map((n) => n.key);",
+  "find": ".filter((n) => this._canTune(n) && (!this._tuneEntryOf(n) || S.drafts.has(n.key))).map((n) => n.key);",
   "replace": ".filter((n) => this._canTune(n)).map((n) => n.key);",
   "suite": "board-edit",
   "only": "0.37.0 Edit, the rest",
@@ -9384,9 +9375,9 @@
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
   "find": "if (entityId && named && named !== (tw.name0 || '').trim()) await",
   "replace": "if (false) await",
-  "suite": "board-studio",
-  "only": "0.37.0 Template Studio, mended",
-  "expect": "a helper.s new name is saved"
+  "suite": "board-deploy",
+  "only": "0.39.2 a helper that is in no function",
+  "expect": "Update saves it at once, its new name too"
  },
  {
   "name": "studio: the sandbox has no way back to it (0.37.0)",
@@ -9869,8 +9860,8 @@
  {
   "name": "sandbox: Start over forgets the session's steps (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;\n      this._sbxKeep();",
-  "replace": "      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;",
+  "find": "      const label = this._sbx.label, was = this._sbx.rec ? this._sbxDone(this._sbx) : null;\n      this._sbxKeep();",
+  "replace": "      const label = this._sbx.label, was = this._sbx.rec ? this._sbxDone(this._sbx) : null;",
   "suite": "board-sandbox",
   "only": "0.37.0 the sandbox, one thing at a time",
   "expect": "Start over keeps the session's steps"
@@ -9963,9 +9954,9 @@
  },
  {
   "name": "Edit: a value changed during a save taken for saved (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "          w.t.saved = w.d;",
-  "replace": "          w.t.saved = w.t.draft;",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "x.base = w.d; if (x.named",
+  "replace": "x.base = x.draft; if (x.named",
   "suite": "board-edit",
   "only": "0.37.0 Edit: a value changed while a save",
   "expect": "the value changed meanwhile is still a change to save"
@@ -10162,9 +10153,9 @@
  },
  {
   "name": "undo: a change set is kept only when a write is known done (0.37.1, N29)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "kept = this._keep(rec, { label: c.label, text: named ?",
-  "replace": "kept = !!done.length && this._keep(rec, { label: c.label, text: named ?",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "kept = this._keep(rec, { label, text: went.length",
+  "replace": "kept = !!done.length && this._keep(rec, { label, text: went.length",
   "suite": "board-edit",
   "only": "0.37.1 Edit: a save whose answer",
   "expect": "0.37.1 ... and it is an undo step"
@@ -11123,9 +11114,9 @@
  },
  {
   "name": "tune: the pins written with a save are those of the draft as it is by then (0.37.1, a review: R11)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "          const keys = w.rk, t = w.t, k = t.key;",
-  "replace": "          const keys = w.t.rekeys || [], t = w.t, k = t.key;",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "keys = w.rk;",
+  "replace": "keys = w.t.rekeys || [];",
   "suite": "board-edit",
   "only": "changed again while its save is on its way",
   "expect": "saved while changed again: the first change is written"
@@ -11181,9 +11172,9 @@
  },
  {
   "name": "tune: a change kept when Edit was left during a save is dropped by the save (0.37.1, a second review: H3)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "          if (d && d.draft !== t.saved) S.drafts.set(t.key, { base: t.saved, draft: d.draft, rekeys: t.rekeys }); else S.drafts.delete(t.key);",
-  "replace": "          S.drafts.delete(t.key);",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "if (had && (!now || !this._tuneDirty(now))) S.drafts.delete(k);",
+  "replace": "if (had) S.drafts.delete(k);",
   "suite": "board-edit",
   "expect": "left while saving",
   "only": "left while a save is on its way"
@@ -11240,8 +11231,8 @@
  {
   "name": "delete: Redo deletes whatever has the entity id now (0.37.1, a third review: 01)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "        redo: () => this._redoDelete(done, !!this._confirmStep),",
-  "replace": "        redo: async () => { const again = await this._howDelete(p.id); if (again.can && again.how === 'config') await this._w.deleteConfig(again.dom, again.cid); },",
+  "find": "          redo: () => this._redoDelete(items, !!this._confirmStep),",
+  "replace": "          redo: async () => { const again = await this._howDelete(items[0].id); if (again.can && again.how === 'config') await this._w.deleteConfig(again.dom, again.cid); },",
   "suite": "core-delete",
   "only": "An item is deleted as it was reviewed, and Un",
   "expect": "Redo anyway deletes that one where it is now, never what has its old entity id"
@@ -11252,7 +11243,16 @@
   "find": "        if (!r.same && !o.force) { failed.push(p.name + ': ' + r.why + ' ' + T('del_review_again')); return; }",
   "replace": "",
   "suite": "core-delete",
-  "only": "An item is deleted as it was reviewed, and Un",
+  "only": "Edited since a function",
+  "expect": "an item edited since the function's dialog is left, and said"
+ },
+ {
+  "name": "deploy: a piece changed since its dialog is taken for deleted (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "      if (!is.now || !is.same) {",
+  "replace": "      if (false) {",
+  "suite": "core-delete",
+  "only": "An item is deleted as it was reviewed",
   "expect": "edited since the review: left, and said"
  },
  {
@@ -11816,8 +11816,8 @@
  {
   "name": "backend: deleting its data leaves a store this run never opened (0.37.1b4)",
   "file": "custom_components/functions_board/__init__.py",
-  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"setaside\", \"log\", \"heard\", \"kept\"]",
-  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"setaside\", \"log\", \"heard\", \"kept\"]",
+  "find": "    names = [\"\", \"checks\", \"nodered\", \"snapshots\", \"snapshots.items\", \"tplwatch\", \"setaside\", \"undeployed\", \"log\", \"heard\", \"kept\"]",
+  "replace": "    names = [\"\", \"checks\", \"nodered\", \"tplwatch\", \"setaside\", \"undeployed\", \"log\", \"heard\", \"kept\"]",
   "suite": "backend",
   "expect": "test_deleted_with_what_an_earlier_version_kept"
  },
@@ -12294,8 +12294,8 @@
  {
   "name": "board: items not all back taken as undone (0.37.2, R5)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
-  "replace": "            undo: async () => { try { const said = await this._undoDelete(items, (x) => rec.idOf(x)); if (said && kept) kept.said = said; } catch (e) { this._toast(errText(e)); } },",
+  "find": "          undo: async () => { try { const said = await this._undoDelete(items, map); if (said && step.kept) step.kept.said = said; } catch (e) { throw Object.assign(e, { carryOn: true }); } },",
+  "replace": "          undo: async () => { try { const said = await this._undoDelete(items, map); if (said && step.kept) step.kept.said = said; } catch (e) { this._toast(errText(e)); } },",
   "suite": "core-delete",
   "only": "Undo of a deleted function that Home Assistan",
   "expect": "the function is back, the item not, said, and still the step to undo"
@@ -13865,8 +13865,8 @@
  {
   "name": "undo delete: a made-again item's settings refused is said nowhere (0.38.0)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "undo: async () => { const said = await this._undoDelete(done); if (said && def.say) def.say(said); },",
-  "replace": "undo: async () => { await this._undoDelete(done); },",
+  "find": "if (said && step.kept) step.kept.said = said; }",
+  "replace": "}",
   "suite": "core-delete",
   "only": "An item made again without all of its setting",
   "expect": "it is back, what isn't is said, and the copy is still there"
@@ -15523,8 +15523,8 @@
  {
   "name": "rc13 what Undo says of a part deletion is lost (0.38.0rc13)",
   "file": "custom_components/functions_board/frontend/ui/removal.js",
-  "find": "        kept = this._keep(rec, { label, text: e && e.code",
-  "replace": "        const kept = this._keep(rec, { label, text: e && e.code",
+  "find": "        step.kept = kept;\n        if (kept) this._store.changed('cfg:');",
+  "replace": "        if (kept) this._store.changed('cfg:');",
   "suite": "core-delete",
   "expect": "\\.\\.\\. and says what of an item didn't come back",
   "only": "The label can't be deleted after the items we"
@@ -16358,8 +16358,8 @@
  {
   "name": "rc21 sandbox: live condition marks stay until the next redraw",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      this._testConds();\n    },\n    // extra (0.11.3)",
-  "replace": "    },\n    // extra (0.11.3)",
+  "find": "      this._testConds();\n    },\n    // the function's draft as",
+  "replace": "    },\n    // the function's draft as",
   "suite": "board-sandbox",
   "only": "0.38.0rc21 the live",
   "expect": "rc21 a mark drawn before the sandbox started"
@@ -17504,8 +17504,8 @@
  {
   "name": "compare: history plays the function's own changes at the edited version",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (!n) { own++; if (s.who && mine.has(s.who.by)) told++; return; } s = n; }",
-  "replace": "if (n) s = n; }",
+  "find": "    return what || null;\n  });",
+  "replace": "    return what || s;\n  });",
   "suite": "compare",
   "expect": "history: what the saved automations did themselves is taken out"
  },
@@ -17523,7 +17523,7 @@
   "find": "let t = i > 0 ? l[i].t : Date.parse(A[attr]);",
   "replace": "let t = Date.parse(A[attr]);",
   "suite": "compare",
-  "expect": "history: the sun starts as it was"
+  "expect": "history: the sun starts up or down as it was"
  },
  {
   "name": "compare: a helper's edited settings aren't tried",
@@ -17607,7 +17607,7 @@
  {
   "name": "compare: the sandbox opens on the saved version whatever is asked",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "extra: side === 'saved' ? [] : extra,",
+  "find": "extra: side === 'saved' ? extra.filter((x) => x.derived).map((x) => ({ id: x.id, derived: x.was })) : extra,",
   "replace": "extra: [],",
   "suite": "board-compare",
   "expect": "the sandbox opens at the first difference",
@@ -18637,8 +18637,8 @@
  {
   "name": "explore: Show plays a scenario after what was done here",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "      await this._sbxRewind(0);\n      await this._sbxDo(async (e) => { for (const st of s.steps)",
-  "replace": "      await this._sbxDo(async (e) => { for (const st of s.steps)",
+  "find": "      await this._sbxRewind(0);\n      await this._sbxDo((e) => this._sbxPlay(e, s.steps));",
+  "replace": "      await this._sbxDo((e) => this._sbxPlay(e, s.steps));",
   "suite": "board-explore",
   "expect": "Show plays the scenario in the sandbox, from the start it was found from",
   "only": "a scenario shown"
@@ -18646,8 +18646,8 @@
  {
   "name": "explore: what was done here is lost to Show without a word",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "const mine = g.rec.steps.length && !g.exShown ? {",
-  "replace": "const mine = false ? {",
+  "find": "const mine = g.rec.steps.length && !g.exShown ? this._sbxDone(g)",
+  "replace": "const mine = false ? this._sbxDone(g)",
   "suite": "board-explore",
   "expect": "what was done here before is set aside, and said",
   "only": "a scenario shown"
@@ -18655,8 +18655,8 @@
  {
   "name": "explore: what was set aside for Show can't be brought back",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "g.pre = mine.answers.slice(); for (const st of mine.steps) {",
-  "replace": "g.pre = mine.answers.slice(); for (const st of []) {",
+  "find": "for (const list of mine.things)",
+  "replace": "for (const list of [])",
   "suite": "board-explore",
   "expect": "and can be brought back",
   "only": "a scenario shown"
@@ -18771,7 +18771,7 @@
  {
   "name": "explore, real HA: the week's history isn't read",
   "file": "custom_components/functions_board/frontend/ui/sandbox/explore.js",
-  "find": "try { g.exHist = await this._sbxHistOf(g.opts.items).read(g.opts.now - WEEK, g.opts.now); } catch (e) { g.exHist = null; }",
+  "find": "try { g.exHist = await this._sbxHistOf(g.opts.items, [], new Set(g.opts.anew || [])).read(g.opts.now - WEEK, g.opts.now); } catch (e) { g.exHist = null; }",
   "replace": "g.exHist = null;",
   "suite": "e2e-sandbox",
   "expect": "a shake reads the past week from Home Assistant"
@@ -20703,7 +20703,7 @@
  {
   "name": "side: what a run fetches is what is saved",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "const fetch = side.cfgs && side.cfgs.size ?",
+  "find": "const fetch = gone.size || (side.cfgs && side.cfgs.size) ?",
   "replace": "const fetch = false ?",
   "suite": "compare",
   "expect": "a side: a script the run fetches on its way"
@@ -20746,7 +20746,7 @@
  {
   "name": "far, board: every check is taken to cover the change",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "return [...cfgs.keys()].some((id) => runs.some((r) => has(r, id)))",
+  "find": "return [...cfgs.keys(), ...edit.gone].some((id) => runs.some((r) => has(r, id)))",
   "replace": "return true",
   "suite": "board-compare",
   "expect": "0.39.0b4 changed again, the other functions are tried again by themselves",
@@ -21163,8 +21163,8 @@
  {
   "name": "compare on the core: a comparison tries what is saved on both sides",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "const now = await run.side(i, { items: edit(items), attrs, cfgs });",
-  "replace": "const now = await run.side(i, { items, attrs, cfgs });",
+  "find": "const now = await run.side(i, { items: edit.items(items), attrs: edit.attrs, cfgs, made: edit.made, gone: edit.gone });",
+  "replace": "const now = await run.side(i, { items, attrs: edit.attrs, cfgs, made: edit.made, gone: edit.gone });",
   "suite": "core-compare",
   "expect": "0.39.0b4 a comparison answers: half past five moved",
   "only": "A comparison between a pause"
@@ -21173,7 +21173,7 @@
   "name": "compare on the core: the way back from a comparison saves the edit",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
   "find": "'cmp-back': () => { this._cmpClose(); },",
-  "replace": "'cmp-back': () => { this._cmpClose(); this._tuneSave(); },",
+  "replace": "'cmp-back': () => { this._cmpClose(); this._tuneSave(true); },",
   "suite": "core-compare",
   "expect": "0.39.0b4 a comparison asks Home Assistant to change nothing|0.39.0b4 ... leaves every config|0.39.0b4 ... and takes no step",
   "only": "A comparison between a pause"
@@ -23846,8 +23846,8 @@
  {
   "name": "conflict: played with no way back (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/conflict.js",
-  "find": "this._openSandbox({ from, extra:",
-  "replace": "this._openSandbox({ extra:",
+  "find": "this._openSandbox({ live: true, from, extra:",
+  "replace": "this._openSandbox({ live: true, extra:",
   "suite": "board-rules",
   "only": "A conflict looked into",
   "expect": "0.39.0b10 ... and back to its row in Problems"
@@ -24393,7 +24393,7 @@
  {
   "name": "functions: a board whose function was merged away says nothing (0.39.0b10)",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
-  "find": "      this._toast(held ? `${say} ${held.say}` : say, held && into ? held.acts : undefined);\n",
+  "find": "      this._toast(say);\n",
   "replace": "",
   "suite": "core-merge",
   "only": "Another board with the function open",
@@ -24499,13 +24499,13 @@
   "expect": "the last one: the first screen"
  },
  {
-  "name": "functions: a change in hand is said nothing of as its function goes (0.39.0b10)",
-  "file": "custom_components/functions_board/frontend/ui/functions.js",
-  "find": "const held = this._tuneInHand();",
-  "replace": "const held = null;",
+  "name": "deploy: a change is lost to its function as that is merged into another (0.39.0b10)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "d.label === label || this._fnsOfKey(d.key).includes(label)",
+  "replace": "d.label === label",
   "suite": "core-merge",
   "only": "A change not saved yet",
-  "expect": "why, and that the change is kept"
+  "expect": "and the change is there, not deployed"
  },
  {
   "name": "boarddata: a function off the list already is answered without the list (0.39.0b10)",
@@ -25134,8 +25134,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 10;",
-  "replace": "export const ANSWERS = 11;",
+  "find": "export const ANSWERS = 12;",
+  "replace": "export const ANSWERS = 13;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -25716,8 +25716,8 @@
  {
   "name": "given: what a rule names stands still in the sandbox (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": ".concat(this._fnRules(label).flatMap(expEnts))",
-  "replace": "",
+  "find": ".concat(this._fnRules(label).flatMap(expEnts), extras",
+  "replace": ".concat(extras",
   "suite": "board-sandbox",
   "only": "0.39.0b11 What a check is given",
   "expect": "... with what a rule of the function names"
@@ -26935,7 +26935,7 @@
  {
   "name": "call: what isn't there is said nothing of (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
-  "find": "  eng.log.forEach((e) => { if (e.absent) { gone.add(e.key); ends(e); } });\n",
+  "find": "  eng.log.forEach((e) => { if (e.absent && !without.has(e.key)) { gone.add(e.key); ends(e); } });\n",
   "replace": "",
   "suite": "services",
   "expect": "0.39.0b16 one that is unavailable is passed over"
@@ -27015,8 +27015,8 @@
  {
   "name": "compare: whose it was stays in the steps (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "if (s.who) { s = Object.assign({}, s); delete s.who; }",
-  "replace": "",
+  "find": "if (!s || !s.who) return s;",
+  "replace": "return s;",
   "suite": "compare",
   "expect": "nothing of it is left in the steps"
  },
@@ -27047,7 +27047,7 @@
  {
   "name": "compare, page: whose the changes were isn't asked (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": ", this._sbxHistOf(items.concat(ed)).whose)",
+  "find": ", this._sbxHistOf(items.concat(ed), [], out).whose)",
   "replace": ")",
   "suite": "board-compare",
   "expect": "0.39.0b16 whose doing the changes of what it sets were is asked for"
@@ -27366,8 +27366,8 @@
  {
   "name": "run evidence: drop the first ordered transition (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
-  "find": "const first = earlierOrder(",
-  "replace": "const first = false && earlierOrder(",
+  "find": "first: earlierOrder(a, b, l.length ? l[0].t : Infinity) || l[0]",
+  "replace": "first: l[0]",
   "suite": "compare",
   "expect": "Evidence preserves order"
  },
@@ -28252,7 +28252,7 @@
  {
   "name": "bench: ... and nobody says that it isn't known (0.39.0b16)",
   "file": "custom_components/functions_board/bench/home.py",
-  "find": "            if k not in own:\n                self.rec.begins(k, left)",
+  "find": "            if k not in own and k not in self.gone:\n                self.rec.begins(k, left)",
   "replace": "            pass",
   "suite": "backend",
   "expect": "test_an_attribute_is_what_it_is_at_home"
@@ -29298,7 +29298,7 @@
  {
   "name": "led up: no run is in the middle of anything (0.39.0b16)",
   "file": "custom_components/functions_board/bench/underway.py",
-  "find": "self.runs = {eid: r for eid in self.stage.items if eid not in drafts.ids and (r := self.running(eid)) is not None}",
+  "find": "self.runs = {eid: r for eid in self.stage.items if eid not in drafts.ids | drafts.idle and (r := self.running(eid)) is not None}",
   "replace": "self.runs = {}",
   "suite": "start",
   "expect": "a run in the middle of its delay goes on"
@@ -29693,7 +29693,7 @@
  {
   "name": "edited: what the home's own one did isn't played (0.39.0b16)",
   "file": "custom_components/functions_board/bench/host.py",
-  "find": "            if wants.get(\"home\") and all(had.values()):",
+  "find": "            if wants.get(\"home\"):",
   "replace": "            if False:",
   "suite": "backend",
   "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
@@ -29733,8 +29733,8 @@
  {
   "name": "edited: one made from a blueprint is what was filled in (0.39.0b16)",
   "file": "custom_components/functions_board/asrun.py",
-  "find": "return None if cfg is None or \"use_blueprint\" in cfg else cfg",
-  "replace": "return cfg",
+  "find": "        if \"use_blueprint\" not in cfg:\n",
+  "replace": "        if cfg:\n",
   "suite": "backend",
   "expect": "test_which_version_the_home_had_at_a_moment"
  },
@@ -29813,7 +29813,7 @@
  {
   "name": "edited: how long a run may be going is the edited one's to say (0.39.0b16)",
   "file": "custom_components/functions_board/bench/drafts.py",
-  "find": "max(self._long(self._steps(eid)), self._long(self._as_steps(self.other[eid])) if self.other.get(eid) else DAY if eid in self.other else 0.0)",
+  "find": "max(self._long(self._steps(eid)), self._long(self._as_steps(self.other[eid])) if self.other.get(eid) else 0.0)",
   "replace": "self._long(self._steps(eid))",
   "suite": "backend",
   "expect": "test_what_an_edited_one_is_in_the_middle_of_is_its_own"
@@ -29861,8 +29861,8 @@
  {
   "name": "start: that it was another version at home isn't said in words (0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
-  "find": "      edited: () => T('chk_gap_edited', { name }), order:",
-  "replace": "      order:",
+  "find": "      edited: () => T('chk_gap_edited', { name }), untold:",
+  "replace": "      untold:",
   "suite": "start",
   "expect": "is said in words of its own"
  },
@@ -30162,5 +30162,490 @@
   "replace": "self.since_then(ent, at, was)",
   "suite": "start",
   "expect": "a helper that waits by itself goes on waiting"
+ },
+ {
+  "name": "deploy: what isn't deployed is written over another device's (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/drafts.js",
+  "find": "on: this.n.has(key) ? this.n.get(key) : null",
+  "replace": "on: ((await this.o.ask({ type: 'functions_board/undeployed' })).items[key] || { n: null }).n",
+  "suite": "drafts",
+  "expect": "theirs is taken in and not written over"
+ },
+ {
+  "name": "deploy: a change the connection lost isn't tried again (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/drafts.js",
+  "find": "catch (e) { this.due.add(key); break; }",
+  "replace": "catch (e) { break; }",
+  "suite": "drafts",
+  "expect": "the connection gone: it is still to be told"
+ },
+ {
+  "name": "deploy: what is on its way is taken for what the home has (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/drafts.js",
+  "find": "      if (this.due.has(key)) return;\n",
+  "replace": "",
+  "suite": "drafts",
+  "expect": "what is on its way isn't taken for what the home has"
+ },
+ {
+  "name": "deploy: the integration writes over what changed since (0.39.2)",
+  "file": "custom_components/functions_board/undeployed.py",
+  "find": "        if (now or {}).get(\"n\") != on and not (now is None and row is None):\n            return {\"done\": False, \"now\": now}\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_an_edit_is_kept_until_it_is_let_go_of"
+ },
+ {
+  "name": "deploy: an edit stays behind as its entity is renamed (0.39.2)",
+  "file": "custom_components/functions_board/undeployed.py",
+  "find": "            self.items[eid] = self.items.pop(old)\n",
+  "replace": "            pass\n",
+  "suite": "backend",
+  "expect": "test_an_edit_follows_its_entity"
+ },
+ {
+  "name": "compare: a helper that is edited is tried as it is saved (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "derived: of(h.edited), was: of(h.saved)",
+  "replace": "derived: of(h.saved), was: of(h.saved)",
+  "suite": "board-deploy",
+  "only": "a template changed in Template Studio",
+  "expect": "an hour later, and the light isn't on by six any more"
+ },
+ {
+  "name": "studio: Update writes at once (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        try { if (await this._twDraft(tw, made, helper, see)) return; }",
+  "replace": "        try { if (await this._twDraft(tw, made, helper, see)) { await this._tuneSave(); return; } }",
+  "suite": "board-deploy",
+  "only": "a template changed in Template Studio",
+  "expect": "and nothing is changed at home"
+ },
+ {
+  "name": "studio: opened again on what is saved, not on what isn't deployed (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "const row = this._draftRow(n.key), kept",
+  "replace": "const row = null, kept",
+  "suite": "board-deploy",
+  "only": "a template changed in Template Studio",
+  "expect": "the studio opened again goes on"
+ },
+ {
+  "name": "deploy: Compare has only what is open in Edit (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      open.concat(this._draftOf(c.label).filter((t) => !open.includes(t))).forEach((t) => {",
+  "replace": "      open.filter((t) => t.kind !== 'entry').forEach((t) => {",
+  "suite": "board-deploy",
+  "only": "one draft for the function",
+  "expect": "Compare has every change of the function"
+ },
+ {
+  "name": "deploy: what isn't deployed isn't read as the board starts (0.39.2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        this._draftRead();\n        this._staleCheck();",
+  "replace": "        this._staleCheck();",
+  "suite": "board-deploy",
+  "only": "one draft for the function",
+  "expect": "after a reload they are there"
+ },
+ {
+  "name": "sandbox: runs what is live though something isn't deployed (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "opt.check || opt.live || this._ver ? []",
+  "replace": "true ? []",
+  "suite": "board-deploy",
+  "only": "the sandbox runs with",
+  "expect": "the sandbox has the edited automation"
+ },
+ {
+  "name": "deploy: a change made somewhere else meanwhile isn't said (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "S.drafts.delete(d.key); else d.stale = is !== canon(d.base);",
+  "replace": "S.drafts.delete(d.key);",
+  "suite": "board-deploy",
+  "only": "changed somewhere else",
+  "expect": "changed somewhere else since: said"
+ },
+ {
+  "name": "compare: a helper that can't be made passes all the same (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "if (c.phase === 'none' && c.lost) return say(",
+  "replace": "if (false) return say(",
+  "suite": "board-deploy",
+  "only": "is no pass",
+  "expect": "the answer is that it can't tell, and which helper"
+ },
+ {
+  "name": "deploy: a change made just before the page is left is lost (0.39.2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "this._flushSave(); this._drafts.flush(); };",
+  "replace": "this._flushSave(); };",
+  "suite": "board-deploy",
+  "only": "just before the page is left",
+  "expect": "it is told as the page goes"
+ },
+ {
+  "name": "studio: a helper's settings taken from its state, not from its form (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "const is = form ? form.flat : a;",
+  "replace": "const is = a;",
+  "suite": "board-builders",
+  "only": "0.17.0|0.36.12",
+  "expect": "nothing is left to deploy"
+ },
+ {
+  "name": "deploy: no dot at the function that has changes not deployed (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/list.js",
+  "find": "${this._draftHas(lid) ? `<span class=\"dot dft\"",
+  "replace": "${false ? `<span class=\"dot dft\"",
+  "suite": "board-deploy",
+  "only": "a template changed in Template Studio",
+  "expect": "a dot at its function in the list"
+ },
+ {
+  "name": "mqtt press: which button is left out",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "return rest.some((x) => Object.hasOwn(PRESSES, x.toLowerCase())) ? null : [PRESSES[how](), rest.join(' ')]",
+  "replace": "return rest.some((x) => Object.hasOwn(PRESSES, x.toLowerCase())) ? null : [PRESSES[how]()]",
+  "suite": "sandbox",
+  "expect": "0.39.2 a button's press in an MQTT message"
+ },
+ {
+  "name": "mqtt press: two presses in one read as the last",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "return rest.some((x) => Object.hasOwn(PRESSES, x.toLowerCase())) ? null : [",
+  "replace": "return [",
+  "suite": "sandbox",
+  "expect": "0.39.2 a message that isn't surely a press"
+ },
+ {
+  "name": "mqtt press: a topic for actions not known",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "let a = /\\/action$/.test(String(topic || '')) ? raw : null;",
+  "replace": "let a = null;",
+  "suite": "sandbox",
+  "expect": "0.39.2 a press sent as it is"
+ },
+ {
+  "name": "mqtt press: the device's name not looked up",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "`${(d && (d.name_by_user || d.name)) || topic}: ${what}`",
+  "replace": "`${topic}: ${what}`",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 a press is the device's name"
+ },
+ {
+  "name": "mqtt press: no topic where no device is known",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "`${(d && (d.name_by_user || d.name)) || topic}: ${what}`",
+  "replace": "`${(d && (d.name_by_user || d.name)) || ''}: ${what}`",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 a press of no known device"
+ },
+ {
+  "name": "mqtt press: Explore's steps are raw",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (press) return `<span title",
+  "replace": "      if (press && !s) return `<span title",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 Explore's scenarios say the press"
+ },
+ {
+  "name": "mqtt press: the message left out of the timeline",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/panes.js",
+  "find": "[press ? sent : '', e.by",
+  "replace": "['', e.by",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 the sandbox's timeline says the press"
+ },
+ {
+  "name": "mqtt press: a check's steps without the message",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "`<li>${this._chkStepText(x)}${this._chkStepRaw(x)}</li>`",
+  "replace": "`<li>${this._chkStepText(x)}</li>`",
+  "suite": "board-explore",
+  "only": "a button's press over MQTT",
+  "expect": "0.39.2 a check's steps have the message"
+ },
+ {
+  "name": "studio: an edit is put over settings changed since it opened (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "if (canon(form.values) !== canon(on)) throw",
+  "replace": "if (false) throw",
+  "suite": "board-builders",
+  "only": "0.17.0 Recipes",
+  "expect": "0.36.12 Template Studio: a helper whose settings changed elsewhere"
+ },
+ {
+  "name": "deploy: a helper's new name isn't deployed (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "if (w.named) await",
+  "replace": "if (false) await",
+  "suite": "board-studio",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "a helper.s new name is saved"
+ },
+ {
+  "name": "bench: what the sun doesn't say stays unknown (0.39.2)",
+  "file": "custom_components/functions_board/bench/feeds.py",
+  "find": "if now is not None and was is not None and (dim := stage.rec.dim.get(\"sun.sun\")):",
+  "replace": "if False and (dim := stage.rec.dim.get(\"sun.sun\")):",
+  "suite": "backend",
+  "expect": "test_the_sun_says_all_it_says_at_home"
+ },
+ {
+  "name": "bench: a helper to be deleted is there as at home (0.39.2)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "            if k not in self.gone:\n                states.put(st)",
+  "replace": "            if True:\n                states.put(st)",
+  "suite": "backend",
+  "expect": "test_one_to_be_deleted_isnt_there"
+ },
+ {
+  "name": "bench: a script to be deleted is run from the home (0.39.2)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": ".items() if k not in self.gone}",
+  "replace": ".items()}",
+  "suite": "backend",
+  "expect": "test_one_to_be_deleted_isnt_there"
+ },
+ {
+  "name": "drafts: what is to be deleted isn't told to the others (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/drafts.js",
+  "find": "'spec', 'gone']",
+  "replace": "'spec']",
+  "suite": "drafts",
+  "expect": "one that is to be deleted is that on another device too"
+ },
+ {
+  "name": "undeployed: anything passes for gone (0.39.2)",
+  "file": "custom_components/functions_board/undeployed.py",
+  "find": "row.get(\"gone\") in (None, True)  #",
+  "replace": "True  #",
+  "suite": "backend",
+  "expect": "test_one_to_be_deleted_is_kept_as_that"
+ },
+ {
+  "name": "diff: two long templates cut at the end alone (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "const at = Math.max(x.length, y.length) <= PART || i <= PART - LEAD ? 0 :",
+  "replace": "const at = true ? 0 :",
+  "suite": "ver_diff",
+  "expect": "a long template changed near its end"
+ },
+ {
+  "name": "compare: the time of all stretches told as one (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "most = Math.max(most, x.t - from); from = null;",
+  "replace": "most += x.t - from; from = null;",
+  "suite": "compare",
+  "expect": "the time added up is no night's"
+ },
+ {
+  "name": "compare: one to be deleted counts as not known (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
+  "find": "[...eng.absent].filter((id) => !without.has(id))",
+  "replace": "[...eng.absent]",
+  "suite": "compare",
+  "expect": "a helper deleted that a condition goes by"
+ },
+ {
+  "name": "compare: \"it doesn't run\" isn't known of one that is to be deleted (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "    if (without.has(x.id)) return { ok: true, got };\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "holds of one that isn.t there"
+ },
+ {
+  "name": "compare: more than one stretch is told as one time (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "many: sp.some((x) => x.n > 1)",
+  "replace": "many: false",
+  "suite": "board-compare",
+  "only": "recorded history: no checks",
+  "expect": "on more than once"
+ },
+ {
+  "name": "deploy: nothing is asked though a check would break (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "const breaks = this._cmpBreaks(label),",
+  "replace": "const breaks = [],",
+  "suite": "board-deploy",
+  "only": "a piece deleted in a function",
+  "expect": "Deploy asks first"
+ },
+ {
+  "name": "deploy: a delete nobody can undo isn't asked about (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "hard = items.filter((t) => t.gone && t.kind === 'entry')",
+  "replace": "hard = items.filter(() => false)",
+  "suite": "board-deploy",
+  "only": "a piece to be deleted is kept",
+  "expect": "Deploy asks before it deletes"
+ },
+ {
+  "name": "removal: a piece of a function is deleted at once (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/removal.js",
+  "find": "      if (d.home) { await this._draftDelete(d.plan[0], d.home); return; }\n",
+  "replace": "",
+  "suite": "core-delete",
+  "only": "A piece deleted and another edited",
+  "expect": "two changes wait"
+ },
+ {
+  "name": "deploy: the deletes aren't done (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "if (gone.length && !r.failed && !r.stale.length) {",
+  "replace": "if (false) {",
+  "suite": "core-delete",
+  "only": "A piece deleted and another edited",
+  "expect": "Deploy does both"
+ },
+ {
+  "name": "studio: Save looks at what changes first (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "'tw-save': () => this._twSave(),",
+  "replace": "'tw-save': () => this._twSave(true),",
+  "suite": "board-deploy",
+  "only": "a template changed in Template Studio",
+  "expect": "Save, without looking"
+ },
+ {
+  "name": "untold: one that waits for nothing may be in the middle of a run (0.39.2)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": " if not self._long(self._steps(eid))}",
+  "replace": " if False}",
+  "suite": "backend",
+  "expect": "test_where_nobody_knows_which_version_there_was"
+ },
+ {
+  "name": "untold: how long a run may take is a day where nobody knows the one before (0.39.2)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": " if self.other.get(eid) else 0.0)",
+  "replace": " if self.other.get(eid) else DAY if eid in self.other else 0.0)",
+  "suite": "backend",
+  "expect": "test_where_nobody_knows_which_version_there_was"
+ },
+ {
+  "name": "untold: what left nothing behind never came (0.39.2)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "            if mine and eid in self.untold:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_where_nobody_knows_which_version_there_was"
+ },
+ {
+  "name": "untold: it is said to be another version (0.39.2)",
+  "file": "custom_components/functions_board/bench/drafts.py",
+  "find": "return \"untold\" if eid in self.untold and eid in self.ids else \"edited\"",
+  "replace": "return \"edited\"",
+  "suite": "backend",
+  "expect": "test_where_nobody_knows_which_version_there_was"
+ },
+ {
+  "name": "untold: a blueprint changed since is the same (0.39.2)",
+  "file": "custom_components/functions_board/asrun.py",
+  "find": " and (was[\"cfg\"], was[\"bp\"]) == (last.get(\"cfg\"), last.get(\"bp\"))",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_which_version_the_home_had_at_a_moment"
+ },
+ {
+  "name": "untold: that nobody knows which version it was isn't said in words (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
+  "find": " untold: () => T('chk_gap_untold', { name }),",
+  "replace": "",
+  "suite": "start",
+  "expect": "is said in words of its own"
+ },
+ {
+  "name": "untold: one nobody knows keeps the others from being played (0.39.2)",
+  "file": "custom_components/functions_board/bench/host.py",
+  "find": "if wants.get(\"home\"):",
+  "replace": "if wants.get(\"home\") and all(had.values()):",
+  "suite": "backend",
+  "expect": "test_where_nobody_knows_which_version_there_was"
+ },
+ {
+  "name": "cut: a count that was let go of starts it once more (0.39.2)",
+  "file": "custom_components/functions_board/bench/underway.py",
+  "find": "            over.append(True)\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_the_cuts_found"
+ },
+ {
+  "name": "compare: a recorded day is decided after one look (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "    if (!same) continue;\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "whose a change was is decided from what was decided of the ones before it"
+ },
+ {
+  "name": "compare: a recorded day goes on though nobody waits for it (0.39.2)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "    if (!live()) return null;\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "goes no further once nobody waits for it"
+ },
+ {
+  "name": "sandbox: a recorded day is asked for change by change (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "_sbxPlay(e, steps) { const done = e.doAll(steps); steps.forEach((s) => this._sbxRec(s)); return done; }",
+  "replace": "async _sbxPlay(e, steps) { for (const s of steps) { this._sbxRec(s); await e.doAll([s]); } }",
+  "suite": "board-sandbox",
+  "expect": "a recorded day is played in a few questions",
+  "only": "a recorded day with much in it"
+ },
+ {
+  "name": "sandbox: gone back in, every step is a thing of its own (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "[...new Set([0].concat((g.acts || []).map((a) => a.step0)))]",
+  "replace": "steps.map((_, i) => i)",
+  "suite": "board-sandbox",
+  "expect": "played again it is one thing still",
+  "only": "a recorded day with much in it"
+ },
+ {
+  "name": "Edit: one automation is deployed by itself (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "return btn(one ? Object.assign(o",
+  "replace": "return btn(false ? Object.assign(o",
+  "suite": "board-deploy",
+  "expect": "one automation's Edit has Save",
+  "only": "one automation is saved"
+ },
+ {
+  "name": "Compare: one automation's has Deploy (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "return !!c && (!!c.from || c.key !== '@fn');",
+  "replace": "return !!c && !!c.from;",
+  "suite": "board-deploy",
+  "expect": "nor does Compare, opened from there",
+  "only": "one automation is saved"
+ },
+ {
+  "name": "Edit: one automation's counts the function's changes (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "drafts = fn ? all : all.filter((t) => mine.includes(t))",
+  "replace": "drafts = all",
+  "suite": "board-deploy",
+  "expect": "one automation's Edit has Save",
+  "only": "one automation is saved"
+ },
+ {
+  "name": "bench: a look on the way is a step of its own (0.39.2)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "                self._look(step[\"id\"])\n            else:\n",
+  "replace": "                self._look(step[\"id\"])\n                self._run(self._step({\"do\": \"advance\", \"ms\": 1000}))\n            else:\n",
+  "suite": "backend",
+  "expect": "test_a_look_on_the_way_changes_nothing"
  }
 ]

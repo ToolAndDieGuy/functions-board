@@ -106,7 +106,7 @@ export const expEnts = (x) => (isRule(x) ? ruleEnts(x) : x && (x.k === 'state' |
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
-export const ANSWERS = 10;
+export const ANSWERS = 12;
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
 // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
@@ -170,8 +170,7 @@ export async function runCheck(c, o0) {
   res.forEach((r) => { r.says = blind ? 'cant' : rowSays(r); });
   return { says: idle ? 'idle' : unsure ? 'cant' : ok ? 'pass' : 'fail', ok, unsure, idle, blind, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going, given };
 }
-// one run of a check, from these states of the home (what it didn't capture). o.play(eng, step, go): how a step is done, for
-// one that looks at the run on its way (compare.js)
+// one run of a check, from these states of the home (what it didn't capture)
 export async function playCheck(c, o, live) {
   // (0.36.4, D10) the states as they were captured, attributes and all, each since when it was so. (lent: what one was set up with and its capture
   // left out, a select with a long list of options, is the home's now: said below, once it is told to do something)
@@ -187,11 +186,7 @@ export async function playCheck(c, o, live) {
       return Promise.resolve(false);
     },
   }));
-  if (o.play) {
-    await eng.start();
-    for (const s of c.steps) await o.play(eng, s, sbxDoStep);
-    await eng.settle();
-  } else await eng.follow(c.steps);
+  await eng.follow(c.steps);
   // (0.37.2, N23) what it read that it didn't capture: such a state is this home's now, not the check's, so a pass on it says nothing of the
   // check. What the run itself changed was set by the check, and counts as captured. (0.39.0b16) Home Assistant's own state machine says what
   // was read: by a condition, a template, a trigger, a script that toggles, whoever it was (bench/record.py). What was set counts as read too:
@@ -217,12 +212,13 @@ export async function playCheck(c, o, live) {
   if (c.cut && c.cut.includes('unknown')) gap('unknown');
   if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });
   // what an entity was as the run began (null: the home has none, and the check doesn't say)
+  const without = new Set(o.gone || []);
   const began = (id) => (eng.real[id] ? String(eng.real[id].state) : null);
   const res = c.expect.map((x) => {
     // a rule is held to the whole run. What it is about and the check didn't capture is the home's now: said, as below
     if (isRule(x)) {
       ruleEnts(x).forEach((id) => { if (!captured.has(id) && eng.real[id] && live[id]) uncaptured.add(id); });
-      if (x.k === 'times' && ruleCounts(x.id) === 'run') { if (!eng.items.has(x.id)) gap('missing', { id: x.id }); else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id }); }
+      if (x.k === 'times' && ruleCounts(x.id) === 'run') { if (without.has(x.id)) { /* it is to be deleted: it doesn't run */ } else if (!eng.items.has(x.id)) gap('missing', { id: x.id }); else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id }); }
       return Object.assign({ got: null }, runRule(x, ruleLanes(eng.log, c.at, (id) => eng.real[id] || null), eng.now, eng.log, sbxGoing(eng)));
     }
     if (x.k === 'state') { const st = eng.get(x.id), got = st ? String(st.state) : null; return { ok: got === x.state, got }; }
@@ -236,6 +232,8 @@ export async function playCheck(c, o, live) {
     if (x.k === 'ran') return Object.assign({ ok: r.finished > 0, got }, more);
     if (x.k === 'stopped') return Object.assign({ ok: r.stopped > 0 && !r.finished, got }, more);
     // (0.36.4, D08) "doesn't run" about something the sandbox doesn't hold, or can't start: unsure, not a pass
+    // (0.39.2: nor is one that is to be deleted: that it doesn't run is known)
+    if (without.has(x.id)) return { ok: true, got };
     if (!eng.items.has(x.id)) gap('missing', { id: x.id });
     else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id });
     // (0.39.0b12) it doesn't run: no run of it was taken on, as a rule counts them ("at most 0 times"). Only one that reached its end

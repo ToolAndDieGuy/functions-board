@@ -27,6 +27,7 @@ export const engineYou = {
       case 'tag': return { do: 'tag', tag: s.tag, device: s.device || null };
       case 'calendar': return { do: 'calendar', id: s.id, event: s.event, summary: s.summary || T('sbx_cal_summary') };
       case 'say': return { do: 'say', text: s.text };
+      case 'look': return { do: 'look', id: s.id == null ? null : s.id };
       case 'behave': return { do: 'behave', id: s.id, how: s.how || 'ok', ms: Math.max(0, +s.ms || 0) };
       default: return { do: 'next' };
     }
@@ -36,6 +37,12 @@ export const engineYou = {
     const m = this._names || (this._names = new Map());
     if (!m.has(text)) m.set(text, [...this.items.values()].some((it) => JSON.stringify(it.cfg || null).includes(text)));
     return m.get(text);
+  },
+  // (0.39.2) several steps, one after the other, as they are kept: asked for at once. Asked one at a time, a recorded day was a question over the network
+  // for every change in it, each with all the steps before it
+  doAll(list) {
+    list.forEach((s) => { if (s.op === 'behave') { if (!s.how || s.how === 'ok') this.behave.delete(s.id); else this.behave.set(s.id, { how: s.how, ms: Math.max(0, +s.ms || 0) }); } });
+    return list.length ? this._do(list.map((s) => this.raw(s.press && s.state != null ? Object.assign({}, s, { press: false }) : s))) : this.settle();
   },
   // whole (0.37.2, N11): the state as recorded, all of it: its attributes are those given (none: none), where a change made by hand keeps the
   // ones it doesn't name

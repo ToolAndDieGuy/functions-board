@@ -221,3 +221,11 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   try { odd = steps([{ choose: 'x' }, { repeat: null }, { if: 'x', then: null }, null, 5], [{ choose: null }, { repeat: { sequence: 'y' } }, { if: 'y', then: 'z' }, undefined, 6]).length; } catch (e) { odd = String(e); }
   check('0.39.0b10 ... and steps written wrongly stop nothing', typeof odd === 'number' && odd > 0, odd);
 }
+
+// (0.39.2) two long templates that part late read the same when both were cut at the end
+{
+  const t = (h) => `{% set value = as_datetime(state_attr('sun.sun', 'next_setting')) %}\n{{ value - timedelta(hours=${h}) }}`, said = diffConfigs({ state: t(16) }, { state: t(17) }, 'helper', {}).map((x) => x.text);
+  check('0.39.2 a long template changed near its end: what is said has the part that is another', said.length === 1 && /hours=16/.test(said[0]) && /hours=17/.test(said[0]) && said[0].length < 120, said);
+  const short = diffConfigs({ state: 'a' }, { state: 'b' }, 'helper', {}).map((x) => x.text), grown = diffConfigs({ state: t(16) }, { state: t(16) + ' or something' }, 'helper', {}).map((x) => x.text);
+  check('0.39.2 ... short ones are told whole, and one that only goes on has what was added', /changed from a to b$/.test(short[0]) && /or something/.test(grown[0]), [short, grown]);
+}

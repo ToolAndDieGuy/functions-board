@@ -1,4 +1,4 @@
-import { asBegun, begun, startNew, newsOf, sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
+import { madeAgain, asBegun, begun, startNew, newsOf, sbxHeardFrom, dayText, timeText, humanize, analyze, btn, condText, dialog, dialogFoot, errText, esc, expEnts, fold, helpBtn, localAt, P, Sandbox, sbxCompare, sbxDevFields, sbxDevPressable, sbxDoStep, sbxHears, sbxHistory, sbxOwn, sbxPast, sbxPressHits, sbxPressKey, sbxPyEq, T, toList, joinPart, attrOnly } from '../lib/index.js';
 import { sandboxPartControls } from './sandbox/controls.js';
 import { sandboxPartExplore } from './sandbox/explore.js';
 import { sandboxPartFlow } from './sandbox/flow.js';
@@ -94,6 +94,8 @@ export const sandboxPart = joinPart('sandbox', {
           'sbx-view': (el) => { if (!this._sbxOn()) return; this._sbx.view = el.dataset.v === 'see' ? 'see' : 'do'; this._renderSbx(); const b = this._$.drawer.querySelector(`.sbviews [data-v="${this._sbx.view}"]`); if (b) b.focus(); },
           'sbx-ramp': () => (this._sbxOn() ? this._sbxRamp() : null),
           'sbx-redo': () => (this._sbxOn() ? this._sbxRedo(this._sbxKeptNow()) : null),
+          'sbx-live': () => { if (this._sbxOn()) { const c = this._goNote(); this._openSandbox({ live: true, from: c }); } },
+          'sbx-dft': () => { if (this._sbxOn()) { const c = this._goNote(); this._openSandbox({ from: c }); } },
           'sbx-edit': () => { if (this._sbxOn()) this._openFnTune(); },
           'lit-sbx': () => this._sbxFromRun(),
           'sbx-runbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
@@ -133,12 +135,17 @@ export const sandboxPart = joinPart('sandbox', {
       this._clearLit(true);
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtw"><span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="sbcmp" hidden></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
+      this._put(d, `<div class="dhead">${this._goBackBtn()}<span class="dtw"><span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="sbdft" hidden></div><div class="sbcmp" hidden></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
       this._$.board.classList.add('sbx');
       this._$.sbxpill.hidden = false;
       this._fitLitbar();
-      await this._sbxNew(label, opt.check, opt.extra, dw);
+      // (0.39.2) with what is edited and not deployed yet, unless it is asked for without (live). A saved check is of what runs at home
+      const dft = opt.check || opt.live || this._ver ? [] : await this._sbxDrafts(label);
+      if (this._dw.state !== dw) return;
+      const own = toList(opt.extra), extra = own.concat(dft.filter((x) => !own.some((y) => y.id === x.id)));
+      await this._sbxNew(label, opt.check, extra.length ? extra : null, dw);
       if (this._dw.state !== dw || !this._sbxOn()) return;
+      this._sbxDraftSay(!opt.check && !opt.studio && !opt.tune, dft.length > 0);
       this._renderSbxCtl();
       this._renderChecks();
       this._renderSbx();
@@ -149,6 +156,19 @@ export const sandboxPart = joinPart('sandbox', {
       // then they stood on the sandbox's board, saying of the real home what the sandbox's own states may not
       this._testConds();
     },
+    // the function's draft as the sandbox takes it; [] where there is none, or it can't be tried (said)
+    async _sbxDrafts(label) {
+      const items = this._draftOf(label);
+      if (!items.length) return [];
+      try { return await this._tuneExtras(items); } catch (e) { this._toast(errText(e)); return []; }
+    },
+    // ... and which of the two this is, with the way to the other
+    _sbxDraftSay(ask, on) {
+      const el = this._$.drawer.querySelector('.sbdft'), items = ask && this._sbx ? this._draftOf(this._sbx.label) : [], lost = items.filter((t) => t.lost).map((t) => t.name);
+      if (!el) return;
+      el.hidden = !items.length;
+      this._put(el, !items.length ? '' : `<span>${esc(on ? T('sbx_dft_on') : T('sbx_dft_off'))}${on && lost.length ? ' ' + esc(T('cmp_not_entry', { name: lost.join(', ') })) : ''}</span>${on ? btn({ kind: 'text', act: 'sbx-live', text: T('sbx_dft_live') }) : btn({ kind: 'text', act: 'sbx-dft', text: T('sbx_dft_with') })}`);
+    },
     // extra (0.11.3): a script not saved yet (a builder's, tried), or one in place of its saved config; or a list of them,
     // with helpers' settings as states (0.24.0: a function's pinned values, tried together). dw: the drawer it's
     // for; closed (or opened again) while it reads, it makes nothing (0.16.2: one opened again before the first had read
@@ -158,11 +178,14 @@ export const sandboxPart = joinPart('sandbox', {
       const ids = [...m.nodes.keys()].filter((k) => /^(automation|script)\./.test(k));
       const cfgs = await Promise.all(ids.map((k) => this._fetchConfig(k)));
       const extras = (Array.isArray(extra) ? extra : [extra]).filter((x) => x && x.id);
+      // (0.39.2) tried without what is to be deleted
+      const gone = extras.filter((x) => x.gone).map((x) => x.id);
+      gone.forEach((id) => { const i = ids.indexOf(id); if (i >= 0) { ids.splice(i, 1); cfgs.splice(i, 1); } });
       extras.forEach((x) => { if (!x.cfg) return; const i = ids.indexOf(x.id); if (i < 0) { ids.push(x.id); cfgs.push(x.cfg); } else cfgs[i] = x.cfg; });
       // whole home: the automations outside the function that its changes reach run too (a check that had some
       // replays them as well)
       const outside = new Set(check ? (check.items || []).filter((k) => /^(automation|script)\./.test(k) && !ids.includes(k)) : []);
-      if (this._data.ui.sbxWhole && !check) (await this._sbxReach(ids, cfgs)).forEach((k) => outside.add(k));
+      if (this._data.ui.sbxWhole && !check) (await this._sbxReach(ids, cfgs)).forEach((k) => { if (!gone.includes(k)) outside.add(k); });
       const more = [...outside], moreCfgs = await Promise.all(more.map((k) => this._fetchConfig(k)));
       more.forEach((k, i) => { if (moreCfgs[i]) { ids.push(k); cfgs.push(moreCfgs[i]); } });
       const g = { label, asks: [], pre: check ? check.answers.slice() : [], outside, extra: extra || null };
@@ -171,6 +194,7 @@ export const sandboxPart = joinPart('sandbox', {
       extras.forEach((x) => {
         if (x.cfg && !states[x.id]) states[x.id] = asBegun(x.id, startNew({ attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' } }, 'off'), now);
         if (x.state) states[x.id] = x.state;
+        if (x.gone) delete states[x.id];
       });
       // (0.37.0rc3) a saved version's sandbox starts with its automations on and off as the version has them
       const verOff = [];
@@ -190,8 +214,11 @@ export const sandboxPart = joinPart('sandbox', {
       };
       // the engine's settings, kept: rewinding makes a new one from the same start, and so does the explorer (0.11.2)
       // the helpers that follow what they read: their rules, asked now if the board let go of them (a config changed)
-      const derived = await this._followRules(label, ids.map((id, i) => [id, cfgs[i]]), (check ? Object.keys(check.start).concat((check.expect || []).flatMap(expEnts)) : []).concat(this._fnRules(label).flatMap(expEnts)), states);
+      const derived = await this._followRules(label, ids.map((id, i) => [id, cfgs[i]]), (check ? Object.keys(check.start).concat((check.expect || []).flatMap(expEnts)) : []).concat(this._fnRules(label).flatMap(expEnts), extras.flatMap((x) => (x.derived ? x.derived.reads : []))), states);
       extras.forEach((x) => { if (x.derived) derived[x.id] = x.derived; });
+      // (0.39.2) a helper tried with settings that aren't saved begins as those make it, and so does what follows it
+      const anew = madeAgain(derived, extras.filter((x) => x.derived).map((x) => x.id).concat(gone)).anew;
+      gone.forEach((id) => { delete derived[id]; });
       // the triggers of the function's devices (0.13.0): every one the Press row can offer, and MQTT ones' topics
       const dt = await this._devTrigs(this._sbxDevIds(cfgs));
       g.devPress = dt.press;
@@ -202,11 +229,11 @@ export const sandboxPart = joinPart('sandbox', {
         .concat(verOff.length ? [P('sbx_ver_off', verOff.length, { list: verOff.map((k) => this._boxName(k)).join(', ') })] : []);
       g.opts = {
         states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote, bench: this._bench, full: true,
-        ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
+        ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => (gone.includes(id) ? null : this._fetchConfig(id)),
         name: (id) => this._boxName(id), condText: (c) => condText(c, ...this._condWords()), onLog: () => this._sbxLogged(),
         entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), actText: (a) => this._actText(a),
         onPause: () => this._renderSbx(),
-        derived, devMqtt: dt.mqtt, pressMore: (t) => this._pressMore(t), zwave: zw, devOf: (e) => this._devOfEnt(e),
+        derived, anew, ...(gone.length ? { gone } : {}), devMqtt: dt.mqtt, pressMore: (t) => this._pressMore(t), zwave: zw, devOf: (e) => this._devOfEnt(e),
       };
       g.eng = new Sandbox(g.opts);
       g.tab = (dw && dw.tab0) || 'tl';
@@ -456,7 +483,7 @@ export const sandboxPart = joinPart('sandbox', {
     async _sbxHistory(kind, period) {
       const g = this._sbx;
       if (!g || g.busy || this._ver) return;
-      const { from, to } = period || this._sbxPeriod(kind), H = this._sbxHistOf(g.opts.items), { inputs, outputs, autos, capped } = H;
+      const { from, to } = period || this._sbxPeriod(kind), H = this._sbxHistOf(g.opts.items, [], new Set(g.opts.anew || [])), { inputs, outputs, autos, capped } = H;
       g.busy = true;
       this._renderSbx();
       let hist;
@@ -474,7 +501,12 @@ export const sandboxPart = joinPart('sandbox', {
       if (!g2 || g2 === g || this._dw.state !== dw) return;
       this._renderSbxCtl();
       const taken = new Set();
-      await this._sbxDo(async (e) => { for (const st of h.steps) { if (sbxOwn(e, st, taken)) continue; this._sbxRec(st); await sbxDoStep(e, st); } }, true);
+      // (as many at once as hang on nothing that came of the ones before: whether they did an event or a message themselves does)
+      await this._sbxDo(async (e) => {
+        let now = [];
+        for (const st of h.steps) { if (st.op === 'event' || st.op === 'mqtt') { await this._sbxPlay(e, now); now = []; if (sbxOwn(e, st, taken)) continue; } now.push(st); }
+        await this._sbxPlay(e, now);
+      }, true);
       if (this._sbx !== g2) return;
       g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, cover: h.cover, startsOf: h.startsOf, kept: past ? sbxHeardFrom(hears, past, from) : [], past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
@@ -512,7 +544,8 @@ export const sandboxPart = joinPart('sandbox', {
       const name = esc(/^automation\.|^script\./.test(x.id) ? this._boxName(x.id) : x.id);
       return { unread: () => T('past_unread', { name }), called: () => T('past_called', { name }), sender: () => T('past_sender', { name }), left: () => T('past_left', { name }), loose: () => T('past_loose', { name }), big: () => T('past_big', { name }), carried: () => T('past_carried', { name }), which: () => T('past_which', { name }), method: () => T('past_method', { name }), opened: () => T('past_opened', { name, what: [x.what.filter((m) => m !== 'far').join(', '), x.what.includes('far') ? T('past_far') : ''].filter(Boolean).join(', ') }), stopped: () => T('past_stopped', { name }), hand: () => T('past_hand', { name }), apart: () => T('past_apart', { name }) }[x.why]();
     },
-    _sbxHistOf(items, more = []) {
+    // (out, 0.39.2: what the replay works out by itself, whatever the recorder has of it)
+    _sbxHistOf(items, more = [], out = null) {
       const known = (x) => this._known(x), reads = new Set(more), writes = new Set();
       items.forEach((it) => {
         if (!it.cfg) return;
@@ -521,7 +554,7 @@ export const sandboxPart = joinPart('sandbox', {
           if (set) this._refEnts(r.ref).forEach((x) => set.add(x));
         });
       });
-      const have = (k) => !!this._hass.states[k] && !/^(automation|script)\./.test(k);
+      const have = (k) => !!this._hass.states[k] && !(out && out.has(k)) && !/^(automation|script)\./.test(k);
       const ins = [...reads].filter(have), outs = [...writes].filter((k) => have(k) && !reads.has(k)), inputs = ins.slice(0, 300), outputs = outs.slice(0, 300);
       const autos = [...new Set(items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id))], scripts = items.map((x) => x.id).filter((id) => id.startsWith('script.') && !!this._hass.states[id]);
       // (0.37.2, N11, N43) with their attributes, outputs too: what the replay starts from is the state as it was
@@ -569,7 +602,7 @@ export const sandboxPart = joinPart('sandbox', {
     // o.again: what was done is done again on the new one (another set of automations, the same steps)
     async _sbxReset(o = {}) {
       if (!this._sbx) return;
-      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;
+      const label = this._sbx.label, was = this._sbx.rec ? this._sbxDone(this._sbx) : null;
       this._sbxKeep();
       this._sbx.asks.forEach((a) => a.res(false));
       this._sbx.speed = 0; this._sbx.exStop = true;
@@ -588,7 +621,7 @@ export const sandboxPart = joinPart('sandbox', {
     // the next sandbox of the same function to do again: asked for, never by itself
     _sbxKeep() {
       const g = this._sbx;
-      if (g && g.rec && g.rec.steps.length && !g.hist) this._sbxKept = { label: g.label, ver: this._ver ? this._ver.id : '', steps: g.rec.steps.slice(), answers: g.rec.answers.slice() };
+      if (g && g.rec && g.rec.steps.length && !g.hist) this._sbxKept = { label: g.label, ver: this._ver ? this._ver.id : '', ...this._sbxDone(g) };
     },
     _sbxKeptNow() { const k = this._sbxKept, g = this._sbx; return k && g && k.label === g.label && k.ver === (this._ver ? this._ver.id : '') && !g.rec.steps.length ? k : null; },
     // steps done again on the sandbox as it is (a new one), each a thing done with its sentence
@@ -597,7 +630,7 @@ export const sandboxPart = joinPart('sandbox', {
       if (!g || g.busy || !k) return;
       this._sbxKept = null;
       g.pre = k.answers.slice();
-      for (const st of k.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); }
+      for (const list of k.things) { if (this._sbx !== g) return; await this._sbxDo((e) => this._sbxPlay(e, list)); }
       if (this._sbx === g) this._toast(P('sbx_redone', k.steps.length));
     },
     // (0.37.0rc3) a number moved to a value over a time, in ten steps: one thing done, each step recorded
@@ -682,6 +715,12 @@ export const sandboxPart = joinPart('sandbox', {
       g.rec.steps.push(step);
       g.lastAdv = step.op === 'advance' ? step : null;
     },
+    // several steps done and kept, asked for at once (engine_you.js: doAll)
+    _sbxPlay(e, steps) { const done = e.doAll(steps); steps.forEach((s) => this._sbxRec(s)); return done; },
+    // the steps done here, by the things they were done as
+    _sbxThings(g, steps) { const at = [...new Set([0].concat((g.acts || []).map((a) => a.step0)))].filter((i) => i < steps.length).sort((a, b) => a - b); return at.map((x, i) => steps.slice(x, at[i + 1])); },
+    // all that was done in a sandbox, as another takes it up (_sbxRedo)
+    _sbxDone(g) { return { steps: g.rec.steps.slice(), things: this._sbxThings(g, g.rec.steps), answers: g.rec.answers.slice() }; },
     // what one thing you did came to, in a sentence: what it started, what it changed, what it left waiting
     _sbxSum(act) {
       const g = this._sbx, log = newsOf(g.eng.log).filter((e) => e.id >= act.a && e.id <= act.b), nm = (k) => this._boxName(k);
@@ -706,7 +745,7 @@ export const sandboxPart = joinPart('sandbox', {
     async _sbxRewind(k) {
       const g = this._sbx;
       if (!g || g.busy) return;
-      const steps = g.rec.steps.slice(0, Math.max(0, k)), answers = g.rec.answers.slice(), breaks = new Set(g.eng.breaks), stepping = g.eng.stepping;
+      const steps = g.rec.steps.slice(0, Math.max(0, k)), things = this._sbxThings(g, steps), answers = g.rec.answers.slice(), breaks = new Set(g.eng.breaks), stepping = g.eng.stepping;
       g.busy = true;
       g.speed = 0; this._clock.cancel('sbxplay');
       g.asks.forEach((a) => a.res(false)); g.asks = [];
@@ -717,11 +756,11 @@ export const sandboxPart = joinPart('sandbox', {
       eng.breaks = breaks;
       try {
         await eng.start();
-        for (const st of steps) {
+        // (each thing that was done as one again, however many steps it was: a day of history is one)
+        for (const list of things) {
           const from = eng.seq, step0 = g.rec.steps.length;
-          g.rec.steps.push(st);
-          await sbxDoStep(eng, st);
-          await eng.settle();
+          g.rec.steps.push(...list);
+          await eng.doAll(list);
           if (eng.seq > from) { const act = { a: from + 1, b: eng.seq, step0 }; act.sum = this._sbxSum(act); g.acts.push(act); }
         }
       } catch (e) { this._sbxFailed(g, e); } finally { g.busy = false; }

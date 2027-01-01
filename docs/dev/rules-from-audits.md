@@ -301,3 +301,5 @@ Earlier ones are with the thing they are about.
   otherwise minutes before that. Asking for more is asking what the house would be like had it been another all along, which no recorder says.
   *And one the weekly job found in 300 more*: a check that had lost one attribute of a door took "shut", said once more, for a change, and the door for one that had changed just now. Whether a thing was told something new hangs on all it was before. → **Where what it was isn't known, it is so since then or since now** (`Record.moves`):
   a condition that comes out the same either way is as sure as ever, and any other is "can't tell". What the recorder has a row of was a change.
+- **A template an hour longer came out as "can't tell"** (0.39.2, found at a real home). When the sun next rises was worked out from when its recorded state changed, which is minutes off, and the rest of what it says was not known at all.
+  → **What Home Assistant can work out at any moment (the sun, a schedule) is asked of it, never read back from what it led to.**

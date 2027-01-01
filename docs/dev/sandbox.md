@@ -138,6 +138,9 @@ the edited one is given the same past, by Home Assistant, and starts, waits and 
 
 - *Which version a state is of* goes with it: `of`, the mark of what the automation did then (`asrun.py`, `version`: its name and description are no part of it). Home Assistant knows it of the one it runs, for as long as that is loaded; the board's list of changes (`fnlog.py`,
   `config_at`) of those before. So a check made before an edit and played after it isn't misled either. Where nobody has that version any more, and it did something lately: can't tell.
+- *Nobody knows which version there was* (0.39.2; `untold`) isn't that it was another: after every start of Home Assistant that is all there is to say of the time before the board's list begins. A day was taken for how long a run of that one may last, so an automation that only turns a lamp off
+  was "another version, and may be in the middle of a run" for a day after it had run, and with it every comparison of recorded history that began before the restart. How long **this** one may be going is what counts: one that waits for nothing is left out (`idle`), any other counts for as
+  long as its own run takes, and what leaves nothing behind (an event, a message) may have been made something of by it (`_unheard`, which took the one not known for this one, and answered). One made from a blueprint has the steps it has now where neither what it is made from nor the blueprint's mark is another (`AsRun.at`).
 - *What the edited one did by then that the home's own didn't* (a lamp it would have turned off already) isn't as the home has it. Of what the two did otherwise (`apart`), and of what follows from that, nobody knows how it is; and whoever goes by any of it may be in the middle of something else.
 - *What left nothing behind* can't be played: an event, a message or a button that the home's own version made nothing of (it was busy, its condition was against, it didn't listen for that). Where the edited one may have made something of it: can't tell (`_unheard`). One that did start the home's is
   played for the edited one too.
@@ -186,6 +189,10 @@ several devices share has none.
 button sends (handed to the bench with the device's topics, as `said`). It reads a `value_template` that hands one value on as it is, the filters in `KEEPS` included, and says `null` for any
 other: that isn't tried or suggested, and a button's payload then goes as it is, which is said. Until it was one, there were three readers, each knowing another part of a template, and Explore's
 passed over every trigger that had one. What it says is held to Home Assistant in `tests/offered.test.js`.
+
+**A press in an MQTT message, in words** (0.39.2), is `sbxPressIn`'s to say (`lib/sandbox/feeds.js`): a list of ways to press (`PRESSES`) at the end or the beginning of Zigbee2MQTT's `action`, the rest being the
+button. `null` for anything else ("on" may be a button or a state), and the message is then shown raw. `_mqttPress` (`ui/problems.js`) puts the device's name before it; what it
+stands for stays in reach (`title`, `_chkStepRaw`, the timeline's small print). It changes only what is shown: steps keep the message.
 
 **Whole home** (`_data.ui.sbxWhole`, `_sbxReach`) adds the automations outside the function that start from what it reads or changes, marked `outside` in the items (left out
 of coverage). **A replay from history** (`_sbxHistory`) starts a sandbox from the states at a period's start (`sbxHistory`, from `history/history_during_period`), replays the
@@ -313,8 +320,10 @@ a rule, because it shared its second).
   side: outcomes (`cmpOutcome`; the whole is the worst, `cmpWorst`), what differs (`cmpEffects`, `cmpDiffs`: all an entity does
   in one moment, in order) and by whom (`cmpBy`). **History** is a scenario too: `cmpOwnOut` plays it through the saved version
   and takes out what that version just did itself, so its own changes aren't played at the edited one; `cmpStart` begins a
-  period where none of the times being changed lies around it; `cmpSun` gives the sun its next rising and setting, which the
-  recorder leaves out. What a run turns out to read besides is asked for, and it is run again.
+  period where none of the times being changed lies around it; `cmpSun` has the sun up or down as recorded and nothing else: its
+  next rising and setting, which the recorder leaves out, are Home Assistant's to work out (`feeds.py`, `sky`: whatever a scenario doesn't say of the sun is what
+  its own integration says at that time and place). Read off the recorded changes they came out four minutes late, since the state turns after the time
+  it names, and a template going by them was not taken for the run that was recorded (0.39.2). What a run turns out to read besides is asked for, and it is run again.
   `cmpMoved(one)` (0.39.0b10): whether the first difference is the same thing done at another time (earlier, later), only in one version,
   or each version's own; `cmpBreak(one, side, outs)`: the first moment a rule that came to one of those outcomes breaks, and until when.
 - **What isn't there** (`absent`): a condition or a rule that reads what neither the check nor the home has makes the check unsure.
@@ -490,6 +499,13 @@ recorded as theirs, no run here. It stays as recorded and is told as something t
 Conflicts goes by that (`conflict.js`), but it has states only, no attributes. All of the next paragraph is for a change nobody recorded an origin for: before 0.39.0b16 it was
 for every change, and five rounds of findings were about it. `took[].by` says which of the two it was, `told` counts them.
 
+**A record is never played step by step from the page** (0.39.2). Each ask of the bench is a question to the integration with every step so far in it, so a loop that asks after each
+step costs the square of the steps: a day of a function with a CO2 sensor and a thermostat in it (3,000 changes) was 3,000 asks and 313 MB, and Compare hung on a phone. Whoever has the steps
+already asks for them at once: `doAll` (`engine_you.js`), and in the sandbox `_sbxPlay`, with `_sbxThings` for which steps were one thing done. Whoever has to decide the next step from
+what came of the last puts a `{ do: 'look', id }` where it has to look (`bench/play.py`: it notes the log's length, the time and the state, and does nothing else), supposes a
+decision for every step, plays it all, decides each from its look, and plays again until what was decided is what was supposed (`cmpOwnOut`). Every round settles at
+least one more, and real days take two. A day tried is given up when nobody waits for it any more (`live`).
+
 **Who did a recorded change, by its looks** (`cmpOwnOut`). What the automations set is waited for once. A value that isn't it is theirs only before that, only
 for what has a way to be on (`WAYS`, `MOVING`) and only between what it was and what it was set to; `BACK` (10 s) is for lights that say at once
 they are there and then tell the way. What is left out is said (`took`), and the record is asked by itself too: `cmpRecorded` runs the
@@ -647,3 +663,11 @@ doesn't move under a hand that keeps some. **A conflict kept as a check**: `conf
 `_cflKeep`. **What the record covers**: `sbxHistory` returns `cover` and `startsOf`, drawn by `_sbxCovFold` in a replay and in Compare.
 **Shake it** shakes attributes too (`setKey`), marks the values nobody saw (`made`), and counts sequences, inputs and combinations
 apart. **An example under a rule** is `_ruleEdge` (`ui/rules.js`): a new kind of rule needs its `chk_eg_*`.
+
+**A helper whose settings are edited** (0.39.2, `madeAgain` in `compare.js`, `anew` in `bench/feeds.py`). Both versions are given the helper made by Home Assistant of their own settings, and both
+begin as those make it, not as the check caught it: what the check has is what the saved settings came to. So does what is worked out from it
+alone (another template that reads it). What keeps something of its own is as it was left, and what a trigger starts too. The first difference is one of what the
+function does; what the helper itself comes to is told only when there is none (`behind`).
+
+**The sandbox and the draft** (0.39.2, `_sbxDrafts`). Opened on a function, it runs with what isn't deployed; `opt.live` leaves it out (a conflict, "Run without them"), and a saved check or a
+version never has it. The line in its drawer says which, always.

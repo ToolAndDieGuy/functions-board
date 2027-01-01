@@ -3,7 +3,7 @@
 // own record in tests/compare.test.js, and on its core in tests/judge.)
 const { test } = require('./fixtures');
 const { fbq, until, suite, openFn } = require('./helpers');
-const { imported, el, addPiece } = require('./common');
+const { deployIt, imported, el, addPiece } = require('./common');
 const { check, done } = suite('board-compare');
 const K = 'automation.fb_dawn', LIGHT = 'light.bed_light', AWAY = 'input_boolean.fb_away', T0 = Date.parse('2026-01-12T09:50:00Z');
 const cfg = (at, more = {}) => ({ alias: 'Dawn light', description: '', mode: 'single', triggers: [{ trigger: 'time', at }], conditions: [{ condition: 'state', entity_id: AWAY, state: 'off' }], actions: [{ action: 'light.turn_on', target: { entity_id: LIGHT } }], ...more });
@@ -40,7 +40,7 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   const none = await fbq(page, '.drawer [data-act="cmp-open"]').count();
   await time(page, '05:00');
   const foot = await el(page, (b) => { const d = b._$.drawer.getBoundingClientRect(); return [...b._$.drawer.querySelectorAll('.tfoot button')].map((x) => [x.dataset.act, x.getBoundingClientRect().right <= d.right + 0.5 && x.getBoundingClientRect().width > 20]); });
-  check('0.39.0 Compare is beside Save once something is changed, and every button of the foot is inside the panel', none === 0 && foot.some(([a]) => a === 'cmp-open') && foot.some(([a]) => a === 'tune-save') && foot.every(([, ok]) => ok), foot);
+  check('0.39.0 Compare is beside Save once something is changed, and every button of the foot is inside the panel', none === 0 && foot.some(([a]) => a === 'cmp-open') && foot.some(([a]) => a === 'tune-keep') && foot.every(([, ok]) => ok), foot);
   const mark = fake.calls.length;
   const pre = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.tfoot .tpre[data-phase="done"]'); return x ? { say: x.querySelector('.tprew').textContent.replace(/\s+/g, ' ').trim(), btn: x.querySelector('[data-act="cmp-open"]').textContent.trim() } : null; }), 8000).catch(() => null);
   check('0.39.0 Edit says by itself what came of the change on the saved checks, with the way to all of it', !!pre && pre.say === 'Tried on 2 saved checks: Still passes. Bed Light is on for 30 min longer.' && pre.btn === 'See what changes', pre);
@@ -91,15 +91,15 @@ test('0.39.0 Compare: what breaks, changed again where it is, a rule added on th
   check('0.39.0 changed again beside its answer: the old one goes at once', at0.p === 'run' && at0.rows === 0, at0);
   check('0.39.0 ... and the new one is for what is there now', /Still passes/.test(again.v) && again.chg.join() === 'At: 05:30 → 05:21' && /05:21/.test(again.f) && again.said === 0, again);
   await time(page, '05:30'); await over(page);
-  const back = { p: await phase(page), v: (await say(page, '.cmpv'))[0], save: await fbq(page, '.drawer [data-act="tune-save"]').isDisabled(), knob: await fbq(page, '.drawer input[type="time"]').count() };
+  const back = { p: await phase(page), v: (await say(page, '.cmpv'))[0], save: await fbq(page, '.drawer [data-act="tune-keep"]').isDisabled(), knob: await fbq(page, '.drawer input[type="time"]').count() };
   check('0.39.0 ... put back as it was: nothing to compare or save, and its control is still there to change', back.p === 'clean' && /Nothing is changed/.test(back.v) && back.save && back.knob === 1, back);
   await time(page, '05:21'); await over(page);
   check('0.39.0 comparing wrote nothing but the rule that was saved', wrote(fake, mark).join() === 'functions_board/change', wrote(fake, mark));
-  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await deployIt(page, { again: false });
   await until(() => (fake.autos.fbfb_dawn.triggers[0].at === '05:21:00') || null, 8000).catch(() => null);
   await until(() => el(page, (b) => !b._$.drawer.querySelector('.cmp') || null), 5000).catch(() => null);
   const saved = await el(page, (b, l) => ({ cmp: !!b._$.drawer.querySelector('.cmp'), edit: !!b._$.drawer.querySelector('.tune .tlines'), rule: b._fnRules(l), own: b._checksOf(l).find((c) => c.id === 'trip').expect.filter((x) => x.k === 'apart').length }), lid);
-  check('0.39.0 Save is there too: what is saved is the change, and Edit is back', fake.autos.fbfb_dawn.triggers[0].at === '05:21:00' && !saved.cmp && saved.edit, saved);
+  check('0.39.2 Save is there too, and the board is next, with Deploy over it: what is live then is the change', fake.autos.fbfb_dawn.triggers[0].at === '05:21:00' && !saved.cmp && !saved.edit, saved);
   check('0.39.0 ... and the rule is kept as the function\'s, by entity, in no check', JSON.stringify(saved.rule) === JSON.stringify([RULE]) && saved.own === 0, saved);
 });
 
@@ -154,7 +154,7 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   const history = async (on) => { fake.config.components = (fake.config.components || []).filter((x) => x !== 'history').concat(on ? ['history'] : []); await fake.setState(AWAY, 'off', { friendly_name: 'Away', editable: true, on }); await until(() => el(page, (b, v) => ((b._hass.config.components || []).includes('history') === v) || null, on), 5000); };
   await history(false);
   await time(page, '05:00'); await open(page); await over(page);
-  const none = { v: (await say(page, '.cmpv'))[0], save: await fbq(page, '.drawer [data-act="tune-save"]').isEnabled() };
+  const none = { v: (await say(page, '.cmpv'))[0], save: await fbq(page, '.drawer [data-act="tune-keep"]').isEnabled() };
   check('0.39.0 no checks and no history: not tested, and Save as ever', /Not tested/.test(none.v) && none.save, none);
   await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
   await history(true);
@@ -165,7 +165,7 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   const h = { v: (await say(page, '.cmpv'))[0], f: (await say(page, '.cmpm'))[0], cover: (await say(page, '.cmpcover'))[0], src: await fbq(page, '.cmpsrcs [aria-checked="true"]').allTextContents() };
   check('0.39.0 with no checks it starts on history, and asks for what the function reads and changes', h.src.some((x) => /history/i.test(x)) && asked.ids.includes(AWAY) && asked.ids.includes(LIGHT) && Math.abs(asked.from / 1000 - day(0)) < 3700, { asked, h });
   // (up to now: this morning's half hour is in it too, as much of it as there has been when this is run)
-  check('0.39.0 ... the first difference is five in the morning, by the automation; that nothing is held to a rule is said', /05:00 ?Dawn light turns Bed Light on, 30 min earlier/.test(h.f || '') && /^It would have been different\. ?Bed Light is on for (30 min|[345]\d min [\d ]+s|1 h) longer\. See it$/.test(h.v), h);
+  check('0.39.0 ... the first difference is five in the morning, by the automation; that nothing is held to a rule is said', /05:00 ?Dawn light turns Bed Light on, 30 min earlier/.test(h.f || '') && /^It would have been different\. ?Bed Light is on for (30 min|[345]\d min [\d ]+s|1 h) longer(, all its times together)?\. See it$/.test(h.v), h);
   // (0.39.0b8) the answer first, and that no rule says whether it is good or bad in a line under it
   const nr = await el(page, (b) => { const d = b._$.drawer, r = d.querySelector('[data-key="norules"]'), f = d.querySelector('.cmpms'); return r && f ? { after: !!(f.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), says: r.textContent, box: !!r.closest('.cmpv') } : null; });
   check('0.39.0b8 ... with no rule to judge it by, what is different comes first and that is a line under it, with Add a rule', !!nr && nr.after && !nr.box && /Whether that is good or bad is yours to say/.test(nr.says) && /Add a rule/.test(nr.says), nr);
@@ -173,6 +173,11 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   const diffs = await el(page, (b) => b._cmp.ones[0].diffs.filter((d) => d.t < b._cmp.ones[0].at + 864e5).length), sets = await el(page, (b) => b._cmp.ones[0].c.steps.filter((s) => s.op === 'set').map((s) => s.id + ' ' + s.state));
   check('0.39.0 ... what the automation did itself isn\'t played back at it; what a hand did is', sets.join() === LIGHT + ' off' && diffs === 2, { sets, diffs });
   const all = fake.history;
+  // (0.39.2) over several days it is on more than once: how long at a time, and the time of them all together called that
+  fake.history = (from, to, ids) => ({ ...all(from, to, ids), [LIGHT]: [{ s: 'off', a: {}, lu: from / 1000 }, ...[2, 1].flatMap((d) => [{ s: 'on', a: {}, lu: fake.hourOf(d, 5.5) }, { s: 'off', a: {}, lu: fake.hourOf(d, 9) }])] });
+  await fbq(page, '.cmpsrcs [data-act="cmp-days"][data-v="7"]').click(); await over(page);
+  const many = { v: (await say(page, '.cmpv'))[0], on: (await say(page, '.cmpon')).join() };
+  check('0.39.2 on more than once: the longest at a time, and the total called a total', /^Bed Light is on for up to .+ at a time\. All its times together: .+ → /.test(many.on) && /Bed Light is on for .+ longer, all its times together\./.test(many.v), many);
   fake.history = (from, to, ids) => ({ ...all(from, to, ids), [AWAY]: [{ s: 'off', a: {}, lu: day(20) }] });
   await fbq(page, '.cmpsrcs [data-act="cmp-days"][data-v="3"]').click(); await over(page);
   const u = { v: (await say(page, '.cmpv'))[0], u: (await say(page, '.cmpunk'))[0] };
@@ -186,7 +191,7 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   check('0.39.0 unavailable for an hour: from when until when, and what is known all the same is said', /What is known, with your change and from .*05:12: Bed Light and Away are on together for 6 min\./.test(part.v) && /from .*06:00 to .*07:00/.test(part.u) && /As saved: not known With your change: broken from .*05:12/.test(part.row), part);
   fake.history = () => { throw new Error('no recorder'); };
   await fbq(page, '.cmpsrcs [data-act="cmp-days"][data-v="7"]').click(); await over(page);
-  check('0.39.0 history that can\'t be read is said, and Save still works', /couldn.t/.test((await say(page, '.cmpv'))[0]) && await fbq(page, '.drawer [data-act="tune-save"]').isEnabled(), await say(page, '.cmpv'));
+  check('0.39.0 history that can\'t be read is said, and Save still works', /couldn.t/.test((await say(page, '.cmpv'))[0]) && await fbq(page, '.drawer [data-act="tune-keep"]').isEnabled(), await say(page, '.cmpv'));
 });
 
 // 0.39.0b8 a day on which nothing it reads was recorded: "exactly the same" was said of it, and nothing had been tried
@@ -495,7 +500,8 @@ test('0.39.0b11 A morning light changes without failing: said all the same, then
   check('0.39.0b11 ... and the same is said of the other functions', JSON.stringify(f2) === JSON.stringify(f1), { f1, f2 });
   // saved, and held up to the version from before it
   await fbq(page, '.drawer [data-act="cmp-back"]').first().click();
-  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await deployIt(page, { again: false });
+  await fbq(page, '.modal [data-act="dft-go"]').click();  // (0.39.2: it is known to break that check, so it is asked)
   await until(() => (JSON.stringify(fake.autoByEntity[K] || fake.autos).includes('220') ? true : null), 8000).catch(() => null);
   await el(page, (b) => b._closeDrawer());
   await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
@@ -560,7 +566,7 @@ test('0.39.0b16 Compare: asked for in another way, with nothing in the home to s
 test('0.39.0 Compare on a phone: everything fits, and Save is in sight', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [checkOf('trip', 'Short trip', true, [{ k: 'state', id: LIGHT, state: 'on' }, RULE])], { viewport: { width: 390, height: 780 } });
   await time(page, '05:00'); await open(page); await over(page);
-  const f = await el(page, (b) => { const d = b._$.drawer, r = d.getBoundingClientRect(), wide = [...d.querySelectorAll('.cmp *')].filter((x) => { const y = x.getBoundingClientRect(); return y.width && (y.right > r.right + 1 || y.left < r.left - 1) && !x.closest('.cmptr'); }).map((x) => x.className), s = d.querySelector('[data-act="tune-save"]').getBoundingClientRect(), v = d.querySelector('.cmpv').getBoundingClientRect(); return { wide, save: s.bottom <= innerHeight && s.right <= r.right, seen: v.top < d.querySelector('.cmpf').getBoundingClientRect().top, side: d.querySelector('.cmp').scrollWidth <= d.querySelector('.cmp').clientWidth }; });
+  const f = await el(page, (b) => { const d = b._$.drawer, r = d.getBoundingClientRect(), wide = [...d.querySelectorAll('.cmp *')].filter((x) => { const y = x.getBoundingClientRect(); return y.width && (y.right > r.right + 1 || y.left < r.left - 1) && !x.closest('.cmptr'); }).map((x) => x.className), s = d.querySelector('[data-act="tune-keep"]').getBoundingClientRect(), v = d.querySelector('.cmpv').getBoundingClientRect(); return { wide, save: s.bottom <= innerHeight && s.right <= r.right, seen: v.top < d.querySelector('.cmpf').getBoundingClientRect().top, side: d.querySelector('.cmp').scrollWidth <= d.querySelector('.cmp').clientWidth }; });
   check('0.39.0 nothing is wider than the panel, the answer is in sight without scrolling, and so is Save', f.wide.length === 0 && f.save && f.seen && f.side, f);
   // (0.39.0b10) it has the whole height by itself, with the answer, both moments and the bars read together; lowered, it stays so
   // while it is open, and Edit under it is as high as it was

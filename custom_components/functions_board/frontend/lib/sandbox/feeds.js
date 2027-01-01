@@ -44,6 +44,27 @@ export function sbxPayloadFor(t) {
   if (!filters.every(([, name, args]) => Object.hasOwn(KEEPS, name) && KEEPS[name](p, args || ''))) return null;
   return path.length ? JSON.stringify(path.reduceRight((v, k) => ({ [k]: v }), p)) : p;
 }
+// a button's press, as a message says it: Zigbee2MQTT's "action" (or that alone, on a topic that ends in /action), such as "down_double",
+// "config_held", "1_single" or "button_2_long_press": how it was pressed, and what is left of it, which of its buttons. null: not one
+// that can be read for sure ("on" may be a button or what something is), and the message is then shown as it came
+const PRESSES = {
+  single: () => T('sbx_pr_single'), double: () => T('sbx_pr_double'), triple: () => T('sbx_pr_triple'), quadruple: () => T('sbx_pr_quadruple'), quintuple: () => T('sbx_pr_quintuple'),
+  hold: () => T('sbx_pr_hold'), held: () => T('sbx_pr_held'), long: () => T('sbx_pr_long'), release: () => T('sbx_pr_release'), released: () => T('sbx_pr_released'), press: () => T('sbx_pr_press'), pressed: () => T('sbx_pr_pressed'),
+  short_press: () => T('sbx_pr_short'), long_press: () => T('sbx_pr_long'), double_press: () => T('sbx_pr_double'), short_release: () => T('sbx_pr_short_release'), long_release: () => T('sbx_pr_long_release'), hold_release: () => T('sbx_pr_hold_release'), press_release: () => T('sbx_pr_press_release'),
+};
+export function sbxPressIn(topic, payload) {
+  const raw = String(payload == null ? '' : payload);
+  let a = /\/action$/.test(String(topic || '')) ? raw : null;
+  if (/^\s*\{/.test(raw)) { try { a = JSON.parse(raw).action; } catch (e) { return null; } }
+  if (typeof a !== 'string' || !/^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*$/.test(a)) return null;
+  const w = a.split('_');
+  // (its longest way of being pressed, at its end or at its beginning; the rest names the button, so it may not be a press as well)
+  for (let n = Math.min(2, w.length); n > 0; n--) for (const end of [true, false]) {
+    const how = (end ? w.slice(-n) : w.slice(0, n)).join('_').toLowerCase(), rest = end ? w.slice(0, -n) : w.slice(n);
+    if (Object.hasOwn(PRESSES, how)) return rest.some((x) => Object.hasOwn(PRESSES, x.toLowerCase())) ? null : [PRESSES[how](), rest.join(' ')].filter(Boolean).join(' · ');
+  }
+  return null;
+}
 // what well-known integrations publish on a topic (0.11.2): Frigate's events (a person or a car seen, and gone), the
 // count of a label on a camera, and its motion. [{ v: payload, what: words }]
 export function sbxKnownPayloads(topic) {

@@ -264,6 +264,10 @@ class FunctionLog:
 
     async def config_at(self, eid: str, then: float) -> dict[str, Any] | None:
         """(0.39.0b16) A piece's config as it was then. None: that isn't known (it is in no function, it changed while Home Assistant was off, it wasn't kept)."""
+        return _config(await self.item_at(eid, then))
+
+    async def item_at(self, eid: str, then: float) -> dict[str, Any] | None:
+        """... the piece as it is kept: with the mark of its blueprint."""
         for label in {*self.rows, *self._looked} if self.days else ():
             held, rows = await self._hold(label), self.rows.get(label, [])
             since = max(held["since"], time.time() - self.days * 86400, rows[0]["at"] if len(rows) >= MAX_ROWS else 0)
@@ -271,10 +275,10 @@ class FunctionLog:
                 continue
             after = next((r for r in rows if r["at"] > then and eid in r.get("items", ())), None)
             if after is None:
-                return _config(held["last"][eid])
+                return held["last"][eid]
             was = (held["changes"].get(after["id"]) or {}).get(eid)
             # (it is seen a while after it was made)
-            return _config(was[0]) if was and after.get("code") != "away" and after["at"] - then > SEEN_AFTER else None
+            return was[0] if was and after.get("code") != "away" and after["at"] - then > SEEN_AFTER else None
         return None
 
     async def configs(self, eid: str) -> list[dict[str, Any]]:

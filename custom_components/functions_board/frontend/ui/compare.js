@@ -1,4 +1,4 @@
-import { attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpDiffers, cmpDimWords, cmpFirst, cmpSame, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpStart, cmpSun, cmpTicks, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, looked, ruleEnts, ruleSubjects, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxDoStep, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
+import { attrStr, cmpRecordPut, sbxHeardFrom, analyze, attrName, attrOnly, btn, canon, cap, dayText, evid, fold, reachOf, result, cmpActive, cmpBars, cmpBreak, cmpDiffers, cmpDimWords, cmpFirst, cmpSame, cmpLane, cmpMoved, cmpStart1, cmpValued, cmpOwnOut, cmpPut, cmpStart, cmpSun, cmpTicks, cmpSpells, cmpTimeIn, cmpWindow, cmpWorst, CMP_ORDER, isRule, madeAgain, looked, ruleEnts, ruleSubjects, errText, esc, fmtDiffDur, helpBtn, histT, P, sbxHears, sbxHistory, sbxPast, seg, sign, SIGNS, T, tag, timeText, tzParts, unhtml } from '../lib/index.js';
 
 // an outcome in words, and its look
 const OUT = {
@@ -13,6 +13,17 @@ const DAYS = [1, 3, 7];
 const SHOWN = 4;
 // ... and how many of the recorded changes taken for the automations' own
 const TOOK = 40;
+const all0 = (H) => H.inputs.concat(H.outputs);
+
+// (0.39.2) an edit as it is run, of what Edit gives of it (_tuneExtras): { ids: all it changes, of: Map of the configs, attrs: the settings of simple
+// helpers, was, made: the helpers Home Assistant works out from their settings, as saved and as edited, gone: what it deletes, items: these pieces with the edited ones in place,
+// also: what the checks have to read besides }
+const cmpEdit = (extras) => {
+  const of = new Map(extras.filter((x) => x.cfg).map((x) => [x.id, x.cfg])), by = (l, k) => Object.fromEntries(l.map((x) => [x.id, x[k]])), helpers = extras.filter((x) => x.derived);
+  const made = by(helpers, 'derived'), was = by(helpers, 'was'), gone = extras.filter((x) => x.gone).map((x) => x.id);
+  return { ids: extras.map((x) => x.id), of, attrs: by(extras.filter((x) => x.attrs), 'attrs'), made, was, gone, items: (l) => l.filter((x) => !gone.includes(x.id)).map((x) => (of.has(x.id) ? { id: x.id, cfg: of.get(x.id) } : x)),
+    also: [...of].map(([id, cfg]) => ({ id, cfg })).concat(helpers.map((x) => ({ id: x.id, reads: [x.id, ...x.derived.reads, ...x.was.reads] }))) };
+};
 
 export const comparePart = {
     /* ======================================================================================================
@@ -50,28 +61,31 @@ export const comparePart = {
         places: { compare: { mode: 'tune', open: (at) => { const c = this._cmp; if (c && c.key === at.key && c.away) { c.away = false; c.refocus = true; } else this._cmpEnd(); return this._tuneReopen(at.key); } } },
       };
     },
+    // one piece's Edit, or Template Studio, is where it was opened from: its change is saved with the function's others there, and deployed with them
+    _cmpOne() { const c = this._cmp; return !!c && (!!c.from || c.key !== '@fn'); },
     // it is what Edit shows now
     _cmpOn() { const c = this._cmp, n = c && !c.away && this._tuneNow(); return !!n && n.key === c.key; },
-    _cmpOpen() {
+    _cmpOpen(from) {
       const n = this._tuneNow();
       if (!n || !n.dirty.length || n.stale) return;
       const has = this._checksOf(n.label).length > 0;
-      this._cmp = { key: n.key, label: n.label, src: has || !this._cmpHist() ? 'checks' : 'history', days: 1, seq: 0, sig: '', phase: 'run', n: 0, i: 0, ones: [], sel: null, whole: false, seen: new Set(), away: false, base: new Map(), baseSig: '' };
+      this._cmp = { key: n.key, label: n.label, src: has || !this._cmpHist() ? 'checks' : 'history', days: 1, seq: 0, sig: '', phase: 'run', n: 0, i: 0, ones: [], sel: null, whole: false, seen: new Set(), away: false, base: new Map(), baseSig: '', from };
       this._cmpDraw(true);
       this._cmpFocus('.dhead [data-act="cmp-back"]');
     },
     // back to Edit, as it was: the draft was never anywhere else
-    _cmpClose() { this._cmpEnd(); this._tuneDraw(); this._cmpFocus('.tfoot [data-act="cmp-open"]'); },
+    _cmpClose() { const from = this._cmp && this._cmp.from; this._cmpEnd(); if (from) { this._twAgain(from); return; } this._tuneDraw(); this._cmpFocus('.tfoot [data-act="cmp-open"]'); },
     _cmpEnd() { if (this._cmp) this._cmp.seq++; this._cmp = null; },
     // Edit gave way to something else: its own sandbox (the comparison waits for its ←), or anything (it is over)
-    _cmpLeft(own) { const c = this._cmp; if (!own) this._cmpPre = null; if (!c) return; if (own && c.away) return; this._cmpEnd(); },
+    // (what was tried for Edit's foot is of the function's changes, so it stands for the bar over the board as well, which asks where one newly breaks)
+    _cmpLeft(own) { const c = this._cmp; if (!own && this._cmpPre) this._cmpPre.key = '@bar'; if (!c) return; if (own && c.away) return; this._cmpEnd(); },
     _cmpFocus(sel) { const el = this._$.drawer.querySelector(sel); if (el) el.focus(); },
     _cmpHist() { return ((this._hass.config && this._hass.config.components) || []).includes('history'); },
     _cmpSet(o) { const c = this._cmp; if (!c) return; Object.assign(c, o, { sel: null, whole: false }); this._cmpChanged(); },
     // what an answer is about: another draft, check, rule, piece, config or scenario is another question
-    _cmpSig() { const c = this._cmp, n = this._tuneNow(); return n ? canon([n.dirty.map((t) => [t.key, t.draft, t.base]), c.src, c.src === 'history' ? c.days : 0, this._checksMark(c.label)]) : ''; },
+    _cmpSig() { const c = this._cmp, n = this._tuneNow(); return n ? canon([n.dirty.map((t) => [t.key, t.draft, t.base, !!t.gone]), c.src, c.src === 'history' ? c.days : 0, this._checksMark(c.label)]) : ''; },
     // something was changed: what is said of an edit is asked again where it is of what was, in Compare and in Edit's foot
-    _cmpChanged() { if (this._cmpOn()) this._cmpDraw(); else this._tuneFoot(); },
+    _cmpChanged() { this._draftSync(); if (this._cmpOn()) this._cmpDraw(); else this._tuneFoot(); },
     // asked for what is there now, unless that is what the answer is for already. The one on the page goes at once; the new one
     // comes a moment after the last change
     _cmpAsk(now) {
@@ -89,16 +103,14 @@ export const comparePart = {
       try {
         const n = this._tuneNow(), extras = await this._tuneExtras(n.dirty);
         if (!mine()) return;
-        const of = new Map(extras.filter((x) => x.cfg).map((x) => [x.id, x.cfg])), attrs = Object.fromEntries(extras.filter((x) => x.attrs).map((x) => [x.id, x.attrs]));
-        const edit = (items) => items.map((x) => (of.has(x.id) ? { id: x.id, cfg: of.get(x.id) } : x));
-        const items0 = [...of.keys()].map((id) => ({ id }));
-        const ones = await (c.src === 'history' ? this._cmpHistory(c, mine, edit, attrs, items0) : this._cmpChecks(c, mine, edit, attrs, items0));
+        const edit = cmpEdit(extras), ones = !edit.ids.length ? null : await (c.src === 'history' ? this._cmpHistory(c, mine, edit) : this._cmpChecks(c, mine, edit));
         if (!mine()) return;
-        c.ones = ones || [];
+        c.ones = this._cmpPart(ones || [], n.dirty);
         c.phase = ones ? 'done' : 'none';
+        c.lost = !edit.ids.length;
         const top = cmpFirst(c.ones);
         c.sel = top ? top.id : null;
-        c.work = { seq, of, attrs, edit, items0 };
+        c.work = { seq, edit };
         c.far = { on: !!c.far && c.far.on, turn: 0, phase: 'read', list: [], ones: new Map(), marks: new Map(), ps: c.far ? c.far.ps : new Map(), missed: '', err: '' };
         await this._cmpFar(c, true);
         if (!mine()) return;
@@ -128,7 +140,7 @@ export const comparePart = {
           far.ps.set(f.label, p);
           // (one changed while it was being tried is tried again: what came of it is of what was)
           for (let mark = this._checksMark(f.label); this._checksOf(f.label).length && far.marks.get(f.label) !== mark; mark = this._checksMark(f.label)) {
-            const ones = await this._cmpChecks(p, mine, w.edit, w.attrs, w.items0);
+            const ones = await this._cmpChecks(p, mine, w.edit);
             if (!mine()) return;
             far.ones.set(f.label, ones || []); far.marks.set(f.label, mark);
           }
@@ -140,7 +152,7 @@ export const comparePart = {
     // which piece is in which function: where another change of that is, the functions reached are read again
     _cmpHome() { return canon([this._data.functions, this._ents.filter((e) => (e.labels || []).length).map((e) => [e.entity_id, this._fnsOfKey(e.entity_id)]).filter(([, l]) => l.length).sort((a, b) => (a[0] < b[0] ? -1 : 1))]); },
     async _cmpFarRead(c, far, mine) {
-      const { of, attrs } = c.work, read = await this._usesRead({ live: mine });
+      const { of, ids } = c.work.edit, read = await this._usesRead({ live: mine });
       if (!mine()) return false;
       if (!read) { far.phase = 'err'; this._cmpDraw(); return false; }
       const known = (x) => this._known(x);
@@ -150,7 +162,7 @@ export const comparePart = {
       if (!mine()) return false;
       const extra = new Map(more), logic = read.logic.filter((x) => !x.dormant).map((x) => (extra.has(x.id) ? { id: x.id, refs: (x.refs || []).concat(extra.get(x.id)) } : x));
       const o = { logic, fnsOf: (id) => this._fnsOfKey(id), reached: (r) => this._reached(r), sources: read.sources, states: this._hass.states, functions: this._data.functions.slice() };
-      const reach = reachOf([...of.keys(), ...Object.keys(attrs)], o, c.label);
+      const reach = reachOf(ids, o, c.label);
       far.list = reach.list;
       far.missed = [reach.cut ? T('cmp_far_cut') : '', read.looked.complete ? '' : this._lookedMissed(read.looked)].filter(Boolean).join(' ');
       return true;
@@ -170,10 +182,12 @@ export const comparePart = {
     // (0.39.0b4) whether a check has anything to say of a change: it runs one of the changed automations or scripts (its own piece,
     // or one fetched on the way), or it starts from or reads a helper whose settings changed. One that doesn't comes out the
     // same whatever is changed, and that is no word on the change
-    _cmpCovers(ck, items, runs, cfgs, attrs) {
+    // (0.39.2) ... or it goes by a helper that is worked out in another way, and doesn't set that by hand
+    _cmpCovers(ck, items, runs, cfgs, edit) {
       const known = (x) => this._known(x), has = (r, id) => !!(r && r.eng && r.eng.items && r.eng.items.has(id));
-      return [...cfgs.keys()].some((id) => runs.some((r) => has(r, id)))
-        || Object.keys(attrs || {}).some((h) => !!(ck.start || {})[h] || items.some((x) => analyze(x.cfg, x.id.startsWith('script.'), known).refs.some((r) => r.ref === h)));
+      return [...cfgs.keys(), ...edit.gone].some((id) => runs.some((r) => has(r, id)))
+        || Object.keys(edit.made).concat(edit.gone).some((h) => !(ck.steps || []).some((s) => s.op === 'set' && s.id === h) && runs.some((r) => !!r && ((r.eng && r.eng.reads.has(h)) || (r.log || []).some((e) => e.key === h))))
+        || Object.keys(edit.attrs).some((h) => !!(ck.start || {})[h] || items.some((x) => analyze(x.cfg, x.id.startsWith('script.'), known).refs.some((r) => r.ref === h)));
     },
     _cmpFarGo() {
       const c = this._cmp;
@@ -216,25 +230,46 @@ export const comparePart = {
     _cmpFarWorst(c) { const far = c.far; return far && far.phase === 'done' ? cmpWorst([...far.ones.values()].flat().filter((x) => x.covers).map((x) => x.outcome).filter(Boolean)) : null; },
     /* ---------- (0.39.0) said in Edit's foot by itself: nobody has to know to ask
        _cmpPre { key, label, sig: what it is for, phase: run | done | none | err, n: the checks, worst, diff, base, baseSig } */
-    _cmpPreAsk() {
-      const n = this._tuneNow(), was = this._cmpPre;
+    // (0.39.2) n: what is changed: what is open in Edit, or what the bar over the board is about (key '@bar')
+    _cmpPreAsk(n = this._tuneNow()) {
+      const was = this._cmpPre;
       if (!n || !n.dirty.length || n.stale) { this._cmpPre = null; return; }
-      const sig = canon([n.key, n.dirty.map((t) => [t.key, t.draft, t.base]), this._checksMark(n.label)]);
-      if (was && was.sig === sig) return;
+      const sig = this._cmpPreSig(n);
+      if (was && was.sig === sig) { was.key = n.key; return; }
       const p = this._cmpPre = { key: n.key, label: n.label, sig, phase: 'run', n: 0, i: 0, base: was ? was.base : new Map(), baseSig: was ? was.baseSig : '' };
       if (!this._checksOf(n.label).length) { p.phase = 'none'; return; }
       // (a moment after the last change: a value being typed isn't tried at every letter)
       this._clock.after('cmp-pre', 500, () => { if (this._cmpPre === p) this._ha.soft(this._cmpPreWork(p), 'an edit tried on the saved checks, for Edit\'s foot', null); });
     },
+    // the same for what the bar over the board is about, while Edit isn't open
+    _cmpPreBar(label, n) { if (n || (this._cmpPre && this._cmpPre.key === '@bar')) this._cmpPreAsk(this._draftNow(label)); },
+    _cmpPreSig(n) { return canon([n.label, n.dirty.map((t) => [t.key, t.draft, t.base, !!t.gone]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), this._checksMark(n.label)]); },
+    _cmpPreOf(p) { return p.key === '@bar' ? this._draftNow(p.label) : this._tuneNow(); },
+    // (0.39.2) what has been tried of these changes and would newly break, by name; nothing is tried for it. Only what stands: of the changes, the checks and the
+    // pieces as they are now
+    _cmpBreaks(label) {
+      const c = this._cmp, p = this._cmpPre, out = new Set(), n = p && p.label === label ? this._cmpPreOf(p) : null;
+      const put = (l, fn) => (l || []).filter((x) => x.outcome === 'broken').forEach((x) => out.add((x.name || T('dft_ask_hist')) + (fn ? ` (${fn})` : '')));
+      if (n && p.phase === 'done' && p.sig === this._cmpPreSig(n)) p.broken.forEach((x) => out.add(x));
+      if (c && c.label === label && c.phase === 'done' && c.sig === this._cmpSig()) { put(c.ones); if (c.far && c.far.phase === 'done') c.far.ones.forEach((l, f) => put(l.filter((x) => x.covers), this._fnName(f))); }
+      return [...out];
+    },
+    // (0.39.2) a piece of the edit that can't be tried: what came of the rest is no answer of the whole
+    _cmpPart(ones, dirty) {
+      const lost = dirty.filter((t) => t.lost);
+      if (lost.length) ones.forEach((r) => { r.same = null; if (r.outcome === 'broken') return; r.outcome = 'cant'; r.unsure = r.unsure || T('cmp_not_entry', { name: lost.map((t) => t.name).join(', ') }); });
+      return ones;
+    },
     async _cmpPreWork(p) {
       const mine = () => this._cmpPre === p;
       try {
-        const n = this._tuneNow(), extras = n && n.key === p.key ? await this._tuneExtras(n.dirty) : null;
+        const n = this._cmpPreOf(p), extras = n && p.sig === this._cmpPreSig(n) ? await this._tuneExtras(n.dirty) : null;
         if (!extras || !mine()) return;
-        const of = new Map(extras.filter((x) => x.cfg).map((x) => [x.id, x.cfg])), attrs = Object.fromEntries(extras.filter((x) => x.attrs).map((x) => [x.id, x.attrs]));
-        const ones = await this._cmpChecks(p, mine, (items) => items.map((x) => (of.has(x.id) ? { id: x.id, cfg: of.get(x.id) } : x)), attrs, [...of.keys()].map((id) => ({ id })));
+        const edit = cmpEdit(extras), ones = edit.ids.length ? await this._cmpChecks(p, mine, edit) : null;
         if (!mine()) return;
-        p.worst = cmpWorst((ones || []).map((x) => x.outcome).filter(Boolean)); p.diff = (ones || []).find((x) => x.first) || (ones || []).find(cmpDiffers) || null; p.same = cmpSame(ones || []); p.phase = ones && p.worst ? 'done' : 'none';
+        this._cmpPart(ones || [], n.dirty);
+        p.broken = (ones || []).filter((x) => x.outcome === 'broken').map((x) => x.name);
+        p.worst = cmpWorst((ones || []).map((x) => x.outcome).filter(Boolean)); p.diff = (ones || []).find((x) => x.first) || (ones || []).find(cmpDiffers) || null; p.same = cmpSame(ones || []); p.phase = ones && p.worst ? 'done' : edit.ids.length ? 'none' : 'lost';
       } catch (e) { if (!mine()) return; p.phase = 'err'; }
       if (!this._cmpOn()) this._tuneFoot();
     },
@@ -246,27 +281,29 @@ export const comparePart = {
       const line = (cls, icon, words, b) => `<div class="tpre ${cls}" data-phase="${p.phase}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span class="tprew" role="status">${words}</span><span class="tpreb">${btn({ kind: 'secondary', act: 'cmp-open', icon: 'mdi:compare-horizontal', text: b, title: T('cmp_btn_t') })}${btn({ kind: 'text', act: 'tune-try', icon: 'mdi:flask-outline', text: T('tune_try') })}</span></div>`;
       if (p.phase === 'run') return line('', 'mdi:progress-clock', T('cmp_pre_run'), T('cmp_btn'));
       if (p.phase === 'err') return line('', 'mdi:help-circle-outline', T('cmp_pre_err'), T('cmp_btn'));
+      if (p.phase === 'lost') return line('', 'mdi:help-circle-outline', esc(T('cmp_lost_t', { name: this._cmpLost() })), T('cmp_btn'));
       if (p.phase === 'none') return line('', 'mdi:clipboard-off-outline', this._cmpHist() ? T('cmp_pre_none_hist') : T('cmp_pre_none'), this._cmpHist() ? T('cmp_pre_try_hist') : T('cmp_btn'));
       return line('v-' + p.worst, OUT[p.worst][2], `${P('cmp_pre_on', p.n)} <b>${OUT[p.worst][0]()}</b>${['same', 'idle', 'already'].includes(p.worst) ? '. ' + (p.diff ? this._cmpDiffSays(p.diff) : p.same ? T('cmp_pre_nodiff') : T('cmp_pre_nodiff_cant')) : '.'}`, T('cmp_pre_see'));
     },
     // the function's saved checks, on both
-    async _cmpChecks(c, mine, edit, attrs, items0) {
+    async _cmpChecks(c, mine, edit) {
       const out = [], own = this._checksOf(c.label);
       if (!own.length) return null;
       c.n = own.length;
-      const run = await this._judge.open(c.label, own, { also: edit(items0) }), list = run.held, on = run.mark;
+      const run = await this._judge.open(c.label, own, { also: edit.also }), list = run.held, on = run.mark;
       // (what was changed, whether or not the check lists it: a script of this function that another function's automation runs)
-      const cfgs = new Map(edit(items0).filter((x) => x.cfg).map((x) => [x.id, x.cfg]));
-      if (c.baseSig !== on) { c.base.clear(); c.baseSig = on; }
+      const cfgs = edit.of, sig = on + canon([edit.was, edit.gone]);
+      // (kept while they are of the same helpers begun again: those are, in the saved version too)
+      if (c.baseSig !== sig) { c.base.clear(); c.baseSig = sig; }
       let drawn = Date.now();
       for (let i = 0; i < list.length && mine(); i++) {
         const ck = list[i], items = run.items[i], k = canon(ck);
         try {
-          const was = c.base.get(k) || await run.side(i);
+          const was = c.base.get(k) || await run.side(i, { made: edit.was, apart: edit.gone });
           if (!mine()) return null;
           c.base.set(k, was);
-          const now = await run.side(i, { items: edit(items), attrs, cfgs });
-          out.push(Object.assign(cmpPut(ck, was, now), { covers: this._cmpCovers(ck, items, [was, now], cfgs, attrs) }));
+          const now = await run.side(i, { items: edit.items(items), attrs: edit.attrs, cfgs, made: edit.made, gone: edit.gone });
+          out.push(Object.assign(cmpPut(ck, was, now), { covers: this._cmpCovers(ck, items, [was, now], cfgs, edit) }));
         } catch (e) { out.push({ id: ck.id, name: ck.name, at: ck.at, end: ck.at, c: ck, rows: ck.expect.map((x, j) => ({ x, i: j, outcome: 'cant', saved: null, edited: null })), diffs: [], rest: [], same: null, first: null, unknown: [], unsure: errText(e), outcome: 'cant' }); }
         c.i = i + 1;
         // (many, or long ones: the page has its turn now and then, how far it is shows, and Cancel is heard)
@@ -277,33 +314,38 @@ export const comparePart = {
     // recorded history, as a scenario of its own: what the home went through from a quiet moment some days back until now, on
     // both. The rules of the function's checks hold on any day, so they are held to it too (how many times something should happen is said of
     // one scenario, not of days)
-    async _cmpHistory(c, mine, edit, attrs, items0) {
+    async _cmpHistory(c, mine, edit) {
       if (!this._cmpHist()) return null;
       c.n = 1;
       const rules = this._rulesOf(c.label).filter((x) => x.k !== 'times');
       const tz = this._hass.config && this._hass.config.time_zone, now = Date.now(), about = [...new Set(rules.flatMap(ruleEnts))];
       const lost = this._fnRulesCut(c.label), one = Object.assign({ id: 'history', name: '', at: now, start: {}, items: [], steps: [], answers: [], expect: rules }, lost.length ? { cut: lost } : {});
-      const run = await this._judge.open(c.label, [one], { also: edit(items0), alone: true }), items = run.items[0], ed = edit(items), o = await run.of(0);
-      const from = cmpStart(now, c.days, this._tuneChangeRows(new Set()).times, tz), more = new Set(about);
+      const run = await this._judge.open(c.label, [one], { also: edit.also, alone: true }), items = run.items[0], ed = edit.items(items), o = await run.of(0);
+      // (0.39.2) what the recorder has of a helper whose settings are edited, and of all that follows it, is what the saved settings came to: it happens to
+      // neither version. Both work it out, from what it goes by. One that keeps something of its own, or that something starts, can't be: that isn't known
+      const both = Object.assign({}, o.derived, edit.made), again = madeAgain(both, Object.keys(edit.made).concat(edit.gone)), out = new Set(again.anew), goBy = [...out].flatMap((k) => [both[k], edit.was[k]].flatMap((d) => (d && d.reads) || []));
+      const from = cmpStart(now, c.days, this._tuneChangeRows(new Set()).times, tz), more = new Set(about.concat(goBy));
       let H, hist, h, r, own = 0, told = 0, took = [], apart = [];
       // (0.39.0) presses, tags and the like: the recorder has them, though its history doesn't. (0.39.0b16) And whose doing each change was, of
       // what these automations set or ask that of
-      const hears = sbxHears(items.concat(ed)), got = await this._sbxPastOf(hears, from, now, this._sbxHistOf(items.concat(ed)).whose), pe = sbxPast(got, hears, items, ed);
+      const hears = sbxHears(items.concat(ed)), got = await this._sbxPastOf(hears, from, now, this._sbxHistOf(items.concat(ed), [], out).whose), pe = sbxPast(got, hears, items, ed);
       if (!mine()) return null;
       // what a run turns out to read besides (in a value it works out, say) is asked for too, and it is run again
       for (let round = 0; round < 3; round++) {
-        H = this._sbxHistOf(items.concat(ed), [...more, 'sun.sun']);
+        H = this._sbxHistOf(items.concat(ed), [...more, 'sun.sun'], out);
         try { hist = await H.read(from, now); } catch (e) { throw new Error(T('sbx_hist_none')); }
         if (!mine()) return null;
         const all = [...new Set(H.inputs.concat(H.outputs))].filter((k) => k !== 'sun.sun'), sun = cmpSun(hist['sun.sun'], this._hass.states['sun.sun'], from);
         h = sbxHistory(hist, { inputs: all, outputs: [], autos: H.autos, scripts: H.scripts, from, to: now, events: pe.events, starts: pe.starts, whose: got ? got.whose : {}, short: this._sbxPastEnd(got) });
         const raw = Object.assign({}, one, { at: from, start: Object.assign({}, h.start, sun ? { 'sun.sun': Object.assign(sun, { recorded: true }) } : {}), items: items.map((x) => x.id), steps: h.steps });
-        const { own: n, told: by, took: left, apart: loose, ...ck } = await cmpOwnOut(raw, Object.assign({}, o, { items }), H.writes);
+        const theirs = await cmpOwnOut(raw, Object.assign({}, o, { items, derived: Object.assign({}, o.derived, edit.was) }), H.writes, mine);
+        if (!theirs) return null;
+        const { own: n, told: by, took: left, apart: loose, ...ck } = theirs;
         own = n; told = by; took = left; apart = loose;
         if (!mine()) return null;
-        r = cmpRecordPut(cmpPut(ck, await run.side(0, {}, ck), await run.side(0, { items: ed, attrs }, ck)), raw, took);
+        r = cmpRecordPut(cmpPut(ck, await run.side(0, { made: edit.was, apart: edit.gone }, ck), await run.side(0, { items: ed, attrs: edit.attrs, made: edit.made, gone: edit.gone }, ck)), raw, took);
         if (!mine()) return null;
-        const also = [r.saved, r.edited].flatMap((x) => x.gaps.filter((g) => g.why === 'uncaptured').flatMap((g) => g.ids)).filter((id) => this._hass.states[id] && !all.includes(id) && !more.has(id));
+        const also = [r.saved, r.edited].flatMap((x) => x.gaps.filter((g) => g.why === 'uncaptured').flatMap((g) => g.ids)).filter((id) => this._hass.states[id] && !all.includes(id) && !more.has(id) && !out.has(id));
         if (!also.length) break;
         also.forEach((id) => more.add(id));
       }
@@ -312,6 +354,7 @@ export const comparePart = {
       H.inputs.filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes').forEach((id) => unk.set(id, { id, never: h.known[id] !== 'late', first: true, until: h.known[id] === 'late' ? histT(hist[id][0]) : null }));
       // (0.39.0b16) ... and what the record says a run of theirs did, where no run here is known to be that one (compare.js cmpOwnOut, apart)
       r.unknown = [...unk.values()].concat(pe.unknown.map((x) => ({ id: x.id, past: x })), [...new Set(apart.map((x) => x.by))].map((id) => ({ id, past: { id, why: 'apart', t: apart.find((x) => x.by === id).t } })));
+      again.held.filter((id) => all0(H).includes(id)).forEach((id) => { if (!r.unknown.some((u) => u.id === id)) r.unknown.push({ id, never: true, first: true, until: null }); });
       if ((r.unknown.length || r.unsure) && r.same) r.same = null;
       if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';
       // (0.39.0b8) ran: how many runs came of it, in both versions: with nothing recorded, a time of day can still start one
@@ -434,8 +477,8 @@ export const comparePart = {
       const change = `<section class="cmpch" data-key="ch" aria-label="${T('cmp_h_change')}">${ch.vals.map(val).join('')}${ch.more.length ? `<ul class="cmpmore">${ch.more.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
       const src = `<div class="cmpsrcs" data-key="src">${seg({ act: 'cmp-src', value: c.src, label: T('cmp_h_on'), options: [['checks', esc(checks ? P('cmp_src_checks', checks) : T('cmp_src_checks_0'))], ['history', T('cmp_src_hist')]] })}`
         + `${c.src === 'history' && hist ? seg({ act: 'cmp-days', value: String(c.days), label: T('cmp_days_a'), options: DAYS.map((x) => [String(x), P('cmp_days', x)]) }) : ''}</div>`;
-      const foot = `<footer class="dft tfoot cmpf"><div class="tfrow"><div class="dftl">${btn({ kind: 'text', act: 'cmp-back', icon: 'mdi:arrow-left', text: c.phase === 'run' ? T('cancel') : T('cmp_to_edit') })}</div><div class="dftr">${c.phase === 'clean' ? `<span class="dreason" id="tunewhy">${T('tune_why_none')}</span>` : n.stale ? `<span class="dreason" id="tunewhy">${T('tune_why_stale')}</span>` : ''}${btn({ kind: 'primary', act: 'tune-save', text: T('tune_save'), disabled: c.phase === 'clean' || n.stale, describedby: c.phase === 'clean' || n.stale ? 'tunewhy' : undefined })}</div></div></footer>`;
-      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'cmp-back', icon: 'mdi:arrow-left', label: T('cmp_back_a') })}<span class="dtitle">${T('cmp_title', { name: esc(n.name) })}</span>${helpBtn('compare', T('cmp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      const one = this._cmpOne(), foot = `<footer class="dft tfoot cmpf"><div class="tfrow"><div class="dftl">${btn({ kind: 'text', act: 'cmp-back', icon: 'mdi:arrow-left', text: c.from ? T('tw_back_studio') : c.phase === 'run' ? T('cancel') : T('cmp_to_edit') })}</div><div class="dftr">${c.phase === 'clean' ? `<span class="dreason" id="tunewhy">${T('tune_why_none')}</span>` : n.stale ? `<span class="dreason" id="tunewhy">${T('tune_why_stale')}</span>` : ''}${this._tuneDone(one, c.phase === 'clean' || !!n.stale)}</div></div></footer>`;
+      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'cmp-back', icon: 'mdi:arrow-left', label: c.from ? T('tw_back_studio') : T('cmp_back_a') })}<span class="dtitle">${T('cmp_title', { name: esc(n.name) })}</span>${helpBtn('compare', T('cmp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="tune cmp" data-phase="${c.phase}">${change}${src}<div class="cmpans" data-key="ans">${this._cmpAnswer(c)}</div></div>${foot}`);
       // back from the sandbox: the board as it was, where it was, and the button that led there
       if (c.refocus) {
@@ -445,12 +488,14 @@ export const comparePart = {
         this._cmpFocus(`[data-act="cmp-show"][data-at="${c.shown || 'first'}"]`);
       }
     },
+    _cmpLost() { const n = this._tuneNow(); return n ? n.dirty.filter((t) => t.lost).map((t) => t.name).join(', ') : ''; },
     _cmpAnswer(c) {
       const say = (cls, icon, head, more = '') => `<div class="cmpv ${cls}" role="status" data-key="v"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><div><p class="cmpvh">${head}</p>${more}</div></div>`;
       if (c.phase === 'clean') return say('v-none', 'mdi:equal', T('cmp_clean'));
       if (c.phase === 'run') return say('v-run', 'mdi:progress-clock', c.n > 1 ? T('cmp_run_n', { i: c.i, n: c.n }) : T('cmp_run')) + this._cmpSaidHtml(c);
       if (c.phase === 'err') return say('v-cant', OUT.cant[2], T('cmp_err', { e: esc(c.err) }));
-      if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
+      if (c.phase === 'none' && c.lost) return say('v-cant', OUT.cant[2], `<b class="cmpw">${T('cmp_lost')}</b> ${esc(T('cmp_lost_t', { name: this._cmpLost() }))}`, `<p class="cmpvs">${this._cmpOne() ? T('cmp_none_keep') : T('cmp_none_save')}</p>`);
+      if (c.phase === 'none') return say('v-none', 'mdi:clipboard-off-outline', `<b class="cmpw">${T('cmp_o_none')}</b> ${c.src === 'history' ? T('cmp_none_hist') : this._cmpHist() ? T('cmp_none_checks') : T('cmp_none')}`, `<p class="cmpvs">${this._cmpOne() ? T('cmp_none_keep') : T('cmp_none_save')}</p>`) + this._cmpFarNote(c, null) + this._cmpFarHtml(c);
       const ones = c.ones, one = ones.find((x) => x.id === c.sel) || ones[0], worst = cmpWorst(ones.map((x) => x.outcome).filter(Boolean)), h = one.history, diff = ones.some(cmpDiffers), shows = ones.some((x) => x.first || (x.rest || []).some((d) => d.kind === 'order')), same = cmpSame(ones);
       // the whole, never better than its worst part
       const rows = ones.flatMap((x) => x.rows), many = ones.length > 1;
@@ -511,7 +556,7 @@ export const comparePart = {
       this._cmpFocus('.cmpsaid button');
       return true;
     },
-    _cmpSaidOf() { const c = this._cmp, n = this._tuneNow(); return canon([n ? n.dirty.map((t) => [t.key, t.draft]) : [], this._fnRules(c.label)]); },
+    _cmpSaidOf() { const c = this._cmp, n = this._tuneNow(); return canon([n ? n.dirty.map((t) => [t.key, t.draft, !!t.gone]) : [], this._fnRules(c.label)]); },
     _cmpSaidHtml(c) {
       if (!c.said || c.said.of !== this._cmpSaidOf()) return '';
       return `<p class="cmpsaid" role="status" data-key="said">${sign('ok')}<span>${T('cmp_rules_saved', { fnName: esc(this._fnName(c.label)), name: esc(this._tuneNow().name) })}</span>${btn({ kind: 'text', act: 'cmp-unsay', text: T('undo') })}</p>`;
@@ -541,7 +586,7 @@ export const comparePart = {
       return [...new Set(order.concat(one.diffs.map((x) => x.key)))].filter((k) => !k.includes(':') && this._hass.states[k]); },
     // for how long something was on in the two versions: [{ k, state, s, e }], those that differ
     _cmpOns(one) {
-      return this._cmpShown(one).slice(0, SHOWN).map((k) => { const a = cmpActive(k); if (!a) return null; const [s, e] = ['saved', 'edited'].map((v) => cmpTimeIn(cmpLane(one, v, k), a, one.end)); return s === e ? null : { k, state: a[0], s, e }; }).filter(Boolean);
+      return this._cmpShown(one).slice(0, SHOWN).map((k) => { const a = cmpActive(k); if (!a) return null; const of = ['saved', 'edited'].map((v) => cmpLane(one, v, k)), [s, e] = of.map((l) => cmpTimeIn(l, a, one.end)), sp = of.map((l) => cmpSpells(l, a, one.end)); return s === e ? null : { k, state: a[0], s, e, most: sp.map((x) => x.most), many: sp.some((x) => x.n > 1) }; }).filter(Boolean);
     },
     // (0.39.0b11) what happens differently, in a sentence or two, for wherever an answer says no more than that every check passes: for how
     // long something is on, and the first values it is done with; else only that it is different
@@ -588,6 +633,7 @@ export const comparePart = {
       const o = one && one.saved ? this._cmpOns(one)[0] : null;
       if (!o) return '';
       const name = `<b>${esc(this._boxName(o.k))}</b>`, state = esc(this._fmtState(o.k, o.state).toLowerCase()), ms = Math.abs(o.e - o.s), d = esc(this._cmpFor(ms, ms < 6e4));
+      if (o.many) return o.e > o.s ? T('cmp_on_longer_all', { name, state, d }) : T('cmp_on_shorter_all', { name, state, d });
       return o.e > o.s ? T('cmp_on_longer', { name, state, d }) : T('cmp_on_shorter', { name, state, d });
     },
     // the moments: the first thing done differently, and where what is broken with the change breaks, each with the version it is of, its time and
@@ -625,7 +671,7 @@ export const comparePart = {
       // (each value it is done with that is another, by name: the bars below are of states)
       const vs = cmpValued(one), vals = vs.slice(0, SHOWN).map((v) => `<p class="cmpon" data-key="val-${esc(v.key + v.attr)}"><b title="${esc(v.key)}">${esc(this._subjName(v.key, v.attr))}</b>: ${this._cmpTwo(...[v.saved, v.edited].map((x) => (x == null ? T('cmp_val_none') : esc(String(this._subjVal(v.key, v.attr, x))))), one.sides)}</p>`).join('') + (vs.length > SHOWN ? `<p class="muted">${esc(P('cmp_more_vals', vs.length - SHOWN))}</p>` : '');
       const ids = this._cmpShown(one), shown = ids.slice(0, SHOWN);
-      const on = this._cmpOns(one).map((o) => { const near = Math.abs(o.s - o.e) < 6e4; return `<p class="cmpon" data-key="on-${esc(o.k)}">${T('cmp_on', { name: `<b title="${esc(o.k)}">${esc(this._boxName(o.k))}</b>`, state: esc(this._fmtState(o.k, o.state).toLowerCase()), a: esc(this._cmpFor(o.s, near)), b: esc(this._cmpFor(o.e, near)) })}</p>`; }).join('');
+      const on = this._cmpOns(one).map((o) => { const near = Math.abs(o.s - o.e) < 6e4, say = (ms) => esc(this._cmpFor(ms, near)), name = `<b title="${esc(o.k)}">${esc(this._boxName(o.k))}</b>`, state = esc(this._fmtState(o.k, o.state).toLowerCase()), [m, w] = o.most.map(say); return `<p class="cmpon" data-key="on-${esc(o.k)}">${o.many ? T('cmp_on_many', { name, state, most: m === w ? m : `${m} → ${w}`, a: say(o.s), b: say(o.e) }) : T('cmp_on', { name, state, a: say(o.s), b: say(o.e) })}</p>`; }).join('');
       return `<section class="fbsec cmpw1" data-key="what">${head}<ul class="cmpms">${li}</ul>${on}${vals}${this._cmpChart(c, one, shown)}${ids.length > SHOWN ? `<p class="muted">${esc(P('cmp_more_ents', ids.length - SHOWN))}</p>` : ''}${cover}</section>`;
     },
     // (the names are whole here, their ids a tooltip away)
@@ -673,7 +719,7 @@ export const comparePart = {
       c.away = true; c.extra = extra; c.shown = m.at;
       const log = one[m.side].log, top = (id) => { let e = log.find((x) => x.id === id); for (let i = 0; e && e.cause && i < 200; i++) { const up = log.find((x) => x.id === e.cause); if (!up) break; e = up; } return e; };
       const yours = (top(m.lid) || {}).by === 'you', until = m.t;
-      await this._openSandbox({ check: one.c, extra: side === 'saved' ? [] : extra, tune: c.key, from: { word: T('cmp_back'), at: { fn: c.label, panel: 'compare', key: c.key } } });
+      await this._openSandbox({ check: one.c, extra: side === 'saved' ? extra.filter((x) => x.derived).map((x) => ({ id: x.id, derived: x.was })) : extra, tune: c.key, from: { word: T('cmp_back'), at: { fn: c.label, panel: 'compare', key: c.key } } });
       const g = this._sbx;
       if (!g || this._cmp !== c || !this._sbxOn()) return;
       g.cmp = { side, one, m, ms };
@@ -687,7 +733,7 @@ export const comparePart = {
         before.push(s);
         if (s.op === 'advance') t += s.ms;
       }
-      const play = (list) => this._sbxDo(async (e) => { for (const s of list) { this._sbxRec(s); await sbxDoStep(e, s); } });
+      const play = (list) => this._sbxDo((e) => this._sbxPlay(e, list));
       if (before.length) await play(before);
       if (this._sbx !== g) return;
       if (then.length) await play(then);

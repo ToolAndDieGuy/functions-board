@@ -1,4 +1,4 @@
-style {200234 chars, #d692f6d4}
+style {201477 chars, #7b679186}
 div.board.firstrun.m-panel.onpage
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -78,6 +78,7 @@ div.board.firstrun.m-panel.onpage
           ha-icon icon="mdi:tune-variant"
           span | Edit
         button.pause.sec data-act="pause" hidden
+    div.dftbar aria-label="Changes not deployed" hidden role="region"
     div.stage
       div.vp
         div.world

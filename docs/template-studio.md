@@ -13,7 +13,7 @@ build it, so what you see is what your home would give. [All the documentation](
 - [Times and offsets](#times-and-offsets)
 - [Custom Jinja](#custom-jinja)
 - [Where it goes](#where-it-goes)
-- [Opening it again](#opening-it-again)
+- [Changing a helper that's there](#changing-a-helper-thats-there)
 - [On a phone](#on-a-phone)
 
 ## Opening it
@@ -22,7 +22,7 @@ build it, so what you see is what your home would give. [All the documentation](
 - **Add → Template helper (Template Studio)…** in a function's toolbar;
 - a goal card in the [recipe gallery](building.md#recipes);
 - **More → Template Studio** on a box that has templates, to explain them;
-- **Edit** on a template helper the studio made;
+- **Edit** on a template helper the studio made (it opens on your change, if that one isn't deployed yet);
 - **Edit in Template Studio** and **Explain** at the top of any template helper's Edit tab, above Home Assistant's own
   form for it.
 
@@ -181,7 +181,8 @@ A trigger-based helper's triggers are edited in Home Assistant's own trigger edi
 - **Straight into an automation**: a yes or no as a **condition** (the automation runs only while it's true), a
   **trigger** (it starts when it becomes true) or a **wait** before its actions; anything as a **variable** its actions
   read by name, or **in place of a template** the automation already has. The function's own automations come first in
-  the list. It's saved through Home Assistant's config API, and Undo takes it out. The template you picked to replace
+  the list. In an automation of a function it is a change that isn't live until you [deploy](edit.md#deploy) it, with the function's others.
+  In any other, it's saved at once through Home Assistant's config API, and Undo takes it out. The template you picked to replace
   is found again by what it says when it's saved: if the automation was edited meanwhile and it can't be told which
   one it is, nothing is changed and you're asked to pick it again.
 - **YAML, for what only YAML can make**: remembering what happened needs a trigger-based template, which Home Assistant
@@ -203,16 +204,26 @@ name: an older sensor called the same never gets the function's label or the stu
 registered the new one by the time the studio looks, the message says so, and it gets them once it shows (within a
 minute; after that, add it to the function by hand).
 
-## Opening it again
+## Changing a helper that's there
 
 **Edit** on a helper's box opens it in the studio again, with your answers, as long as its template is still what the
-studio writes from them: opening never changes it. A new name typed there is saved with **Update**, as the
-helper's name. A helper with several actions, or one edited by hand, opens in Home
+studio writes from them: opening never changes it. A new name typed there is part of the change. A helper with several actions, or one edited by hand, opens in Home
 Assistant instead.
 
 If the helper's settings are changed somewhere else while the studio has it open (in Home Assistant's own dialog, or
-on another board), **Update** saves nothing over them and says so: leave the studio and open the helper again to work
+on another board), your change isn't put over them and the studio says so: leave the studio and open the helper again to work
 on it as it is now.
+
+At the foot are two ways on, and neither needs the other:
+
+- **Save** keeps your change with the function's others, marked **Not deployed**, and closes the studio. It goes live when you press
+  [Deploy](edit.md#deploy) on its board. Until then you can discard it, or open the helper again and go on from it.
+- **See what changes** keeps it too and opens the function's [Compare](compare.md): the helper as it is and as you made it, on your saved
+  checks or on the past days. Change a template so that a time comes an hour later, and it says which light then comes on an hour later.
+  **Back to Template Studio** goes on with it.
+
+A helper that is part of no function has nowhere to be deployed from: there the button is **Update**, and it saves at once.
+**A new helper** is made at once too, since nothing goes by it yet.
 
 ## On a phone
 
