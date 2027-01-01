@@ -30260,8 +30260,8 @@
  {
   "name": "compare: a helper that can't be made passes all the same (0.39.2)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "edit.ids.length ? 'none' : 'lost';",
-  "replace": "'none';",
+  "find": "if (c.phase === 'none' && c.lost) return say(",
+  "replace": "if (false) return say(",
   "suite": "board-deploy",
   "only": "is no pass",
   "expect": "the answer is that it can't tell, and which helper"
@@ -30283,5 +30283,14 @@
   "suite": "board-builders",
   "only": "0.17.0|0.36.12",
   "expect": "nothing is left to deploy"
+ },
+ {
+  "name": "deploy: no dot at the function that has changes not deployed (0.39.2)",
+  "file": "custom_components/functions_board/frontend/ui/list.js",
+  "find": "${this._draftHas(lid) ? `<span class=\"dot dft\"",
+  "replace": "${false ? `<span class=\"dot dft\"",
+  "suite": "board-deploy",
+  "only": "a template changed in Template Studio",
+  "expect": "a dot at its function in the list"
  }
 ]
