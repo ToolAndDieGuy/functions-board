@@ -297,6 +297,12 @@ async def test_which_version_the_home_had_at_a_moment(hass: HomeAssistant, tmp_p
     for one in log._held[home.label]["changes"].values():
         one[eid] = [{**x, "cfg": made} for x in one.get(eid) or ()]
     assert await log.config_at(eid, at[1] + 500) == made and await asrun.at(eid, at[1] + 500) is None
+    # (0.39.2) unless it was made from the same then as it is now, of a blueprint that is the same too
+    log._held[home.label]["last"][eid] = {**log._held[home.label]["last"][eid], "cfg": made, "bp": "b1"}
+    for mark, known in (("b1", True), ("b2", False), (None, False)):
+        for one in log._held[home.label]["changes"].values():
+            one[eid] = [{**x, "bp": mark} for x in one.get(eid) or ()]
+        assert (await asrun.at(eid, at[1] + 500) is not None) is known, mark
     # ... and with no list, only the one that is running
     alone = AsRun(hass)
     assert await alone.at(eid, at[1] + 500) is None and (await alone.at(eid, time.time()))["mode"] == "parallel" and await alone.of(eid, version(first)) is None

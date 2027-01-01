@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.39.2b2 (2027-01-01)
+## 0.39.2b3 (2027-01-01)
 
 ### Added
 
@@ -36,6 +36,11 @@
 
 ### Fixed
 
+- **Compare couldn't tell what came of a change after Home Assistant was restarted**, and said of automations nobody had touched that they were "another version at home before this". Which version there was before a restart
+  may not be known, and that was taken for another one that might still be running. Now it counts only for an automation with a delay or a wait that had been started shortly before, and it is said as what it is. One made from a blueprint is known across a restart too.
+- **An edited automation that listens for an event or a message could get an answer it shouldn't have**: where it isn't known which version the home had, what that one made nothing of isn't recorded anywhere, so Compare says it can't tell.
+- An automation that waits for something to stay as it is for a while, whatever that is, could start twice in the sandbox where its attributes had changed shortly before.
+- The reasons for **Can't tell** have an automation's name in quotes.
 - **Compare couldn't tell what came of a template that goes by the sun** (an hour more before sunset, say). In the sandbox the sun now says all that Home Assistant's own says at that time and place.
 
 ## 0.39.1 (2026-12-31)

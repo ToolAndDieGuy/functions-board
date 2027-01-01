@@ -106,7 +106,7 @@ export const expEnts = (x) => (isRule(x) ? ruleEnts(x) : x && (x.k === 'state' |
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
-export const ANSWERS = 11;
+export const ANSWERS = 12;
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
 // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a

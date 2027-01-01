@@ -146,6 +146,8 @@ of an automation or a script, or a person who did it in Home Assistant.
 - **What your edited version was in the middle of** is worked out for it, and not taken from the saved one. Three minutes after a door opened, one with a delay of a minute is over; with five it is still waiting, and does its part two minutes later. Compare lets Home Assistant play both from before that moment, on what
   your recorder has. Three things to know of it: how the rest of your home is stays as it was (what the edit would have done differently counts for as long as a run of it could still be going, not from further back); an event or a message your saved version made nothing of isn't recorded anywhere, so where the
   edited one might have, the answer is **Can't tell**; and so it is where the saved one doesn't come to what your home says it did.
+- **Which version your home had then** is known from Home Assistant back to its last restart, and before that from the board's list of changes. Where neither goes back so far, that matters only for an automation with a delay or a wait that was started
+  shortly before: it may have been in the middle of a run, and Compare says that it isn't known. One that does its part at once is in the middle of nothing, whichever version it was.
 - **Recorded as yours, or another automation's**: it stays, for both, even where it is just what your automation had set.
 - **Nobody recorded whose it was**: a wall switch, a remote that isn't Home Assistant's, or a device that answers more than 5 seconds after it was
   told. Then it goes by what the change looks like: it is just what your automation had set, or a step on its way there. That is a guess, and is

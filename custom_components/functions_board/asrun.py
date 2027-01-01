@@ -8,12 +8,13 @@ had for as long as its entity has been as it is (one loaded again with another c
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 
 from .bench.marks import mark_of
-from .fnlog import FunctionLog
+from .fnlog import SEEN_AFTER, FunctionLog
 from .reader import steps_now
 
 # what it does isn't in these
@@ -36,9 +37,16 @@ class AsRun:
         now, st = steps_now(self.hass, eid), self.hass.states.get(eid)
         if now is not None and st is not None and st.last_changed_timestamp <= then:
             return now
-        cfg = await log.config_at(eid, then) if (log := self._log()) is not None else None
-        # (one made from a blueprint is kept as what it was made from: which steps those were then, nobody can say)
-        return None if cfg is None or "use_blueprint" in cfg else cfg
+        if (log := self._log()) is None or (cfg := await log.config_at(eid, then)) is None:
+            return None
+        if "use_blueprint" not in cfg:
+            return cfg
+        # (one made from a blueprint is kept as what it was made from, with the blueprint's mark: where neither is another since, its steps are the ones it has
+        # now. 0.39.2: after every start of Home Assistant nobody could say which they were. Else nobody can)
+        if now is None or st is None or time.time() - st.last_changed_timestamp < SEEN_AFTER:
+            return None
+        was, last = await log.item_at(eid, then), await log.item_at(eid, time.time())
+        return now if was and last and was.get("bp") and (was["cfg"], was["bp"]) == (last.get("cfg"), last.get("bp")) else None
 
     async def of(self, eid: str, mark: str) -> dict[str, Any] | None:
         """The one with this mark. None: nobody has it any more."""

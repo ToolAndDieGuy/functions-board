@@ -252,9 +252,9 @@ class Lead:
         looked: dict[str, int] = {}
         try:
             wants = await self._led(self.what, states, now, looked)
-            if wants.get("home") and all(had.values()):
+            if wants.get("home"):
                 items = self.what["items"]
-                asis = {**self.what, "asis": True, "items": [{**x, "cfg": had.get(x["id"], x["cfg"])} for x in items], "drafted": {x["id"]: x["cfg"] for x in items if x["id"] in had}}
+                asis = {**self.what, "asis": True, "items": [{**x, "cfg": had.get(x["id"]) or x["cfg"]} for x in items], "drafted": {x["id"]: x["cfg"] for x in items if had.get(x["id"])}}
                 self.what["athome"] = (await self._led(asis, states, now, looked)).get("did")
                 self._named()
                 await self._led(self.what, states, now, looked)

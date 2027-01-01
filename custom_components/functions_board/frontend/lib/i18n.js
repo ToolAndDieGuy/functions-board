@@ -1,4 +1,4 @@
-export const VERSION = '0.39.2b2';
+export const VERSION = '0.39.2b3';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -1450,7 +1450,8 @@ export const STR = {
     sbx_counting: '{name} may start now: a trigger of it that waits for a while may have been waiting already as this began. Whether it was isn\'t known, so what comes after this can\'t be told.',
     sbx_underway: '{name} was running already: this run began at {t}.',
     sbx_midrun: '{name} may have been in the middle of a run as this began. How far it had come isn\'t known, so what it does from here on can\'t be told.',
-    sbx_edited: '{name} was another version at home before this. Whether this one would have been in the middle of a run as this began can\'t be told from what that one did, so nor can what it does from here on.',
+    sbx_edited: 'This version of "{name}" isn\'t the one the home had before this. Whether it would have been in the middle of a run as this began can\'t be told from what that one did, so nor can what it does from here on.',
+    sbx_untold: 'Which version of "{name}" the home had before this isn\'t known. Whether this version would have been in the middle of a run as this began can\'t be told, so nor can what it does from here on.',
     sbx_order: '{name} asked for {ent} in the very moment that changed. Both go by the same thing, and which of the two Home Assistant tells first can be either, so what comes after this can\'t be told.',
     sbx_handed: 'What the call that started {name} handed over isn\'t known. It uses {what}, which may have been part of it.',
     sbx_recursion: '{name} would start itself again: Home Assistant doesn\'t allow it.',
@@ -2162,9 +2163,10 @@ export const STR = {
     chk_gap_ask: 'it needs an answer to "{what}". Replay it to answer.',
     chk_gap_cut: 'it was cut to fit what a check may hold ({what}), so it isn\'t the whole check any more.',
     chk_gap_vague: 'it goes by something of {name} that isn\'t known in the sandbox: {what}.',
-    chk_gap_waiting: '{name} has a trigger that waits for a while, and it may have been waiting already as this began. Whether it was isn\'t known.',
-    chk_gap_midrun: '{name} may have been in the middle of a run as this began, and how far it had come isn\'t known.',
-    chk_gap_edited: '{name} was another version at home before this, and whether this one would have been in the middle of a run as this began can\'t be told from what that one did.',
+    chk_gap_waiting: '"{name}" has a trigger that waits for a while, and it may have been waiting already as this began. Whether it was isn\'t known.',
+    chk_gap_midrun: '"{name}" may have been in the middle of a run as this began, and how far it had come isn\'t known.',
+    chk_gap_edited: 'this version of "{name}" isn\'t the one the home had as this began, and whether it would have been in the middle of a run then can\'t be told.',
+    chk_gap_untold: 'which version of "{name}" the home had as this began isn\'t known, and this one may have been in the middle of a run then.',
     chk_gap_order: '{name} asks for {what} in the very moment that changes, and which of the two comes first can be either.',
     chk_gap_field: '{name} gives an action something the sandbox doesn\'t know: {what}.',
     chk_gap_answer: 'something goes by what {what} answers, which the sandbox doesn\'t know.',

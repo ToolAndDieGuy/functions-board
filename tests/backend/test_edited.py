@@ -78,6 +78,10 @@ async def side_by_side(
     return [(cut, name, home.did[n:], said) for cut, two in tried.items() for name, home, (n, said) in zip(("saved", "edited"), homes, two, strict=True)]
 
 
+async def nobody(eid: str, then: float) -> None:
+    """Which version there was then: nobody can say."""
+
+
 # ---- an edit made up by chance
 def times_in(node: Any) -> list[dict[str, Any]]:
     if isinstance(node, list):
@@ -109,8 +113,11 @@ def lasts(*autos: dict[str, Any]) -> float:
 
 
 @pytest.mark.freeze_time(T0, auto_tick_seconds=1e-6)
+@pytest.mark.parametrize("told_which", [True, False], ids=["", "nobody knows which version there was"])
 @pytest.mark.parametrize("seed", range(SEED, SEED + max(1, N // 2)))
-async def test_an_edit_tried_from_any_moment_goes_as_it_would_have(host: Host, homes: tuple[Home, Home], seed: int) -> None:
+async def test_an_edit_tried_from_any_moment_goes_as_it_would_have(host: Host, homes: tuple[Home, Home], monkeypatch: pytest.MonkeyPatch, seed: int, told_which: bool) -> None:
+    if not told_which:
+        monkeypatch.setattr(host.asrun, "at", nobody)
     r, until = random.Random(f"{seed}/edited"), 600
     before = [an_automation(r) for _ in range(r.choice([1, 2]))]
     steps, which = a_history(r, len(before), until), r.randrange(len(before))
@@ -119,7 +126,10 @@ async def test_an_edit_tried_from_any_moment_goes_as_it_would_have(host: Host, h
     told = await side_by_side(host, homes, before, after, steps, cuts, until)
     # (one of the two has done something else to the rest of the home)
     acts = [{(round(t), what) for t, what in home.acts} for home in homes]
-    since = min((t for t, _ in acts[0] ^ acts[1]), default=until) + lasts(before[which], after[which])
+    # (0.39.2) ... or had been started at another time, where anything goes by that: when it last was is as the home has it, like the rest
+    if "last_triggered" in json.dumps(after):
+        acts = [a | {(round(x[0]), str(x[1:])) for x in home.did} for a, home in zip(acts, homes, strict=True)]
+    since = min((t for t, _ in acts[0] ^ acts[1]), default=until) + lasts(*([before[which]] if told_which else []), after[which])
     wrong = [f"cut at {cut}, {name}: in its own home {real}, in the sandbox {did}, sure until {doubt} ({why})" for cut, name, real, (did, doubt, why) in told if (name == "saved" or cut < since) and not held(real, did, doubt)]
     assert not wrong, f"homes {seed}:\n" + "\n".join(wrong) + "\n" + json.dumps({"before": before, "after": after, "steps": steps}, indent=1)
 
@@ -249,3 +259,42 @@ async def test_a_check_kept_before_an_edit_is_of_the_version_it_was_made_with(ho
     play = host.play
     monkeypatch.setattr(host, "play", looked_up)
     await tried(host, homes, {**case, "sure": which != "nobody has it any more"})
+
+
+# nobody can say which version the home had (Home Assistant was started since, and the list of changes began later): what is tried, and whether it can be told all the same
+UNTOLD: dict[str, dict[str, Any]] = {
+    "one that waits for nothing is in the middle of nothing, whichever there was": {"before": [lit(0)], "after": [{**lit(0), "actions": [says("at once")]}], "steps": [(100.0, door("on")), (240.0, door("off")), (250.0, door("on"))], "sure": True},
+    "nor is one that nothing started for longer than it takes": {"before": [lit(60)], "after": [lit(40)], "steps": [(30.0, door("on")), (210.0, IS_DARK), (240.0, door("off")), (250.0, door("on"))], "sure": True},
+    "one that was started a moment ago may be": {"before": [lit(60)], "after": [lit(300)], "steps": ONCE, "sure": False},
+    "... and so may one that listens for what leaves nothing behind": {"before": [lit(100)], "after": [lit(100, triggers=[on_door(), event()])], "steps": [(140.0, PRESSED), (150.0, IS_DARK)], "sure": False},
+}
+
+LATER = {"mode": "single", "conditions": [], "triggers": [{"trigger": "state", "entity_id": DARK, "to": "on"}], "actions": [{"delay": 60}, says("later")]}
+UNTOLD |= {
+    "one that waits for nothing says nothing of another that is over": {"before": [lit(0), LATER], "after": [{**lit(0), "actions": [says("at once")]}, None], "steps": [(30.0, IS_DARK), (180.0, door("on")), (240.0, door("off")), (250.0, door("on"))], "sure": True},
+    "... nor is it in the way of one that is known": {
+        "before": [lit(0), LATER], "after": [{**lit(0), "actions": [says("at once")]}, {**LATER, "actions": [{"delay": 300}, says("later")]}], "steps": [(150.0, IS_DARK), (180.0, door("on"))], "known": "automation.cut_1", "sure": True,
+    },
+}
+
+
+@pytest.mark.freeze_time(T0, auto_tick_seconds=1e-6)
+@pytest.mark.parametrize("name", list(UNTOLD))
+async def test_where_nobody_knows_which_version_there_was(host: Host, homes: tuple[Home, Home], monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """(0.39.2) That isn't said to be another version, and is in the way of an answer only where a run of this one may be going."""
+    case, gaps, play, at = UNTOLD[name], set(), host.play, host.asrun.at
+    monkeypatch.setattr(host.asrun, "at", lambda eid, then: (at if eid == case.get("known") else nobody)(eid, then))
+    after = [b if a is None else a for a, b in zip(case["after"], case["before"], strict=True)]
+
+    async def heard(*args: Any) -> list[dict[str, Any]]:
+        out = await play(*args)
+        gaps.update(e["gap"] for one in out for e in one["log"] if e.get("gap"))
+        return out
+
+    monkeypatch.setattr(host, "play", heard)
+    told = await side_by_side(host, homes, case["before"], after, case["steps"], [200.1], 560)
+    for _, which, real, (did, doubt, why) in told:
+        assert held(real, did, doubt), f"{which}: in its own home {real}, in the sandbox {did}, sure until {doubt} ({why})"
+    assert (told[1][3][1] is None) is case["sure"], (name, told[1][3])
+    assert told[1][2], "nothing came of the edited one, so nothing was tried"
+    assert gaps == (set() if case["sure"] else {"untold"})

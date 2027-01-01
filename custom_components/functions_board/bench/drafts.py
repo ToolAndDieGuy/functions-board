@@ -77,7 +77,7 @@ class Drafts:
     def __init__(self, lead: Any) -> None:
         self.lead, self.stage, self.now = lead, lead.stage, lead.now
         play = self.stage.play
-        self.other: dict[str, Any] = play.get("drafted") or {}  # each that was another version → that one's config (None: nobody has it any more)
+        self.other: dict[str, Any] = play.get("drafted") or {}  # each that was another version → that one's config (None: nobody can say which it was)
         self.asis, self.athome = bool(play.get("asis")), play.get("athome")
         self.acts: list[tuple[float, str, str, list[str]]] = []  # what they have had done: when, what, whole, and to which entities
         self.outside: dict[str, list[tuple[float, str | None]]] = {}  # the starts of theirs that nothing here accounts for
@@ -85,7 +85,12 @@ class Drafts:
         self._other: set[str] | None = None
         self.ran: list[Run] | None = None  # their runs, once all that is played
         self.lost = False  # one of them was started by something nobody can play again
+        # (0.39.2) of these nobody knows which version there was: Home Assistant was started since, and the list of changes doesn't go back so far. It may well
+        # have been this one. idle: ... and a run of this one is over as it begins, so it is in the middle of nothing, whichever that was
+        self.untold = {eid for eid, cfg in self.other.items() if not cfg and eid in self.stage.items}
+        self.idle = {eid for eid in self.untold if not self._long(self._steps(eid))}
         self.ids = self._with() if self.other else set()
+        self.idle -= self.ids
         self.spans = {eid: self._span(eid) for eid in self.ids}
         # (one that has a script started is over before that is)
         self.window = min(DAY, max((s for e, s in self.spans.items() if e.startswith("automation.")), default=0.0) + sum(s for e, s in self.spans.items() if e.startswith("script.")))
@@ -95,15 +100,16 @@ class Drafts:
     def _with(self) -> set[str]:
         text = {eid: json.dumps([cfg, self.other.get(eid)], default=str) for eid, cfg in self.stage.items.items()}
         runs = {eid: {m[0] for m in calls.WORD.finditer(t) if m[1] == "script" and m[0] in text and m[0] != eid} for eid, t in text.items()}
-        out: set[str] = {e for e in self.other if e in text}
+        out: set[str] = {e for e in self.other if e in text and e not in self.idle}
         while more := {x for e, by in runs.items() for x in (by if e in out else {e} if by & out else ())} - out:
             out |= more
         return out - self.stage.broken.keys()
 
     def _span(self, eid: str) -> float:
-        """How long ago one of its runs may have begun that is going still, in either version: with those that wait for their turn."""
+        """How long ago one of its runs may have begun that is going still, in either version: with those that wait for their turn. (Where nobody knows the one the
+        home had, in this one: it was a day, and an automation that only turns something off was in the middle of a run for a day after it had started.)"""
         cfg = self.stage.items[eid]
-        long = max(self._long(self._steps(eid)), self._long(self._as_steps(self.other[eid])) if self.other.get(eid) else DAY if eid in self.other else 0.0)
+        long = max(self._long(self._steps(eid)), self._long(self._as_steps(self.other[eid])) if self.other.get(eid) else 0.0)
         return min(DAY, long * (int(cfg.get("max") or 10) if cfg.get("mode") == "queued" else 1) + CALL) if long else 0.0
 
     def _long(self, steps: Any, within: tuple[str, ...] = ()) -> float:
@@ -153,6 +159,8 @@ class Drafts:
             mine, theirs = self._elsewhere(cfg), self._elsewhere(other)
             if not mine and not theirs:
                 return False
+            if mine and eid in self.untold:  # (which of them that one made something of, nobody can say)
+                return True
             asks = [[c.get(k) for k in ("conditions", "condition", "trigger_variables", "variables")] for c in (cfg, other)]
             if mine != theirs or (asks[0] != asks[1] and any(asks[1][:2])):
                 return True
@@ -276,7 +284,14 @@ class Drafts:
 
     def quiet(self) -> bool:
         """Nothing of either version can be going, nor has either done a thing lately."""
-        return all(self._rows(eid) == [] and not any(self._late(r.t0) or not r.over for r in self._runs(eid)) for eid in self.ids) and not any(self._doubtful(eid) or self._unheard(eid) for eid in self.ids)
+        return all(self._still(eid) for eid in self.ids)
+
+    def _still(self, eid: str) -> bool:
+        return self._rows(eid) == [] and not any(self._late(r.t0) or not r.over for r in self._runs(eid)) and not self._doubtful(eid) and not self._unheard(eid)
+
+    def asks(self) -> bool:
+        """Does it hang on what the version the home had did by then? (Of those nobody knows that of, there is nothing to ask.)"""
+        return bool(self.ids - self.untold) and not self.quiet()
 
     def told(self) -> dict[str, Any]:
         """Of the version the home had: what it did, and whether that is what the home says of it."""
@@ -296,10 +311,14 @@ class Drafts:
         if not self.ids or self.asis or self.quiet():
             return set()
         follows = {e for eid in self.ids if eid in self.stage.armed for c in self.stage.armed[eid].confs for e in self.stage.follows_of.get(id(c), ())}
-        if not (self.athome or {}).get("sure") or any(self._doubtful(eid) or self._unheard(eid) for eid in self.ids) or self.apart() & (self.saw | follows):
+        if not (self.athome or {}).get("sure") or any(not self._still(eid) for eid in self.ids & self.untold) or any(self._doubtful(eid) or self._unheard(eid) for eid in self.ids) or self.apart() & (self.saw | follows):
             return {eid for eid in self.ids if self.spans[eid] and (self._rows(eid) != [] or self._runs(eid) or self._doubtful(eid) or self._unheard(eid))} or set(self.ids)
         # (what goes by any of that did something else too, and may be in the middle of it)
         return {eid for eid in self.stage.items.keys() - self.ids if self.lead.takes(eid) and (self._names(eid) | {eid}) & self.apart()}
+
+    def why(self, eid: str) -> str:
+        """What it is not known for, of one that may be in the middle of a run."""
+        return "untold" if eid in self.untold and eid in self.ids else "edited" if eid in self.other and eid in self.ids else "midrun"
 
     def _names(self, eid: str) -> set[str]:
         return {m[0] for m in calls.WORD.finditer(json.dumps(self.stage.items[eid], default=str))}
