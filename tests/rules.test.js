@@ -176,9 +176,11 @@ const seek = (states, items, goal, more = {}, o = opts(Object.assign(autoOn(item
   // ---- looking for a way to break one
   const den = [auto('on', { triggers: [on(MOTION, 'on')], conditions: [], actions: [light('turn_on')] }), auto('off', { triggers: [on(MOTION, 'off', { for: { minutes: 5 } }), on(AWAY, 'on')], actions: [light('turn_off')] })];
   const home = { [HEAT]: S('off'), [MOTION]: S('off'), [AWAY]: S('off') }, together = L.cleanRule({ k: 'apart', id: HEAT, is: 'on', other: AWAY, otherIs: 'on', secs: 5 });
-  const f = await seek(home, den, L.seekRule(together)), again = await seek(home, den, L.seekRule(together)), did = (x) => x.found.steps.filter((s) => s.op !== 'advance').map((s) => s.id + '=' + s.state).join();
+  // (every scenario it tried, not only what it ended with: two searches by chance end with the same now and then)
+  const all = async () => { const seen = [], x = await seek(home, den, L.seekRule(together), { onRun: (r) => seen.push(JSON.stringify(r.steps)) }); return Object.assign(x, { seen: seen.slice(0, x.tried) }); };
+  const f = await all(), again = await all(), did = (x) => x.found.steps.filter((s) => s.op !== 'advance').map((s) => s.id + '=' + s.state).join();
   check('seek: a way to break a rule no single thing breaks, cut to what it takes, in the order it takes', did(f) === `${AWAY}=on,${MOTION}=on` && f.all, f.found && f.found.steps);
-  check('seek: the same search finds the same thing', JSON.stringify(f.found.steps) === JSON.stringify(again.found.steps) && f.tried === again.tried);
+  check('seek: the same search finds the same thing', JSON.stringify(f.found.steps) === JSON.stringify(again.found.steps) && f.tried === again.tried && f.seen.length === f.tried && f.seen.join() === again.seen.join(), [f.tried, again.tried]);
   const saved = await chk(home, den, f.found.steps, [together]);
   check('seek: what it found, kept as a check, fails by that rule at that moment', !saved.ok && !saved.unsure && saved.res[0].at === f.found.hit.t, saved);
   const sound = den.concat([]); sound[0] = auto('on', Object.assign({}, den[0].cfg, { conditions: [{ condition: 'state', entity_id: AWAY, state: 'off' }] }));

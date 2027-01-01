@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.39.1 (2026-12-31)
+
+### Changed
+
+- **An MQTT topic's box has its device's name**: a switch that an automation hears over MQTT is on the board by the switch's
+  name instead of as `zigbee2mqtt/…`. Point at it for the topic. A topic that no device has, or that several share, is called by itself as before.
+- Checks are run once more after this update: what a press of an MQTT button sends can be another message than before (below).
+
+### Fixed
+
+- **Explore finds the way to start an automation that reads a button out of an MQTT message**, as Zigbee2MQTT's switches and
+  remotes send it (`{{ value_json.action | default('') }}`). It passed over every MQTT trigger with both a payload and a value template, and
+  said no way was found. The message the sandbox suggests for one, and what pressing a device's MQTT button sends, are now worked out in the same place.
+- **How a conflict can happen is told in the fewest steps on a slow machine too.** Cutting it down stopped after a few seconds, and could leave in a wait it didn't need.
+
 ## 0.39.0 (2026-12-31)
 
 **The sandbox is now Home Assistant itself.** Until now it was written for the board by hand, some 4,000 lines that did what Home Assistant does, and most of what

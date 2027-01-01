@@ -3,6 +3,7 @@
 import { ENTITY_RE, EXACT_RE, SBX_PRESS, TPL_RE, shorten, toList } from '../constants.js';
 import { T } from '../i18n.js';
 import { SBX_DEV_IDENT, SBX_DEV_SKIP, SBX_PLATS, sbxDevCond, sbxPressKey, sbxSay, sbxTo, sbxZwId, sbxZwInt } from './devices.js';
+import { sbxPayloadFor } from './feeds.js';
 import { numSteps, sbxAnyOf, sbxFieldsOf, sbxOtherOf, sbxPairOf, sbxStep, sbxTplNums, sbxTplStates } from './values.js';
 
 // what a state trigger with nothing named hears as a press (its state is when that was)
@@ -265,8 +266,9 @@ export const engineYou = {
   },
   // a message an MQTT trigger waits for: on its topic (a wildcard as one that fits), with the payload it asks for
   _mqIn(t) {
-    if (t.topic == null || /\{[{%]/.test(String(t.topic) + String(t.payload == null ? '' : t.payload)) || (t.value_template && t.payload != null)) return [];
-    return [{ topic: String(t.topic).replace(/\+/g, 'x').replace(/#$/, 'x'), payload: t.payload == null ? '1' : String(t.payload) }];
+    if (t.topic == null || /\{[{%]/.test(String(t.topic) + String(t.payload == null ? '' : t.payload))) return [];
+    const payload = t.payload == null ? '1' : sbxPayloadFor(t);
+    return payload == null ? [] : [{ topic: String(t.topic).replace(/\+/g, 'x').replace(/#$/, 'x'), payload }];
   },
   // the Z-Wave values a trigger listens for, as 'device|value id': a value updated's, or the scene buttons a value
   // notification's event data names

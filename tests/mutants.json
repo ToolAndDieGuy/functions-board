@@ -1427,10 +1427,90 @@
  {
   "name": "integrations: a value_template's field isn't made JSON",
   "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
-  "find": "  return m ? JSON.stringify({ [m[1] || m[2]]: p }) : p;",
+  "find": "  return path.length ? JSON.stringify(path.reduceRight((v, k) => ({ [k]: v }), p)) : p;",
   "replace": "  return p;",
   "suite": "sandbox",
   "expect": "as the JSON its value_template reads"
+ },
+ {
+  "name": "offered: Explore passes over a message a template reads",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine_you.js",
+  "find": "    const payload = t.payload == null ? '1' : sbxPayloadFor(t);",
+  "replace": "    const payload = t.payload == null ? '1' : t.value_template ? null : sbxPayloadFor(t);",
+  "suite": "offered",
+  "expect": "read by {{ value_json.action }} is among what can be done"
+ },
+ {
+  "name": "offered: a template with a default isn't read",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "default: (p, args) => p !== '' || !args.includes(','),",
+  "replace": "default: () => false,",
+  "suite": "offered",
+  "expect": "read by {{ value_json.action | default('') }} is among what can be done"
+ },
+ {
+  "name": "offered: a device's button isn't told its message",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/engine.js",
+  "find": "({ ...d, said: sbxPayloadFor(d) })",
+  "replace": "({ ...d })",
+  "suite": "offered",
+  "expect": "a device's button sends that same message"
+ },
+ {
+  "name": "offered: a payload no lower-case filter gives is said all the same",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/feeds.js",
+  "find": "lower: (p) => p === p.toLowerCase(),",
+  "replace": "lower: () => true,",
+  "suite": "offered",
+  "expect": "a message only its template knows is not guessed at"
+ },
+ {
+  "name": "topics: one that two devices share is one of them (0.39.1)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "for topic, devices in found.items() if len(devices) == 1}",
+  "replace": "for topic, devices in found.items()}",
+  "suite": "backend",
+  "expect": "test_a_topics_device"
+ },
+ {
+  "name": "topics: a device's button isn't one of its topics (0.39.1)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "\"device_triggers\", None) or {}).values()",
+  "replace": "\"device_triggers_\", None) or {}).values()",
+  "suite": "backend",
+  "expect": "test_a_topics_device"
+ },
+ {
+  "name": "topics: availability counts as a device's own (0.39.1)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": " and key != \"availability_topic\"",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_a_topics_device"
+ },
+ {
+  "name": "topics: a box isn't called by its device (0.39.1)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "n.name = more ? `${name} · ${more}` : name;",
+  "replace": "",
+  "suite": "board-canvas",
+  "expect": "a topic of a device has the device's name"
+ },
+ {
+  "name": "topics: two of one device are called the same (0.39.1)",
+  "file": "custom_components/functions_board/frontend/ui/model.js",
+  "find": "n.name = more ? `${name} · ${more}` : name;",
+  "replace": "n.name = name;",
+  "suite": "board-canvas",
+  "expect": "a second topic of it says which it is"
+ },
+ {
+  "name": "topics: a box called by its device doesn't say its topic (0.39.1)",
+  "file": "custom_components/functions_board/frontend/ui/drawing.js",
+  "find": "(n.device ? ' · ' + n.key.slice(5) : '')",
+  "replace": "''",
+  "suite": "board-canvas",
+  "expect": "a topic of a device has the device's name"
  },
  {
   "name": "integrations: no Frigate events",
@@ -25054,8 +25134,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 9;",
-  "replace": "export const ANSWERS = 10;",
+  "find": "export const ANSWERS = 10;",
+  "replace": "export const ANSWERS = 11;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -25805,8 +25885,8 @@
  {
   "name": "asked: a name that is no entity's is asked about too (0.39.0b11)",
   "file": "custom_components/functions_board/frontend/ui/model.js",
-  "find": " && (this._hass.states[k] || this._entMap.has(k)));",
-  "replace": ");",
+  "find": " && (this._hass.states[k] || this._entMap.has(k)))));",
+  "replace": ")));",
   "suite": "board-sandbox",
   "only": "0.39.0b11 What a check is given",
   "expect": "only what there is is asked about"
@@ -28950,10 +29030,34 @@
   "expect": "what can be done there is asked once, not by every search again"
  },
  {
+  "name": "diagnostics: what a key for secrets holds is sent as it is (0.39.1)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "        if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):\n            return \"[redacted]\"",
+  "replace": "        if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):\n            return v",
+  "suite": "backend",
+  "expect": "test_anonymised_redacts_whatever_a_secret_key_holds"
+ },
+ {
+  "name": "diagnostics: ... a code in a recipe too (0.39.1)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "                return v\n            return \"[redacted]\"",
+  "replace": "                return v\n            return v",
+  "suite": "backend",
+  "expect": "test_anonymiser_covers_states_dot_compressed_ipv6_rtsps_and_recipe_secrets"
+ },
+ {
+  "name": "seek: what was found is cut down by the clock, though nobody has a time to keep (0.39.1)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
+  "find": "o.shrink == null ? Infinity : ",
+  "replace": "o.shrink == null ? Math.max(until, Date.now() + 4000) : ",
+  "suite": "explore",
+  "expect": "cut all the way down on a Home Assistant that takes a second"
+ },
+ {
   "name": "seek: what was found is cut down for so long and no longer, though there is time (after 0.39.0b16)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/seek.js",
-  "find": "Math.max(until, Date.now() + (o.shrink || 4000))",
-  "replace": "Date.now() + (o.shrink || 4000)",
+  "find": "Math.max(until, Date.now() + o.shrink)",
+  "replace": "Date.now() + o.shrink",
   "suite": "explore",
   "expect": "with time left, what was found is cut down to the fewest steps"
  },

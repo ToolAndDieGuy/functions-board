@@ -7,7 +7,7 @@ whole home. Published through HACS. Read this before changing anything.
 
 **Where the project stands** (bring this up to date with each round of pre-releases and each release).
 
-- **Released: 0.39.0, on `main`.** 0.37 was the GUI rebuild (pages and Home, a function as a list, one timeline, the
+- **Released: 0.39.1, on `main`.** 0.37 was the GUI rebuild (pages and Home, a function as a list, one timeline, the
   panel, big functions laid out off the page, Edit as sentences, the registry) and the hardening after it. 0.38 is Home
   Assistant's side: one engine in the integration that versions, Put back and deletes run on, each function a device
   with entities, actions and blueprints, and no modes.

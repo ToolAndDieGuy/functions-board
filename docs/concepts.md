@@ -47,7 +47,7 @@ line under the name says its state now: an automation's **On** and when it last 
 | Device | a whole device, when an automation names the device rather than one of its entities |
 | Event | an event an automation listens for or fires (`timer.finished`) |
 | Action | an action that doesn't change an entity you have, such as `persistent_notification.create` or `notify.phone` |
-| MQTT topic | a topic an automation listens to or publishes on |
+| MQTT topic | a topic an automation listens to or publishes on; called by its device's name when Home Assistant knows it as one device's, the topic shown when you point at it. Two topics of one device say which they are (**Hall switch · set**) |
 | Notification button | a button on a phone notification, and the automations that answer it |
 | Node-RED group | a wired group from one of your Node-RED flows, when you show them ([Node-RED](node-red.md)) |
 | Test button, Monitor | something you put on the board yourself ([Testing](testing.md), [Debugging](debugging.md#monitor-boxes)) |

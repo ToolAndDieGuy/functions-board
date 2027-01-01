@@ -136,7 +136,8 @@ that show it follow. A scene button pressed is the `zwave_js_value_notification`
 event triggers and the scene's event entity hear too.
 
 **MQTT** sends a message on a topic the function listens to. Suggestions include a Zigbee2MQTT button's action as the
-JSON it sends, and the events, counts and motion Frigate publishes. MQTT entities on that topic follow it through their
+JSON it sends (also when the trigger's value template has a `default` or the like after what it reads), and the events, counts
+and motion Frigate publishes. Explore tries those same messages. Where a template does more than read one value, only the template knows the message: type it. MQTT entities on that topic follow it through their
 own templates, as in Home Assistant.
 
 ## Send an event
