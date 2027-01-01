@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.39.1 (2026-12-31)
+## Unreleased
 
 ### Added
 
@@ -19,6 +19,11 @@
 
 - **Save** in Edit is **Deploy**. Versions still save what runs, and **Save over** is there as before.
 - Two devices have the same changes: the one that was first stays, and the other board shows it and says so.
+
+## 0.39.1 (2026-12-31)
+
+### Changed
+
 - **An MQTT topic's box has its device's name**: a switch that an automation hears over MQTT is on the board by the switch's
   name instead of as `zigbee2mqtt/…`. Point at it for the topic. A topic that no device has, or that several share, is called by itself as before.
 - Checks are run once more after this update: what a press of an MQTT button sends can be another message than before (below).
