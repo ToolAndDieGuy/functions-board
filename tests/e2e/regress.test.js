@@ -831,6 +831,7 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const auto = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const tried = () => until(() => el(page, (b) => { const c = b._$.drawer.querySelector('.cmp'); return (c && c.dataset.phase !== 'run') || null; }), 30000);
   const before = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   await el(page, (b) => b._twOpen({}));
   await fbq(page, '.twdlg [data-act="tw-goal"][data-goal="yesno"]').click();
@@ -841,7 +842,12 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Any light on');
   const made = await el(page, (b) => b._twMade().state);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(async () => (await ws(page, { type: 'automation/config', entity_id: auto })).config.conditions !== undefined || null, 15000);
+  // (0.39.2) an automation of this function: what changes is shown, and it is as it was until Deploy
+  await tried();
+  const held = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+  check('0.39.2 ... held until Deploy: the automation is as it was', JSON.stringify(held) === JSON.stringify(before), held);
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(async () => JSON.stringify((await ws(page, { type: 'automation/config', entity_id: auto })).config) !== JSON.stringify(before) || null, 15000);
   const after = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   const conds = after.conditions || after.condition;
   const last = Array.isArray(conds) ? conds[conds.length - 1] : conds;
@@ -860,6 +866,7 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   await fbq(page, '.twdlg input[name="tw_var"]').fill('lights_on');
   const made2 = await el(page, (b) => b._twMade().state);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await tried(); await fbq(page, '.drawer [data-act="tune-save"]').click();
   await until(async () => ((await ws(page, { type: 'automation/config', entity_id: auto })).config.variables || {}).lights_on || null, 15000);
   const withVar = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
   check('0.17.0 Template Studio into an automation: a number as a variable its actions read, the rest as it was',
