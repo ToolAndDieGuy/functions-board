@@ -1,20 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- **Deploy is only for a function's changes together.** Edit on one automation, script or helper has **Save**, and so has the Compare opened from it. It keeps your
-  change with the function's others and goes back to the board, where the line over it has **Deploy**. Its count and Review are of that part alone; the function's own Edit
-  has all of them, with **Deploy**. ([Deploy](docs/edit.md#deploy))
-
-### Fixed
-
-- **Compare hung on "Trying it on both versions…"** on a function with much going on, such as one with a CO2 sensor or a thermostat in it. It asked Home Assistant about each
-  recorded change by itself, thousands of them for one day. Now they are asked about together, and a day takes seconds. The same goes for replaying recorded history in the sandbox, going
-  back a step there, and doing a session again.
-
-## 0.39.2b3 (2027-01-01)
+## 0.39.2b4 (2027-01-01)
 
 ### Added
 
@@ -31,6 +17,9 @@
 
 ### Changed
 
+- **Deploy is only for a function's changes together.** Edit on one automation, script or helper has **Save**, and so has the Compare opened from it. It keeps your
+  change with the function's others and goes back to the board, where the line over it has **Deploy**. Its count and Review are of that part alone; the function's own Edit
+  has all of them, with **Deploy**. ([Deploy](docs/edit.md#deploy))
 - **Deleting a part of a function waits for Deploy** too. Until then it says **To be deleted**, Compare and the sandbox run without it, and **Keep it** takes
   it back. Deleting a whole function still happens once you confirm it. ([Deleting a part](docs/edit.md#deleting-a-part))
 - **Deploy asks first when it is known to break something**: a saved check that passes now and wouldn't any more, by name, or a delete that Undo can't bring back.
@@ -50,6 +39,9 @@
 
 ### Fixed
 
+- **Compare hung on "Trying it on both versions…"** on a function with much going on, such as one with a CO2 sensor or a thermostat in it. It asked Home Assistant about each
+  recorded change by itself, thousands of them for one day. Now they are asked about together, and a day takes seconds. The same goes for replaying recorded history in the sandbox, going
+  back a step there, and doing a session again.
 - **Compare couldn't tell what came of a change after Home Assistant was restarted**, and said of automations nobody had touched that they were "another version at home before this". Which version there was before a restart
   may not be known, and that was taken for another one that might still be running. Now it counts only for an automation with a delay or a wait that had been started shortly before, and it is said as what it is. One made from a blueprint is known across a restart too.
 - **An edited automation that listens for an event or a message could get an answer it shouldn't have**: where it isn't known which version the home had, what that one made nothing of isn't recorded anywhere, so Compare says it can't tell.
