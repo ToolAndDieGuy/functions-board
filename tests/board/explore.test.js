@@ -387,6 +387,7 @@ test('0.39.0 Explore on a phone, opened from Checks: its answer is in sight, and
   await found(page);
   const s1 = { head: await seen(page, '.drawer .sbex .sbxhead'), look: await seen(page, '.drawer .sbex .sbxf', /Frost guard/), said: await el(page, (b) => (b._$.drawer.querySelector('.sbex .sbxhead') || { getAttribute: () => '' }).getAttribute('role')) };
   check('0.39.0b9 ... and with no tap in between what it found is on the screen, and is announced', s1.head === '' && s1.said === 'status', s1);
+  await foundAll(page);
   await el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.sbex .sbxf')].find((x) => /Frost guard/.test(x.textContent)); r.scrollIntoView({ block: 'center' }); });
   await page.waitForTimeout(200);
   check('0.39.0b9 ... with a Show that can be pressed', (await seen(page, '.drawer .sbex .sbxf [data-act="sbx-ex-show"]')) === '', await seen(page, '.drawer .sbex .sbxf [data-act="sbx-ex-show"]'));
