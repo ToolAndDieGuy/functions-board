@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.39.3b2 (2027-01-02)
+## 0.39.3 (2027-01-02)
 
 ### Added
 
@@ -12,6 +12,7 @@
   when you opened it from that line. ([Deploy](docs/edit.md#deploy))
 - **Something that isn't known counts only where it could matter.** One reading that Home Assistant doesn't have made every rule and check of the function **Can't tell**. Now
   the ones it can't reach have their answer. ([When it can't tell](docs/compare.md#when-it-cant-tell))
+- **Compare and the sandbox play 10,000 recorded changes**, where it was 2,000. With a sensor that reports every half minute, that wasn't a day.
 
 ### Fixed
 
@@ -21,13 +22,6 @@
 - **A replay in the sandbox that got no answer said how much it had replayed, and listed differences.** It says now that there was no answer, and holds nothing against what happened.
 - **On Home Assistant 2027.1, Compare and the sandbox tried an edited template helper wrongly** when it has optional settings such as an availability template. 2027.1 keeps those in another way.
 - **Explore called a piece stuck too soon** where Home Assistant answers slowly. It says now that it hasn't looked enough yet, and **Look further** goes on.
-
-### Changed
-
-- **Compare and the sandbox play 10,000 recorded changes**, where it was 2,000. With a sensor that reports every half minute, that wasn't a day.
-
-### Fixed
-
 - **Compare couldn't tell what came of a change whenever a select was told something** in the days it looked at. Home Assistant never records what a select can be set to, and Compare took
   that for something unknown of the select. It also said that nothing of it was recorded, which wasn't so.
 
