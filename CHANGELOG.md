@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.39.3b2 (2027-01-02)
 
 ### Added
 
@@ -21,8 +21,6 @@
 - **A replay in the sandbox that got no answer said how much it had replayed, and listed differences.** It says now that there was no answer, and holds nothing against what happened.
 - **On Home Assistant 2027.1, Compare and the sandbox tried an edited template helper wrongly** when it has optional settings such as an availability template. 2027.1 keeps those in another way.
 - **Explore called a piece stuck too soon** where Home Assistant answers slowly. It says now that it hasn't looked enough yet, and **Look further** goes on.
-
-## 0.39.3b1 (2027-01-01)
 
 ### Changed
 
