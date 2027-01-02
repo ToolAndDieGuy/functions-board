@@ -428,7 +428,8 @@ def rule_with(hass: HomeAssistant, entity_id: str, values: dict[str, Any], field
     """(0.39.2) A helper made in the UI as it is saved, and as it would be with these values in its options form: { saved, edited }, each as
     `async_sources` hands one over ({ rule, entities, domains, all }). None: it can't be made from its settings.
 
-    fields: what the form asks. One it has no value for is taken out, as Home Assistant does; an option the form doesn't ask stays."""
+    fields: what the form asks, one in a section as section.field. One it has no value for is taken out, as Home Assistant does; an option the
+    form doesn't ask stays."""
     reg = er.async_get(hass)
     entry = reg.async_get(entity_id)
     conf = hass.config_entries.async_get_entry(entry.config_entry_id) if entry is not None and entry.config_entry_id else None
@@ -437,6 +438,11 @@ def rule_with(hass: HomeAssistant, entity_id: str, values: dict[str, Any], field
     # (one that was told something, a thermostat's mode or a switch with no template for its state, goes on from how the home has it)
     keeps = bool((rule_of(hass, entity_id) or {}).get("keeps", ENTRIES.get(conf.domain, False)))
     asked, now = set(fields), dict(conf.options)
+    # (0.39.3) from its version 3 on (Home Assistant 2027.1) a template helper keeps what is in a section of its form beside the rest
+    if conf.domain == "template" and conf.version >= 3:
+        sections = {name.partition(".")[0] for name in asked if "." in name}
+        asked |= {name.partition(".")[2] for name in asked if "." in name}
+        values = {k: v for k, v in values.items() if k not in sections} | {k: v for s in sections for k, v in (values.get(s) or {}).items()}
 
     def of(options: dict[str, Any]) -> dict[str, Any]:
         plain = _json_safe(options)

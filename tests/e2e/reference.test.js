@@ -131,8 +131,10 @@ test('reference', async ({ browser }) => {
   check(`... within its budget on each (${BUDGET.explore} ms)`, names.every((n) => tried[n].ms < BUDGET.explore), Object.fromEntries(names.map((n) => [n, tried[n].ms])));
   // (0.39.0b12: in every function, and run to the end: "started and stopped every time" counted as a way before)
   check('Explore does everything that can happen in a function once, in the time it has', normal.every((n) => tried[n].all), Object.fromEntries(normal.filter((n) => !tried[n].all).map((n) => [n, tried[n]])));
-  check('Explore finds a way to run nearly every piece of every function: nine in ten at least', normal.every((n) => tried[n].found >= Math.ceil(tried[n].pieces * 0.9)), Object.fromEntries(normal.map((n) => [n, [tried[n].found, tried[n].pieces]])));
-  check('... and what it calls stuck is what is: the one the first of the month alone lets through', normal.flatMap((n) => tried[n].stuck).every((id) => id === 'automation.ref_water_safety_monthly_valve_turn'), Object.fromEntries(normal.filter((n) => tried[n].stuck.length).map((n) => [n, tried[n].stuck])));
+  // (after 0.39.2: that one is found only on a day whose next eleven o'clock is the first of a month's, so it is left out of the nine in ten on the others)
+  const MONTHLY = 'automation.ref_water_safety_monthly_valve_turn', open = (n) => tried[n].pieces - (tried[n].stuck.includes(MONTHLY) ? 1 : 0);
+  check('Explore finds a way to run nearly every piece of every function: nine in ten at least', normal.every((n) => tried[n].found >= Math.ceil(open(n) * 0.9)), Object.fromEntries(normal.map((n) => [n, [tried[n].found, tried[n].pieces]])));
+  check('... and what it calls stuck is what is: the one the first of the month alone lets through', normal.flatMap((n) => tried[n].stuck).every((id) => id === MONTHLY), Object.fromEntries(normal.filter((n) => tried[n].stuck.length).map((n) => [n, tried[n].stuck])));
   check('0.39.0b16 every piece of every function is set up in the sandbox: nothing is missing there', names.every((n) => (tried[n].missing || ['?']).length === 0), Object.fromEntries(names.filter((n) => (tried[n].missing || ['?']).length).map((n) => [n, tried[n].missing])));
   check('the sandbox follows every trigger Home Assistant gives a kind of entity: none on the bench is one it can\'t', (sb('Trigger bench').unfollowed || ['?']).length === 0, (sb('Trigger bench').unfollowed || []).slice(0, 10));
   check('nothing went wrong on the page through all of it', page.logs.length === 0, page.logs.slice(0, 5));

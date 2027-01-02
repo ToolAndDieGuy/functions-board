@@ -1,4 +1,4 @@
-import { T, TPL_KINDS, btn, canon, page, dialogFoot, errText, esc, flowFill, flowFlatNames, flowValues, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart, leadKept, dateText } from '../lib/index.js';
+import { T, TPL_KINDS, btn, canon, page, dialogFoot, errText, esc, flowAsks, flowFill, flowFlatNames, flowValues, norm, seg, slugify, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplFix, tplGoalOf, tplPut, tplSetOf, tplTraps, joinPart, leadKept, dateText } from '../lib/index.js';
 import { wizardPartQuestions } from './wizard/questions.js';
 import { wizardPartAnswers } from './wizard/answers.js';
 import { GOALS, isNum, toCrow, badWindow } from './wizard/words.js';
@@ -756,7 +756,7 @@ export const wizardPart = joinPart('wizard', {
     async _twBodyNow(tw, helper) {
       const form = await this._w.flowRead(tw.entryId), row = this._draftRow(tw.key), was = row && row.kind === 'entry' ? row.draft : null;
       const draft = this._twBody(was ? flowFill(form.schema, was) : form.schema, helper.flow, helper.availability, true);
-      const fields = (form.schema || []).map((f) => f && f.name).filter(Boolean);
+      const fields = flowAsks(form.schema);
       if (!flowFlatNames(form.schema).includes('name')) delete draft.name;
       Object.keys(draft).forEach((k) => { const v = draft[k]; if (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length && !(k in form.values)) delete draft[k]; });
       return { form, draft, fields };

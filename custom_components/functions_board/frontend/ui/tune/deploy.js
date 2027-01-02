@@ -1,7 +1,7 @@
 // part: tune (ui/tune.js, which joins its files): what is edited and not deployed yet (0.39.2). A function's draft is one: the changes of every piece of
 // it, made in Edit or in Template Studio, kept by the integration (lib/drafts.js) until somebody presses Deploy or discards them. Nothing of it runs at
 // home. Whoever asks what is changed asks _draftOf: Edit's foot, Compare, the sandbox, the bar over the board, Versions.
-import { applyChanges, btn, canon, dialog, dialogFoot, errText, esc, lead, P, presetMatch, row, T, tuneEdits } from '../../lib/index.js';
+import { applyChanges, btn, canon, dialog, dialogFoot, errText, esc, flowAsks, lead, P, presetMatch, row, T, tuneEdits } from '../../lib/index.js';
 
 export const tunePartDeploy = {
     // ---- the draft
@@ -17,7 +17,7 @@ export const tunePartDeploy = {
         const rk = t.rekeys && t.rekeys.length ? t.rekeys.slice() : undefined;
         if (had && had.base === t.base && had.draft === t.draft && had.named === t.named && !!had.gone === !!t.gone && canon(had.rekeys || []) === canon(rk || [])) { had.stale = t.stale; return; }
         S.drafts.set(t.key, { kind: t.kind, dom: t.dom, id: t.id == null ? undefined : String(t.id), entry: t.entry, name: t.name, label: (had && had.label) || c.label, bp: !!t.bp, meta: t.meta,
-          fields: t.kind === 'entry' ? t.fields || (t.schema || []).map((f) => f.name) : undefined, base: t.base, draft: t.draft, rekeys: rk, named: t.named, spec: t.spec, gone: t.gone || undefined, stale: t.stale });
+          fields: t.kind === 'entry' ? t.fields || flowAsks(t.schema) : undefined, base: t.base, draft: t.draft, rekeys: rk, named: t.named, spec: t.spec, gone: t.gone || undefined, stale: t.stale });
         moved = true;
       });
       if (moved) this._draftBar();

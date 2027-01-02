@@ -1,4 +1,4 @@
-import { actEnts, actSummary, btn, canon, clockText, condIsGroup, condKind, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
+import { flowAsks, actEnts, actSummary, btn, canon, clockText, condIsGroup, condKind, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
 import { tunePartSteps } from './tune/steps.js';
 import { tunePartDeploy } from './tune/deploy.js';
 import { tunePartFn } from './tune/fn.js';
@@ -891,7 +891,7 @@ export const tunePart = joinPart('tune', {
         // (0.39.2) one set up through a form (a template, a group …): Home Assistant makes it of its settings in the sandbox, as saved (was) and as
         // edited. Where it can't be made of those alone (one whose value comes of what has been), it isn't part of this, and that is said (lost)
         if (t.kind === 'entry') {
-          const r = await this._ws({ type: 'functions_board/helper_with', entity_id: t.key, values: t.draft, fields: t.fields || (t.schema || []).map((f) => f.name) }, { optional: 'an integration from before 0.39.2 (updated, not restarted) can\'t try one', fallback: null });
+          const r = await this._ws({ type: 'functions_board/helper_with', entity_id: t.key, values: t.draft, fields: t.fields || flowAsks(t.schema) }, { optional: 'an integration from before 0.39.2 (updated, not restarted) can\'t try one', fallback: null });
           const h = r && r.helper, of = (x) => ({ rule: x.rule, reads: x.entities, all: !!(x.all || x.domains.length) });
           t.lost = !h;
           if (h) extras.push({ id: t.key, derived: of(h.edited), was: of(h.saved) });

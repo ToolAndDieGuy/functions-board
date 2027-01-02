@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **On Home Assistant 2027.1, Compare and the sandbox tried an edited template helper wrongly** when it has optional settings such as an availability template. 2027.1 keeps those in another way.
+
 ## 0.39.3b1 (2027-01-01)
 
 ### Changed

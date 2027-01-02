@@ -30655,5 +30655,21 @@
   "replace": "lent.push(k);",
   "suite": "sandbox",
   "expect": "a select that is told something on a recorded day"
+ },
+ {
+  "name": "helpers: a section's options are put under its name, whichever way Home Assistant keeps them (0.39.3)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "if conf.domain == \"template\" and conf.version >= 3:",
+  "replace": "if False:",
+  "suite": "backend",
+  "expect": "test_a_section_of_a_form_is_kept_as_home_assistant_keeps_it"
+ },
+ {
+  "name": "helpers: what a form's section asks isn't named (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/writer.js",
+  "find": "f.schema.map((x) => `${f.name}.${x.name}`)",
+  "replace": "[]",
+  "suite": "writer",
+  "expect": "0.39.3 flowAsks: what is in a section is named with it, and the section too"
  }
 ]

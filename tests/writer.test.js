@@ -1,6 +1,6 @@
 // The write gateway (0.22.0, class Writer in lib/writer.js): every change the board makes to Home Assistant.
 // Run: node --test tests/writer.test.js
-const { Writer, isWrite, errText, flowValues, Clock } = require('./lib/board-lib');
+const { Writer, isWrite, errText, flowAsks, flowValues, Clock } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // a link that answers at once from `answer(kind, args)` and keeps what it was asked
@@ -47,6 +47,7 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
   // ---- a form's values, a folded section kept as Home Assistant takes it back
   const schema = [{ name: 'state', description: { suggested_value: '{{ 1 }}' } }, { name: 'unit', description: {} }, { name: 'advanced_options', type: 'expandable', schema: [{ name: 'availability', description: { suggested_value: '{{ true }}' } }] }];
   const fv = flowValues(schema);
+  check('0.39.3 flowAsks: what is in a section is named with it, and the section too', flowAsks(schema).includes('advanced_options') && flowAsks(schema).includes('advanced_options.availability') && flowAsks(schema).includes('state') && !flowAsks(schema).includes('availability'), flowAsks(schema));
   check('flowValues: nested by section, and flat by name', JSON.stringify(fv.values) === JSON.stringify({ state: '{{ 1 }}', advanced_options: { availability: '{{ true }}' } }) && fv.flat.availability === '{{ true }}' && !('unit' in fv.flat), fv);
 
   // ---- the integration turned off or gone (0.38.0rc25): nothing is changed
