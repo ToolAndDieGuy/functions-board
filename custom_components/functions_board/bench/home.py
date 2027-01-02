@@ -7,7 +7,7 @@ elsewhere (triggers.py). It keeps nothing on the disk, opens no connection and i
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Iterable, Mapping
+from collections.abc import Awaitable, Collection, Iterable, Mapping
 import contextlib
 import dataclasses
 import datetime as dt
@@ -21,7 +21,7 @@ from typing import Any
 import attr
 from homeassistant import config_entries, core, loader
 from homeassistant.components import blueprint, light
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import ATTR_RESTORED, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Context, CoreState, HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, category_registry as cr, condition, device_registry as dr, entity, entity_registry as er, floor_registry as fr, issue_registry as ir, label_registry as lr, restore_state, script, storage, translation, trigger
 from homeassistant.helpers.entity_component import DATA_INSTANCES
@@ -32,7 +32,7 @@ from lru import LRU
 
 from . import calls, feeds, mqtt, record, triggers, turns, unsure
 from .clock import Clock
-from .marks import may_be_more
+from .marks import is_setup, may_be_more
 from .record import Bus, Record, States
 from .things import HELPERS, KINDS, Things, _tells
 from .turns import Turns
@@ -111,10 +111,6 @@ TYPES = {"datetime": dt_util.parse_datetime, "date": dt_util.parse_date, "time":
 OWN = {"automation": {"last_triggered": "datetime"}, "script": {"last_triggered": "datetime"}, "light": dict.fromkeys(("hs_color", "rgb_color", "xy_color"), "tuple")}
 
 
-# ... and what one is made as, by its device or its config, which the recorder leaves out
-MADE = {"supported_features", "mode", "max", "id"}
-
-
 def as_it_is(attrs: Mapping[str, Any], kinds: Mapping[str, str] | None) -> Mapping[str, Any]:
     if not kinds:
         return attrs
@@ -159,11 +155,10 @@ def begins_as(rec: Record, home: Home, entity_id: str, s: Mapping[str, Any], now
     left = {*(s.get("left") or ()), *((s.get("unkept") or ()) if s.get("recorded") else ()), *home.left.get(entity_id, ())}
     if (ran := s.get("ran")) and "last_triggered" in left:
         attrs["last_triggered"] = dt.datetime.fromtimestamp(at - ran[0][0] / 1000, dt.UTC)
-    # (what it is made as doesn't change by itself: that it is as it is now)
-    attrs = {**{k: v for k, v in ((home.states[entity_id].attributes if entity_id in home.states else None) or {}).items() if k in MADE and k in left}, **attrs}
+    attrs = {**home.made(entity_id, left), **attrs}
     st = state_of(entity_id, {**s, **told, "attributes": attrs}, now)
     more = s.get("more") or (s.get("recorded") and s.get("unkept") is None)
-    rec.begins(entity_id, {*(left - attrs.keys()), *untold, *([MORE] if more else ())}, times)
+    rec.begins(entity_id, {*home.untold(entity_id, st.state, left, attrs), *untold, *([MORE] if more else ())}, times)
     if not isinstance(s.get("context"), Mapping):
         st.context = rec.whom(entity_id, s.get("whose"))
     return st
@@ -230,6 +225,21 @@ class Home:
         the thing itself. Else it is what the home says of it now."""
         kinds, has = {**OWN.get(entity_id.partition(".")[0], {}), **self.kinds.get(entity_id, {}), **(kinds or {})}, ((self.spec.get("states") or {}).get(entity_id) or {}).get("attributes") or {}
         return dict(as_it_is(attrs, kinds)), {k for k, v in attrs.items() if may_be_more(v) and k not in kinds and not isinstance(has.get(k), (str, list))}
+
+    def made(self, entity_id: str, left: Collection[str], old: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """What one is set up with, of what was left out of a telling of it (left): that is as it was a moment ago (old), else as the home has it now, its
+        own state or its registry entry. It doesn't change by itself. (0.39.3) One rule for how one begins and for every recorded change after that: as it began
+        there was one list of such attributes, and later on another, and both were shorter than what Home Assistant leaves out. A counter stepped
+        down came to nobody knew what, since who its data is from, which it says nothing of, isn't recorded; a select lost its options with its first recorded change."""
+        caps = (self.registries()["entities"][entity_id].capabilities if entity_id in self.registries()["entities"] else None) or {}
+        has = {**caps, **(self.states[entity_id].attributes if entity_id in self.states else {}), **(old or {})}
+        return {k: v for k, v in has.items() if k in left and (k in caps or is_setup(k))}
+
+    def untold(self, entity_id: str, state: str, left: Collection[str], attrs: Mapping[str, Any]) -> set[str]:
+        """... and what of it nobody can say then. The recorder leaves some out of everything, whether it has them or not: what the home's own isn't set up with it wasn't
+        then either, and only one that is waiting for its integration says that it was put back (restored)."""
+        here = entity_id in self.states
+        return {k for k in left if k not in attrs and not (here and is_setup(k)) and not (k == ATTR_RESTORED and state != STATE_UNAVAILABLE)}
 
     def registries(self) -> dict[str, Any]:
         if self._regs is None:

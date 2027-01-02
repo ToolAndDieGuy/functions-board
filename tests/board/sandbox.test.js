@@ -1166,6 +1166,40 @@ test('0.37.2 replay from history: what wasn\'t recorded is said and not compared
   await ctx.close();
 });
 
+// (0.39.3) a replay that got no answer said how much it had replayed, and made up what was different
+test('0.39.3 a replay of history that gets no answer holds nothing against what happened, and moves while it is waited for', async ({ browser, fake }) => {
+  const { page, ctx } = await imported(browser);
+  await openFn(page, /garage/i);
+  const H = 3600e3, hist = (from) => ({ 'cover.garage_door': [{ s: 'closed', a: {}, lu: from / 1000 }, { s: 'open', a: {}, lu: (from + H) / 1000 }], 'automation.garage_start_open_timer': [{ s: 'on', a: {}, lu: from / 1000 }] });
+  fake.history = hist;
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbhist').waitFor({ timeout: 10000 });
+  const D = (fn, arg) => el(page, fn, arg);
+  // no: how many plays answer before one doesn't (-1: all do). hold: kept waiting until let go of
+  await D((b) => {
+    const play = b._bench.play.bind(b._bench), t = window.fbT = { no: -1, hold: null };
+    b._bench.play = async (set, what) => { const moved = (what.steps || []).some((s) => s.recorded); if (moved && t.hold) await t.hold; if (moved && t.no === 0) throw new Error('too big'); if (moved && t.no > 0) t.no--; return play(set, what); };
+  });
+  const go = async () => { await D((b) => { const s = b._$.drawer.querySelector('.sbhist'); s.value = 'h6'; }); await fbq(page, '.drawer [data-act="sbx-history"]').click(); };
+  const now = () => D((b) => ({ hist: !!b._sbx.hist, pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '', say: (b._$.drawer.querySelector('.sbfail') || {}).innerText || '', wait: b._$.drawer.querySelectorAll('.sbask .fbspin').length, steps: b._sbx.rec.steps.length }));
+  await D(() => { window.fbT.no = 0; window.fbT.hold = new Promise((r) => { window.fbT.go = r; }); });
+  await go();
+  const w = await until(() => D((b) => { const x = b._$.drawer.querySelector('.sbask .fbwks'); return x && /^[2-9] s$/.test(x.textContent) ? { t: x.textContent, moves: getComputedStyle(b._$.drawer.querySelector('.sbask .fbspin')).animationName } : null; }), 8000).catch(() => null);
+  check('0.39.3 while it is waited for, something moves and the seconds go up', !!w && w.moves === 'fbspin', w);
+  await D(() => { window.fbT.go(); window.fbT.hold = null; });
+  await until(() => D((b) => (b._sbx.failed && !b._sbx.busy ? true : null)), 15000).catch(() => null);
+  const a = await now();
+  check('0.39.3 no answer: said, with a shorter time to try, and no count, no comparison and no "real changes" of it', !a.hist && !/Replayed|real change/.test(a.pane) && /too big/.test(a.say) && /held against what happened/.test(a.say) && !a.wait && a.steps === 0, a);
+  check('0.39.3 ... and the time to pick is right there', await fbq(page, '.drawer [data-act="sbx-history"]').isVisible());
+  await D(() => { window.fbT.no = -1; });
+  await go();
+  await until(() => D((b) => (b._sbx.hist && !b._sbx.busy ? true : null)), 15000).catch(() => null);
+  const b2 = await now();
+  check('0.39.3 ... tried again with an answer, it is as ever', b2.hist && /Replayed 1 real change from/.test(b2.pane) && !b2.say, b2);
+  await ctx.close();
+});
+
 test('0.37.2 a saved check replayed in the sandbox starts from what it captured, attributes and all, nothing of now', async ({ browser, fake }) => {
   const { page, ctx } = await imported(browser);
   const garage = await openFn(page, /garage/i);

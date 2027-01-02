@@ -131,3 +131,18 @@ def is_plain(value: Any) -> bool:
     if isinstance(value, dict):
         return all(isinstance(k, str) and is_plain(v) for k, v in value.items())
     return all(is_plain(v) for v in value) if isinstance(value, list) else value is None or isinstance(value, (str, bool, int)) or (isinstance(value, float) and math.isfinite(value))
+
+
+# what one is set up with, by its device or its config, and no more than that
+FIXED = {"friendly_name", "icon", "entity_picture", "device_class", "state_class", "unit_of_measurement", "supported_features", "supported_color_modes", "attribution",
+         "options", "min", "max", "step", "min_temp", "max_temp", "min_humidity", "max_humidity", "target_temp_step", "percentage_step", "editable", "id", "assumed_state",
+         "min_color_temp_kelvin", "max_color_temp_kelvin", "initial", "pattern", "restore", "has_date", "has_time", "code_format", "code_arm_required"}
+LISTS = re.compile(r"(^|_)(modes|list|options|sources)$")
+# ... and the rest of what one is set up with (the recorder leaves these out): Home Assistant's own word for it is its capabilities, and a test holds this to them
+SET_UP = {"mode", "entity_id", "order", "device_trackers", "event_types", "group_entities", "available_tones", "supported_speeds", "open_tilt_position", "closed_tilt_positions", "tilt_start_angle",
+          "tilt_end_angle", "target_humidity_step", "tracking_type", "precipitation_unit", "pressure_unit", "temperature_unit", "visibility_unit", "wind_speed_unit"}
+
+
+def is_setup(attr: str) -> bool:
+    """Is this what one is set up with (by its device, or its config), and nothing that becomes of it?"""
+    return attr != "entity_picture" and (attr in FIXED or attr in SET_UP or bool(LISTS.search(attr)))

@@ -94,7 +94,7 @@ most. The toolbar's Edit is the function's own: what you pinned (found by typing
 your own, with **linked values**, one control for the same value in several places, and **presets**, named sets of
 values applied as one step), then each other part's main values. **Make this a setting** moves a value into a
 helper the automation reads, so it can be changed live from Edit or a dashboard. [Edit](edit.md),
-[Compare a change before you deploy it](compare.md),
+[Compare a change before it goes live](compare.md),
 [The function's Edit](edit.md#the-functions-edit), [Make this a setting](edit.md#make-this-a-setting)
 
 ## Debugging

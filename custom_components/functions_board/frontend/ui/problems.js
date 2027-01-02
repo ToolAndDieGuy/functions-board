@@ -776,8 +776,7 @@ export const problemsPart = {
       for (const s of c.steps) {
         if (!this._sbxOn()) return null;
         const g = this._sbx;
-        await this._sbxDo((e) => { this._sbxRec(s); return sbxDoStep(e, s); });
-        if (this._sbx !== g) return null;
+        if (!(await this._sbxDo((e) => { this._sbxRec(s); return sbxDoStep(e, s); })) || this._sbx !== g) return null;
         if (pause && !(await this._clock.sleep(pause))) return null;
       }
       return this._sbxOn() ? c : null;

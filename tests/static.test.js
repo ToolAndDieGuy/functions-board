@@ -1195,6 +1195,15 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('0.39.0b10 a file is saved on this device in one way, core\'s _saveFile', saves.join() === 'board-core.js', saves);
 }
 
+// (0.39.3) to deploy is the whole function's: one button, on the bar over its board. Every other screen that shows an edit saves it (asked for three
+// times, and each time a screen had the word again)
+{
+  const at = boardFiles.flatMap((f) => [...f.text.matchAll(/act: 'tune-save'|data-act="tune-save"|T\('tune_save'\)/g)].map((m) => [f.rel, m[0]].join(' ')));
+  check('0.39.3 Deploy is one button, on the bar over the board', at.length === 2 && at.every((x) => x.startsWith('ui/tune/deploy.js ')), at);
+  const ends = ['dft_ask_h', 'dft_ask_go', 'tune_save', 'tune_saved', 'tune_saved_fn'], said = [...readFront('lib/i18n.js').matchAll(/^ {4}(\w+): (.*)$/gm)].filter((m) => /\bDeploy/.test(m[2]) && !ends.includes(m[1])).map((m) => m[1]);
+  check('0.39.3 ... and no other text has the word for a button', said.length === 0, said);
+}
+
 // a view recorded in tests/board/snapshots begins with its styles, as a hash (snapshots.test.js): a style changed and the views not recorded
 // again failed all of them, eleven minutes into the board's suites
 {

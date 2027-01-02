@@ -194,6 +194,23 @@ test('0.39.0 Compare on recorded history: no checks needed, what a hand did stay
   check('0.39.0 history that can\'t be read is said, and Save still works', /couldn.t/.test((await say(page, '.cmpv'))[0]) && await fbq(page, '.drawer [data-act="tune-keep"]').isEnabled(), await say(page, '.cmpv'));
 });
 
+// (0.39.3) three minutes of a still picture looked like a page that had stopped
+test('0.39.3 Compare moves while it works, and says for how long already', async ({ browser, fake }) => {
+  const { page } = await ready(browser, fake, [checkOf('six', 'On by six', false, [{ k: 'state', id: LIGHT, state: 'on' }])]);
+  await el(page, (b) => { const play = b._bench.play.bind(b._bench); window.fbHold = new Promise((r) => { window.fbGo = r; }); b._bench.play = async (...a) => { await window.fbHold; return play(...a); }; });
+  await time(page, '05:21'); await open(page);
+  const look = () => el(page, (b) => { const v = b._$.drawer.querySelector('.cmpv'), s = v && v.querySelector('.fbspin'), t = v && v.querySelector('.fbwks'); return { spin: !!s && getComputedStyle(s).animationName, t: t ? t.textContent : '', hid: !!t && t.getAttribute('aria-hidden') }; });
+  const w = await until(async () => { const x = await look(); return /^[3-9] s$/.test(x.t) ? x : null; }, 9000).catch(() => null) || await look();
+  check('0.39.3 something turns, and the seconds go up, for the eye alone', w.spin === 'fbspin' && /^[3-9] s$/.test(w.t) && w.hid === 'true', w);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const calm = await look();
+  check('0.39.3 ... with less motion asked for, it breathes', calm.spin === 'fbbreathe', calm);
+  await el(page, () => window.fbGo());
+  await over(page);
+  check('0.39.3 ... and it is gone with the answer', (await look()).spin === false && await until(() => el(page, (b) => (b._clock.has('working') ? null : true)), 4000).catch(() => false), await look());
+  done();
+});
+
 // 0.39.0b8 a day on which nothing it reads was recorded: "exactly the same" was said of it, and nothing had been tried
 test('0.39.0 Compare on history with nothing recorded: it says there was nothing to try it on, not that nothing changes', async ({ browser, fake }) => {
   const { page } = await ready(browser, fake, [], undefined, Object.assign(cfg('x'), { triggers: [{ trigger: 'state', entity_id: LIGHT, to: 'on', for: '00:05:00' }], conditions: [{ condition: 'time', after: '00:00:00' }], actions: [{ action: 'light.turn_off', target: { entity_id: LIGHT } }] }));

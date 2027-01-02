@@ -6,23 +6,26 @@ FB_RECORD=1 writes that file anew from what the integration answers; then read t
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import importlib
 import json
 import os
 from pathlib import Path
+import pkgutil
 from typing import Any
 
 import pytest
-from homeassistant import core
+from homeassistant import components, core
+from homeassistant.components.select import SelectEntity
 from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.helpers.json import json_bytes
 from homeassistant.setup import async_setup_component
 
-from custom_components.functions_board.bench import home_of, unsure
+from custom_components.functions_board.bench import home_of, marks, unsure
 from custom_components.functions_board.const import DOMAIN
 from custom_components.functions_board.pastevents import unkept
 
 from test_cut import DOOR, FLAG, GO, T0, TEMP, WAIT, Home, auto_enable_custom_integrations, expected_lingering_timers, says  # noqa: F401
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, setup_test_component_platform
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
 FILE = Path(__file__).parent.parent / "shared" / "start.json"
@@ -179,3 +182,65 @@ async def test_attributes_that_were_too_many_for_the_recorder(recorder_mock, has
         assert out["since"] and out["leaned"] == {TEMP: ["alarm"]}, out["log"]
     else:
         assert did == ["alarm"] and not out["since"], out["log"]
+
+
+def test_what_home_assistant_calls_a_capability_is_what_one_is_set_up_with() -> None:
+    """(0.39.3) What the recorder leaves out of that is as the home has it now (bench/home.py made). A newer Home Assistant with one more says so here."""
+    found = set()
+    for m in pkgutil.iter_modules(components.__path__):
+        if m.ispkg and (Path(m.module_finder.path) / m.name / "const.py").exists() and "CapabilityAttribute(" in (Path(m.module_finder.path) / m.name / "const.py").read_text(encoding="utf-8"):
+            const = importlib.import_module(f"homeassistant.components.{m.name}.const")
+            found |= {str(a) for name, of in vars(const).items() if name.endswith("CapabilityAttribute") and isinstance(of, type) for a in of}
+    assert {a for a in found if not marks.is_setup(a)} == set()
+    # (and what becomes of a thing is never that)
+    assert not any(marks.is_setup(a) for a in ("brightness", "color_mode", "current_position", "media_position", "last_triggered", "current", "entity_picture", "next_event"))
+
+
+class Modes(SelectEntity):
+    """A device's own select, whose options the recorder never has."""
+
+    _attr_name, _attr_options, _attr_current_option = "Mode", ["Home", "Away", "Sleep"], "Home"
+
+    async def async_select_option(self, option: str) -> None:
+        self._attr_current_option = option
+        self.async_write_ha_state()
+
+
+@pytest.mark.freeze_time(T0, auto_tick_seconds=1e-6)
+@pytest.mark.parametrize("step", [
+    {"action": "select.select_option", "target": {"entity_id": "select.mode"}, "data": {"option": "Sleep"}},
+    {"action": "select.select_next", "target": {"entity_id": "select.mode"}},
+    {"action": "counter.decrement", "target": {"entity_id": "counter.left"}},
+], ids=["an option", "the next option", "a counter"])
+@pytest.mark.parametrize("edited", [False, True], ids=["as saved", "edited"])
+async def test_what_one_is_set_up_with_outlasts_a_recorded_change(recorder_mock, hass: HomeAssistant, hass_ws_client, freezer, monkeypatch, hass_admin_user, step: dict[str, Any], edited: bool) -> None:
+    """(0.39.3, an outside audit) The recorder leaves out a select's options of every change, and of everything what few things have. With a change recorded after the start, the select
+    had no options: what told it to be another failed, and nothing after that was done, by the saved version and the edited one alike. They were the same."""
+    for part in ("history", "counter"):
+        assert await async_setup_component(hass, part, {"counter": {"left": {"initial": 5}}})
+    setup_test_component_platform(hass, "select", [Modes()])
+    assert await async_setup_component(hass, "select", {"select": {"platform": "test"}})
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    auto = {"triggers": [{"trigger": "state", "entity_id": GO, "to": "on"}], "conditions": [], "actions": [step, {"condition": "numeric_state", "entity_id": "counter.left", "below": 5}, {"action": f"input_boolean.turn_{'off' if edited else 'on'}", "target": {"entity_id": FLAG}}], "mode": "single"}
+    home = Home(hass, freezer, monkeypatch, hass_admin_user.id)
+    await home.begin([auto], {})
+    await home.to(400)
+    await hass.services.async_call("select", "select_option", {"entity_id": "select.mode", "option": "Away"}, blocking=True)
+    await hass.services.async_call("counter", "decrement", {"entity_id": "counter.left"}, blocking=True)
+    await home.to(500)
+    await async_wait_recording_done(hass)
+    ws, eids = await hass_ws_client(hass), ["select.mode", "counter.left"]
+    await ws.send_json_auto_id({"type": "history/history_during_period", "start_time": datetime.fromtimestamp(home.at(300), UTC).isoformat(), "end_time": datetime.fromtimestamp(home.at(499), UTC).isoformat(), "entity_ids": eids, "minimal_response": False, "no_attributes": False, "significant_changes_only": False})
+    rows = (await ws.receive_json())["result"]
+    assert [r["s"] for r in rows["select.mode"]] == ["Home", "Away"] and not any("options" in r["a"] for r in rows["select.mode"])
+    states = {k: {"state": s["state"], "attributes": {}, "recorded": True} for k, s in home.states().items() if k in (GO, FLAG, "automation.cut_0")} | {k: {"state": rows[k][0]["s"], "attributes": rows[k][0]["a"], "recorded": True} for k in eids}
+    later = sorted(((r["lu"], k, r) for k in eids for r in rows[k][1:]), key=lambda x: x[0])
+    went = [x for t, k, r in later for x in ({"do": "until", "at": t * 1000}, {"do": "set", "id": k, "state": r["s"], "attrs": r["a"], "whole": True, "recorded": True, "whose": 0})]
+    play = {"items": [{"id": "automation.cut_0", "cfg": {"id": "cut_0", "alias": "Cut 0", **auto}}], "now": home.at(300) * 1000, "states": states, "derived": {}, "full": False, "brief": False}
+    await ws.send_json_auto_id({"type": "functions_board/bench", "home": "h", "sets": {"s": play}, "plays": [{"set": "s", "steps": [*went, {"do": "call", "svc": "input_boolean.turn_on", "ids": [GO]}, {"do": "advance", "ms": 1000}]}]})
+    out = (await ws.receive_json())["result"]["plays"][0]
+    assert not out["since"] and not out["leaned"], (out["leaned"], out["log"])
+    assert [(e["key"], e["to"]) for e in out["log"] if e["kind"] == "state" and e["key"] not in (GO,) and e.get("cause")][-1 if not edited else 0] == ((FLAG, "on") if not edited else ("counter.left", "3") if "counter" in step["action"] else ("select.mode", "Sleep")), out["log"]
+    assert not any(e.get("code") == "run_error" or e["kind"] == "error" for e in out["log"]), out["log"]

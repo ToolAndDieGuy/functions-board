@@ -406,6 +406,13 @@ const did = (steps) => steps.filter((s) => s.op !== 'advance').map((s) => `${s.i
     await L.sbxReach(slow, cut, { budget: 4000, tz: TZ, breathe: nap });
     check('0.39.0b12 reach: out of time it says how many of the single things were done, and calls nothing looked for', !first.all && first.done < first.n && !pc.looked && !pc.none, [first, pc]);
     check('0.39.0b12 ... and looking further goes on from there', cut.singles.all && cut.singles.done === cut.singles.n && L.reachResult(cut).pieces[0].level === 2, cut.singles);
+    // (after 0.39.2: on a slow machine of GitHub's, where the time was up after some thirty. What the fortieth scenario finds a way for isn't stuck after twenty)
+    const shut = Object.assign({}, guest, { cfg: Object.assign({}, guest.cfg, { conditions: [{ condition: 'template', value_template: '{{ false }}' }] }) }), its = items.filter((i) => i.id !== guest.id).concat(shut), at = L.reachNew([shut.id]), mk2 = mkOf(its, home);
+    await L.sbxReach(mk2, at, { budget: 60000, tz: TZ, stopped: () => at.singles && at.singles.all && at.targets.get(shut.id).tried > 0 || at.tried >= (at.singles ? at.singles.n : 1e9) + 40 });
+    const some = L.reachResult(at).pieces[0], own = at.targets.get(shut.id).tried;
+    await L.sbxReach(mk2, at, { budget: 60000, tz: TZ });
+    const more = L.reachResult(at).pieces[0];
+    check('0.39.3 reach: after some thirty scenarios of its own a piece isn\'t said to be stuck, and once looked further for it is', own >= 20 && own < 60 && !some.looked && more.looked && more.level < 2, [own, some, at.targets.get(shut.id).tried, more]);
   }
   // 0.39.0b16: searches that are nothing to each other go side by side, and what they come to is taken in in their order
   {

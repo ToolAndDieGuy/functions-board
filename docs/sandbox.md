@@ -197,7 +197,9 @@ shows:
 - Something the recorder has nothing on is **not known**: it isn't compared, and the result says so rather than "the
   same".
 - It plays 10,000 changes at most, what the integration heard among them. With more than that, what it did is compared only up to
-  where the replay stopped, and it says when that was.
+  where the replay stopped, and it says when that was. There is a limit to how much one scenario can carry, too: about 4 MB. An entity with very long attributes that changes
+  often can come to that before the 10,000. It then says that it is too much, and compares nothing: pick a shorter time.
+- If no answer comes, the sandbox says so, and nothing is counted or held against what happened.
 
 **What the record covers, one by one**, under the result, lists each thing it went by with what the record has of it: *recorded from
 5:33 AM on (17 changes); before that it isn't known*, *no change*, or *not recorded*. It also says how many starts were taken as

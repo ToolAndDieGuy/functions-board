@@ -144,3 +144,30 @@ check('the picker offers what makes connections', L.mapEnts(m).join() === 'input
   check('0.39.0b12 (B09) ... in a ring it ends, and of two ways the shorter is told', ring === 'away>lights|lights|lights:4|false', ring);
   check('0.39.0b12 (B09) a long way is shown by its ends, with how many are between', JSON.stringify(L.wayShort(['a', 'b', 'c', 'd', 'e', 'f', 'g'])) === '["a","b","c","d","e","f","g"]' && JSON.stringify(L.wayShort([...'abcdefghij'])) === '["a","b","c",4,"h","i","j"]');
 }
+// 0.39.3: what one thing that isn't known could have made otherwise, and what it couldn't
+{
+  const known = (x) => x, at = (id, cfg) => ({ id, cfg, refs: L.analyze(cfg, id.startsWith('script.'), known).refs });
+  const when = (e, more = {}) => ({ triggers: [Object.assign({ trigger: 'state', entity_id: e }, more)] }), on = (e) => ({ action: 'light.turn_on', target: { entity_id: e } });
+  const home = [at('automation.count', { triggers: [{ trigger: 'time', at: '08:00' }], actions: [{ action: 'counter.decrement', target: { entity_id: 'counter.a' } }] }), at('automation.say', Object.assign(when('counter.a'), { actions: [{ action: 'notify.phone', data: { message: 'x' } }] })),
+    at('automation.fan', Object.assign(when('binary_sensor.stove'), { actions: [{ action: 'climate.set_fan_mode', target: { entity_id: 'climate.hall' }, data: { fan_mode: 'on' } }] }))];
+  const reach = (ids, logic = home, more = {}) => { const r = L.touchedBy(ids, Object.assign({ logic, reached: () => [], sources: {}, states: {} }, more)); return r && [...r].sort().join(); };
+  check('0.39.3 what isn\'t known reaches whoever goes by it and what that does, a message it sends too, and nothing else', reach(['counter.a']) === 'automation.say,counter.a,notify.phone', reach(['counter.a']));
+  check('0.39.3 ... an automation that may have run otherwise: what it sets, and who goes by that', reach(['automation.count']) === 'automation.count,automation.say,counter.a,notify.phone', reach(['automation.count']));
+  const plus = (id, cfg) => home.concat(at(id, cfg));
+  // (by way of a helper, a group, a person's zone, a script that is waited for)
+  check('0.39.3 ... by way of a helper worked out from it, and into a group told to be another', /automation.lamp,binary_sensor.low,counter.a,group.all,light.b/.test(reach(['counter.a'], [at('automation.lamp', Object.assign(when('binary_sensor.low'), { actions: [{ action: 'light.turn_on', target: { entity_id: 'group.all' } }] }))], { sources: { 'binary_sensor.low': { entities: ['counter.a'] } }, states: { 'group.all': { attributes: { entity_id: ['light.b'] } } } })));
+  check('0.39.3 ... a script it may stop or hold up is waited for by whoever runs it', /automation.run/.test(reach(['counter.a'], [at('script.s', { sequence: [{ condition: 'state', entity_id: 'counter.a', state: '1' }, on('light.a')] }), at('automation.run', Object.assign(when('light.z'), { actions: [{ action: 'script.s' }, on('light.b')] }))])) && /light.b/.test(reach(['counter.a'], [at('script.s', { sequence: [{ condition: 'state', entity_id: 'counter.a', state: '1' }] }), at('automation.run', Object.assign(when('light.z'), { actions: [{ action: 'script.s' }, on('light.b')] }))])));
+  // (what doesn't say by name what it goes by may go by this, and what doesn't say what it sets may set anything)
+  const READS = ['{{ states(x) }}', '{{ states[x] }}', '{{ states.light | selectattr("state") | list }}', '{{ expand(x) }}', '{{ area_entities("hall") }}', '{{ states("sensor." ~ x) }}', '{{ ("sensor." ~ x) | states }}', '{{ "sensor.{}".format(x) | states }}', '{% from "a.jinja" import m %}{{ m() }}'];
+  const miss = READS.filter((t) => !/automation.odd/.test(reach(['counter.a'], plus('automation.odd', { triggers: [{ trigger: 'time', at: '09:00' }], conditions: [t], actions: [on('light.q')] }))));
+  const calm = ['{{ states("light.q") }}', '{{ states.light.q.state == "on" }}', "{{ is_state('light.q', 'on') and state_attr('light.q', 'brightness') }}", '{{ now().hour > 5 }}'].filter((t) => /automation.odd/.test(reach(['counter.a'], plus('automation.odd', { triggers: [{ trigger: 'time', at: '09:00' }], conditions: [t], actions: [on('light.q')] }))));
+  check('0.39.3 ... a template that works out what it reads may read this; one that names it all doesn\'t', !miss.length && !calm.length, [miss, calm]);
+  // (a name written in a template is read as it is written: no list of domains has every integration's)
+  const odd = reach(['vendor_thing.x'], plus('automation.odd', { triggers: [{ trigger: 'time', at: '09:00' }], conditions: [{ condition: 'template', value_template: "{{ is_state('vendor_thing.x', 'ready') }}" }], actions: [on('light.q')] }));
+  check('0.39.3 ... a template that names a thing of a domain the board has no list of goes by it', /automation.odd/.test(odd) && /light.q/.test(odd), odd);
+  const does = plus('automation.odd', { triggers: [{ trigger: 'time', at: '09:00' }], actions: [{ action: 'switch.turn_on', target: { entity_id: 'switch.n' } }, on('light.q')] }), toldOf = [reach(['switch.n'], does), reach(['switch.n'], does, { told: ['switch.n'] })];
+  check('0.39.3 ... an action of a thing that isn\'t known may have gone by it, and of one that isn\'t there is passed over', !/light.q/.test(toldOf[0]) && /light.q/.test(toldOf[1]), toldOf);
+  const SETS = [{ action: 'light.turn_on', target: { entity_id: '{{ x }}' } }, { action: '{{ x }}' }, { action: 'scene.turn_on', target: { entity_id: 'scene.s' } }, { action: 'scene.apply', data: { entities: { 'light.a': 'on' } } }, { scene: 'scene.s' }, { action: 'mqtt.publish', data: { topic: 'a', payload: 'b' } }, { event: '{{ x }}' }, { action: 'light.turn_on', target: { area_id: 'gone' } }];
+  const named = SETS.filter((a) => reach(['counter.a'], plus('automation.odd', Object.assign(when('counter.a'), { actions: [a] }))) !== null);
+  check('0.39.3 ... and one that goes by this and doesn\'t say what it sets may have set anything', !named.length && reach(['counter.a'], plus('automation.odd', { use_blueprint: { path: 'x' } })) === null && reach(['counter.a'], home.concat({ id: 'automation.say2', cfg: null, refs: [] })) === null, named);
+}

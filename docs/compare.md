@@ -1,10 +1,10 @@
-# Compare a change before you deploy it
+# Compare a change before it goes live
 
-You change a value in **Edit**, or a template in **Template Studio**. Before you deploy it: will what you rely on still work, and if not, when does it first go wrong?
+You change a value in **Edit**, or a template in **Template Studio**. Before it goes live: will what you rely on still work, and if not, when does it first go wrong?
 
 As soon as you change something in Edit, a line above **Save** says what came of trying it on the function's saved checks (*Tried on 2 saved checks: Still passes. Bed Light has brightness 220 instead of 40.*), with **See what changes** beside it. That opens Compare, which tries your change and what runs now on the same days, in the sandbox, and puts the two side by side. With no saved checks the button is **See what it would have done**, on recorded history. **Try in sandbox**, beside it, opens the [sandbox](sandbox.md) with your change instead, to play with by hand. Nothing is written, and nothing in your home is changed. Your change stays as it is.
 
-**It has all of the function's changes that aren't deployed**, whichever part they are in and wherever they were made, so it is the running total of what **Deploy** would do. From the board, **See what changes** on the line over it opens the same; so does the button at the foot of Template Studio. Opened from one part's Edit or from the studio it has **Save**, which keeps your change with the function's others; opened from the board or the function's own Edit it has **Deploy**. A part that is [to be deleted](edit.md#deleting-a-part) isn't there in your version: what it did doesn't happen, and what reads it finds it gone.
+**It has all of the function's changes that aren't deployed**, whichever part they are in and wherever they were made, so it is the running total of what **Deploy** would do. From the board, **See what changes** on the line over it opens the same; so does the button at the foot of Template Studio. Opened from Edit or from the studio it has **Save**, which keeps your change with the function's others; opened from the line over the board it has the way back there, which is where the function is [deployed](edit.md#deploy). A part that is [to be deleted](edit.md#deleting-a-part) isn't there in your version: what it did doesn't happen, and what reads it finds it gone.
 
 **A template helper, or another made of settings pages** (a group, a min/max…), is tried too. Home Assistant's own core makes the helper twice in the sandbox, of the settings it has and of yours, so what comes of a new template is what it would give: a time an hour later, and the light that goes by it an hour later. Where nothing the function does is different, the answer says what the helper itself comes to instead. A helper that keeps something of its own (one that adds up over days, say) starts from what it had. One the sandbox can't make is **Can't tell**, by name.
 
@@ -25,7 +25,7 @@ A function with no saved checks starts on history. Pick the other one at any tim
 | **Still passes** | It holds either way |
 | **Didn't come up** | A rule that had nothing to say in what was tried, with either version: nothing is broken, and nothing was put to the test |
 | **Can't tell** | Something it depends on isn't known, and it says what |
-| **Nothing to try it on** | The function has no saved checks, or nothing it reads was recorded in those days and no rule had anything to say of them. It says nothing about your change, either way. With a shorter time picked, it offers the last 7 days. You can still save or deploy |
+| **Nothing to try it on** | The function has no saved checks, or nothing it reads was recorded in those days and no rule had anything to say of them. It says nothing about your change, either way. With a shorter time picked, it offers the last 7 days. You can still save |
 
 The answer at the top is never better than the worst one under it.
 
@@ -83,7 +83,7 @@ Their checks aren't tried until you ask (**Try their saved checks too**): it can
 tried with every further change, like the function's own. Each function then says one of:
 
 - **Newly broken**, **Fixed**, **Still passes** and the rest, from its own saved checks on both versions, with the check and
-  the expectation. If another function's check is newly broken, that is also said right under the answer, so nobody deploys on
+  the expectation. If another function's check is newly broken, that is also said right under the answer, so nobody goes by
   "Still passes" without seeing it.
 - **Not covered**: it has saved checks, but none of them runs what you changed. Such a check comes out the same whatever you
   change here, so it says nothing about this, and the board doesn't call it a pass. (A check runs the function's own
@@ -165,6 +165,10 @@ the doing of whoever told it. A wall switch pressed in those seconds is recorded
 - A run wasn't over when its check ended, so how it ends isn't known. Let the check run on for longer.
 - Your automations do something the sandbox can't follow (see [what the sandbox can't do](sandbox.md#what-it-is-and-what-it-isnt)).
 
+**What isn't known counts only where it could matter.** If a door sensor was offline for an hour, a rule about the lamp it switches can't be told for that time.
+A rule about the heating, which nothing of that door reaches, has its answer all the same. The board follows what reads what through your automations,
+scripts, groups and helpers to tell the two apart, and where it can't read that, it takes it to reach everything. What wasn't known is listed either way.
+
 ## What it doesn't do
 
 - It replays what was recorded. Button presses, tags and other events are part of that, unless your recorder settings leave them
@@ -180,4 +184,5 @@ the doing of whoever told it. A wall switch pressed in those seconds is recorded
 - How the rest of your home would be by now, had it had your change all along, isn't worked out: Compare begins with things as they were. What your change would have been in the middle of just then is
   ([how](#whose-change-it-was)).
 - It plays 10,000 recorded changes at most, what the integration heard among them. With more than that the answer is of the part
-  before, and says up to when, with a shorter time to pick that it can play whole.
+  before, and says up to when, with a shorter time to pick that it can play whole. There is a limit to how much one scenario can carry, too: about 4 MB. An entity with very long attributes that changes
+  often can come to that before the 10,000. It then says that it is too much, and compares nothing: pick a shorter time.

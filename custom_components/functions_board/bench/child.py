@@ -91,6 +91,22 @@ def _seal() -> None:
     sys.addaudithook(ask)
 
 
+def whole_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Recorded changes as the page tells them (bench.js packed), each with all there was to it again."""
+    last: dict[str, dict[str, Any]] = {}
+    out = []
+    for s in steps:
+        if s.get("do") == "set" and s.get("whole") and s.get("recorded"):
+            attrs = s.get("attrs") or {}
+            if s.get("like"):
+                less = s.get("less") or ()
+                attrs = {**{k: v for k, v in last.get(s["id"], {}).items() if k not in less}, **attrs}
+                s = {**{k: v for k, v in s.items() if k not in ("like", "less")}, "attrs": attrs}  # noqa: PLW2901
+            last[s["id"]] = attrs
+        out.append(s)
+    return out
+
+
 class PlayError(Exception):
     """What a scenario played apart ended on: in its own words, and where."""
 
@@ -177,6 +193,8 @@ class Bench:
 
     def play(self, m: dict[str, Any]) -> dict[str, Any]:
         """A scenario's steps, from the first: one that stands where they begin goes on from there."""
+        if m.get("steps"):
+            m = {**m, "steps": whole_steps(m["steps"])}
         of = self.sets.get(m["set"])
         if of is None or of[0] not in self.homes:
             return {"gone": True}

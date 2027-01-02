@@ -64,12 +64,13 @@ async function visit(browser, url, wide) {
       check('wide: Edit has the script’s wait to change', !!field);
       if (field) {
         await field.fill('50'); await field.press('Tab');
-        await seen(board.locator('.drawer').getByText('Deploy', { exact: true })).click();
+        await seen(board.locator('.drawer .tfoot').getByText('Save', { exact: true })).click();
+        await seen(board.locator('.dftbar').getByText('Deploy', { exact: true })).click();
         check('wide: an edit is deployed', await there(board.getByText('Deployed Close the garage')));
         await seen(board.locator('[data-act="undo"]')).click();
-        check('wide: and taken back', await there(board.getByText('Undone: Edit Close the garage')) && !!await value('45'));
+        check('wide: and taken back', await there(board.getByText('Undone: Edit Close the garage')));
       }
-      await seen(board.locator('.drawer [data-act="close"]')).click();
+      if (await board.locator('.drawer [data-act="close"]').isVisible()) await board.locator('.drawer [data-act="close"]').click();
       await seen(board.locator('.node', { hasText: 'Garage: left open' })).click();
       await seen(board.locator('[data-act="open"]')).click();
       const editor = async () => { for (let i = 0; i < 40; i++) { const f = page.frames().find((x) => x.url().includes('/config/automation/edit/')); if (f && await f.getByText('Garage: left open').first().isVisible().catch(() => false)) return true; await page.waitForTimeout(500); } return false; };

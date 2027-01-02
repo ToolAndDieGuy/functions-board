@@ -611,6 +611,24 @@ async def test_a_look_on_the_way_changes_nothing(hass: HomeAssistant, host: Host
     assert at[0]["n"] < at[1]["n"] < at[2]["n"] == at[3]["n"] == len(seen["log"]), at
 
 
+async def test_a_section_of_a_form_is_kept_as_home_assistant_keeps_it(hass: HomeAssistant) -> None:
+    """(0.39.3) Home Assistant 2027.1 (a template helper's version 3) keeps the options in a section of the form beside the rest; before, under the
+    section's name. An edit is put together as the home keeps its own, so that none of what it changes or empties stays behind."""
+    fields = ["state", "additional_options", "additional_options.availability"]
+    base, inner = {"name": "Late", "template_type": "sensor", "state": "{{ 1 }}"}, {"availability": "{{ has_value('sensor.a') }}"}
+    for version, kept in ((2, {"additional_options": inner}), (3, inner)):
+        entry = MockConfigEntry(domain="template", title="Late", options={**base, **kept}, version=version)
+        entry.add_to_hass(hass)
+        eid = er.async_get(hass).async_get_or_create("sensor", "template", f"late{version}", config_entry=entry).entity_id
+
+        def edited(values: dict[str, Any], eid: str = eid) -> dict[str, Any]:
+            return rule_with(hass, eid, {"state": "{{ 2 }}", **values}, fields)["edited"]["rule"]["options"]
+
+        new = {"availability": "{{ has_value('sensor.b') }}"}
+        assert edited({"additional_options": new}) == {**base, "state": "{{ 2 }}", **(new if version == 3 else {"additional_options": new})}, version
+        assert edited({}) == {**base, "state": "{{ 2 }}"}, version
+
+
 async def test_a_helper_as_it_would_be_saved(hass: HomeAssistant, host: Host) -> None:
     """(0.39.2) A helper's settings that aren't saved yet: the sandbox has Home Assistant make the helper of them, beside the one that is saved, and each
     begins as its own settings make it. What the form doesn't ask stays, and nothing of the home's is changed."""
@@ -631,7 +649,7 @@ async def test_a_helper_as_it_would_be_saved(hass: HomeAssistant, host: Host) ->
         await hass.async_block_till_done()
         assert hass.states.get(eid) is not None, (eid, hass.states.async_entity_ids())
     edits = {
-        "sensor.late": ({"state": "{{ states('sensor.b') | int + 60 }}"}, ["state", "additional_options"]),
+        "sensor.late": ({"state": "{{ states('sensor.b') | int + 60 }}"}, ["state", "additional_options", "additional_options.availability"]),
         "light.both": ({"entities": ["light.x", "light.y"], "all": True, "hide_members": False}, ["entities", "all", "hide_members"]),
         "sensor.top": ({"type": "max", "round_digits": 0, "entity_ids": ["sensor.a", "sensor.b"]}, ["entity_ids", "type", "round_digits"]),
         "binary_sensor.hot": ({"entity_id": "sensor.a", "upper": 15.0, "hysteresis": 0.0}, ["entity_id", "upper", "lower", "hysteresis"]),
@@ -639,7 +657,7 @@ async def test_a_helper_as_it_would_be_saved(hass: HomeAssistant, host: Host) ->
     was = {eid: dict(e.options) for eid, e in entries.items()}
     got = {eid: rule_with(hass, eid, *e) for eid, e in edits.items()}
     assert got["sensor.late"]["saved"]["entities"] == ["sensor.a"] and got["sensor.late"]["edited"]["entities"] == ["sensor.b"]
-    assert "additional_options" not in got["sensor.late"]["edited"]["rule"]["options"] and got["sensor.late"]["edited"]["rule"]["options"]["template_type"] == "sensor"
+    assert not {"additional_options", "availability"} & set(got["sensor.late"]["edited"]["rule"]["options"]) and got["sensor.late"]["edited"]["rule"]["options"]["template_type"] == "sensor"
     assert rule_with(hass, "sensor.rise", {}, []) is None and rule_with(hass, "sensor.a", {}, []) is None  # (one whose value comes of what has been; no helper)
     is_ = {}
     for side in ("saved", "edited"):
@@ -649,3 +667,15 @@ async def test_a_helper_as_it_would_be_saved(hass: HomeAssistant, host: Host) ->
         is_[side] = [str(r.get("r")) for r in out["rendered"]]
     assert is_ == {"saved": [hass.states.get(eid).state for eid in edits], "edited": ["90", "off", "30.0", "on"]}
     assert was == {eid: dict(e.options) for eid, e in entries.items()} and hass.states.get("sensor.late").state == "19"
+
+
+async def test_a_recorded_day_told_in_short(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.3) Each recorded change told as what of it is another than in the one before it comes to the same as all of it told."""
+    auto = {"triggers": [{"trigger": "state", "entity_id": "climate.hall"}], "actions": [{"action": "notify.x", "data": {"message": "{{ trigger.to_state.state }} {{ state_attr('climate.hall', 'fan_mode') }} {{ state_attr('climate.hall', 'current_temperature') }} {{ state_attr('climate.hall', 'hvac_action') }}"}}]}
+    start = {"climate.hall": {"state": "heat", "attributes": {"fan_mode": "auto", "current_temperature": 20, "hvac_action": "idle"}, "recorded": True}}
+    had = {"do": "set", "id": "climate.hall", "whole": True, "recorded": True, "whose": 0}
+    full = [{**had, "state": "heat", "attrs": {"fan_mode": "on", "current_temperature": 20, "hvac_action": "idle"}}, {**had, "state": "heat", "attrs": {"fan_mode": "on", "current_temperature": 21}}, {**had, "state": "off", "attrs": {"fan_mode": "on", "current_temperature": 21}}]
+    short = [full[0], {**had, "state": "heat", "attrs": {"current_temperature": 21}, "like": 1, "less": ["hvac_action"]}, {**had, "state": "off", "attrs": {}, "like": 1}]
+    (a, b) = await host.play("h", {"s": a_set({"automation.tell": auto}, start)}, [{"set": "s", "steps": full}, {"set": "s", "steps": short}])
+    said = [e["data"]["message"] for e in a["log"] if e["kind"] == "call"]
+    assert said == ["heat on 20 idle", "heat on 21 None", "off on 21 None"] and a["log"] == b["log"]

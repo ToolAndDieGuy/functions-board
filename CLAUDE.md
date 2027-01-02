@@ -7,7 +7,7 @@ whole home. Published through HACS. Read this before changing anything.
 
 **Where the project stands** (bring this up to date with each round of pre-releases and each release).
 
-- **Released: 0.39.2, on `main`.** 0.37 was the GUI rebuild (pages and Home, a function as a list, one timeline, the
+- **Released: 0.39.3, on `main`.** 0.37 was the GUI rebuild (pages and Home, a function as a list, one timeline, the
   panel, big functions laid out off the page, Edit as sentences, the registry) and the hardening after it. 0.38 is Home
   Assistant's side: one engine in the integration that versions, Put back and deletes run on, each function a device
   with entities, actions and blueprints, and no modes.
@@ -20,6 +20,7 @@ whole home. Published through HACS. Read this before changing anything.
   same, asked of b14's own fixes: a thing is measured where it is), b16 (what lay behind them all: **the sandbox is Home Assistant's own core**, run sealed off in a process of its own, where it was a copy written by hand; **one
   place says what came of a run**, the judge; whether an answer stands is one machine; a scenario starts from all it says it does, or says what it hasn't, and what led up to it is played too; and a strong word has evidence of its own). b17: Explore starts with nothing under way, and the sandbox knows from Home Assistant's traces where a run is; every version has short release notes of its own (`docs/releases/`). b14 and b15 weren't published.
   0.39.2: a function's edits are one draft, deleted pieces too, kept until Deploy (`docs/dev/edit-and-templates.md`, "One draft, then Deploy"); Compare and the sandbox go by it, template helpers included.
+  0.39.3: what isn't known counts only where it can reach (`unknownReach`), what Home Assistant never records is known by one rule (`Home.made`, `Home.untold`), and nothing waits for the recorder about the past.
 - **The project is in maintenance:** fix what's found, keep up with Home Assistant, and add a feature only
   when it brings real value and comes fully tested. Keep test rounds lean: the checks a change needs, run once, not
   round after round.
@@ -108,6 +109,7 @@ This file is what everyone needs. The rest is in `docs/dev/`, by what you are ab
   `lib/stopped.js`'s, and which of two tellings of a thing are one `lib/pairs.js`'s and `pairs.py`'s. When two tools disagree, look for the second description before the fault.
 - **Going somewhere is `ui/go.js`'s.** A place is plain data; a part says how its own panel is opened (`places` in its
   plug); whoever leads there leaves the way back. No screen opens another by steps of its own.
+- **What takes a while moves, and says for how long already**: `working()` of `lib/kit.js`, drawn with `_put`. A still picture of a clock for three minutes looked like a page that had stopped.
 - **What came of something is drawn in one way**: `result`, `evid` and `acts` of `lib/kit.js`, with a sign of its own
   for each outcome.
 - **A page stays open over an update.** A command takes what the pages before it send (`test_older_page.py`), and before
@@ -307,7 +309,7 @@ down what was chosen and why for them to review. Don't stop the work to wait, an
       and uses; nothing loads it in the browser) and `runtime.js` (`actionMap`, `addMethods`, `joinPart`).
     - **words and looks**: `i18n.js` (`VERSION`, `STR`, `T()`, `P()`, `setLang`, `docUrl`), `styles.js` (`STYLE`,
       `DEFS`), `kit.js` (the components: `btn`, `row`, `tag`, `seg`, `tabs`, `field`, `toggle`, `section`, `fold`,
-      `lead`, `sign`, `result`, `evid`, `acts`, `dialog`, `dialogOpen`, `dialogFoot`, `page`, `helpBtn`, and the
+      `lead`, `working`, `sign`, `result`, `evid`, `acts`, `dialog`, `dialogOpen`, `dialogFoot`, `page`, `helpBtn`, and the
       `` html`…` `` tag with `raw`), `constants.js`.
     - **said the same everywhere** (0.39.0): `looked.js` (`looked`: found, nothing, can't tell, not looked at),
       `times.js` (a time, and which day it is, in the zone it is written in), `limits.js` (how much there can be, in
@@ -455,4 +457,4 @@ at the bottom, never on it.
   - a function **needs a look**; what is of the whole home is **across the home**; an automation is **not as usual**;
   - a finding is **dismissed**; what is meant to be so is **intended**; what is there now is **Running now**;
   - a test is tried in the sandbox (**Try in sandbox**) or run for real (**Run at home**);
-  - an edit is **not deployed** until **Deploy**, or it is **discarded** (0.39.2). **Deploy** is for all of a function's changes and is said nowhere else: one part's Edit, its Compare and Template Studio have **Save**, which keeps the change with the function's others. "Save" is for versions, checks and rules too.
+  - an edit is **not deployed** until **Deploy**, or it is **discarded** (0.39.2). **Deploy** is one button, on the bar over the board, for all of a function's changes, and is said nowhere else (a static rule): Edit, the function's own too, Compare and Template Studio have **Save**, which keeps the change with the function's others. "Save" is for versions, checks and rules too.

@@ -42,6 +42,7 @@ from typing import Any
 
 from homeassistant.const import MATCH_ALL
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,6 +53,8 @@ MAX_CHANGES = 50000
 MAX_DATA = 20000
 # how long is waited for the recorder to write down what it has been told (seconds: it does so every few)
 COMMIT = 10
+# ... and how long ago a moment is for all that was before it to have been (seconds)
+COMMITTED = 120
 STARTED = ("automation_triggered", "script_started")
 
 
@@ -372,8 +375,9 @@ async def async_led(hass: HomeAssistant, asked: dict[str, float | None], runs: I
         return {}
     from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
 
-    # (what is another since a moment ago may be on its way to the recorder still)
-    if (waits := get_instance(hass).async_get_commit_future()) is not None:
+    # (what is another since a moment ago may be on its way to the recorder still. (0.39.3) Of a moment long ago all there is is there: in a home where something is always
+    # being written this waited for the next time the recorder does, up to five seconds, for every question about a day, and a day is asked about dozens of times)
+    if now > dt_util.utcnow().timestamp() - max(COMMITTED, 2 * get_instance(hass).commit_interval) and (waits := get_instance(hass).async_get_commit_future()) is not None:
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(asyncio.shield(waits), COMMIT)
     out = await _asked(hass, _led, asked, tuple(runs), now, back, what="What led up to a moment")

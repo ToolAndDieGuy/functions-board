@@ -1,6 +1,6 @@
 // The sandbox: saved checks: what one may hold, and one replayed.
 import { EXACT_RE, SAFE_ID } from '../constants.js';
-import { evidenceComplete, evidenceReason, gapNames, runEvidence } from './known.js';
+import { evidenceComplete, evidenceReason, gapNames, unknownReach, runEvidence } from './known.js';
 import { T } from '../i18n.js';
 import { CHECK_MAX, START_BYTES, checkOver } from '../limits.js';
 import { Sandbox } from './engine.js';
@@ -103,10 +103,12 @@ export function cleanCheck(c, o = {}) {
 }
 // the entities whose states an expectation goes by (a run or a message has none)
 export const expEnts = (x) => (isRule(x) ? ruleEnts(x) : x && (x.k === 'state' || x.k === 'attr') ? [x.id] : []);
+// ... and everything it is about, an automation that is to run included
+export const aboutOf = (x) => [...new Set([x && x.id, x && x.other, ...expEnts(x)].filter(Boolean))];
 // (0.39.0b11) which answers this sandbox gives: another number when the same check on the same configurations can come out otherwise
 // than before (a rule read more strictly, a step understood better). The integration keeps it with how a check came out, and takes
 // an answer of another number for none (CHECK_ANSWERS in const.py is the same; a static rule holds the two together)
-export const ANSWERS = 12;
+export const ANSWERS = 13;
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
 // (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
@@ -140,7 +142,7 @@ const once = (f) => { const m = new Map(); return f ? (id) => { if (!m.has(id)) 
 export async function runCheck(c, o0) {
   // (0.37.1, a third review: 32) a time no date can hold (a check damaged, or written by hand) is said, for this
   // check alone: it threw, and stopped every check after it
-  if (!Number.isFinite(new Date(c.at).getTime())) return { says: 'cant', ok: false, unsure: T('chk_bad_time'), blind: true, gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null, says: 'cant' })), log: [], eng: null, began: () => null, end: c.at, going: [], given: {} };
+  if (!Number.isFinite(new Date(c.at).getTime())) return { says: 'cant', ok: false, unsure: T('chk_bad_time'), blind: true, far: null, gaps: [{ why: 'time' }], res: c.expect.map(() => ({ ok: false, got: null, says: 'cant' })), log: [], eng: null, began: () => null, end: c.at, going: [], given: {} };
   const o = Object.assign({}, o0, { fetch: once(o0.fetch), scene: once(o0.scene) }), first = await playCheck(c, o, o.states), given = Object.assign({}, first.eng.given);
   // (0.37.1, a third review: 25) what it read of this home and didn't capture, turned the other way: an outcome that
   // then differs hung on the home as it is now (a toggle, a count, a trigger's "from"), whatever the run changed after
@@ -157,7 +159,10 @@ export async function runCheck(c, o0) {
     }
   }
   const { gaps, res } = first;
-  let unsure = evidenceReason(first, o.name);
+  // (0.39.3) what isn't known costs the answer of each expectation it can reach, and of no other (known.js unknownReach). A check all of whose expectations are
+  // out of its reach is answered
+  const far = first.asked ? null : unknownReach(first.eng, [], gaps), hit = c.expect.map((x) => !evidenceComplete(first) && (!far || aboutOf(x).some((id) => far.has(id))));
+  let unsure = !c.expect.length || hit.some(Boolean) ? evidenceReason(first, o.name) : null;
   // (a rule something not known could have broken: no gap in what was followed, but no pass either)
   const may = !unsure && res.every((r) => r.ok || (r.unsure && r.unsure.length)) ? res.flatMap((r) => r.unsure || []) : [];
   if (may.length) unsure = cantSay(may, o);
@@ -167,8 +172,8 @@ export async function runCheck(c, o0) {
   if (idle) unsure = T('chk_idle');
   // (blind: the run itself couldn't be followed, so nothing that came of it is sure; a rule's unknown is that rule's alone)
   const blind = !evidenceComplete(first), ok = !unsure && res.every((r) => r.ok);
-  res.forEach((r) => { r.says = blind ? 'cant' : rowSays(r); });
-  return { says: idle ? 'idle' : unsure ? 'cant' : ok ? 'pass' : 'fail', ok, unsure, idle, blind, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going, given };
+  res.forEach((r, i) => { r.says = hit[i] ? 'cant' : rowSays(r); });
+  return { says: idle ? 'idle' : unsure ? 'cant' : ok ? 'pass' : 'fail', ok, unsure, idle, blind, far, gaps, res, log: first.log, eng: first.eng, began: first.began, startOf: first.startOf, end: first.end, going: first.going, given };
 }
 // one run of a check, from these states of the home (what it didn't capture)
 export async function playCheck(c, o, live) {

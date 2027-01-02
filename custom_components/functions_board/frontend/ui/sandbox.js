@@ -484,13 +484,13 @@ export const sandboxPart = joinPart('sandbox', {
       const g = this._sbx;
       if (!g || g.busy || this._ver) return;
       const { from, to } = period || this._sbxPeriod(kind), H = this._sbxHistOf(g.opts.items, [], new Set(g.opts.anew || [])), { inputs, outputs, autos, capped } = H;
-      g.busy = true;
+      g.busy = true; g.wait = Date.now();
       this._renderSbx();
       let hist;
       let past;
       const hears = sbxHears(g.opts.items);
       try { [hist, past] = await Promise.all([H.read(from, to), this._sbxPastOf(hears, from, to, H.whose)]); }
-      catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
+      catch (e) { g.busy = false; g.wait = 0; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
       g.busy = false;
       if (this._sbx !== g) return;
       const pe = sbxPast(past, hears, g.opts.items), h = sbxHistory(hist, { inputs, outputs, autos, scripts: H.scripts, from, to, events: pe.events, starts: pe.starts, whose: past ? past.whose : {}, short: this._sbxPastEnd(past) });
@@ -499,15 +499,20 @@ export const sandboxPart = joinPart('sandbox', {
       await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);
       const g2 = this._sbx;
       if (!g2 || g2 === g || this._dw.state !== dw) return;
+      g2.wait = g.wait;
       this._renderSbxCtl();
       const taken = new Set();
       // (as many at once as hang on nothing that came of the ones before: whether they did an event or a message themselves does)
-      await this._sbxDo(async (e) => {
+      const done = await this._sbxDo(async (e) => {
         let now = [];
         for (const st of h.steps) { if (st.op === 'event' || st.op === 'mqtt') { await this._sbxPlay(e, now); now = []; if (sbxOwn(e, st, taken)) continue; } now.push(st); }
         await this._sbxPlay(e, now);
       }, true);
+      g2.wait = 0;
       if (this._sbx !== g2) return;
+      // (0.39.3) it gave no answer, all of it or from a part on: what came of it isn't known, so nothing is counted or held against what happened. What is
+      // next is a shorter time: that row is where the person is
+      if (!done) { g2.noHist = true; g2.verb = 'replay'; g2.view = 'do'; this._renderSbxCtl(); this._renderSbx(); return; }
       g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, cover: h.cover, startsOf: h.startsOf, kept: past ? sbxHeardFrom(hears, past, from) : [], past: pe.unknown, starts: pe.starts.length, capped, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
       this._renderSbxCtl();
@@ -630,7 +635,7 @@ export const sandboxPart = joinPart('sandbox', {
       if (!g || g.busy || !k) return;
       this._sbxKept = null;
       g.pre = k.answers.slice();
-      for (const list of k.things) { if (this._sbx !== g) return; await this._sbxDo((e) => this._sbxPlay(e, list)); }
+      for (const list of k.things) if (!(await this._sbxDo((e) => this._sbxPlay(e, list)))) return;
       if (this._sbx === g) this._toast(P('sbx_redone', k.steps.length));
     },
     // (0.37.0rc3) a number moved to a value over a time, in ten steps: one thing done, each step recorded

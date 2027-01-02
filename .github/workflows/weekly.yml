@@ -116,7 +116,7 @@ jobs:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'minimum'
     name: On the oldest Home Assistant it supports
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 150 # (0.39.3: a run takes 96, and a slow machine was cut off at 110)
     env:
       FB_HA: min
     steps:

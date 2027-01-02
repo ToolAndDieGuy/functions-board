@@ -325,7 +325,17 @@ async def test_what_led_up_to_a_moment(recorder_mock, hass: HomeAssistant, freez
     # what the recorder has been told and hasn't written down yet is waited for
     told = hass.loop.create_future()
     with patch.object(type(get_instance(hass)), "async_get_commit_future", lambda self: told):
-        asks = hass.async_create_task(async_led(hass, {"sensor.b": None}, (), start + 1200, 0))
+        # (0.39.3: not of a moment long ago, which is all there: a day compared asks this dozens of times, and each waited for the recorder's next turn)
+        past = hass.async_create_task(async_led(hass, {"sensor.b": None}, (), start + 1200, 0))
+        for _ in range(100):  # (and so no limit on it would ever be up)
+            if past.done():
+                break
+            await hass.loop.run_in_executor(None, time.sleep, 0.05)
+        was = past.done()
+        if not was:
+            told.set_result(None)
+        assert was and "sensor.b" in await past
+        asks = hass.async_create_task(async_led(hass, {"sensor.b": None}, (), start + 7190, 0))
         await hass.loop.run_in_executor(None, time.sleep, 0.3)  # (the loop's own clock stands still here)
         assert not asks.done()
         told.set_result(None)

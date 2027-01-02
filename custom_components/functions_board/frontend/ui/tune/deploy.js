@@ -1,7 +1,7 @@
 // part: tune (ui/tune.js, which joins its files): what is edited and not deployed yet (0.39.2). A function's draft is one: the changes of every piece of
 // it, made in Edit or in Template Studio, kept by the integration (lib/drafts.js) until somebody presses Deploy or discards them. Nothing of it runs at
 // home. Whoever asks what is changed asks _draftOf: Edit's foot, Compare, the sandbox, the bar over the board, Versions.
-import { applyChanges, btn, canon, dialog, dialogFoot, errText, esc, lead, P, presetMatch, row, T, tuneEdits } from '../../lib/index.js';
+import { applyChanges, btn, canon, dialog, dialogFoot, errText, esc, flowAsks, lead, P, row, T, tuneEdits } from '../../lib/index.js';
 
 export const tunePartDeploy = {
     // ---- the draft
@@ -17,7 +17,7 @@ export const tunePartDeploy = {
         const rk = t.rekeys && t.rekeys.length ? t.rekeys.slice() : undefined;
         if (had && had.base === t.base && had.draft === t.draft && had.named === t.named && !!had.gone === !!t.gone && canon(had.rekeys || []) === canon(rk || [])) { had.stale = t.stale; return; }
         S.drafts.set(t.key, { kind: t.kind, dom: t.dom, id: t.id == null ? undefined : String(t.id), entry: t.entry, name: t.name, label: (had && had.label) || c.label, bp: !!t.bp, meta: t.meta,
-          fields: t.kind === 'entry' ? t.fields || (t.schema || []).map((f) => f.name) : undefined, base: t.base, draft: t.draft, rekeys: rk, named: t.named, spec: t.spec, gone: t.gone || undefined, stale: t.stale });
+          fields: t.kind === 'entry' ? t.fields || flowAsks(t.schema) : undefined, base: t.base, draft: t.draft, rekeys: rk, named: t.named, spec: t.spec, gone: t.gone || undefined, stale: t.stale });
         moved = true;
       });
       if (moved) this._draftBar();
@@ -35,6 +35,8 @@ export const tunePartDeploy = {
     // the function an edit made somewhere else than on its board is deployed with; null: none has this piece
     _draftHome(key, label) { const l = this._fnsOfKey(key); return [label, ...l].find((x) => x && this._data.functions.includes(x) && (l.includes(x) || (this._model && this._model.label === x && this._model.nodes.has(key)))) || null; },
     _draftHas(label) { const S = this._tune; return !!S && [...S.drafts.values()].some((d) => this._draftIn(d, label)); },
+    // what it is now, to tell whether it is still that later
+    _draftMark(label) { return canon(this._draftOf(label).map((t) => [t.key, t.draft, !!t.gone]).sort((a, b) => (a[0] < b[0] ? -1 : 1))); },
     _draftRow(key) { const S = this._tune; this._draftSync(); return (S && S.drafts.get(key)) || null; },
     // something edited there, put with the rest (Template Studio): false where it changes nothing
     _draftAdd(d) {
@@ -102,12 +104,9 @@ export const tunePartDeploy = {
     _draftShow() { if (this._dw.is('tune') && this._tune.cur) this._tuneDraw(); },
     // in Edit: it, and the way to keep it
     _draftGoneHtml(list) { return list.map((t) => row({ key: 'del|' + t.key, icon: 'mdi:delete-clock-outline', title: esc(t.name), sub: this._tuneChanges(t).map(esc).join(' '), actions: [btn({ kind: 'text', act: 'dft-keep', icon: 'mdi:restore', data: { k: t.key }, text: T('dft_keep') })] })).join(''); },
-    // the main button of Edit and of Compare: one part's edit is saved with the function's others, and only the function is deployed
-    _tuneDone(one, off) {
-      const o = { kind: 'primary', disabled: off, describedby: off ? 'tunewhy' : undefined };
-      return btn(one ? Object.assign(o, { act: 'tune-keep', text: T('tw_keep') }) : Object.assign(o, { act: 'tune-save', text: T('tune_save') }));
-    },
-    // one piece is done with: what was changed of it is with the function's others already (_draftSync), and the board, with Deploy over it, is what is next
+    // the main button of Edit and of Compare. (0.39.3) It saves, whatever is open: to deploy is the whole function's, and is on the bar over its board alone
+    _tuneDone(off) { return btn({ kind: 'primary', act: 'tune-keep', text: T('tw_keep'), disabled: off, describedby: off ? 'tunewhy' : undefined }); },
+    // done with: what was changed is with the function's others already (_draftSync), and the board, with Deploy over it, is what is next
     _tuneKept() {
       const c = this._tune.cur;
       if (!c) return;
@@ -154,7 +153,7 @@ export const tunePartDeploy = {
       if (!items.length) return;
       if (stale) { await this._tuneReopen(stale.key); return; }
       await this._openFnTune();
-      if (this._dw.is('tune')) this._cmpOpen(from);
+      if (this._dw.is('tune')) this._cmpOpen(from, !from);
     },
     // ---- Deploy: every changed piece of the function, each only over what it was made on (changed elsewhere since, it says so instead), as one undo step
     // (0.39.2) it asks first only where there is something to know: a check that was tried and would newly break, or a part that nothing can bring back
@@ -174,6 +173,8 @@ export const tunePartDeploy = {
       const all = this._draftOf(label), items = all.filter((t) => !t.gone), gone = all.filter((t) => t.gone);
       if (!all.length || all.some((t) => t.stale)) return;
       if (!asked && this._tuneSaveAsk(label, all)) return;
+      // a preset applied and nothing besides: the step is named for it
+      const pre = S.preset && S.preset.label === label && S.preset.of === this._draftMark(label) ? S.preset : null;
       // (0.36.11) through the one way to change things (lib/change.js), which is what this save always did: any place
       // moved, nothing written; a write that fails stops the rest, and what was written is one undo step
       const rec = this._rec();
@@ -210,13 +211,10 @@ export const tunePartDeploy = {
           dels.failed.push(...plans.filter((p) => !p.can && !p.gone).map((p) => `${p.name}: ${p.why}`));
         }
       } catch (e) { err = e; } finally { S.going = false; }
-      // a preset applied and still matching what's saved: the step is named for it
-      const pre = done.length && c && c.mode === 'fn' && S.preset && (this._tunePanel(c.label).presets || []).find((p) => p.id === S.preset);
-      const named = pre && presetMatch(pre, this._tuneValueOf(this._tuneFnEntries(c)));
       // (0.37.1, N29) a step whenever the recorder holds a write: one whose answer never came is in it (it may have
       // been made) though nothing here is known to be saved. It was dropped while only `done` was looked at
       const went = dels ? dels.done : [], n = done.length + went.length;
-      kept = this._keep(rec, { label, text: went.length && n === 1 ? T('delete', { name: went[0].name }) : went.length ? T('tune_step_fn', { n, fnName: this._fnName(label) }) : named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : done.length ? T('tune_step_fn', { n: done.length, fnName: this._fnName(label) }) : T('tune_step', { name: failed ? failed.name : this._fnName(label) }) });
+      kept = this._keep(rec, { label, text: went.length && n === 1 ? T('delete', { name: went[0].name }) : went.length ? T('tune_step_fn', { n, fnName: this._fnName(label) }) : pre && done.length ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : done.length ? T('tune_step_fn', { n: done.length, fnName: this._fnName(label) }) : T('tune_step', { name: failed ? failed.name : this._fnName(label) }) });
       // (0.37.1, a second review: H3) (0.37.0rc3) what was written, not the draft as it is by now: a change made while it was on its way stays, on what
       // was written, for the next Deploy
       done.forEach((w) => {

@@ -18,7 +18,10 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const PAIRS = +(process.env.FB_CLAIMS || 120), PARTS = Math.max(1, Math.min(+(process.env.FB_CLAIMS_PARTS || os.cpus().length), Math.floor(PAIRS / 20))), SEED = +(process.env.FB_CLAIMS_SEED || 2), TZ = 'America/New_York', T0 = Date.parse('2026-01-12T17:00:00Z');
-const rnd = L.sbxRandom(SEED), pick = (l) => l[Math.floor(rnd() * l.length)], maybe = (p) => rnd() < p, copy = (x) => JSON.parse(JSON.stringify(x));
+// (reachOf has chances of its own: what the other claims are tried on, and the breaks found by it, stay as they were)
+const pairs = L.sbxRandom(SEED), veils = L.sbxRandom(SEED + 7);
+let rnd = pairs;
+const pick = (l) => l[Math.floor(rnd() * l.length)], maybe = (p) => rnd() < p, copy = (x) => JSON.parse(JSON.stringify(x));
 
 /* ---------- the homes: those of the differential test, with lamps that have a brightness, messages and stops besides */
 const LAMPS = { 'input_boolean.y': 'light.y', 'input_boolean.z': 'light.z' }, LAMP = { supported_color_modes: ['brightness'], brightness: null, color_mode: null };
@@ -156,8 +159,35 @@ const NAMES = {
   played: 'what is shown of a scenario goes on until all that is said of it has happened, and for as long',
   span: '"for at least ... and at most ..." are the shortest and the longest of those that end alike, and the scenario shown for it is one',
   recorded: 'a check made of a scenario passes at once on what it was made of',
+  reach: 'where one thing isn\'t known, what a check says all the same of a state or a run is so whatever that thing was',
 };
 const claim = (k, ok, pair) => { seen[k] = (seen[k] || 0) + 1; if (!ok) (wrong[k] = wrong[k] || []).push(pair()); };
+
+// (0.39.3) conditions said as templates, now and then of a thing nothing else here names, in an integration's own domain (no list of domains has it)
+function veiled(h, id) {
+  const l = copy(h), own = 'vendor_thing.x';
+  let has = false;
+  const walk = (x) => {
+    if (Array.isArray(x)) return x.map(walk);
+    if (!x || typeof x !== 'object') return x;
+    if (x.condition !== 'state' || typeof x.state !== 'string' || x.for || x.attribute || !maybe(0.5)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)]));
+    const of = id.startsWith('binary_sensor.') && maybe(0.6) ? own : x.entity_id;
+    if (of === own) has = true;
+    return { condition: 'template', value_template: `{{ is_state('${of}', '${x.state}') }}` };
+  };
+  Object.values(l.automations).forEach((a) => ['conditions', 'actions'].forEach((k) => { if (a[k]) a[k] = walk(a[k]); }));
+  if (has) l.states[own] = [pick(['on', 'off'])];
+  return { l, own: has ? own : id };
+}
+async function reachOf(h) {
+  const { l, own } = veiled(h, pick(Object.keys(h.states).filter((k) => !k.startsWith('notify.')))), items = Object.keys(l.automations), states = statesOf(l), o = optsOf(l, l.automations), steps = stepsOf(l.steps);
+  const expect = Object.keys(l.states).filter((k) => !k.startsWith('notify.')).map((k) => ({ k: 'state', id: k, state: k === 'sensor.t' ? '22' : 'on' })).concat(items.flatMap((k) => ['ran', 'notran'].map((x) => ({ k: x, id: 'automation.' + k }))));
+  const say = (at) => L.runCheck(L.cleanCheck({ id: 'c1', name: 'c', at: T0, start: Object.fromEntries(Object.entries(states).filter(([k]) => k !== own || at).map(([k, v]) => [k, L.startOf(k === own ? S(at[0], Object.assign({}, v.attributes, at[1])) : v, T0)])), items: items.map((k) => 'automation.' + k), steps, answers: [], expect }), o);
+  const un = await say(null), values = own === 'sensor.t' ? [['0'], ['12'], ['22'], ['35']] : own.startsWith('light.') ? [['off', { brightness: null, color_mode: null }], ['on', { brightness: 90 }]] : [['off'], ['on']], all = [];
+  for (const v of values) all.push(await say(v));
+  if (all.some((r) => r.log && looped(r.log)) || looped(un.log)) return;
+  un.res.forEach((r, i) => { if (r.says !== 'ok' && r.says !== 'broken') { seen.unsaid = (seen.unsaid || 0) + 1; return; } claim('reach', all.every((x) => x.res[i].says === r.says), () => ({ unknown: own, of: expect[i], said: r.says, each: all.map((x) => x.res[i].says), far: un.far && [...un.far], gaps: un.gaps, config: l.automations, states: l.states, steps })); });
+}
 
 async function pairOf(h) {
   const items = Object.keys(h.automations), steps = stepsOf(h.steps), states = statesOf(h);
@@ -258,7 +288,11 @@ const part = (k) => new Promise((done) => {
   for (const sc of homes) {
     // (what follows something else there is a plain sensor here)
     Object.keys(Object.assign({}, sc.derived, sc.mqtt)).forEach((id) => { sc.states[id] = [id.startsWith('sensor.') ? '14' : 'off']; });
-    await pairOf(dress(sc));
+    const h = dress(sc);
+    rnd = veils;
+    await reachOf(h);
+    rnd = pairs;
+    await pairOf(h);
   }
   if (process.env.FB_CLAIMS_TELL) {
     const least = (l) => l.sort((a, b) => JSON.stringify(a).length - JSON.stringify(b).length);

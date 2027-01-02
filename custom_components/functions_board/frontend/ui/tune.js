@@ -1,4 +1,4 @@
-import { actEnts, actSummary, btn, canon, clockText, condIsGroup, condKind, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
+import { flowAsks, actEnts, actSummary, btn, canon, clockText, condIsGroup, condKind, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, lead, linkSets, P, pathKey, pinIndex, presetMatch, row, SEC_KIND, seg, settingPlan, stepCanMove, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLine, tuneLineParts, tuneOffered, tunePut, tuneSteps, tuneToggle, tuneUnit, sigMoved, tuneCarry, joinPart } from '../lib/index.js';
 import { tunePartSteps } from './tune/steps.js';
 import { tunePartDeploy } from './tune/deploy.js';
 import { tunePartFn } from './tune/fn.js';
@@ -56,7 +56,7 @@ export const tunePart = joinPart('tune', {
        (layout.panel.groups; with none, by component), linked values (pins with one link id are one control, said out of
        step when their values differ) and presets (layout.panel.presets: named values, put into the unsaved changes by
        Apply, so Try, Review and Save are as ever). S.pname: a preset being named ({ id: '' new, or its id }); S.preset:
-       the preset last applied (the Save step is named for it while the values still match it); S.add: the component
+       the preset last applied (Deploy's step is named for it while the function's changes are just those); S.add: the component
        Configure is adding values from.
        0.32.0 (Make this a setting): a value moved into a helper the automation reads (lib/setting.js), its control the
        helper's own value, changed live when let go (one Undo step each). S.mk: Make this a setting open ({ places,
@@ -245,7 +245,6 @@ export const tunePart = joinPart('tune', {
       S.keepMk = false;
       S.add = null;
       S.pname = null;
-      S.preset = null;
       this._tuneDraw();
     },
     // key: the one box it is the Tune tab of (none for the function's)
@@ -714,8 +713,8 @@ export const tunePart = joinPart('tune', {
     _tuneFoot() {
       const S = this._tuneState(), c = S.cur, foot = this._$.drawer.querySelector('.tfoot');
       if (!c || !foot || this._cmpOn()) return;
-      // (0.39.2) what isn't deployed is the function's: all of it is in the function's own Edit, which deploys it. One piece's Edit has that piece's, and
-      // saves it with the others
+      // (0.39.2) what isn't deployed is the function's: all of it is in the function's own Edit, and one piece's Edit has that piece's. (0.39.3) Either saves:
+      // the bar over the board is the one place that deploys
       this._draftSync();
       const mine = c.items.filter((t) => t.base), fn = c.mode === 'fn', all = this._draftOf(c.label), drafts = fn ? all : all.filter((t) => mine.includes(t)), items = mine.concat(drafts.filter((t) => !mine.includes(t))), named = fn;
       const changes = drafts.flatMap((t) => this._tuneChanges(t).map((x) => (named ? `${t.name}: ${x}` : x)));
@@ -735,7 +734,7 @@ export const tunePart = joinPart('tune', {
       const imp = open && S.imp && S.imp.read ? items.filter((t) => this._tuneChanges(t).length).map((t) => ({ t, i: this._impactFor(S.imp.read, [t.key], new Set(items.map((x) => x.key))) })).filter((x) => x.i.total) : [];
       const impLines = imp.map(({ t, i }) => `<li class="trimp" data-i="imp-${esc(t.key)}"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T('tune_imp', { name: t.name, names: i.users.slice(0, 4).map((u) => this._impactWho(u)).join(', ') + (i.users.length > 4 ? T('and_more', { n: i.users.length - 4 }) : '') }))}</span></li>`).join('');
       const review = n ? btn({ kind: 'text', act: 'tune-review', cls: 'tcount', icon: open ? 'mdi:chevron-down' : 'mdi:chevron-up', text: P('tune_n_changes', n) }).replace('<button ', `<button aria-expanded="${open}" `) : '';
-      this._put(foot, `${open ? `<ul class="trev" aria-label="${T('tune_rv_title')}">${changes.map((x, i) => `<li data-i="${i}">${esc(x)}</li>`).join('')}${impLines}</ul>` : ''}${pre}<div class="tfrow">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why ? `<span class="dreason" id="tunewhy">${why}</span>` : ''}${review}${this._tuneDone(!fn, !!why)}</div></div>`);
+      this._put(foot, `${open ? `<ul class="trev" aria-label="${T('tune_rv_title')}">${changes.map((x, i) => `<li data-i="${i}">${esc(x)}</li>`).join('')}${impLines}</ul>` : ''}${pre}<div class="tfrow">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why ? `<span class="dreason" id="tunewhy">${why}</span>` : ''}${review}${this._tuneDone(!!why)}</div></div>`);
       // what's been edited, marked where it is
       this._$.drawer.querySelectorAll('.tune [data-fp]').forEach((el) => {
         const at = el.dataset.fp.indexOf('|'), t = this._tuneItemOf(el.dataset.fp.slice(0, at)), f = t && this._tuneFieldOf(t, el.dataset.fp.slice(at + 1));
@@ -891,7 +890,7 @@ export const tunePart = joinPart('tune', {
         // (0.39.2) one set up through a form (a template, a group …): Home Assistant makes it of its settings in the sandbox, as saved (was) and as
         // edited. Where it can't be made of those alone (one whose value comes of what has been), it isn't part of this, and that is said (lost)
         if (t.kind === 'entry') {
-          const r = await this._ws({ type: 'functions_board/helper_with', entity_id: t.key, values: t.draft, fields: t.fields || (t.schema || []).map((f) => f.name) }, { optional: 'an integration from before 0.39.2 (updated, not restarted) can\'t try one', fallback: null });
+          const r = await this._ws({ type: 'functions_board/helper_with', entity_id: t.key, values: t.draft, fields: t.fields || flowAsks(t.schema) }, { optional: 'an integration from before 0.39.2 (updated, not restarted) can\'t try one', fallback: null });
           const h = r && r.helper, of = (x) => ({ rule: x.rule, reads: x.entities, all: !!(x.all || x.domains.length) });
           t.lost = !h;
           if (h) extras.push({ id: t.key, derived: of(h.edited), was: of(h.saved) });

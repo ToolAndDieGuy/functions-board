@@ -277,10 +277,10 @@ const look = async (page, name) => {
 const KEEP = '.drawer [data-act="tune-keep"]';
 async function deployIt(page, { again = true } = {}) {
   if (!await fbq(page, KEEP).count()) { await fbq(page, '.drawer [data-act="tune-save"]').click(); return; }
-  const k = await el(page, (b) => b._tune.cur.items[0].key);
+  const k = await el(page, (b) => (b._dw.state.fn ? '@fn' : b._tune.cur.items[0].key));
   await fbq(page, KEEP).first().click();
   await fbq(page, '.dftbar [data-act="tune-save"]').click();
-  if (again && await fbq(page, '.modal [data-act="dft-go"]').count() === 0) await el(page, (b, id) => { const n = b._model && b._model.nodes.get(id); if (n) b._openTune(n); }, k);
+  if (again && await fbq(page, '.modal [data-act="dft-go"]').count() === 0) await el(page, (b, id) => { if (id === '@fn') return b._openFnTune(); const n = b._model && b._model.nodes.get(id); if (n) b._openTune(n); }, k);
 }
 
 module.exports = { deployIt, GARAGE, imported, el, pauseOf, onBoard, stepNamed, toastSaid, holds, repScanned, store, regEntry, regWhenThere, hasLabel, tline, stepAct, stepMenu, api, missWhileAway, sawBoth, shown, addPiece, rows, rowWith, card, openImport, addAuto, editBox, twinUnits, tuneRace, saveFaults, verSetup, writesNaming, writesSince, goMakeActive, autoAt, yamlAt, repNew, catOf, labelNamed, said, GLO, GLO_PATH, toastOf, tops, delGarage, chkNamed, look, seen };

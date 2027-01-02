@@ -223,7 +223,7 @@ test('0.39.2 a piece deleted in a function waits for Deploy: marked, kept over a
   await fbq(page, '.drawer .tune').waitFor({ timeout: 8000 });
   await el(page, (b) => b._closeDrawer());
   const text = await del(page, K);
-  check('0.39.2 the dialog says it stays until Deploy', /It stays at home until you press Deploy/.test(text), text);
+  check('0.39.2 the dialog says it stays until Deploy', /It stays at home until the function's changes are deployed/.test(text), text);
   await until(() => (kept(fake) === K ? true : null), 5000).catch(() => null);
   check('0.39.2 it is at home still, marked as to be deleted, and the bar counts it', !!fake.autos.fbfb_dawn && kept(fake) === K && (await tags(page)).join() === K + ' To be deleted' && await bar(page) === '1 change not deployed', { tags: await tags(page), bar: await bar(page) });
   await page.reload();
@@ -245,7 +245,8 @@ test('0.39.2 a piece deleted in a function waits for Deploy: marked, kept over a
   check('0.39.2 See what changes: newly broken without it', ph === 'done' && /^Newly broken/.test(v[0] || ''), { ph, v });
   const asked = () => fake.calls.filter((c) => c.type === 'functions_board/item_delete');
   page.allowFail.push(/item_delete/);
-  await fbq(page, '.cmpf [data-act="tune-save"]').click();
+  await fbq(page, '.cmpf [data-act="cmp-back"]').click();
+  await fbq(page, '.dftbar [data-act="tune-save"]').click();
   check('0.39.2 ... nothing is deleted until that is answered', asked().length === 0);
   await fbq(page, '.modal [data-act="dft-go"]').click();
   // (the fake has no engine to delete with: deleted, undone and done again is tests/core/delete.test.js)
@@ -266,7 +267,7 @@ test('0.39.2 a piece to be deleted is kept after all with what was edited of it;
   check('0.39.2 kept after all, its edit is there as before', !!row && !row.gone && /^22:00/.test(row.at), row);
   await el(page, (b) => { b._tuneDiscard(true); b._closeDrawer(); });
   const text = await del(page, AT);
-  check('0.39.2 the dialog of one that can\'t be undone says so', /Once you press Deploy, this can't be undone/.test(text), text);
+  check('0.39.2 the dialog of one that can\'t be undone says so', /Once it is deployed, this can't be undone/.test(text), text);
   await tried(page);
   await fbq(page, '.dftbar [data-act="tune-save"]').click();
   const ask = await fbq(page, '.modal').innerText().catch(() => '');
@@ -291,13 +292,17 @@ test('0.39.2 one automation is saved with the function\'s changes, and only the 
   check('0.39.2 ... nor does Compare, opened from there', cmp.main === 'Save' && !/deploy/i.test(cmp.all), cmp);
   await fbq(page, '.drawer [data-act="tune-keep"]').click();
   const after = await el(page, (b) => ({ open: b._dw.is('tune'), toast: b._$.toast.textContent }));
-  check('0.39.2 Save puts it with the function\'s others and goes back to the board, where the line over it has Deploy', !after.open && /They go live when you press Deploy/.test(after.toast) && /2 changes not deployed/.test(await bar(page)) && await fbq(page, '.dftbar [data-act="tune-save"]').isEnabled() && !/^22/.test(fake.autos.fbfb_dusk.triggers[0].at), { after, bar: await bar(page) });
+  check('0.39.2 Save puts it with the function\'s others and goes back to the board, where the line over it has Deploy', !after.open && /They go live when you deploy it/.test(after.toast) && /2 changes not deployed/.test(await bar(page)) && await fbq(page, '.dftbar [data-act="tune-save"]').isEnabled() && !/^22/.test(fake.autos.fbfb_dusk.triggers[0].at), { after, bar: await bar(page) });
   await el(page, (b) => b._openFnTune()); await until(() => el(page, (b) => (b._tune.cur && b._tune.cur.mode === 'fn' && b._$.drawer.querySelector('.tfoot .tcount')) ? true : null), 8000);
   const fn = await foot();
-  check('0.39.2 the function\'s own Edit has all of them, and Deploy', fn.main === 'Deploy' && /2 changes/.test(fn.n), fn);
+  check('0.39.3 the function\'s own Edit has all of them, and Save', fn.main === 'Save' && !/\bdeploy\b/i.test(fn.all) && /2 changes/.test(fn.n), fn);
   await el(page, (b) => b._closeDrawer());
   await fbq(page, '.dftbar [data-act="dft-see"]').click(); await compared(page).catch(() => null);
-  check('0.39.2 ... and so has Compare from the line over the board', (await foot()).main === 'Deploy', await foot());
+  const seen = await foot();
+  check('0.39.3 Compare from the line over the board has no button of its own for it', seen.main === '' && !/\bdeploy\b/i.test(seen.all), seen);
+  await fbq(page, '.cmpf [data-act="cmp-back"]').click();
+  const back = await el(page, (b) => ({ open: !!b._dw.state, on: b._$.dftbar.getBoundingClientRect().height > 0 }));
+  check('0.39.3 ... and goes back to the board, where Deploy is', !back.open && back.on && await fbq(page, '.dftbar [data-act="tune-save"]').isVisible(), back);
   await end(ctx, fake);
 });
 test.afterAll(() => done());

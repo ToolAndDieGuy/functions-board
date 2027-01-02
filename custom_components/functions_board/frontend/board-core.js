@@ -1,4 +1,4 @@
-import { actionMap, ago, applyChanges, Bench, Judge, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drafts, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText } from './lib/index.js';
+import { actionMap, ago, applyChanges, Bench, Judge, BoardSync, btn, CAPTURE_KEY, cleanLayout, Clock, cssColor, Drafts, Drawer, EditorWatch, errText, esc, helpBtn, HomeSnapshots, humanize, identify, isRule, isWrite, JobCache, labelsGone, LANG, layRun, Link, morph, OFF_LIMIT, Offload, P, REC_IDLE_MS, Recorder, regSig, RENDER_SECS, routeRun, SAME_ORIGIN, setDomains, setLang, Store, STORE, STYLE, T, uid, VER_OK_ACTS, VERSION, WARM_MS, Writer, setTimes, timeText, workedFor } from './lib/index.js';
 
 let REG = null;
 // what the script domain does itself: every other action of it is a script's own
@@ -265,7 +265,16 @@ export class FunctionsBoard extends HTMLElement {
     _ws(msg, o) { this._readOnly({ ws: msg }); return this._ha.ask(msg, o); }
     // a view's HTML put on the page by updating what's there (0.10.0, morph() in the library section): what has
     // focus, a scrolled place and the elements still there stay
-    _put(el, html) { morph(el, html); }
+    _put(el, html) { morph(el, html); if (html.includes('data-since="')) this._workedOn(); }
+    // (0.39.3) what is being worked on says for how long already (lib/kit.js: working), for as long as any of it is in sight
+    _workedOn() {
+      if (this._clock.has('working')) return;
+      this._clock.every('working', 1000, () => {
+        const l = [...this.shadowRoot.querySelectorAll('[data-since]')].filter((x) => x.offsetParent);
+        if (!l.length) this._clock.cancel('working');
+        l.forEach((x) => { x.textContent = workedFor(+x.dataset.since); });
+      });
+    }
     _api(method, path, body, o) { this._readOnly({ api: [method, path, body] }); return this._ha.api(method, path, body, o); }
     // (0.22.0: _ws, _api and _svc only ask; a change goes through the write gateway, this._w)
     // a change set for an undo step (0.22.0): every write made through it recorded with what was there before

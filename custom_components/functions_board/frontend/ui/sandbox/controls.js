@@ -378,16 +378,18 @@ export const sandboxPartControls = {
       }
       return false;
     },
+    // → whether it was done: false where nothing answered, or the sandbox is another by now. Whoever goes on from it, or says what came of it, asks
     async _sbxDo(fn, keepHist) {
       const g = this._sbx;
-      if (!g || g.busy) return;
+      if (!g || g.busy) return false;
       if (!keepHist) g.hist = null;
-      g.failed = null;
+      g.failed = null; g.noHist = false;
       g.busy = true;
       this._renderSbx();
       const from = g.eng.seq, step0 = g.rec.steps.length;
-      try { await fn(g.eng); } catch (e) { this._sbxFailed(g, e); g.rec.steps.length = step0; } finally { g.busy = false; }
-      if (this._sbx !== g) return;
+      let done = true;
+      try { await fn(g.eng); } catch (e) { done = false; this._sbxFailed(g, e); g.rec.steps.length = step0; } finally { g.busy = false; }
+      if (this._sbx !== g) return false;
       // everything one thing you did set off is one flow, played on the board step by step; it knows which of your
       // steps it was (for going back to before it) and says in a sentence what came of it (0.11.2)
       const act = { a: from + 1, b: g.eng.seq, step0 };
@@ -398,6 +400,7 @@ export const sandboxPartControls = {
       this._renderSbx();
       this._refreshStates();
       if (act.b >= act.a) this._sbxLight(act.a, true);
+      return done;
     },
     // no answer from where it is played (0.39.0b16: the integration's own process, bench/): said where the sandbox's questions are, until the
     // next thing done. What was asked for wasn't done

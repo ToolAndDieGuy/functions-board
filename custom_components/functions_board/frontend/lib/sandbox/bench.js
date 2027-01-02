@@ -12,7 +12,7 @@
 //          made up, or that was kept with a check, isn't one of those, whatever it looks like: only what this has seen to be the home's is (mine)
 //   steps  or a plan (scenario.py follows it), the answers the person gave, and how much of the log is here already
 // What is asked in one turn of the page goes in one message, so scenarios played side by side share a round trip.
-import { ENTITY_RE } from '../constants.js';
+import { ENTITY_RE, canon } from '../constants.js';
 import { T } from '../i18n.js';
 
 // (0.39.0b16) a message of more than 4 MB ends the page's connection to Home Assistant, whatever it was for: what is asked is told in messages well
@@ -20,6 +20,22 @@ import { T } from '../i18n.js';
 const HOME_MS = 300000, HOME_MOVED = 400, BATCH = 64, BYTES = 1300000, MOST = 3900000; // (a character is 3 bytes at most)
 const sizeOf = (x) => { const s = JSON.stringify(x); return s.length * 3 > MOST ? new TextEncoder().encode(s).length : s.length; };
 export const benchId = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+
+// (0.39.3) a recorded change is all that a thing was then, so a day of a thermostat says its list of modes a thousand times. Each says what of it is another than in the one
+// before it (attrs, and less: what is gone), with like: 1; the bench puts it together again (child.py whole_steps). A day is a tenth of what it was, each time it is played
+export function packed(what) {
+  if (!what.steps) return what;
+  const last = new Map();
+  return Object.assign({}, what, { steps: what.steps.map((s) => {
+    if (s.do !== 'set' || !s.whole || !s.recorded) return s;
+    const was = last.get(s.id), now = s.attrs || {};
+    last.set(s.id, now);
+    if (!was) return s;
+    const less = Object.keys(was).filter((k) => !(k in now)), out = Object.assign({}, s, { attrs: Object.fromEntries(Object.entries(now).filter(([k, v]) => !(k in was) || (was[k] !== v && canon(was[k]) !== canon(v)))), like: 1 });
+    if (less.length) out.less = less;
+    return out;
+  }) });
+}
 
 export class Bench {
   // o: { ask({ home, sets, plays }) → Promise<{ plays: [what each came to], past: { a set: what led up to it } }>, states() → the home's states as the page has them }
@@ -49,7 +65,7 @@ export class Bench {
     return s;
   }
   // one scenario: { steps | plan, answers, sid, have } on a set → what came of it. What couldn't be done there is thrown, in Home Assistant's words
-  play(set, what) { return new Promise((res, rej) => { this.wait.push({ set, what, res, rej }); if (this.wait.length === 1) Promise.resolve().then(() => this._turn()).then(() => this._send()); }); }
+  play(set, what) { return new Promise((res, rej) => { this.wait.push({ set, what: packed(what), res, rej }); if (this.wait.length === 1) Promise.resolve().then(() => this._turn()).then(() => this._send()); }); }
   // (all that is made up in one turn: a microtask or two later than the first of it)
   async _turn() { for (let i = 0; i < 12; i++) await null; }
   _send() {
