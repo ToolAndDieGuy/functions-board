@@ -667,3 +667,15 @@ async def test_a_helper_as_it_would_be_saved(hass: HomeAssistant, host: Host) ->
         is_[side] = [str(r.get("r")) for r in out["rendered"]]
     assert is_ == {"saved": [hass.states.get(eid).state for eid in edits], "edited": ["90", "off", "30.0", "on"]}
     assert was == {eid: dict(e.options) for eid, e in entries.items()} and hass.states.get("sensor.late").state == "19"
+
+
+async def test_a_recorded_day_told_in_short(hass: HomeAssistant, host: Host) -> None:
+    """(0.39.3) Each recorded change told as what of it is another than in the one before it comes to the same as all of it told."""
+    auto = {"triggers": [{"trigger": "state", "entity_id": "climate.hall"}], "actions": [{"action": "notify.x", "data": {"message": "{{ trigger.to_state.state }} {{ state_attr('climate.hall', 'fan_mode') }} {{ state_attr('climate.hall', 'current_temperature') }} {{ state_attr('climate.hall', 'hvac_action') }}"}}]}
+    start = {"climate.hall": {"state": "heat", "attributes": {"fan_mode": "auto", "current_temperature": 20, "hvac_action": "idle"}, "recorded": True}}
+    had = {"do": "set", "id": "climate.hall", "whole": True, "recorded": True, "whose": 0}
+    full = [{**had, "state": "heat", "attrs": {"fan_mode": "on", "current_temperature": 20, "hvac_action": "idle"}}, {**had, "state": "heat", "attrs": {"fan_mode": "on", "current_temperature": 21}}, {**had, "state": "off", "attrs": {"fan_mode": "on", "current_temperature": 21}}]
+    short = [full[0], {**had, "state": "heat", "attrs": {"current_temperature": 21}, "like": 1, "less": ["hvac_action"]}, {**had, "state": "off", "attrs": {}, "like": 1}]
+    (a, b) = await host.play("h", {"s": a_set({"automation.tell": auto}, start)}, [{"set": "s", "steps": full}, {"set": "s", "steps": short}])
+    said = [e["data"]["message"] for e in a["log"] if e["kind"] == "call"]
+    assert said == ["heat on 20 idle", "heat on 21 None", "off on 21 None"] and a["log"] == b["log"]

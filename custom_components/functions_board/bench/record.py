@@ -31,6 +31,7 @@ from homeassistant.helpers.trace import TraceElement, trace_id_cv, trace_path_ge
 from jinja2.runtime import Context, missing
 
 from .clock import Clock
+from .marks import FIXED, LISTS
 from .turns import Telling
 from .unsure import CHANGED, DOING, HELD, MORE, NEVER, REPORTED, SOMEONE, TIMES, UPDATED, WHICH, Unsure, Watched, Whose
 
@@ -63,13 +64,8 @@ OWN_EVENTS = {
 # a condition that is a step of its own, wherever one is asked; what it is made of is told with it
 STEP = re.compile(r"^condition/\d+$|/choose/\d+/conditions/\d+$|/if/condition/\d+$|/(while|until)/\d+$")
 LOOKED = re.compile(r"/entity_id/(\d+)$")
-FIXED = {"friendly_name", "icon", "entity_picture", "device_class", "state_class", "unit_of_measurement", "supported_features", "supported_color_modes", "attribution",
-         "options", "min", "max", "step", "min_temp", "max_temp", "min_humidity", "max_humidity", "target_temp_step", "percentage_step", "editable", "id", "assumed_state",
-         "min_color_temp_kelvin", "max_color_temp_kelvin", "initial", "pattern", "restore", "has_date", "has_time", "code_format", "code_arm_required"}
-# ... those of them that may be too long to have been kept (the rest are a word or a number, and one that isn't there isn't)
+# what one is set up with (marks.py) that may be too long to have been kept (the rest are a word or a number, and one that isn't there isn't)
 LONG = {"options", "entity_picture", "attribution", "pattern"}
-LISTS = re.compile(r"(^|_)(modes|list|options|sources)$")
-
 
 # what reading leaves behind (Record)
 EVIDENCE = ("seen", "reads", "absent", "leaned", "unanswered", "since")

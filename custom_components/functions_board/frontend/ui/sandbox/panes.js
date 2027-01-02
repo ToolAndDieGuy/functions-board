@@ -1,5 +1,5 @@
 // part: sandbox (ui/sandbox.js, which joins its files): the sandbox's tabs: the timeline, the states, Explore, coverage.
-import { attrOnly, attrsText, btn, condText, effectOf, esc, fmtDur, fmtDurLong, newsOf, P, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText } from '../../lib/index.js';
+import { attrOnly, attrsText, btn, condText, effectOf, esc, fmtDur, fmtDurLong, newsOf, P, sbxCoverage, shorten, T, toList, unhtml, tlFromSandbox, timeText, working } from '../../lib/index.js';
 
 export const sandboxPartPanes = {
     // (0.39.0b3) attributes of an entity as Home Assistant words them ("Fan mode → On"), and a recorded change in words after
@@ -72,11 +72,11 @@ export const sandboxPartPanes = {
       const ask = d.querySelector('.sbask');
       // a run paused (step-through or a breakpoint): Step, or Continue
       const paused = [...eng.paused.keys()].map((lid) => eng.log.find((e) => e.id === lid)).filter(Boolean);
-      if (ask) ask.innerHTML = (g.failed ? `<div class="sbq sbfail" role="alert"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span>${esc(T('sbx_bench_no', { e: g.failed }))}</span><button class="chip" data-act="sbx-reset">${T('sbx_reset_t')}</button></div>` : '')
+      if (ask) this._put(ask, (g.wait ? `<div class="sbq" role="status">${working(T('sbx_hist_wait'), g.wait)}</div>` : '') + (g.failed ? `<div class="sbq sbfail" role="alert"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span>${esc(T('sbx_bench_no', { e: g.failed }))}${g.noHist ? ' ' + T('sbx_hist_no') : ''}</span><button class="chip" data-act="sbx-reset">${T('sbx_reset_t')}</button></div>` : '')
         + paused.map((e) => `<div class="sbq sbpause"><ha-icon icon="mdi:pause-circle-outline"></ha-icon><span><b>${esc(this._boxName(e.key))}</b> · ${esc(e.text)}</span><button class="chip" data-act="sbx-stepone" data-id="${e.id}">${T('sbx_step')}</button><button class="chip" data-act="sbx-continue">${T('sbx_continue')}</button></div>`).join('')
         + g.asks.map((a, i) => `<div class="sbq"><ha-icon icon="mdi:account-question-outline"></ha-icon><span>${esc(a.q.text)}</span>${a.q.value
         ? `<input class="sbav" data-i="${i}" aria-label="${T('sbx_value')}"><button class="chip" data-act="sbx-ans" data-i="${i}">${T('sbx_use')}</button>`
-        : `<button class="chip" data-act="sbx-ans" data-i="${i}" data-v="1">${T('sbx_true')}</button><button class="chip" data-act="sbx-ans" data-i="${i}" data-v="0">${T('sbx_false')}</button>`}</div>`).join('');
+        : `<button class="chip" data-act="sbx-ans" data-i="${i}" data-v="1">${T('sbx_true')}</button><button class="chip" data-act="sbx-ans" data-i="${i}" data-v="0">${T('sbx_false')}</button>`}</div>`).join(''));
       // the last few things you did, to do again; and Undo (0.11.2)
       const rec = d.querySelector('.sbrec');
       if (rec) {
@@ -197,7 +197,7 @@ export const sandboxPartPanes = {
       const nChecks = this._checksOf(this._data.ui.current).length;
       const head = `<div class="sbsf"><button class="chip" data-act="sbx-cov-run"><ha-icon icon="mdi:refresh"></ha-icon>${T('sbx_cov_go')}</button><label class="sbcb"><input type="checkbox" class="sbcovmine"${g.covMine ? ' checked' : ''}>${T('sbx_cov_mine')}</label></div>`;
       if (!g.cov) { this._put(box, head + `<p class="muted pad">${esc(nChecks ? P('sbx_cov_about', nChecks) : T('sbx_cov_none'))}</p>`); return; }
-      if (g.cov.running) { this._put(box, head + `<p class="muted pad">${T('sbx_cov_running')}</p>`); return; }
+      if (g.cov.running) { this._put(box, head + `<p class="muted pad">${working(T('sbx_cov_running'))}</p>`); return; }
       const list = this._sbxCovList(), by = new Map();
       list.forEach((x) => { if (!by.has(x.id)) by.set(x.id, []); by.get(x.id).push(x); });
       const mark = (x) => (x.kind === 'cond' ? (x.t && x.f ? ['ok', T('sbx_cov_both')] : x.t ? ['part', T('sbx_cov_true')] : x.f ? ['part', T('sbx_cov_false')] : ['no', T('sbx_cov_never')]) : x.hit ? ['ok', T('sbx_cov_hit')] : ['no', T('sbx_cov_never')]);

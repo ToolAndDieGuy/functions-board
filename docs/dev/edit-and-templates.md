@@ -102,8 +102,9 @@
   - *Deploy asks* only for what is known to be bad: a saved check already tried on just these changes that newly breaks (`_cmpBreaks`), or a delete that Undo can't take back (`_draftNow`).
     It never waits for an answer. (The maintainer's: a screen to confirm every time would annoy.)
   - *Template Studio* has **See what changes** and **Save**, both `_twDrafted`.
-  - **Deploy is the function's, and only the function's** (the maintainer's). One part's Edit, and Compare opened from it or from Template Studio (`_cmpOne`), have **Save**
-    (`tune-keep`, `_tuneKept`): the draft is kept, the drawer closes, and the bar has Deploy. One function draws the button for both (`_tuneDone(one, off)`), so a third screen that
+  - **Deploy is one button, on the bar over the board** (the maintainer's, asked for three times; 0.39.3). Edit, the function's own too, and Compare have **Save** (`tune-keep`, `_tuneKept`): the draft
+    is kept, the drawer closes, and the bar is there. Compare opened from the bar (`_cmp.bar`) has only the way back to it. `_tuneDone(off)` draws Save for all of them, and a static rule holds the button, and the
+    word for it in every text, to the bar. A new screen that
     shows an edit asks it. One part's Edit counts and lists that part's changes alone. What was tried in Edit's foot stands for the bar's Deploy too: `_cmpPreSig` goes by the
     changes, not by the screen, so the question before a Deploy that breaks a check doesn't depend on where it is pressed.
 - **Tune panel** (0.24.0, `ui/tune.js` and `ui/tune/`: a function's own settings, one setting, steps; part `tune`, owns `_tune`): a drawer (mode `tune`) over a list of items

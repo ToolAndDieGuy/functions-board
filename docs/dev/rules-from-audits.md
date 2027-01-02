@@ -303,3 +303,8 @@ Earlier ones are with the thing they are about.
   a condition that comes out the same either way is as sure as ever, and any other is "can't tell". What the recorder has a row of was a change.
 - **A template an hour longer came out as "can't tell"** (0.39.2, found at a real home). When the sun next rises was worked out from when its recorded state changed, which is minutes off, and the rest of what it says was not known at all.
   → **What Home Assistant can work out at any moment (the sun, a schedule) is asked of it, never read back from what it led to.**
+- **Nearly everything came out as "can't tell", after three minutes** (0.39.3, a real home, and an outside audit of 0.39.3b1 that found the same fault from the other side: both of its findings real). What Home Assistant doesn't record was
+  dealt with in three places, each with a list of its own, and one of them knew nothing of what is left out of everything (`attribution`, `restored`, `supported_features`). → **One rule for what is set up and doesn't change by itself** (`marks.py is_setup`, `Home.made`), **and one for what nobody can
+  say** (`Home.untold`), for how a thing begins and for every recorded change after that. And one unknown thing anywhere cost the verdict of everything. → **What isn't known costs what it can reach, and nothing else** (`known.js unknownReach`, by `fnmap.js touchedBy`; where that can't be read it reaches all).
+  The three minutes were a wait for the recorder's next commit, up to five seconds at each look at the past. → **Only a question about a moment ago waits for what is being written** (`COMMITTED`).
+  The other finding: a replay that got no answer went on to count and compare. → **`_sbxDo` says whether it was done, and whoever goes on from it asks.**

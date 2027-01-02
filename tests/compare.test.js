@@ -551,4 +551,34 @@ const by = (id) => C.SCENARIOS.find((s) => s.id === id);
     check('0.39.0b12 (B11) a webhook opened to GET: earlier GET calls weren\'t recorded, with and without a call that was', opened(hook(['POST']), hook(['POST', 'GET'])) === 'opened:GET/0' && opened(hook(['POST']), hook(['POST', 'GET']), 1) === 'opened:GET/1', [opened(hook(['POST']), hook(['POST', 'GET'])), opened(hook(['POST']), hook(['POST', 'GET']), 1)]);
     check('0.39.0b12 (B11) ... narrowed, or the default written out, nothing new is asked; another way altogether, or devices outside the home let in, is', opened(hook(['POST', 'GET']), hook(['POST'])) === '/0' && opened(hook(null), hook(['put', 'POST'])) === '/0' && opened(hook(['POST']), hook(['PUT'])) === 'opened:PUT/0' && opened(hook(null), hook(null, { local_only: false })) === 'opened:far/0', [opened(hook(['POST', 'GET']), hook(['POST'])), opened(hook(null), hook(['put', 'POST'])), opened(hook(['POST']), hook(['PUT'])), opened(hook(null), hook(null, { local_only: false }))]);
   }
+  // 0.39.3: one thing that isn't known costs the rules it can reach their answer, and the others keep theirs
+  {
+    const at = L.localAt(Date.parse('2026-01-12T12:00:00Z'), [5, 0], C.ZONE), rec = (state, attributes = {}) => ({ state, attributes, recorded: true }), st = { 'counter.a': rec('3'), 'light.a': rec('off'), 'light.b': rec('off'), 'binary_sensor.door': rec('off') };
+    const say = { id: 'automation.say', cfg: { triggers: [{ trigger: 'time', at: '05:05' }], actions: [{ action: 'counter.decrement', target: { entity_id: 'counter.a' } }, { condition: 'numeric_state', entity_id: 'counter.a', below: 9 }, { action: 'light.turn_on', target: { entity_id: 'light.b' } }] } };
+    const lamp = (wait) => ({ id: 'automation.lamp', cfg: { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }, { delay: { minutes: wait } }, { action: 'light.turn_off', target: { entity_id: 'light.a' } }] } });
+    const ruleA = { k: 'atmost', id: 'light.a', is: 'on', secs: 3600 }, ruleB = { k: 'atmost', id: 'light.b', is: 'on', secs: 36000 }, o = opts(st);
+    const steps = [{ op: 'advance', ms: 6e5 }, { op: 'set', id: 'binary_sensor.door', state: 'on' }, { op: 'advance', ms: 3 * 36e5 }];
+    const ck = (expect) => ({ id: 'h', name: '', at, start: st, items: ['automation.say', 'automation.lamp'], steps, answers: [], expect });
+    const two = async (expect, wait) => L.cmpPut(ck(expect), await L.cmpRun(ck(expect), o, { items: [say, lamp(30)] }), await L.cmpRun(ck(expect), o, { items: [say, lamp(wait)] }));
+    const a = await two([ruleA], 90), both = await two([ruleA, ruleB], 90), calm = await two([ruleA], 40);
+    check('0.39.3 a rule that what isn\'t known can\'t reach has its answer: broken by the edit, or kept', a.saved.gaps.length > 0 && a.outcome === 'broken' && calm.outcome === 'same' && calm.same === false && !calm.unsure, [a.saved.gaps, a.outcome, calm.outcome, calm.same, calm.unsure]);
+    check('0.39.3 ... and one it can reach has none', both.rows.map((r) => r.outcome).join() === 'broken,cant', both.rows.map((r) => r.outcome));
+    const none = await two([ruleA], 30);
+    check('0.39.3 ... two versions that come to the same aren\'t called that while part of what was gone by isn\'t known', none.same === null && none.outcome === 'same', [none.same, none.outcome]);
+    // what the recorder hasn't is held to the same
+    const late = (one, id) => { const r = L.cmpUnknown(Object.assign({}, one, { rows: one.rows.map((x) => Object.assign({}, x)) }), [{ id, never: true }]); return [r.outcome, r.unknown.some((u) => u.id === id)].join(); };
+    check('0.39.3 what wasn\'t recorded: the rule it can reach can\'t be told, one that is broken all the same is, and the others keep theirs; it is said either way', late(calm, 'binary_sensor.door') === 'cant,true' && late(calm, 'sensor.other') === 'same,true' && late(a, 'binary_sensor.door') === 'broken,true', [late(calm, 'binary_sensor.door'), late(calm, 'sensor.other'), late(a, 'binary_sensor.door')]);
+    const bare = await two([], 40), b1 = L.cmpUnknown(Object.assign({}, bare), [{ id: 'sensor.other', never: true }]), b2 = L.cmpUnknown(Object.assign({}, bare), [{ id: 'binary_sensor.door', never: true }]);
+    check('0.39.3 with no rule at all, what the edit does differently is the answer where that is out of its reach', b1.outcome === null && !!b1.first && b2.outcome === 'cant', [b1.outcome, b2.outcome]);
+    const held = (expect) => L.runCheck(ck(expect), Object.assign({}, o, { items: [say, lamp(30)] })), c1 = await held([ruleA]), c2 = await held([ruleA, ruleB]);
+    check('0.39.3 a saved check is answered where all it expects is out of the reach of what isn\'t known, and else says what that is', c1.says === 'pass' && !c1.unsure && c1.gaps.length > 0 && c2.says === 'cant' && !!c2.unsure, [c1.says, c1.unsure, c2.says, c2.unsure]);
+    // (a question nobody answered, or a run that was cut off, reaches everything)
+    check('0.39.3 ... what isn\'t about a thing by name reaches all of it', L.unknownReach(c1.eng, [], [{ why: 'halted' }]) === null && L.unknownReach(c1.eng, [], [{ why: 'answer', what: 'x.y' }]) === null && L.unknownReach(c1.eng, [], []).size === 0);
+  }
+  // 0.39.3: a recorded day as it is sent: each change as what of it is another
+  {
+    const set = (attrs, state = 'heat') => ({ do: 'set', id: 'climate.a', state, attrs, whole: true, recorded: true }), much = { modes: ['a', 'b'], t: 1, x: 2 };
+    const got = L.packed({ steps: [set(much), { do: 'advance', ms: 5 }, set({ modes: ['a', 'b'], t: 2 }), { do: 'set', id: 'climate.a', state: 'off', attrs: {} }, set({ modes: ['a', 'b'], t: 2 }, 'off')] }).steps;
+    check('0.39.3 a recorded change is sent as what of it is another than in the one before', JSON.stringify(got.map((s) => [s.attrs, s.like, s.less])) === JSON.stringify([[much, undefined, undefined], [undefined, undefined, undefined], [{ t: 2 }, 1, ['x']], [{}, undefined, undefined], [{}, 1, undefined]]), got);
+  }
 })();

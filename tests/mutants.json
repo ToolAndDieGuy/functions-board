@@ -17544,8 +17544,8 @@
  {
   "name": "compare: an old answer stays while the new one is worked out",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "      c.sig = sig; c.ones = []; c.i = 0; c.n = 0; c.note = null; c.err = '';\n      c.phase = this._tuneNow().dirty.length ? 'run' : 'clean';\n",
-  "replace": "      c.sig = sig; c.note = null; c.err = '';\n      if (!this._tuneNow().dirty.length) c.phase = 'clean';\n",
+  "find": "      c.sig = sig; c.ones = []; c.i = 0; c.n = 0; c.note = null; c.err = '';",
+  "replace": "      c.sig = sig; c.note = null; c.err = ''; if (c.ones.length) return;",
   "suite": "board-compare",
   "only": "0.39.0 Compare: what breaks",
   "expect": "the old one goes at once"
@@ -17589,8 +17589,8 @@
  {
   "name": "compare: what isn't recorded isn't said",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "H.inputs.filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes').forEach(",
-  "replace": "[].forEach(",
+  "find": "const unk = H.inputs.filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes')",
+  "replace": "const unk = [].filter((id) => id !== 'sun.sun' && h.known[id] !== 'yes')",
   "suite": "board-compare",
   "expect": "recorded only from later on",
   "only": "0.39.0 Compare on recorded history"
@@ -22938,8 +22938,8 @@
  {
   "name": "compare: broken all along with nothing changed in it is nothing to try it on (0.39.0b9)",
   "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "if ((r.unknown.length || r.unsure) && r.outcome !== 'broken') r.outcome = 'cant';",
-  "replace": "if (r.unknown.length || r.unsure || !h.n) r.outcome = 'cant';",
+  "find": "      cmpUnknown(r, unk);\n",
+  "replace": "      cmpUnknown(r, unk); if (!h.n) r.outcome = 'cant';\n",
   "suite": "board-compare",
   "only": "Compare on history with no change in it",
   "expect": "on all day, with at most a minute allowed: already broken"
@@ -25134,8 +25134,8 @@
  {
   "name": "rule: the page's number of answers may differ (0.39.0b11, U01)",
   "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
-  "find": "export const ANSWERS = 12;",
-  "replace": "export const ANSWERS = 13;",
+  "find": "ANSWERS = 13;",
+  "replace": "ANSWERS = 14;",
   "suite": "static",
   "expect": "the number of the sandbox's answers is the same"
  },
@@ -29418,8 +29418,8 @@
  {
   "name": "led up: ... nor one the recorder leaves out (0.39.0b16)",
   "file": "custom_components/functions_board/bench/play.py",
-  "find": "            self.stage.rec.unkept[eid] = {MORE} if unkept is None else {k for k in unkept if k not in attrs}\n",
-  "replace": "            self.stage.rec.unkept[eid] = set()\n",
+  "find": "self.stage.rec.unkept[eid] = {MORE} if unkept is None else self.stage.home.untold(eid, state, unkept, attrs)",
+  "replace": "self.stage.rec.unkept[eid] = set()",
   "suite": "start",
   "expect": "an attribute the recorder leaves out isn"
  },
@@ -29490,8 +29490,8 @@
  {
   "name": "led up: what is on its way to the recorder isn't waited for (0.39.0b16)",
   "file": "custom_components/functions_board/pastevents.py",
-  "find": "    if (waits := get_instance(hass).async_get_commit_future()) is not None:",
-  "replace": "    if (waits := None) is not None:",
+  "find": "(waits := get_instance(hass).async_get_commit_future()) is not None:",
+  "replace": "(waits := None) is not None:",
   "suite": "backend",
   "expect": "test_what_led_up_to_a_moment"
  },
@@ -30614,21 +30614,12 @@
   "only": "a recorded day with much in it"
  },
  {
-  "name": "Edit: one automation is deployed by itself (0.39.2)",
+  "name": "Edit: it has Deploy (0.39.3)",
   "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
-  "find": "return btn(one ? Object.assign(o",
-  "replace": "return btn(false ? Object.assign(o",
+  "find": "act: 'tune-keep', text: T('tw_keep'), disabled: off",
+  "replace": "act: 'tune-save', text: 'Deploy', disabled: off",
   "suite": "board-deploy",
   "expect": "one automation's Edit has Save",
-  "only": "one automation is saved"
- },
- {
-  "name": "Compare: one automation's has Deploy (0.39.2)",
-  "file": "custom_components/functions_board/frontend/ui/compare.js",
-  "find": "return !!c && (!!c.from || c.key !== '@fn');",
-  "replace": "return !!c && !!c.from;",
-  "suite": "board-deploy",
-  "expect": "nor does Compare, opened from there",
   "only": "one automation is saved"
  },
  {
@@ -30679,5 +30670,174 @@
   "replace": "LOOKED = 20,",
   "suite": "explore",
   "expect": "0.39.3 reach: after some thirty scenarios of its own"
+ },
+ {
+  "name": "Compare: from the bar it has a button of its own (0.39.3)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "${c.bar ? '' : this._tuneDone(",
+  "replace": "${this._tuneDone(",
+  "suite": "board-deploy",
+  "expect": "Compare from the line over the board has no button",
+  "only": "one automation is saved"
+ },
+ {
+  "name": "Compare: from the bar it goes back to Edit (0.39.3)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "if (bar) { this._closeDrawer(); return; }",
+  "replace": "",
+  "suite": "board-deploy",
+  "expect": "and goes back to the board, where Deploy is",
+  "only": "one automation is saved"
+ },
+ {
+  "name": "rule: Deploy may be on another screen (0.39.3)",
+  "file": "custom_components/functions_board/frontend/ui/compare.js",
+  "find": "'' : this._tuneDone(",
+  "replace": "'' : '<button data-act=\"tune-save\"></button>' + this._tuneDone(",
+  "suite": "static",
+  "expect": "0.39.3 Deploy is one button"
+ },
+ {
+  "name": "rule: a text may say Deploy (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/i18n.js",
+  "find": "cmp_none_keep: 'You can still save your change.'",
+  "replace": "cmp_none_keep: 'You can still Deploy your change.'",
+  "suite": "static",
+  "expect": "and no other text has the word for a button"
+ },
+ {
+  "name": "working: the seconds stand still (0.39.3)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "x.textContent = workedFor(+x.dataset.since);",
+  "replace": "",
+  "suite": "board-compare",
+  "expect": "something turns, and the seconds go up",
+  "only": "Compare moves while it works"
+ },
+ {
+  "name": "working: less motion is not asked about (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "@media (prefers-reduced-motion:reduce){.fbspin{animation:fbbreathe 2s ease-in-out infinite}}",
+  "replace": "",
+  "suite": "board-compare",
+  "expect": "it breathes",
+  "only": "Compare moves while it works"
+ },
+ {
+  "name": "working: the clock goes on with nothing to keep up (0.39.3)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (!l.length) this._clock.cancel('working');",
+  "replace": "",
+  "suite": "board-compare",
+  "expect": "it is gone with the answer",
+  "only": "Compare moves while it works"
+ },
+ {
+  "name": "replay: no answer, and it is compared all the same (0.39.3)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "if (!done) { g2.noHist = true; g2.verb = 'replay'; g2.view = 'do'; this._renderSbxCtl(); this._renderSbx(); return; }",
+  "replace": "if (!done) g2.noHist = true;",
+  "suite": "board-sandbox",
+  "expect": "no answer: said, with a shorter time to try",
+  "only": "gets no answer"
+ },
+ {
+  "name": "replay: nothing moves while it is waited for (0.39.3)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      g2.wait = g.wait;\n",
+  "replace": "",
+  "suite": "board-sandbox",
+  "expect": "while it is waited for, something moves",
+  "only": "gets no answer"
+ },
+ {
+  "name": "sandbox: no answer counts as done (0.39.3)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox/controls.js",
+  "find": "catch (e) { done = false; this._sbxFailed",
+  "replace": "catch (e) { this._sbxFailed",
+  "suite": "board-sandbox",
+  "expect": "no answer: said, with a shorter time to try",
+  "only": "gets no answer"
+ },
+ {
+  "name": "history: a day long ago waits for the recorder (0.39.3)",
+  "file": "custom_components/functions_board/pastevents.py",
+  "find": "if now > dt_util.utcnow().timestamp() - max(COMMITTED, 2 * get_instance(hass).commit_interval) and ",
+  "replace": "if ",
+  "suite": "backend",
+  "expect": "test_what_led_up_to_a_moment"
+ },
+ {
+  "name": "bench: a recorded change is sent short of what is gone (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/bench.js",
+  "find": "    if (less.length) out.less = less;\n",
+  "replace": "",
+  "suite": "compare",
+  "expect": "a recorded change is sent as what of it is another"
+ },
+ {
+  "name": "bench: what a change no longer has stays (0.39.3)",
+  "file": "custom_components/functions_board/bench/child.py",
+  "find": " if k not in less}, **attrs}",
+  "replace": "}, **attrs}",
+  "suite": "backend",
+  "expect": "test_a_recorded_day_told_in_short"
+ },
+ {
+  "name": "set up: who a counter's data is from is nobody's to say (0.39.3)",
+  "file": "custom_components/functions_board/bench/home.py",
+  "find": "k not in attrs and not (here and is_setup(k)) and not (k",
+  "replace": "k not in attrs and not (k",
+  "suite": "backend",
+  "expect": "test_what_one_is_set_up_with_outlasts"
+ },
+ {
+  "name": "set up: a select loses its options with a recorded change (0.39.3)",
+  "file": "custom_components/functions_board/bench/play.py",
+  "find": "attrs = {**self.stage.home.made(eid, unkept or (), old.attributes if old else None), **attrs}",
+  "replace": "pass",
+  "suite": "backend",
+  "expect": "test_what_one_is_set_up_with_outlasts"
+ },
+ {
+  "name": "reach: what goes by an unknown thing isn't reached (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "    W.goes.forEach((r, id) => { if (r.has(e)) put(id); });\n",
+  "replace": "",
+  "suite": "fnmap",
+  "expect": "0.39.3 what isn't known reaches whoever goes by it"
+ },
+ {
+  "name": "check: an unknown costs every expectation (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "(!far || aboutOf(x).some((id) => far.has(id)))",
+  "replace": "true",
+  "suite": "compare",
+  "expect": "0.39.3 a rule that what isn't known can't reach"
+ },
+ {
+  "name": "check: an unknown costs none (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/checks.js",
+  "find": "(!far || aboutOf(x).some((id) => far.has(id)))",
+  "replace": "false",
+  "suite": "compare",
+  "expect": "0.39.3 ... and one it can reach has none"
+ },
+ {
+  "name": "compare: what wasn't recorded costs every rule (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/compare.js",
+  "find": "&& reached(aboutOf(r.x))) r.outcome",
+  "replace": "&& true) r.outcome",
+  "suite": "compare",
+  "expect": "0.39.3 what wasn't recorded: the rule it can reach"
+ },
+ {
+  "name": "Deploy: a preset applied isn't what its step is called (0.39.3)",
+  "file": "custom_components/functions_board/frontend/ui/tune/deploy.js",
+  "find": "S.preset.of === this._draftMark(label) ? S.preset : null",
+  "replace": "false ? S.preset : null",
+  "suite": "board-edit",
+  "expect": "saved through Home Assistant as one Undo step, named for the preset",
+  "only": "0.31.0"
  }
 ]

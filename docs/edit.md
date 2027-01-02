@@ -355,7 +355,7 @@ stays.
 
 ## Review
 
-The count of changes beside **Save** (or **Deploy**) opens **Review**, which lists what changes, in words. In one part's Edit that is what you
+The count of changes beside **Save** opens **Review**, which lists what changes, in words. In one part's Edit that is what you
 changed there; in the function's own, all of its changes:
 
 - "Motion stops · For: 5 min → 10 min"
@@ -372,7 +372,7 @@ one automation doesn't surprise another. That list comes from the same look thro
 
 **See what changes** tries your changes and what runs now on the same days, and says what would break, what would be
 fixed, and what would first happen differently, before any of it is live. It has every change of the function that isn't
-deployed, not only what is open in Edit. See [Compare a change before you deploy it](compare.md).
+deployed, not only what is open in Edit. See [Compare a change before it goes live](compare.md).
 
 ## Try in sandbox
 
@@ -389,9 +389,9 @@ comes back to Edit, with your changes as you left them.
 Nothing you change in Edit is live until you press **Deploy**. It makes every change of the function live together:
 automations, scripts and helpers, those from [Template Studio](template-studio.md) too.
 
-- **One part's Edit has Save**, and so has Compare when you open it from there. It puts your changes with the function's others and goes back to
+- **Deploy is on the line over the board**, and nowhere else. It is there as soon as the function has changes.
+- **Edit has Save**, one part's and the function's own, and so has Compare when you open it from there. It puts your changes with the function's others and goes back to
   the board. Nothing in your home changes. (Close Edit without it and they are kept all the same.)
-- **Deploy is the function's**: it is on the line over the board, in the function's own Edit (**Edit** in the toolbar), and in the Compare opened from either.
 
 It writes only what you changed. Every other step and key is saved exactly as it was read,
 including ones the board doesn't know about. A step you changed in Home Assistant's editor is saved as that editor wrote it.

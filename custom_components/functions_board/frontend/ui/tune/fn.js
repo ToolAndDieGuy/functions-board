@@ -249,11 +249,12 @@ export const tunePartFn = {
         if (!kind || e.t.ro) { left++; return; }
         e.t.draft = tunePut(e.t.draft, e.t.base, e.x.f.path, tuneLike(kind, x.v, tuneGet(e.t.base, e.x.f.path)), e.x.f.dflt);
       });
-      S.preset = id;
+      // (0.39.3) what it came to: deployed from the board as just that, the step is named for it
+      S.preset = { label: c.label, name: p.name, of: this._draftMark(c.label) };
       S.review = c.items.some((t) => this._tuneDirty(t));
       this._tuneDraw();
       this._toast(left ? T('tune_pre_applied_left', { name: p.name, n: left }) : T('tune_pre_applied', { name: p.name }));
-      const to = this._$.drawer.querySelector(S.review ? '.tfoot [data-act="tune-save"]' : `[data-act="tune-pre"][data-id="${CSS.escape(id)}"]`);
+      const to = this._$.drawer.querySelector(S.review ? '.tfoot [data-act="tune-keep"]' : `[data-act="tune-pre"][data-id="${CSS.escape(id)}"]`);
       if (to && !to.disabled) to.focus();
     },
     _tunePresetUpdate(id) {

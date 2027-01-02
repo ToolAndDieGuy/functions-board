@@ -1,4 +1,4 @@
-import { analyze, asBegun, startNew, startRest, btn, checkStart, conflictEnds, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxSeek, sbxSeekOf, section, sourceEntity, T, tag, uid, unhtml, dateText, dayText } from '../lib/index.js';
+import { analyze, asBegun, startNew, startRest, btn, checkStart, conflictEnds, conflictGoal, conflictKey, conflictLevel, conflictMeant, conflictNear, conflictPast, conflictRecorded, conflictSig, dialog, dialogFoot, errText, esc, field, P, row, Sandbox, sbxSeek, sbxSeekOf, section, sourceEntity, T, tag, uid, unhtml, dateText, dayText, working } from '../lib/index.js';
 
 const DAYS = 10;
 
@@ -137,7 +137,7 @@ export const conflictPart = {
       const c = this._cfl.c, k = conflictKey(c), r = this._cflRes(c) || { busy: 2, days: DAYS }, meant = this._cflMeant(c), m = this._$.modal;
       const nm = (x) => esc(this._boxName(x)), does = (x) => (c.how === 'values' ? T('conf_sets', { v: esc(this._fmtState(c.entity, x.value)) }) : esc(this._svcWord(x.svc))), of = (who) => (who === c.a.who ? c.a : c.b), gap = (ms) => esc(this._cmpFor(ms));
       const when = (t) => esc(dateText(t));
-      const icon = (i, cls = '') => `<ha-icon icon="${i}" class="${cls}" aria-hidden="true"></ha-icon>`, wait = icon('mdi:progress-clock', 'muted');
+      const icon = (i, cls = '') => `<ha-icon icon="${i}" class="${cls}" aria-hidden="true"></ha-icon>`, wait = working('');
       // (0.39.0b11) the two commands on a line each: when, who, what, and what set it off
       const two = (t0, ms, l) => `<span class="cfltwo">${l.map(([who, what, by], i) => `<span class="cflone"><span class="cflt">${i ? (ms >= 1000 ? T('cfl_later', { gap: gap(ms) }) : T('cfl_same_t')) : t0}</span><span><b title="${esc(who)}">${nm(who)}</b> ${what}${by ? ` <span class="muted">${T('cfl_by', { by: esc(by) })}</span>` : ''}</span></span>`).join('')}</span>`;
       const pair = (x, y) => two(esc(this._cmpWhen(x.t)), y.t - x.t, [x, y].map((z) => [z.who, does(of(z.who)), z.trig ? this._causeText(z.trig.key, z.trig.to) : '']));

@@ -60,7 +60,7 @@ export class Sandbox {
     const { o } = this, bench = o.bench;
     let more = bench.called.get(o);
     if (!more) { more = this._called(); bench.called.set(o, more); }
-    const { scripts, scenes } = await more;
+    const { scripts, scenes } = this.also = await more;
     return bench.set(o, () => ({
       items: [...this.items.values()].map((x) => ({ id: x.id, cfg: x.cfg })), now: this.t0, states: this.real, scripts, scenes, derived: o.derived || {}, zwave: o.zwave || {}, mqtt: (o.devMqtt || []).map((d) => ({ ...d, said: sbxPayloadFor(d) })),
       full: !!o.full, brief: !!o.brief, ids: o.ids || [], own: o.own, anew: o.anew, gone: o.gone,

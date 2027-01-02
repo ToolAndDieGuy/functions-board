@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from . import calls, feeds, mqtt, triggers, underway, zwave
 from .clock import Clock, Loop, chance
-from .home import MADE, Home, Stage, let_go
+from .home import Home, Stage, let_go
 from .record import ATTACH, CAUSE, QUIET, UNSAID, WHO, Record, Run, plain, who
 from .things import Things
 from .unsure import DOING, MORE, SOMEONE
@@ -199,8 +199,8 @@ class Scenario:
             # (none at all, of one that has some: they may have been too many for it to keep any)
             if not s.get("attrs") and any(k not in (unkept or ()) for k in {*(old.attributes if old else ()), *(has.attributes if has else ())}):
                 unkept = None
-            attrs = {**{k: v for k, v in (old.attributes if old else {}).items() if k in MADE and k in (unkept or ())}, **attrs}
-            self.stage.rec.unkept[eid] = {MORE} if unkept is None else {k for k in unkept if k not in attrs}
+            attrs = {**self.stage.home.made(eid, unkept or (), old.attributes if old else None), **attrs}
+            self.stage.rec.unkept[eid] = {MORE} if unkept is None else self.stage.home.untold(eid, state, unkept, attrs)
         # (what is itself worked out from others is so when they are. What was recorded is taken as it was: they have a row of their own)
         if not s.get("whole") and (by := await self.stage.feeds.told(eid, state, attrs)) is not None:
             for e in by:

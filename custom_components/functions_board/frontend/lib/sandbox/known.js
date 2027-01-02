@@ -9,7 +9,11 @@
 //     there happened, whatever became of the rest. A run something isn't known of at noon did start at eight. Null: all of it.
 //   evidenceComplete(r): nothing was asked and no gap. A run with no such record at all is not complete: that is never an else.
 //   evidenceReason(r, nameOf): the first reason, in words.
+//   (0.39.3) unknownReach(eng, ids, gaps) → what of the run could have come out otherwise for that: a Set (lib/fnmap.js touchedBy), or null: anything. One thing that
+//     isn't known costs the answer of what it can reach, and of nothing else. A gap that isn't about a thing by name (a run cut off, a question) reaches all.
+import { touchedBy } from '../fnmap.js';
 import { P, T } from '../i18n.js';
+import { analyze } from '../wiring.js';
 import { vagueWords } from './engine_vague.js';
 
 export const gapNames = (ids, name) => ids.slice(0, 4).map((id) => (name ? name(id) : id)).join(', ') + (ids.length > 4 ? ', …' : '');
@@ -60,4 +64,18 @@ export function runEvidence(eng, { states = eng.real, name, need = [], extra = [
   eng.unanswered.forEach((svc) => gap('answer', { what: svc }));
   if (eng.since) from(eng.since.line, eng.since.t);
   return { asked, gaps, sure };
+}
+
+const ALL = new Set(['action', 'answer', 'cut', 'field', 'halted', 'time', 'unknown']), EID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+export function unknownReach(eng, ids, gaps = []) {
+  const from = new Set(ids);
+  for (const g of gaps) {
+    const of = (g.ids || []).concat(g.id || []);
+    if (ALL.has(g.why) || !of.length) return null;
+    of.forEach((id) => from.add(id));
+  }
+  if (!from.size) return from;
+  const { o } = eng, items = [...eng.items.values()].map((x) => [x.id, x.cfg]).concat(Object.entries((eng.also || {}).scripts || {})), known = (x) => (EID.test(x) ? x : o.entityOf ? o.entityOf(x) || null : null);
+  return touchedBy([...from], { logic: items.map(([id, cfg]) => ({ id, cfg, refs: cfg ? analyze(cfg, id.startsWith('script.'), known).refs : [] })), reached: (r) => (/^(device|area|floor|label):/.test(r.ref) && o.resolve ? o.resolve(r.ref) || [] : []),
+    sources: Object.fromEntries(Object.entries(o.derived || {}).filter(([, d]) => d).map(([h, d]) => [h, { entities: d.reads || [], all: d.all }])), states: eng.real });
 }

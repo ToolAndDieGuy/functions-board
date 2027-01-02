@@ -5,7 +5,7 @@
 //
 // o: { logic: [{ id, refs }], fnsOf(id) → labels, reached(ref) → entities a target reaches, sources: { helper: { entities } }
 //      (what each template sensor, group helper, threshold … reads), states (groups hold their members), functions: [labels] }
-import { toList } from './constants.js';
+import { TPL_RE, toList } from './constants.js';
 
 const EID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 const isLogic = (id) => /^(automation|script)\./.test(id);
@@ -47,7 +47,7 @@ function wires(o) {
     held.set(e, out);
     return out;
   };
-  return { does, goes, after };
+  return { does, goes, after, members: (e) => members.get(e) || ((o.sources || {})[e] || {}).entities || [] };
 }
 
 // → { nodes: [{ label, n: how many automations and scripts, out, into, lone }], links: [{ id, from, to, starts: whether it sets it
@@ -163,6 +163,60 @@ export function reachOf(ids, o, but) {
   const fns = new Set(o.functions || []), of = (id) => (o.fnsOf(id) || []).filter((l) => fns.has(l));
   const { at, cut } = follow((ids || []).map((id) => (isLogic(id) ? { piece: id } : { ent: id })), wires(o), of);
   return { list: [...at.values()].filter((x) => x.label !== but).sort((a, b) => a.steps - b.steps || (a.label < b.label ? -1 : 1)), cut };
+}
+// (0.39.3) what these could have made otherwise in one scenario (what isn't known of it: lib/sandbox/known.js), or null: anything. "Anything" is the answer
+// wherever a config doesn't say by name what it goes by or sets, and never "nothing": a name worked out by a template, a scene, a message, a target nobody
+// could look up. One unknown in a day used to cost every rule of the function its answer, those that had nothing to do with it too.
+// ids: entities, or automations and scripts that may have run otherwise. o: { logic: [{ id, refs, cfg }], reached(ref), sources: { helper: { entities, all } },
+// states } → Set of entities, automations and scripts, and events as "event:x"; null
+const READS = /\b(states|state_attr|is_state|is_state_attr|has_value|state_translated|expand|closest|distance)\s*\(\s*(?!['"][a-z0-9_]+\.[a-z0-9_]+['"]\s*[,)])|\bstates\s*(\[|\.\s*[a-z0-9_]+\b(?!\s*\.\s*[a-z0-9_]))|\|\s*expand\b|['"][a-z0-9_]+\.['"]|\.format\s*\(|\b(area|device|floor|label|integration|config_entry)_(entities|devices|areas)\b|\{%-?\s*(import|from|include)\b/;
+const AIMS = new Set(['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id', 'action', 'service', 'service_template', 'event', 'event_type', 'scene', 'topic']);
+const ANY = /^event:(state_changed|state_reported|call_service|automation_triggered|script_started|timer\.|counter\.|homeassistant)/;
+function vagueness(cfg) {
+  const out = { goes: !cfg, does: !cfg };
+  const walk = (v, k) => {
+    if (typeof v === 'string') { if (TPL_RE.test(v)) { if (READS.test(v)) out.goes = true; if (AIMS.has(k)) out.does = true; } return; }
+    if (Array.isArray(v)) { v.forEach((x) => walk(x, k)); return; }
+    if (!v || typeof v !== 'object') return;
+    if (v.use_blueprint) out.goes = out.does = true;
+    if (v.scene || [v.action, v.service].some((x) => typeof x === 'string' && /^(scene|mqtt|group|zwave_js|zha|homeassistant)\.(?!turn_o|toggle|update_entity)/.test(x))) out.does = true;
+    Object.entries(v).forEach(([n, x]) => walk(x, n));
+  };
+  walk(cfg, null);
+  return out;
+}
+export function touchedBy(ids, o) {
+  const W = wires(o), refsOf = new Map((o.logic || []).map((x) => [x.id, x.refs])), out = new Set(), queue = [], put = (e) => { if (!out.has(e)) { out.add(e); queue.push(e); } };
+  const loose = new Map((o.logic || []).map(({ id, refs, cfg }) => {
+    const v = vagueness(cfg);
+    (refs || []).forEach((r) => {
+      if (r.off) return;
+      const does = r.role === 'action' || r.role === 'call';
+      if (does ? /^(mqtt:|scene\.)/.test(r.ref) : ANY.test(r.ref) || r.ref.startsWith('mqtt:')) v[does ? 'does' : 'goes'] = true;
+      if (/^(device|area|floor|label):/.test(r.ref) && !(o.reached(r) || []).length) v[does ? 'does' : 'goes'] = true;
+    });
+    return [id, v];
+  }));
+  const all = Object.entries(o.sources || {}).filter(([, s]) => s && s.all).map(([h]) => h);
+  ids.forEach(put);
+  if (queue.length) { all.forEach(put); loose.forEach((v, id) => { if (v.goes) put(id); }); }
+  while (queue.length) {
+    const e = queue.shift();
+    // (a person is in a zone, and who is in one is its state)
+    if (/^(person|device_tracker)\./.test(e)) Object.keys(o.states || {}).filter((k) => /^(zone|person)\./.test(k)).forEach(put);
+    W.after(e).forEach((y) => put(y.ent));
+    // (a group told to be another is its members told; a helper that is worked out from others tells them nothing)
+    if (!/^(sensor|binary_sensor|zone|person)\./.test(e)) W.members(e).forEach(put);
+    W.goes.forEach((r, id) => { if (r.has(e)) put(id); });
+    if (!isLogic(e)) continue;
+    // (whoever runs a script waits for it, and may go by what it gives back)
+    if (e.startsWith('script.')) W.does.forEach((w, id) => { if (w.has(e)) put(id); });
+    if ((loose.get(e) || { does: true }).does) return null;
+    W.does.get(e).forEach((how, x) => put(x));
+    // (what it sends or asks for that is nothing's state: a message, by the action that sends it)
+    (refsOf.get(e) || []).filter((r) => r.ref.startsWith('svc:') && !r.off).forEach((r) => put(r.ref.slice(4)));
+  }
+  return out;
 }
 // every entity that makes a connection, for the picker
 export const mapEnts = (m) => [...new Set(m.links.flatMap((l) => l.why.flatMap((y) => [y.ent, ...(y.as ? [y.as] : [])])).concat(m.both.flatMap((b) => b.ents.map((e) => e.ent)), (m.settings || []).map((s) => s.ent)))].filter((e) => EID.test(e)).sort();

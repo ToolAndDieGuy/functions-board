@@ -3,7 +3,8 @@
 // by side: each expectation's outcome, the first thing that happens differently, and what each entity did.
 import { canon } from '../constants.js';
 import { pairUp } from '../pairs.js';
-import { playCheck, runCheck } from './checks.js';
+import { aboutOf, playCheck, runCheck } from './checks.js';
+import { unknownReach } from './known.js';
 import { allDiff, allOf, effectOf, effectSig, tells } from './outcome.js';
 import { vagueWords } from './engine_vague.js';
 import { OWN_NEAR, sbxOwn } from './past.js';
@@ -175,7 +176,21 @@ export function cmpPut(c, saved, edited) {
   const us = (r) => (r.idle ? null : r.unsure);
   return { id: c.id, name: c.name, at, end, rows, unsure: us(saved) || us(edited) || null, unknown: [...unknown].map(([id, u]) => Object.assign({ id, from: null, until: null }, u)),
     diffs, rest, same, first: first && Object.assign({}, first, cmpBy(first.edited.length ? edited.log : saved.log, (first.edited[0] || first.saved[0]).lid)),
-    outcome: cmpWorst(rows.map((r) => r.outcome)), saved, edited, c };
+    outcome: cmpWorst(rows.map((r) => r.outcome)), far: both([saved.far, edited.far]), saved, edited, c };
+}
+const both = (l) => (l.every(Boolean) ? new Set(l.flatMap((s) => [...s])) : null);
+// (0.39.3) ... and with what else isn't known of it (more: [{ id, … }], as in unknown; of a stretch of history, what the recorder hasn't): each rule it can reach can't be
+// told, and the others are what they were (known.js unknownReach). With no rule to say anything, what differs is the answer where that is out of its reach
+export function cmpUnknown(one, more) {
+  const un = new Map(one.unknown.map((x) => [x.id, x]));
+  more.forEach((x) => un.set(x.past ? x.id + '|' + x.past.why : x.id, x));
+  const far = one.far && more.length ? both([one.far, ...[one.saved, one.edited].map((r) => (r.eng ? unknownReach(r.eng, more.map((x) => x.id)) : null))]) : one.far, reached = (ids) => !far || ids.some((id) => far.has(id));
+  one.unknown = [...un.values()];
+  const open = one.unknown.length || one.unsure;
+  if (open && one.same) one.same = null;
+  if (open) one.rows.forEach((r) => { if (r.outcome !== 'broken' && reached(aboutOf(r.x))) r.outcome = 'cant'; });
+  one.outcome = one.rows.length ? cmpWorst(one.rows.map((r) => r.outcome)) : open && !(one.first && !reached([one.first.key, one.first.by, one.first.root].filter(Boolean))) ? 'cant' : one.outcome;
+  return Object.assign(one, { far });
 }
 // (0.39.0b10) the first thing done differently, and what became of it: { side: which version does it then ('both': each something
 // else), x: what it does, twin: when the other does that same thing (ms), or null when it doesn't }. "Bed Light comes on, 30 min

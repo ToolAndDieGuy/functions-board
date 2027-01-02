@@ -162,7 +162,7 @@ export const sandboxPartExplore = {
       if (this._sbx !== g) return;
       g.exShown = true;
       this._sbxShowTab('tl');
-      if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { g.opts = own; g.exOwn = null; await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const list of mine.things) { if (this._sbx !== g) return; await this._sbxDo((e) => this._sbxPlay(e, list)); } })(), 'the sandbox says what it couldn\'t do', null); } }]);
+      if (mine) this._toast(P('sbx_ex_shown', mine.steps.length), [{ text: T('sbx_ex_mine'), fn: () => { this._ha.quiet((async () => { g.opts = own; g.exOwn = null; await this._sbxRewind(0); g.exShown = false; g.pre = mine.answers.slice(); for (const list of mine.things) if (!(await this._sbxDo((e) => this._sbxPlay(e, list)))) return; })(), 'the sandbox says what it couldn\'t do', null); } }]);
     },
     // a scenario as a check: its steps from the start it was found from, expecting what came of it (one that breaks a rule: the rule)
     _sbxExCheck(s, say) {

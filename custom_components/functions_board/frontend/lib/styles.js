@@ -381,6 +381,13 @@ button.hlk{cursor:pointer;text-decoration:underline;text-underline-offset:3px;te
 .board.pc .lg svg path.loop{stroke:var(--fb-edge);filter:drop-shadow(0 0 2px var(--fb-amber)) drop-shadow(0 0 2px var(--fb-amber))}
 .board.pc .lg svg path.ah.loop{fill:var(--fb-edge)}
 @keyframes flow{to{stroke-dashoffset:-12}}
+/* being worked on (lib/kit.js: working). With less motion asked for it breathes instead of turning */
+@keyframes fbspin{to{transform:rotate(1turn)}}
+@keyframes fbbreathe{50%{opacity:.35}}
+.fbwk{display:inline-flex;align-items:center;gap:var(--fb-s2)}
+.fbspin{flex:none;box-sizing:border-box;width:1.25em;height:1.25em;border:2px solid var(--divider-color);border-top-color:var(--fb-primary-ink);border-radius:50%;animation:fbspin .9s linear infinite}
+.fbwks{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--secondary-text-color)}
+@media (prefers-reduced-motion:reduce){.fbspin{animation:fbbreathe 2s ease-in-out infinite}}
 .edges text{font-size:11px;fill:var(--primary-text-color);paint-order:stroke;stroke:var(--primary-background-color);stroke-width:4px;stroke-linejoin:round}
 .tray{position:absolute;border:1px solid color-mix(in srgb,var(--fb-edge) 45%,transparent);border-radius:var(--fb-r2);background:color-mix(in srgb,var(--secondary-background-color) 55%,transparent)}
 .tray.framed{border-color:transparent;background:none}

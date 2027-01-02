@@ -145,6 +145,11 @@ export function toggle({ on, act, label, data, disabled = false, cls = '' }) {
 export const SIGNS = { broken: 'mdi:alert-circle', was: 'mdi:alert-circle-outline', bad: 'mdi:close-circle', unsure: 'mdi:help-circle-outline', look: 'mdi:alert-outline', ok: 'mdi:check-circle', idle: 'mdi:minus-circle-outline', differs: 'mdi:swap-horizontal', none: 'mdi:circle-outline' };
 export const sign = (how) => `<ha-icon class="sg sg-${esc(how)}" icon="${SIGNS[how]}" aria-hidden="true"></ha-icon>`;
 
+// Something being worked on (0.39.3): it moves for as long as it takes, and says for how long already, so that a long wait never looks like one that
+// stopped. since: when it began (ms). Whoever draws it by _put has its seconds kept up (board-core.js)
+export const workedFor = (since, now = Date.now()) => { const s = Math.max(0, Math.round((now - since) / 1000)); return s < 2 ? '' : s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+export const working = (say, since = 0) => `<span class="fbwk"><span class="fbspin" aria-hidden="true"></span>${say ? `<span>${say}</span>` : ''}${since ? `<span class="fbwks" data-since="${since}" aria-hidden="true">${workedFor(since)}</span>` : ''}</span>`;
+
 // A result, as a line of a flat list (no box of its own: a line between them, and a tint on one that failed): its sign, what it is
 // (`title`), what is said of it (`say`), what that rests on (`body`: evid() lines) and what can be done (`actions`, see acts; `apart`: what
 // sets it aside), its menu (`more`). With `act` its title opens and closes it: `open` false leaves the body and the buttons out. `go`: it leads there instead,
