@@ -232,6 +232,8 @@ class Board {
   // the boxes on the board, by entity id; one's name and the line under it
   nameOf(id) { return this._text(`.nodes .node[data-key="${id}"] .name`); }
   stateOf(id) { return this._text(`.nodes .node[data-key="${id}"] .sub`); }
+  // (those whose delete waits for Deploy, as where Home Assistant refused it)
+  goneBoxes() { return this.$('.nodes .node').evaluateAll((l) => l.filter((n) => n.querySelector('.dfttag[data-gone]')).map((n) => n.dataset.key)); }
   boxes() { return this.$('.nodes .node').evaluateAll((l) => l.map((n) => n.dataset.key)); }
   // what went wrong on the page, that no test asked for
   errors() { return this.page.logs; }
