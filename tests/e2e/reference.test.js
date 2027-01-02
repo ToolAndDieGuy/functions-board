@@ -109,6 +109,7 @@ test('reference', async ({ browser }) => {
     await board(page).evaluate((b, l) => b._open(l), labels[name]);
     const t0 = Date.now();
     const got = await board(page).evaluate(async (b) => {
+      const began = Date.now();
       try {
         await b._openSandbox();
         const g = b._sbx;
@@ -117,9 +118,13 @@ test('reference', async ({ browser }) => {
         // (0.39.0b16: nor is anything missing there that Home Assistant went on without, setting it up)
         const missing = Object.entries(Object.assign({}, g.eng.broken, g.eng.lost, g.eng.without)).map(([id, why]) => id + ': ' + why);
         await b._sbxExplore();
-        const x = b._sbx && b._sbx.ex, r = x && x.res;
-        if (!r) return { unfollowed, missing, err: 'Explore came to nothing' };
-        const out = { unfollowed, missing, pieces: r ? r.pieces.length : 0, found: r ? r.pieces.filter((p) => p.level === 2).length : 0, stuck: r ? r.pieces.filter((p) => p.level < 2 && p.looked).map((p) => p.id) : [], all: !!(r && r.singles && r.singles.all), scenarios: r ? r.scenarios.length : 0, tried: r ? r.tried : 0, err: (x && x.err) || '' };
+        const first = b._sbx && b._sbx.ex && b._sbx.ex.res;
+        if (!first) return { unfollowed, missing, err: 'Explore came to nothing' };
+        // (after 0.39.2: where the time ran out on a slow machine it says so, and looks further when asked, as a person would)
+        const ms = Date.now() - began, stuckOf = (q) => q.pieces.filter((p) => p.level < 2 && p.looked).map((p) => p.id), ever = new Set(stuckOf(first));
+        for (let n = 0; n < 4 && first.pieces.length < 100 && b._sbx.ex.res.pieces.some((p) => p.level < 2 && !p.looked && !p.none); n++) { await b._sbxExplore({ more: true }); stuckOf(b._sbx.ex.res).forEach((id) => ever.add(id)); }
+        const x = b._sbx.ex, r = x.res;
+        const out = { unfollowed, missing, pieces: r ? r.pieces.length : 0, found: r ? r.pieces.filter((p) => p.level === 2).length : 0, stuck: [...ever], left: r.pieces.filter((p) => p.level < 2).map((p) => p.id), ms, all: !!(r && r.singles && r.singles.all), scenarios: r ? r.scenarios.length : 0, tried: r ? r.tried : 0, err: (x && x.err) || '' };
         b._closeDrawer();
         return out;
       } catch (e) { return { err: String((e && e.message) || e) }; }
@@ -132,7 +137,7 @@ test('reference', async ({ browser }) => {
   // (0.39.0b12: in every function, and run to the end: "started and stopped every time" counted as a way before)
   check('Explore does everything that can happen in a function once, in the time it has', normal.every((n) => tried[n].all), Object.fromEntries(normal.filter((n) => !tried[n].all).map((n) => [n, tried[n]])));
   // (after 0.39.2: that one is found only on a day whose next eleven o'clock is the first of a month's, so it is left out of the nine in ten on the others)
-  const MONTHLY = 'automation.ref_water_safety_monthly_valve_turn', open = (n) => tried[n].pieces - (tried[n].stuck.includes(MONTHLY) ? 1 : 0);
+  const MONTHLY = 'automation.ref_water_safety_monthly_valve_turn', open = (n) => tried[n].pieces - (tried[n].left.includes(MONTHLY) ? 1 : 0);
   check('Explore finds a way to run nearly every piece of every function: nine in ten at least', normal.every((n) => tried[n].found >= Math.ceil(open(n) * 0.9)), Object.fromEntries(normal.map((n) => [n, [tried[n].found, tried[n].pieces]])));
   check('... and what it calls stuck is what is: the one the first of the month alone lets through', normal.flatMap((n) => tried[n].stuck).every((id) => id === MONTHLY), Object.fromEntries(normal.filter((n) => tried[n].stuck.length).map((n) => [n, tried[n].stuck])));
   check('0.39.0b16 every piece of every function is set up in the sandbox: nothing is missing there', names.every((n) => (tried[n].missing || ['?']).length === 0), Object.fromEntries(names.filter((n) => (tried[n].missing || ['?']).length).map((n) => [n, tried[n].missing])));

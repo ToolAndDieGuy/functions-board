@@ -15,7 +15,7 @@ import { hearRule, newTally, tally } from './judge.js';
 import { sbxGoing } from './rules.js';
 import { sbxSeek, sbxSeekOf, seekPlan, seekTrim } from './seek.js';
 
-const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 20, MIXED = 60, SIDE = 6;
+const DAY = 864e5, AFTER = 60000, RUNS_KEPT = 500, LOOKED = 60, MIXED = 60, SIDE = 6;
 
 // what one scenario came to: which automations and scripts something started, which got past their conditions, what they left
 // changed, and what the sandbox couldn't tell
@@ -295,8 +295,9 @@ export async function sbxReach(mk, ex, o = {}) {
   }
   // 3. each piece still not reached: several things in a row, done to what it reads (and what it found is cut down)
   const reads = (id) => { const text = JSON.stringify(cfgOf(id) || {}), ids = new Set((text.match(ENTITY_RE) || [])), loose = /"(event|device|mqtt|webhook|tag|conversation|calendar|homeassistant)"/.test(text); return (s) => (s.op === 'set' ? ids.has(s.id) : loose); };
-  // (looked: it was looked for by itself, or everything that can be done to it was. Until then "no way found" would only say that the time
-  // ran out. none: nothing that starts it or that it asks about can be done here at all, so there was nothing to look with)
+  // (looked: so many scenarios were played for it alone, in one go or in several. Until then "no way found" would only say that the time ran
+  // out. After 0.39.2: it was twenty, and where Home Assistant answered slowly a piece was called stuck that the fortieth found a way for.
+  // none: nothing that starts it or that it asks about can be done here at all, so there was nothing to look with)
   // of n searches side by side the i-th: its share of the time that is left (as many again go on beside it), so many scenarios on their way at once, and chances of its own
   const share = (i, n) => ({ budget: Math.max(1500, left() / (Math.ceil((n - i) / SIDE) + 1)), shrink: 1500, wide: Math.max(SIDE, Math.ceil(24 / n)), seed: seed0 + i });
   const seed0 = (o.seed || 1) + ex.tried, still = ex.singles.all ? open() : [];
@@ -307,8 +308,8 @@ export async function sbxReach(mk, ex, o = {}) {
     t.none = !n;
     if (!n || done()) return null;
     const r = await sbxSeek(mk, goalOf(t, 2), base({ only, singles: false, plans: (up.length ? up : [{ id: t.id, cfg: cfgOf(t.id) }]).flatMap((c) => reachPlans(c.cfg, acts.filter(reads(c.id)), (id) => probe.shown(id), { now: probe.now, tz: o.tz })), max: 150, onRun: (x) => take(() => reachHarvest(ex, x, { cfgOf, inner })), ...share(i, still.length) }));
-    return { tried: r.tried, looked: r.tried >= Math.min(LOOKED, n) };
-  }, (t, r) => { if (r) { t.tried = (t.tried || 0) + r.tried; if (r.looked) t.looked = true; } });
+    return r.tried;
+  }, (t, tried) => { if (tried) { t.tried = (t.tried || 0) + tried; if (t.tried >= LOOKED) t.looked = true; } });
   // 4. what it was given to find, each with what it is about
   const goals = ex.goals.filter((g) => !g.found);
   await abreast(goals, async (g, i, take) => {

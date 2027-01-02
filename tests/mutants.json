@@ -30671,5 +30671,13 @@
   "replace": "[]",
   "suite": "writer",
   "expect": "0.39.3 flowAsks: what is in a section is named with it, and the section too"
+ },
+ {
+  "name": "reach: a piece is stuck after twenty scenarios (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/reach.js",
+  "find": "LOOKED = 60,",
+  "replace": "LOOKED = 20,",
+  "suite": "explore",
+  "expect": "0.39.3 reach: after some thirty scenarios of its own"
  }
 ]
