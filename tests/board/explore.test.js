@@ -35,6 +35,15 @@ const openEx = async (page) => {
 };
 const found = (page, what = 'res') => until(() => el(page, (b, w) => (b._sbx && b._sbx.ex && !b._sbx.ex.running && b._sbx.ex[w]) ? true : null, what), 90000);
 const explore = async (page) => { await openEx(page); await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click(); await found(page); };
+// (0.39.3: what it is stuck on is said once it has looked enough, and on a busy machine that is more than one go: as a person would, further, until it is)
+const foundAll = async (page) => {
+  await found(page);
+  for (let i = 0; i < 8 && await el(page, (b) => !!b._$.drawer.querySelector('.sbex .sbxyet')); i++) {
+    await fbq(page, '.drawer .sbex [data-act="sbx-ex-more"]').click();
+    await until(() => el(page, (b) => (b._sbx.ex && b._sbx.ex.running) || null), 5000).catch(() => null);
+    await found(page);
+  }
+};
 // (0.39.0b12) a shake is there from the start, by itself
 const shakeIt = (page) => fbq(page, '.drawer .sbex [data-act="sbx-shake"]').click();
 const rowOf = (page, re) => el(page, (b, src) => { const r = [...b._$.drawer.querySelectorAll('.sbex .fbrow, .sbex .rsr')].find((x) => new RegExp(src).test(x.textContent.replace(/\s+/g, ' '))); return r ? { key: r.dataset.key, text: r.textContent.replace(/\s+/g, ' ').trim(), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act + ':' + x.textContent.trim()) } : null; }, re.source);
@@ -50,7 +59,7 @@ test('0.39.0 Explore finds a way to run each piece, says what it found no way to
   check('0.39.0 with no saved checks yet, the Checks tab offers Explore, which opens the sandbox on it and begins', began === true);
   const way = await D(page, (b) => { const x = b._$.drawer.querySelector('.dhead [data-act="go-back"]'); return x ? x.getAttribute('aria-label') : ''; });
   check('0.39.0b10 ... with the way back to those checks', way === 'Back to the checks', way);
-  await found(page);
+  await foundAll(page);
   const head = (await txt(page, '.sbex .sbxhead'))[0], levels = await D(page, (b) => Object.fromEntries(b._sbx.ex.res.pieces.map((p) => [p.id.replace(/^[a-z]+\.(fb_)?/, ''), p.level])));
   check('0.39.0 every piece that can run has a way found: one already as its trigger names it, one that waits, one that needs two things', /^8 of 9 pieces have a way to run\. \d+ scenarios tried in /.test(head) && ['garage_closed_stop_timer', 'close_garage', 'off', 'guest', 'on'].every((k) => levels[k] === 2), { head, levels });
   const off = await rowOf(page, /Hall light off after motion( & [^.]+)? runs?\./), guest = await rowOf(page, /Guest welcome[^.]* run\./);
@@ -189,7 +198,7 @@ test('0.39.0 Explore: a scenario shown, what was intended, and what was found is
   const from = await txt(page, '.sbex .sbxfrom [role="radio"]');
   check('0.39.0 with something done here, it asks where to start from: the home as it is, by itself', from.join('|') === 'The home as it is now|The 1 thing done here' && (await D(page, (b) => b._$.drawer.querySelector('.sbxfrom [aria-checked="true"]').textContent)) === 'The home as it is now', from);
   await fbq(page, '.drawer .sbex [data-act="sbx-explore"]').click();
-  await found(page);
+  await foundAll(page);
   await press(page, /Guest welcome[^.]* run\./, 'sbx-ex-show');
   await until(() => el(page, (b) => (b._sbx.tab === 'tl' && !b._sbx.busy && b._sbx.rec.steps.length >= 2) || null), 15000);
   const shown = await D(page, (b, k) => ({ steps: b._sbx.rec.steps.filter((s) => s.op !== 'advance').map((s) => s.id + '=' + s.state), lamp: b._sbx.eng.get(k).state, ran: b._sbx.eng.log.some((e) => e.kind === 'run' && e.key === 'automation.fb_guest') }), LAMP);
@@ -420,6 +429,7 @@ test('0.39.0b13 Explore says which limit stood in the way of what it found no wa
   await D(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await until(() => D(page, (b) => (b._model && ['nan', 'gone', 'full'].every((x) => b._model.nodes.has('automation.fb_' + x))) || null), 8000);
   await explore(page);
+  await foundAll(page);
   const lims = await txt(page, '.sbex .sbxlim');
   check('0.39.0b13 a limit that is another entity: no number now, or not there, by name', lims.some((x) => x === 'A limit it goes by has no number now: Highest.') && lims.some((x) => /^A limit it goes by isn't there: .*fb.nobody\.$/i.test(x)), lims);
   check('0.39.0b13 ... and what was tried against one that is a number, as the entity has it', lims.some((x) => /^Hall light.*was tried at .*: it starts above 100 %\.$/.test(x)), lims);
