@@ -167,15 +167,16 @@ export function reachOf(ids, o, but) {
 // (0.39.3) what these could have made otherwise in one scenario (what isn't known of it: lib/sandbox/known.js), or null: anything. "Anything" is the answer
 // wherever a config doesn't say by name what it goes by or sets, and never "nothing": a name worked out by a template, a scene, a message, a target nobody
 // could look up. One unknown in a day used to cost every rule of the function its answer, those that had nothing to do with it too.
-// ids: entities, or automations and scripts that may have run otherwise. o: { logic: [{ id, refs, cfg }], reached(ref), sources: { helper: { entities, all } },
+// ids: entities, or automations and scripts that may have run otherwise. told: those of them that whoever acts on them may have gone by. What a template names is
+// taken as it is written, whatever its domain: the board's list of domains (ENTITY_RE) is of those it draws, and an integration's own isn't on it. o: { told, logic: [{ id, refs, cfg }], reached(ref), sources: { helper: { entities, all } },
 // states } → Set of entities, automations and scripts, and events as "event:x"; null
 const READS = /\b(states|state_attr|is_state|is_state_attr|has_value|state_translated|expand|closest|distance)\s*\(\s*(?!['"][a-z0-9_]+\.[a-z0-9_]+['"]\s*[,)])|\bstates\s*(\[|\.\s*[a-z0-9_]+\b(?!\s*\.\s*[a-z0-9_]))|\|\s*expand\b|['"][a-z0-9_]+\.['"]|\.format\s*\(|\b(area|device|floor|label|integration|config_entry)_(entities|devices|areas)\b|\{%-?\s*(import|from|include)\b/;
 const AIMS = new Set(['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id', 'action', 'service', 'service_template', 'event', 'event_type', 'scene', 'topic']);
 const ANY = /^event:(state_changed|state_reported|call_service|automation_triggered|script_started|timer\.|counter\.|homeassistant)/;
 function vagueness(cfg) {
-  const out = { goes: !cfg, does: !cfg };
+  const out = { goes: !cfg, does: !cfg, names: new Set() };
   const walk = (v, k) => {
-    if (typeof v === 'string') { if (TPL_RE.test(v)) { if (READS.test(v)) out.goes = true; if (AIMS.has(k)) out.does = true; } return; }
+    if (typeof v === 'string') { if (TPL_RE.test(v)) { (v.match(/[a-z0-9_]+\.[a-z0-9_]+/g) || []).forEach((x) => out.names.add(x)); if (READS.test(v)) out.goes = true; if (AIMS.has(k)) out.does = true; } return; }
     if (Array.isArray(v)) { v.forEach((x) => walk(x, k)); return; }
     if (!v || typeof v !== 'object') return;
     if (v.use_blueprint) out.goes = out.does = true;
@@ -199,6 +200,8 @@ export function touchedBy(ids, o) {
   }));
   const all = Object.entries(o.sources || {}).filter(([, s]) => s && s.all).map(([h]) => h);
   ids.forEach(put);
+  // (what an action of one of them goes by itself: a value it takes, whether it can be told that. It may have stopped the run there)
+  W.does.forEach((w, id) => { if ((o.told || []).some((e) => w.has(e))) put(id); });
   if (queue.length) { all.forEach(put); loose.forEach((v, id) => { if (v.goes) put(id); }); }
   while (queue.length) {
     const e = queue.shift();
@@ -207,7 +210,7 @@ export function touchedBy(ids, o) {
     W.after(e).forEach((y) => put(y.ent));
     // (a group told to be another is its members told; a helper that is worked out from others tells them nothing)
     if (!/^(sensor|binary_sensor|zone|person)\./.test(e)) W.members(e).forEach(put);
-    W.goes.forEach((r, id) => { if (r.has(e)) put(id); });
+    W.goes.forEach((r, id) => { if (r.has(e) || (loose.get(id) && loose.get(id).names.has(e))) put(id); });
     if (!isLogic(e)) continue;
     // (whoever runs a script waits for it, and may go by what it gives back)
     if (e.startsWith('script.')) W.does.forEach((w, id) => { if (w.has(e)) put(id); });

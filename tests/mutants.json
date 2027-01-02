@@ -30802,10 +30802,42 @@
  {
   "name": "reach: what goes by an unknown thing isn't reached (0.39.3)",
   "file": "custom_components/functions_board/frontend/lib/fnmap.js",
-  "find": "    W.goes.forEach((r, id) => { if (r.has(e)) put(id); });\n",
-  "replace": "",
+  "find": "    W.goes.forEach((r, id) => { if (r.has(e) || (loose.get(id)",
+  "replace": "    W.goes.forEach((r, id) => { if (false && (loose.get(id)",
   "suite": "fnmap",
   "expect": "0.39.3 what isn't known reaches whoever goes by it"
+ },
+ {
+  "name": "reach: a thing of a domain with no list isn't read in a template (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": ".forEach((x) => out.names.add(x));",
+  "replace": ".forEach(() => 0);",
+  "suite": "fnmap",
+  "expect": "0.39.3 ... a template that names a thing of a domain"
+ },
+ {
+  "name": "claims: ... nor costs what hangs on it its answer (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": ".forEach((x) => out.names.add(x));",
+  "replace": ".forEach(() => 0);",
+  "suite": "claims",
+  "expect": "where one thing isn't known"
+ },
+ {
+  "name": "reach: an action goes by nothing of what it acts on (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/fnmap.js",
+  "find": "if ((o.told || []).some((e) => w.has(e))) put(id);",
+  "replace": "",
+  "suite": "fnmap",
+  "expect": "0.39.3 ... an action of a thing that isn't known"
+ },
+ {
+  "name": "reach: what isn't there stops whoever acts on it (0.39.3)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox/known.js",
+  "find": "if (g.why !== 'absent') told.add(id);",
+  "replace": "told.add(id);",
+  "suite": "services",
+  "expect": "one that isn't there leaves what was to come of it untold, and nothing else"
  },
  {
   "name": "check: an unknown costs every expectation (0.39.3)",

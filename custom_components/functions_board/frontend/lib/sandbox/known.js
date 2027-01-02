@@ -68,14 +68,15 @@ export function runEvidence(eng, { states = eng.real, name, need = [], extra = [
 
 const ALL = new Set(['action', 'answer', 'cut', 'field', 'halted', 'time', 'unknown']), EID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 export function unknownReach(eng, ids, gaps = []) {
-  const from = new Set(ids);
+  const from = new Set(ids), told = new Set();
   for (const g of gaps) {
     const of = (g.ids || []).concat(g.id || []);
     if (ALL.has(g.why) || !of.length) return null;
-    of.forEach((id) => from.add(id));
+    // (an action of what isn't there is passed over: that is known)
+    of.forEach((id) => { from.add(id); if (g.why !== 'absent') told.add(id); });
   }
   if (!from.size) return from;
   const { o } = eng, items = [...eng.items.values()].map((x) => [x.id, x.cfg]).concat(Object.entries((eng.also || {}).scripts || {})), known = (x) => (EID.test(x) ? x : o.entityOf ? o.entityOf(x) || null : null);
-  return touchedBy([...from], { logic: items.map(([id, cfg]) => ({ id, cfg, refs: cfg ? analyze(cfg, id.startsWith('script.'), known).refs : [] })), reached: (r) => (/^(device|area|floor|label):/.test(r.ref) && o.resolve ? o.resolve(r.ref) || [] : []),
+  return touchedBy([...from], { told: [...told], logic: items.map(([id, cfg]) => ({ id, cfg, refs: cfg ? analyze(cfg, id.startsWith('script.'), known).refs : [] })), reached: (r) => (/^(device|area|floor|label):/.test(r.ref) && o.resolve ? o.resolve(r.ref) || [] : []),
     sources: Object.fromEntries(Object.entries(o.derived || {}).filter(([, d]) => d).map(([h, d]) => [h, { entities: d.reads || [], all: d.all }])), states: eng.real });
 }
